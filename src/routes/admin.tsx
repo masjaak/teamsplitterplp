@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  fetchPlayers,
+  fetchPlayersByRoom,
   updatePlayer,
   deletePlayer,
+  countValidPlayersByRoom,
   ROLES,
   RANKS,
   STATUSES,
@@ -13,21 +14,31 @@ import {
   type Rank,
   type Status,
 } from "@/lib/players";
-import { splitTeams, formatWhatsApp, exportCsv, type SplitResult } from "@/lib/team-splitter";
 import {
-  fetchMabarSettings,
-  updateMabarSettings,
-  computeRegistrationState,
-  FORM_STATUSES,
-  DEFAULT_CLOSED_MESSAGE,
-  type MabarSettings,
-  type FormStatus,
-  type RegistrationState,
-} from "@/lib/mabar-settings";
+  splitTeams,
+  formatWhatsApp,
+  exportCsv,
+  type SplitResult,
+} from "@/lib/team-splitter";
+import {
+  listRooms,
+  createRoom,
+  updateRoom,
+  closeRoom,
+  openRoom,
+  archiveRoom,
+  buildRoomFormUrl,
+  computeRoomState,
+  type Room,
+} from "@/lib/rooms";
 
 const PIN = "paklogin21";
 const STORAGE_KEY = "pakLoginAdminUnlocked";
+const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 const REFRESH_INTERVAL_MS = 30_000;
+
+const DEFAULT_CLOSED_MESSAGE =
+  "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -65,10 +76,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
   }
   return (
     <main className="min-h-screen px-4 py-16">
-      <form
-        onSubmit={submit}
-        className="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6"
-      >
+      <form onSubmit={submit} className="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6">
         <h1 className="text-xl font-semibold">Admin Dashboard</h1>
         <p className="mt-1 text-sm text-muted-foreground">Masukkan PIN untuk masuk.</p>
         <input
@@ -97,24 +105,70 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 type FilterTab = "all" | Status | "Invalid";
 
 function Dashboard() {
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [validCount, setValidCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
   const [result, setResult] = useState<SplitResult | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
-  const [settings, setSettings] = useState<MabarSettings | null>(null);
   const [now, setNow] = useState(() => new Date());
   const isMountedRef = useRef(true);
+
+  const selectedRoom = useMemo(
+    () => rooms.find((r) => r.id === selectedRoomId) ?? null,
+    [rooms, selectedRoomId],
+  );
+
+  // Persist selected room ID across sessions for the same browser.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = sessionStorage.getItem(SELECTED_ROOM_STORAGE_KEY);
+    if (saved) setSelectedRoomId(saved);
+  }, []);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (selectedRoomId) sessionStorage.setItem(SELECTED_ROOM_STORAGE_KEY, selectedRoomId);
+  }, [selectedRoomId]);
+
+  // Drop generated team result whenever the selected room changes.
+  useEffect(() => {
+    setResult(null);
+  }, [selectedRoomId]);
 
   async function reload(showSpinner = false) {
     if (showSpinner) setLoading(true);
     try {
-      const [pl, st] = await Promise.all([fetchPlayers(), fetchMabarSettings()]);
+      const rs = await listRooms();
       if (!isMountedRef.current) return;
-      setPlayers(pl);
-      setSettings(st);
+      setRooms(rs);
+
+      // Auto-select: previously chosen room (if still exists), or newest non-archived.
+      let activeId = selectedRoomId;
+      if (!activeId || !rs.some((r) => r.id === activeId)) {
+        const fallback = rs.find((r) => r.status !== "Archived") ?? rs[0] ?? null;
+        activeId = fallback?.id ?? null;
+        setSelectedRoomId(activeId);
+      }
+
+      if (activeId) {
+        const room = rs.find((r) => r.id === activeId);
+        if (room) {
+          const [pl, c] = await Promise.all([
+            fetchPlayersByRoom(room.roomCode),
+            countValidPlayersByRoom(room.roomCode),
+          ]);
+          if (!isMountedRef.current) return;
+          setPlayers(pl);
+          setValidCount(c);
+        }
+      } else {
+        setPlayers([]);
+        setValidCount(0);
+      }
       setNow(new Date());
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal ambil data.");
@@ -122,6 +176,7 @@ function Dashboard() {
       if (isMountedRef.current) setLoading(false);
     }
   }
+
   useEffect(() => {
     isMountedRef.current = true;
     reload(true);
@@ -130,16 +185,21 @@ function Dashboard() {
       isMountedRef.current = false;
       clearInterval(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Re-fetch players whenever the selected room changes (after initial load).
+  useEffect(() => {
+    if (!loading) reload(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRoomId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return players.filter((p) => {
       if (filter === "Invalid" && p.is_valid) return false;
-      if (filter !== "all" && filter !== "Invalid" && (p.status !== filter || !p.is_valid))
-        return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.nickname.toLowerCase().includes(q))
-        return false;
+      if (filter !== "all" && filter !== "Invalid" && (p.status !== filter || !p.is_valid)) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !p.nickname.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [players, search, filter]);
@@ -163,10 +223,10 @@ function Dashboard() {
     };
   }, [players]);
 
-  const registrationState: RegistrationState | null = useMemo(() => {
-    if (!settings) return null;
-    return computeRegistrationState(settings, stats.valid, now);
-  }, [settings, stats.valid, now]);
+  const roomState = useMemo(
+    () => (selectedRoom ? computeRoomState(selectedRoom, validCount, now) : null),
+    [selectedRoom, validCount, now],
+  );
 
   async function handleSplit(reshuffle = false) {
     const eligible = players.filter((p) => p.is_valid);
@@ -182,12 +242,12 @@ function Dashboard() {
   }
 
   async function handleCopyWA() {
-    if (!result) return;
+    if (!result || !selectedRoom) return;
     try {
       await navigator.clipboard.writeText(
         formatWhatsApp(result, {
-          title: settings?.session_title,
-          mabarTime: settings?.mabar_time,
+          title: selectedRoom.title,
+          mabarTime: `${selectedRoom.matchTime} WIB`,
         }),
       );
       toast.success("Format WhatsApp berhasil dicopy.");
@@ -202,7 +262,7 @@ function Dashboard() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pak-login-players-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `pak-login-${selectedRoom?.roomCode ?? "all"}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -232,192 +292,186 @@ function Dashboard() {
         <header className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Admin Split Team</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kurasi player, validasi data, lalu split team untuk mabar.
+            Buat room mabar, share form link, kurasi player, lalu split team.
           </p>
         </header>
 
-        {/* Registration Status Card */}
-        <RegistrationStatusCard
-          settings={settings}
-          state={registrationState}
-          validCount={stats.valid}
-        />
-
-        {/* Pengaturan Pendaftaran */}
-        <SettingsSection
-          settings={settings}
-          state={registrationState}
-          validCount={stats.valid}
-          onSaved={(s) => {
-            setSettings(s);
-            setNow(new Date());
+        {/* Room section: create / select / share */}
+        <RoomSection
+          rooms={rooms}
+          selectedRoom={selectedRoom}
+          loading={loading}
+          onSelect={setSelectedRoomId}
+          onCreated={(id) => {
+            setSelectedRoomId(id);
+            reload(false);
           }}
+          onChanged={() => reload(false)}
         />
 
-        {/* Stats */}
-        <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
-          <Stat label="Total Submit" value={stats.total} />
-          <Stat label="Valid" value={stats.valid} />
-          <Stat label="Ready" value={stats.ready} />
-          <Stat label="Tentative" value={stats.tentative} />
-          <Stat label="Cadangan" value={stats.cadangan} />
-          <Stat label="Tim Lengkap" value={stats.complete} />
-          <Stat label="Waiting List" value={stats.waiting} />
-        </section>
+        {/* Below sections only render when a room is selected */}
+        {!selectedRoom ? (
+          <EmptyCard>
+            Belum ada room aktif. Buat room mabar dulu untuk mulai mengumpulkan player.
+          </EmptyCard>
+        ) : (
+          <>
+            {/* Status card */}
+            <RoomStatusCard room={selectedRoom} state={roomState} validCount={validCount} />
 
-        {/* Actions */}
-        <section className="mb-6 flex flex-wrap gap-2">
-          <button onClick={() => handleSplit(false)} className="btn-primary">
-            Split Team
-          </button>
-          <button onClick={() => handleSplit(true)} className="btn-secondary" disabled={!result}>
-            Acak Ulang
-          </button>
-          <button onClick={handleReset} className="btn-secondary" disabled={!result}>
-            Reset Teams
-          </button>
-          <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>
-            Copy ke WhatsApp
-          </button>
-          <button onClick={handleExportCsv} className="btn-secondary">
-            Export Player List
-          </button>
-        </section>
-
-        {/* Team result */}
-        <section className="mb-8">
-          <h2 className="mb-3 text-lg font-semibold">Hasil Split Team</h2>
-          {!result ? (
-            <EmptyCard>
-              Belum ada team yang digenerate. Klik Split Team setelah data player siap.
-            </EmptyCard>
-          ) : (
-            <>
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {result.teams.map((team) => (
-                  <div key={team.index} className="rounded-xl border border-border bg-card p-4">
-                    <div className="mb-2 flex items-baseline justify-between">
-                      <h3 className="text-base font-semibold">Team {team.index}</h3>
-                      <span className="text-xs text-muted-foreground">{team.note}</span>
-                    </div>
-                    <ul className="space-y-1.5 text-sm">
-                      {team.slots.map((slot, i) => (
-                        <li key={i} className="flex justify-between gap-2">
-                          <span className="font-medium text-muted-foreground">{slot.role}</span>
-                          <span className="truncate text-right">
-                            {slot.player ? (
-                              <>
-                                {slot.player.name}{" "}
-                                <span className="text-muted-foreground">
-                                  / {slot.player.nickname}
-                                </span>{" "}
-                                <span className="text-xs text-muted-foreground">
-                                  · {slot.player.rank}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-6">
-                <h3 className="mb-2 text-base font-semibold">Waiting List</h3>
-                {result.waitingList.length === 0 ? (
-                  <EmptyCard>Belum ada waiting list.</EmptyCard>
-                ) : (
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <p className="mb-3 text-xs text-muted-foreground">
-                      Butuh beberapa player lagi untuk bikin tim baru.
-                    </p>
-                    <ul className="space-y-1.5 text-sm">
-                      {result.waitingList.map((p, i) => (
-                        <li key={p.id} className="flex justify-between gap-2">
-                          <span>
-                            {i + 1}. {p.name}{" "}
-                            <span className="text-muted-foreground">/ {p.nickname}</span>
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {p.main_role} · {p.status} · {p.rank}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* Player management */}
-        <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Daftar Player</h2>
-            <button
-              type="button"
-              onClick={async () => {
-                setRefreshing(true);
-                try {
-                  await reload(false);
-                } finally {
-                  setRefreshing(false);
-                }
-              }}
-              disabled={refreshing || loading}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Refresh daftar player"
-            >
-              {refreshing ? "Memperbarui..." : "Refresh"}
-            </button>
-          </div>
-          <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <input
-              type="search"
-              placeholder="Cari nama atau nickname..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary md:max-w-xs"
+            {/* Edit room (was: Pengaturan Pendaftaran) */}
+            <RoomEditSection
+              room={selectedRoom}
+              roomState={roomState}
+              onSaved={() => reload(false)}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {(["all", "Ready", "Tentative", "Cadangan", "Invalid"] as FilterTab[]).map((tab) => (
+
+            {/* Stats */}
+            <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+              <Stat label="Total Submit" value={stats.total} />
+              <Stat label="Valid" value={stats.valid} />
+              <Stat label="Ready" value={stats.ready} />
+              <Stat label="Tentative" value={stats.tentative} />
+              <Stat label="Cadangan" value={stats.cadangan} />
+              <Stat label="Tim Lengkap" value={stats.complete} />
+              <Stat label="Waiting List" value={stats.waiting} />
+            </section>
+
+            {/* Actions */}
+            <section className="mb-6 flex flex-wrap gap-2">
+              <button onClick={() => handleSplit(false)} className="btn-primary">Split Team</button>
+              <button onClick={() => handleSplit(true)} className="btn-secondary" disabled={!result}>Acak Ulang</button>
+              <button onClick={handleReset} className="btn-secondary" disabled={!result}>Reset Teams</button>
+              <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>Copy ke WhatsApp</button>
+              <button onClick={handleExportCsv} className="btn-secondary">Export Player List</button>
+            </section>
+
+            {/* Team result */}
+            <section className="mb-8">
+              <h2 className="mb-3 text-lg font-semibold">Hasil Split Team</h2>
+              {!result ? (
+                <EmptyCard>Belum ada team yang digenerate. Klik Split Team setelah data player siap.</EmptyCard>
+              ) : (
+                <>
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {result.teams.map((team) => (
+                      <div key={team.index} className="rounded-xl border border-border bg-card p-4">
+                        <div className="mb-2 flex items-baseline justify-between">
+                          <h3 className="text-base font-semibold">Team {team.index}</h3>
+                          <span className="text-xs text-muted-foreground">{team.note}</span>
+                        </div>
+                        <ul className="space-y-1.5 text-sm">
+                          {team.slots.map((slot, i) => (
+                            <li key={i} className="flex justify-between gap-2">
+                              <span className="font-medium text-muted-foreground">{slot.role}</span>
+                              <span className="truncate text-right">
+                                {slot.player ? (
+                                  <>
+                                    {slot.player.name}{" "}
+                                    <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
+                                    <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
+                                  </>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-6">
+                    <h3 className="mb-2 text-base font-semibold">Waiting List</h3>
+                    {result.waitingList.length === 0 ? (
+                      <EmptyCard>Belum ada waiting list.</EmptyCard>
+                    ) : (
+                      <div className="rounded-xl border border-border bg-card p-4">
+                        <ul className="space-y-1.5 text-sm">
+                          {result.waitingList.map((p, i) => (
+                            <li key={p.id} className="flex justify-between gap-2">
+                              <span>
+                                {i + 1}. {p.name}{" "}
+                                <span className="text-muted-foreground">/ {p.nickname}</span>
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {p.main_role} · {p.status} · {p.rank}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* Player management */}
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Daftar Player</h2>
                 <button
-                  key={tab}
-                  onClick={() => setFilter(tab)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
-                    filter === tab
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-foreground hover:bg-secondary"
-                  }`}
+                  type="button"
+                  onClick={async () => {
+                    setRefreshing(true);
+                    try {
+                      await reload(false);
+                    } finally {
+                      setRefreshing(false);
+                    }
+                  }}
+                  disabled={refreshing || loading}
+                  className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Refresh daftar player"
                 >
-                  {tab === "all" ? "Semua" : tab}
+                  {refreshing ? "Memperbarui..." : "Refresh"}
                 </button>
-              ))}
-            </div>
-          </div>
+              </div>
+              <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <input
+                  type="search"
+                  placeholder="Cari nama atau nickname..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary md:max-w-xs"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {(["all", "Ready", "Tentative", "Cadangan", "Invalid"] as FilterTab[]).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setFilter(tab)}
+                      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                        filter === tab
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-secondary"
+                      }`}
+                    >
+                      {tab === "all" ? "Semua" : tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {loading ? (
-            <EmptyCard>Memuat data...</EmptyCard>
-          ) : filtered.length === 0 ? (
-            <EmptyCard>
-              {players.length === 0
-                ? "Belum ada player yang masuk list."
-                : "Player tidak ditemukan."}
-            </EmptyCard>
-          ) : (
-            <PlayerList
-              players={filtered}
-              onEdit={setEditing}
-              onToggleValid={toggleValid}
-              onDelete={removePlayer}
-            />
-          )}
-        </section>
+              {loading ? (
+                <EmptyCard>Memuat data...</EmptyCard>
+              ) : filtered.length === 0 ? (
+                <EmptyCard>
+                  {players.length === 0
+                    ? "Belum ada player yang masuk list room ini."
+                    : "Player tidak ditemukan."}
+                </EmptyCard>
+              ) : (
+                <PlayerList
+                  players={filtered}
+                  onEdit={setEditing}
+                  onToggleValid={toggleValid}
+                  onDelete={removePlayer}
+                />
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       {editing && (
@@ -432,82 +486,370 @@ function Dashboard() {
       )}
 
       <style>{`
-        .btn-primary {
-          background: var(--color-primary);
-          color: var(--color-primary-foreground);
-          border-radius: 8px;
-          padding: 10px 16px;
-          font-size: 14px;
-          font-weight: 600;
-        }
+        .btn-primary { background: var(--color-primary); color: var(--color-primary-foreground); border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
         .btn-primary:hover { opacity: 0.9; }
         .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-secondary {
-          background: var(--color-card);
-          color: var(--color-foreground);
-          border: 1px solid var(--color-border);
-          border-radius: 8px;
-          padding: 10px 16px;
-          font-size: 14px;
-          font-weight: 500;
-        }
+        .btn-secondary { background: var(--color-card); color: var(--color-foreground); border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 500; }
         .btn-secondary:hover { background: var(--color-secondary); }
         .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-danger {
-          background: var(--color-destructive);
-          color: var(--color-destructive-foreground);
-          border-radius: 8px;
-          padding: 8px 12px;
-          font-size: 13px;
-          font-weight: 500;
-        }
+        .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+// ============================================================================
+// Room Section: create / select / share / control
+// ============================================================================
+
+function RoomSection({
+  rooms,
+  selectedRoom,
+  loading,
+  onSelect,
+  onCreated,
+  onChanged,
+}: {
+  rooms: Room[];
+  selectedRoom: Room | null;
+  loading: boolean;
+  onSelect: (id: string) => void;
+  onCreated: (id: string) => void;
+  onChanged: () => void;
+}) {
+  const [showCreate, setShowCreate] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const liveRooms = rooms.filter((r) => r.status !== "Archived");
+  const archivedRooms = rooms.filter((r) => r.status === "Archived");
+
+  async function copy(text: string, successMsg: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(successMsg);
+    } catch {
+      toast.error("Gagal copy ke clipboard.");
+    }
+  }
+
+  async function handleStatus(action: "open" | "close" | "archive") {
+    if (!selectedRoom) return;
+    if (action === "archive" && !confirm(`Archive room "${selectedRoom.title}"? Data tetap tersimpan.`)) {
+      return;
+    }
+    setBusy(true);
+    try {
+      if (action === "open") await openRoom(selectedRoom.id);
+      else if (action === "close") await closeRoom(selectedRoom.id);
+      else await archiveRoom(selectedRoom.id);
+      toast.success(
+        action === "open" ? "Room dibuka." : action === "close" ? "Room ditutup." : "Room di-archive.",
+      );
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal update room.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const formUrl = selectedRoom ? buildRoomFormUrl(selectedRoom.roomCode) : "";
+
+  function buildAnnouncement(room: Room): string {
+    return [
+      "ROOM MABAR PAK LOGIN PAK",
+      "",
+      "Isi list mabar di sini:",
+      buildRoomFormUrl(room.roomCode),
+      "",
+      `Jam main: ${room.matchTime} WIB`,
+      `Form ditutup: ${room.registrationDeadline} WIB`,
+      `Kuota: ${room.maxPlayers} player`,
+      "",
+      "Isi nama, nickname ML, role, rank, dan status ready.",
+      "Nanti admin split team dari data yang masuk.",
+    ].join("\n");
+  }
+
   return (
-    <div className="rounded-xl border border-border bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold">{value}</div>
+    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Room Mabar</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Setiap mabar punya room sendiri. Player submit lewat link room, data tidak bercampur.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreate((s) => !s)}
+          className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+        >
+          {showCreate ? "Tutup" : "Buat Room Baru"}
+        </button>
+      </div>
+
+      {showCreate && (
+        <RoomCreateForm
+          onCancel={() => setShowCreate(false)}
+          onCreated={(id) => {
+            setShowCreate(false);
+            onCreated(id);
+          }}
+        />
+      )}
+
+      {/* Room selector */}
+      {!loading && rooms.length > 0 && (
+        <div className="mt-4 flex flex-col gap-2 md:flex-row md:items-center">
+          <label className="text-xs text-muted-foreground md:w-32">Pilih room</label>
+          <select
+            className="settings-input md:flex-1"
+            value={selectedRoom?.id ?? ""}
+            onChange={(e) => onSelect(e.target.value)}
+          >
+            {liveRooms.length > 0 && (
+              <optgroup label="Aktif / Closed">
+                {liveRooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title} · {r.roomCode} · {r.status}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {archivedRooms.length > 0 && (
+              <optgroup label="Archived">
+                {archivedRooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title} · {r.roomCode} · Archived
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </div>
+      )}
+
+      {/* Selected room card */}
+      {selectedRoom && (
+        <div className="mt-4 rounded-lg border border-border bg-secondary/30 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                ROOM {selectedRoom.roomCode.toUpperCase()}
+              </div>
+              <div className="mt-0.5 text-base font-semibold">{selectedRoom.title}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                Match {selectedRoom.matchTime} WIB · Form tutup {selectedRoom.registrationDeadline} WIB · Kuota{" "}
+                {selectedRoom.maxPlayers}
+              </div>
+            </div>
+            <span
+              className={`text-xs font-medium ${
+                selectedRoom.status === "Open"
+                  ? "text-foreground"
+                  : selectedRoom.status === "Closed"
+                    ? "text-destructive"
+                    : "text-muted-foreground"
+              }`}
+            >
+              {selectedRoom.status}
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center">
+            <input
+              readOnly
+              className="settings-input md:flex-1 truncate"
+              value={formUrl}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button
+              type="button"
+              onClick={() => copy(formUrl, "Link room dicopy.")}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+            >
+              Copy Link Form
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                copy(buildAnnouncement(selectedRoom), "Pengumuman WhatsApp dicopy.")
+              }
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+            >
+              Copy Pengumuman WhatsApp
+            </button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleStatus("open")}
+              disabled={busy || selectedRoom.status === "Open" || selectedRoom.status === "Archived"}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Open Registration
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStatus("close")}
+              disabled={busy || selectedRoom.status !== "Open"}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Close Registration
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStatus("archive")}
+              disabled={busy || selectedRoom.status === "Archived"}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Archive Room
+            </button>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        .settings-input {
+          width: 100%;
+          border: 1px solid var(--color-border);
+          background: var(--color-card);
+          color: var(--color-foreground);
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 14px;
+          outline: none;
+        }
+        .settings-input:focus { border-color: var(--color-primary); }
+      `}</style>
+    </section>
+  );
+}
+
+function RoomCreateForm({
+  onCancel,
+  onCreated,
+}: {
+  onCancel: () => void;
+  onCreated: (id: string) => void;
+}) {
+  const [form, setForm] = useState({
+    title: "Mabar Pak Login Pak",
+    matchTime: "21.00",
+    registrationDeadline: "20.50",
+    maxPlayers: 50,
+    closedMessage: DEFAULT_CLOSED_MESSAGE,
+  });
+  const [saving, setSaving] = useState(false);
+
+  async function submit() {
+    if (!form.title.trim() || !form.matchTime.trim() || !form.registrationDeadline.trim()) {
+      toast.error("Title, jam main, dan deadline wajib diisi.");
+      return;
+    }
+    if (form.maxPlayers < 5) {
+      toast.error("Max players minimal 5.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { id, roomCode } = await createRoom(form);
+      toast.success(`Room ${roomCode} dibuat.`);
+      onCreated(id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal buat room.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <SettingField label="Room Title">
+        <input
+          className="settings-input"
+          value={form.title}
+          onChange={(e) => setForm({ ...form, title: e.target.value })}
+        />
+      </SettingField>
+      <SettingField label="Match Time (Jam Main)">
+        <input
+          className="settings-input"
+          value={form.matchTime}
+          onChange={(e) => setForm({ ...form, matchTime: e.target.value })}
+          placeholder="21.00"
+        />
+      </SettingField>
+      <SettingField label="Registration Deadline">
+        <input
+          className="settings-input"
+          value={form.registrationDeadline}
+          onChange={(e) => setForm({ ...form, registrationDeadline: e.target.value })}
+          placeholder="20.50"
+        />
+      </SettingField>
+      <SettingField label="Max Players">
+        <input
+          type="number"
+          min={5}
+          className="settings-input"
+          value={form.maxPlayers}
+          onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
+        />
+      </SettingField>
+      <SettingField label="Closed Message" className="md:col-span-2">
+        <textarea
+          className="settings-input min-h-[72px]"
+          value={form.closedMessage}
+          onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
+        />
+      </SettingField>
+      <div className="md:col-span-2 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          onClick={submit}
+          disabled={saving}
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {saving ? "Membuat..." : "Buat Room"}
+        </button>
+      </div>
     </div>
   );
 }
 
-function EmptyCard({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
-}
+// ============================================================================
+// Room status card (mirrors old RegistrationStatusCard)
+// ============================================================================
 
-const REASON_LABEL: Record<RegistrationState["reason"], string> = {
-  open: "Pendaftaran terbuka.",
-  manual_closed: "Ditutup manual oleh admin.",
-  quota_full: "Slot mabar sudah penuh.",
-  deadline_passed: "Sudah lewat deadline pendaftaran.",
-  match_started: "Jam main sudah dimulai.",
-};
-
-function RegistrationStatusCard({
-  settings,
+function RoomStatusCard({
+  room,
   state,
   validCount,
 }: {
-  settings: MabarSettings | null;
-  state: RegistrationState | null;
+  room: Room;
+  state: ReturnType<typeof computeRoomState> | null;
   validCount: number;
 }) {
-  if (!settings || !state) {
-    return (
-      <section className="mb-6 rounded-xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
-        Memuat status pendaftaran...
-      </section>
-    );
-  }
-  const isOpen = state.effectiveStatus === "Open";
+  const isOpen = state?.effectiveStatus === "Open";
+  const reasonLabel: Record<string, string> = {
+    open: "Pendaftaran terbuka.",
+    manual_closed: "Ditutup manual oleh admin.",
+    archived: "Room sudah di-archive.",
+    quota_full: "Slot mabar sudah penuh.",
+    deadline_passed: "Sudah lewat deadline pendaftaran.",
+    match_started: "Jam main sudah dimulai.",
+  };
+
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -520,20 +862,188 @@ function RegistrationStatusCard({
               {isOpen ? "Open" : "Closed"}
             </span>
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">{REASON_LABEL[state.reason]}</div>
+          {state && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              {reasonLabel[state.reason] ?? "—"}
+            </div>
+          )}
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-        <StatusItem label="Kuota" value={`${validCount} / ${settings.max_players} player`} />
-        <StatusItem label="Deadline" value={settings.registration_deadline} />
-        <StatusItem label="Jam Main" value={settings.mabar_time} />
+        <StatusItem label="Kuota" value={`${validCount} / ${room.maxPlayers} player`} />
+        <StatusItem label="Deadline" value={`${room.registrationDeadline} WIB`} />
+        <StatusItem label="Jam Main" value={`${room.matchTime} WIB`} />
         <StatusItem
           label="Mode Manual"
-          value={settings.form_status}
-          tone={settings.form_status === "Closed" ? "destructive" : undefined}
+          value={room.status}
+          tone={
+            room.status === "Closed" || room.status === "Archived" ? "destructive" : undefined
+          }
         />
       </div>
     </section>
+  );
+}
+
+// ============================================================================
+// Room edit panel (replaces SettingsSection)
+// ============================================================================
+
+function RoomEditSection({
+  room,
+  roomState,
+  onSaved,
+}: {
+  room: Room;
+  roomState: ReturnType<typeof computeRoomState> | null;
+  onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(room);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(room);
+  }, [room]);
+
+  async function save() {
+    if (!form.title.trim() || !form.matchTime.trim() || !form.registrationDeadline.trim()) {
+      toast.error("Title, jam main, dan deadline wajib diisi.");
+      return;
+    }
+    if (form.maxPlayers < 5) {
+      toast.error("Max players minimal 5.");
+      return;
+    }
+    if (!form.closedMessage.trim()) {
+      toast.error("Closed message tidak boleh kosong.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateRoom(room.id, {
+        title: form.title.trim(),
+        matchTime: form.matchTime.trim(),
+        registrationDeadline: form.registrationDeadline.trim(),
+        maxPlayers: form.maxPlayers,
+        closedMessage: form.closedMessage,
+      });
+      toast.success("Pengaturan room disimpan.");
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal simpan settings.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Pengaturan Pendaftaran</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Atur settings room ini. Status (Open/Closed/Archived) diatur via tombol di atas.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+        >
+          {open ? "Tutup" : "Edit"}
+        </button>
+      </div>
+
+      {roomState?.reason && roomState.reason !== "open" && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Status efektif: <span className="text-destructive">{roomState.reason.replace("_", " ")}</span>
+        </p>
+      )}
+
+      {open && (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <SettingField label="Room Title">
+            <input
+              className="settings-input"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </SettingField>
+          <SettingField label="Match Time (Jam Main)">
+            <input
+              className="settings-input"
+              value={form.matchTime}
+              onChange={(e) => setForm({ ...form, matchTime: e.target.value })}
+            />
+          </SettingField>
+          <SettingField label="Registration Deadline">
+            <input
+              className="settings-input"
+              value={form.registrationDeadline}
+              onChange={(e) => setForm({ ...form, registrationDeadline: e.target.value })}
+            />
+          </SettingField>
+          <SettingField label="Max Players">
+            <input
+              type="number"
+              min={5}
+              className="settings-input"
+              value={form.maxPlayers}
+              onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
+            />
+          </SettingField>
+          <SettingField label="Closed Message" className="md:col-span-2">
+            <textarea
+              className="settings-input min-h-[72px]"
+              value={form.closedMessage}
+              onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
+            />
+          </SettingField>
+          <div className="md:col-span-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setForm(room);
+                setOpen(false);
+              }}
+              className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {saving ? "Menyimpan..." : "Save Settings"}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ============================================================================
+// Preserved helpers (verbatim from previous admin.tsx)
+// ============================================================================
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 text-xl font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function EmptyCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mb-6 rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+      {children}
+    </div>
   );
 }
 
@@ -569,7 +1079,6 @@ function PlayerList({
 }) {
   return (
     <>
-      {/* Desktop table */}
       <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -600,21 +1109,11 @@ function PlayerList({
                 </td>
                 <td className="px-3 py-2.5 text-right">
                   <div className="inline-flex gap-1.5">
-                    <button
-                      onClick={() => onEdit(p)}
-                      className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => onToggleValid(p)}
-                      className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
-                    >
+                    <button onClick={() => onEdit(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary">Edit</button>
+                    <button onClick={() => onToggleValid(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary">
                       {p.is_valid ? "Mark Invalid" : "Mark Valid"}
                     </button>
-                    <button onClick={() => onDelete(p)} className="btn-danger">
-                      Hapus
-                    </button>
+                    <button onClick={() => onDelete(p)} className="btn-danger">Hapus</button>
                   </div>
                 </td>
               </tr>
@@ -623,7 +1122,6 @@ function PlayerList({
         </table>
       </div>
 
-      {/* Mobile cards */}
       <div className="grid gap-3 md:hidden">
         {players.map((p) => (
           <div key={p.id} className="rounded-xl border border-border bg-card p-4">
@@ -632,9 +1130,7 @@ function PlayerList({
                 <div className="font-semibold">{p.name}</div>
                 <div className="text-xs text-muted-foreground">{p.nickname}</div>
               </div>
-              <span
-                className={`text-xs ${p.is_valid ? "text-muted-foreground" : "text-destructive"}`}
-              >
+              <span className={`text-xs ${p.is_valid ? "text-muted-foreground" : "text-destructive"}`}>
                 {p.is_valid ? p.status : "Invalid"}
               </span>
             </div>
@@ -643,21 +1139,11 @@ function PlayerList({
               {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <button
-                onClick={() => onEdit(p)}
-                className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
-              >
-                Edit
-              </button>
-              <button
-                onClick={() => onToggleValid(p)}
-                className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
-              >
+              <button onClick={() => onEdit(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs">Edit</button>
+              <button onClick={() => onToggleValid(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs">
                 {p.is_valid ? "Mark Invalid" : "Mark Valid"}
               </button>
-              <button onClick={() => onDelete(p)} className="btn-danger">
-                Hapus
-              </button>
+              <button onClick={() => onDelete(p)} className="btn-danger">Hapus</button>
             </div>
           </div>
         ))}
@@ -715,99 +1201,42 @@ function EditDialog({
         <h3 className="text-lg font-semibold">Edit Player</h3>
         <div className="mt-4 space-y-3">
           <DialogField label="Nama">
-            <input
-              className="dialog-input"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
+            <input className="dialog-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </DialogField>
           <DialogField label="Nickname ML">
-            <input
-              className="dialog-input"
-              value={form.nickname}
-              onChange={(e) => setForm({ ...form, nickname: e.target.value })}
-            />
+            <input className="dialog-input" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
           </DialogField>
           <DialogField label="Main Role">
-            <select
-              className="dialog-input"
-              value={form.main_role}
-              onChange={(e) => setForm({ ...form, main_role: e.target.value as Role })}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
+            <select className="dialog-input" value={form.main_role} onChange={(e) => setForm({ ...form, main_role: e.target.value as Role })}>
+              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Secondary Role">
-            <select
-              className="dialog-input"
-              value={form.secondary_role}
-              onChange={(e) => setForm({ ...form, secondary_role: e.target.value as Role | "" })}
-            >
+            <select className="dialog-input" value={form.secondary_role} onChange={(e) => setForm({ ...form, secondary_role: e.target.value as Role | "" })}>
               <option value="">—</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
+              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Rank">
-            <select
-              className="dialog-input"
-              value={form.rank}
-              onChange={(e) => setForm({ ...form, rank: e.target.value as Rank })}
-            >
-              {RANKS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
+            <select className="dialog-input" value={form.rank} onChange={(e) => setForm({ ...form, rank: e.target.value as Rank })}>
+              {RANKS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Status">
-            <select
-              className="dialog-input"
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value as Status })}
-            >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
+            <select className="dialog-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Status })}>
+              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </DialogField>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
-          >
-            Batal
-          </button>
-          <button
-            onClick={save}
-            disabled={saving}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
+          <button onClick={onClose} className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Batal</button>
+          <button onClick={save} disabled={saving} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>
       </div>
       <style>{`
-        .dialog-input {
-          width: 100%;
-          border: 1px solid var(--color-border);
-          background: var(--color-card);
-          border-radius: 8px;
-          padding: 8px 12px;
-          font-size: 14px;
-          outline: none;
-        }
+        .dialog-input { width: 100%; border: 1px solid var(--color-border); background: var(--color-card); border-radius: 8px; padding: 8px 12px; font-size: 14px; outline: none; }
         .dialog-input:focus { border-color: var(--color-primary); }
       `}</style>
     </div>
@@ -820,238 +1249,6 @@ function DialogField({ label, children }: { label: string; children: React.React
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
-  );
-}
-
-function SettingsSection({
-  settings,
-  state,
-  validCount,
-  onSaved,
-}: {
-  settings: MabarSettings | null;
-  state: RegistrationState | null;
-  validCount: number;
-  onSaved: (s: MabarSettings) => void;
-}) {
-  const [form, setForm] = useState<MabarSettings | null>(settings);
-  const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setForm(settings);
-  }, [settings]);
-
-  if (!form) {
-    return (
-      <section className="mb-6 rounded-xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
-        Memuat pengaturan pendaftaran...
-      </section>
-    );
-  }
-
-  function validate(f: MabarSettings): string | null {
-    if (!f.session_title.trim() || !f.mabar_time.trim() || !f.registration_deadline.trim()) {
-      return "Judul, jam main, dan deadline wajib diisi.";
-    }
-    if (f.max_players < 5) return "Max players minimal 5.";
-    if (!f.closed_message.trim()) return "Closed message tidak boleh kosong.";
-    return null;
-  }
-
-  async function persist(next: MabarSettings, successMsg: string) {
-    setSaving(true);
-    try {
-      await updateMabarSettings(next.id, {
-        session_title: next.session_title.trim(),
-        mabar_time: next.mabar_time.trim(),
-        registration_deadline: next.registration_deadline.trim(),
-        max_players: next.max_players,
-        form_status: next.form_status,
-        admin_note: next.admin_note,
-        closed_message: next.closed_message.trim() || DEFAULT_CLOSED_MESSAGE,
-      });
-      onSaved(next);
-      toast.success(successMsg);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal simpan settings.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function saveAll() {
-    if (!form) return;
-    const err = validate(form);
-    if (err) {
-      toast.error(err);
-      return;
-    }
-    await persist(form, "Pengaturan pendaftaran disimpan.");
-  }
-
-  async function setStatus(next: FormStatus) {
-    if (!form || !settings) return;
-    if (next === "Open") {
-      // Cannot Open if any auto-close condition is currently active.
-      const blockers: string[] = [];
-      if (state?.isFull) blockers.push("kuota sudah penuh");
-      if (state?.isDeadlinePassed) blockers.push("deadline sudah lewat");
-      if (state?.isMatchStarted) blockers.push("jam main sudah dimulai");
-      if (blockers.length > 0) {
-        toast.error(`Gak bisa buka pendaftaran: ${blockers.join(", ")}.`);
-        return;
-      }
-    }
-    const nextForm = { ...form, form_status: next };
-    setForm(nextForm);
-    await persist(nextForm, next === "Open" ? "Pendaftaran dibuka." : "Pendaftaran ditutup.");
-  }
-
-  const isOpen = form.form_status === "Open";
-  const blockOpen = !!(state && (state.isFull || state.isDeadlinePassed || state.isMatchStarted));
-
-  return (
-    <section className="mb-6 rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold">Pengaturan Pendaftaran</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {form.session_title} · Jam main {form.mabar_time} · Deadline{" "}
-            {form.registration_deadline} · Kuota {validCount}/{form.max_players}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
-        >
-          {open ? "Tutup" : "Edit"}
-        </button>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setStatus("Open")}
-          disabled={saving || (isOpen && !state?.isManualClosed) || blockOpen}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-          title={blockOpen ? "Tidak bisa buka: ada kondisi auto-close aktif" : undefined}
-        >
-          Open Registration
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatus("Closed")}
-          disabled={saving || !isOpen}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          Close Registration
-        </button>
-      </div>
-
-      {open && (
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <SettingField label="Session Title">
-            <input
-              className="settings-input"
-              value={form.session_title}
-              onChange={(e) => setForm({ ...form, session_title: e.target.value })}
-            />
-          </SettingField>
-          <SettingField label="Match Time (Jam Main)">
-            <input
-              className="settings-input"
-              value={form.mabar_time}
-              onChange={(e) => setForm({ ...form, mabar_time: e.target.value })}
-              placeholder="21.00 WIB"
-            />
-          </SettingField>
-          <SettingField label="Registration Deadline">
-            <input
-              className="settings-input"
-              value={form.registration_deadline}
-              onChange={(e) => setForm({ ...form, registration_deadline: e.target.value })}
-              placeholder="20.50 WIB"
-            />
-          </SettingField>
-          <SettingField label="Max Players">
-            <input
-              type="number"
-              min={5}
-              className="settings-input"
-              value={form.max_players}
-              onChange={(e) => setForm({ ...form, max_players: Number(e.target.value) || 0 })}
-            />
-          </SettingField>
-          <SettingField label="Registration Status">
-            <select
-              className="settings-input"
-              value={form.form_status}
-              onChange={(e) => setForm({ ...form, form_status: e.target.value as FormStatus })}
-            >
-              {FORM_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </SettingField>
-          <SettingField label="Admin Note (publik)">
-            <textarea
-              className="settings-input min-h-[72px]"
-              value={form.admin_note}
-              onChange={(e) => setForm({ ...form, admin_note: e.target.value })}
-            />
-          </SettingField>
-          <SettingField label="Closed Message" className="md:col-span-2">
-            <textarea
-              className="settings-input min-h-[72px]"
-              value={form.closed_message}
-              onChange={(e) => setForm({ ...form, closed_message: e.target.value })}
-              placeholder={DEFAULT_CLOSED_MESSAGE}
-            />
-            <span className="mt-1 block text-xs text-muted-foreground">
-              Tampil di public form saat admin manual menutup pendaftaran.
-            </span>
-          </SettingField>
-          <div className="md:col-span-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setForm(settings);
-                setOpen(false);
-              }}
-              className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={saveAll}
-              disabled={saving}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-            >
-              {saving ? "Menyimpan..." : "Save Settings"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <style>{`
-        .settings-input {
-          width: 100%;
-          border: 1px solid var(--color-border);
-          background: var(--color-card);
-          color: var(--color-foreground);
-          border-radius: 8px;
-          padding: 8px 12px;
-          font-size: 14px;
-          outline: none;
-        }
-        .settings-input:focus { border-color: var(--color-primary); }
-      `}</style>
-    </section>
   );
 }
 
