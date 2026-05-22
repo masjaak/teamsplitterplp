@@ -128,14 +128,19 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
     }
   }
   return (
-    <main className="mabar-bg calm flex flex-col items-center justify-center px-4 py-16">
+    <main className="mabar-bg calm flex min-h-[100dvh] items-center justify-center px-5 py-16">
       <form
         onSubmit={submit}
-        className="glass-card mx-auto w-full max-w-sm p-6"
+        className="glass-card mx-auto w-full max-w-[420px] p-7"
       >
-        <h1 className="text-xl font-semibold">Admin Dashboard</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Masukkan PIN untuk masuk.
+        <h1
+          className="text-2xl font-extrabold tracking-tight"
+          style={{ color: "var(--card-text)" }}
+        >
+          Admin Dashboard
+        </h1>
+        <p className="mt-2 text-sm" style={{ color: "var(--card-muted)" }}>
+          Masukkan PIN untuk masuk ke admin Pak Login Pak.
         </p>
         <input
           type="password"
@@ -144,15 +149,14 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             setPin(e.target.value);
             setError("");
           }}
-          className="mt-4 w-full rounded-lg border border-border bg-white/80 px-3 py-2.5 text-sm outline-none focus:border-primary"
+          className="glass-input mt-5"
           placeholder="PIN"
           autoFocus
         />
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        <button
-          type="submit"
-          className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
-        >
+        {error && (
+          <p className="mt-2 text-xs text-destructive">{error}</p>
+        )}
+        <button type="submit" className="glass-cta mt-5">
           Masuk Dashboard
         </button>
       </form>
@@ -348,10 +352,16 @@ function Dashboard() {
     <main className="mabar-bg calm px-4 py-8 md:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          <h1
+            className="text-3xl font-extrabold tracking-tight text-white md:text-4xl"
+            style={{ textShadow: "0 2px 18px rgba(0,0,0,0.45)" }}
+          >
             Admin Split Team
           </h1>
-          <p className="mt-1 text-sm text-white/70">
+          <p
+            className="mt-2 text-sm text-white/80 sm:text-base"
+            style={{ textShadow: "0 1px 12px rgba(0,0,0,0.35)" }}
+          >
             Buat room mabar, share form link, kurasi player, lalu split team.
           </p>
         </header>

@@ -73,31 +73,46 @@
 }
 
 /* ---------------------------------------------------------------------------
- * App-wide background + glass-card visual system
+ * Liquid-glass design system (rebuild per UI/UX 7-principles brief)
  *
- * Two-layer composition:
- *   1. .mabar-bg : full-bleed background image (provided assets in /public)
- *      with a radial-gradient fallback if the image 404s. Responsive:
- *      portrait below 1024px, landscape from 1024px up.
- *   2. ::before  : dark/blue overlay (35–55% opacity for public, ~70% for
- *      admin via the .calm modifier) so cards stay readable.
- *   3. ::after   : faint 60×60 grid for depth without busy detail.
+ * Visual language:
+ *   - Background: provided ML-themed images (portrait < 1024px, landscape ≥).
+ *   - Overlay: stronger dark-blue veil so background SUPPORTS the UI
+ *     instead of competing with it. Plus a center spotlight that lifts
+ *     the primary card off the busy backdrop.
+ *   - Glass cards: translucent gradient fill + saturated backdrop blur +
+ *     subtle white inner-highlight border + soft shadow. Two variants:
+ *       .glass-card        — public/hero cards, more translucent
+ *       .glass-card-strong — admin data-heavy regions, more opaque
+ *   - Inputs/selects/textareas inside cards use .glass-input — softer
+ *     translucent surface that reads correctly on both glass and dark.
+ *   - Section pill .glass-pill for compact badges/buttons.
  *
- * Two card variants on top:
- *   .glass-card        : 86% white + backdrop blur — hero / public cards.
- *   .glass-card-strong : 95% white + lighter blur — admin data sections.
+ * Color tokens:
+ *   --hero-text   #FFFFFF                  — title on dark backdrop
+ *   --hero-subtle rgba(255,255,255,0.82)   — subtitle on dark backdrop
+ *   --card-text   #102033                  — title inside bright glass
+ *   --card-muted  rgba(16,32,51,0.68)      — muted text inside glass
  *
- * Public routes apply just `.mabar-bg`. Admin routes apply
- * `.mabar-bg .calm` so the data is more readable through a heavier veil.
- *
- * No copyrighted ML hero art is downloaded. The provided images come from
- * the user's local Downloads folder (see commit message for the move).
+ * Apply via:
+ *   <main className="mabar-bg">      … public pages
+ *   <main className="mabar-bg calm"> … admin (heavier overlay)
  * --------------------------------------------------------------------------- */
+
+:root {
+  --hero-text: #ffffff;
+  --hero-subtle: rgba(255, 255, 255, 0.82);
+  --hero-faint: rgba(255, 255, 255, 0.62);
+  --card-text: #102033;
+  --card-muted: rgba(16, 32, 51, 0.68);
+  --card-line: rgba(16, 32, 51, 0.12);
+  --glass-radius: 28px;
+  --glass-radius-lg: 32px;
+}
+
 .mabar-bg {
   background-color: #0a0e1f;
   color: #e6e9f5;
-  /* Comma-separated stack: image on top, gradient fallbacks below so the
-     page still looks intentional if the .webp 404s in dev / preview. */
   background-image:
     url("/backgroundtimsplitterportrait.webp"),
     radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
@@ -122,37 +137,50 @@
   }
 }
 
-/* Public readability overlay (35–55% per spec). */
+/* Public readability overlay — stronger than before so text stays legible
+ * on the busy ML backdrop, with a center spotlight to lift the card. */
 .mabar-bg::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(10, 14, 31, 0.45) 0%,
-    rgba(20, 30, 60, 0.55) 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 75% 60% at 50% 45%,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0) 60%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(5, 12, 28, 0.55) 0%,
+      rgba(15, 25, 55, 0.62) 100%
+    );
   pointer-events: none;
   z-index: 0;
 }
 
 /* Admin variant: heavier overlay so data tables stay readable. */
 .mabar-bg.calm::before {
-  background: linear-gradient(
-    135deg,
-    rgba(10, 14, 31, 0.7) 0%,
-    rgba(20, 30, 60, 0.78) 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 50% 40%,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 65%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(5, 12, 28, 0.78) 0%,
+      rgba(15, 25, 55, 0.82) 100%
+    );
 }
 
-/* Subtle 60×60 grid overlay — adds depth without busy detail. */
+/* Faint 60×60 grid for depth without busy detail. */
 .mabar-bg::after {
   content: "";
   position: fixed;
   inset: 0;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
   background-size: 60px 60px;
   pointer-events: none;
   z-index: 0;
@@ -166,25 +194,117 @@
 
 /* ---------------------------------------------------------------------------
  * Liquid-glass cards
- *
- * Use .glass-card for hero / public cards (more translucent, more blur).
- * Use .glass-card-strong for admin data tables / dense sections (more
- * opaque so rows stay legible).
  * --------------------------------------------------------------------------- */
 .glass-card {
-  background-color: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.78),
+    rgba(255, 255, 255, 0.48)
+  );
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 16px;
-  box-shadow: 0 18px 40px -24px rgba(10, 14, 31, 0.6);
+  border-radius: var(--glass-radius);
+  box-shadow:
+    0 24px 80px -20px rgba(0, 28, 84, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: var(--card-text);
 }
 
 .glass-card-strong {
-  background-color: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.92),
+    rgba(255, 255, 255, 0.78)
+  );
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 16px;
-  box-shadow: 0 14px 32px -22px rgba(10, 14, 31, 0.55);
+  border-radius: var(--glass-radius);
+  box-shadow:
+    0 14px 36px -22px rgba(0, 28, 84, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: var(--card-text);
 }
+
+/* Glass-styled inputs / selects / textareas. Tailwind utility .input still
+ * exists for legacy spots (public form), but new components should use this
+ * class for consistent feel. */
+.glass-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 15px;
+  color: var(--card-text);
+  outline: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 120ms, box-shadow 120ms, background 120ms;
+}
+
+.glass-input:focus {
+  border-color: rgba(31, 58, 95, 0.6);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 4px rgba(31, 58, 95, 0.18);
+}
+
+.glass-input::placeholder {
+  color: rgba(16, 32, 51, 0.45);
+}
+
+/* Primary CTA pill button — used on hero / submit / open-room. */
+.glass-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  padding: 0 24px;
+  background: linear-gradient(135deg, #1f3a5f 0%, #2a4f80 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 14px 30px -14px rgba(31, 58, 95, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 80ms, box-shadow 120ms, opacity 120ms;
+}
+
+.glass-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.glass-cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Compact glass pill — used by Open/Close/Archive/Delete row buttons. */
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--card-text);
+  transition: background 120ms, transform 80ms, opacity 120ms;
+}
+
+.glass-pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.glass-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+

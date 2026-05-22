@@ -189,23 +189,29 @@ function RoomForm() {
   }
 
   return (
-    <main className="mabar-bg px-4 py-10">
-      <div className="mx-auto w-full max-w-md">
+    <main className="mabar-bg flex min-h-[100dvh] items-start justify-center px-5 py-10 sm:items-center">
+      <div className="w-full max-w-[460px]">
         {loading ? (
-          <div className="glass-card border-dashed p-6 text-center text-sm text-muted-foreground">
+          <div className="glass-card border-dashed p-6 text-center text-sm" style={{ color: "var(--card-muted)" }}>
             Memuat room...
           </div>
         ) : roomMissing || !room ? (
-          <div className="glass-card p-5 text-sm">
+          <div className="glass-card p-6 text-sm sm:p-7">
             Room mabar tidak ditemukan.
           </div>
         ) : (
           <>
             <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-white/60">
+              <p
+                className="text-xs uppercase tracking-[0.18em] text-white/60"
+                style={{ textShadow: "0 1px 8px rgba(0,0,0,0.35)" }}
+              >
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+              <h1
+                className="mt-2 text-3xl font-extrabold tracking-tight text-white"
+                style={{ textShadow: "0 2px 18px rgba(0,0,0,0.45)" }}
+              >
                 {room.title}
               </h1>
               <p className="mt-2 text-sm text-white/70">
@@ -236,11 +242,11 @@ function RoomForm() {
             </header>
 
             {submittedLock ? (
-              <div className="glass-card p-5 text-sm">
-                <p className="font-medium text-foreground">
+              <div className="glass-card p-6 text-sm sm:p-7">
+                <p className="font-semibold" style={{ color: "var(--card-text)" }}>
                   Data kamu sudah masuk list mabar.
                 </p>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-2 leading-relaxed" style={{ color: "var(--card-muted)" }}>
                   Nickname{" "}
                   <span className="text-foreground font-medium">
                     {submittedLock.nickname}
@@ -248,23 +254,23 @@ function RoomForm() {
                   sudah tercatat untuk room ini. Tunggu admin split team dan
                   share hasilnya di grup WhatsApp.
                 </p>
-                <p className="mt-3 text-xs text-muted-foreground">
+                <p className="mt-3 text-xs" style={{ color: "var(--card-muted)" }}>
                   Kalau ada salah data, hubungi admin di grup WhatsApp.
                 </p>
               </div>
             ) : !formOpen ? (
-              <div className="glass-card p-5 text-sm">
+              <div className="glass-card p-6 text-sm sm:p-7">
                 {state?.message}
               </div>
             ) : (
               <form
                 onSubmit={onSubmit}
-                className="glass-card p-5 space-y-4"
+                className="glass-card p-6 space-y-4 sm:p-7"
               >
                 <Field label="Nama" error={errors.name}>
                   <input
                     type="text"
-                    className="input"
+                    className="glass-input"
                     value={form.name}
                     onChange={(e) => update("name", e.target.value)}
                     placeholder="Nama kamu"
@@ -275,7 +281,7 @@ function RoomForm() {
                 <Field label="Nickname ML" error={errors.nickname}>
                   <input
                     type="text"
-                    className="input"
+                    className="glass-input"
                     value={form.nickname}
                     onChange={(e) => update("nickname", e.target.value)}
                     placeholder="Nickname in-game"
@@ -285,7 +291,7 @@ function RoomForm() {
 
                 <Field label="Main Role" error={errors.main_role}>
                   <select
-                    className="input"
+                    className="glass-input"
                     value={form.main_role}
                     onChange={(e) => update("main_role", e.target.value as Role)}
                   >
@@ -300,7 +306,7 @@ function RoomForm() {
 
                 <Field label="Secondary Role (opsional)">
                   <select
-                    className="input"
+                    className="glass-input"
                     value={form.secondary_role}
                     onChange={(e) =>
                       update("secondary_role", e.target.value as Role)
@@ -317,7 +323,7 @@ function RoomForm() {
 
                 <Field label="Rank" error={errors.rank}>
                   <select
-                    className="input"
+                    className="glass-input"
                     value={form.rank}
                     onChange={(e) => update("rank", e.target.value as Rank)}
                   >
@@ -332,7 +338,7 @@ function RoomForm() {
 
                 <Field label="Status" error={errors.status}>
                   <select
-                    className="input"
+                    className="glass-input"
                     value={form.status}
                     onChange={(e) => update("status", e.target.value as Status)}
                   >
@@ -347,7 +353,7 @@ function RoomForm() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                  className="glass-cta mt-2"
                 >
                   {submitting ? "Mengirim..." : "Masuk List Mabar"}
                 </button>
@@ -361,22 +367,7 @@ function RoomForm() {
         )}
       </div>
 
-      <style>{`
-        .input {
-          width: 100%;
-          border: 1px solid var(--color-border);
-          background: var(--color-card);
-          color: var(--color-foreground);
-          border-radius: 8px;
-          padding: 10px 12px;
-          font-size: 14px;
-          outline: none;
-        }
-        .input:focus {
-          border-color: var(--color-primary);
-          box-shadow: 0 0 0 3px var(--color-secondary);
-        }
-      `}</style>
+      
     </main>
   );
 }
@@ -392,7 +383,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-foreground">
+      <span className="mb-1.5 block text-sm font-semibold" style={{ color: "var(--card-text)" }}>
         {label}
       </span>
       {children}
