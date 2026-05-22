@@ -124,9 +124,14 @@ export function splitTeams(players: Player[], reshuffle = false): SplitResult {
   return { teams, waitingList: remaining };
 }
 
-export function formatWhatsApp(result: SplitResult): string {
+export function formatWhatsApp(
+  result: SplitResult,
+  opts: { title?: string; mabarTime?: string } = {},
+): string {
+  const title = opts.title ?? "MABAR PAK LOGIN PAK";
+  const mabarTime = opts.mabarTime ?? "21.00 WIB";
   const lines: string[] = [];
-  lines.push("MABAR PAK LOGIN PAK - JAM 21.00 WIB");
+  lines.push(`${title.toUpperCase()} - JAM ${mabarTime}`);
   lines.push("");
   result.teams.forEach((team) => {
     lines.push(`TEAM ${team.index}`);
