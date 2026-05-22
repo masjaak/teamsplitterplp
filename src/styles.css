@@ -101,12 +101,13 @@
 
 :root {
   --hero-text: #ffffff;
-  --hero-subtle: rgba(255, 255, 255, 0.82);
+  --hero-subtle: rgba(255, 255, 255, 0.88);
   --hero-faint: rgba(255, 255, 255, 0.62);
   --card-text: #102033;
-  --card-muted: rgba(16, 32, 51, 0.68);
+  --card-body: rgba(16, 32, 51, 0.8);
+  --card-muted: rgba(16, 32, 51, 0.62);
   --card-line: rgba(16, 32, 51, 0.12);
-  --glass-radius: 28px;
+  --glass-radius: 30px;
   --glass-radius-lg: 32px;
 }
 
@@ -137,40 +138,29 @@
   }
 }
 
-/* Public readability overlay — stronger than before so text stays legible
- * on the busy ML backdrop, with a center spotlight to lift the card. */
+/* Public readability overlay — strong veil so the busy ML background
+ * supports the UI instead of fighting it. Card itself is genuinely
+ * translucent so the backdrop still shows through with depth. */
 .mabar-bg::before {
   content: "";
   position: fixed;
   inset: 0;
-  background:
-    radial-gradient(
-      ellipse 75% 60% at 50% 45%,
-      rgba(255, 255, 255, 0.18) 0%,
-      rgba(255, 255, 255, 0) 60%
-    ),
-    linear-gradient(
-      135deg,
-      rgba(5, 12, 28, 0.55) 0%,
-      rgba(15, 25, 55, 0.62) 100%
-    );
+  background: linear-gradient(
+    135deg,
+    rgba(5, 12, 28, 0.55) 0%,
+    rgba(15, 25, 55, 0.62) 100%
+  );
   pointer-events: none;
   z-index: 0;
 }
 
 /* Admin variant: heavier overlay so data tables stay readable. */
 .mabar-bg.calm::before {
-  background:
-    radial-gradient(
-      ellipse 70% 55% at 50% 40%,
-      rgba(255, 255, 255, 0.12) 0%,
-      rgba(255, 255, 255, 0) 65%
-    ),
-    linear-gradient(
-      135deg,
-      rgba(5, 12, 28, 0.78) 0%,
-      rgba(15, 25, 55, 0.82) 100%
-    );
+  background: linear-gradient(
+    135deg,
+    rgba(5, 12, 28, 0.78) 0%,
+    rgba(15, 25, 55, 0.82) 100%
+  );
 }
 
 /* Faint 60×60 grid for depth without busy detail. */
@@ -193,37 +183,41 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Liquid-glass cards
+ * Liquid-glass cards (per the user-supplied formula)
  * --------------------------------------------------------------------------- */
 .glass-card {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.78),
-    rgba(255, 255, 255, 0.48)
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0.18)
   );
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: var(--glass-radius);
   box-shadow:
-    0 24px 80px -20px rgba(0, 28, 84, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    0 20px 60px rgba(5, 18, 48, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   color: var(--card-text);
 }
 
+/* Admin data-heavy regions — same glass language but slightly more opaque
+ * so player tables and dense rows stay legible. */
 .glass-card-strong {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.92),
-    rgba(255, 255, 255, 0.78)
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.4)
   );
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: var(--glass-radius);
   box-shadow:
-    0 14px 36px -22px rgba(0, 28, 84, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    0 18px 50px rgba(5, 18, 48, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   color: var(--card-text);
 }
 
@@ -232,26 +226,28 @@
  * class for consistent feel. */
 .glass-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 14px;
-  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 16px;
+  padding: 14px 16px;
   font-size: 15px;
+  font-weight: 500;
   color: var(--card-text);
   outline: none;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   transition: border-color 120ms, box-shadow 120ms, background 120ms;
 }
 
 .glass-input:focus {
-  border-color: rgba(31, 58, 95, 0.6);
-  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(31, 58, 95, 0.55);
+  background: rgba(255, 255, 255, 0.78);
   box-shadow: 0 0 0 4px rgba(31, 58, 95, 0.18);
 }
 
 .glass-input::placeholder {
-  color: rgba(16, 32, 51, 0.45);
+  color: rgba(16, 32, 51, 0.42);
+  font-weight: 400;
 }
 
 /* Primary CTA pill button — used on hero / submit / open-room. */
