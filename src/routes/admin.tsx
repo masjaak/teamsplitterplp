@@ -216,6 +216,12 @@ function Dashboard() {
           </p>
         </header>
 
+        {/* Mabar Settings */}
+        <SettingsSection
+          settings={settings}
+          onSaved={(s) => setSettings(s)}
+        />
+
         {/* Stats */}
         <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
           <Stat label="Total Submit" value={stats.total} />
