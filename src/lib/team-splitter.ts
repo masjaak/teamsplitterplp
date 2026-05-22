@@ -40,7 +40,11 @@ function buildPool(players: Player[], reshuffle: boolean): Player[] {
   return order.flatMap((s) => (reshuffle ? shuffle(buckets[s]) : buckets[s]));
 }
 
-function pickForSlot(role: CoreRole, pool: Player[], teamAvgRank: number | null): { idx: number; forced: boolean } | null {
+function pickForSlot(
+  role: CoreRole,
+  pool: Player[],
+  teamAvgRank: number | null,
+): { idx: number; forced: boolean } | null {
   // 1. main role match
   let candidates = pool.map((p, idx) => ({ p, idx })).filter(({ p }) => p.main_role === role);
   let forced = false;
@@ -153,19 +157,39 @@ export function formatWhatsApp(
   }
   lines.push("CATATAN");
   lines.push("- Join sesuai team yang sudah dibagi.");
-  lines.push("- Kalau ada yang belum masuk, tunggu arahan admin.");
+  lines.push("- Kalau belum masuk team, tunggu arahan admin.");
   lines.push("- Jangan rebutan role, sudah dibagi biar lebih rapi.");
   return lines.join("\n");
 }
 
 export function exportCsv(players: Player[]): string {
-  const headers = ["name", "nickname", "main_role", "secondary_role", "rank", "status", "is_valid", "created_at"];
+  const headers = [
+    "name",
+    "nickname",
+    "main_role",
+    "secondary_role",
+    "rank",
+    "status",
+    "is_valid",
+    "created_at",
+  ];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows = players.map((p) =>
-    [p.name, p.nickname, p.main_role, p.secondary_role ?? "", p.rank, p.status, p.is_valid, p.created_at].map(esc).join(","),
+    [
+      p.name,
+      p.nickname,
+      p.main_role,
+      p.secondary_role ?? "",
+      p.rank,
+      p.status,
+      p.is_valid,
+      p.created_at,
+    ]
+      .map(esc)
+      .join(","),
   );
   return [headers.join(","), ...rows].join("\n");
 }
