@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      mabar_settings: {
+        Row: {
+          admin_note: string
+          created_at: string
+          form_status: string
+          id: string
+          mabar_time: string
+          max_players: number
+          registration_deadline: string
+          session_title: string
+          updated_at: string
+        }
+        Insert: {
+          admin_note?: string
+          created_at?: string
+          form_status?: string
+          id?: string
+          mabar_time?: string
+          max_players?: number
+          registration_deadline?: string
+          session_title?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string
+          created_at?: string
+          form_status?: string
+          id?: string
+          mabar_time?: string
+          max_players?: number
+          registration_deadline?: string
+          session_title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       players: {
         Row: {
           created_at: string

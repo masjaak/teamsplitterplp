@@ -19,6 +19,13 @@ import {
   exportCsv,
   type SplitResult,
 } from "@/lib/team-splitter";
+import {
+  fetchMabarSettings,
+  updateMabarSettings,
+  FORM_STATUSES,
+  type MabarSettings,
+  type FormStatus,
+} from "@/lib/mabar-settings";
 
 const PIN = "paklogin21";
 const STORAGE_KEY = "pakLoginAdminUnlocked";
@@ -94,11 +101,14 @@ function Dashboard() {
   const [filter, setFilter] = useState<FilterTab>("all");
   const [result, setResult] = useState<SplitResult | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
+  const [settings, setSettings] = useState<MabarSettings | null>(null);
 
   async function reload() {
     setLoading(true);
     try {
-      setPlayers(await fetchPlayers());
+      const [pl, st] = await Promise.all([fetchPlayers(), fetchMabarSettings()]);
+      setPlayers(pl);
+      setSettings(st);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal ambil data.");
     } finally {
@@ -154,7 +164,12 @@ function Dashboard() {
   async function handleCopyWA() {
     if (!result) return;
     try {
-      await navigator.clipboard.writeText(formatWhatsApp(result));
+      await navigator.clipboard.writeText(
+        formatWhatsApp(result, {
+          title: settings?.session_title,
+          mabarTime: settings?.mabar_time,
+        }),
+      );
       toast.success("Format WhatsApp berhasil dicopy.");
     } catch {
       toast.error("Gagal copy ke clipboard.");
@@ -200,6 +215,12 @@ function Dashboard() {
             Kurasi player, validasi data, lalu split team untuk mabar jam 21.00 WIB.
           </p>
         </header>
+
+        {/* Mabar Settings */}
+        <SettingsSection
+          settings={settings}
+          onSaved={(s) => setSettings(s)}
+        />
 
         {/* Stats */}
         <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
@@ -587,3 +608,187 @@ function DialogField({ label, children }: { label: string; children: React.React
     </label>
   );
 }
+
+function SettingsSection({
+  settings,
+  onSaved,
+}: {
+  settings: MabarSettings | null;
+  onSaved: (s: MabarSettings) => void;
+}) {
+  const [form, setForm] = useState<MabarSettings | null>(settings);
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
+
+  if (!form) {
+    return (
+      <section className="mb-6 rounded-xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
+        Memuat mabar settings...
+      </section>
+    );
+  }
+
+  async function save() {
+    if (!form) return;
+    if (!form.session_title.trim() || !form.mabar_time.trim() || !form.registration_deadline.trim()) {
+      toast.error("Judul, mabar time, dan deadline wajib diisi.");
+      return;
+    }
+    if (form.max_players < 5) {
+      toast.error("Max players minimal 5.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateMabarSettings(form.id, {
+        session_title: form.session_title.trim(),
+        mabar_time: form.mabar_time.trim(),
+        registration_deadline: form.registration_deadline.trim(),
+        max_players: form.max_players,
+        form_status: form.form_status,
+        admin_note: form.admin_note,
+      });
+      onSaved(form);
+      toast.success("Mabar settings disimpan.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal simpan settings.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Mabar Settings</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {form.session_title} · {form.mabar_time} · Form{" "}
+            <span className={form.form_status === "Open" ? "text-foreground" : "text-destructive"}>
+              {form.form_status}
+            </span>{" "}
+            · Max {form.max_players}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+        >
+          {open ? "Tutup" : "Edit"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <SettingField label="Session Title">
+            <input
+              className="settings-input"
+              value={form.session_title}
+              onChange={(e) => setForm({ ...form, session_title: e.target.value })}
+            />
+          </SettingField>
+          <SettingField label="Mabar Time">
+            <input
+              className="settings-input"
+              value={form.mabar_time}
+              onChange={(e) => setForm({ ...form, mabar_time: e.target.value })}
+              placeholder="21.00 WIB"
+            />
+          </SettingField>
+          <SettingField label="Registration Deadline">
+            <input
+              className="settings-input"
+              value={form.registration_deadline}
+              onChange={(e) => setForm({ ...form, registration_deadline: e.target.value })}
+              placeholder="20.50 WIB"
+            />
+          </SettingField>
+          <SettingField label="Max Players">
+            <input
+              type="number"
+              min={5}
+              className="settings-input"
+              value={form.max_players}
+              onChange={(e) => setForm({ ...form, max_players: Number(e.target.value) || 0 })}
+            />
+          </SettingField>
+          <SettingField label="Form Status">
+            <select
+              className="settings-input"
+              value={form.form_status}
+              onChange={(e) => setForm({ ...form, form_status: e.target.value as FormStatus })}
+            >
+              {FORM_STATUSES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </SettingField>
+          <SettingField label="Admin Note" className="md:col-span-2">
+            <textarea
+              className="settings-input min-h-[72px]"
+              value={form.admin_note}
+              onChange={(e) => setForm({ ...form, admin_note: e.target.value })}
+            />
+          </SettingField>
+          <div className="md:col-span-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setForm(settings);
+                setOpen(false);
+              }}
+              className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {saving ? "Menyimpan..." : "Simpan Settings"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        .settings-input {
+          width: 100%;
+          border: 1px solid var(--color-border);
+          background: var(--color-card);
+          color: var(--color-foreground);
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 14px;
+          outline: none;
+        }
+        .settings-input:focus { border-color: var(--color-primary); }
+      `}</style>
+    </section>
+  );
+}
+
+function SettingField({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={`block ${className ?? ""}`}>
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  );
+}
+
