@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { pairTeamsRandom } from "./bracketPairing";
 
@@ -124,7 +124,7 @@ export const createBracketFromGeneratedTeams = mutation({
   },
   handler: async (ctx, { roomCode, title, teamNames }) => {
     if (teamNames.length < 2) {
-      throw new Error("Butuh minimal 2 team untuk generate bracket.");
+      throw new ConvexError("Butuh minimal 2 team untuk generate bracket.");
     }
 
     // Reset any prior bracket for this room.
@@ -194,12 +194,12 @@ export const updateMatchResult = mutation({
   },
   handler: async (ctx, { matchId, teamAScore, teamBScore, winnerTeamName }) => {
     const match = await ctx.db.get(matchId);
-    if (!match) throw new Error("Match tidak ditemukan.");
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
     if (match.status === MATCH_STATUS.Bye) {
-      throw new Error("BYE tidak bisa diubah.");
+      throw new ConvexError("BYE tidak bisa diubah.");
     }
     if (winnerTeamName !== match.teamAName && winnerTeamName !== match.teamBName) {
-      throw new Error("Winner harus salah satu dari Team A atau Team B.");
+      throw new ConvexError("Winner harus salah satu dari Team A atau Team B.");
     }
     const loser =
       winnerTeamName === match.teamAName ? match.teamBName : match.teamAName;
@@ -222,9 +222,9 @@ export const resetMatchResult = mutation({
   args: { matchId: v.id("bracketMatches") },
   handler: async (ctx, { matchId }) => {
     const match = await ctx.db.get(matchId);
-    if (!match) throw new Error("Match tidak ditemukan.");
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
     if (match.status === MATCH_STATUS.Bye) {
-      throw new Error("BYE tidak bisa di-reset.");
+      throw new ConvexError("BYE tidak bisa di-reset.");
     }
     await ctx.db.patch(matchId, {
       teamAScore: undefined,

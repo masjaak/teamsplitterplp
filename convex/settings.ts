@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
 const DEFAULT_CLOSED_MESSAGE =
@@ -63,23 +63,23 @@ export const saveSettings = mutation({
   },
   handler: async (ctx, { id, patch }) => {
     const existing = await ctx.db.get(id);
-    if (!existing) throw new Error("Settings tidak ditemukan.");
+    if (!existing) throw new ConvexError("Settings tidak ditemukan.");
 
     if (
       patch.maxPlayers !== undefined &&
       (!Number.isFinite(patch.maxPlayers) || patch.maxPlayers < 5)
     ) {
-      throw new Error("Max players minimal 5.");
+      throw new ConvexError("Max players minimal 5.");
     }
     if (
       patch.registrationStatus !== undefined &&
       patch.registrationStatus !== "Open" &&
       patch.registrationStatus !== "Closed"
     ) {
-      throw new Error("Registration status harus 'Open' atau 'Closed'.");
+      throw new ConvexError("Registration status harus 'Open' atau 'Closed'.");
     }
     if (patch.closedMessage !== undefined && !patch.closedMessage.trim()) {
-      throw new Error("Closed message tidak boleh kosong.");
+      throw new ConvexError("Closed message tidak boleh kosong.");
     }
 
     await ctx.db.patch(id, {

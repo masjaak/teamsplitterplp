@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
 // ---------------------------------------------------------------------------
@@ -95,14 +95,14 @@ export const submitPlayer = mutation({
   handler: async (ctx, args) => {
     const name = args.name.trim();
     const nickname = args.nickname.trim();
-    if (!name) throw new Error("Nama belum diisi.");
-    if (!nickname) throw new Error("Nickname ML belum diisi.");
-    if (!args.mainRole) throw new Error("Pilih role utama dulu.");
-    if (!args.rank) throw new Error("Pilih rank dulu.");
-    if (!args.status) throw new Error("Pilih status dulu.");
+    if (!name) throw new ConvexError("Nama belum diisi.");
+    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
+    if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
+    if (!args.rank) throw new ConvexError("Pilih rank dulu.");
+    if (!args.status) throw new ConvexError("Pilih status dulu.");
 
     const dup = await findDup(ctx, nickname);
-    if (dup) throw new Error("Nickname ini sudah masuk list.");
+    if (dup) throw new ConvexError("Nickname ini sudah masuk list.");
 
     const now = Date.now();
     return await ctx.db.insert("players", {
@@ -132,18 +132,18 @@ export const submitPlayerToRoom = mutation({
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
       .unique();
-    if (!room) throw new Error("Room mabar tidak ditemukan.");
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
 
     const name = args.name.trim();
     const nickname = args.nickname.trim();
-    if (!name) throw new Error("Nama belum diisi.");
-    if (!nickname) throw new Error("Nickname ML belum diisi.");
-    if (!args.mainRole) throw new Error("Pilih role utama dulu.");
-    if (!args.rank) throw new Error("Pilih rank dulu.");
-    if (!args.status) throw new Error("Pilih status dulu.");
+    if (!name) throw new ConvexError("Nama belum diisi.");
+    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
+    if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
+    if (!args.rank) throw new ConvexError("Pilih rank dulu.");
+    if (!args.status) throw new ConvexError("Pilih status dulu.");
 
     const dup = await findDup(ctx, nickname, args.roomCode);
-    if (dup) throw new Error("Nickname ini sudah masuk list untuk room ini.");
+    if (dup) throw new ConvexError("Nickname ini sudah masuk list untuk room ini.");
 
     const now = Date.now();
     return await ctx.db.insert("players", {
@@ -177,18 +177,18 @@ export const updatePlayer = mutation({
   },
   handler: async (ctx, { id, patch }) => {
     const existing = await ctx.db.get(id);
-    if (!existing) throw new Error("Player tidak ditemukan.");
+    if (!existing) throw new ConvexError("Player tidak ditemukan.");
 
     const next: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
 
     if (patch.name !== undefined) {
       const name = patch.name.trim();
-      if (!name) throw new Error("Nama tidak boleh kosong.");
+      if (!name) throw new ConvexError("Nama tidak boleh kosong.");
       next.name = name;
     }
     if (patch.nickname !== undefined) {
       const nickname = patch.nickname.trim();
-      if (!nickname) throw new Error("Nickname tidak boleh kosong.");
+      if (!nickname) throw new ConvexError("Nickname tidak boleh kosong.");
       // Dup check scoped to the player's own room (if any).
       const dup = await findDup(
         ctx,
@@ -196,7 +196,7 @@ export const updatePlayer = mutation({
         (existing as { roomCode?: string }).roomCode,
       );
       if (dup && (dup as { _id: unknown })._id !== id) {
-        throw new Error("Nickname ini sudah dipakai player lain.");
+        throw new ConvexError("Nickname ini sudah dipakai player lain.");
       }
       next.nickname = nickname;
     }

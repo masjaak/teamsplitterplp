@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
   normalizeRoomSlug,
@@ -150,14 +150,14 @@ export const createRoom = mutation({
       const normalized = normalizeRoomSlug(args.customRoomCode);
       const validation = validateRoomSlug(normalized);
       if (!validation.ok) {
-        throw new Error(validation.error);
+        throw new ConvexError(validation.error);
       }
       const dup = await ctx.db
         .query("rooms")
         .withIndex("by_roomCode", (q) => q.eq("roomCode", normalized))
         .unique();
       if (dup) {
-        throw new Error(SLUG_ERRORS.duplicate);
+        throw new ConvexError(SLUG_ERRORS.duplicate);
       }
       roomCode = normalized;
     }
@@ -179,7 +179,7 @@ export const createRoom = mutation({
       }
 
       if (!roomCode) {
-        throw new Error("Gagal generate roomCode unik. Coba sekali lagi.");
+        throw new ConvexError("Gagal generate roomCode unik. Coba sekali lagi.");
       }
     }
 
@@ -238,14 +238,14 @@ export const updateRoom = mutation({
     const existing = await ctx.db.get(id);
 
     if (!existing) {
-      throw new Error("Room tidak ditemukan.");
+      throw new ConvexError("Room tidak ditemukan.");
     }
 
     if (
       patch.maxPlayers !== undefined &&
       (!Number.isFinite(patch.maxPlayers) || patch.maxPlayers < 5)
     ) {
-      throw new Error("Max players minimal 5.");
+      throw new ConvexError("Max players minimal 5.");
     }
 
     if (
@@ -254,11 +254,11 @@ export const updateRoom = mutation({
       patch.status !== "Closed" &&
       patch.status !== "Archived"
     ) {
-      throw new Error("Status room harus Open, Closed, atau Archived.");
+      throw new ConvexError("Status room harus Open, Closed, atau Archived.");
     }
 
     if (patch.closedMessage !== undefined && !patch.closedMessage.trim()) {
-      throw new Error("Closed message tidak boleh kosong.");
+      throw new ConvexError("Closed message tidak boleh kosong.");
     }
 
     if (
@@ -267,7 +267,7 @@ export const updateRoom = mutation({
       patch.timezoneLabel !== "WITA" &&
       patch.timezoneLabel !== "WIT"
     ) {
-      throw new Error("Zona waktu harus WIB, WITA, atau WIT.");
+      throw new ConvexError("Zona waktu harus WIB, WITA, atau WIT.");
     }
 
     const next: Partial<{
@@ -336,11 +336,11 @@ export const openRoom = mutation({
     const room = await ctx.db.get(id);
 
     if (!room) {
-      throw new Error("Room tidak ditemukan.");
+      throw new ConvexError("Room tidak ditemukan.");
     }
 
     if (room.status === "Archived") {
-      throw new Error("Room ini sudah di-archive.");
+      throw new ConvexError("Room ini sudah di-archive.");
     }
 
     await ctx.db.patch(id, {
@@ -360,7 +360,7 @@ export const closeRoom = mutation({
     const room = await ctx.db.get(id);
 
     if (!room) {
-      throw new Error("Room tidak ditemukan.");
+      throw new ConvexError("Room tidak ditemukan.");
     }
 
     await ctx.db.patch(id, {
@@ -380,7 +380,7 @@ export const archiveRoom = mutation({
     const room = await ctx.db.get(id);
 
     if (!room) {
-      throw new Error("Room tidak ditemukan.");
+      throw new ConvexError("Room tidak ditemukan.");
     }
 
     const now = Date.now();
@@ -406,7 +406,7 @@ export const deleteRoom = mutation({
   handler: async (ctx, { id }) => {
     const room = await ctx.db.get(id);
     if (!room) {
-      throw new Error("Room tidak ditemukan.");
+      throw new ConvexError("Room tidak ditemukan.");
     }
 
     // Refuse if any player has submitted to this room.
@@ -415,7 +415,7 @@ export const deleteRoom = mutation({
       .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
       .first();
     if (playerSample) {
-      throw new Error(
+      throw new ConvexError(
         "Room ini sudah punya player. Gunakan Archive Room agar data tidak hilang.",
       );
     }
@@ -426,7 +426,7 @@ export const deleteRoom = mutation({
       .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
       .first();
     if (bracketSample) {
-      throw new Error(
+      throw new ConvexError(
         "Room ini sudah punya bracket. Gunakan Archive Room agar data tidak hilang.",
       );
     }
