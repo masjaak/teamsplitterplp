@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "include": ["./**/*"],
-  "exclude": ["./_generated"],
+  "exclude": ["./_generated", "./**/*.test.ts"],
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext"],
