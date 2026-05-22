@@ -8,7 +8,10 @@
  * @module
  */
 
+import type * as bracketPairing from "../bracketPairing.js";
+import type * as brackets from "../brackets.js";
 import type * as players from "../players.js";
+import type * as roomSlug from "../roomSlug.js";
 import type * as rooms from "../rooms.js";
 import type * as settings from "../settings.js";
 
@@ -19,7 +22,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  bracketPairing: typeof bracketPairing;
+  brackets: typeof brackets;
   players: typeof players;
+  roomSlug: typeof roomSlug;
   rooms: typeof rooms;
   settings: typeof settings;
 }>;
