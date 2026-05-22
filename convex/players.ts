@@ -143,7 +143,7 @@ export const submitPlayerToRoom = mutation({
     if (!args.status) throw new Error("Pilih status dulu.");
 
     const dup = await findDup(ctx, nickname, args.roomCode);
-    if (dup) throw new Error("Nickname ini sudah masuk list.");
+    if (dup) throw new Error("Nickname ini sudah masuk list untuk room ini.");
 
     const now = Date.now();
     return await ctx.db.insert("players", {

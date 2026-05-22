@@ -19,6 +19,11 @@ import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
 } from "@/lib/roomTime";
+import {
+  readSubmissionLock,
+  writeSubmissionLock,
+  type SubmissionLock,
+} from "@/lib/submissionLock";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -60,13 +65,24 @@ function RoomForm() {
     Partial<Record<keyof FormState, string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(
+    null,
+  );
   const [room, setRoom] = useState<Room | null>(null);
   const [roomMissing, setRoomMissing] = useState(false);
   const [playerCount, setPlayerCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const isMountedRef = useRef(true);
+
+  // Read the per-device lock on mount (and whenever the room code changes).
+  // If a lock exists, the user has already submitted to this room from this
+  // browser → we render the "submitted" state instead of the form.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const existing = readSubmissionLock(roomCode, window.localStorage);
+    if (existing) setSubmittedLock(existing);
+  }, [roomCode]);
 
   async function refresh() {
     try {
@@ -151,8 +167,16 @@ function RoomForm() {
         rank: form.rank as Rank,
         status: form.status as Status,
       });
+      const lock: SubmissionLock = {
+        name: form.name.trim(),
+        nickname: form.nickname.trim(),
+        submittedAt: Date.now(),
+      };
+      if (typeof window !== "undefined") {
+        writeSubmissionLock(roomCode, lock, window.localStorage);
+      }
       setForm(initial);
-      setSuccess(true);
+      setSubmittedLock(lock);
       setRoom(fresh);
       setPlayerCount(cnt + 1);
     } catch (err) {
@@ -210,27 +234,24 @@ function RoomForm() {
               )}
             </header>
 
-            {success && (
-              <div className="mb-4 rounded-lg border border-border bg-secondary p-4 text-sm text-secondary-foreground">
-                Data kamu sudah masuk list mabar. Tunggu admin split team jam{" "}
-                {room.registrationDeadlineAt
-                  ? formatRoomSchedule(
-                      room.registrationDeadlineAt,
-                      room.timezoneLabel,
-                    )
-                  : room.registrationDeadline}
-                .
-                <button
-                  type="button"
-                  className="ml-2 underline"
-                  onClick={() => setSuccess(false)}
-                >
-                  Isi lagi
-                </button>
+            {submittedLock ? (
+              <div className="rounded-xl border border-border bg-card p-5 text-sm">
+                <p className="font-medium text-foreground">
+                  Data kamu sudah masuk list mabar.
+                </p>
+                <p className="mt-2 text-muted-foreground">
+                  Nickname{" "}
+                  <span className="text-foreground font-medium">
+                    {submittedLock.nickname}
+                  </span>{" "}
+                  sudah tercatat untuk room ini. Tunggu admin split team dan
+                  share hasilnya di grup WhatsApp.
+                </p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Kalau ada salah data, hubungi admin di grup WhatsApp.
+                </p>
               </div>
-            )}
-
-            {!formOpen ? (
+            ) : !formOpen ? (
               <div className="rounded-xl border border-border bg-card p-5 text-sm">
                 {state?.message}
               </div>
