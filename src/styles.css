@@ -186,13 +186,29 @@
 
 /* ---------------------------------------------------------------------------
  * Liquid-glass cards (per the user-supplied formula)
+ *
+ * The card uses the PRE-BLURRED background asset as its inner surface with
+ * background-attachment: fixed — the asset stays viewport-aligned so each
+ * card looks like a frosted-glass slab cut out of the same image plane that
+ * sits behind the page. Combined with a translucent white gradient overlay,
+ * inset highlights, and saturated backdrop-filter, this gives genuine
+ * optical depth instead of a flat rgba(white) box.
+ *
+ * Mobile gets the portrait blur asset; desktop ≥1024px swaps to landscape.
  * --------------------------------------------------------------------------- */
 .glass-card {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.34),
-    rgba(255, 255, 255, 0.18)
-  );
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.18);
+  background-image:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.34),
+      rgba(255, 255, 255, 0.18)
+    ),
+    url("/backgroundtimsplitterportraitblur.webp");
+  background-attachment: scroll, fixed;
+  background-size: auto, cover;
+  background-position: center, center;
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.32);
@@ -204,23 +220,68 @@
   color: var(--card-text);
 }
 
-/* Admin data-heavy regions — same glass language but slightly more opaque
- * so player tables and dense rows stay legible. */
+@media (min-width: 1024px) {
+  .glass-card {
+    background-image:
+      linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.34),
+        rgba(255, 255, 255, 0.18)
+      ),
+      url("/backgroundtimsplitterlandscapeblur.webp");
+  }
+}
+
+/* Admin data-heavy regions — same blur asset, more opaque white veil so
+ * dense rows stay legible. */
 .glass-card-strong {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0.4)
-  );
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.4);
+  background-image:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.6),
+      rgba(255, 255, 255, 0.42)
+    ),
+    url("/backgroundtimsplitterportraitblur.webp");
+  background-attachment: scroll, fixed;
+  background-size: auto, cover;
+  background-position: center, center;
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: var(--glass-radius);
   box-shadow:
     0 18px 50px rgba(5, 18, 48, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   color: var(--card-text);
+}
+
+@media (min-width: 1024px) {
+  .glass-card-strong {
+    background-image:
+      linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.6),
+        rgba(255, 255, 255, 0.42)
+      ),
+      url("/backgroundtimsplitterlandscapeblur.webp");
+  }
+}
+
+/* Tailwind theme tokens (text-foreground / text-muted-foreground) default
+ * to dark/gray which fade on translucent surfaces. Inside any glass card,
+ * map them onto our card-text / card-body / card-muted tokens so labels,
+ * helper text, and headings read with the intended dark-navy contrast. */
+.glass-card .text-foreground,
+.glass-card-strong .text-foreground {
+  color: var(--card-text);
+}
+
+.glass-card .text-muted-foreground,
+.glass-card-strong .text-muted-foreground {
+  color: var(--card-muted);
 }
 
 /* Glass-styled inputs / selects / textareas — spec values for contrast.

@@ -689,7 +689,7 @@ function RoomSection({
         <div className="mt-4 flex flex-col gap-2 md:flex-row md:items-center">
           <label className="text-xs text-muted-foreground md:w-32">Pilih room</label>
           <select
-            className="settings-input md:flex-1"
+            className="glass-input md:flex-1"
             value={selectedRoom?.id ?? ""}
             onChange={(e) => onSelect(e.target.value)}
           >
@@ -745,7 +745,7 @@ function RoomSection({
           <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center">
             <input
               readOnly
-              className="settings-input md:flex-1 truncate"
+              className="glass-input md:flex-1 truncate"
               value={formUrl}
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -821,20 +821,6 @@ function RoomSection({
           </div>
         </div>
       )}
-
-      <style>{`
-        .settings-input {
-          width: 100%;
-          border: 1px solid var(--color-border);
-          background: var(--color-card);
-          color: var(--color-foreground);
-          border-radius: 8px;
-          padding: 8px 12px;
-          font-size: 14px;
-          outline: none;
-        }
-        .settings-input:focus { border-color: var(--color-primary); }
-      `}</style>
     </section>
   );
 }
@@ -927,14 +913,14 @@ function RoomCreateForm({
     <div className="mt-4 grid gap-3 md:grid-cols-2">
       <SettingField label="Room Title">
         <input
-          className="settings-input"
+          className="glass-input"
           value={form.title}
           onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
       </SettingField>
       <SettingField label="Zona Waktu">
         <select
-          className="settings-input"
+          className="glass-input"
           value={form.timezoneLabel}
           onChange={(e) =>
             setForm({ ...form, timezoneLabel: e.target.value as TzLabel })
@@ -948,7 +934,7 @@ function RoomCreateForm({
       <SettingField label="Jadwal Mabar">
         <input
           type="datetime-local"
-          className="settings-input"
+          className="glass-input"
           value={form.matchAtLocal}
           onChange={(e) => setForm({ ...form, matchAtLocal: e.target.value })}
         />
@@ -956,7 +942,7 @@ function RoomCreateForm({
       <SettingField label="Deadline Pendaftaran">
         <input
           type="datetime-local"
-          className="settings-input"
+          className="glass-input"
           value={form.deadlineAtLocal}
           onChange={(e) =>
             setForm({ ...form, deadlineAtLocal: e.target.value })
@@ -967,7 +953,7 @@ function RoomCreateForm({
         <input
           type="number"
           min={5}
-          className="settings-input"
+          className="glass-input"
           value={form.maxPlayers}
           onChange={(e) =>
             setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })
@@ -976,7 +962,7 @@ function RoomCreateForm({
       </SettingField>
       <SettingField label="Custom Room Link" className="md:col-span-2">
         <input
-          className="settings-input"
+          className="glass-input"
           value={form.customRoomCode}
           onChange={(e) => {
             setForm({ ...form, customRoomCode: e.target.value });
@@ -1008,7 +994,7 @@ function RoomCreateForm({
       </SettingField>
       <SettingField label="Closed Message" className="md:col-span-2">
         <textarea
-          className="settings-input min-h-[72px]"
+          className="glass-input min-h-[72px]"
           value={form.closedMessage}
           onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
         />
@@ -1221,14 +1207,14 @@ function RoomEditSection({
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <SettingField label="Room Title">
             <input
-              className="settings-input"
+              className="glass-input"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </SettingField>
           <SettingField label="Zona Waktu">
             <select
-              className="settings-input"
+              className="glass-input"
               value={tzLabel}
               onChange={(e) => setTzLabel(e.target.value as TzLabel)}
             >
@@ -1240,7 +1226,7 @@ function RoomEditSection({
           <SettingField label="Jadwal Mabar">
             <input
               type="datetime-local"
-              className="settings-input"
+              className="glass-input"
               value={matchAtLocal}
               onChange={(e) => setMatchAtLocal(e.target.value)}
             />
@@ -1248,7 +1234,7 @@ function RoomEditSection({
           <SettingField label="Deadline Pendaftaran">
             <input
               type="datetime-local"
-              className="settings-input"
+              className="glass-input"
               value={deadlineAtLocal}
               onChange={(e) => setDeadlineAtLocal(e.target.value)}
             />
@@ -1257,14 +1243,14 @@ function RoomEditSection({
             <input
               type="number"
               min={5}
-              className="settings-input"
+              className="glass-input"
               value={form.maxPlayers}
               onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
             />
           </SettingField>
           <SettingField label="Closed Message" className="md:col-span-2">
             <textarea
-              className="settings-input min-h-[72px]"
+              className="glass-input min-h-[72px]"
               value={form.closedMessage}
               onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
             />
@@ -1806,7 +1792,7 @@ function BracketMatchCard({
           type="number"
           min={0}
           inputMode="numeric"
-          className="settings-input"
+          className="glass-input"
           placeholder="Skor A"
           value={scoreA}
           onChange={(e) => setScoreA(e.target.value)}
@@ -1815,7 +1801,7 @@ function BracketMatchCard({
           type="number"
           min={0}
           inputMode="numeric"
-          className="settings-input"
+          className="glass-input"
           placeholder="Skor B"
           value={scoreB}
           onChange={(e) => setScoreB(e.target.value)}
@@ -1823,7 +1809,7 @@ function BracketMatchCard({
       </div>
       <div className="mt-2">
         <select
-          className="settings-input"
+          className="glass-input"
           value={winner}
           onChange={(e) => setWinner(e.target.value)}
         >
