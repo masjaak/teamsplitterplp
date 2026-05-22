@@ -14,7 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      players: {
+        Row: {
+          created_at: string
+          id: string
+          is_valid: boolean
+          main_role: string
+          name: string
+          nickname: string
+          rank: string
+          secondary_role: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_valid?: boolean
+          main_role: string
+          name: string
+          nickname: string
+          rank: string
+          secondary_role?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_valid?: boolean
+          main_role?: string
+          name?: string
+          nickname?: string
+          rank?: string
+          secondary_role?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
