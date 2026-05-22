@@ -7,10 +7,12 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { ConvexProvider } from "convex/react";
 
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
+import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
 
 function NotFoundComponent() {
   return (
@@ -112,11 +114,33 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const convex = getConvexClient();
+
+  if (!convex) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md rounded-xl border border-border bg-card p-6 text-center">
+          <h1 className="text-lg font-semibold text-foreground">
+            App belum terhubung ke database.
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {MISSING_CONVEX_URL_MESSAGE}
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code>{" "}
+            di environment variables, lalu redeploy.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster position="top-center" richColors />
+      <ConvexProvider client={convex}>
+        <Outlet />
+        <Toaster position="top-center" richColors />
+      </ConvexProvider>
     </QueryClientProvider>
   );
 }

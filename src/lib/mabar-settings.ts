@@ -1,8 +1,15 @@
-import { supabase } from "@/integrations/supabase/client";
+import { getConvexClient } from "./convex";
+// `anyApi` is Convex's untyped function-reference proxy. Avoids depending
+// on `convex/_generated/api` (which only exists after `npx convex dev`).
+import { anyApi } from "convex/server";
+const api = anyApi;
 
 export const FORM_STATUSES = ["Open", "Closed"] as const;
 export type FormStatus = (typeof FORM_STATUSES)[number];
 
+// Public-facing settings shape used across the app. The fields stay snake_case
+// so the existing routes / UI / migration code don't have to change.
+// `id` is the Convex document ID.
 export type MabarSettings = {
   id: string;
   session_title: string;
@@ -19,76 +26,120 @@ export type MabarSettings = {
 export const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
 
-export const DEFAULT_SETTINGS: Omit<MabarSettings, "id" | "created_at" | "updated_at"> = {
-  session_title: "Mabar Pak Login Pak",
+// `session_title` and `admin_note` aren't stored in Convex (per the new
+// schema). We keep them as constant defaults so the existing UI strings
+// don't have to change.
+export const SESSION_TITLE_DEFAULT = "Mabar Pak Login Pak";
+export const ADMIN_NOTE_DEFAULT =
+  "Isi data sesuai role utama biar split team lebih rapi.";
+
+export const DEFAULT_SETTINGS: Omit<
+  MabarSettings,
+  "id" | "created_at" | "updated_at"
+> = {
+  session_title: SESSION_TITLE_DEFAULT,
   mabar_time: "21.00 WIB",
   registration_deadline: "20.50 WIB",
   max_players: 50,
   form_status: "Open",
-  admin_note: "Isi data sesuai role utama biar split team lebih rapi.",
+  admin_note: ADMIN_NOTE_DEFAULT,
   closed_message: DEFAULT_CLOSED_MESSAGE,
 };
 
-export async function fetchMabarSettings(): Promise<MabarSettings> {
-  const { data, error } = await supabase
-    .from("mabar_settings")
-    .select("*")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (data) {
-    // Defensive: closed_message is NOT NULL with a default in the DB, but if a stale
-    // schema cache returns it as null/undefined we fall back to the default copy.
-    const row = data as Partial<MabarSettings> & { closed_message?: string | null };
-    return {
-      ...(row as MabarSettings),
-      closed_message: row.closed_message?.trim() ? row.closed_message : DEFAULT_CLOSED_MESSAGE,
-    };
+// ---------------------------------------------------------------------------
+// Convex row → snake_case MabarSettings adapter
+// ---------------------------------------------------------------------------
+
+type ConvexSettingsRow = {
+  _id: string;
+  registrationStatus: string;
+  maxPlayers: number;
+  registrationDeadline: string;
+  matchTime: string;
+  closedMessage: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+function rowToSettings(row: ConvexSettingsRow): MabarSettings {
+  return {
+    id: row._id,
+    session_title: SESSION_TITLE_DEFAULT,
+    mabar_time: row.matchTime,
+    registration_deadline: row.registrationDeadline,
+    max_players: row.maxPlayers,
+    form_status: (row.registrationStatus as FormStatus) ?? "Open",
+    admin_note: ADMIN_NOTE_DEFAULT,
+    closed_message: row.closedMessage?.trim()
+      ? row.closedMessage
+      : DEFAULT_CLOSED_MESSAGE,
+    created_at: new Date(row.createdAt).toISOString(),
+    updated_at: new Date(row.updatedAt).toISOString(),
+  };
+}
+
+function client() {
+  const c = getConvexClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
   }
-  // Auto-create default row if missing.
-  const { data: inserted, error: insertErr } = await supabase
-    .from("mabar_settings")
-    .insert(DEFAULT_SETTINGS)
-    .select("*")
-    .single();
-  if (insertErr) throw insertErr;
-  return inserted as MabarSettings;
+  return c;
+}
+
+// ---------------------------------------------------------------------------
+// Public API (same shape as before so routes keep working)
+// ---------------------------------------------------------------------------
+
+export async function fetchMabarSettings(): Promise<MabarSettings> {
+  const c = client();
+  let row = (await c.query(api.settings.getSettings, {})) as
+    | ConvexSettingsRow
+    | null;
+  if (!row) {
+    // Auto-create the default row on first call.
+    await c.mutation(api.settings.ensureDefaultSettings, {});
+    row = (await c.query(api.settings.getSettings, {})) as
+      | ConvexSettingsRow
+      | null;
+    if (!row) throw new Error("Gagal init mabar settings.");
+  }
+  return rowToSettings(row);
 }
 
 export async function updateMabarSettings(
   id: string,
   patch: Partial<Omit<MabarSettings, "id" | "created_at" | "updated_at">>,
-) {
-  const { error } = await supabase.from("mabar_settings").update(patch).eq("id", id);
-  if (error) throw error;
+): Promise<void> {
+  // Map snake_case → camelCase. Fields not stored in Convex (session_title,
+  // admin_note) are silently dropped.
+  const next: Record<string, unknown> = {};
+  if (patch.mabar_time !== undefined) next.matchTime = patch.mabar_time;
+  if (patch.registration_deadline !== undefined)
+    next.registrationDeadline = patch.registration_deadline;
+  if (patch.max_players !== undefined) next.maxPlayers = patch.max_players;
+  if (patch.form_status !== undefined)
+    next.registrationStatus = patch.form_status;
+  if (patch.closed_message !== undefined)
+    next.closedMessage = patch.closed_message;
+
+  if (Object.keys(next).length === 0) return;
+
+  await client().mutation(api.settings.saveSettings, { id, patch: next });
 }
 
 export async function countValidPlayers(): Promise<number> {
-  const { count, error } = await supabase
-    .from("players")
-    .select("id", { count: "exact", head: true })
-    .eq("is_valid", true);
-  if (error) throw error;
-  return count ?? 0;
+  const n = (await client().query(api.players.getValidPlayerCount, {})) as
+    | number
+    | null;
+  return n ?? 0;
 }
 
 // ---------------------------------------------------------------------------
-// Registration state
+// Registration state helpers (unchanged)
 // ---------------------------------------------------------------------------
-//
-// The mabar_time and registration_deadline columns are free-text "HH.MM WIB"
-// strings (e.g. "20.50 WIB"). We parse those into "today at that local time"
-// and compare to the browser clock. Indonesia is the target audience so this
-// stays accurate enough; any unparseable input is treated as "no schedule
-// constraint" (we do not lock people out on bad input).
 
 const TIME_RE = /(\d{1,2})[.:](\d{2})/;
 
-/**
- * Parse a free-text time like "20.50 WIB" or "20:50" into today's Date.
- * Returns null if the input cannot be parsed.
- */
 export function parseTodayTime(
   text: string | null | undefined,
   now: Date = new Date(),
@@ -113,35 +164,29 @@ export type RegistrationReason =
   | "match_started";
 
 export type RegistrationState = {
-  /** Effective status after applying all auto-close rules. */
   effectiveStatus: FormStatus;
-  /** Why we ended up in this state. */
   reason: RegistrationReason;
-  /** Public-facing message to show when effectiveStatus is "Closed". */
   message: string;
-  /** True if the manual form_status flag is "Closed". */
   isManualClosed: boolean;
   isFull: boolean;
   isDeadlinePassed: boolean;
   isMatchStarted: boolean;
 };
 
-const QUOTA_MESSAGE = "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const QUOTA_MESSAGE =
+  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
 const DEADLINE_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MESSAGE = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
 
-/**
- * Compute the effective registration state.
- *
- * Manual `Closed` always closes. Manual `Open` cannot override quota full,
- * deadline passed, or match time passed — those are checked first so the
- * displayed message is the most specific one for the user.
- */
 export function computeRegistrationState(
   settings: Pick<
     MabarSettings,
-    "form_status" | "max_players" | "registration_deadline" | "mabar_time" | "closed_message"
+    | "form_status"
+    | "max_players"
+    | "registration_deadline"
+    | "mabar_time"
+    | "closed_message"
   >,
   validPlayerCount: number,
   now: Date = new Date(),
@@ -154,7 +199,6 @@ export function computeRegistrationState(
   const isMatchStarted = !!matchTime && now.getTime() >= matchTime.getTime();
   const isManualClosed = settings.form_status === "Closed";
 
-  // Order of specificity (most "final" first).
   if (isMatchStarted) {
     return {
       effectiveStatus: "Closed",
@@ -189,7 +233,8 @@ export function computeRegistrationState(
     };
   }
   if (isManualClosed) {
-    const closedMessage = settings.closed_message?.trim() || DEFAULT_CLOSED_MESSAGE;
+    const closedMessage =
+      settings.closed_message?.trim() || DEFAULT_CLOSED_MESSAGE;
     return {
       effectiveStatus: "Closed",
       reason: "manual_closed",
