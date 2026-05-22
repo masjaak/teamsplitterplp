@@ -31,8 +31,15 @@ export const listRooms = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("rooms").collect();
-    // Newest first.
-    return rows.sort((a, b) => b.createdAt - a.createdAt);
+    if (rows.length === 0) return [];
+    // Newest first. Defensive: if a row was inserted before createdAt was
+    // required (or somehow ends up missing), fall back to 0 so the sort
+    // never throws.
+    return rows.sort(
+      (a, b) =>
+        ((b as { createdAt?: number }).createdAt ?? 0) -
+        ((a as { createdAt?: number }).createdAt ?? 0),
+    );
   },
 });
 
@@ -43,7 +50,12 @@ export const getActiveRooms = query({
       .query("rooms")
       .withIndex("by_status", (q) => q.eq("status", "Open"))
       .collect();
-    return rows.sort((a, b) => b.createdAt - a.createdAt);
+    if (rows.length === 0) return [];
+    return rows.sort(
+      (a, b) =>
+        ((b as { createdAt?: number }).createdAt ?? 0) -
+        ((a as { createdAt?: number }).createdAt ?? 0),
+    );
   },
 });
 
@@ -54,7 +66,11 @@ export const getLatestActiveRoom = query({
     const rows = await ctx.db.query("rooms").collect();
     const live = rows.filter((r) => r.status !== "Archived");
     if (live.length === 0) return null;
-    live.sort((a, b) => b.createdAt - a.createdAt);
+    live.sort(
+      (a, b) =>
+        ((b as { createdAt?: number }).createdAt ?? 0) -
+        ((a as { createdAt?: number }).createdAt ?? 0),
+    );
     return live[0];
   },
 });
