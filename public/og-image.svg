@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <style>
+      .sans { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      .label   { fill: #666666; font-weight: 600; letter-spacing: 4px; }
+      .title   { fill: #171717; font-weight: 700; letter-spacing: -1.5px; }
+      .accent  { fill: #1F3A5F; font-weight: 600; }
+      .body    { fill: #666666; font-weight: 400; }
+      .card-h  { fill: #171717; font-weight: 700; letter-spacing: 1px; }
+      .card-s  { fill: #666666; font-weight: 500; letter-spacing: 0.5px; }
+      .role    { fill: #171717; font-weight: 600; }
+      .footer  { fill: #1F3A5F; font-weight: 700; letter-spacing: 1px; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="#F8F7F4"/>
+
+  <!-- ============================================================== -->
+  <!-- Left column: title block                                       -->
+  <!-- ============================================================== -->
+  <g class="sans">
+    <text x="80" y="130" font-size="16" class="label">MOBILE LEGENDS COMMUNITY TOOL</text>
+
+    <!-- Main wordmark — single line, large, dark charcoal.
+         Sized to fit comfortably within the left column (80→680). -->
+    <text x="80" y="270" font-size="84" class="title">Pak Login Pak</text>
+
+    <!-- Subtitle in muted accent navy -->
+    <text x="80" y="332" font-size="32" class="accent">Team Splitter &amp; Mini League Board</text>
+
+    <!-- Body line, two-line max -->
+    <text x="80" y="416" font-size="22" class="body">Split team mabar, atur liga, dan share hasil</text>
+    <text x="80" y="448" font-size="22" class="body">ke WhatsApp.</text>
+
+    <!-- Bottom-left brand mark, balances the right card visually -->
+    <text x="80" y="572" font-size="18" class="footer">PAK LOGIN PAK · TEAM SPLITTER</text>
+  </g>
+
+  <!-- ============================================================== -->
+  <!-- Right column: abstract team-board card                         -->
+  <!-- Pure rectangles + lines, no icons. Mirrors the actual WhatsApp -->
+  <!-- output format so viewers immediately recognize the product.    -->
+  <!-- ============================================================== -->
+
+  <!-- Outer card -->
+  <rect x="700" y="80" width="420" height="470"
+        rx="16" ry="16" fill="#FFFFFF"
+        stroke="#E7E5E0" stroke-width="1"/>
+
+  <!-- Inner header band (very light accent) -->
+  <rect x="700" y="80" width="420" height="84" rx="16" ry="16" fill="#EEF3F8"/>
+  <!-- mask the bottom rounded corners of the header band -->
+  <rect x="700" y="148" width="420" height="16" fill="#EEF3F8"/>
+
+  <g class="sans">
+    <text x="724" y="120" font-size="18" class="card-h">MABAR PAK LOGIN PAK</text>
+    <text x="724" y="146" font-size="14" class="card-s">JAM 21.00 WIB</text>
+  </g>
+
+  <!-- Two team columns: TEAM 1 | TEAM 2 -->
+  <g class="sans">
+    <text x="724" y="200" font-size="14" class="card-s">TEAM 1</text>
+    <text x="924" y="200" font-size="14" class="card-s">TEAM 2</text>
+  </g>
+
+  <!-- Divider between teams (stops above the WAITING LIST section) -->
+  <line x1="908" y1="186" x2="908" y2="370" stroke="#E7E5E0" stroke-width="1"/>
+
+  <!-- Player rows — for each team, 5 lines representing role + name slot.
+       Role label is small text; the player name is rendered as a thin grey
+       horizontal bar so we don't need real names. Pure shapes only. -->
+  <g class="sans">
+    <!-- TEAM 1 rows -->
+    <g transform="translate(724, 230)">
+      <text font-size="13" class="role">Roamer</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(724, 258)">
+      <text font-size="13" class="role">Jungler</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(724, 286)">
+      <text font-size="13" class="role">Midlaner</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(724, 314)">
+      <text font-size="13" class="role">Goldlaner</text>
+      <rect x="68" y="-10" width="114" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(724, 342)">
+      <text font-size="13" class="role">Explaner</text>
+      <rect x="64" y="-10" width="118" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+
+    <!-- TEAM 2 rows -->
+    <g transform="translate(924, 230)">
+      <text font-size="13" class="role">Roamer</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(924, 258)">
+      <text font-size="13" class="role">Jungler</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(924, 286)">
+      <text font-size="13" class="role">Midlaner</text>
+      <rect x="62" y="-10" width="120" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(924, 314)">
+      <text font-size="13" class="role">Goldlaner</text>
+      <rect x="68" y="-10" width="114" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+    <g transform="translate(924, 342)">
+      <text font-size="13" class="role">Explaner</text>
+      <rect x="64" y="-10" width="118" height="10" rx="2" fill="#E7E5E0"/>
+    </g>
+  </g>
+
+  <!-- Waiting list section header -->
+  <line x1="724" y1="376" x2="1096" y2="376" stroke="#E7E5E0" stroke-width="1"/>
+  <g class="sans">
+    <text x="724" y="402" font-size="12" class="card-s">WAITING LIST</text>
+  </g>
+
+  <!-- Three waiting list rows: number + bar -->
+  <g>
+    <text x="724" y="430" font-size="13" class="role" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">1.</text>
+    <rect x="744" y="420" width="340" height="10" rx="2" fill="#EEF3F8"/>
+    <text x="724" y="458" font-size="13" class="role" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">2.</text>
+    <rect x="744" y="448" width="320" height="10" rx="2" fill="#EEF3F8"/>
+    <text x="724" y="486" font-size="13" class="role" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">3.</text>
+    <rect x="744" y="476" width="300" height="10" rx="2" fill="#EEF3F8"/>
+  </g>
+
+  <!-- Bottom accent bar inside card -->
+  <rect x="700" y="534" width="420" height="16" rx="0" ry="0" fill="#1F3A5F"/>
+  <rect x="700" y="534" width="420" height="16" fill="#1F3A5F"/>
+
+  <!-- Round the bottom corners of the accent bar -->
+  <path d="M 700,534 L 1120,534 L 1120,534 Q 1120,550 1104,550 L 716,550 Q 700,550 700,534 Z" fill="#1F3A5F"/>
+</svg>
