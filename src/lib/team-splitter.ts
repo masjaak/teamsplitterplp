@@ -1,0 +1,166 @@
+import { CORE_ROLES, type CoreRole, type Player, RANKS, type Rank } from "./players";
+
+export type TeamSlot = {
+  role: CoreRole;
+  player: Player | null;
+  forced: boolean; // true if player's main/secondary doesn't match
+};
+
+export type Team = {
+  index: number;
+  slots: TeamSlot[];
+  note: string;
+};
+
+export type SplitResult = {
+  teams: Team[];
+  waitingList: Player[];
+};
+
+const rankWeight = (r: Rank) => RANKS.indexOf(r);
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * Sort priority: Ready > Tentative > Cadangan.
+ * Within same status, shuffle if reshuffle=true.
+ */
+function buildPool(players: Player[], reshuffle: boolean): Player[] {
+  const valid = players.filter((p) => p.is_valid);
+  const buckets: Record<string, Player[]> = { Ready: [], Tentative: [], Cadangan: [] };
+  valid.forEach((p) => buckets[p.status]?.push(p));
+  const order = ["Ready", "Tentative", "Cadangan"] as const;
+  return order.flatMap((s) => (reshuffle ? shuffle(buckets[s]) : buckets[s]));
+}
+
+function pickForSlot(role: CoreRole, pool: Player[], teamAvgRank: number | null): { idx: number; forced: boolean } | null {
+  // 1. main role match
+  let candidates = pool.map((p, idx) => ({ p, idx })).filter(({ p }) => p.main_role === role);
+  let forced = false;
+  // 2. secondary role match
+  if (candidates.length === 0) {
+    candidates = pool.map((p, idx) => ({ p, idx })).filter(({ p }) => p.secondary_role === role);
+  }
+  // 3. flex
+  if (candidates.length === 0) {
+    candidates = pool
+      .map((p, idx) => ({ p, idx }))
+      .filter(({ p }) => p.main_role === "Flex" || p.secondary_role === "Flex");
+  }
+  // 4. any (forced)
+  if (candidates.length === 0) {
+    candidates = pool.map((p, idx) => ({ p, idx }));
+    forced = true;
+  }
+  if (candidates.length === 0) return null;
+
+  // Rank balancing: pick the candidate whose rank brings team closest to global avg
+  if (teamAvgRank !== null && candidates.length > 1) {
+    candidates.sort((a, b) => {
+      const da = Math.abs(rankWeight(a.p.rank) - teamAvgRank);
+      const db = Math.abs(rankWeight(b.p.rank) - teamAvgRank);
+      return da - db;
+    });
+  }
+  return { idx: candidates[0].idx, forced };
+}
+
+function computeNote(slots: TeamSlot[]): string {
+  const filled = slots.filter((s) => s.player);
+  if (filled.length < 5) {
+    const missing = slots.filter((s) => !s.player).map((s) => s.role);
+    if (missing.length === 1) return `Kurang ${missing[0]}.`;
+    return `Kurang ${missing.join(", ")}.`;
+  }
+  const anyForced = slots.some((s) => s.forced);
+  if (anyForced) {
+    // Detect duplicate main_role concentration
+    const roleCounts: Record<string, number> = {};
+    slots.forEach((s) => {
+      if (s.player) roleCounts[s.player.main_role] = (roleCounts[s.player.main_role] ?? 0) + 1;
+    });
+    if (Object.values(roleCounts).some((c) => c >= 3)) return "Terlalu banyak role yang sama.";
+    return "Role belum ideal, tapi masih bisa jalan.";
+  }
+  return "Tim cukup balance.";
+}
+
+export function splitTeams(players: Player[], reshuffle = false): SplitResult {
+  const pool = buildPool(players, reshuffle);
+  const teams: Team[] = [];
+
+  if (pool.length < 5) return { teams: [], waitingList: pool };
+
+  const teamCount = Math.floor(pool.length / 5);
+  const remaining = [...pool];
+  const globalAvg = remaining.reduce((s, p) => s + rankWeight(p.rank), 0) / remaining.length;
+
+  for (let t = 0; t < teamCount; t++) {
+    const slots: TeamSlot[] = CORE_ROLES.map((role) => ({ role, player: null, forced: false }));
+    for (const slot of slots) {
+      const filledCount = slots.filter((s) => s.player).length;
+      const teamAvg =
+        filledCount === 0
+          ? globalAvg
+          : slots.reduce((s, x) => s + (x.player ? rankWeight(x.player.rank) : 0), 0) / filledCount;
+      // Target rank that balances toward global avg
+      const target = globalAvg * (filledCount + 1) - teamAvg * filledCount;
+      const pick = pickForSlot(slot.role, remaining, target);
+      if (!pick) break;
+      slot.player = remaining[pick.idx];
+      slot.forced = pick.forced;
+      remaining.splice(pick.idx, 1);
+    }
+    teams.push({ index: t + 1, slots, note: computeNote(slots) });
+  }
+
+  return { teams, waitingList: remaining };
+}
+
+export function formatWhatsApp(result: SplitResult): string {
+  const lines: string[] = [];
+  lines.push("MABAR PAK LOGIN PAK - JAM 21.00 WIB");
+  lines.push("");
+  result.teams.forEach((team) => {
+    lines.push(`TEAM ${team.index}`);
+    team.slots.forEach((slot) => {
+      if (slot.player) {
+        lines.push(`${slot.role}: ${slot.player.name} / ${slot.player.nickname}`);
+      } else {
+        lines.push(`${slot.role}: -`);
+      }
+    });
+    lines.push("");
+  });
+  if (result.waitingList.length > 0) {
+    lines.push("WAITING LIST");
+    result.waitingList.forEach((p, i) => {
+      lines.push(`${i + 1}. ${p.name} / ${p.nickname} / ${p.main_role}`);
+    });
+    lines.push("");
+  }
+  lines.push("CATATAN");
+  lines.push("- Join sesuai team yang sudah dibagi.");
+  lines.push("- Kalau ada yang belum masuk, tunggu arahan admin.");
+  lines.push("- Jangan rebutan role, sudah dibagi biar lebih rapi.");
+  return lines.join("\n");
+}
+
+export function exportCsv(players: Player[]): string {
+  const headers = ["name", "nickname", "main_role", "secondary_role", "rank", "status", "is_valid", "created_at"];
+  const esc = (v: unknown) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = players.map((p) =>
+    [p.name, p.nickname, p.main_role, p.secondary_role ?? "", p.rank, p.status, p.is_valid, p.created_at].map(esc).join(","),
+  );
+  return [headers.join(","), ...rows].join("\n");
+}
