@@ -4,7 +4,7 @@ import {
   normalizeRoomSlug,
   validateRoomSlug,
   SLUG_ERRORS,
-} from "./room-slug";
+} from "./roomSlug";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";

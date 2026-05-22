@@ -8,4 +8,4 @@ export {
   SLUG_MIN,
   SLUG_MAX,
   type SlugValidation,
-} from "../../convex/room-slug";
+} from "../../convex/roomSlug";

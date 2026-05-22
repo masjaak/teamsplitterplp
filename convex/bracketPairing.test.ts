@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairTeamsRandom, type Pairing } from "./bracket-pairing";
+import { pairTeamsRandom, type Pairing } from "./bracketPairing";
 
 // ---------------------------------------------------------------------------
 // State-machine fixture (per agent_rule.txt):
