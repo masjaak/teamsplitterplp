@@ -353,14 +353,12 @@ function Dashboard() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-6">
           <h1
-            className="text-3xl font-extrabold tracking-tight text-white md:text-4xl"
-            style={{ textShadow: "0 2px 18px rgba(0,0,0,0.45)" }}
+            className="text-3xl font-extrabold tracking-tight text-[var(--ink)] md:text-4xl"
           >
             Admin Split Team
           </h1>
           <p
-            className="mt-2 text-sm text-white/80 sm:text-base"
-            style={{ textShadow: "0 1px 12px rgba(0,0,0,0.35)" }}
+            className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base"
           >
             Buat room mabar, share form link, kurasi player, lalu split team.
           </p>
@@ -418,7 +416,7 @@ function Dashboard() {
 
             {/* Team result */}
             <section className="mb-8">
-              <h2 className="mb-3 text-lg font-semibold text-white">Hasil Split Team</h2>
+              <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Hasil Split Team</h2>
               {!result ? (
                 <EmptyCard>Belum ada team yang digenerate. Klik Split Team setelah data player siap.</EmptyCard>
               ) : (
@@ -452,7 +450,7 @@ function Dashboard() {
                     ))}
                   </div>
                   <div className="mt-6">
-                    <h3 className="mb-2 text-base font-semibold text-white">Waiting List</h3>
+                    <h3 className="mb-2 text-base font-semibold text-[var(--ink)]">Waiting List</h3>
                     {result.waitingList.length === 0 ? (
                       <EmptyCard>Belum ada waiting list.</EmptyCard>
                     ) : (
@@ -487,7 +485,7 @@ function Dashboard() {
             {/* Player management */}
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-white">Daftar Player</h2>
+                <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1625,7 +1623,7 @@ function BracketSection({
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold text-white">Bracket Match</h2>
+      <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Bracket Match</h2>
 
       <div className="mb-3 flex flex-wrap gap-2">
         <button

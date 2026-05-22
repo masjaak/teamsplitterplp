@@ -75,13 +75,13 @@ function PublicBracket() {
         ) : (
           <>
             <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-white/68">
+              <p className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink)]">
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-white/86">
+              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
                 Bracket mabar — papan jadwal &amp; hasil.
               </p>
             </header>
@@ -172,7 +172,7 @@ function PublicBracket() {
               </div>
             )}
 
-            <p className="mt-6 text-center text-xs text-white/68">
+            <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>

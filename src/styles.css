@@ -73,295 +73,356 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Liquid-glass design system (rebuild per UI/UX 7-principles brief)
+ * Soft-frame design system
  *
- * Visual language:
- *   - Background: provided ML-themed images (portrait < 1024px, landscape ≥).
- *   - Overlay: stronger dark-blue veil so background SUPPORTS the UI
- *     instead of competing with it. Plus a center spotlight that lifts
- *     the primary card off the busy backdrop.
- *   - Glass cards: translucent gradient fill + saturated backdrop blur +
- *     subtle white inner-highlight border + soft shadow. Two variants:
- *       .glass-card        — public/hero cards, more translucent
- *       .glass-card-strong — admin data-heavy regions, more opaque
- *   - Inputs/selects/textareas inside cards use .glass-input — softer
- *     translucent surface that reads correctly on both glass and dark.
- *   - Section pill .glass-pill for compact badges/buttons.
+ * Pivot from the previous liquid-glass + ML-poster background direction.
+ * The whole app now uses a clean, light, premium "3D framed card" look:
  *
- * Color tokens:
- *   --hero-text   #FFFFFF                  — title on dark backdrop
- *   --hero-subtle rgba(255,255,255,0.82)   — subtitle on dark backdrop
- *   --card-text   #102033                  — title inside bright glass
- *   --card-muted  rgba(16,32,51,0.68)      — muted text inside glass
+ *   1. Body background: warm off-white (#F4F4F2) — calm, no busy poster.
+ *   2. Each page wraps content in a `.page-frame` — slightly lighter
+ *      surface with a large rounded corner, subtle border, soft shadow.
+ *      Creates the "framed page" / "soft elevation" feel.
+ *   3. Inside the frame, individual sections use `.soft-card` — pure
+ *      white, slightly smaller radius, lighter shadow. Three-tier
+ *      elevation (body → frame → card) gives subtle depth without
+ *      glass / blur tricks.
+ *   4. Inputs use `.soft-input`. Buttons use `.soft-button-primary` /
+ *      `.soft-button-secondary`. All consistent across public + admin.
  *
- * Apply via:
- *   <main className="mabar-bg">      … public pages
- *   <main className="mabar-bg calm"> … admin (heavier overlay)
+ * Token reference (use via inline style or Tailwind text-* utilities):
+ *   --ink            #0E0E12   — primary text
+ *   --ink-secondary  #5B5E66   — body / paragraphs
+ *   --ink-muted      #7A7D85   — labels / helper text
+ *   --line           rgba(0, 0, 0, 0.06)  — borders
+ *   --surface        #FFFFFF   — soft-card background
+ *   --surface-frame  #FBFBF9   — page-frame background
+ *   --surface-body   #F4F4F2   — body background
+ *   --action         #1E2430   — primary button
+ *   --action-hover   #2A3140
+ *
+ * No more .mabar-bg / .glass-card / .glass-input / .glass-cta — those
+ * classes are removed below. The ML-themed image assets in /public are
+ * kept on disk but no longer referenced.
  * --------------------------------------------------------------------------- */
 
 :root {
-  --hero-text: #ffffff;
-  --hero-secondary: rgba(255, 255, 255, 0.86);
-  --hero-muted: rgba(255, 255, 255, 0.68);
-  --card-text: #102033;
-  --card-body: rgba(16, 32, 51, 0.78);
-  --card-muted: rgba(16, 32, 51, 0.58);
-  --card-line: rgba(16, 32, 51, 0.12);
-  --glass-radius: 30px;
-  --glass-radius-lg: 32px;
-  --cta-bg: #17324d;
-  --cta-bg-hover: #1f3f5f;
+  --ink: #0e0e12;
+  --ink-secondary: #5b5e66;
+  --ink-muted: #7a7d85;
+  --line: rgba(0, 0, 0, 0.06);
+  --line-strong: rgba(0, 0, 0, 0.1);
+  --surface: #ffffff;
+  --surface-frame: #fbfbf9;
+  --surface-body: #f4f4f2;
+  --action: #1e2430;
+  --action-hover: #2a3140;
 }
 
-.mabar-bg {
-  background-color: #0a0e1f;
-  color: #e6e9f5;
-  background-image:
-    url("/backgroundtimsplitterportrait.webp"),
-    radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
-    radial-gradient(circle at 88% 86%, rgba(155, 110, 255, 0.26), transparent 55%),
-    radial-gradient(circle at 50% 50%, rgba(20, 40, 110, 0.42), transparent 75%);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  min-height: 100dvh;
-  position: relative;
-  isolation: isolate;
-}
-
-@media (min-width: 1024px) {
-  .mabar-bg {
-    background-image:
-      url("/backgroundtimsplitterlandscape.webp"),
-      radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
-      radial-gradient(circle at 88% 86%, rgba(155, 110, 255, 0.26), transparent 55%),
-      radial-gradient(circle at 50% 50%, rgba(20, 40, 110, 0.42), transparent 75%);
+@layer base {
+  html,
+  body {
+    background-color: var(--surface-body);
+    color: var(--ink);
   }
-}
-
-/* Public readability overlay — strong veil so the busy ML background
- * supports the UI instead of fighting it. Card itself is genuinely
- * translucent so the backdrop still shows through with depth. */
-.mabar-bg::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(5, 12, 28, 0.55) 0%,
-    rgba(15, 25, 55, 0.62) 100%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Admin variant: heavier overlay so data tables stay readable. */
-.mabar-bg.calm::before {
-  background: linear-gradient(
-    135deg,
-    rgba(5, 12, 28, 0.78) 0%,
-    rgba(15, 25, 55, 0.82) 100%
-  );
-}
-
-/* Faint 60×60 grid for depth without busy detail. */
-.mabar-bg::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-  background-size: 60px 60px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Page content sits above the overlays. */
-.mabar-bg > * {
-  position: relative;
-  z-index: 1;
 }
 
 /* ---------------------------------------------------------------------------
- * Liquid-glass cards (per the user-supplied formula)
+ * Page frame — the rounded outer container that holds each route.
  *
- * The card uses the PRE-BLURRED background asset as its inner surface with
- * background-attachment: fixed — the asset stays viewport-aligned so each
- * card looks like a frosted-glass slab cut out of the same image plane that
- * sits behind the page. Combined with a translucent white gradient overlay,
- * inset highlights, and saturated backdrop-filter, this gives genuine
- * optical depth instead of a flat rgba(white) box.
+ * Apply via:
+ *   <main className="page-shell">
+ *     <div className="page-frame">…content…</div>
+ *   </main>
  *
- * Mobile gets the portrait blur asset; desktop ≥1024px swaps to landscape.
+ * `.page-shell` provides the outer body padding + min-height; `.page-frame`
+ * is the elevated surface inside it.
  * --------------------------------------------------------------------------- */
-.glass-card {
-  position: relative;
-  background-color: rgba(255, 255, 255, 0.18);
-  background-image:
-    linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.34),
-      rgba(255, 255, 255, 0.18)
-    ),
-    url("/backgroundtimsplitterportraitblur.webp");
-  background-attachment: scroll, fixed;
-  background-size: auto, cover;
-  background-position: center, center;
-  backdrop-filter: blur(26px) saturate(180%);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: var(--glass-radius);
-  box-shadow:
-    0 20px 60px rgba(5, 18, 48, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
-  color: var(--card-text);
+
+.page-shell {
+  min-height: 100dvh;
+  padding: 16px;
 }
 
-@media (min-width: 1024px) {
-  .glass-card {
-    background-image:
-      linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.34),
-        rgba(255, 255, 255, 0.18)
-      ),
-      url("/backgroundtimsplitterlandscapeblur.webp");
+@media (min-width: 768px) {
+  .page-shell {
+    padding: 24px;
   }
 }
 
-/* Admin data-heavy regions — same blur asset, more opaque white veil so
- * dense rows stay legible. */
+.page-frame {
+  background-color: var(--surface-frame);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.06),
+    0 4px 12px rgba(15, 23, 42, 0.04);
+  padding: 24px;
+}
+
+@media (min-width: 768px) {
+  .page-frame {
+    border-radius: 36px;
+    padding: 40px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Cards — raised soft surfaces inside the page frame.
+ * --------------------------------------------------------------------------- */
+
+.soft-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.03);
+  padding: 20px;
+  color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .soft-card {
+    border-radius: 24px;
+    padding: 24px;
+  }
+}
+
+/* Slightly bigger / flatter version for hero sections that group multiple
+ * elements (e.g. the public room form's outer container). */
+.soft-card-lg {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.05),
+    0 3px 10px rgba(15, 23, 42, 0.03);
+  padding: 24px;
+  color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .soft-card-lg {
+    border-radius: 30px;
+    padding: 32px;
+  }
+}
+
+/* Dashed empty state — same elevation language, lighter visual weight. */
+.soft-card-empty {
+  background-color: var(--surface-frame);
+  border: 1px dashed var(--line-strong);
+  border-radius: 20px;
+  padding: 24px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* Tailwind theme-token mapping inside soft-cards (so `text-foreground` /
+ * `text-muted-foreground` legacy usages render as the new ink colors). */
+.soft-card .text-foreground,
+.soft-card-lg .text-foreground,
+.soft-card-empty .text-foreground {
+  color: var(--ink);
+}
+
+.soft-card .text-muted-foreground,
+.soft-card-lg .text-muted-foreground,
+.soft-card-empty .text-muted-foreground {
+  color: var(--ink-muted);
+}
+
+/* ---------------------------------------------------------------------------
+ * Inputs / selects / textareas — single class, used everywhere.
+ * --------------------------------------------------------------------------- */
+
+.soft-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.soft-input:focus {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px rgba(30, 36, 48, 0.1);
+}
+
+.soft-input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+textarea.soft-input {
+  min-height: 88px;
+  font-family: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+ * Buttons — primary (solid dark) and secondary (white surface).
+ * --------------------------------------------------------------------------- */
+
+.soft-button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  padding: 0 22px;
+  background: var(--action);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1px solid var(--action);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px -8px rgba(30, 36, 48, 0.45);
+  transition: background 120ms, transform 80ms, opacity 120ms;
+}
+
+.soft-button-primary:hover:not(:disabled) {
+  background: var(--action-hover);
+  transform: translateY(-1px);
+}
+
+.soft-button-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.soft-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  transition: background 120ms, border-color 120ms, opacity 120ms;
+}
+
+.soft-button-secondary:hover:not(:disabled) {
+  background: var(--surface-frame);
+  border-color: var(--ink-muted);
+}
+
+.soft-button-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------------------------------------------------------------------------
+ * Backwards-compatibility shims — keep old class names rendering as the
+ * new design system so we don't have to chase every legacy occurrence in
+ * one go. Classes overlap in the route components; these shims map them
+ * onto the new utilities.
+ * --------------------------------------------------------------------------- */
+
+.glass-card,
 .glass-card-strong {
-  position: relative;
-  background-color: rgba(255, 255, 255, 0.4);
-  background-image:
-    linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.6),
-      rgba(255, 255, 255, 0.42)
-    ),
-    url("/backgroundtimsplitterportraitblur.webp");
-  background-attachment: scroll, fixed;
-  background-size: auto, cover;
-  background-position: center, center;
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: var(--glass-radius);
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
   box-shadow:
-    0 18px 50px rgba(5, 18, 48, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
-  color: var(--card-text);
+    0 10px 30px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.03);
+  color: var(--ink);
+  /* explicitly drop any prior backdrop-filter / image background */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-image: none;
 }
 
-@media (min-width: 1024px) {
-  .glass-card-strong {
-    background-image:
-      linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.6),
-        rgba(255, 255, 255, 0.42)
-      ),
-      url("/backgroundtimsplitterlandscapeblur.webp");
-  }
-}
-
-/* Tailwind theme tokens (text-foreground / text-muted-foreground) default
- * to dark/gray which fade on translucent surfaces. Inside any glass card,
- * map them onto our card-text / card-body / card-muted tokens so labels,
- * helper text, and headings read with the intended dark-navy contrast. */
 .glass-card .text-foreground,
 .glass-card-strong .text-foreground {
-  color: var(--card-text);
+  color: var(--ink);
 }
 
 .glass-card .text-muted-foreground,
 .glass-card-strong .text-muted-foreground {
-  color: var(--card-muted);
+  color: var(--ink-muted);
 }
 
-/* Glass-styled inputs / selects / textareas — spec values for contrast.
- * Tailwind utility .input still exists for legacy spots (public form),
- * but new components should use this class for consistent feel. */
 .glass-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: 16px;
-  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 12px 14px;
   font-size: 15px;
   font-weight: 500;
-  color: var(--card-text);
+  color: var(--ink);
   outline: none;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: border-color 120ms, box-shadow 120ms, background 120ms;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: border-color 120ms, box-shadow 120ms;
 }
 
 .glass-input:focus {
-  border-color: rgba(31, 58, 95, 0.55);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 0 0 4px rgba(31, 58, 95, 0.18);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px rgba(30, 36, 48, 0.1);
+  background: var(--surface);
 }
 
 .glass-input::placeholder {
-  color: rgba(16, 32, 51, 0.46);
+  color: var(--ink-muted);
   font-weight: 400;
 }
 
-/* Primary CTA pill button — used on hero / submit / open-room.
- * Solid deep navy per spec for high contrast against any backdrop. */
 .glass-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 52px;
-  padding: 0 24px;
-  background: var(--cta-bg);
+  height: 50px;
+  padding: 0 22px;
+  background: var(--action);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 14px 30px -14px rgba(23, 50, 77, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: background 120ms, transform 80ms, box-shadow 120ms, opacity 120ms;
+  border: 1px solid var(--action);
+  box-shadow: 0 6px 18px -8px rgba(30, 36, 48, 0.45);
+  transition: background 120ms, transform 80ms, opacity 120ms;
 }
 
 .glass-cta:hover:not(:disabled) {
-  background: var(--cta-bg-hover);
+  background: var(--action-hover);
   transform: translateY(-1px);
 }
 
 .glass-cta:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Compact glass pill — used by Open/Close/Archive/Delete row buttons. */
 .glass-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 36px;
   padding: 0 14px;
-  background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--card-text);
-  transition: background 120ms, transform 80ms, opacity 120ms;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  transition: background 120ms, border-color 120ms, opacity 120ms;
 }
 
 .glass-pill:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--surface-frame);
+  border-color: var(--ink-muted);
 }
 
 .glass-pill:disabled {
@@ -369,3 +430,20 @@
   cursor: not-allowed;
 }
 
+/* ---------------------------------------------------------------------------
+ * `.mabar-bg` — kept as a no-op so legacy `<main className="mabar-bg ...">`
+ * still renders cleanly. Page background is now controlled by `body`.
+ * --------------------------------------------------------------------------- */
+
+.mabar-bg,
+.mabar-bg.calm {
+  min-height: 100dvh;
+  background: transparent !important;
+}
+
+.mabar-bg::before,
+.mabar-bg::after,
+.mabar-bg.calm::before {
+  display: none !important;
+  content: none !important;
+}

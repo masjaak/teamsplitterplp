@@ -203,20 +203,18 @@ function RoomForm() {
           <>
             <header className="mb-6">
               <p
-                className="text-xs uppercase tracking-[0.18em] text-white/68"
-                style={{ textShadow: "0 1px 8px rgba(0,0,0,0.35)" }}
+                className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]"
               >
                 ROOM {room.roomCode.toUpperCase()}
               </p>
               <h1
-                className="mt-2 text-3xl font-extrabold tracking-tight text-white"
-                style={{ textShadow: "0 2px 18px rgba(0,0,0,0.45)" }}
+                className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)]"
               >
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-white/86">
+              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
                 Jadwal mabar:{" "}
-                <span className="text-white font-medium">
+                <span className="font-medium" style={{ color: "var(--ink)" }}>
                   {room.matchAt
                     ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
                     : `${room.matchTime} WIB`}
@@ -224,7 +222,7 @@ function RoomForm() {
                 .
                 <br />
                 Form tutup:{" "}
-                <span className="text-white font-medium">
+                <span className="font-medium" style={{ color: "var(--ink)" }}>
                   {room.registrationDeadlineAt
                     ? formatRoomSchedule(
                         room.registrationDeadlineAt,
@@ -235,7 +233,7 @@ function RoomForm() {
                 .
               </p>
               {!loading && (
-                <p className="mt-3 text-xs text-white/68">
+                <p className="mt-3 text-xs text-[var(--ink-muted)]">
                   Slot terisi: {playerCount} / {room.maxPlayers}
                 </p>
               )}
@@ -360,7 +358,7 @@ function RoomForm() {
               </form>
             )}
 
-            <p className="mt-6 text-center text-xs text-white/68">
+            <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>
