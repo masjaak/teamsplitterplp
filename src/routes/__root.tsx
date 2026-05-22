@@ -76,20 +76,39 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#F8F7F4" },
       { title: "Pak Login Pak Team Splitter" },
-      { name: "description", content: "Form pendaftaran mabar Mobile Legends untuk komunitas Pak Login Pak." },
+      {
+        name: "description",
+        content:
+          "Tool mabar Pak Login Pak untuk split team, atur mini league, input hasil match, dan copy pengumuman ke WhatsApp.",
+      },
       { property: "og:title", content: "Pak Login Pak Team Splitter" },
-      { property: "og:description", content: "Form pendaftaran mabar Mobile Legends untuk komunitas Pak Login Pak." },
+      {
+        property: "og:description",
+        content:
+          "Split team mabar, atur mini league, input hasil match, dan share hasil ke WhatsApp.",
+      },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "/og-image.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Pak Login Pak Team Splitter" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Pak Login Pak Team Splitter" },
-      { name: "twitter:description", content: "Form pendaftaran mabar Mobile Legends untuk komunitas Pak Login Pak." },
-      { name: "twitter:card", content: "summary" },
+      {
+        name: "twitter:description",
+        content:
+          "Split team mabar, atur mini league, input hasil match, dan share hasil ke WhatsApp.",
+      },
+      { name: "twitter:image", content: "/og-image.png" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
