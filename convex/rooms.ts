@@ -173,13 +173,23 @@ export const updateRoom = mutation({
       throw new Error("Closed message tidak boleh kosong.");
     }
 
-    const next: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+    const next: Partial<{
+      title: string;
+      matchTime: string;
+      registrationDeadline: string;
+      maxPlayers: number;
+      closedMessage: string;
+      status: string;
+      updatedAt: number;
+    }> = { updatedAt: Date.now() };
     if (patch.title !== undefined) next.title = patch.title.trim();
     if (patch.matchTime !== undefined) next.matchTime = patch.matchTime.trim();
     if (patch.registrationDeadline !== undefined)
       next.registrationDeadline = patch.registrationDeadline.trim();
+    if (patch.maxPlayers !== undefined) next.maxPlayers = patch.maxPlayers;
     if (patch.closedMessage !== undefined)
       next.closedMessage = patch.closedMessage.trim();
+    if (patch.status !== undefined) next.status = patch.status;
 
     await ctx.db.patch(id, next);
     return null;
