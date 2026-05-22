@@ -192,11 +192,11 @@ function RoomForm() {
     <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         {loading ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+          <div className="glass-card border-dashed p-6 text-center text-sm text-muted-foreground">
             Memuat room...
           </div>
         ) : roomMissing || !room ? (
-          <div className="rounded-xl border border-border bg-card p-5 text-sm">
+          <div className="glass-card p-5 text-sm">
             Room mabar tidak ditemukan.
           </div>
         ) : (
@@ -236,7 +236,7 @@ function RoomForm() {
             </header>
 
             {submittedLock ? (
-              <div className="rounded-xl border border-border bg-card p-5 text-sm">
+              <div className="glass-card p-5 text-sm">
                 <p className="font-medium text-foreground">
                   Data kamu sudah masuk list mabar.
                 </p>
@@ -253,13 +253,13 @@ function RoomForm() {
                 </p>
               </div>
             ) : !formOpen ? (
-              <div className="rounded-xl border border-border bg-card p-5 text-sm">
+              <div className="glass-card p-5 text-sm">
                 {state?.message}
               </div>
             ) : (
               <form
                 onSubmit={onSubmit}
-                className="rounded-xl border border-border bg-card p-5 space-y-4"
+                className="glass-card p-5 space-y-4"
               >
                 <Field label="Nama" error={errors.name}>
                   <input

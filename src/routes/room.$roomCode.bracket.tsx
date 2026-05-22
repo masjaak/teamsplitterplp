@@ -65,11 +65,11 @@ function PublicBracket() {
     <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-2xl">
         {loading ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+          <div className="glass-card border-dashed p-6 text-center text-sm text-muted-foreground">
             Memuat bracket...
           </div>
         ) : missing || !room ? (
-          <div className="rounded-xl border border-border bg-card p-5 text-sm">
+          <div className="glass-card p-5 text-sm">
             Room mabar tidak ditemukan.
           </div>
         ) : (
@@ -87,13 +87,13 @@ function PublicBracket() {
             </header>
 
             {!bracket || matches.length === 0 ? (
-              <div className="rounded-xl border border-border bg-card p-5 text-sm">
+              <div className="glass-card p-5 text-sm">
                 Bracket belum dibuat admin.
               </div>
             ) : (
               <div className="space-y-4">
                 {bracket.status === "Finished" && bracket.championTeamName && (
-                  <div className="rounded-xl border border-border bg-secondary/40 p-4">
+                  <div className="glass-card bg-secondary/40 p-4">
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
                       Juara
                     </div>
@@ -108,7 +108,7 @@ function PublicBracket() {
                   .map((round) => (
                     <div
                       key={round}
-                      className="rounded-xl border border-border bg-card p-4"
+                      className="glass-card p-4"
                     >
                       <h2 className="mb-3 text-base font-semibold">
                         {roundLabel(round, totalRounds)}

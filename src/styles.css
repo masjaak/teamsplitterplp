@@ -73,46 +73,80 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Public-page background: Mobile Legends mabar-night vibe (CSS only)
+ * App-wide background + glass-card visual system
  *
- * Applied via `<main className="mabar-bg ...">` on:
- *   - /                       (landing)
- *   - /room/:roomCode         (public form + submitted state + closed states)
- *   - /room/:roomCode/bracket (public bracket viewer)
+ * Two-layer composition:
+ *   1. .mabar-bg : full-bleed background image (provided assets in /public)
+ *      with a radial-gradient fallback if the image 404s. Responsive:
+ *      portrait below 1024px, landscape from 1024px up.
+ *   2. ::before  : dark/blue overlay (35–55% opacity for public, ~70% for
+ *      admin via the .calm modifier) so cards stay readable.
+ *   3. ::after   : faint 60×60 grid for depth without busy detail.
  *
- * Admin (/admin) intentionally does NOT get this — admin background stays
- * the default warm off-white so data tables remain readable. See AGENTS.md.
+ * Two card variants on top:
+ *   .glass-card        : 86% white + backdrop blur — hero / public cards.
+ *   .glass-card-strong : 95% white + lighter blur — admin data sections.
  *
- * Layers (bottom → top):
- *   1. Deep navy base (#0a0e1f) — "after-dark arena" feel
- *   2. Three radial gradients in blue / violet / indigo — soft light
- *      sources, hints of battle energy without neon overload
- *   3. Faint 60×60 grid (~2.5% white) for depth, no harsh lines
- *   4. Single diagonal light streak (~4% white) for "motion blur"
+ * Public routes apply just `.mabar-bg`. Admin routes apply
+ * `.mabar-bg .calm` so the data is more readable through a heavier veil.
  *
- * Form cards on top stay solid white (`bg-card`) — high contrast for the
- * registration form. Outside-card text in JSX should use light Tailwind
- * utilities (`text-white`, `text-white/70`) when nested inside .mabar-bg.
- *
- * No copyrighted ML hero art. No external image dependency. No glow.
+ * No copyrighted ML hero art is downloaded. The provided images come from
+ * the user's local Downloads folder (see commit message for the move).
  * --------------------------------------------------------------------------- */
 .mabar-bg {
   background-color: #0a0e1f;
   color: #e6e9f5;
+  /* Comma-separated stack: image on top, gradient fallbacks below so the
+     page still looks intentional if the .webp 404s in dev / preview. */
   background-image:
+    url("/backgroundtimsplitterportrait.webp"),
     radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
     radial-gradient(circle at 88% 86%, rgba(155, 110, 255, 0.26), transparent 55%),
     radial-gradient(circle at 50% 50%, rgba(20, 40, 110, 0.42), transparent 75%);
-  background-attachment: fixed;
   background-size: cover;
   background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   min-height: 100dvh;
   position: relative;
   isolation: isolate;
 }
 
-/* Subtle 60×60 grid overlay — adds depth without busy detail. */
+@media (min-width: 1024px) {
+  .mabar-bg {
+    background-image:
+      url("/backgroundtimsplitterlandscape.webp"),
+      radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
+      radial-gradient(circle at 88% 86%, rgba(155, 110, 255, 0.26), transparent 55%),
+      radial-gradient(circle at 50% 50%, rgba(20, 40, 110, 0.42), transparent 75%);
+  }
+}
+
+/* Public readability overlay (35–55% per spec). */
 .mabar-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(10, 14, 31, 0.45) 0%,
+    rgba(20, 30, 60, 0.55) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Admin variant: heavier overlay so data tables stay readable. */
+.mabar-bg.calm::before {
+  background: linear-gradient(
+    135deg,
+    rgba(10, 14, 31, 0.7) 0%,
+    rgba(20, 30, 60, 0.78) 100%
+  );
+}
+
+/* Subtle 60×60 grid overlay — adds depth without busy detail. */
+.mabar-bg::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -124,23 +158,33 @@
   z-index: 0;
 }
 
-/* Single diagonal light streak — abstract battle-energy sweep. */
-.mabar-bg::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: linear-gradient(
-    125deg,
-    transparent 30%,
-    rgba(120, 180, 255, 0.04) 50%,
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
 /* Page content sits above the overlays. */
 .mabar-bg > * {
   position: relative;
   z-index: 1;
+}
+
+/* ---------------------------------------------------------------------------
+ * Liquid-glass cards
+ *
+ * Use .glass-card for hero / public cards (more translucent, more blur).
+ * Use .glass-card-strong for admin data tables / dense sections (more
+ * opaque so rows stay legible).
+ * --------------------------------------------------------------------------- */
+.glass-card {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -24px rgba(10, 14, 31, 0.6);
+}
+
+.glass-card-strong {
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 16px;
+  box-shadow: 0 14px 32px -22px rgba(10, 14, 31, 0.55);
 }

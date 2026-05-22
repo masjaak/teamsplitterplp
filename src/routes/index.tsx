@@ -50,7 +50,7 @@ function Landing() {
           </p>
         </header>
 
-        <div className="rounded-xl border border-border bg-card p-5 text-sm">
+        <div className="glass-card p-5 text-sm">
           <p className="text-foreground">
             Masuk dari link room yang dibagikan admin di grup WhatsApp.
           </p>

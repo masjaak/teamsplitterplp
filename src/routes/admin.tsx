@@ -128,10 +128,15 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
     }
   }
   return (
-    <main className="min-h-screen px-4 py-16">
-      <form onSubmit={submit} className="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6">
+    <main className="mabar-bg calm flex flex-col items-center justify-center px-4 py-16">
+      <form
+        onSubmit={submit}
+        className="glass-card mx-auto w-full max-w-sm p-6"
+      >
         <h1 className="text-xl font-semibold">Admin Dashboard</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Masukkan PIN untuk masuk.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Masukkan PIN untuk masuk.
+        </p>
         <input
           type="password"
           value={pin}
@@ -139,7 +144,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             setPin(e.target.value);
             setError("");
           }}
-          className="mt-4 w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-primary"
+          className="mt-4 w-full rounded-lg border border-border bg-white/80 px-3 py-2.5 text-sm outline-none focus:border-primary"
           placeholder="PIN"
           autoFocus
         />
@@ -340,11 +345,13 @@ function Dashboard() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 md:px-8">
+    <main className="mabar-bg calm px-4 py-8 md:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Admin Split Team</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+            Admin Split Team
+          </h1>
+          <p className="mt-1 text-sm text-white/70">
             Buat room mabar, share form link, kurasi player, lalu split team.
           </p>
         </header>
@@ -401,14 +408,14 @@ function Dashboard() {
 
             {/* Team result */}
             <section className="mb-8">
-              <h2 className="mb-3 text-lg font-semibold">Hasil Split Team</h2>
+              <h2 className="mb-3 text-lg font-semibold text-white">Hasil Split Team</h2>
               {!result ? (
                 <EmptyCard>Belum ada team yang digenerate. Klik Split Team setelah data player siap.</EmptyCard>
               ) : (
                 <>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {result.teams.map((team) => (
-                      <div key={team.index} className="rounded-xl border border-border bg-card p-4">
+                      <div key={team.index} className="glass-card p-4">
                         <div className="mb-2 flex items-baseline justify-between">
                           <h3 className="text-base font-semibold">Team {team.index}</h3>
                           <span className="text-xs text-muted-foreground">{team.note}</span>
@@ -435,11 +442,11 @@ function Dashboard() {
                     ))}
                   </div>
                   <div className="mt-6">
-                    <h3 className="mb-2 text-base font-semibold">Waiting List</h3>
+                    <h3 className="mb-2 text-base font-semibold text-white">Waiting List</h3>
                     {result.waitingList.length === 0 ? (
                       <EmptyCard>Belum ada waiting list.</EmptyCard>
                     ) : (
-                      <div className="rounded-xl border border-border bg-card p-4">
+                      <div className="glass-card p-4">
                         <ul className="space-y-1.5 text-sm">
                           {result.waitingList.map((p, i) => (
                             <li key={p.id} className="flex justify-between gap-2">
@@ -470,7 +477,7 @@ function Dashboard() {
             {/* Player management */}
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Daftar Player</h2>
+                <h2 className="text-lg font-semibold text-white">Daftar Player</h2>
                 <button
                   type="button"
                   onClick={async () => {
@@ -640,7 +647,7 @@ function RoomSection({
   }
 
   return (
-    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+    <section className="mb-6 glass-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Room Mabar</h2>
@@ -1041,7 +1048,7 @@ function RoomStatusCard({
   };
 
   return (
-    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+    <section className="mb-6 glass-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -1177,7 +1184,7 @@ function RoomEditSection({
   }
 
   return (
-    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+    <section className="mb-6 glass-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Pengaturan Pendaftaran</h2>
@@ -1284,7 +1291,7 @@ function RoomEditSection({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3">
+    <div className="glass-card p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 text-xl font-semibold">{value}</div>
     </div>
@@ -1293,7 +1300,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function EmptyCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-6 rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+    <div className="mb-6 glass-card border-dashed p-6 text-center text-sm text-muted-foreground">
       {children}
     </div>
   );
@@ -1331,7 +1338,7 @@ function PlayerList({
 }) {
   return (
     <>
-      <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+      <div className="hidden overflow-hidden glass-card-strong md:block">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -1376,7 +1383,7 @@ function PlayerList({
 
       <div className="grid gap-3 md:hidden">
         {players.map((p) => (
-          <div key={p.id} className="rounded-xl border border-border bg-card p-4">
+          <div key={p.id} className="glass-card-strong p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-semibold">{p.name}</div>
@@ -1622,7 +1629,7 @@ function BracketSection({
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold">Bracket Match</h2>
+      <h2 className="mb-3 text-lg font-semibold text-white">Bracket Match</h2>
 
       <div className="mb-3 flex flex-wrap gap-2">
         <button
@@ -1667,7 +1674,7 @@ function BracketSection({
       ) : (
         <div className="space-y-4">
           {bracket.status === "Finished" && bracket.championTeamName && (
-            <div className="rounded-xl border border-border bg-secondary/40 p-4">
+            <div className="glass-card bg-secondary/40 p-4">
               <div className="text-xs uppercase tracking-wide text-muted-foreground">
                 Juara
               </div>
@@ -1679,7 +1686,7 @@ function BracketSection({
           {[...grouped.keys()]
             .sort((a, b) => a - b)
             .map((round) => (
-              <div key={round} className="rounded-xl border border-border bg-card p-4">
+              <div key={round} className="glass-card p-4">
                 <h3 className="mb-3 text-base font-semibold">
                   {roundLabel(round, totalRounds)}
                 </h3>
