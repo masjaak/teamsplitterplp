@@ -79,6 +79,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Pak Login Pak Team Splitter" },
       { property: "og:description", content: "Form pendaftaran mabar Mobile Legends untuk komunitas Pak Login Pak." },
       { property: "og:type", content: "website" },
+      { name: "twitter:title", content: "Pak Login Pak Team Splitter" },
+      { name: "twitter:description", content: "Form pendaftaran mabar Mobile Legends untuk komunitas Pak Login Pak." },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [
       {
