@@ -1,0 +1,204 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+
+const DEFAULT_CLOSED_MESSAGE =
+  "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
+
+const ROOM_DEFAULTS = {
+  title: "Mabar Pak Login Pak",
+  status: "Open",
+  matchTime: "21.00",
+  registrationDeadline: "20.50",
+  maxPlayers: 50,
+  closedMessage: DEFAULT_CLOSED_MESSAGE,
+};
+
+// 6-character lowercase alphanumeric code (no easily confused chars).
+const CODE_ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789";
+function randomRoomCode(): string {
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------
+
+export const listRooms = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("rooms").collect();
+    // Newest first.
+    return rows.sort((a, b) => b.createdAt - a.createdAt);
+  },
+});
+
+export const getActiveRooms = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("rooms")
+      .withIndex("by_status", (q) => q.eq("status", "Open"))
+      .collect();
+    return rows.sort((a, b) => b.createdAt - a.createdAt);
+  },
+});
+
+export const getLatestActiveRoom = query({
+  args: {},
+  handler: async (ctx) => {
+    // Latest non-archived (Open or Closed). Archived rooms are excluded.
+    const rows = await ctx.db.query("rooms").collect();
+    const live = rows.filter((r) => r.status !== "Archived");
+    if (live.length === 0) return null;
+    live.sort((a, b) => b.createdAt - a.createdAt);
+    return live[0];
+  },
+});
+
+export const getRoomByCode = query({
+  args: { roomCode: v.string() },
+  handler: async (ctx, { roomCode }) => {
+    const row = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    return row ?? null;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Mutations
+// ---------------------------------------------------------------------------
+
+export const createRoom = mutation({
+  args: {
+    title: v.optional(v.string()),
+    matchTime: v.optional(v.string()),
+    registrationDeadline: v.optional(v.string()),
+    maxPlayers: v.optional(v.number()),
+    closedMessage: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    // Generate a unique roomCode (retry a few times if a collision happens).
+    let roomCode = "";
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const candidate = randomRoomCode();
+      const dup = await ctx.db
+        .query("rooms")
+        .withIndex("by_roomCode", (q) => q.eq("roomCode", candidate))
+        .unique();
+      if (!dup) {
+        roomCode = candidate;
+        break;
+      }
+    }
+    if (!roomCode) {
+      throw new Error("Gagal generate roomCode unik. Coba sekali lagi.");
+    }
+
+    const now = Date.now();
+    const id = await ctx.db.insert("rooms", {
+      roomCode,
+      title: (args.title ?? ROOM_DEFAULTS.title).trim() || ROOM_DEFAULTS.title,
+      status: "Open",
+      matchTime: (args.matchTime ?? ROOM_DEFAULTS.matchTime).trim(),
+      registrationDeadline: (
+        args.registrationDeadline ?? ROOM_DEFAULTS.registrationDeadline
+      ).trim(),
+      maxPlayers:
+        Number.isFinite(args.maxPlayers) && (args.maxPlayers as number) >= 5
+          ? (args.maxPlayers as number)
+          : ROOM_DEFAULTS.maxPlayers,
+      closedMessage: (
+        args.closedMessage ?? ROOM_DEFAULTS.closedMessage
+      ).trim() || ROOM_DEFAULTS.closedMessage,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { id, roomCode };
+  },
+});
+
+export const updateRoom = mutation({
+  args: {
+    id: v.id("rooms"),
+    patch: v.object({
+      title: v.optional(v.string()),
+      matchTime: v.optional(v.string()),
+      registrationDeadline: v.optional(v.string()),
+      maxPlayers: v.optional(v.number()),
+      closedMessage: v.optional(v.string()),
+      status: v.optional(v.string()),
+    }),
+  },
+  handler: async (ctx, { id, patch }) => {
+    const existing = await ctx.db.get(id);
+    if (!existing) throw new Error("Room tidak ditemukan.");
+
+    if (
+      patch.maxPlayers !== undefined &&
+      (!Number.isFinite(patch.maxPlayers) || patch.maxPlayers < 5)
+    ) {
+      throw new Error("Max players minimal 5.");
+    }
+    if (
+      patch.status !== undefined &&
+      patch.status !== "Open" &&
+      patch.status !== "Closed" &&
+      patch.status !== "Archived"
+    ) {
+      throw new Error("Status room harus Open, Closed, atau Archived.");
+    }
+    if (patch.closedMessage !== undefined && !patch.closedMessage.trim()) {
+      throw new Error("Closed message tidak boleh kosong.");
+    }
+
+    const next: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+    if (patch.title !== undefined) next.title = patch.title.trim();
+    if (patch.matchTime !== undefined) next.matchTime = patch.matchTime.trim();
+    if (patch.registrationDeadline !== undefined)
+      next.registrationDeadline = patch.registrationDeadline.trim();
+    if (patch.closedMessage !== undefined)
+      next.closedMessage = patch.closedMessage.trim();
+
+    await ctx.db.patch(id, next);
+    return null;
+  },
+});
+
+export const openRoom = mutation({
+  args: { id: v.id("rooms") },
+  handler: async (ctx, { id }) => {
+    const room = await ctx.db.get(id);
+    if (!room) throw new Error("Room tidak ditemukan.");
+    if (room.status === "Archived")
+      throw new Error("Room ini sudah di-archive.");
+    await ctx.db.patch(id, { status: "Open", updatedAt: Date.now() });
+    return null;
+  },
+});
+
+export const closeRoom = mutation({
+  args: { id: v.id("rooms") },
+  handler: async (ctx, { id }) => {
+    await ctx.db.patch(id, { status: "Closed", updatedAt: Date.now() });
+    return null;
+  },
+});
+
+export const archiveRoom = mutation({
+  args: { id: v.id("rooms") },
+  handler: async (ctx, { id }) => {
+    const now = Date.now();
+    await ctx.db.patch(id, {
+      status: "Archived",
+      archivedAt: now,
+      updatedAt: now,
+    });
+    return null;
+  },
+});

@@ -112,6 +112,13 @@ export async function fetchPlayers(): Promise<Player[]> {
   return (rows ?? []).map(rowToPlayer);
 }
 
+export async function fetchPlayersByRoom(roomCode: string): Promise<Player[]> {
+  const rows = (await client().query(api.players.listPlayersByRoom, {
+    roomCode,
+  })) as ConvexPlayerRow[] | null;
+  return (rows ?? []).map(rowToPlayer);
+}
+
 export async function insertPlayer(p: NewPlayer): Promise<void> {
   await client().mutation(api.players.submitPlayer, {
     name: p.name,
@@ -121,6 +128,30 @@ export async function insertPlayer(p: NewPlayer): Promise<void> {
     rank: p.rank,
     status: p.status,
   });
+}
+
+export async function insertPlayerToRoom(
+  roomCode: string,
+  p: NewPlayer,
+): Promise<void> {
+  await client().mutation(api.players.submitPlayerToRoom, {
+    roomCode,
+    name: p.name,
+    nickname: p.nickname,
+    mainRole: p.main_role,
+    secondaryRole: p.secondary_role ?? "",
+    rank: p.rank,
+    status: p.status,
+  });
+}
+
+export async function countValidPlayersByRoom(
+  roomCode: string,
+): Promise<number> {
+  const n = (await client().query(api.players.getValidPlayerCountByRoom, {
+    roomCode,
+  })) as number | null;
+  return n ?? 0;
 }
 
 export async function updatePlayer(

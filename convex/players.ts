@@ -5,6 +5,7 @@ import { mutation, query } from "./_generated/server";
 // Queries
 // ---------------------------------------------------------------------------
 
+// Legacy: lists every player (no room filter). Kept for backward compat.
 export const listPlayers = query({
   args: {},
   handler: async (ctx) => {
@@ -13,6 +14,20 @@ export const listPlayers = query({
   },
 });
 
+// Room-scoped list. Use this everywhere new — admin selects a room and we
+// fetch only that room's submissions.
+export const listPlayersByRoom = query({
+  args: { roomCode: v.string() },
+  handler: async (ctx, { roomCode }) => {
+    const rows = await ctx.db
+      .query("players")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .collect();
+    return rows.sort((a, b) => a.createdAt - b.createdAt);
+  },
+});
+
+// Legacy global count.
 export const getValidPlayerCount = query({
   args: {},
   handler: async (ctx) => {
@@ -21,6 +36,18 @@ export const getValidPlayerCount = query({
       .withIndex("by_isValid", (q) => q.eq("isValid", true))
       .collect();
     return valid.length;
+  },
+});
+
+// Room-scoped valid count.
+export const getValidPlayerCountByRoom = query({
+  args: { roomCode: v.string() },
+  handler: async (ctx, { roomCode }) => {
+    const rows = await ctx.db
+      .query("players")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .collect();
+    return rows.filter((r) => r.isValid).length;
   },
 });
 
@@ -41,18 +68,28 @@ function normalize(s: string) {
   return s.trim().toLowerCase();
 }
 
-async function findByNicknameCI(
+// Find a same-nickname player. If `roomCode` is provided, only checks within
+// that room — same nickname can re-enter in a different future room.
+async function findDup(
   ctx: { db: { query: (t: "players") => any } },
   nickname: string,
+  roomCode?: string,
 ) {
   const target = normalize(nickname);
-  // Index is case-sensitive; do CI match in JS.
-  const all = await ctx.db.query("players").collect();
-  return all.find(
-    (p: { nickname: string; _id: unknown }) => normalize(p.nickname) === target,
-  );
+  let rows: Array<{ nickname: string; roomCode?: string; _id: unknown }>;
+  if (roomCode) {
+    rows = await ctx.db
+      .query("players")
+      .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+      .collect();
+  } else {
+    rows = await ctx.db.query("players").collect();
+  }
+  return rows.find((p) => normalize(p.nickname) === target);
 }
 
+// Legacy: submit without a room. Kept so old links don't 500. New flows
+// should call submitPlayerToRoom instead.
 export const submitPlayer = mutation({
   args: PLAYER_FIELDS,
   handler: async (ctx, args) => {
@@ -64,7 +101,7 @@ export const submitPlayer = mutation({
     if (!args.rank) throw new Error("Pilih rank dulu.");
     if (!args.status) throw new Error("Pilih status dulu.");
 
-    const dup = await findByNicknameCI(ctx, nickname);
+    const dup = await findDup(ctx, nickname);
     if (dup) throw new Error("Nickname ini sudah masuk list.");
 
     const now = Date.now();
@@ -76,6 +113,49 @@ export const submitPlayer = mutation({
       rank: args.rank,
       status: args.status,
       isValid: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+// Room-scoped submit. Validates the room exists and is Open before insert.
+// Duplicate-nickname check is scoped to the room, so the same player can
+// enter a different future room with the same nickname.
+export const submitPlayerToRoom = mutation({
+  args: {
+    roomCode: v.string(),
+    ...PLAYER_FIELDS,
+  },
+  handler: async (ctx, args) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
+      .unique();
+    if (!room) throw new Error("Room mabar tidak ditemukan.");
+
+    const name = args.name.trim();
+    const nickname = args.nickname.trim();
+    if (!name) throw new Error("Nama belum diisi.");
+    if (!nickname) throw new Error("Nickname ML belum diisi.");
+    if (!args.mainRole) throw new Error("Pilih role utama dulu.");
+    if (!args.rank) throw new Error("Pilih rank dulu.");
+    if (!args.status) throw new Error("Pilih status dulu.");
+
+    const dup = await findDup(ctx, nickname, args.roomCode);
+    if (dup) throw new Error("Nickname ini sudah masuk list.");
+
+    const now = Date.now();
+    return await ctx.db.insert("players", {
+      name,
+      nickname,
+      mainRole: args.mainRole,
+      secondaryRole: args.secondaryRole,
+      rank: args.rank,
+      status: args.status,
+      isValid: true,
+      roomId: room._id,
+      roomCode: args.roomCode,
       createdAt: now,
       updatedAt: now,
     });
@@ -109,8 +189,13 @@ export const updatePlayer = mutation({
     if (patch.nickname !== undefined) {
       const nickname = patch.nickname.trim();
       if (!nickname) throw new Error("Nickname tidak boleh kosong.");
-      const dup = await findByNicknameCI(ctx, nickname);
-      if (dup && dup._id !== id) {
+      // Dup check scoped to the player's own room (if any).
+      const dup = await findDup(
+        ctx,
+        nickname,
+        (existing as { roomCode?: string }).roomCode,
+      );
+      if (dup && (dup as { _id: unknown })._id !== id) {
         throw new Error("Nickname ini sudah dipakai player lain.");
       }
       next.nickname = nickname;

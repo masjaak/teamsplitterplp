@@ -1,0 +1,239 @@
+// Frontend wrappers around the Convex `rooms` module.
+// We expose snake_case-ish types in the camelCase shape the rest of the
+// new room-aware code uses (rooms are a fresh feature; no legacy snake_case
+// to keep compatible).
+
+import { anyApi } from "convex/server";
+import { getConvexClient } from "./convex";
+
+const api = anyApi;
+
+export type RoomStatus = "Open" | "Closed" | "Archived";
+
+export type Room = {
+  id: string;
+  roomCode: string;
+  title: string;
+  status: RoomStatus;
+  matchTime: string;
+  registrationDeadline: string;
+  maxPlayers: number;
+  closedMessage: string;
+  createdAt: number;
+  updatedAt: number;
+  archivedAt?: number;
+};
+
+type ConvexRoomRow = {
+  _id: string;
+  roomCode: string;
+  title: string;
+  status: string;
+  matchTime: string;
+  registrationDeadline: string;
+  maxPlayers: number;
+  closedMessage: string;
+  createdAt: number;
+  updatedAt: number;
+  archivedAt?: number;
+};
+
+function rowToRoom(r: ConvexRoomRow): Room {
+  return {
+    id: r._id,
+    roomCode: r.roomCode,
+    title: r.title,
+    status: (r.status as RoomStatus) ?? "Open",
+    matchTime: r.matchTime,
+    registrationDeadline: r.registrationDeadline,
+    maxPlayers: r.maxPlayers,
+    closedMessage: r.closedMessage,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    archivedAt: r.archivedAt,
+  };
+}
+
+function client() {
+  const c = getConvexClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  }
+  return c;
+}
+
+// ---------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------
+
+export async function listRooms(): Promise<Room[]> {
+  const rows = (await client().query(api.rooms.listRooms, {})) as
+    | ConvexRoomRow[]
+    | null;
+  return (rows ?? []).map(rowToRoom);
+}
+
+export async function getRoomByCode(roomCode: string): Promise<Room | null> {
+  const row = (await client().query(api.rooms.getRoomByCode, { roomCode })) as
+    | ConvexRoomRow
+    | null;
+  return row ? rowToRoom(row) : null;
+}
+
+export async function getLatestActiveRoom(): Promise<Room | null> {
+  const row = (await client().query(api.rooms.getLatestActiveRoom, {})) as
+    | ConvexRoomRow
+    | null;
+  return row ? rowToRoom(row) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Mutations
+// ---------------------------------------------------------------------------
+
+export type CreateRoomInput = {
+  title?: string;
+  matchTime?: string;
+  registrationDeadline?: string;
+  maxPlayers?: number;
+  closedMessage?: string;
+};
+
+export async function createRoom(
+  input: CreateRoomInput,
+): Promise<{ id: string; roomCode: string }> {
+  return (await client().mutation(api.rooms.createRoom, input)) as {
+    id: string;
+    roomCode: string;
+  };
+}
+
+export async function updateRoom(
+  id: string,
+  patch: Partial<
+    Pick<
+      Room,
+      | "title"
+      | "matchTime"
+      | "registrationDeadline"
+      | "maxPlayers"
+      | "closedMessage"
+      | "status"
+    >
+  >,
+): Promise<void> {
+  await client().mutation(api.rooms.updateRoom, { id, patch });
+}
+
+export async function openRoom(id: string): Promise<void> {
+  await client().mutation(api.rooms.openRoom, { id });
+}
+
+export async function closeRoom(id: string): Promise<void> {
+  await client().mutation(api.rooms.closeRoom, { id });
+}
+
+export async function archiveRoom(id: string): Promise<void> {
+  await client().mutation(api.rooms.archiveRoom, { id });
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds the public form URL for a given room code, using the current
+ * browser origin. Returns a fallback path string if window is unavailable
+ * (e.g., during SSR / prerender).
+ */
+export function buildRoomFormUrl(roomCode: string): string {
+  if (typeof window === "undefined") return `/room/${roomCode}`;
+  return `${window.location.origin}/room/${roomCode}`;
+}
+
+export function buildRoomLeagueUrl(roomCode: string): string {
+  // Reserved for the league feature when added.
+  if (typeof window === "undefined") return `/room/${roomCode}/league`;
+  return `${window.location.origin}/room/${roomCode}/league`;
+}
+
+/**
+ * Compute the same "is the form open?" rules as mabar-settings.ts but on a
+ * Room directly. Mirrors the priority: match started > deadline passed >
+ * quota full > manual closed > open.
+ */
+export type RoomEffectiveState = {
+  effectiveStatus: "Open" | "Closed";
+  reason:
+    | "open"
+    | "manual_closed"
+    | "archived"
+    | "quota_full"
+    | "deadline_passed"
+    | "match_started";
+  message: string;
+};
+
+const TIME_RE = /(\d{1,2})[.:](\d{2})/;
+function parseTodayTime(text: string, now: Date): Date | null {
+  const m = TIME_RE.exec(text);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(min)) return null;
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  const d = new Date(now);
+  d.setHours(h, min, 0, 0);
+  return d;
+}
+
+const QUOTA_MSG =
+  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const DEADLINE_MSG =
+  "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
+const MATCH_STARTED_MSG = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
+const ARCHIVED_MSG = "Room mabar ini sudah selesai.";
+const DEFAULT_CLOSED_MSG =
+  "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
+
+export function computeRoomState(
+  room: Room,
+  validPlayerCount: number,
+  now: Date = new Date(),
+): RoomEffectiveState {
+  if (room.status === "Archived") {
+    return { effectiveStatus: "Closed", reason: "archived", message: ARCHIVED_MSG };
+  }
+  const deadline = parseTodayTime(room.registrationDeadline, now);
+  const matchTime = parseTodayTime(room.matchTime, now);
+  const isFull = validPlayerCount >= room.maxPlayers;
+  const isDeadlinePassed = !!deadline && now.getTime() >= deadline.getTime();
+  const isMatchStarted = !!matchTime && now.getTime() >= matchTime.getTime();
+  const isManualClosed = room.status === "Closed";
+
+  if (isMatchStarted)
+    return {
+      effectiveStatus: "Closed",
+      reason: "match_started",
+      message: MATCH_STARTED_MSG,
+    };
+  if (isDeadlinePassed)
+    return {
+      effectiveStatus: "Closed",
+      reason: "deadline_passed",
+      message: DEADLINE_MSG,
+    };
+  if (isFull)
+    return {
+      effectiveStatus: "Closed",
+      reason: "quota_full",
+      message: QUOTA_MSG,
+    };
+  if (isManualClosed)
+    return {
+      effectiveStatus: "Closed",
+      reason: "manual_closed",
+      message: room.closedMessage?.trim() || DEFAULT_CLOSED_MSG,
+    };
+  return { effectiveStatus: "Open", reason: "open", message: "" };
+}
