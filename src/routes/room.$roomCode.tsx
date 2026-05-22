@@ -22,6 +22,7 @@ import {
 import {
   readSubmissionLock,
   writeSubmissionLock,
+  clearLegacySubmissionLock,
   type SubmissionLock,
 } from "@/lib/submissionLock";
 import { extractErrorMessage } from "@/lib/errors";
@@ -76,14 +77,22 @@ function RoomForm() {
   const [now, setNow] = useState(() => new Date());
   const isMountedRef = useRef(true);
 
-  // Read the per-device lock on mount (and whenever the room code changes).
-  // If a lock exists, the user has already submitted to this room from this
-  // browser → we render the "submitted" state instead of the form.
+  // Read the per-device lock once we know the current room's identity.
+  // The lock key is `(roomCode, room.id)` so deleting + recreating a room
+  // with the same custom slug never inherits the previous room's lock.
+  // Also opportunistically clear any legacy plain-roomCode key from
+  // before this fix so it can't shadow the new room.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const existing = readSubmissionLock(roomCode, window.localStorage);
-    if (existing) setSubmittedLock(existing);
-  }, [roomCode]);
+    if (!room) return;
+    clearLegacySubmissionLock(roomCode, window.localStorage);
+    const existing = readSubmissionLock(
+      roomCode,
+      room.id,
+      window.localStorage,
+    );
+    setSubmittedLock(existing);
+  }, [roomCode, room]);
 
   async function refresh() {
     try {
@@ -169,12 +178,15 @@ function RoomForm() {
         status: form.status as Status,
       });
       const lock: SubmissionLock = {
+        roomId: fresh.id,
+        roomCode: fresh.roomCode,
+        roomCreatedAt: fresh.createdAt,
         name: form.name.trim(),
         nickname: form.nickname.trim(),
         submittedAt: Date.now(),
       };
       if (typeof window !== "undefined") {
-        writeSubmissionLock(roomCode, lock, window.localStorage);
+        writeSubmissionLock(roomCode, fresh.id, lock, window.localStorage);
       }
       setForm(initial);
       setSubmittedLock(lock);
