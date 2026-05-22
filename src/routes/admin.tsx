@@ -101,11 +101,14 @@ function Dashboard() {
   const [filter, setFilter] = useState<FilterTab>("all");
   const [result, setResult] = useState<SplitResult | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
+  const [settings, setSettings] = useState<MabarSettings | null>(null);
 
   async function reload() {
     setLoading(true);
     try {
-      setPlayers(await fetchPlayers());
+      const [pl, st] = await Promise.all([fetchPlayers(), fetchMabarSettings()]);
+      setPlayers(pl);
+      setSettings(st);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal ambil data.");
     } finally {
