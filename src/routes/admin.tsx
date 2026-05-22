@@ -27,11 +27,19 @@ import {
   closeRoom,
   openRoom,
   archiveRoom,
+  deleteRoom,
   buildRoomFormUrl,
-  computeRoomState,
   type Room,
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
+import {
+  formatRoomSchedule,
+  getRoomEffectiveStatus,
+  nextDefaultSchedule,
+  tzOffsetForLabel,
+  type TzLabel,
+  type EffectiveStatus,
+} from "@/lib/roomTime";
 import {
   getBracketBoard,
   createBracketFromGeneratedTeams,
@@ -52,6 +60,37 @@ const REFRESH_INTERVAL_MS = 30_000;
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
+
+// ---------------------------------------------------------------------------
+// datetime-local <-> ISO helpers
+//
+// We treat the datetime-local input value ("YYYY-MM-DDTHH:mm") as the wall-
+// clock time IN THE ROOM'S CHOSEN TIMEZONE — independent of the admin's
+// browser timezone. That's the simplest mental model for admins entering
+// "Mabar jam 21:00 WIB" while traveling on WITA time.
+// ---------------------------------------------------------------------------
+
+function isoToLocalDatetime(iso: string | undefined): string {
+  if (!iso) return "";
+  // Strip everything after the minute. Works because all our ISO strings
+  // are "YYYY-MM-DDTHH:mm:ss±HH:MM".
+  return iso.length >= 16 ? iso.slice(0, 16) : "";
+}
+
+function localDatetimeToIso(local: string, tzLabel: TzLabel): string {
+  if (!local) return "";
+  // local is "YYYY-MM-DDTHH:mm". Append seconds + the room's tz offset.
+  return `${local}:00${tzOffsetForLabel(tzLabel)}`;
+}
+
+function localTimeOnly(local: string): string {
+  // Extract "HH.MM" from "YYYY-MM-DDTHH:mm". Used to keep the legacy
+  // matchTime / registrationDeadline columns populated for backward compat.
+  if (local.length < 16) return "";
+  const hh = local.slice(11, 13);
+  const mm = local.slice(14, 16);
+  return `${hh}.${mm}`;
+}
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -237,7 +276,7 @@ function Dashboard() {
   }, [players]);
 
   const roomState = useMemo(
-    () => (selectedRoom ? computeRoomState(selectedRoom, validCount, now) : null),
+    () => (selectedRoom ? getRoomEffectiveStatus(selectedRoom, validCount, now) : null),
     [selectedRoom, validCount, now],
   );
 
@@ -576,14 +615,22 @@ function RoomSection({
   const formUrl = selectedRoom ? buildRoomFormUrl(selectedRoom.roomCode) : "";
 
   function buildAnnouncement(room: Room): string {
+    const tz = room.timezoneLabel ?? "WIB";
+    const matchLine = room.matchAt
+      ? formatRoomSchedule(room.matchAt, tz)
+      : `${room.matchTime} ${tz}`;
+    const deadlineLine = room.registrationDeadlineAt
+      ? formatRoomSchedule(room.registrationDeadlineAt, tz)
+      : `${room.registrationDeadline} ${tz}`;
     return [
       "ROOM MABAR PAK LOGIN PAK",
       "",
       "Isi list mabar di sini:",
       buildRoomFormUrl(room.roomCode),
       "",
-      `Jam main: ${room.matchTime} WIB`,
-      `Form ditutup: ${room.registrationDeadline} WIB`,
+      `Jadwal mabar: ${matchLine}`,
+      `Form ditutup: ${deadlineLine}`,
+      `Zona waktu: ${tz}`,
       `Kuota: ${room.maxPlayers} player`,
       "",
       "Isi nama, nickname ML, role, rank, dan status ready.",
@@ -727,6 +774,32 @@ function RoomSection({
             >
               Archive Room
             </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !confirm(
+                    "Hapus room ini? Aksi ini hanya aman untuk room test yang belum punya player.",
+                  )
+                ) {
+                  return;
+                }
+                try {
+                  await deleteRoom(selectedRoom.id);
+                  toast.success("Room dihapus.");
+                  onChanged();
+                } catch (e) {
+                  toast.error(
+                    e instanceof Error ? e.message : "Gagal hapus room.",
+                  );
+                }
+              }}
+              disabled={busy}
+              className="rounded-md border border-destructive/50 bg-card px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Hard-delete. Hanya untuk room kosong (0 player, 0 bracket)."
+            >
+              Delete Room
+            </button>
           </div>
         </div>
       )}
@@ -755,18 +828,20 @@ function RoomCreateForm({
   onCancel: () => void;
   onCreated: (id: string) => void;
 }) {
+  // Smart default: schedule the next 21:00 WIB that hasn't happened yet.
+  const initialSchedule = nextDefaultSchedule(new Date(), "WIB");
   const [form, setForm] = useState({
     title: "Mabar Pak Login Pak",
-    matchTime: "21.00",
-    registrationDeadline: "20.50",
+    timezoneLabel: "WIB" as TzLabel,
+    matchAtLocal: isoToLocalDatetime(initialSchedule.matchAt),
+    deadlineAtLocal: isoToLocalDatetime(initialSchedule.registrationDeadlineAt),
     maxPlayers: 50,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
     customRoomCode: "",
   });
   const [saving, setSaving] = useState(false);
 
-  // Live preview for the slug field. Empty raw → empty slug → fallback to
-  // "auto-generate" message in the UI.
+  // Live preview for the slug field.
   const normalizedSlug = normalizeRoomSlug(form.customRoomCode);
   const slugValidation =
     form.customRoomCode.trim() === ""
@@ -780,8 +855,12 @@ function RoomCreateForm({
       : "https://teamsplitterplp.vercel.app/room/";
 
   async function submit() {
-    if (!form.title.trim() || !form.matchTime.trim() || !form.registrationDeadline.trim()) {
-      toast.error("Title, jam main, dan deadline wajib diisi.");
+    if (
+      !form.title.trim() ||
+      !form.matchAtLocal.trim() ||
+      !form.deadlineAtLocal.trim()
+    ) {
+      toast.error("Title, jadwal mabar, dan deadline wajib diisi.");
       return;
     }
     if (form.maxPlayers < 5) {
@@ -792,12 +871,30 @@ function RoomCreateForm({
       toast.error(slugError);
       return;
     }
+    const matchAtIso = localDatetimeToIso(form.matchAtLocal, form.timezoneLabel);
+    const deadlineAtIso = localDatetimeToIso(
+      form.deadlineAtLocal,
+      form.timezoneLabel,
+    );
+    if (new Date(deadlineAtIso).getTime() >= new Date(matchAtIso).getTime()) {
+      toast.error("Deadline harus sebelum jadwal mabar.");
+      return;
+    }
     setSaving(true);
     try {
       const { id, roomCode } = await createRoom({
-        ...form,
+        title: form.title,
+        maxPlayers: form.maxPlayers,
+        closedMessage: form.closedMessage,
         customRoomCode:
           form.customRoomCode.trim() === "" ? undefined : normalizedSlug,
+        matchAt: matchAtIso,
+        registrationDeadlineAt: deadlineAtIso,
+        timezoneLabel: form.timezoneLabel,
+        // Keep legacy text fields populated for backward compat with any
+        // older code paths that still read them.
+        matchTime: localTimeOnly(form.matchAtLocal),
+        registrationDeadline: localTimeOnly(form.deadlineAtLocal),
       });
       toast.success(`Room ${roomCode} dibuat.`);
       onCreated(id);
@@ -817,20 +914,35 @@ function RoomCreateForm({
           onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
       </SettingField>
-      <SettingField label="Match Time (Jam Main)">
-        <input
+      <SettingField label="Zona Waktu">
+        <select
           className="settings-input"
-          value={form.matchTime}
-          onChange={(e) => setForm({ ...form, matchTime: e.target.value })}
-          placeholder="21.00"
+          value={form.timezoneLabel}
+          onChange={(e) =>
+            setForm({ ...form, timezoneLabel: e.target.value as TzLabel })
+          }
+        >
+          <option value="WIB">WIB (Jakarta, +07:00)</option>
+          <option value="WITA">WITA (Makassar, +08:00)</option>
+          <option value="WIT">WIT (Jayapura, +09:00)</option>
+        </select>
+      </SettingField>
+      <SettingField label="Jadwal Mabar">
+        <input
+          type="datetime-local"
+          className="settings-input"
+          value={form.matchAtLocal}
+          onChange={(e) => setForm({ ...form, matchAtLocal: e.target.value })}
         />
       </SettingField>
-      <SettingField label="Registration Deadline">
+      <SettingField label="Deadline Pendaftaran">
         <input
+          type="datetime-local"
           className="settings-input"
-          value={form.registrationDeadline}
-          onChange={(e) => setForm({ ...form, registrationDeadline: e.target.value })}
-          placeholder="20.50"
+          value={form.deadlineAtLocal}
+          onChange={(e) =>
+            setForm({ ...form, deadlineAtLocal: e.target.value })
+          }
         />
       </SettingField>
       <SettingField label="Max Players">
@@ -839,7 +951,9 @@ function RoomCreateForm({
           min={5}
           className="settings-input"
           value={form.maxPlayers}
-          onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
+          onChange={(e) =>
+            setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })
+          }
         />
       </SettingField>
       <SettingField label="Custom Room Link" className="md:col-span-2">
@@ -847,9 +961,6 @@ function RoomCreateForm({
           className="settings-input"
           value={form.customRoomCode}
           onChange={(e) => {
-            // Auto-normalize while typing, but keep user's raw text in state
-            // so they can keep typing freely. We re-validate against the
-            // normalized form in the preview line.
             setForm({ ...form, customRoomCode: e.target.value });
           }}
           placeholder="mabar-malam-ini (opsional)"
@@ -915,7 +1026,7 @@ function RoomStatusCard({
   validCount,
 }: {
   room: Room;
-  state: ReturnType<typeof computeRoomState> | null;
+  state: EffectiveStatus | null;
   validCount: number;
 }) {
   const isOpen = state?.effectiveStatus === "Open";
@@ -949,16 +1060,33 @@ function RoomStatusCard({
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
         <StatusItem label="Kuota" value={`${validCount} / ${room.maxPlayers} player`} />
-        <StatusItem label="Deadline" value={`${room.registrationDeadline} WIB`} />
-        <StatusItem label="Jam Main" value={`${room.matchTime} WIB`} />
         <StatusItem
-          label="Mode Manual"
-          value={room.status}
-          tone={
-            room.status === "Closed" || room.status === "Archived" ? "destructive" : undefined
+          label="Deadline"
+          value={
+            room.registrationDeadlineAt
+              ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+              : `${room.registrationDeadline} WIB`
           }
         />
+        <StatusItem
+          label="Jam Main"
+          value={
+            room.matchAt
+              ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+              : `${room.matchTime} WIB`
+          }
+        />
+        <StatusItem
+          label="Zona Waktu"
+          value={room.timezoneLabel ?? "WIB"}
+        />
       </div>
+      {!room.matchAt && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Room lama belum memakai jadwal real-time. Update jadwal room agar
+          status lebih akurat.
+        </p>
+      )}
     </section>
   );
 }
@@ -973,20 +1101,34 @@ function RoomEditSection({
   onSaved,
 }: {
   room: Room;
-  roomState: ReturnType<typeof computeRoomState> | null;
+  roomState: EffectiveStatus | null;
   onSaved: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(room);
+  // Mirror the room's matchAt / registrationDeadlineAt as datetime-local
+  // strings for editing.
+  const [tzLabel, setTzLabel] = useState<TzLabel>(
+    (room.timezoneLabel as TzLabel) ?? "WIB",
+  );
+  const [matchAtLocal, setMatchAtLocal] = useState(
+    isoToLocalDatetime(room.matchAt),
+  );
+  const [deadlineAtLocal, setDeadlineAtLocal] = useState(
+    isoToLocalDatetime(room.registrationDeadlineAt),
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setForm(room);
+    setTzLabel((room.timezoneLabel as TzLabel) ?? "WIB");
+    setMatchAtLocal(isoToLocalDatetime(room.matchAt));
+    setDeadlineAtLocal(isoToLocalDatetime(room.registrationDeadlineAt));
   }, [room]);
 
   async function save() {
-    if (!form.title.trim() || !form.matchTime.trim() || !form.registrationDeadline.trim()) {
-      toast.error("Title, jam main, dan deadline wajib diisi.");
+    if (!form.title.trim()) {
+      toast.error("Title wajib diisi.");
       return;
     }
     if (form.maxPlayers < 5) {
@@ -997,14 +1139,32 @@ function RoomEditSection({
       toast.error("Closed message tidak boleh kosong.");
       return;
     }
+    if (matchAtLocal && deadlineAtLocal) {
+      const m = new Date(localDatetimeToIso(matchAtLocal, tzLabel)).getTime();
+      const d = new Date(localDatetimeToIso(deadlineAtLocal, tzLabel)).getTime();
+      if (d >= m) {
+        toast.error("Deadline harus sebelum jadwal mabar.");
+        return;
+      }
+    }
     setSaving(true);
     try {
       await updateRoom(room.id, {
         title: form.title.trim(),
-        matchTime: form.matchTime.trim(),
-        registrationDeadline: form.registrationDeadline.trim(),
         maxPlayers: form.maxPlayers,
         closedMessage: form.closedMessage,
+        timezoneLabel: tzLabel,
+        matchAt: matchAtLocal
+          ? localDatetimeToIso(matchAtLocal, tzLabel)
+          : undefined,
+        registrationDeadlineAt: deadlineAtLocal
+          ? localDatetimeToIso(deadlineAtLocal, tzLabel)
+          : undefined,
+        // Keep legacy text fields in sync.
+        matchTime: matchAtLocal ? localTimeOnly(matchAtLocal) : form.matchTime,
+        registrationDeadline: deadlineAtLocal
+          ? localTimeOnly(deadlineAtLocal)
+          : form.registrationDeadline,
       });
       toast.success("Pengaturan room disimpan.");
       onSaved();
@@ -1048,18 +1208,31 @@ function RoomEditSection({
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </SettingField>
-          <SettingField label="Match Time (Jam Main)">
-            <input
+          <SettingField label="Zona Waktu">
+            <select
               className="settings-input"
-              value={form.matchTime}
-              onChange={(e) => setForm({ ...form, matchTime: e.target.value })}
+              value={tzLabel}
+              onChange={(e) => setTzLabel(e.target.value as TzLabel)}
+            >
+              <option value="WIB">WIB (Jakarta, +07:00)</option>
+              <option value="WITA">WITA (Makassar, +08:00)</option>
+              <option value="WIT">WIT (Jayapura, +09:00)</option>
+            </select>
+          </SettingField>
+          <SettingField label="Jadwal Mabar">
+            <input
+              type="datetime-local"
+              className="settings-input"
+              value={matchAtLocal}
+              onChange={(e) => setMatchAtLocal(e.target.value)}
             />
           </SettingField>
-          <SettingField label="Registration Deadline">
+          <SettingField label="Deadline Pendaftaran">
             <input
+              type="datetime-local"
               className="settings-input"
-              value={form.registrationDeadline}
-              onChange={(e) => setForm({ ...form, registrationDeadline: e.target.value })}
+              value={deadlineAtLocal}
+              onChange={(e) => setDeadlineAtLocal(e.target.value)}
             />
           </SettingField>
           <SettingField label="Max Players">

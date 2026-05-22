@@ -18,6 +18,11 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
     archivedAt: v.optional(v.number()),
+    // New tz-aware datetime fields. Optional for backward compat with rooms
+    // created before this change; new rooms always populate them.
+    matchAt: v.optional(v.string()),
+    registrationDeadlineAt: v.optional(v.string()),
+    timezoneLabel: v.optional(v.string()), // "WIB" | "WITA" | "WIT"
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])

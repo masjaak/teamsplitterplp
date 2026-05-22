@@ -13,9 +13,12 @@ import {
 } from "@/lib/players";
 import {
   getRoomByCode,
-  computeRoomState,
   type Room,
 } from "@/lib/rooms";
+import {
+  formatRoomSchedule,
+  getRoomEffectiveStatus,
+} from "@/lib/roomTime";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -104,7 +107,7 @@ function RoomForm() {
     setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
-  const state = room ? computeRoomState(room, playerCount, now) : null;
+  const state = room ? getRoomEffectiveStatus(room, playerCount, now) : null;
   const formOpen = state?.effectiveStatus === "Open";
 
   async function onSubmit(e: React.FormEvent) {
@@ -131,7 +134,7 @@ function RoomForm() {
         return;
       }
       const cnt = await countValidPlayersByRoom(roomCode);
-      const freshState = computeRoomState(fresh, cnt, new Date());
+      const freshState = getRoomEffectiveStatus(fresh, cnt, new Date());
       if (freshState.effectiveStatus === "Closed") {
         setRoom(fresh);
         setPlayerCount(cnt);
@@ -181,13 +184,22 @@ function RoomForm() {
                 {room.title}
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Mabar jam{" "}
+                Jadwal mabar:{" "}
                 <span className="text-foreground font-medium">
-                  {room.matchTime} WIB
+                  {room.matchAt
+                    ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+                    : `${room.matchTime} WIB`}
                 </span>
-                . Form tutup jam{" "}
+                .
+                <br />
+                Form tutup:{" "}
                 <span className="text-foreground font-medium">
-                  {room.registrationDeadline} WIB
+                  {room.registrationDeadlineAt
+                    ? formatRoomSchedule(
+                        room.registrationDeadlineAt,
+                        room.timezoneLabel,
+                      )
+                    : `${room.registrationDeadline} WIB`}
                 </span>
                 .
               </p>
@@ -201,7 +213,13 @@ function RoomForm() {
             {success && (
               <div className="mb-4 rounded-lg border border-border bg-secondary p-4 text-sm text-secondary-foreground">
                 Data kamu sudah masuk list mabar. Tunggu admin split team jam{" "}
-                {room.registrationDeadline}.
+                {room.registrationDeadlineAt
+                  ? formatRoomSchedule(
+                      room.registrationDeadlineAt,
+                      room.timezoneLabel,
+                    )
+                  : room.registrationDeadline}
+                .
                 <button
                   type="button"
                   className="ml-2 underline"

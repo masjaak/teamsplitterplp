@@ -22,6 +22,10 @@ export type Room = {
   createdAt: number;
   updatedAt: number;
   archivedAt?: number;
+  // New tz-aware fields (populated for new rooms; absent on legacy rooms).
+  matchAt?: string;
+  registrationDeadlineAt?: string;
+  timezoneLabel?: string;
 };
 
 type ConvexRoomRow = {
@@ -36,6 +40,9 @@ type ConvexRoomRow = {
   createdAt: number;
   updatedAt: number;
   archivedAt?: number;
+  matchAt?: string;
+  registrationDeadlineAt?: string;
+  timezoneLabel?: string;
 };
 
 function rowToRoom(r: ConvexRoomRow): Room {
@@ -51,6 +58,9 @@ function rowToRoom(r: ConvexRoomRow): Room {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     archivedAt: r.archivedAt,
+    matchAt: r.matchAt,
+    registrationDeadlineAt: r.registrationDeadlineAt,
+    timezoneLabel: r.timezoneLabel,
   };
 }
 
@@ -98,6 +108,9 @@ export type CreateRoomInput = {
   maxPlayers?: number;
   closedMessage?: string;
   customRoomCode?: string;
+  matchAt?: string;
+  registrationDeadlineAt?: string;
+  timezoneLabel?: string;
 };
 
 export async function createRoom(
@@ -120,6 +133,9 @@ export async function updateRoom(
       | "maxPlayers"
       | "closedMessage"
       | "status"
+      | "matchAt"
+      | "registrationDeadlineAt"
+      | "timezoneLabel"
     >
   >,
 ): Promise<void> {
@@ -136,6 +152,10 @@ export async function closeRoom(id: string): Promise<void> {
 
 export async function archiveRoom(id: string): Promise<void> {
   await client().mutation(api.rooms.archiveRoom, { id });
+}
+
+export async function deleteRoom(id: string): Promise<void> {
+  await client().mutation(api.rooms.deleteRoom, { id });
 }
 
 // ---------------------------------------------------------------------------

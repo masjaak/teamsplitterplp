@@ -5,6 +5,7 @@ import {
   validateRoomSlug,
   SLUG_ERRORS,
 } from "./roomSlug";
+import { nextDefaultSchedule, type TzLabel } from "./roomTime";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -38,6 +39,11 @@ function sanitizeMaxPlayers(value: number | undefined): number {
   if (value === undefined) return ROOM_DEFAULTS.maxPlayers;
   if (!Number.isFinite(value) || value < 5) return ROOM_DEFAULTS.maxPlayers;
   return value;
+}
+
+function sanitizeTzLabel(value: string | undefined): TzLabel {
+  if (value === "WIB" || value === "WITA" || value === "WIT") return value;
+  return "WIB";
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +133,12 @@ export const createRoom = mutation({
     maxPlayers: v.optional(v.number()),
     closedMessage: v.optional(v.string()),
     customRoomCode: v.optional(v.string()),
+    // New tz-aware fields. Client passes these from datetime-local inputs.
+    // If the client omits them, the server fills in a smart default that
+    // never schedules for a moment in the past.
+    matchAt: v.optional(v.string()),
+    registrationDeadlineAt: v.optional(v.string()),
+    timezoneLabel: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     let roomCode = "";
@@ -172,6 +184,18 @@ export const createRoom = mutation({
     }
 
     const now = Date.now();
+    const tzLabel = sanitizeTzLabel(args.timezoneLabel);
+
+    // Smart default: if client didn't send matchAt / registrationDeadlineAt,
+    // pick the next future "20:50 / 21:00" in the chosen timezone so the
+    // newly created room is never instantly closed.
+    const fallback = nextDefaultSchedule(new Date(now), tzLabel);
+    const matchAt =
+      args.matchAt && args.matchAt.trim() !== "" ? args.matchAt.trim() : fallback.matchAt;
+    const registrationDeadlineAt =
+      args.registrationDeadlineAt && args.registrationDeadlineAt.trim() !== ""
+        ? args.registrationDeadlineAt.trim()
+        : fallback.registrationDeadlineAt;
 
     const id = await ctx.db.insert("rooms", {
       roomCode,
@@ -184,6 +208,9 @@ export const createRoom = mutation({
       ),
       maxPlayers: sanitizeMaxPlayers(args.maxPlayers),
       closedMessage: sanitizeText(args.closedMessage, ROOM_DEFAULTS.closedMessage),
+      matchAt,
+      registrationDeadlineAt,
+      timezoneLabel: tzLabel,
       createdAt: now,
       updatedAt: now,
     });
@@ -202,6 +229,9 @@ export const updateRoom = mutation({
       maxPlayers: v.optional(v.number()),
       closedMessage: v.optional(v.string()),
       status: v.optional(v.string()),
+      matchAt: v.optional(v.string()),
+      registrationDeadlineAt: v.optional(v.string()),
+      timezoneLabel: v.optional(v.string()),
     }),
   },
   handler: async (ctx, { id, patch }) => {
@@ -231,6 +261,15 @@ export const updateRoom = mutation({
       throw new Error("Closed message tidak boleh kosong.");
     }
 
+    if (
+      patch.timezoneLabel !== undefined &&
+      patch.timezoneLabel !== "WIB" &&
+      patch.timezoneLabel !== "WITA" &&
+      patch.timezoneLabel !== "WIT"
+    ) {
+      throw new Error("Zona waktu harus WIB, WITA, atau WIT.");
+    }
+
     const next: Partial<{
       title: string;
       matchTime: string;
@@ -238,6 +277,9 @@ export const updateRoom = mutation({
       maxPlayers: number;
       closedMessage: string;
       status: string;
+      matchAt: string;
+      registrationDeadlineAt: string;
+      timezoneLabel: string;
       updatedAt: number;
     }> = {
       updatedAt: Date.now(),
@@ -268,6 +310,16 @@ export const updateRoom = mutation({
 
     if (patch.status !== undefined) {
       next.status = patch.status;
+    }
+
+    if (patch.matchAt !== undefined) {
+      next.matchAt = patch.matchAt.trim();
+    }
+    if (patch.registrationDeadlineAt !== undefined) {
+      next.registrationDeadlineAt = patch.registrationDeadlineAt.trim();
+    }
+    if (patch.timezoneLabel !== undefined) {
+      next.timezoneLabel = patch.timezoneLabel;
     }
 
     await ctx.db.patch(id, next);
@@ -339,6 +391,47 @@ export const archiveRoom = mutation({
       updatedAt: now,
     });
 
+    return null;
+  },
+});
+
+/**
+ * Hard-delete a room. Refuses if the room has any submitted players or
+ * any bracket data — those rooms must be archived instead.
+ *
+ * Intended for cleaning up test rooms that admin created and never used.
+ */
+export const deleteRoom = mutation({
+  args: { id: v.id("rooms") },
+  handler: async (ctx, { id }) => {
+    const room = await ctx.db.get(id);
+    if (!room) {
+      throw new Error("Room tidak ditemukan.");
+    }
+
+    // Refuse if any player has submitted to this room.
+    const playerSample = await ctx.db
+      .query("players")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
+      .first();
+    if (playerSample) {
+      throw new Error(
+        "Room ini sudah punya player. Gunakan Archive Room agar data tidak hilang.",
+      );
+    }
+
+    // Refuse if any bracket exists for this room.
+    const bracketSample = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
+      .first();
+    if (bracketSample) {
+      throw new Error(
+        "Room ini sudah punya bracket. Gunakan Archive Room agar data tidak hilang.",
+      );
+    }
+
+    await ctx.db.delete(id);
     return null;
   },
 });

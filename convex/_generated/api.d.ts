@@ -12,6 +12,7 @@ import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
 import type * as players from "../players.js";
 import type * as roomSlug from "../roomSlug.js";
+import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
 import type * as settings from "../settings.js";
 
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   brackets: typeof brackets;
   players: typeof players;
   roomSlug: typeof roomSlug;
+  roomTime: typeof roomTime;
   rooms: typeof rooms;
   settings: typeof settings;
 }>;
