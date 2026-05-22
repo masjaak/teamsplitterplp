@@ -99,6 +99,7 @@ type FilterTab = "all" | Status | "Invalid";
 function Dashboard() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
   const [result, setResult] = useState<SplitResult | null>(null);
@@ -356,7 +357,25 @@ function Dashboard() {
 
         {/* Player management */}
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Daftar Player</h2>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Daftar Player</h2>
+            <button
+              type="button"
+              onClick={async () => {
+                setRefreshing(true);
+                try {
+                  await reload(false);
+                } finally {
+                  setRefreshing(false);
+                }
+              }}
+              disabled={refreshing || loading}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Refresh daftar player"
+            >
+              {refreshing ? "Memperbarui..." : "Refresh"}
+            </button>
+          </div>
           <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <input
               type="search"
