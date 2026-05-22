@@ -175,7 +175,20 @@ export type RoomEffectiveState = {
 };
 
 const TIME_RE = /(\d{1,2})[.:](\d{2})/;
-function parseTodayTime(text: string, now: Date): Date | null {
+
+/**
+ * Parse a free-text time like "20.50" / "21:00" / "21.00 WIB" into a Date
+ * set to today at that local time. Returns null for any unparseable input
+ * — callers should treat null as "no schedule constraint", not as "now",
+ * so a typo or empty value never locks legitimate users out of the form.
+ *
+ * Exported for unit testing.
+ */
+export function parseTodayTime(
+  text: string | null | undefined,
+  now: Date,
+): Date | null {
+  if (!text) return null;
   const m = TIME_RE.exec(text);
   if (!m) return null;
   const h = Number(m[1]);

@@ -24,6 +24,33 @@ function randomRoomCode(): string {
 }
 
 // ---------------------------------------------------------------------------
+// Pure helpers (exported for unit tests; no DB dependency)
+// ---------------------------------------------------------------------------
+
+type CreatedAtRow = { createdAt?: number };
+
+/**
+ * Sort rows newest-first by createdAt. Rows with a missing/undefined
+ * createdAt fall back to 0 so the comparator never returns NaN, which
+ * would corrupt the sort.
+ */
+export function sortRoomsByCreatedAtDesc<T extends CreatedAtRow>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+}
+
+/**
+ * Picks the most recent live (non-Archived) room. Returns null when no
+ * live rooms exist.
+ */
+export function pickLatestActiveRoom<T extends CreatedAtRow & { status: string }>(
+  rows: T[],
+): T | null {
+  const live = rows.filter((r) => r.status !== "Archived");
+  if (live.length === 0) return null;
+  return sortRoomsByCreatedAtDesc(live)[0];
+}
+
+// ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
 
@@ -32,14 +59,7 @@ export const listRooms = query({
   handler: async (ctx) => {
     const rows = await ctx.db.query("rooms").collect();
     if (rows.length === 0) return [];
-    // Newest first. Defensive: if a row was inserted before createdAt was
-    // required (or somehow ends up missing), fall back to 0 so the sort
-    // never throws.
-    return rows.sort(
-      (a, b) =>
-        ((b as { createdAt?: number }).createdAt ?? 0) -
-        ((a as { createdAt?: number }).createdAt ?? 0),
-    );
+    return sortRoomsByCreatedAtDesc(rows);
   },
 });
 
@@ -51,27 +71,15 @@ export const getActiveRooms = query({
       .withIndex("by_status", (q) => q.eq("status", "Open"))
       .collect();
     if (rows.length === 0) return [];
-    return rows.sort(
-      (a, b) =>
-        ((b as { createdAt?: number }).createdAt ?? 0) -
-        ((a as { createdAt?: number }).createdAt ?? 0),
-    );
+    return sortRoomsByCreatedAtDesc(rows);
   },
 });
 
 export const getLatestActiveRoom = query({
   args: {},
   handler: async (ctx) => {
-    // Latest non-archived (Open or Closed). Archived rooms are excluded.
     const rows = await ctx.db.query("rooms").collect();
-    const live = rows.filter((r) => r.status !== "Archived");
-    if (live.length === 0) return null;
-    live.sort(
-      (a, b) =>
-        ((b as { createdAt?: number }).createdAt ?? 0) -
-        ((a as { createdAt?: number }).createdAt ?? 0),
-    );
-    return live[0];
+    return pickLatestActiveRoom(rows);
   },
 });
 
