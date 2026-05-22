@@ -62,14 +62,14 @@ function PublicBracket() {
     matches.length === 0 ? 0 : Math.max(...grouped.keys());
 
   return (
-    <main className="mabar-bg px-4 py-10">
-      <div className="mx-auto w-full max-w-2xl">
+    <main className="page-shell">
+      <div className="page-frame mx-auto w-full max-w-2xl">
         {loading ? (
-          <div className="glass-card-strong border-dashed p-6 text-center text-sm text-muted-foreground">
+          <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
             Memuat bracket...
           </div>
         ) : missing || !room ? (
-          <div className="glass-card-strong p-5 text-sm">
+          <div className="soft-card p-5 text-sm">
             Room mabar tidak ditemukan.
           </div>
         ) : (
@@ -87,13 +87,13 @@ function PublicBracket() {
             </header>
 
             {!bracket || matches.length === 0 ? (
-              <div className="glass-card-strong p-5 text-sm">
+              <div className="soft-card p-5 text-sm">
                 Bracket belum dibuat admin.
               </div>
             ) : (
               <div className="space-y-4">
                 {bracket.status === "Finished" && bracket.championTeamName && (
-                  <div className="glass-card-strong bg-secondary/40 p-4">
+                  <div className="soft-card bg-secondary/40 p-4">
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
                       Juara
                     </div>
@@ -108,7 +108,7 @@ function PublicBracket() {
                   .map((round) => (
                     <div
                       key={round}
-                      className="glass-card-strong p-4"
+                      className="soft-card p-4"
                     >
                       <h2 className="mb-3 text-base font-semibold">
                         {roundLabel(round, totalRounds)}

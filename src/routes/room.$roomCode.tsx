@@ -189,14 +189,14 @@ function RoomForm() {
   }
 
   return (
-    <main className="mabar-bg flex min-h-[100dvh] items-start justify-center px-5 py-10 sm:items-center">
-      <div className="w-full max-w-[460px]">
+    <main className="page-shell flex items-start justify-center sm:items-center">
+      <div className="page-frame w-full max-w-[480px]">
         {loading ? (
-          <div className="glass-card-strong border-dashed p-6 text-center text-sm" style={{ color: "var(--card-muted)" }}>
+          <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
             Memuat room...
           </div>
         ) : roomMissing || !room ? (
-          <div className="glass-card-strong p-6 text-sm sm:p-7">
+          <div className="soft-card p-6 text-sm sm:p-7">
             Room mabar tidak ditemukan.
           </div>
         ) : (
@@ -240,11 +240,11 @@ function RoomForm() {
             </header>
 
             {submittedLock ? (
-              <div className="glass-card-strong p-6 text-sm sm:p-7">
-                <p className="font-semibold" style={{ color: "var(--card-text)" }}>
+              <div className="soft-card p-6 text-sm sm:p-7">
+                <p className="font-semibold" style={{ color: "var(--ink)" }}>
                   Data kamu sudah masuk list mabar.
                 </p>
-                <p className="mt-2 leading-relaxed" style={{ color: "var(--card-muted)" }}>
+                <p className="mt-2 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
                   Nickname{" "}
                   <span className="text-foreground font-medium">
                     {submittedLock.nickname}
@@ -252,23 +252,23 @@ function RoomForm() {
                   sudah tercatat untuk room ini. Tunggu admin split team dan
                   share hasilnya di grup WhatsApp.
                 </p>
-                <p className="mt-3 text-xs" style={{ color: "var(--card-muted)" }}>
+                <p className="mt-3 text-xs" style={{ color: "var(--ink-muted)" }}>
                   Kalau ada salah data, hubungi admin di grup WhatsApp.
                 </p>
               </div>
             ) : !formOpen ? (
-              <div className="glass-card-strong p-6 text-sm sm:p-7">
+              <div className="soft-card p-6 text-sm sm:p-7">
                 {state?.message}
               </div>
             ) : (
               <form
                 onSubmit={onSubmit}
-                className="glass-card-strong p-6 space-y-4 sm:p-7"
+                className="soft-card p-6 space-y-4 sm:p-7"
               >
                 <Field label="Nama" error={errors.name}>
                   <input
                     type="text"
-                    className="glass-input"
+                    className="soft-input"
                     value={form.name}
                     onChange={(e) => update("name", e.target.value)}
                     placeholder="Nama kamu"
@@ -279,7 +279,7 @@ function RoomForm() {
                 <Field label="Nickname ML" error={errors.nickname}>
                   <input
                     type="text"
-                    className="glass-input"
+                    className="soft-input"
                     value={form.nickname}
                     onChange={(e) => update("nickname", e.target.value)}
                     placeholder="Nickname in-game"
@@ -289,7 +289,7 @@ function RoomForm() {
 
                 <Field label="Main Role" error={errors.main_role}>
                   <select
-                    className="glass-input"
+                    className="soft-input"
                     value={form.main_role}
                     onChange={(e) => update("main_role", e.target.value as Role)}
                   >
@@ -304,7 +304,7 @@ function RoomForm() {
 
                 <Field label="Secondary Role (opsional)">
                   <select
-                    className="glass-input"
+                    className="soft-input"
                     value={form.secondary_role}
                     onChange={(e) =>
                       update("secondary_role", e.target.value as Role)
@@ -321,7 +321,7 @@ function RoomForm() {
 
                 <Field label="Rank" error={errors.rank}>
                   <select
-                    className="glass-input"
+                    className="soft-input"
                     value={form.rank}
                     onChange={(e) => update("rank", e.target.value as Rank)}
                   >
@@ -336,7 +336,7 @@ function RoomForm() {
 
                 <Field label="Status" error={errors.status}>
                   <select
-                    className="glass-input"
+                    className="soft-input"
                     value={form.status}
                     onChange={(e) => update("status", e.target.value as Status)}
                   >
@@ -351,7 +351,7 @@ function RoomForm() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="glass-cta mt-2"
+                  className="soft-button-primary mt-2"
                 >
                   {submitting ? "Mengirim..." : "Masuk List Mabar"}
                 </button>
@@ -381,7 +381,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold" style={{ color: "var(--card-text)" }}>
+      <span className="mb-1.5 block text-sm font-semibold" style={{ color: "var(--ink)" }}>
         {label}
       </span>
       {children}

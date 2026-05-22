@@ -128,10 +128,10 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
     }
   }
   return (
-    <main className="mabar-bg calm flex min-h-[100dvh] items-center justify-center px-5 py-16">
+    <main className="page-shell flex items-center justify-center">
       <form
         onSubmit={submit}
-        className="glass-card-strong mx-auto w-full max-w-[420px] p-7"
+        className="soft-card mx-auto w-full max-w-[420px] p-7"
       >
         <h1
           className="text-2xl font-extrabold tracking-tight"
@@ -149,14 +149,14 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             setPin(e.target.value);
             setError("");
           }}
-          className="glass-input mt-5"
+          className="soft-input mt-5"
           placeholder="PIN"
           autoFocus
         />
         {error && (
           <p className="mt-2 text-xs text-destructive">{error}</p>
         )}
-        <button type="submit" className="glass-cta mt-5">
+        <button type="submit" className="soft-button-primary mt-5">
           Masuk Dashboard
         </button>
       </form>
@@ -349,8 +349,8 @@ function Dashboard() {
   }
 
   return (
-    <main className="mabar-bg calm px-4 py-8 md:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="page-shell">
+      <div className="page-frame mx-auto max-w-6xl">
         <header className="mb-6">
           <h1
             className="text-3xl font-extrabold tracking-tight text-[var(--ink)] md:text-4xl"
@@ -423,7 +423,7 @@ function Dashboard() {
                 <>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {result.teams.map((team) => (
-                      <div key={team.index} className="glass-card-strong p-4">
+                      <div key={team.index} className="soft-card p-4">
                         <div className="mb-2 flex items-baseline justify-between">
                           <h3 className="text-base font-semibold">Team {team.index}</h3>
                           <span className="text-xs text-muted-foreground">{team.note}</span>
@@ -454,7 +454,7 @@ function Dashboard() {
                     {result.waitingList.length === 0 ? (
                       <EmptyCard>Belum ada waiting list.</EmptyCard>
                     ) : (
-                      <div className="glass-card-strong p-4">
+                      <div className="soft-card p-4">
                         <ul className="space-y-1.5 text-sm">
                           {result.waitingList.map((p, i) => (
                             <li key={p.id} className="flex justify-between gap-2">
@@ -655,7 +655,7 @@ function RoomSection({
   }
 
   return (
-    <section className="mb-6 glass-card-strong p-4">
+    <section className="mb-6 soft-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Room Mabar</h2>
@@ -687,7 +687,7 @@ function RoomSection({
         <div className="mt-4 flex flex-col gap-2 md:flex-row md:items-center">
           <label className="text-xs text-muted-foreground md:w-32">Pilih room</label>
           <select
-            className="glass-input md:flex-1"
+            className="soft-input md:flex-1"
             value={selectedRoom?.id ?? ""}
             onChange={(e) => onSelect(e.target.value)}
           >
@@ -743,7 +743,7 @@ function RoomSection({
           <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center">
             <input
               readOnly
-              className="glass-input md:flex-1 truncate"
+              className="soft-input md:flex-1 truncate"
               value={formUrl}
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -911,14 +911,14 @@ function RoomCreateForm({
     <div className="mt-4 grid gap-3 md:grid-cols-2">
       <SettingField label="Room Title">
         <input
-          className="glass-input"
+          className="soft-input"
           value={form.title}
           onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
       </SettingField>
       <SettingField label="Zona Waktu">
         <select
-          className="glass-input"
+          className="soft-input"
           value={form.timezoneLabel}
           onChange={(e) =>
             setForm({ ...form, timezoneLabel: e.target.value as TzLabel })
@@ -932,7 +932,7 @@ function RoomCreateForm({
       <SettingField label="Jadwal Mabar">
         <input
           type="datetime-local"
-          className="glass-input"
+          className="soft-input"
           value={form.matchAtLocal}
           onChange={(e) => setForm({ ...form, matchAtLocal: e.target.value })}
         />
@@ -940,7 +940,7 @@ function RoomCreateForm({
       <SettingField label="Deadline Pendaftaran">
         <input
           type="datetime-local"
-          className="glass-input"
+          className="soft-input"
           value={form.deadlineAtLocal}
           onChange={(e) =>
             setForm({ ...form, deadlineAtLocal: e.target.value })
@@ -951,7 +951,7 @@ function RoomCreateForm({
         <input
           type="number"
           min={5}
-          className="glass-input"
+          className="soft-input"
           value={form.maxPlayers}
           onChange={(e) =>
             setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })
@@ -960,7 +960,7 @@ function RoomCreateForm({
       </SettingField>
       <SettingField label="Custom Room Link" className="md:col-span-2">
         <input
-          className="glass-input"
+          className="soft-input"
           value={form.customRoomCode}
           onChange={(e) => {
             setForm({ ...form, customRoomCode: e.target.value });
@@ -992,7 +992,7 @@ function RoomCreateForm({
       </SettingField>
       <SettingField label="Closed Message" className="md:col-span-2">
         <textarea
-          className="glass-input min-h-[72px]"
+          className="soft-input min-h-[72px]"
           value={form.closedMessage}
           onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
         />
@@ -1042,7 +1042,7 @@ function RoomStatusCard({
   };
 
   return (
-    <section className="mb-6 glass-card-strong p-4">
+    <section className="mb-6 soft-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -1178,7 +1178,7 @@ function RoomEditSection({
   }
 
   return (
-    <section className="mb-6 glass-card-strong p-4">
+    <section className="mb-6 soft-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Pengaturan Pendaftaran</h2>
@@ -1205,14 +1205,14 @@ function RoomEditSection({
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <SettingField label="Room Title">
             <input
-              className="glass-input"
+              className="soft-input"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </SettingField>
           <SettingField label="Zona Waktu">
             <select
-              className="glass-input"
+              className="soft-input"
               value={tzLabel}
               onChange={(e) => setTzLabel(e.target.value as TzLabel)}
             >
@@ -1224,7 +1224,7 @@ function RoomEditSection({
           <SettingField label="Jadwal Mabar">
             <input
               type="datetime-local"
-              className="glass-input"
+              className="soft-input"
               value={matchAtLocal}
               onChange={(e) => setMatchAtLocal(e.target.value)}
             />
@@ -1232,7 +1232,7 @@ function RoomEditSection({
           <SettingField label="Deadline Pendaftaran">
             <input
               type="datetime-local"
-              className="glass-input"
+              className="soft-input"
               value={deadlineAtLocal}
               onChange={(e) => setDeadlineAtLocal(e.target.value)}
             />
@@ -1241,14 +1241,14 @@ function RoomEditSection({
             <input
               type="number"
               min={5}
-              className="glass-input"
+              className="soft-input"
               value={form.maxPlayers}
               onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
             />
           </SettingField>
           <SettingField label="Closed Message" className="md:col-span-2">
             <textarea
-              className="glass-input min-h-[72px]"
+              className="soft-input min-h-[72px]"
               value={form.closedMessage}
               onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
             />
@@ -1285,7 +1285,7 @@ function RoomEditSection({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="glass-card-strong p-3">
+    <div className="soft-card p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 text-xl font-semibold">{value}</div>
     </div>
@@ -1294,7 +1294,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function EmptyCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-6 glass-card-strong border-dashed p-6 text-center text-sm text-muted-foreground">
+    <div className="mb-6 soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
       {children}
     </div>
   );
@@ -1332,7 +1332,7 @@ function PlayerList({
 }) {
   return (
     <>
-      <div className="hidden overflow-hidden glass-card-strong md:block">
+      <div className="hidden overflow-hidden soft-card md:block">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -1377,7 +1377,7 @@ function PlayerList({
 
       <div className="grid gap-3 md:hidden">
         {players.map((p) => (
-          <div key={p.id} className="glass-card-strong p-4">
+          <div key={p.id} className="soft-card p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-semibold">{p.name}</div>
@@ -1668,7 +1668,7 @@ function BracketSection({
       ) : (
         <div className="space-y-4">
           {bracket.status === "Finished" && bracket.championTeamName && (
-            <div className="glass-card-strong bg-secondary/40 p-4">
+            <div className="soft-card bg-secondary/40 p-4">
               <div className="text-xs uppercase tracking-wide text-muted-foreground">
                 Juara
               </div>
@@ -1680,7 +1680,7 @@ function BracketSection({
           {[...grouped.keys()]
             .sort((a, b) => a - b)
             .map((round) => (
-              <div key={round} className="glass-card-strong p-4">
+              <div key={round} className="soft-card p-4">
                 <h3 className="mb-3 text-base font-semibold">
                   {roundLabel(round, totalRounds)}
                 </h3>
@@ -1790,7 +1790,7 @@ function BracketMatchCard({
           type="number"
           min={0}
           inputMode="numeric"
-          className="glass-input"
+          className="soft-input"
           placeholder="Skor A"
           value={scoreA}
           onChange={(e) => setScoreA(e.target.value)}
@@ -1799,7 +1799,7 @@ function BracketMatchCard({
           type="number"
           min={0}
           inputMode="numeric"
-          className="glass-input"
+          className="soft-input"
           placeholder="Skor B"
           value={scoreB}
           onChange={(e) => setScoreB(e.target.value)}
@@ -1807,7 +1807,7 @@ function BracketMatchCard({
       </div>
       <div className="mt-2">
         <select
-          className="glass-input"
+          className="soft-input"
           value={winner}
           onChange={(e) => setWinner(e.target.value)}
         >
