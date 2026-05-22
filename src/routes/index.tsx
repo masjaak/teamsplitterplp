@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ROLES,
@@ -14,6 +14,7 @@ import {
 import {
   fetchMabarSettings,
   countValidPlayers,
+  computeRegistrationState,
   DEFAULT_SETTINGS,
   type MabarSettings,
 } from "@/lib/mabar-settings";
@@ -49,6 +50,10 @@ const initial: FormState = {
   status: "Ready",
 };
 
+// Re-poll every 30s so the form auto-closes for users who keep the tab open
+// past the deadline / match time without a manual refresh.
+const REFRESH_INTERVAL_MS = 30_000;
+
 function PublicForm() {
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
@@ -57,21 +62,32 @@ function PublicForm() {
   const [settings, setSettings] = useState<MabarSettings | null>(null);
   const [playerCount, setPlayerCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  // `now` is re-set on each refresh so the auto-close re-evaluates after deadlines.
+  const [now, setNow] = useState(() => new Date());
+  const isMountedRef = useRef(true);
 
   async function refresh() {
     try {
       const [s, c] = await Promise.all([fetchMabarSettings(), countValidPlayers()]);
+      if (!isMountedRef.current) return;
       setSettings(s);
       setPlayerCount(c);
+      setNow(new Date());
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
   }
 
   useEffect(() => {
+    isMountedRef.current = true;
     refresh();
+    const t = setInterval(refresh, REFRESH_INTERVAL_MS);
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(t);
+    };
   }, []);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -79,10 +95,14 @@ function PublicForm() {
     setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
-  const view = settings ?? { ...DEFAULT_SETTINGS, id: "", created_at: "", updated_at: "" };
-  const isClosed = view.form_status === "Closed";
-  const isFull = playerCount >= view.max_players;
-  const formOpen = !isClosed && !isFull;
+  const view: MabarSettings = settings ?? {
+    ...DEFAULT_SETTINGS,
+    id: "",
+    created_at: "",
+    updated_at: "",
+  };
+  const state = computeRegistrationState(view, playerCount, now);
+  const formOpen = state.effectiveStatus === "Open";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -100,11 +120,17 @@ function PublicForm() {
 
     setSubmitting(true);
     try {
-      // Re-check capacity right before insert to reduce race chance.
-      const currentCount = await countValidPlayers();
-      if (currentCount >= view.max_players) {
+      // Re-check capacity + close conditions right before insert to reduce race chance.
+      const [latestSettings, currentCount] = await Promise.all([
+        fetchMabarSettings(),
+        countValidPlayers(),
+      ]);
+      const latestState = computeRegistrationState(latestSettings, currentCount, new Date());
+      if (latestState.effectiveStatus === "Closed") {
+        setSettings(latestSettings);
         setPlayerCount(currentCount);
-        toast.error("Slot mabar sudah penuh.");
+        setNow(new Date());
+        toast.error(latestState.message);
         setSubmitting(false);
         return;
       }
@@ -123,6 +149,7 @@ function PublicForm() {
       });
       setForm(initial);
       setSuccess(true);
+      setSettings(latestSettings);
       setPlayerCount(currentCount + 1);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Gagal kirim data.";
@@ -139,7 +166,8 @@ function PublicForm() {
           <h1 className="text-2xl font-semibold tracking-tight">{view.session_title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Mabar jam <span className="text-foreground font-medium">{view.mabar_time}</span>. Form
-            tutup jam <span className="text-foreground font-medium">{view.registration_deadline}</span>.
+            tutup jam{" "}
+            <span className="text-foreground font-medium">{view.registration_deadline}</span>.
           </p>
           {view.admin_note && (
             <p className="mt-3 rounded-lg border border-border bg-card p-3 text-sm">
@@ -155,12 +183,9 @@ function PublicForm() {
 
         {success && (
           <div className="mb-4 rounded-lg border border-border bg-secondary p-4 text-sm text-secondary-foreground">
-            Data kamu sudah masuk list mabar. Tunggu admin split team jam {view.registration_deadline}.
-            <button
-              type="button"
-              className="ml-2 underline"
-              onClick={() => setSuccess(false)}
-            >
+            Data kamu sudah masuk list mabar. Tunggu admin split team jam{" "}
+            {view.registration_deadline}.
+            <button type="button" className="ml-2 underline" onClick={() => setSuccess(false)}>
               Isi lagi
             </button>
           </div>
@@ -170,14 +195,8 @@ function PublicForm() {
           <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
             Memuat...
           </div>
-        ) : isClosed ? (
-          <div className="rounded-xl border border-border bg-card p-5 text-sm">
-            Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.
-          </div>
-        ) : isFull ? (
-          <div className="rounded-xl border border-border bg-card p-5 text-sm">
-            Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.
-          </div>
+        ) : !formOpen ? (
+          <div className="rounded-xl border border-border bg-card p-5 text-sm">{state.message}</div>
         ) : (
           <form
             onSubmit={onSubmit}
@@ -213,7 +232,9 @@ function PublicForm() {
               >
                 <option value="">Pilih role utama</option>
                 {ROLES.map((r) => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -226,7 +247,9 @@ function PublicForm() {
               >
                 <option value="">Pilih role kedua</option>
                 {ROLES.map((r) => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -239,7 +262,9 @@ function PublicForm() {
               >
                 <option value="">Pilih rank</option>
                 {RANKS.map((r) => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -251,7 +276,9 @@ function PublicForm() {
                 onChange={(e) => update("status", e.target.value as Status)}
               >
                 {STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
                 ))}
               </select>
             </Field>
