@@ -38,13 +38,13 @@ function Landing() {
   }, []);
 
   return (
-    <main className="min-h-screen px-4 py-10">
+    <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">
             Pak Login Pak Team Splitter
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-white/70">
             Tool mabar untuk komunitas Mobile Legends. Split team, atur mini
             league, input hasil match, dan share hasil ke WhatsApp.
           </p>
@@ -78,7 +78,7 @@ function Landing() {
           ) : null}
         </div>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <p className="mt-6 text-center text-xs text-white/60">
           Pak Login Pak — komunitas mabar Mobile Legends.
         </p>
       </div>

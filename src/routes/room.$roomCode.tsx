@@ -189,7 +189,7 @@ function RoomForm() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-10">
+    <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         {loading ? (
           <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
@@ -202,15 +202,15 @@ function RoomForm() {
         ) : (
           <>
             <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs uppercase tracking-wide text-white/60">
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-white/70">
                 Jadwal mabar:{" "}
-                <span className="text-foreground font-medium">
+                <span className="text-white font-medium">
                   {room.matchAt
                     ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
                     : `${room.matchTime} WIB`}
@@ -218,7 +218,7 @@ function RoomForm() {
                 .
                 <br />
                 Form tutup:{" "}
-                <span className="text-foreground font-medium">
+                <span className="text-white font-medium">
                   {room.registrationDeadlineAt
                     ? formatRoomSchedule(
                         room.registrationDeadlineAt,
@@ -229,7 +229,7 @@ function RoomForm() {
                 .
               </p>
               {!loading && (
-                <p className="mt-3 text-xs text-muted-foreground">
+                <p className="mt-3 text-xs text-white/60">
                   Slot terisi: {playerCount} / {room.maxPlayers}
                 </p>
               )}
@@ -354,7 +354,7 @@ function RoomForm() {
               </form>
             )}
 
-            <p className="mt-6 text-center text-xs text-muted-foreground">
+            <p className="mt-6 text-center text-xs text-white/60">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>

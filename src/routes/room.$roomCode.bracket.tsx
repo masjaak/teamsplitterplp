@@ -62,7 +62,7 @@ function PublicBracket() {
     matches.length === 0 ? 0 : Math.max(...grouped.keys());
 
   return (
-    <main className="min-h-screen px-4 py-10">
+    <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-2xl">
         {loading ? (
           <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
@@ -75,13 +75,13 @@ function PublicBracket() {
         ) : (
           <>
             <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs uppercase tracking-wide text-white/60">
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-white/70">
                 Bracket mabar — papan jadwal &amp; hasil.
               </p>
             </header>
@@ -172,7 +172,7 @@ function PublicBracket() {
               </div>
             )}
 
-            <p className="mt-6 text-center text-xs text-muted-foreground">
+            <p className="mt-6 text-center text-xs text-white/60">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>

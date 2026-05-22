@@ -71,3 +71,76 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Public-page background: Mobile Legends mabar-night vibe (CSS only)
+ *
+ * Applied via `<main className="mabar-bg ...">` on:
+ *   - /                       (landing)
+ *   - /room/:roomCode         (public form + submitted state + closed states)
+ *   - /room/:roomCode/bracket (public bracket viewer)
+ *
+ * Admin (/admin) intentionally does NOT get this — admin background stays
+ * the default warm off-white so data tables remain readable. See AGENTS.md.
+ *
+ * Layers (bottom → top):
+ *   1. Deep navy base (#0a0e1f) — "after-dark arena" feel
+ *   2. Three radial gradients in blue / violet / indigo — soft light
+ *      sources, hints of battle energy without neon overload
+ *   3. Faint 60×60 grid (~2.5% white) for depth, no harsh lines
+ *   4. Single diagonal light streak (~4% white) for "motion blur"
+ *
+ * Form cards on top stay solid white (`bg-card`) — high contrast for the
+ * registration form. Outside-card text in JSX should use light Tailwind
+ * utilities (`text-white`, `text-white/70`) when nested inside .mabar-bg.
+ *
+ * No copyrighted ML hero art. No external image dependency. No glow.
+ * --------------------------------------------------------------------------- */
+.mabar-bg {
+  background-color: #0a0e1f;
+  color: #e6e9f5;
+  background-image:
+    radial-gradient(circle at 12% 12%, rgba(56, 124, 255, 0.32), transparent 55%),
+    radial-gradient(circle at 88% 86%, rgba(155, 110, 255, 0.26), transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(20, 40, 110, 0.42), transparent 75%);
+  background-attachment: fixed;
+  background-size: cover;
+  background-position: center;
+  min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Subtle 60×60 grid overlay — adds depth without busy detail. */
+.mabar-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Single diagonal light streak — abstract battle-energy sweep. */
+.mabar-bg::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    transparent 30%,
+    rgba(120, 180, 255, 0.04) 50%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Page content sits above the overlays. */
+.mabar-bg > * {
+  position: relative;
+  z-index: 1;
+}
