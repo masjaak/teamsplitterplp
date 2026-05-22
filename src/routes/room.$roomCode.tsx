@@ -24,6 +24,7 @@ import {
   writeSubmissionLock,
   type SubmissionLock,
 } from "@/lib/submissionLock";
+import { extractErrorMessage } from "@/lib/errors";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -180,7 +181,7 @@ function RoomForm() {
       setRoom(fresh);
       setPlayerCount(cnt + 1);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal kirim data.";
+      const msg = extractErrorMessage(err, "Gagal kirim data.");
       toast.error(msg);
     } finally {
       setSubmitting(false);

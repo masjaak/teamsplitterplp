@@ -32,6 +32,7 @@ import {
   type Room,
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
+import { extractErrorMessage } from "@/lib/errors";
 import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
@@ -223,7 +224,7 @@ function Dashboard() {
       }
       setNow(new Date());
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal ambil data.");
+      toast.error(extractErrorMessage(e, "Gagal ambil data."));
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
@@ -324,7 +325,7 @@ function Dashboard() {
       await updatePlayer(p.id, { is_valid: !p.is_valid });
       reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal update.");
+      toast.error(extractErrorMessage(e, "Gagal update."));
     }
   }
 
@@ -334,7 +335,7 @@ function Dashboard() {
       await deletePlayer(p.id);
       reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal hapus.");
+      toast.error(extractErrorMessage(e, "Gagal hapus."));
     }
   }
 
@@ -606,7 +607,7 @@ function RoomSection({
       );
       onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal update room.");
+      toast.error(extractErrorMessage(e, "Gagal update room."));
     } finally {
       setBusy(false);
     }
@@ -790,7 +791,7 @@ function RoomSection({
                   onChanged();
                 } catch (e) {
                   toast.error(
-                    e instanceof Error ? e.message : "Gagal hapus room.",
+                    extractErrorMessage(e, "Gagal hapus room."),
                   );
                 }
               }}
@@ -899,7 +900,7 @@ function RoomCreateForm({
       toast.success(`Room ${roomCode} dibuat.`);
       onCreated(id);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal buat room.");
+      toast.error(extractErrorMessage(e, "Gagal buat room."));
     } finally {
       setSaving(false);
     }
@@ -1169,7 +1170,7 @@ function RoomEditSection({
       toast.success("Pengaturan room disimpan.");
       onSaved();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal simpan settings.");
+      toast.error(extractErrorMessage(e, "Gagal simpan settings."));
     } finally {
       setSaving(false);
     }
@@ -1440,7 +1441,7 @@ function EditDialog({
       toast.success("Data player diupdate.");
       onSaved();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal update.");
+      toast.error(extractErrorMessage(e, "Gagal update."));
     } finally {
       setSaving(false);
     }
@@ -1545,7 +1546,7 @@ function BracketSection({
       setBracket(board.bracket);
       setMatches(board.matches);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal ambil bracket.");
+      toast.error(extractErrorMessage(e, "Gagal ambil bracket."));
     } finally {
       setLoading(false);
     }
@@ -1582,7 +1583,7 @@ function BracketSection({
       toast.success("Bracket dibuat.");
       await reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal buat bracket.");
+      toast.error(extractErrorMessage(e, "Gagal buat bracket."));
     } finally {
       setBusy(false);
     }
@@ -1596,7 +1597,7 @@ function BracketSection({
       toast.success("Bracket di-reset.");
       await reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal reset.");
+      toast.error(extractErrorMessage(e, "Gagal reset."));
     } finally {
       setBusy(false);
     }
@@ -1752,7 +1753,7 @@ function BracketMatchCard({
       toast.success("Hasil disimpan.");
       onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal simpan.");
+      toast.error(extractErrorMessage(e, "Gagal simpan."));
     } finally {
       setSaving(false);
     }
@@ -1765,7 +1766,7 @@ function BracketMatchCard({
       toast.success("Hasil di-reset.");
       onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal reset.");
+      toast.error(extractErrorMessage(e, "Gagal reset."));
     } finally {
       setSaving(false);
     }
