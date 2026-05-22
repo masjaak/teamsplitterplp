@@ -31,6 +31,7 @@ import {
   computeRoomState,
   type Room,
 } from "@/lib/rooms";
+import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 
 const PIN = "paklogin21";
 const STORAGE_KEY = "pakLoginAdminUnlocked";
@@ -741,8 +742,23 @@ function RoomCreateForm({
     registrationDeadline: "20.50",
     maxPlayers: 50,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
+    customRoomCode: "",
   });
   const [saving, setSaving] = useState(false);
+
+  // Live preview for the slug field. Empty raw → empty slug → fallback to
+  // "auto-generate" message in the UI.
+  const normalizedSlug = normalizeRoomSlug(form.customRoomCode);
+  const slugValidation =
+    form.customRoomCode.trim() === ""
+      ? { ok: true as const }
+      : validateRoomSlug(normalizedSlug);
+  const slugError = slugValidation.ok ? "" : slugValidation.error;
+
+  const previewBase =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/room/`
+      : "https://teamsplitterplp.vercel.app/room/";
 
   async function submit() {
     if (!form.title.trim() || !form.matchTime.trim() || !form.registrationDeadline.trim()) {
@@ -753,9 +769,17 @@ function RoomCreateForm({
       toast.error("Max players minimal 5.");
       return;
     }
+    if (form.customRoomCode.trim() !== "" && !slugValidation.ok) {
+      toast.error(slugError);
+      return;
+    }
     setSaving(true);
     try {
-      const { id, roomCode } = await createRoom(form);
+      const { id, roomCode } = await createRoom({
+        ...form,
+        customRoomCode:
+          form.customRoomCode.trim() === "" ? undefined : normalizedSlug,
+      });
       toast.success(`Room ${roomCode} dibuat.`);
       onCreated(id);
     } catch (e) {
@@ -798,6 +822,41 @@ function RoomCreateForm({
           value={form.maxPlayers}
           onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
         />
+      </SettingField>
+      <SettingField label="Custom Room Link" className="md:col-span-2">
+        <input
+          className="settings-input"
+          value={form.customRoomCode}
+          onChange={(e) => {
+            // Auto-normalize while typing, but keep user's raw text in state
+            // so they can keep typing freely. We re-validate against the
+            // normalized form in the preview line.
+            setForm({ ...form, customRoomCode: e.target.value });
+          }}
+          placeholder="mabar-malam-ini (opsional)"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">
+          Opsional. Pakai huruf kecil, angka, dan tanda strip. Contoh: mabar-malam-ini.
+        </span>
+        <span className="mt-1 block text-xs">
+          {form.customRoomCode.trim() === "" ? (
+            <span className="text-muted-foreground">
+              Kosongkan untuk pakai link random otomatis.
+            </span>
+          ) : slugError ? (
+            <span className="text-destructive">{slugError}</span>
+          ) : (
+            <span className="text-muted-foreground">
+              Preview:{" "}
+              <span className="text-foreground">
+                {previewBase}
+                {normalizedSlug}
+              </span>
+            </span>
+          )}
+        </span>
       </SettingField>
       <SettingField label="Closed Message" className="md:col-span-2">
         <textarea

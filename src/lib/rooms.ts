@@ -97,6 +97,7 @@ export type CreateRoomInput = {
   registrationDeadline?: string;
   maxPlayers?: number;
   closedMessage?: string;
+  customRoomCode?: string;
 };
 
 export async function createRoom(

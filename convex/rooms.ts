@@ -1,5 +1,10 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import {
+  normalizeRoomSlug,
+  validateRoomSlug,
+  SLUG_ERRORS,
+} from "./room-slug";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -121,26 +126,49 @@ export const createRoom = mutation({
     registrationDeadline: v.optional(v.string()),
     maxPlayers: v.optional(v.number()),
     closedMessage: v.optional(v.string()),
+    customRoomCode: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     let roomCode = "";
 
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const candidate = randomRoomCode();
-
-      const duplicate = await ctx.db
-        .query("rooms")
-        .withIndex("by_roomCode", (q) => q.eq("roomCode", candidate))
-        .unique();
-
-      if (!duplicate) {
-        roomCode = candidate;
-        break;
+    // -------- Custom slug path --------
+    // If admin provided a customRoomCode (even after normalization on the
+    // client), re-normalize + validate server-side as defense in depth.
+    if (args.customRoomCode !== undefined && args.customRoomCode.trim() !== "") {
+      const normalized = normalizeRoomSlug(args.customRoomCode);
+      const validation = validateRoomSlug(normalized);
+      if (!validation.ok) {
+        throw new Error(validation.error);
       }
+      const dup = await ctx.db
+        .query("rooms")
+        .withIndex("by_roomCode", (q) => q.eq("roomCode", normalized))
+        .unique();
+      if (dup) {
+        throw new Error(SLUG_ERRORS.duplicate);
+      }
+      roomCode = normalized;
     }
 
+    // -------- Random fallback path --------
     if (!roomCode) {
-      throw new Error("Gagal generate roomCode unik. Coba sekali lagi.");
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const candidate = randomRoomCode();
+
+        const duplicate = await ctx.db
+          .query("rooms")
+          .withIndex("by_roomCode", (q) => q.eq("roomCode", candidate))
+          .unique();
+
+        if (!duplicate) {
+          roomCode = candidate;
+          break;
+        }
+      }
+
+      if (!roomCode) {
+        throw new Error("Gagal generate roomCode unik. Coba sekali lagi.");
+      }
     }
 
     const now = Date.now();
