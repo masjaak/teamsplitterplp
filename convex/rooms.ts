@@ -13,14 +13,26 @@ const ROOM_DEFAULTS = {
   closedMessage: DEFAULT_CLOSED_MESSAGE,
 };
 
-// 6-character lowercase alphanumeric code (no easily confused chars).
+// 6-character lowercase alphanumeric code (skips visually confusing chars).
 const CODE_ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789";
+
 function randomRoomCode(): string {
   let out = "";
   for (let i = 0; i < 6; i++) {
     out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
   }
   return out;
+}
+
+function sanitizeText(value: string | undefined, fallback: string): string {
+  const next = value?.trim();
+  return next && next.length > 0 ? next : fallback;
+}
+
+function sanitizeMaxPlayers(value: number | undefined): number {
+  if (value === undefined) return ROOM_DEFAULTS.maxPlayers;
+  if (!Number.isFinite(value) || value < 5) return ROOM_DEFAULTS.maxPlayers;
+  return value;
 }
 
 // ---------------------------------------------------------------------------
@@ -58,7 +70,6 @@ export const listRooms = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("rooms").collect();
-    if (rows.length === 0) return [];
     return sortRoomsByCreatedAtDesc(rows);
   },
 });
@@ -70,7 +81,7 @@ export const getActiveRooms = query({
       .query("rooms")
       .withIndex("by_status", (q) => q.eq("status", "Open"))
       .collect();
-    if (rows.length === 0) return [];
+
     return sortRoomsByCreatedAtDesc(rows);
   },
 });
@@ -84,12 +95,17 @@ export const getLatestActiveRoom = query({
 });
 
 export const getRoomByCode = query({
-  args: { roomCode: v.string() },
+  args: {
+    roomCode: v.string(),
+  },
   handler: async (ctx, { roomCode }) => {
+    const normalizedCode = roomCode.trim();
+
     const row = await ctx.db
       .query("rooms")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", normalizedCode))
       .unique();
+
     return row ?? null;
   },
 });
@@ -107,42 +123,43 @@ export const createRoom = mutation({
     closedMessage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // Generate a unique roomCode (retry a few times if a collision happens).
     let roomCode = "";
+
     for (let attempt = 0; attempt < 8; attempt++) {
       const candidate = randomRoomCode();
-      const dup = await ctx.db
+
+      const duplicate = await ctx.db
         .query("rooms")
         .withIndex("by_roomCode", (q) => q.eq("roomCode", candidate))
         .unique();
-      if (!dup) {
+
+      if (!duplicate) {
         roomCode = candidate;
         break;
       }
     }
+
     if (!roomCode) {
       throw new Error("Gagal generate roomCode unik. Coba sekali lagi.");
     }
 
     const now = Date.now();
+
     const id = await ctx.db.insert("rooms", {
       roomCode,
-      title: (args.title ?? ROOM_DEFAULTS.title).trim() || ROOM_DEFAULTS.title,
+      title: sanitizeText(args.title, ROOM_DEFAULTS.title),
       status: "Open",
-      matchTime: (args.matchTime ?? ROOM_DEFAULTS.matchTime).trim(),
-      registrationDeadline: (
-        args.registrationDeadline ?? ROOM_DEFAULTS.registrationDeadline
-      ).trim(),
-      maxPlayers:
-        Number.isFinite(args.maxPlayers) && (args.maxPlayers as number) >= 5
-          ? (args.maxPlayers as number)
-          : ROOM_DEFAULTS.maxPlayers,
-      closedMessage: (
-        args.closedMessage ?? ROOM_DEFAULTS.closedMessage
-      ).trim() || ROOM_DEFAULTS.closedMessage,
+      matchTime: sanitizeText(args.matchTime, ROOM_DEFAULTS.matchTime),
+      registrationDeadline: sanitizeText(
+        args.registrationDeadline,
+        ROOM_DEFAULTS.registrationDeadline,
+      ),
+      maxPlayers: sanitizeMaxPlayers(args.maxPlayers),
+      closedMessage: sanitizeText(args.closedMessage, ROOM_DEFAULTS.closedMessage),
       createdAt: now,
       updatedAt: now,
     });
+
     return { id, roomCode };
   },
 });
@@ -161,7 +178,10 @@ export const updateRoom = mutation({
   },
   handler: async (ctx, { id, patch }) => {
     const existing = await ctx.db.get(id);
-    if (!existing) throw new Error("Room tidak ditemukan.");
+
+    if (!existing) {
+      throw new Error("Room tidak ditemukan.");
+    }
 
     if (
       patch.maxPlayers !== undefined &&
@@ -169,6 +189,7 @@ export const updateRoom = mutation({
     ) {
       throw new Error("Max players minimal 5.");
     }
+
     if (
       patch.status !== undefined &&
       patch.status !== "Open" &&
@@ -177,6 +198,7 @@ export const updateRoom = mutation({
     ) {
       throw new Error("Status room harus Open, Closed, atau Archived.");
     }
+
     if (patch.closedMessage !== undefined && !patch.closedMessage.trim()) {
       throw new Error("Closed message tidak boleh kosong.");
     }
@@ -189,50 +211,106 @@ export const updateRoom = mutation({
       closedMessage: string;
       status: string;
       updatedAt: number;
-    }> = { updatedAt: Date.now() };
-    if (patch.title !== undefined) next.title = patch.title.trim();
-    if (patch.matchTime !== undefined) next.matchTime = patch.matchTime.trim();
-    if (patch.registrationDeadline !== undefined)
-      next.registrationDeadline = patch.registrationDeadline.trim();
-    if (patch.maxPlayers !== undefined) next.maxPlayers = patch.maxPlayers;
-    if (patch.closedMessage !== undefined)
-      next.closedMessage = patch.closedMessage.trim();
-    if (patch.status !== undefined) next.status = patch.status;
+    }> = {
+      updatedAt: Date.now(),
+    };
+
+    if (patch.title !== undefined) {
+      next.title = sanitizeText(patch.title, existing.title);
+    }
+
+    if (patch.matchTime !== undefined) {
+      next.matchTime = sanitizeText(patch.matchTime, existing.matchTime);
+    }
+
+    if (patch.registrationDeadline !== undefined) {
+      next.registrationDeadline = sanitizeText(
+        patch.registrationDeadline,
+        existing.registrationDeadline,
+      );
+    }
+
+    if (patch.maxPlayers !== undefined) {
+      next.maxPlayers = patch.maxPlayers;
+    }
+
+    if (patch.closedMessage !== undefined) {
+      next.closedMessage = sanitizeText(patch.closedMessage, existing.closedMessage);
+    }
+
+    if (patch.status !== undefined) {
+      next.status = patch.status;
+    }
 
     await ctx.db.patch(id, next);
+
     return null;
   },
 });
 
 export const openRoom = mutation({
-  args: { id: v.id("rooms") },
+  args: {
+    id: v.id("rooms"),
+  },
   handler: async (ctx, { id }) => {
     const room = await ctx.db.get(id);
-    if (!room) throw new Error("Room tidak ditemukan.");
-    if (room.status === "Archived")
+
+    if (!room) {
+      throw new Error("Room tidak ditemukan.");
+    }
+
+    if (room.status === "Archived") {
       throw new Error("Room ini sudah di-archive.");
-    await ctx.db.patch(id, { status: "Open", updatedAt: Date.now() });
+    }
+
+    await ctx.db.patch(id, {
+      status: "Open",
+      updatedAt: Date.now(),
+    });
+
     return null;
   },
 });
 
 export const closeRoom = mutation({
-  args: { id: v.id("rooms") },
+  args: {
+    id: v.id("rooms"),
+  },
   handler: async (ctx, { id }) => {
-    await ctx.db.patch(id, { status: "Closed", updatedAt: Date.now() });
+    const room = await ctx.db.get(id);
+
+    if (!room) {
+      throw new Error("Room tidak ditemukan.");
+    }
+
+    await ctx.db.patch(id, {
+      status: "Closed",
+      updatedAt: Date.now(),
+    });
+
     return null;
   },
 });
 
 export const archiveRoom = mutation({
-  args: { id: v.id("rooms") },
+  args: {
+    id: v.id("rooms"),
+  },
   handler: async (ctx, { id }) => {
+    const room = await ctx.db.get(id);
+
+    if (!room) {
+      throw new Error("Room tidak ditemukan.");
+    }
+
     const now = Date.now();
+
     await ctx.db.patch(id, {
       status: "Archived",
       archivedAt: now,
       updatedAt: now,
     });
+
     return null;
   },
 });
