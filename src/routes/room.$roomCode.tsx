@@ -192,18 +192,18 @@ function RoomForm() {
     <main className="mabar-bg flex min-h-[100dvh] items-start justify-center px-5 py-10 sm:items-center">
       <div className="w-full max-w-[460px]">
         {loading ? (
-          <div className="glass-card border-dashed p-6 text-center text-sm" style={{ color: "var(--card-muted)" }}>
+          <div className="glass-card-strong border-dashed p-6 text-center text-sm" style={{ color: "var(--card-muted)" }}>
             Memuat room...
           </div>
         ) : roomMissing || !room ? (
-          <div className="glass-card p-6 text-sm sm:p-7">
+          <div className="glass-card-strong p-6 text-sm sm:p-7">
             Room mabar tidak ditemukan.
           </div>
         ) : (
           <>
             <header className="mb-6">
               <p
-                className="text-xs uppercase tracking-[0.18em] text-white/60"
+                className="text-xs uppercase tracking-[0.18em] text-white/68"
                 style={{ textShadow: "0 1px 8px rgba(0,0,0,0.35)" }}
               >
                 ROOM {room.roomCode.toUpperCase()}
@@ -214,7 +214,7 @@ function RoomForm() {
               >
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-white/70">
+              <p className="mt-2 text-sm text-white/86">
                 Jadwal mabar:{" "}
                 <span className="text-white font-medium">
                   {room.matchAt
@@ -235,14 +235,14 @@ function RoomForm() {
                 .
               </p>
               {!loading && (
-                <p className="mt-3 text-xs text-white/60">
+                <p className="mt-3 text-xs text-white/68">
                   Slot terisi: {playerCount} / {room.maxPlayers}
                 </p>
               )}
             </header>
 
             {submittedLock ? (
-              <div className="glass-card p-6 text-sm sm:p-7">
+              <div className="glass-card-strong p-6 text-sm sm:p-7">
                 <p className="font-semibold" style={{ color: "var(--card-text)" }}>
                   Data kamu sudah masuk list mabar.
                 </p>
@@ -259,13 +259,13 @@ function RoomForm() {
                 </p>
               </div>
             ) : !formOpen ? (
-              <div className="glass-card p-6 text-sm sm:p-7">
+              <div className="glass-card-strong p-6 text-sm sm:p-7">
                 {state?.message}
               </div>
             ) : (
               <form
                 onSubmit={onSubmit}
-                className="glass-card p-6 space-y-4 sm:p-7"
+                className="glass-card-strong p-6 space-y-4 sm:p-7"
               >
                 <Field label="Nama" error={errors.name}>
                   <input
@@ -360,7 +360,7 @@ function RoomForm() {
               </form>
             )}
 
-            <p className="mt-6 text-center text-xs text-white/60">
+            <p className="mt-6 text-center text-xs text-white/68">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>

@@ -65,35 +65,35 @@ function PublicBracket() {
     <main className="mabar-bg px-4 py-10">
       <div className="mx-auto w-full max-w-2xl">
         {loading ? (
-          <div className="glass-card border-dashed p-6 text-center text-sm text-muted-foreground">
+          <div className="glass-card-strong border-dashed p-6 text-center text-sm text-muted-foreground">
             Memuat bracket...
           </div>
         ) : missing || !room ? (
-          <div className="glass-card p-5 text-sm">
+          <div className="glass-card-strong p-5 text-sm">
             Room mabar tidak ditemukan.
           </div>
         ) : (
           <>
             <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-white/60">
+              <p className="text-xs uppercase tracking-wide text-white/68">
                 ROOM {room.roomCode.toUpperCase()}
               </p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
                 {room.title}
               </h1>
-              <p className="mt-2 text-sm text-white/70">
+              <p className="mt-2 text-sm text-white/86">
                 Bracket mabar — papan jadwal &amp; hasil.
               </p>
             </header>
 
             {!bracket || matches.length === 0 ? (
-              <div className="glass-card p-5 text-sm">
+              <div className="glass-card-strong p-5 text-sm">
                 Bracket belum dibuat admin.
               </div>
             ) : (
               <div className="space-y-4">
                 {bracket.status === "Finished" && bracket.championTeamName && (
-                  <div className="glass-card bg-secondary/40 p-4">
+                  <div className="glass-card-strong bg-secondary/40 p-4">
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
                       Juara
                     </div>
@@ -108,7 +108,7 @@ function PublicBracket() {
                   .map((round) => (
                     <div
                       key={round}
-                      className="glass-card p-4"
+                      className="glass-card-strong p-4"
                     >
                       <h2 className="mb-3 text-base font-semibold">
                         {roundLabel(round, totalRounds)}
@@ -172,7 +172,7 @@ function PublicBracket() {
               </div>
             )}
 
-            <p className="mt-6 text-center text-xs text-white/60">
+            <p className="mt-6 text-center text-xs text-white/68">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
           </>

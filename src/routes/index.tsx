@@ -42,7 +42,7 @@ function Landing() {
       <div className="w-full max-w-[460px]">
         <header className="text-center">
           <p
-            className="text-xs uppercase tracking-[0.18em] text-white/60"
+            className="text-xs uppercase tracking-[0.18em] text-white/68"
             style={{ textShadow: "0 1px 8px rgba(0,0,0,0.35)" }}
           >
             Mobile Legends Community Tool
@@ -54,7 +54,7 @@ function Landing() {
             Pak Login Pak Team Splitter
           </h1>
           <p
-            className="mt-3 text-sm leading-relaxed text-white/82 sm:text-base"
+            className="mt-3 text-sm leading-relaxed text-white/86 sm:text-base"
             style={{ textShadow: "0 1px 12px rgba(0,0,0,0.35)" }}
           >
             Split team mabar, atur mini league, input hasil match, dan share
@@ -62,7 +62,7 @@ function Landing() {
           </p>
         </header>
 
-        <div className="glass-card mt-6 p-6 text-sm sm:p-7">
+        <div className="glass-card-strong mt-6 p-6 text-sm sm:p-7">
           <p
             className="text-base font-semibold"
             style={{ color: "var(--card-text)" }}
@@ -105,7 +105,7 @@ function Landing() {
         </div>
 
         <p
-          className="mt-6 text-center text-xs text-white/55"
+          className="mt-6 text-center text-xs text-white/68"
           style={{ textShadow: "0 1px 8px rgba(0,0,0,0.4)" }}
         >
           Pak Login Pak — komunitas mabar Mobile Legends.
