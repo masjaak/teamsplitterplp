@@ -128,7 +128,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
     }
   }
   return (
-    <main className="page-shell flex items-center justify-center">
+    <main className="page-shell calm flex items-center justify-center">
       <form
         onSubmit={submit}
         className="soft-card mx-auto w-full max-w-[420px] p-7"
@@ -349,7 +349,7 @@ function Dashboard() {
   }
 
   return (
-    <main className="page-shell">
+    <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-6xl">
         <header className="mb-6">
           <h1

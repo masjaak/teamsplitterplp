@@ -124,6 +124,33 @@
     background-color: var(--surface-body);
     color: var(--ink);
   }
+
+  /* Subtle mesh gradient on the body — soft pale-blue, cream, and lavender
+   * clouds blended over the warm off-white base. Low saturation, large
+   * blur radii so it never competes with cards or text. Fixed-attachment
+   * so scrolling doesn't drag the gradient with content. */
+  body {
+    background-image:
+      radial-gradient(
+        ellipse 80% 60% at 18% 10%,
+        rgba(232, 238, 248, 0.85) 0%,
+        rgba(232, 238, 248, 0) 60%
+      ),
+      radial-gradient(
+        ellipse 70% 60% at 82% 80%,
+        rgba(242, 238, 232, 0.75) 0%,
+        rgba(242, 238, 232, 0) 60%
+      ),
+      radial-gradient(
+        ellipse 60% 60% at 50% 50%,
+        rgba(236, 233, 245, 0.55) 0%,
+        rgba(236, 233, 245, 0) 65%
+      ),
+      linear-gradient(135deg, #f4f4f1 0%, #f7f7f4 100%);
+    background-attachment: fixed;
+    background-size: cover;
+    background-position: center;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -149,13 +176,32 @@
   }
 }
 
+/* Calmer page-shell variant for admin: applies a subtle off-white veil on
+ * top of the body's mesh gradient so dense data tables stay readable.
+ * Mesh tone still reads through; saturation just gets dialled down. */
+.page-shell.calm::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(248, 248, 245, 0.55);
+  pointer-events: none;
+  z-index: -1;
+}
+
 .page-frame {
   background-color: var(--surface-frame);
   border: 1px solid var(--line);
   border-radius: 28px;
+  /* Layered shadow stack: tiny near drop + medium spread + wide ambient,
+   * plus a top inset highlight so the frame reads as a solid lifted slab
+   * sitting above the mesh gradient. Bottom edge gets a faint darker
+   * ring so the frame feels physically raised — subtle, not neumorphism. */
   box-shadow:
-    0 20px 50px rgba(15, 23, 42, 0.06),
-    0 4px 12px rgba(15, 23, 42, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 4px rgba(15, 23, 42, 0.03),
+    0 10px 24px rgba(15, 23, 42, 0.05),
+    0 22px 44px rgba(15, 23, 42, 0.06),
+    0 1px 0 rgba(15, 23, 42, 0.04);
   padding: 24px;
 }
 
@@ -174,14 +220,11 @@
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 22px;
-  /* Multi-layer soft shadow for the "3D raised" feel — softer near edges,
-   * a wider darker layer for depth, plus a thin highlight on top for the
-   * lifted-from-the-frame impression. */
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 8px 20px -8px rgba(15, 23, 42, 0.08),
-    0 18px 40px -16px rgba(15, 23, 42, 0.1);
+    0 6px 14px rgba(15, 23, 42, 0.05),
+    0 14px 28px rgba(15, 23, 42, 0.06);
   padding: 20px;
   color: var(--ink);
 }
@@ -200,10 +243,10 @@
   border: 1px solid var(--line);
   border-radius: 26px;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
     0 2px 4px rgba(15, 23, 42, 0.04),
-    0 12px 28px -10px rgba(15, 23, 42, 0.1),
-    0 28px 60px -20px rgba(15, 23, 42, 0.12);
+    0 10px 24px rgba(15, 23, 42, 0.05),
+    0 22px 44px rgba(15, 23, 42, 0.07);
   padding: 24px;
   color: var(--ink);
 }
