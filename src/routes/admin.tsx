@@ -164,7 +164,12 @@ function Dashboard() {
   async function handleCopyWA() {
     if (!result) return;
     try {
-      await navigator.clipboard.writeText(formatWhatsApp(result));
+      await navigator.clipboard.writeText(
+        formatWhatsApp(result, {
+          title: settings?.session_title,
+          mabarTime: settings?.mabar_time,
+        }),
+      );
       toast.success("Format WhatsApp berhasil dicopy.");
     } catch {
       toast.error("Gagal copy ke clipboard.");
