@@ -32,6 +32,18 @@ import {
   type Room,
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
+import {
+  getBracketBoard,
+  createBracketFromGeneratedTeams,
+  resetBracket,
+  updateMatchResult,
+  resetMatchResult,
+  groupByRound,
+  roundLabel,
+  formatBracketWhatsApp,
+  type BracketRow,
+  type BracketMatchRow,
+} from "@/lib/brackets";
 
 const PIN = "paklogin21";
 const STORAGE_KEY = "pakLoginAdminUnlocked";
@@ -407,6 +419,13 @@ function Dashboard() {
                 </>
               )}
             </section>
+
+            {/* Bracket Match */}
+            <BracketSection
+              roomCode={selectedRoom.roomCode}
+              roomTitle={selectedRoom.title}
+              splitResult={result}
+            />
 
             {/* Player management */}
             <section>
@@ -1325,5 +1344,325 @@ function SettingField({
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
+  );
+}
+
+// ============================================================================
+// Bracket Match section
+// ============================================================================
+
+function BracketSection({
+  roomCode,
+  roomTitle,
+  splitResult,
+}: {
+  roomCode: string;
+  roomTitle: string;
+  splitResult: SplitResult | null;
+}) {
+  const [bracket, setBracket] = useState<BracketRow | null>(null);
+  const [matches, setMatches] = useState<BracketMatchRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  async function reload() {
+    setLoading(true);
+    try {
+      const board = await getBracketBoard(roomCode);
+      setBracket(board.bracket);
+      setMatches(board.matches);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal ambil bracket.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode]);
+
+  const teamNames = useMemo(() => {
+    if (!splitResult) return [] as string[];
+    return splitResult.teams.map((t) => `Team ${t.index}`);
+  }, [splitResult]);
+
+  async function handleGenerate() {
+    if (teamNames.length < 2) {
+      toast.error("Split team dulu (minimal 2 team) sebelum generate bracket.");
+      return;
+    }
+    if (
+      bracket &&
+      !confirm("Bracket lama akan dihapus. Lanjut buat bracket baru?")
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await createBracketFromGeneratedTeams({
+        roomCode,
+        title: `Bracket ${roomTitle}`,
+        teamNames,
+      });
+      toast.success("Bracket dibuat.");
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal buat bracket.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReset() {
+    if (!confirm("Reset semua match dan hapus bracket ini?")) return;
+    setBusy(true);
+    try {
+      await resetBracket(roomCode);
+      toast.success("Bracket di-reset.");
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal reset.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCopy() {
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/room/${roomCode}/bracket`
+        : `/room/${roomCode}/bracket`;
+    const text = formatBracketWhatsApp(roomTitle, bracket, matches, url);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Jadwal match dicopy.");
+    } catch {
+      toast.error("Gagal copy.");
+    }
+  }
+
+  const grouped = useMemo(() => groupByRound(matches), [matches]);
+  const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
+
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 text-lg font-semibold">Bracket Match</h2>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={busy || teamNames.length < 2}
+          className="btn-primary"
+          title={
+            teamNames.length < 2
+              ? "Split team dulu (minimal 2 team)"
+              : "Buat bracket dari hasil split team"
+          }
+        >
+          {bracket ? "Buat Ulang Bracket" : "Generate Match"}
+        </button>
+        <button
+          type="button"
+          onClick={handleCopy}
+          disabled={busy || !bracket}
+          className="btn-secondary"
+        >
+          Copy Jadwal Match
+        </button>
+        <button
+          type="button"
+          onClick={handleReset}
+          disabled={busy || !bracket}
+          className="btn-secondary"
+        >
+          Reset Bracket
+        </button>
+      </div>
+
+      {loading ? (
+        <EmptyCard>Memuat bracket...</EmptyCard>
+      ) : !bracket ? (
+        <EmptyCard>
+          {teamNames.length < 2
+            ? "Split team dulu, lalu klik Generate Match untuk buat bracket."
+            : "Belum ada bracket. Klik Generate Match untuk buat dari hasil split team."}
+        </EmptyCard>
+      ) : (
+        <div className="space-y-4">
+          {bracket.status === "Finished" && bracket.championTeamName && (
+            <div className="rounded-xl border border-border bg-secondary/40 p-4">
+              <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                Juara
+              </div>
+              <div className="mt-1 text-lg font-semibold">
+                {bracket.championTeamName}
+              </div>
+            </div>
+          )}
+          {[...grouped.keys()]
+            .sort((a, b) => a - b)
+            .map((round) => (
+              <div key={round} className="rounded-xl border border-border bg-card p-4">
+                <h3 className="mb-3 text-base font-semibold">
+                  {roundLabel(round, totalRounds)}
+                </h3>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {(grouped.get(round) ?? []).map((m) => (
+                    <BracketMatchCard
+                      key={m._id}
+                      match={m}
+                      onChanged={reload}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BracketMatchCard({
+  match,
+  onChanged,
+}: {
+  match: BracketMatchRow;
+  onChanged: () => void;
+}) {
+  const [scoreA, setScoreA] = useState(match.teamAScore?.toString() ?? "");
+  const [scoreB, setScoreB] = useState(match.teamBScore?.toString() ?? "");
+  const [winner, setWinner] = useState(match.winnerTeamName ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setScoreA(match.teamAScore?.toString() ?? "");
+    setScoreB(match.teamBScore?.toString() ?? "");
+    setWinner(match.winnerTeamName ?? "");
+  }, [match._id, match.teamAScore, match.teamBScore, match.winnerTeamName]);
+
+  if (match.status === "Bye") {
+    return (
+      <div className="rounded-lg border border-border bg-secondary/30 p-3 text-sm">
+        <div className="text-xs uppercase tracking-wide text-muted-foreground">
+          Match {match.matchNumber}
+        </div>
+        <div className="mt-1 font-medium">
+          {match.byeTeamName} mendapat BYE dan otomatis lanjut.
+        </div>
+      </div>
+    );
+  }
+
+  async function save() {
+    if (!winner) {
+      toast.error("Pilih pemenang dulu.");
+      return;
+    }
+    const a = Number(scoreA);
+    const b = Number(scoreB);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      toast.error("Skor harus angka.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateMatchResult({
+        matchId: match._id,
+        teamAScore: a,
+        teamBScore: b,
+        winnerTeamName: winner,
+      });
+      toast.success("Hasil disimpan.");
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal simpan.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function reset() {
+    setSaving(true);
+    try {
+      await resetMatchResult(match._id);
+      toast.success("Hasil di-reset.");
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal reset.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const isFinished = match.status === "Finished";
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+        Match {match.matchNumber}
+      </div>
+      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+        <span className="font-medium truncate">{match.teamAName}</span>
+        <span className="text-xs text-muted-foreground">vs</span>
+        <span className="font-medium truncate text-right">{match.teamBName}</span>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          className="settings-input"
+          placeholder="Skor A"
+          value={scoreA}
+          onChange={(e) => setScoreA(e.target.value)}
+        />
+        <input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          className="settings-input"
+          placeholder="Skor B"
+          value={scoreB}
+          onChange={(e) => setScoreB(e.target.value)}
+        />
+      </div>
+      <div className="mt-2">
+        <select
+          className="settings-input"
+          value={winner}
+          onChange={(e) => setWinner(e.target.value)}
+        >
+          <option value="">Pilih pemenang</option>
+          {match.teamAName && (
+            <option value={match.teamAName}>{match.teamAName}</option>
+          )}
+          {match.teamBName && (
+            <option value={match.teamBName}>{match.teamBName}</option>
+          )}
+        </select>
+      </div>
+      <div className="mt-2 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={reset}
+          disabled={saving || !isFinished}
+          className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary disabled:opacity-50"
+        >
+          Reset
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {saving ? "Menyimpan..." : "Save Result"}
+        </button>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,153 @@
+// Frontend wrapper for Convex `brackets` module.
+import { anyApi } from "convex/server";
+import { getConvexClient } from "./convex";
+
+const api = anyApi;
+
+export type BracketRow = {
+  _id: string;
+  roomCode: string;
+  title: string;
+  mode: string;
+  status: "Draft" | "Active" | "Finished";
+  championTeamName?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type BracketMatchRow = {
+  _id: string;
+  bracketId: string;
+  roomCode: string;
+  round: number;
+  matchNumber: number;
+  teamAName?: string;
+  teamBName?: string;
+  teamAScore?: number;
+  teamBScore?: number;
+  winnerTeamName?: string;
+  loserTeamName?: string;
+  byeTeamName?: string;
+  status: "Upcoming" | "Finished" | "Bye";
+  createdAt: number;
+  updatedAt: number;
+};
+
+function client() {
+  const c = getConvexClient();
+  if (!c) throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  return c;
+}
+
+export async function getBracketBoard(
+  roomCode: string,
+): Promise<{ bracket: BracketRow | null; matches: BracketMatchRow[] }> {
+  return (await client().query(api.brackets.getBracketBoard, { roomCode })) as {
+    bracket: BracketRow | null;
+    matches: BracketMatchRow[];
+  };
+}
+
+export async function createBracketFromGeneratedTeams(input: {
+  roomCode: string;
+  title: string;
+  teamNames: string[];
+}): Promise<{ bracketId: string }> {
+  return (await client().mutation(
+    api.brackets.createBracketFromGeneratedTeams,
+    input,
+  )) as { bracketId: string };
+}
+
+export async function resetBracket(roomCode: string): Promise<void> {
+  await client().mutation(api.brackets.resetBracket, { roomCode });
+}
+
+export async function updateMatchResult(input: {
+  matchId: string;
+  teamAScore: number;
+  teamBScore: number;
+  winnerTeamName: string;
+}): Promise<void> {
+  await client().mutation(api.brackets.updateMatchResult, input);
+}
+
+export async function resetMatchResult(matchId: string): Promise<void> {
+  await client().mutation(api.brackets.resetMatchResult, { matchId });
+}
+
+// ---------------------------------------------------------------------------
+// Pure helpers (UI / WhatsApp output)
+// ---------------------------------------------------------------------------
+
+export function groupByRound(
+  matches: BracketMatchRow[],
+): Map<number, BracketMatchRow[]> {
+  const out = new Map<number, BracketMatchRow[]>();
+  for (const m of matches) {
+    const arr = out.get(m.round) ?? [];
+    arr.push(m);
+    out.set(m.round, arr);
+  }
+  for (const [, arr] of out) {
+    arr.sort((a, b) => a.matchNumber - b.matchNumber);
+  }
+  return out;
+}
+
+export function roundLabel(roundNumber: number, totalRounds: number): string {
+  // Last round is Final, second-to-last is Semifinal, third-to-last is
+  // Quarterfinal. Earlier rounds use generic "Round N" naming.
+  const fromEnd = totalRounds - roundNumber;
+  if (fromEnd === 0) return "Final";
+  if (fromEnd === 1) return "Semifinal";
+  if (fromEnd === 2) return "Quarterfinal";
+  return `Round ${roundNumber}`;
+}
+
+/**
+ * Build a WhatsApp-ready schedule summary of the current state of the
+ * bracket. Includes round labels, pairings, and the champion if finished.
+ */
+export function formatBracketWhatsApp(
+  roomTitle: string,
+  bracket: BracketRow | null,
+  matches: BracketMatchRow[],
+  bracketUrl: string,
+): string {
+  const lines: string[] = [];
+  lines.push(`BRACKET ${roomTitle.toUpperCase()}`);
+  lines.push("");
+  if (!bracket || matches.length === 0) {
+    lines.push("Bracket belum dibuat.");
+    return lines.join("\n");
+  }
+  const grouped = groupByRound(matches);
+  const totalRounds = Math.max(...grouped.keys());
+  const sortedRounds = [...grouped.keys()].sort((a, b) => a - b);
+  for (const r of sortedRounds) {
+    lines.push(roundLabel(r, totalRounds));
+    const list = grouped.get(r) ?? [];
+    for (const m of list) {
+      if (m.status === "Bye") {
+        lines.push(`BYE: ${m.byeTeamName}`);
+        continue;
+      }
+      if (m.status === "Finished" && m.winnerTeamName) {
+        lines.push(
+          `${m.teamAName} ${m.teamAScore ?? 0} - ${m.teamBScore ?? 0} ${m.teamBName}  →  ${m.winnerTeamName}`,
+        );
+      } else {
+        lines.push(`Match ${m.matchNumber}: ${m.teamAName} vs ${m.teamBName}`);
+      }
+    }
+    lines.push("");
+  }
+  if (bracket.status === "Finished" && bracket.championTeamName) {
+    lines.push(`Juara: ${bracket.championTeamName}`);
+    lines.push("");
+  }
+  lines.push(`Link bracket:`);
+  lines.push(bracketUrl);
+  return lines.join("\n");
+}

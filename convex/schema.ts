@@ -54,4 +54,39 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }),
+
+  // ---------------------------------------------------------------------------
+  // Brackets (round-1 + advancing rounds, single-elimination only for now).
+  // Room-scoped. One active bracket per room.
+  // ---------------------------------------------------------------------------
+  brackets: defineTable({
+    roomCode: v.string(),
+    title: v.string(),
+    mode: v.string(), // "Single Elimination" | "Friendly Match List"
+    status: v.string(), // "Draft" | "Active" | "Finished"
+    championTeamName: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_roomCode", ["roomCode"]),
+
+  bracketMatches: defineTable({
+    bracketId: v.id("brackets"),
+    roomCode: v.string(),
+    round: v.number(),
+    matchNumber: v.number(),
+    teamAName: v.optional(v.string()),
+    teamBName: v.optional(v.string()),
+    teamAScore: v.optional(v.number()),
+    teamBScore: v.optional(v.number()),
+    winnerTeamName: v.optional(v.string()),
+    loserTeamName: v.optional(v.string()),
+    byeTeamName: v.optional(v.string()),
+    status: v.string(), // "Upcoming" | "Finished" | "Bye"
+    nextMatchId: v.optional(v.id("bracketMatches")),
+    nextSlot: v.optional(v.string()), // "A" | "B"
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_bracketId", ["bracketId"])
+    .index("by_roomCode", ["roomCode"]),
 });

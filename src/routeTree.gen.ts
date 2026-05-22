@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
@@ -28,35 +29,48 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RoomRoomCodeBracketRoute = RoomRoomCodeBracketRouteImport.update({
+  id: '/bracket',
+  path: '/bracket',
+  getParentRoute: () => RoomRoomCodeRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/room/$roomCode': typeof RoomRoomCodeRoute
+  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/room/$roomCode': typeof RoomRoomCodeRoute
+  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/room/$roomCode': typeof RoomRoomCodeRoute
+  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/room/$roomCode'
+  fullPaths: '/' | '/admin' | '/room/$roomCode' | '/room/$roomCode/bracket'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/room/$roomCode'
-  id: '__root__' | '/' | '/admin' | '/room/$roomCode'
+  to: '/' | '/admin' | '/room/$roomCode' | '/room/$roomCode/bracket'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/room/$roomCode'
+    | '/room/$roomCode/bracket'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
-  RoomRoomCodeRoute: typeof RoomRoomCodeRoute
+  RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -82,13 +96,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/room/$roomCode/bracket': {
+      id: '/room/$roomCode/bracket'
+      path: '/bracket'
+      fullPath: '/room/$roomCode/bracket'
+      preLoaderRoute: typeof RoomRoomCodeBracketRouteImport
+      parentRoute: typeof RoomRoomCodeRoute
+    }
   }
 }
+
+interface RoomRoomCodeRouteChildren {
+  RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
+}
+
+const RoomRoomCodeRouteChildren: RoomRoomCodeRouteChildren = {
+  RoomRoomCodeBracketRoute: RoomRoomCodeBracketRoute,
+}
+
+const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
+  RoomRoomCodeRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
-  RoomRoomCodeRoute: RoomRoomCodeRoute,
+  RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
