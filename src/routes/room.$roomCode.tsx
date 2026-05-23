@@ -905,8 +905,11 @@ function RosterColumn({
   if (!name) return null;
   return (
     <div>
+      {/* Text-only header: the collapsed match card directly above
+       * already shows the team logo + code + full name, so repeating
+       * the logo here just adds visual noise on mobile. */}
       <div className="flex items-center justify-between gap-2">
-        <TeamBadge team={name} size="md" />
+        <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
         <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
           {players.length} player
         </span>
