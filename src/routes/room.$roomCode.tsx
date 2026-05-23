@@ -43,6 +43,7 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
 import { getDisplayName, getDisplaySecondary } from "@/lib/player-display";
+import { clampActiveRoster } from "@/lib/roster-clamp";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
 export const Route = createFileRoute("/room/$roomCode")({
@@ -955,15 +956,25 @@ function MatchRosterPanel({
   teamBName?: string;
   rosterFor: (teamName: string | undefined) => Player[];
 }) {
-  const a = rosterFor(teamAName);
-  const b = rosterFor(teamBName);
-  // Mobile-first: 1 column up to 768px (matches the spec — even at
-  // 430px there isn't room for 2 columns of player cards). Tablet
-  // and up gets 2-column.
+  // Defensive clamp at the rendering layer. Even if old data has 6+
+  // players sharing one teamName (rooms split before the regenerate
+  // fix landed), the active match roster shows at most 5 per side.
+  // Sorted by created_at so the same 5 are consistent across reloads.
+  // See roster-clamp.test.ts for the state machine + regression test.
+  const aClamp = clampActiveRoster(rosterFor(teamAName));
+  const bClamp = clampActiveRoster(rosterFor(teamBName));
   return (
     <div className="grid gap-5 md:grid-cols-2 md:gap-6">
-      <RosterColumn name={teamAName} players={a} />
-      <RosterColumn name={teamBName} players={b} />
+      <RosterColumn
+        name={teamAName}
+        players={aClamp.active}
+        overflowCount={aClamp.overflow.length}
+      />
+      <RosterColumn
+        name={teamBName}
+        players={bClamp.active}
+        overflowCount={bClamp.overflow.length}
+      />
     </div>
   );
 }
@@ -971,23 +982,29 @@ function MatchRosterPanel({
 function RosterColumn({
   name,
   players,
+  overflowCount = 0,
 }: {
   name?: string;
   players: Player[];
+  /** Players who didn't fit in the 5-slot active roster (rare; only
+   * when old data has stale teamName for >5 players). */
+  overflowCount?: number;
 }) {
   if (!name) return null;
   return (
     <div>
-      {/* Inline header: 'Team Name · 5 player'. The collapsed match
-       * card directly above already shows the team logo + code, so
-       * repeating either here just adds visual noise. */}
-      <h4 className="text-sm font-semibold text-[var(--ink)]">
-        {name}
-        <span className="font-normal text-[var(--ink-muted)]">
-          {" "}
-          · {players.length} player
-        </span>
-      </h4>
+      {/* Plain text header — no '· N player' suffix. App is always
+       * 5v5; the count is implicit and the suffix was visual noise. */}
+      <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
+      {overflowCount > 0 && (
+        // Surface a quiet hint if the underlying data has more than 5
+        // players sharing this teamName. Admin should run Reset Teams
+        // + Split Team to clean it up. Public users get a non-alarming
+        // note instead of a broken-looking 6-player roster.
+        <p className="mt-1 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          +{overflowCount} cadangan tidak ditampilkan di match
+        </p>
+      )}
       {players.length === 0 ? (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           Roster belum tersedia.
