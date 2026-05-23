@@ -63,7 +63,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — soft 3D raised card visuals: lifted `--surface` to `#fafaf7` (was `#efefeb`) for clear contrast vs body; bumped `--line` to `rgba(15,23,42,0.07)` so borders are visible without being heavy; strengthened drop shadows on `.soft-card` / `.soft-card-flat` / `.soft-card-lg` and lifted inset top highlight to 0.9. Token-level only — no component edits.
+- **`(this commit)`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows. Eliminates ~30 stacked 4-layer drop-shadows on scroll for typical 20-30 player rooms. Same visual language as the public Daftar Player accordion. Hasil Split Team cards (≤10 instances) and section cards left as-is — they're not a long-list hot spot.
+- **`765ba38`** — soft 3D raised card visuals: lifted `--surface` to `#fafaf7` (was `#efefeb`) for clear contrast vs body; bumped `--line` to `rgba(15,23,42,0.07)` so borders are visible without being heavy; strengthened drop shadows on `.soft-card` / `.soft-card-flat` / `.soft-card-lg` and lifted inset top highlight to 0.9. Token-level only — no component edits.
 - **`3615751`** — homepage filter tabs (Open default; Selesai / Arsip / Semua), pure `filterRoomsByTab` helper with 9 specs, mobile-friendly pill row, friendly empty state with "Lihat semua room" fallback.
 - **`94a1372`** — expanded roster: one soft surface per team (rounded + bg-surface-frame + line border), heading sits above, hairline dividers between players, premium feel.
 - **`421676f`** — match header row: rounded-2xl, no border-rail, ring + bg active state, `text-lg` team code, small outlined CTA pill.
@@ -72,7 +73,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`5a825b4`** — personalize submitted confirmation card with team + final role; `derivePersonalConfirmation` helper + 11 specs.
 - **`da95193`** — selected match visibility + tappable roster CTA on mobile.
 - **`8a5ebe4`** — drop public 'cadangan tidak ditampilkan' note from match roster.
-- **`31b7955`** — render-time 5v5 clamp + drop player-count from match roster header.
 
 ## Definition of Done for any task
 

@@ -1441,31 +1441,61 @@ function PlayerList({
         </table>
       </div>
 
-      <div className="grid gap-3 md:hidden">
-        {players.map((p) => (
-          <div key={p.id} className="soft-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-semibold">{p.name}</div>
-                <div className="text-xs text-muted-foreground">{p.nickname}</div>
-              </div>
-              <span className={`text-xs ${p.is_valid ? "text-muted-foreground" : "text-destructive"}`}>
-                {p.is_valid ? p.status : "Invalid"}
-              </span>
-            </div>
-            <div className="mt-2 text-xs text-muted-foreground">
-              {p.main_role}
-              {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <button onClick={() => onEdit(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs">Edit</button>
-              <button onClick={() => onToggleValid(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs">
-                {p.is_valid ? "Mark Invalid" : "Mark Valid"}
-              </button>
-              <button onClick={() => onDelete(p)} className="btn-danger">Hapus</button>
-            </div>
-          </div>
-        ))}
+      <div className="md:hidden">
+        {players.length === 0 ? null : (
+          // PERF: One soft-card-flat container with divide-y rows
+          // instead of one .soft-card per player. Repeated raised
+          // shadows on every row caused noticeable scroll lag on
+          // mobile when the room had 20+ registered players. Same
+          // visual language as the public Daftar Player accordion
+          // (rows inside a single rounded surface). Logic / actions
+          // unchanged.
+          <ul className="soft-card-flat divide-y divide-[var(--line)]">
+            {players.map((p) => (
+              <li key={p.id} className="px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div
+                      className="truncate font-semibold"
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      {p.name}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {p.nickname}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs ${p.is_valid ? "text-muted-foreground" : "text-destructive"}`}
+                  >
+                    {p.is_valid ? p.status : "Invalid"}
+                  </span>
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {p.main_role}
+                  {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <button
+                    onClick={() => onEdit(p)}
+                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => onToggleValid(p)}
+                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
+                  >
+                    {p.is_valid ? "Mark Invalid" : "Mark Valid"}
+                  </button>
+                  <button onClick={() => onDelete(p)} className="btn-danger">
+                    Hapus
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </>
   );
