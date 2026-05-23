@@ -839,7 +839,16 @@ function PublicBracketSection({
                         onClick={() =>
                           setOpenMatchId(expanded ? null : m._id)
                         }
-                        className="w-full rounded-lg text-left transition-colors hover:bg-[var(--surface-frame)]"
+                        className={
+                          // Tap target ~52px on mobile (p-3 = 12px,
+                          // content ~28px). Selected state shows a
+                          // subtle accent left rail + tinted bg so
+                          // users instantly see which match is open.
+                          "block w-full rounded-xl px-3 py-3 text-left transition-colors " +
+                          (expanded
+                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/40 border-l-4 border-[var(--ink-secondary)] pl-2"
+                            : "border-l-4 border-transparent hover:bg-[var(--surface-frame)]")
+                        }
                         aria-expanded={expanded}
                       >
                         {/* Row 1: match number + status */}
@@ -916,19 +925,30 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
-                        {/* Footer: just the roster CTA, no
-                         * '5 player vs 5 player' since this is always
-                         * 5v5 mabar — the count would be redundant. */}
-                        <div className="mt-2 flex justify-end text-[11px]">
-                          <span className="font-medium text-[var(--ink-secondary)]">
+                        {/* Footer: roster CTA as a pill so the tap
+                         * target is obvious and ~36px high on mobile.
+                         * No '5 player vs 5 player' text — always 5v5
+                         * implicit. */}
+                        <div className="mt-3 flex justify-end">
+                          <span
+                            className={
+                              "inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors " +
+                              (expanded
+                                ? "border-[var(--ink-secondary)] bg-[var(--surface)] text-[var(--ink)]"
+                                : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)]")
+                            }
+                          >
                             {expanded ? "Tutup roster" : "Lihat roster"}
                           </span>
                         </div>
                       </button>
                       {/* Roster DOM is rendered ONLY for the currently
-                       * expanded match. Closed matches stay light. */}
+                       * expanded match. Closed matches stay light.
+                       * The roster panel sits flush under the
+                       * highlighted match button so it reads as a
+                       * continuation, not a separate card. */}
                       {expanded && (
-                        <div className="mt-3">
+                        <div className="mt-2 rounded-xl bg-[var(--surface-frame)] px-3 py-4 sm:px-4 sm:py-5">
                           <MatchRosterPanel
                             teamAName={m.teamAName}
                             teamBName={m.teamBName}
