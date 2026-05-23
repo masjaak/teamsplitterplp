@@ -8,6 +8,12 @@ import {
   statusBadgeClasses,
   type RoomCardStatus,
 } from "@/lib/room-card-status";
+import {
+  filterRoomsByTab,
+  ROOM_FILTER_TABS,
+  DEFAULT_ROOM_FILTER_TAB,
+  type RoomFilterTab,
+} from "@/lib/room-filter";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,6 +53,7 @@ type RoomCardData = {
 
 function Landing() {
   const [rooms, setRooms] = useState<RoomCardData[] | null>(null);
+  const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -111,6 +118,13 @@ function Landing() {
     });
   }, [rooms]);
 
+  // Apply the active tab filter on top of the already-sorted list.
+  // Pure derivation — see room-filter.ts for the state machine.
+  const visible = useMemo(() => {
+    if (!sorted) return null;
+    return filterRoomsByTab(sorted, tab);
+  }, [sorted, tab]);
+
   return (
     <main className="page-shell">
       <div className="page-frame mx-auto max-w-[680px]">
@@ -131,12 +145,41 @@ function Landing() {
             <h2 className="text-lg font-semibold text-[var(--ink)]">
               Room Mabar
             </h2>
-            {sorted && (
+            {visible && (
               <span className="text-xs text-[var(--ink-muted)]">
-                {sorted.length} room
+                {visible.length} room
               </span>
             )}
           </div>
+
+          {/* Filter tabs. Mobile-friendly: horizontal scroll if too
+           * narrow to fit, but on common widths (360+) the four short
+           * labels fit a single row. */}
+          {sorted && sorted.length > 0 && (
+            <div
+              role="tablist"
+              aria-label="Filter room"
+              className="mt-4 flex gap-2 overflow-x-auto pb-1"
+            >
+              {ROOM_FILTER_TABS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  onClick={() => setTab(t)}
+                  className={
+                    "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
+                    (tab === t
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]")
+                  }
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
 
           {sorted === null && !error && (
             <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
@@ -149,9 +192,31 @@ function Landing() {
               Belum ada room mabar. Tunggu admin bikin sesi baru.
             </div>
           )}
-          {sorted && sorted.length > 0 && (
+          {sorted && sorted.length > 0 && visible && visible.length === 0 && (
+            <div className="soft-card-empty mt-5 text-sm">
+              <p>
+                {tab === "Open"
+                  ? "Belum ada room yang sedang open."
+                  : tab === "Selesai"
+                    ? "Belum ada room selesai."
+                    : tab === "Arsip"
+                      ? "Belum ada room arsip."
+                      : "Tidak ada room di filter ini."}
+              </p>
+              {tab !== "Semua" && (
+                <button
+                  type="button"
+                  onClick={() => setTab("Semua")}
+                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+                >
+                  Lihat semua room →
+                </button>
+              )}
+            </div>
+          )}
+          {visible && visible.length > 0 && (
             <ul className="soft-card-flat mt-5 divide-y divide-[var(--line)]">
-              {sorted.map((c) => (
+              {visible.map((c) => (
                 <li key={c.room.id}>
                   <RoomRow card={c} />
                 </li>
