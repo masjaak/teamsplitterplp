@@ -38,8 +38,13 @@ import {
   derivePersonalConfirmation,
   type ConfirmationViewModel,
 } from "@/lib/personal-confirmation";
-import { buildShareText } from "@/lib/share-team";
+import { buildShareText, getRoleQuote } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
+import { buildShareCardFilename } from "@/lib/share-card-filename";
+import {
+  PlayerShareCard,
+  type PlayerShareCardData,
+} from "@/components/share/PlayerShareCard";
 import {
   deriveCardStatus,
   statusBadgeClasses,
@@ -325,6 +330,7 @@ function RoomForm() {
                 }
                 matches={bracket?.matches ?? []}
                 roomCode={roomCode}
+                roomTitle={room.title}
               />
             ) : !formOpen ? (
               <div className="soft-card p-6 text-sm sm:p-7">
@@ -511,6 +517,7 @@ function SubmittedConfirmationCard({
   bracketReady,
   matches,
   roomCode,
+  roomTitle,
 }: {
   lock: SubmissionLock;
   players: Player[] | null;
@@ -519,6 +526,8 @@ function SubmittedConfirmationCard({
    *  Share My Team button. Empty array when bracket isn't generated. */
   matches: BracketMatchRow[];
   roomCode: string;
+  /** Room title — surfaced on the downloadable share card. */
+  roomTitle: string;
 }) {
   // Lookup the user's Convex player row by lock nickname
   // (case-insensitive). Lock + Convex are independent sources of truth;
@@ -654,6 +663,7 @@ function SubmittedConfirmationCard({
           finalRole={vm.finalRole}
           matches={matches}
           roomCode={roomCode}
+          roomTitle={roomTitle}
         />
       )}
     </div>
@@ -666,16 +676,25 @@ function ShareMyTeamButton({
   finalRole,
   matches,
   roomCode,
+  roomTitle,
 }: {
   nickname: string;
   teamName: string;
   finalRole: string;
   matches: BracketMatchRow[];
   roomCode: string;
+  roomTitle: string;
 }) {
+  // Hidden share card — only mounted when 'downloading' is true so
+  // the public room page stays light. After capture we unmount it.
+  const [downloading, setDownloading] = useState(false);
+  const [cardData, setCardData] = useState<PlayerShareCardData | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const logoRef = useRef<HTMLImageElement | null>(null);
+
   // Resolve branded code + opponent code at click time so we can use
   // the latest data without re-rendering on every parent render.
-  async function onShare() {
+  async function onCopy() {
     const me = findBrandedTeamByName(teamName);
     const opponentName = findOpponentTeamName(teamName, matches);
     const opponentCode = opponentName
@@ -703,15 +722,109 @@ function ShareMyTeamButton({
       toast.error("Gagal copy otomatis, coba salin manual.");
     }
   }
+
+  async function onDownload() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const branded = findBrandedTeamByName(teamName);
+      const opponentName = findOpponentTeamName(teamName, matches);
+      const opponentCode = opponentName
+        ? findBrandedTeamByName(opponentName).code
+        : null;
+      const matchLine = opponentCode
+        ? `${branded.code} vs ${opponentCode}`
+        : "Menunggu jadwal match dari admin";
+      const role = (finalRole || "").trim() || "Flex";
+      setCardData({
+        nickname,
+        teamName,
+        teamCode: branded.code,
+        finalRole: role,
+        branded,
+        opponentCode,
+        matchLine,
+        quote: getRoleQuote(role),
+        roomTitle,
+      });
+      // Wait two animation frames so React commits the hidden card
+      // BEFORE we try to read it. Then wait for the logo to fully
+      // decode (or fall back to its onError state).
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      if (logoRef.current && !logoRef.current.complete) {
+        await new Promise<void>((r) => {
+          const img = logoRef.current!;
+          const done = () => {
+            img.removeEventListener("load", done);
+            img.removeEventListener("error", done);
+            r();
+          };
+          img.addEventListener("load", done);
+          img.addEventListener("error", done);
+        });
+      }
+      if (!cardRef.current) throw new Error("card not mounted");
+      // Dynamic import — keeps html-to-image out of the initial
+      // bundle for users who never click Download.
+      const htmlToImage = await import("html-to-image");
+      const dataUrl = await htmlToImage.toPng(cardRef.current, {
+        cacheBust: true,
+        pixelRatio: 1,
+      });
+      const filename = buildShareCardFilename({ nickname, teamName });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Card berhasil di-download.");
+    } catch {
+      toast.error("Gagal membuat card, coba lagi.");
+    } finally {
+      setCardData(null);
+      setDownloading(false);
+    }
+  }
+
   return (
-    <div className="mt-4">
+    <div className="mt-4 flex flex-wrap gap-2">
       <button
         type="button"
-        onClick={onShare}
+        onClick={onCopy}
         className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
       >
         Share team gue
       </button>
+      <button
+        type="button"
+        onClick={onDownload}
+        disabled={downloading}
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {downloading ? "Membuat card..." : "Download card"}
+      </button>
+      {/* Offscreen mount for the export. Position absolute -9999px
+       * so the card never affects scroll height or visible layout
+       * even mid-render. */}
+      {cardData && (
+        <div
+          aria-hidden
+          style={{
+            position: "fixed",
+            left: -10000,
+            top: -10000,
+            pointerEvents: "none",
+          }}
+        >
+          <PlayerShareCard
+            data={cardData}
+            imgRef={cardRef}
+            logoRef={logoRef}
+          />
+        </div>
+      )}
     </div>
   );
 }

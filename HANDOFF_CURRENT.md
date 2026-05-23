@@ -46,6 +46,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Homepage filter tabs | `src/lib/room-filter.ts` | `room-filter.test.ts` (9) |
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
+| Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
 
 ## Hard invariants (do not break)
 
@@ -65,8 +66,9 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Copy Team Lineup feature: pure `buildTeamLineupShareText` helper (12 specs), small "Copy lineup" pill on each team header in the public Daftar Player accordion. Hidden for "Belum Dibagi Team" and empty teams. Always emits the 5 canonical role rows in fixed order with "-" placeholders for empty slots. Reuses existing toast pattern. No schema / route / behavior changes.
-- **`0056b69`** — Share My Team feature: pure `buildShareText` + `getRoleQuote` helpers (10 specs) and a small "Share team gue" pill on the submitted-confirmation card. Visible only in the HasTeam state.
+- **`(this commit)`** — Download Player Team Card: 1080×1350 PNG generated from a hidden offscreen `PlayerShareCard` React component using dynamically-imported `html-to-image` (lazy-loaded ~13 KB chunk; zero cost for users who never click Download). Pure `buildShareCardFilename` helper (11 specs) for filesystem-safe naming. Visible only in the HasTeam state alongside the existing "Share team gue" pill. No schema / route / behavior changes.
+- **`c9367ac`** — Copy Team Lineup feature: pure `buildTeamLineupShareText` helper (12 specs), small "Copy lineup" pill on each team header in the public Daftar Player accordion.
+- **`0056b69`** — Share My Team feature: pure `buildShareText` + `getRoleQuote` helpers (10 specs) and a small "Share team gue" pill on the submitted-confirmation card.
 - **`a5fcd62`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows.
 - **`765ba38`** — soft 3D raised card visuals: lifted `--surface` to `#fafaf7`; bumped `--line` to `rgba(15,23,42,0.07)`; strengthened drop shadows.
 - **`3615751`** — homepage filter tabs (Open default; Selesai / Arsip / Semua).
@@ -74,7 +76,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`421676f`** — match header row: rounded-2xl, no border-rail, ring + bg active state, outlined CTA pill.
 - **`2d43fa0`** — roster rows (not cards), stronger role contrast.
 - **`84eeac5`** — confirmation card: 80px team logo + stacked label/value layout for HasTeam state.
-- **`5a825b4`** — personalize submitted confirmation card with team + final role.
 
 ## Definition of Done for any task
 
