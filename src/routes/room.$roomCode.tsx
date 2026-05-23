@@ -691,6 +691,7 @@ function ShareMyTeamButton({
   const [cardData, setCardData] = useState<PlayerShareCardData | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const logoRef = useRef<HTMLImageElement | null>(null);
+  const opponentLogoRef = useRef<HTMLImageElement | null>(null);
 
   // Resolve branded code + opponent code at click time so we can use
   // the latest data without re-rendering on every parent render.
@@ -729,12 +730,10 @@ function ShareMyTeamButton({
     try {
       const branded = findBrandedTeamByName(teamName);
       const opponentName = findOpponentTeamName(teamName, matches);
-      const opponentCode = opponentName
-        ? findBrandedTeamByName(opponentName).code
+      const opponentBranded = opponentName
+        ? findBrandedTeamByName(opponentName)
         : null;
-      const matchLine = opponentCode
-        ? `${branded.code} vs ${opponentCode}`
-        : "Menunggu jadwal match dari admin";
+      const opponentCode = opponentBranded ? opponentBranded.code : null;
       const role = (finalRole || "").trim() || "Flex";
       setCardData({
         nickname,
@@ -742,19 +741,19 @@ function ShareMyTeamButton({
         teamCode: branded.code,
         finalRole: role,
         branded,
+        opponentBranded,
         opponentCode,
-        matchLine,
         quote: getRoleQuote(role),
         roomTitle,
       });
       // Wait two animation frames so React commits the hidden card
-      // BEFORE we try to read it. Then wait for the logo to fully
-      // decode (or fall back to its onError state).
+      // BEFORE we try to read it. Then wait for BOTH logos to fully
+      // decode (or fall back to their onError state).
       await new Promise<void>((r) => requestAnimationFrame(() => r()));
       await new Promise<void>((r) => requestAnimationFrame(() => r()));
-      if (logoRef.current && !logoRef.current.complete) {
-        await new Promise<void>((r) => {
-          const img = logoRef.current!;
+      const waitForImg = (img: HTMLImageElement | null) =>
+        new Promise<void>((r) => {
+          if (!img || img.complete) return r();
           const done = () => {
             img.removeEventListener("load", done);
             img.removeEventListener("error", done);
@@ -763,7 +762,10 @@ function ShareMyTeamButton({
           img.addEventListener("load", done);
           img.addEventListener("error", done);
         });
-      }
+      await Promise.all([
+        waitForImg(logoRef.current),
+        waitForImg(opponentLogoRef.current),
+      ]);
       if (!cardRef.current) throw new Error("card not mounted");
       // Dynamic import — keeps html-to-image out of the initial
       // bundle for users who never click Download.
@@ -822,6 +824,7 @@ function ShareMyTeamButton({
             data={cardData}
             imgRef={cardRef}
             logoRef={logoRef}
+            opponentLogoRef={opponentLogoRef}
           />
         </div>
       )}

@@ -66,7 +66,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Download Player Team Card: 1080×1350 PNG generated from a hidden offscreen `PlayerShareCard` React component using dynamically-imported `html-to-image` (lazy-loaded ~13 KB chunk; zero cost for users who never click Download). Pure `buildShareCardFilename` helper (11 specs) for filesystem-safe naming. Visible only in the HasTeam state alongside the existing "Share team gue" pill. No schema / route / behavior changes.
+- **`(this commit)`** — Player Team Card visual refinement: top branding now uses an eyebrow row with subtle separator + accent-colored "PLAYER CARD" tag; main identity gets a role pill in team-accent color (was plain text); MATCH section now visualizes [user logo] VS [opponent logo] (was text-only) with a small caption underneath, falling back to "Menunggu jadwal match dari admin" when no opponent yet; quote section gets a 3px team-accent left rail; footer cleaner with subtle top divider; spacing tightened. Also opponent logo now ships in the data + waits for it to load before capture (was missing). Card size unchanged at 1080×1350. No new helpers, no new dependencies.
+- **`3d59522`** — Download Player Team Card: 1080×1350 PNG generated from a hidden offscreen `PlayerShareCard` React component using dynamically-imported `html-to-image`. Pure `buildShareCardFilename` helper (11 specs).
 - **`c9367ac`** — Copy Team Lineup feature: pure `buildTeamLineupShareText` helper (12 specs), small "Copy lineup" pill on each team header in the public Daftar Player accordion.
 - **`0056b69`** — Share My Team feature: pure `buildShareText` + `getRoleQuote` helpers (10 specs) and a small "Share team gue" pill on the submitted-confirmation card.
 - **`a5fcd62`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows.
@@ -75,7 +76,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`94a1372`** — expanded roster: one soft surface per team.
 - **`421676f`** — match header row: rounded-2xl, no border-rail, ring + bg active state, outlined CTA pill.
 - **`2d43fa0`** — roster rows (not cards), stronger role contrast.
-- **`84eeac5`** — confirmation card: 80px team logo + stacked label/value layout for HasTeam state.
 
 ## Definition of Done for any task
 
