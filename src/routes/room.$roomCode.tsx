@@ -38,6 +38,7 @@ import {
   derivePersonalConfirmation,
   type ConfirmationViewModel,
 } from "@/lib/personal-confirmation";
+import { buildShareText } from "@/lib/share-team";
 import {
   deriveCardStatus,
   statusBadgeClasses,
@@ -321,6 +322,8 @@ function RoomForm() {
                 bracketReady={
                   !!bracket?.bracket && bracket.matches.length > 0
                 }
+                matches={bracket?.matches ?? []}
+                roomCode={roomCode}
               />
             ) : !formOpen ? (
               <div className="soft-card p-6 text-sm sm:p-7">
@@ -500,10 +503,16 @@ function SubmittedConfirmationCard({
   lock,
   players,
   bracketReady,
+  matches,
+  roomCode,
 }: {
   lock: SubmissionLock;
   players: Player[] | null;
   bracketReady: boolean;
+  /** Bracket matches — used to find the user's opponent team for the
+   *  Share My Team button. Empty array when bracket isn't generated. */
+  matches: BracketMatchRow[];
+  roomCode: string;
 }) {
   // Lookup the user's Convex player row by lock nickname
   // (case-insensitive). Lock + Convex are independent sources of truth;
@@ -628,8 +637,96 @@ function SubmittedConfirmationCard({
       >
         {tail}
       </p>
+
+      {/* Share My Team — only when the user has an active team
+       * assignment AND the bracket is generated. Cadangan / Waiting /
+       * Generic states never see this action. */}
+      {vm.kind === "HasTeam" && (
+        <ShareMyTeamButton
+          nickname={vm.nickname}
+          teamName={vm.teamName}
+          finalRole={vm.finalRole}
+          matches={matches}
+          roomCode={roomCode}
+        />
+      )}
     </div>
   );
+}
+
+function ShareMyTeamButton({
+  nickname,
+  teamName,
+  finalRole,
+  matches,
+  roomCode,
+}: {
+  nickname: string;
+  teamName: string;
+  finalRole: string;
+  matches: BracketMatchRow[];
+  roomCode: string;
+}) {
+  // Resolve branded code + opponent code at click time so we can use
+  // the latest data without re-rendering on every parent render.
+  async function onShare() {
+    const me = findBrandedTeamByName(teamName);
+    const opponentName = findOpponentTeamName(teamName, matches);
+    const opponentCode = opponentName
+      ? findBrandedTeamByName(opponentName).code
+      : null;
+    const text = buildShareText({
+      nickname,
+      teamName,
+      teamCode: me.code,
+      role: finalRole,
+      opponentCode,
+      roomUrl:
+        typeof window !== "undefined"
+          ? `${window.location.origin}/room/${roomCode}`
+          : `/room/${roomCode}`,
+    });
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast.success("Share text berhasil dicopy. Siap ditempel ke WhatsApp.");
+        return;
+      }
+      throw new Error("clipboard unavailable");
+    } catch {
+      toast.error("Gagal copy otomatis, coba salin manual.");
+    }
+  }
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        onClick={onShare}
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+      >
+        Share team gue
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Find the opposing team name for `myTeamName` in the current
+ * bracket. Looks across all rounds and statuses; returns the first
+ * non-bye match where this team plays. Returns null if the team has
+ * no scheduled match yet (e.g. bracket not generated, or team is
+ * waiting for a previous round to finish).
+ */
+function findOpponentTeamName(
+  myTeamName: string,
+  matches: BracketMatchRow[],
+): string | null {
+  for (const m of matches) {
+    if (m.status === "Bye") continue;
+    if (m.teamAName === myTeamName && m.teamBName) return m.teamBName;
+    if (m.teamBName === myTeamName && m.teamAName) return m.teamAName;
+  }
+  return null;
 }
 
 function PublicParticipantList({ players }: { players: Player[] }) {
