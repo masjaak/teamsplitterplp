@@ -116,7 +116,12 @@ export function PlayerShareCard({
         position: "relative",
       }}
     >
-      {/* The raised inner panel. */}
+      {/* Raised inner panel.
+       *
+       * Vertical rhythm — 4 evenly composed blocks (per the user's
+       * spec): Branding, Identity, Matchup, Mission+Footer. Sections
+       * are separated by 'gap: 28px' instead of a flex-1 spacer; the
+       * footer is no longer pinned to the bottom by an empty void. */}
       <div
         style={{
           width: "100%",
@@ -126,14 +131,14 @@ export function PlayerShareCard({
           borderRadius: 44,
           boxShadow:
             "inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(15,23,42,0.04), 0 16px 32px rgba(15,23,42,0.07), 0 44px 84px rgba(15,23,42,0.12)",
-          padding: 56,
+          padding: 52,
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          gap: 36,
+          gap: 28,
         }}
       >
-        {/* TOP BRANDING — eyebrow with subtle separator */}
+        {/* TOP BRANDING */}
         <div>
           <div
             style={{
@@ -186,13 +191,13 @@ export function PlayerShareCard({
           </div>
         </div>
 
-        {/* MAIN IDENTITY — logo + nickname / team / role pill */}
-        <div style={{ display: "flex", gap: 36, alignItems: "center" }}>
-          <LogoOrBadge team={data.branded} size={240} imgRef={logoRef} />
+        {/* MAIN IDENTITY */}
+        <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
+          <LogoOrBadge team={data.branded} size={220} imgRef={logoRef} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
-                fontSize: 64,
+                fontSize: 60,
                 fontWeight: 800,
                 letterSpacing: "-0.02em",
                 lineHeight: 1.04,
@@ -203,8 +208,8 @@ export function PlayerShareCard({
             </div>
             <div
               style={{
-                marginTop: 18,
-                fontSize: 28,
+                marginTop: 14,
+                fontSize: 26,
                 fontWeight: 600,
                 color: "#5b5e66",
                 lineHeight: 1.2,
@@ -213,8 +218,7 @@ export function PlayerShareCard({
             >
               {data.teamName}
             </div>
-            <div style={{ marginTop: 16 }}>
-              {/* Role pill — team accent border + soft surface fill */}
+            <div style={{ marginTop: 14 }}>
               <span
                 style={{
                   display: "inline-block",
@@ -242,7 +246,7 @@ export function PlayerShareCard({
           }}
         />
 
-        {/* MATCH — visual matchup with team logos */}
+        {/* MATCH — bigger logos, stronger focal point */}
         <div>
           <div
             style={{
@@ -251,6 +255,7 @@ export function PlayerShareCard({
               letterSpacing: "0.22em",
               textTransform: "uppercase",
               color: "#7a7d85",
+              textAlign: "center",
             }}
           >
             Match
@@ -259,7 +264,7 @@ export function PlayerShareCard({
             <>
               <div
                 style={{
-                  marginTop: 22,
+                  marginTop: 18,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -273,15 +278,15 @@ export function PlayerShareCard({
                     justifyContent: "center",
                   }}
                 >
-                  <LogoOrBadge team={data.branded} size={120} />
+                  <LogoOrBadge team={data.branded} size={170} />
                 </div>
                 <div
                   style={{
-                    fontSize: 36,
+                    fontSize: 44,
                     fontWeight: 800,
-                    letterSpacing: "0.16em",
+                    letterSpacing: "0.18em",
                     textTransform: "uppercase",
-                    color: "#5b5e66",
+                    color: "#0e0e12",
                   }}
                 >
                   vs
@@ -295,7 +300,7 @@ export function PlayerShareCard({
                 >
                   <LogoOrBadge
                     team={data.opponentBranded}
-                    size={120}
+                    size={170}
                     imgRef={opponentLogoRef}
                   />
                 </div>
@@ -304,9 +309,9 @@ export function PlayerShareCard({
                 style={{
                   marginTop: 14,
                   textAlign: "center",
-                  fontSize: 22,
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
+                  fontSize: 26,
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
                   color: "#0e0e12",
                 }}
               >
@@ -320,6 +325,7 @@ export function PlayerShareCard({
                 fontSize: 26,
                 fontWeight: 600,
                 color: "#5b5e66",
+                textAlign: "center",
               }}
             >
               Menunggu jadwal match dari admin
@@ -327,16 +333,16 @@ export function PlayerShareCard({
           )}
         </div>
 
-        {/* MISI MALAM INI — quote with subtle accent rule */}
+        {/* MISI — compact accent-rail block */}
         <div
           style={{
-            paddingLeft: 20,
+            paddingLeft: 18,
             borderLeft: `3px solid ${accent}`,
           }}
         >
           <div
             style={{
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: 700,
               letterSpacing: "0.22em",
               textTransform: "uppercase",
@@ -347,12 +353,12 @@ export function PlayerShareCard({
           </div>
           <div
             style={{
-              marginTop: 10,
-              fontSize: 26,
+              marginTop: 8,
+              fontSize: 24,
               fontWeight: 500,
               fontStyle: "italic",
               color: "#0e0e12",
-              lineHeight: 1.32,
+              lineHeight: 1.3,
               wordBreak: "break-word",
             }}
           >
@@ -360,38 +366,53 @@ export function PlayerShareCard({
           </div>
         </div>
 
-        {/* Spacer — push footer to bottom */}
-        <div style={{ flex: 1 }} />
-
-        {/* FOOTER */}
+        {/* FOOTER — enriched two-line meta strip + CTA */}
         <div
           style={{
+            marginTop: "auto",
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "baseline",
+            alignItems: "flex-end",
             borderTop: "1px solid rgba(15,23,42,0.08)",
-            paddingTop: 22,
+            paddingTop: 18,
+            gap: 16,
           }}
         >
+          <div style={{ minWidth: 0, maxWidth: "65%" }}>
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 800,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: "#0e0e12",
+                wordBreak: "break-word",
+              }}
+            >
+              {data.roomTitle}
+            </div>
+            <div
+              style={{
+                marginTop: 4,
+                fontSize: 14,
+                fontWeight: 600,
+                letterSpacing: "0.04em",
+                color: "#7a7d85",
+              }}
+            >
+              {hasOpponent
+                ? `${data.teamCode} vs ${data.opponentCode}`
+                : "Pak Login Pak Community Tool"}
+            </div>
+          </div>
           <div
             style={{
-              fontSize: 18,
+              fontSize: 14,
               fontWeight: 700,
               color: "#5b5e66",
               letterSpacing: "0.06em",
               textTransform: "uppercase",
-              wordBreak: "break-word",
-              maxWidth: "60%",
-            }}
-          >
-            {data.roomTitle}
-          </div>
-          <div
-            style={{
-              fontSize: 16,
-              fontWeight: 600,
-              color: "#7a7d85",
-              letterSpacing: "0.04em",
+              textAlign: "right",
             }}
           >
             Cek roster di link room

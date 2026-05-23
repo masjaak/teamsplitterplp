@@ -66,16 +66,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Player Team Card visual refinement: top branding now uses an eyebrow row with subtle separator + accent-colored "PLAYER CARD" tag; main identity gets a role pill in team-accent color (was plain text); MATCH section now visualizes [user logo] VS [opponent logo] (was text-only) with a small caption underneath, falling back to "Menunggu jadwal match dari admin" when no opponent yet; quote section gets a 3px team-accent left rail; footer cleaner with subtle top divider; spacing tightened. Also opponent logo now ships in the data + waits for it to load before capture (was missing). Card size unchanged at 1080×1350. No new helpers, no new dependencies.
-- **`3d59522`** — Download Player Team Card: 1080×1350 PNG generated from a hidden offscreen `PlayerShareCard` React component using dynamically-imported `html-to-image`. Pure `buildShareCardFilename` helper (11 specs).
-- **`c9367ac`** — Copy Team Lineup feature: pure `buildTeamLineupShareText` helper (12 specs), small "Copy lineup" pill on each team header in the public Daftar Player accordion.
-- **`0056b69`** — Share My Team feature: pure `buildShareText` + `getRoleQuote` helpers (10 specs) and a small "Share team gue" pill on the submitted-confirmation card.
+- **`(this commit)`** — Player Team Card layout rebalance: match logos enlarged from 120→170px and "VS" bumped to 44px so the matchup is now the visual focal point. Replaced the flex-1 spacer + footer-pinned-to-bottom layout with even `gap: 28px` between the 4 blocks (Branding / Identity / Matchup / Mission+Footer), eliminating the empty lower void. Mission section tightened (16/24 px). Footer enriched with two-line meta strip (UPPERCASE room title + small `LSS vs PR` caption or community tagline) on the left, "Cek roster di link room" CTA on the right. Card size unchanged at 1080×1350.
+- **`4d84299`** — Player Team Card visual refinement: top branding eyebrow + accent "PLAYER CARD" tag, role pill in team-accent color, match section visualizes [user logo] VS [opponent logo].
+- **`3d59522`** — Download Player Team Card: 1080×1350 PNG generated from a hidden offscreen `PlayerShareCard` React component using dynamically-imported `html-to-image`.
+- **`c9367ac`** — Copy Team Lineup feature: pure `buildTeamLineupShareText` helper (12 specs).
+- **`0056b69`** — Share My Team feature: pure `buildShareText` + `getRoleQuote` helpers (10 specs).
 - **`a5fcd62`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows.
-- **`765ba38`** — soft 3D raised card visuals: lifted `--surface` to `#fafaf7`; bumped `--line` to `rgba(15,23,42,0.07)`; strengthened drop shadows.
+- **`765ba38`** — soft 3D raised card visuals: token-level lift.
 - **`3615751`** — homepage filter tabs (Open default; Selesai / Arsip / Semua).
 - **`94a1372`** — expanded roster: one soft surface per team.
 - **`421676f`** — match header row: rounded-2xl, no border-rail, ring + bg active state, outlined CTA pill.
-- **`2d43fa0`** — roster rows (not cards), stronger role contrast.
 
 ## Definition of Done for any task
 
