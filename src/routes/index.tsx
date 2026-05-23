@@ -42,9 +42,9 @@ function Landing() {
       <div className="page-frame w-full max-w-[480px]">
         <header className="text-center">
           <p className="eyebrow">Mobile Legends Community Tool</p>
-          <h1 className="hero-display mt-3 text-5xl sm:text-6xl">
-            <span className="block">Pak Login Pak</span>
-            <span className="block">Team Splitter</span>
+          <h1 className="hero-display mt-3 text-4xl sm:text-5xl md:text-6xl">
+            <span className="hero-display-line">Pak Login Pak</span>
+            <span className="hero-display-line">Team Splitter</span>
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
             Split team mabar, atur mini league, input hasil match, dan share

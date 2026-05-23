@@ -134,7 +134,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         className="soft-card mx-auto w-full max-w-[420px] p-7"
       >
         <h1
-          className="text-2xl font-extrabold tracking-tight"
+          className="hero-display text-3xl sm:text-4xl"
           style={{ color: "var(--card-text)" }}
         >
           Admin Dashboard
@@ -352,9 +352,7 @@ function Dashboard() {
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-6xl">
         <header className="mb-6">
-          <h1
-            className="text-3xl font-extrabold tracking-tight text-[var(--ink)] md:text-4xl"
-          >
+          <h1 className="hero-display text-4xl sm:text-5xl md:text-6xl">
             Admin Split Team
           </h1>
           <p

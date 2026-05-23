@@ -3,7 +3,7 @@
 @import "tw-animate-css";
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap');
 
 @theme inline {
   --radius-sm: 6px;
@@ -279,15 +279,25 @@
   color: var(--ink-muted);
 }
 
-/* Hero display — condensed, tall, editorial-style title used only on
- * page hero headings. Body copy stays on the Inter system font. */
+/* Hero display — bold condensed display font for hero / main page titles
+ * only. Body copy, labels, helper text continue using Inter. Keep this
+ * utility scoped to top-of-page H1s — using it elsewhere makes the page
+ * feel "all-caps poster" which is not the goal. */
 .hero-display {
-  font-family: "Bebas Neue", "Inter", system-ui, -apple-system, sans-serif;
-  font-weight: 400; /* Bebas Neue ships at one weight; Inter fallback */
-  letter-spacing: 0.01em;
-  line-height: 0.92;
+  font-family: "Oswald", "Inter", system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  line-height: 0.95;
   text-transform: uppercase;
   color: var(--ink);
+}
+
+/* Each line of a multi-line hero title sits on its own row. Apply this to
+ * the inner <span> so the words inside a line never wrap mid-line even on
+ * narrow mobile viewports. */
+.hero-display-line {
+  display: block;
+  white-space: nowrap;
 }
 
 /* Tailwind theme-token mapping inside soft-cards (so `text-foreground` /
