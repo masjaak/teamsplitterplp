@@ -50,11 +50,13 @@ export type Player = {
   is_valid: boolean;
   created_at: string;
   updated_at: string;
+  /** Branded team this player was assigned to. Empty when not yet split. */
+  team_name: string;
 };
 
 export type NewPlayer = Omit<
   Player,
-  "id" | "created_at" | "updated_at" | "is_valid"
+  "id" | "created_at" | "updated_at" | "is_valid" | "team_name"
 >;
 
 // ---------------------------------------------------------------------------
@@ -72,6 +74,7 @@ type ConvexPlayerRow = {
   isValid: boolean;
   createdAt: number;
   updatedAt: number;
+  teamName?: string;
 };
 
 function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -86,6 +89,7 @@ function rowToPlayer(row: ConvexPlayerRow): Player {
     is_valid: row.isValid,
     created_at: new Date(row.createdAt).toISOString(),
     updated_at: new Date(row.updatedAt).toISOString(),
+    team_name: row.teamName ?? "",
   };
 }
 
@@ -200,4 +204,34 @@ export async function nicknameExists(nickname: string): Promise<boolean> {
     | ConvexPlayerRow[]
     | null;
   return (rows ?? []).some((r) => r.nickname.trim().toLowerCase() === target);
+}
+
+/**
+ * Persist branded-team assignments for a room. Called from the admin
+ * dashboard after splitTeams() runs. Best-effort: never throws to the
+ * caller — admin's local split result is still valid even if persistence
+ * fails (e.g., transient Convex outage).
+ */
+export async function assignTeamsToPlayers(
+  roomCode: string,
+  assignments: Array<{ playerId: string; teamName: string }>,
+): Promise<{ assigned: number }> {
+  if (assignments.length === 0) return { assigned: 0 };
+  return (await client().mutation(api.players.assignTeamsToPlayers, {
+    roomCode,
+    assignments,
+  })) as { assigned: number };
+}
+
+/**
+ * Clear every player's teamName for a room. Used by Reset Teams so a
+ * subsequent split doesn't show stale assignments on players who were
+ * dropped from the new lineup.
+ */
+export async function clearTeamAssignmentsForRoom(
+  roomCode: string,
+): Promise<{ cleared: number }> {
+  return (await client().mutation(api.players.clearTeamAssignmentsForRoom, {
+    roomCode,
+  })) as { cleared: number };
 }

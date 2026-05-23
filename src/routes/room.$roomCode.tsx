@@ -36,6 +36,8 @@ import {
 } from "@/lib/submissionLock";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import { TeamBadge } from "@/components/ui/team-badge";
+import { findBrandedTeamByName } from "@/lib/branded-teams";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -398,10 +400,11 @@ function RoomForm() {
              * device has already submitted. Order matters: schedule first
              * (most urgent for users), then the participant list (compact
              * + collapsible so it doesn't dominate mobile). */}
-            {(submittedLock || !formOpen) && bracket && (
+            {(submittedLock || !formOpen) && bracket && players && (
               <PublicBracketSection
                 bracket={bracket.bracket}
                 matches={bracket.matches}
+                players={players}
               />
             )}
             {(submittedLock || !formOpen) && players && (
@@ -491,6 +494,11 @@ function PublicParticipantList({ players }: { players: Player[] }) {
               <div className="truncate text-xs text-[var(--ink-muted)]">
                 {p.nickname}
               </div>
+              {p.team_name && (
+                <div className="mt-1.5">
+                  <TeamBadge team={p.team_name} size="sm" />
+                </div>
+              )}
             </div>
             <div className="shrink-0 text-right">
               <div className="text-xs font-medium text-[var(--ink-secondary)]">
@@ -525,26 +533,33 @@ function PublicParticipantList({ players }: { players: Player[] }) {
 function PublicBracketSection({
   bracket,
   matches,
+  players,
 }: {
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
+  players: Player[];
 }) {
+  const [openMatchId, setOpenMatchId] = useState<string | null>(null);
   if (!bracket || matches.length === 0) return null;
   const grouped = groupByRound(matches);
   const totalRounds = Math.max(...grouped.keys());
+
+  function rosterFor(teamName: string | undefined): Player[] {
+    if (!teamName) return [];
+    return players.filter(
+      (p) => p.team_name?.toLowerCase() === teamName.toLowerCase(),
+    );
+  }
+
   return (
     <section className="mt-6">
-      <h2 className="text-lg font-semibold text-[var(--ink)]">
-        Jadwal Match
-      </h2>
+      <h2 className="text-lg font-semibold text-[var(--ink)]">Jadwal Match</h2>
       {bracket.status === "Finished" && bracket.championTeamName && (
         <div className="soft-card mt-3 flex items-baseline justify-between">
           <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
             Juara
           </span>
-          <span className="text-base font-semibold text-[var(--ink)]">
-            {bracket.championTeamName}
-          </span>
+          <TeamBadge team={bracket.championTeamName} size="md" />
         </div>
       )}
       <div className="mt-3 space-y-3">
@@ -556,65 +571,138 @@ function PublicBracketSection({
                 {roundLabel(round, totalRounds)}
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
-                {(grouped.get(round) ?? []).map((m) => (
-                  <li
-                    key={m._id}
-                    className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
-                  >
-                    {m.status === "Bye" ? (
-                      <div>
+                {(grouped.get(round) ?? []).map((m) => {
+                  if (m.status === "Bye") {
+                    return (
+                      <li
+                        key={m._id}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+                      >
                         <span className="text-xs text-[var(--ink-muted)]">
                           Match {m.matchNumber}:
                         </span>{" "}
-                        <span className="font-medium text-[var(--ink)]">
-                          {m.byeTeamName}
-                        </span>{" "}
+                        {m.byeTeamName && (
+                          <TeamBadge team={m.byeTeamName} size="sm" />
+                        )}{" "}
                         <span className="text-xs text-[var(--ink-muted)]">
                           mendapat BYE
                         </span>
-                      </div>
-                    ) : m.status === "Finished" && m.winnerTeamName ? (
-                      <>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-[var(--ink)]">
-                            {m.teamAName}
+                      </li>
+                    );
+                  }
+                  const expanded = openMatchId === m._id;
+                  return (
+                    <li key={m._id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenMatchId(expanded ? null : m._id)
+                        }
+                        className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-left transition hover:border-[var(--ink-muted)]"
+                        aria-expanded={expanded}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
+                            Match {m.matchNumber}
+                          </span>
+                          {m.status === "Finished" && m.winnerTeamName && (
+                            <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                              Selesai
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                          <span className="min-w-0">
+                            {m.teamAName ? (
+                              <TeamBadge team={m.teamAName} size="sm" />
+                            ) : (
+                              <span className="text-[var(--ink-muted)]">—</span>
+                            )}
                           </span>
                           <span className="text-xs text-[var(--ink-muted)]">
-                            {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
+                            {m.status === "Finished" && m.winnerTeamName
+                              ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
+                              : "vs"}
                           </span>
-                          <span className="truncate text-right text-[var(--ink)]">
-                            {m.teamBName}
+                          <span className="flex min-w-0 justify-end">
+                            {m.teamBName ? (
+                              <TeamBadge team={m.teamBName} size="sm" />
+                            ) : (
+                              <span className="text-[var(--ink-muted)]">—</span>
+                            )}
                           </span>
                         </div>
-                        <div className="mt-1 text-xs text-[var(--ink-muted)]">
-                          Pemenang:{" "}
-                          <span className="font-medium text-[var(--ink)]">
-                            {m.winnerTeamName}
-                          </span>
+                        {m.status === "Finished" && m.winnerTeamName && (
+                          <div className="mt-1.5 text-xs text-[var(--ink-muted)]">
+                            Pemenang:{" "}
+                            <span className="font-medium text-[var(--ink)]">
+                              {m.winnerTeamName}
+                            </span>
+                          </div>
+                        )}
+                      </button>
+                      {expanded && (
+                        <div className="mt-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+                          <MatchRosterPanel
+                            teamAName={m.teamAName}
+                            teamBName={m.teamBName}
+                            rosterFor={rosterFor}
+                          />
                         </div>
-                      </>
-                    ) : (
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          Match {m.matchNumber}
-                        </span>
-                        <span className="truncate text-[var(--ink)]">
-                          {m.teamAName ?? "—"}
-                        </span>
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          vs
-                        </span>
-                        <span className="truncate text-right text-[var(--ink)]">
-                          {m.teamBName ?? "—"}
-                        </span>
-                      </div>
-                    )}
-                  </li>
-                ))}
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
       </div>
     </section>
+  );
+}
+
+function MatchRosterPanel({
+  teamAName,
+  teamBName,
+  rosterFor,
+}: {
+  teamAName?: string;
+  teamBName?: string;
+  rosterFor: (teamName: string | undefined) => Player[];
+}) {
+  const a = rosterFor(teamAName);
+  const b = rosterFor(teamBName);
+  const renderRoster = (name?: string, list?: Player[]) => {
+    if (!name) return null;
+    return (
+      <div>
+        <TeamBadge team={name} size="sm" />
+        {list && list.length > 0 ? (
+          <ul className="mt-2 space-y-1 text-xs">
+            {list.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-[var(--ink)]">
+                  {p.name}{" "}
+                  <span className="text-[var(--ink-muted)]">/ {p.nickname}</span>
+                </span>
+                <span className="shrink-0 text-[var(--ink-secondary)]">
+                  {p.main_role}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-[var(--ink-muted)]">
+            Roster belum tersedia.
+          </p>
+        )}
+      </div>
+    );
+  };
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {renderRoster(teamAName, a)}
+      {renderRoster(teamBName, b)}
+    </div>
   );
 }

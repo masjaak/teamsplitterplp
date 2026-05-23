@@ -1,4 +1,5 @@
 import { CORE_ROLES, type CoreRole, type Player, RANKS, type Rank } from "./players";
+import { getBrandedTeam } from "./branded-teams";
 
 export type TeamSlot = {
   role: CoreRole;
@@ -130,15 +131,20 @@ export function splitTeams(players: Player[], reshuffle = false): SplitResult {
 
 export function formatWhatsApp(
   result: SplitResult,
-  opts: { title?: string; mabarTime?: string } = {},
+  opts: { title?: string; mabarTime?: string; branded?: boolean } = {},
 ): string {
   const title = opts.title ?? "MABAR PAK LOGIN PAK";
   const mabarTime = opts.mabarTime ?? "21.00 WIB";
+  const branded = opts.branded === true;
   const lines: string[] = [];
   lines.push(`${title.toUpperCase()} - JAM ${mabarTime}`);
   lines.push("");
   result.teams.forEach((team) => {
-    lines.push(`TEAM ${team.index}`);
+    if (branded) {
+      lines.push(getBrandedTeam(team.index).name.toUpperCase());
+    } else {
+      lines.push(`TEAM ${team.index}`);
+    }
     team.slots.forEach((slot) => {
       if (slot.player) {
         lines.push(`${slot.role}: ${slot.player.name} / ${slot.player.nickname}`);

@@ -6,6 +6,8 @@ import {
   updatePlayer,
   deletePlayer,
   countValidPlayersByRoom,
+  assignTeamsToPlayers,
+  clearTeamAssignmentsForRoom,
   ROLES,
   RANKS,
   STATUSES,
@@ -34,6 +36,8 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import { getBrandedTeam } from "@/lib/branded-teams";
+import { TeamBadge } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
@@ -297,11 +301,41 @@ function Dashboard() {
       toast.error("Minimal butuh 5 player valid untuk split team.");
       return;
     }
-    setResult(splitTeams(eligible, reshuffle));
+    const split = splitTeams(eligible, reshuffle);
+    setResult(split);
+
+    // Persist branded team assignments for the public room view.
+    // Non-fatal: admin's local result is still usable if Convex fails.
+    if (!selectedRoom) return;
+    const assignments: Array<{ playerId: string; teamName: string }> = [];
+    for (const team of split.teams) {
+      const branded = getBrandedTeam(team.index);
+      for (const slot of team.slots) {
+        if (slot.player) {
+          assignments.push({
+            playerId: slot.player.id,
+            teamName: branded.name,
+          });
+        }
+      }
+    }
+    try {
+      await assignTeamsToPlayers(selectedRoom.roomCode, assignments);
+      reload(false);
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal simpan team ke Convex."));
+    }
   }
 
-  function handleReset() {
+  async function handleReset() {
     setResult(null);
+    if (!selectedRoom) return;
+    try {
+      await clearTeamAssignmentsForRoom(selectedRoom.roomCode);
+      reload(false);
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal reset team di Convex."));
+    }
   }
 
   async function handleCopyWA() {
@@ -311,6 +345,7 @@ function Dashboard() {
         formatWhatsApp(result, {
           title: selectedRoom.title,
           mabarTime: `${selectedRoom.matchTime} WIB`,
+          branded: true,
         }),
       );
       toast.success("Format WhatsApp berhasil dicopy.");
@@ -423,8 +458,8 @@ function Dashboard() {
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {result.teams.map((team) => (
                       <div key={team.index} className="soft-card p-4">
-                        <div className="mb-2 flex items-baseline justify-between">
-                          <h3 className="text-base font-semibold">Team {team.index}</h3>
+                        <div className="mb-2 flex items-baseline justify-between gap-2">
+                          <TeamBadge team={team.index} size="md" />
                           <span className="text-xs text-muted-foreground">{team.note}</span>
                         </div>
                         <ul className="space-y-1.5 text-sm">
@@ -1571,7 +1606,7 @@ function BracketSection({
 
   const teamNames = useMemo(() => {
     if (!splitResult) return [] as string[];
-    return splitResult.teams.map((t) => `Team ${t.index}`);
+    return splitResult.teams.map((t) => getBrandedTeam(t.index).name);
   }, [splitResult]);
 
   async function handleGenerate() {

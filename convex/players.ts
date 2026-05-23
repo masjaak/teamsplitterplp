@@ -246,3 +246,76 @@ export const markPlayerValid = mutation({
     return null;
   },
 });
+
+/**
+ * Persist branded-team assignments for an entire room. Called from the
+ * admin dashboard's Split Team button. Additive only — leaves player rows
+ * that aren't in the assignments list (e.g. unassigned reserves) untouched.
+ *
+ * Validates:
+ *   - the room exists
+ *   - each player belongs to that room (silent skip if not — never throws
+ *     mid-batch so a stale player id can't fail the whole operation)
+ */
+export const assignTeamsToPlayers = mutation({
+  args: {
+    roomCode: v.string(),
+    assignments: v.array(
+      v.object({
+        playerId: v.id("players"),
+        teamName: v.string(),
+      }),
+    ),
+  },
+  handler: async (ctx, { roomCode, assignments }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const now = Date.now();
+    let assigned = 0;
+    for (const a of assignments) {
+      const p = await ctx.db.get(a.playerId);
+      if (!p) continue;
+      const player = p as { roomId?: string };
+      if (player.roomId !== room._id) continue;
+      const teamName = a.teamName.trim();
+      if (!teamName) continue;
+      await ctx.db.patch(a.playerId, { teamName, updatedAt: now });
+      assigned += 1;
+    }
+    return { assigned };
+  },
+});
+
+/**
+ * Clear team assignments for every player in a room. Used by Reset Teams
+ * so a re-split doesn't leave stale teamName values on players that are
+ * no longer in any team. Same room-scope safety as assignTeamsToPlayers.
+ */
+export const clearTeamAssignmentsForRoom = mutation({
+  args: { roomCode: v.string() },
+  handler: async (ctx, { roomCode }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+    const players = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const now = Date.now();
+    let cleared = 0;
+    for (const p of players) {
+      const player = p as { teamName?: string };
+      if (player.teamName) {
+        await ctx.db.patch(p._id, { teamName: undefined, updatedAt: now });
+        cleared += 1;
+      }
+    }
+    return { cleared };
+  },
+});

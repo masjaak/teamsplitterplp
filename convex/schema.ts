@@ -41,6 +41,9 @@ export default defineSchema({
     // Room linkage. Optional so legacy rows (pre-rooms) still validate.
     roomId: v.optional(v.id("rooms")),
     roomCode: v.optional(v.string()),
+    // Branded team this player was assigned to via Split Team. Optional
+    // so existing rows (and rooms that haven't been split yet) validate.
+    teamName: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
