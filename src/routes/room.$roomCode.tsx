@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -34,6 +34,10 @@ import {
   clearLegacySubmissionLock,
   type SubmissionLock,
 } from "@/lib/submissionLock";
+import {
+  deriveCardStatus,
+  statusBadgeClasses,
+} from "@/lib/room-card-status";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
@@ -244,12 +248,34 @@ function RoomForm() {
           </div>
         ) : (
           <>
+            {/* Back link to the room list. Lets users browse multiple
+             * mabar sessions without typing URLs. */}
+            <Link
+              to="/"
+              className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+            >
+              ← Kembali ke daftar room
+            </Link>
             <header className="mb-6">
-              <p
-                className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]"
-              >
-                ROOM {room.roomCode.toUpperCase()}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]"
+                >
+                  ROOM {room.roomCode.toUpperCase()}
+                </p>
+                {state && (
+                  <span
+                    className={
+                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
+                      statusBadgeClasses(
+                        deriveCardStatus(state, room.status === "Archived").kind,
+                      )
+                    }
+                  >
+                    {deriveCardStatus(state, room.status === "Archived").kind}
+                  </span>
+                )}
+              </div>
               <h1 className="hero-display-md mt-3">
                 {room.title}
               </h1>
@@ -303,7 +329,17 @@ function RoomForm() {
               </div>
             ) : !formOpen ? (
               <div className="soft-card p-6 text-sm sm:p-7">
-                {state?.message}
+                <p style={{ color: "var(--ink-secondary)" }}>
+                  {state?.message}
+                </p>
+                {bracket?.matches.length ? (
+                  <p
+                    className="mt-2 text-xs"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    Cek Jadwal Match dan Daftar Player di bawah.
+                  </p>
+                ) : null}
               </div>
             ) : (
               <form
@@ -398,18 +434,18 @@ function RoomForm() {
               </form>
             )}
 
-            {/* Public sections — render when registration is closed OR the
-             * device has already submitted. Order matters: schedule first
-             * (most urgent for users), then the participant list (compact
-             * + collapsible so it doesn't dominate mobile). */}
-            {(submittedLock || !formOpen) && bracket && players && (
+            {/* Public sections — visible to everyone (browse mode), per
+             * the Google-Form-style spec. Schedule first (most urgent),
+             * then the participant list (compact + collapsible so it
+             * doesn't dominate mobile). */}
+            {bracket && players && (
               <PublicBracketSection
                 bracket={bracket.bracket}
                 matches={bracket.matches}
                 players={players}
               />
             )}
-            {(submittedLock || !formOpen) && players && (
+            {players && (
               <PublicParticipantList players={players} />
             )}
 
