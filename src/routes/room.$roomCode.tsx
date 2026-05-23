@@ -46,7 +46,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
-import { getDisplayName, getDisplaySecondary } from "@/lib/player-display";
+import { getDisplayName, getDisplayRole, getDisplaySecondary } from "@/lib/player-display";
 import { clampActiveRoster } from "@/lib/roster-clamp";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
@@ -970,14 +970,14 @@ function PublicBracketSection({
                           setOpenMatchId(expanded ? null : m._id)
                         }
                         className={
-                          // Tap target ~52px on mobile (p-3 = 12px,
-                          // content ~28px). Selected state shows a
-                          // subtle accent left rail + tinted bg so
-                          // users instantly see which match is open.
-                          "block w-full rounded-xl px-3 py-3 text-left transition-colors " +
+                          // Tap target ~44px on mobile (px-3 py-2.5).
+                          // Active state: subtle ring + soft bg, no
+                          // bulky border. Less competing visual
+                          // weight against the team codes.
+                          "block w-full rounded-xl px-3 py-2.5 text-left transition-colors " +
                           (expanded
-                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/40 border-l-4 border-[var(--ink-secondary)] pl-2"
-                            : "border-l-4 border-transparent hover:bg-[var(--surface-frame)]")
+                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/30 border-l-[3px] border-[var(--ink-secondary)] pl-[9px]"
+                            : "border-l-[3px] border-transparent hover:bg-[var(--surface-frame)]")
                         }
                         aria-expanded={expanded}
                       >
@@ -1055,20 +1055,21 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
-                        {/* Footer: roster CTA as a pill so the tap
-                         * target is obvious and ~36px high on mobile.
-                         * No '5 player vs 5 player' text — always 5v5
-                         * implicit. */}
-                        <div className="mt-3 flex justify-end">
+                        {/* Footer: subtle text affordance, not a
+                         * pill. Pill competed visually with team
+                         * codes. Plain text + chevron is enough since
+                         * the whole row is the tap target. */}
+                        <div className="mt-2 flex justify-end">
                           <span
                             className={
-                              "inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors " +
+                              "text-xs " +
                               (expanded
-                                ? "border-[var(--ink-secondary)] bg-[var(--surface)] text-[var(--ink)]"
-                                : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)]")
+                                ? "font-semibold text-[var(--ink)]"
+                                : "font-medium text-[var(--ink-secondary)]")
                             }
+                            aria-hidden
                           >
-                            {expanded ? "Tutup roster" : "Lihat roster"}
+                            {expanded ? "Tutup roster ▴" : "Lihat roster ▾"}
                           </span>
                         </div>
                       </button>
@@ -1078,7 +1079,7 @@ function PublicBracketSection({
                        * highlighted match button so it reads as a
                        * continuation, not a separate card. */}
                       {expanded && (
-                        <div className="mt-2 rounded-xl bg-[var(--surface-frame)] px-3 py-4 sm:px-4 sm:py-5">
+                        <div className="mt-2 px-1 pb-1 pt-3 sm:px-2 sm:pt-4">
                           <MatchRosterPanel
                             teamAName={m.teamAName}
                             teamBName={m.teamBName}
@@ -1110,15 +1111,18 @@ function MatchRosterPanel({
   // players sharing one teamName (rooms split before the regenerate
   // fix landed), the active match roster shows at most 5 per side.
   // Sorted by created_at so the same 5 are consistent across reloads.
-  // See roster-clamp.test.ts for the state machine + regression test.
-  // The overflow count is intentionally not surfaced in the public
-  // UI — Jadwal Match is a clean 5v5 view, never a debug surface.
   const aClamp = clampActiveRoster(rosterFor(teamAName));
   const bClamp = clampActiveRoster(rosterFor(teamBName));
+  // Mobile: stacked team sections with a thin divider between them
+  // (no card-grid feel). Desktop (>=768px): two columns side-by-side.
   return (
-    <div className="grid gap-5 md:grid-cols-2 md:gap-6">
+    <div className="md:grid md:grid-cols-2 md:gap-6">
       <RosterColumn name={teamAName} players={aClamp.active} />
-      <RosterColumn name={teamBName} players={bClamp.active} />
+      <RosterColumn
+        name={teamBName}
+        players={bClamp.active}
+        secondColumn
+      />
     </div>
   );
 }
@@ -1126,55 +1130,66 @@ function MatchRosterPanel({
 function RosterColumn({
   name,
   players,
+  secondColumn = false,
 }: {
   name?: string;
   players: Player[];
+  /** Apply mobile-only top divider so stacked teams have a clean
+   *  visual break without an extra DOM element. */
+  secondColumn?: boolean;
 }) {
   if (!name) return null;
   return (
-    <div>
-      {/* Plain text header — no '· N player' suffix. App is always
-       * 5v5; the count is implicit and the suffix was visual noise.
-       *
-       * The active match roster is silently clamped to 5 by
-       * MatchRosterPanel via clampActiveRoster. Any overflow (rare;
-       * only when stale data has >5 players sharing one teamName)
-       * is intentionally NOT surfaced here — Jadwal Match is the
-       * public match-time view and a debug-style note like
-       * "+N cadangan tidak ditampilkan" reads as an error to users.
-       * Cadangan players still appear in Daftar Player under
-       * 'Belum Dibagi Team' if their teamName was cleared, or in
-       * their original team group otherwise. */}
-      <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
+    <section
+      className={
+        secondColumn
+          ? "mt-5 border-t border-[var(--line)] pt-5 md:mt-0 md:border-t-0 md:pt-0"
+          : ""
+      }
+    >
+      {/* Team name as a clean section heading. No '· N player' suffix
+       * (always 5v5 implicit), no logo (collapsed match row above
+       * already shows them). */}
+      <h4 className="text-base font-bold tracking-tight text-[var(--ink)]">
+        {name}
+      </h4>
       {players.length === 0 ? (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           Roster belum tersedia.
         </p>
       ) : (
-        <ul className="mt-3 space-y-2.5">
+        // Plain rows separated by a hairline. Replaces the previous
+        // bordered mini-card per player — the catalog-grid look.
+        <ul className="mt-3 divide-y divide-[var(--line)]">
           {players.map((p) => {
-            // Nickname is primary; name + assigned role on the
-            // secondary line. No per-player logo — logos belong on
-            // the team header above, not on every row.
             const primary = getDisplayName(p);
-            const secondary = getDisplaySecondary(p);
+            // Build the secondary line as separate parts so the role
+            // can carry a slightly stronger visual weight than the
+            // name. Single-source-of-truth via the existing helpers.
+            const role = getDisplayRole(p);
+            const nameTrim = (p.name ?? "").trim();
+            const nickTrim = (p.nickname ?? "").trim();
+            const showName = nameTrim !== "" && nameTrim !== nickTrim;
             return (
-              <li
-                key={p.id}
-                className="rounded-xl border border-[var(--line)] px-4 py-3"
-              >
+              <li key={p.id} className="py-2.5 first:pt-0 last:pb-0">
                 <div
-                  className="text-sm font-semibold text-[var(--ink)]"
+                  className="text-[15px] font-semibold leading-snug text-[var(--ink)]"
                   style={{ overflowWrap: "anywhere" }}
                 >
                   {primary}
                 </div>
-                {secondary && (
+                {(showName || role) && (
                   <div
-                    className="mt-1 text-xs text-[var(--ink-muted)]"
+                    className="mt-0.5 text-sm leading-snug text-[var(--ink-muted)]"
                     style={{ overflowWrap: "anywhere" }}
                   >
-                    {secondary}
+                    {showName && <span>{nameTrim}</span>}
+                    {showName && role && <span> · </span>}
+                    {role && (
+                      <span className="font-semibold text-[var(--ink-secondary)]">
+                        {role}
+                      </span>
+                    )}
                   </div>
                 )}
               </li>
@@ -1182,6 +1197,6 @@ function RosterColumn({
           })}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
