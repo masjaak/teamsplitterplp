@@ -3,6 +3,7 @@
 @import "tw-animate-css";
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
 
 @theme inline {
   --radius-sm: 6px;
@@ -276,6 +277,17 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-muted);
+}
+
+/* Hero display — condensed, tall, editorial-style title used only on
+ * page hero headings. Body copy stays on the Inter system font. */
+.hero-display {
+  font-family: "Bebas Neue", "Inter", system-ui, -apple-system, sans-serif;
+  font-weight: 400; /* Bebas Neue ships at one weight; Inter fallback */
+  letter-spacing: 0.01em;
+  line-height: 0.92;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 
 /* Tailwind theme-token mapping inside soft-cards (so `text-foreground` /

@@ -7,6 +7,8 @@ import {
   STATUSES,
   insertPlayerToRoom,
   countValidPlayersByRoom,
+  fetchPlayersByRoom,
+  type Player,
   type Role,
   type Rank,
   type Status,
@@ -19,6 +21,13 @@ import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
 } from "@/lib/roomTime";
+import {
+  getBracketBoard,
+  groupByRound,
+  roundLabel,
+  type BracketRow,
+  type BracketMatchRow,
+} from "@/lib/brackets";
 import {
   readSubmissionLock,
   writeSubmissionLock,
@@ -73,6 +82,11 @@ function RoomForm() {
   const [room, setRoom] = useState<Room | null>(null);
   const [roomMissing, setRoomMissing] = useState(false);
   const [playerCount, setPlayerCount] = useState(0);
+  const [players, setPlayers] = useState<Player[] | null>(null);
+  const [bracket, setBracket] = useState<{
+    bracket: BracketRow | null;
+    matches: BracketMatchRow[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const isMountedRef = useRef(true);
@@ -102,13 +116,25 @@ function RoomForm() {
         setRoomMissing(true);
         setRoom(null);
         setPlayerCount(0);
+        setPlayers(null);
+        setBracket(null);
         return;
       }
       setRoomMissing(false);
       setRoom(r);
-      const c = await countValidPlayersByRoom(roomCode);
+      // Fetch in parallel — count, full list, bracket. List + bracket are
+      // only meaningful when the registration is closed (or the user has
+      // already submitted), but we always fetch so the page is reactive
+      // when admin closes the room while it's open in another tab.
+      const [c, list, board] = await Promise.all([
+        countValidPlayersByRoom(roomCode),
+        fetchPlayersByRoom(roomCode).catch(() => [] as Player[]),
+        getBracketBoard(roomCode).catch(() => ({ bracket: null, matches: [] })),
+      ]);
       if (!isMountedRef.current) return;
       setPlayerCount(c);
+      setPlayers(list);
+      setBracket(board);
       setNow(new Date());
     } catch (e) {
       console.error(e);
@@ -219,9 +245,7 @@ function RoomForm() {
               >
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1
-                className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)]"
-              >
+              <h1 className="hero-display mt-3 text-4xl sm:text-5xl">
                 {room.title}
               </h1>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
@@ -256,13 +280,17 @@ function RoomForm() {
                 <p className="font-semibold" style={{ color: "var(--ink)" }}>
                   Data kamu sudah masuk list mabar.
                 </p>
-                <p className="mt-2 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                <p className="mt-2 leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
                   Nickname{" "}
-                  <span className="text-foreground font-medium">
+                  <span className="font-semibold text-[var(--ink)]">
                     {submittedLock.nickname}
                   </span>{" "}
-                  sudah tercatat untuk room ini. Tunggu admin split team dan
-                  share hasilnya di grup WhatsApp.
+                  sudah tercatat di daftar pemain.
+                </p>
+                <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+                  {bracket?.bracket && bracket.matches.length > 0
+                    ? "Admin sudah generate jadwal match — cek section Jadwal Match di bawah."
+                    : "Menunggu admin melakukan split team. Hasil dishare di grup WhatsApp."}
                 </p>
                 <p className="mt-3 text-xs" style={{ color: "var(--ink-muted)" }}>
                   Kalau ada salah data, hubungi admin di grup WhatsApp.
@@ -370,6 +398,19 @@ function RoomForm() {
               </form>
             )}
 
+            {/* Public sections — render when registration is closed OR the
+             * device has already submitted, so participants can see who
+             * else is in and which matchups are scheduled. */}
+            {(submittedLock || !formOpen) && players && (
+              <PublicParticipantList players={players} />
+            )}
+            {(submittedLock || !formOpen) && bracket && (
+              <PublicBracketSection
+                bracket={bracket.bracket}
+                matches={bracket.matches}
+              />
+            )}
+
             <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
@@ -401,5 +442,158 @@ function Field({
         <span className="mt-1 block text-xs text-destructive">{error}</span>
       )}
     </label>
+  );
+}
+
+// ============================================================================
+// Public-only display sections — participant list + matchup/bracket.
+//
+// Rendered on the public room page when:
+//   - registration is closed (any reason), OR
+//   - the current device has already submitted (user wants to see who else
+//     is in / which matchups are scheduled).
+//
+// Data shown is read straight from Convex — never invented. Sections hide
+// gracefully when the underlying data does not exist yet.
+//
+// What we intentionally DO NOT show: per-player team assignment / "Hasil
+// Split Team" rows. That mapping is computed client-side in the admin
+// dashboard and is not persisted. The bracket section below is the
+// authoritative public source for which teams will play, since
+// `bracketMatches` IS persisted in Convex.
+// ============================================================================
+
+function PublicParticipantList({ players }: { players: Player[] }) {
+  if (players.length === 0) {
+    return (
+      <div className="soft-card-empty mt-6">Belum ada player yang masuk list.</div>
+    );
+  }
+  return (
+    <section className="mt-6">
+      <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        {players.length} player tercatat di room ini.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {players.map((p) => (
+          <li
+            key={p.id}
+            className="soft-card flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between"
+          >
+            <div>
+              <div className="font-semibold text-[var(--ink)]">{p.name}</div>
+              <div className="text-xs text-[var(--ink-muted)]">
+                {p.nickname}
+              </div>
+            </div>
+            <div className="text-xs text-[var(--ink-secondary)]">
+              {p.main_role}
+              {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
+              {!p.is_valid && (
+                <span className="ml-2 text-destructive">Invalid</span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PublicBracketSection({
+  bracket,
+  matches,
+}: {
+  bracket: BracketRow | null;
+  matches: BracketMatchRow[];
+}) {
+  if (!bracket || matches.length === 0) return null;
+  const grouped = groupByRound(matches);
+  const totalRounds = Math.max(...grouped.keys());
+  return (
+    <section className="mt-6">
+      <h2 className="text-lg font-semibold text-[var(--ink)]">
+        Jadwal Match
+      </h2>
+      {bracket.status === "Finished" && bracket.championTeamName && (
+        <div className="soft-card mt-3 flex items-baseline justify-between">
+          <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
+            Juara
+          </span>
+          <span className="text-base font-semibold text-[var(--ink)]">
+            {bracket.championTeamName}
+          </span>
+        </div>
+      )}
+      <div className="mt-3 space-y-3">
+        {[...grouped.keys()]
+          .sort((a, b) => a - b)
+          .map((round) => (
+            <div key={round} className="soft-card">
+              <h3 className="text-sm font-semibold text-[var(--ink)]">
+                {roundLabel(round, totalRounds)}
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm">
+                {(grouped.get(round) ?? []).map((m) => (
+                  <li
+                    key={m._id}
+                    className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+                  >
+                    {m.status === "Bye" ? (
+                      <div>
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          Match {m.matchNumber}:
+                        </span>{" "}
+                        <span className="font-medium text-[var(--ink)]">
+                          {m.byeTeamName}
+                        </span>{" "}
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          mendapat BYE
+                        </span>
+                      </div>
+                    ) : m.status === "Finished" && m.winnerTeamName ? (
+                      <>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-[var(--ink)]">
+                            {m.teamAName}
+                          </span>
+                          <span className="text-xs text-[var(--ink-muted)]">
+                            {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
+                          </span>
+                          <span className="truncate text-right text-[var(--ink)]">
+                            {m.teamBName}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs text-[var(--ink-muted)]">
+                          Pemenang:{" "}
+                          <span className="font-medium text-[var(--ink)]">
+                            {m.winnerTeamName}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          Match {m.matchNumber}
+                        </span>
+                        <span className="truncate text-[var(--ink)]">
+                          {m.teamAName ?? "—"}
+                        </span>
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          vs
+                        </span>
+                        <span className="truncate text-right text-[var(--ink)]">
+                          {m.teamBName ?? "—"}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+      </div>
+    </section>
   );
 }
