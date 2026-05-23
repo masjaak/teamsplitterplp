@@ -39,7 +39,6 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
 import { getDisplayName, getDisplaySecondary } from "@/lib/player-display";
-import { cn } from "@/lib/utils";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
 export const Route = createFileRoute("/room/$roomCode")({
@@ -553,7 +552,7 @@ function PublicTeamGroupAccordion({
   }, []);
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className="soft-card-flat mt-3 divide-y divide-[var(--line)]">
       {teamGroups.map((g) => {
         const id = `team:${g.teamName}`;
         return (
@@ -594,17 +593,12 @@ function PublicTeamGroupCard({
   unassigned?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-colors",
-        expanded && "border-[var(--ink-muted)]",
-      )}
-    >
+    <div>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left hover:bg-[var(--surface-frame)]"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-frame)]"
       >
         <span className="flex min-w-0 items-center gap-3">
           {unassigned ? (
@@ -763,13 +757,16 @@ function PublicBracketSection({
               <h3 className="text-sm font-semibold text-[var(--ink)]">
                 {roundLabel(round, totalRounds)}
               </h3>
-              <ul className="mt-3 space-y-2 text-sm">
+              {/* One outer card per round, divided rows inside.
+               * Removes the "card-inside-card" feel without
+               * sacrificing match separation. */}
+              <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
                 {(grouped.get(round) ?? []).map((m) => {
                   if (m.status === "Bye") {
                     return (
                       <li
                         key={m._id}
-                        className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+                        className="py-3 first:pt-0 last:pb-0"
                       >
                         <span className="text-xs text-[var(--ink-muted)]">
                           Match {m.matchNumber}:
@@ -784,8 +781,6 @@ function PublicBracketSection({
                     );
                   }
                   const expanded = openMatchId === m._id;
-                  const aCount = m.teamAName ? rosterFor(m.teamAName).length : 0;
-                  const bCount = m.teamBName ? rosterFor(m.teamBName).length : 0;
                   // Resolve branded identities once so the layout below
                   // can render code (primary) and full name (secondary)
                   // on separate rows without crossing into the "vs"
@@ -801,13 +796,13 @@ function PublicBracketSection({
                       ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
                       : "vs";
                   return (
-                    <li key={m._id}>
+                    <li key={m._id} className="py-3 first:pt-0 last:pb-0">
                       <button
                         type="button"
                         onClick={() =>
                           setOpenMatchId(expanded ? null : m._id)
                         }
-                        className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-left transition-colors hover:border-[var(--ink-muted)]"
+                        className="w-full rounded-lg text-left transition-colors hover:bg-[var(--surface-frame)]"
                         aria-expanded={expanded}
                       >
                         {/* Row 1: match number + status */}
@@ -884,12 +879,10 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
-                        {/* Row 4: footer — player counts + roster CTA.
-                         * Stays separate from team names. */}
-                        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
-                          <span>
-                            {aCount} player vs {bCount} player
-                          </span>
+                        {/* Footer: just the roster CTA, no
+                         * '5 player vs 5 player' since this is always
+                         * 5v5 mabar — the count would be redundant. */}
+                        <div className="mt-2 flex justify-end text-[11px]">
                           <span className="font-medium text-[var(--ink-secondary)]">
                             {expanded ? "Tutup roster" : "Lihat roster"}
                           </span>
@@ -898,7 +891,7 @@ function PublicBracketSection({
                       {/* Roster DOM is rendered ONLY for the currently
                        * expanded match. Closed matches stay light. */}
                       {expanded && (
-                        <div className="mt-3 rounded-xl bg-[var(--surface)] p-3 sm:p-4">
+                        <div className="mt-3">
                           <MatchRosterPanel
                             teamAName={m.teamAName}
                             teamBName={m.teamBName}
@@ -949,15 +942,16 @@ function RosterColumn({
   if (!name) return null;
   return (
     <div>
-      {/* Text-only header: the collapsed match card directly above
-       * already shows the team logo + code + full name, so repeating
-       * the logo here just adds visual noise on mobile. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
-        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-          {players.length} player
+      {/* Inline header: 'Team Name · 5 player'. The collapsed match
+       * card directly above already shows the team logo + code, so
+       * repeating either here just adds visual noise. */}
+      <h4 className="text-sm font-semibold text-[var(--ink)]">
+        {name}
+        <span className="font-normal text-[var(--ink-muted)]">
+          {" "}
+          · {players.length} player
         </span>
-      </div>
+      </h4>
       {players.length === 0 ? (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           Roster belum tersedia.
@@ -973,7 +967,7 @@ function RosterColumn({
             return (
               <li
                 key={p.id}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3.5"
+                className="rounded-xl border border-[var(--line)] px-4 py-3"
               >
                 <div
                   className="text-sm font-semibold text-[var(--ink)]"
