@@ -42,17 +42,17 @@ function Landing() {
       <div className="page-frame w-full max-w-[480px]">
         <header className="text-center">
           <p className="eyebrow">Mobile Legends Community Tool</p>
-          <h1 className="hero-display mt-3 text-4xl sm:text-5xl md:text-6xl">
+          <h1 className="hero-display mt-4">
             <span className="hero-display-line">Pak Login Pak</span>
             <span className="hero-display-line">Team Splitter</span>
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
+          <p className="mt-5 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
             Split team mabar, atur mini league, input hasil match, dan share
             hasil ke WhatsApp.
           </p>
         </header>
 
-        <div className="soft-card mt-6 text-sm">
+        <div className="soft-card mt-8 text-sm">
           <p
             className="text-base font-semibold"
             style={{ color: "var(--ink)" }}

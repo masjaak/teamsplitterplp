@@ -2,8 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
 @theme inline {
   --radius-sm: 6px;
@@ -279,22 +278,37 @@
   color: var(--ink-muted);
 }
 
-/* Hero display — bold condensed display font for hero / main page titles
- * only. Body copy, labels, helper text continue using Inter. Keep this
- * utility scoped to top-of-page H1s — using it elsewhere makes the page
- * feel "all-caps poster" which is not the goal. */
+/* Hero display — strong bold display heading for hero / main page titles
+ * only. Body copy, labels, helper text continue using Inter at normal
+ * weights. Sized with clamp() so it scales smoothly across mobile (360px)
+ * to desktop without ever overflowing or feeling cramped. */
 .hero-display {
-  font-family: "Oswald", "Inter", system-ui, -apple-system, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.005em;
-  line-height: 0.95;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-weight: 900;
+  font-size: clamp(2.4rem, 8vw, 4.2rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
   color: var(--ink);
+  text-wrap: balance;
+}
+
+/* Smaller hero variant for room title + admin dashboard title — strong
+ * but doesn't dominate the page like the landing hero. */
+.hero-display-md {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-weight: 900;
+  font-size: clamp(1.8rem, 6vw, 3rem);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
 /* Each line of a multi-line hero title sits on its own row. Apply this to
- * the inner <span> so the words inside a line never wrap mid-line even on
- * narrow mobile viewports. */
+ * the inner <span> so the words inside a line never wrap mid-line on
+ * narrow viewports. */
 .hero-display-line {
   display: block;
   white-space: nowrap;

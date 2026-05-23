@@ -245,7 +245,7 @@ function RoomForm() {
               >
                 ROOM {room.roomCode.toUpperCase()}
               </p>
-              <h1 className="hero-display mt-3 text-4xl sm:text-5xl">
+              <h1 className="hero-display-md mt-3">
                 {room.title}
               </h1>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
