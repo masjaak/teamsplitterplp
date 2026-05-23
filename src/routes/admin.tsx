@@ -37,6 +37,7 @@ import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
+import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { TeamBadge } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
@@ -344,7 +345,16 @@ function Dashboard() {
     setBrandedSelection([]);
     if (!selectedRoom) return;
     try {
-      await clearTeamAssignmentsForRoom(selectedRoom.roomCode);
+      // Reset Teams must clear BOTH player.teamName values AND the
+      // existing bracket so the next Split + Generate Bracket starts
+      // fresh with the new random team identities. Bug history: previous
+      // version only cleared player.teamName, so the bracket kept the
+      // old 4 names forever — making it look like Split always picked
+      // the same teams.
+      await resetTeamsForRoom(selectedRoom.roomCode, {
+        clearAssignments: clearTeamAssignmentsForRoom,
+        resetBracket,
+      });
       reload(false);
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal reset team di Convex."));
