@@ -857,7 +857,7 @@ function PublicBracketSection({
                       {/* Roster DOM is rendered ONLY for the currently
                        * expanded match. Closed matches stay light. */}
                       {expanded && (
-                        <div className="mt-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+                        <div className="mt-3 rounded-xl bg-[var(--surface)] p-3 sm:p-4">
                           <MatchRosterPanel
                             teamAName={m.teamAName}
                             teamBName={m.teamBName}
@@ -887,8 +887,11 @@ function MatchRosterPanel({
 }) {
   const a = rosterFor(teamAName);
   const b = rosterFor(teamBName);
+  // Mobile-first: 1 column up to 768px (matches the spec — even at
+  // 430px there isn't room for 2 columns of player cards). Tablet
+  // and up gets 2-column.
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-5 md:grid-cols-2 md:gap-6">
       <RosterColumn name={teamAName} players={a} />
       <RosterColumn name={teamBName} players={b} />
     </div>
@@ -908,7 +911,7 @@ function RosterColumn({
       {/* Text-only header: the collapsed match card directly above
        * already shows the team logo + code + full name, so repeating
        * the logo here just adds visual noise on mobile. */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
         <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
           {players.length} player
@@ -919,7 +922,7 @@ function RosterColumn({
           Roster belum tersedia.
         </p>
       ) : (
-        <ul className="mt-3 space-y-1.5">
+        <ul className="mt-3 space-y-2.5">
           {players.map((p) => {
             // Nickname is primary; name + assigned role on the
             // secondary line. No per-player logo — logos belong on
@@ -929,13 +932,19 @@ function RosterColumn({
             return (
               <li
                 key={p.id}
-                className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3.5"
               >
-                <div className="text-sm font-semibold text-[var(--ink)]">
+                <div
+                  className="text-sm font-semibold text-[var(--ink)]"
+                  style={{ overflowWrap: "anywhere" }}
+                >
                   {primary}
                 </div>
                 {secondary && (
-                  <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  <div
+                    className="mt-1 text-xs text-[var(--ink-muted)]"
+                    style={{ overflowWrap: "anywhere" }}
+                  >
                     {secondary}
                   </div>
                 )}
