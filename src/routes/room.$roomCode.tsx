@@ -37,6 +37,8 @@ import {
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamCodeStack } from "@/components/ui/team-badge";
+import { nextExpandedId } from "@/lib/single-accordion";
+import { cn } from "@/lib/utils";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
 export const Route = createFileRoute("/room/$roomCode")({
@@ -517,18 +519,10 @@ function PublicParticipantList({ players }: { players: Player[] }) {
       </div>
 
       {hasTeams ? (
-        <div className="mt-3 space-y-3">
-          {groups.teamGroups.map((g) => (
-            <PublicTeamGroupCard
-              key={g.teamName}
-              teamName={g.teamName}
-              players={g.players}
-            />
-          ))}
-          {groups.unassigned.length > 0 && (
-            <PublicUnassignedGroupCard players={groups.unassigned} />
-          )}
-        </div>
+        <PublicTeamGroupAccordion
+          teamGroups={groups.teamGroups}
+          unassigned={groups.unassigned}
+        />
       ) : (
         <PublicFlatPlayerList players={players} />
       )}
@@ -536,61 +530,109 @@ function PublicParticipantList({ players }: { players: Player[] }) {
   );
 }
 
-function PublicTeamGroupCard({
-  teamName,
-  players,
+/**
+ * Accordion of team summary rows. Default state on every render is
+ * "all collapsed" — the only DOM rendered for a non-expanded team is
+ * its header (logo + name + count + Lihat affordance), so a 21-player
+ * roster never balloons the page until the user explicitly taps a
+ * team. Single-open behavior on every viewport — same UX rules apply
+ * to mobile and desktop. The accordion state is held here so it
+ * persists across re-renders but is dropped on unmount.
+ */
+function PublicTeamGroupAccordion({
+  teamGroups,
+  unassigned,
 }: {
-  teamName: string;
-  players: Player[];
+  teamGroups: Array<{ teamName: string; players: Player[] }>;
+  unassigned: Player[];
 }) {
-  const PREVIEW = 3;
-  const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? players : players.slice(0, PREVIEW);
-  const hasMore = players.length > PREVIEW;
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const onToggle = useCallback((id: string) => {
+    setExpandedId((curr) => nextExpandedId(curr, id));
+  }, []);
+
   return (
-    <div className="soft-card">
-      <div className="flex items-center justify-between gap-2">
-        <TeamBadge team={teamName} size="md" />
-        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-          {players.length} player
-        </span>
-      </div>
-      <ul className="mt-3 space-y-1.5">
-        {visible.map((p) => (
-          <PlayerCompactRow key={p.id} player={p} />
-        ))}
-      </ul>
-      {hasMore && (
-        <button
-          type="button"
-          onClick={() => setShowAll((v) => !v)}
-          className="soft-button-secondary mt-3 w-full"
-        >
-          {showAll
-            ? "Sembunyikan"
-            : `Lihat ${players.length - PREVIEW} player lainnya`}
-        </button>
+    <div className="mt-3 space-y-2">
+      {teamGroups.map((g) => {
+        const id = `team:${g.teamName}`;
+        return (
+          <PublicTeamGroupCard
+            key={id}
+            teamName={g.teamName}
+            players={g.players}
+            expanded={expandedId === id}
+            onToggle={() => onToggle(id)}
+          />
+        );
+      })}
+      {unassigned.length > 0 && (
+        <PublicTeamGroupCard
+          key="unassigned"
+          teamName="Belum Dibagi Team"
+          players={unassigned}
+          expanded={expandedId === "unassigned"}
+          onToggle={() => onToggle("unassigned")}
+          unassigned
+        />
       )}
     </div>
   );
 }
 
-function PublicUnassignedGroupCard({ players }: { players: Player[] }) {
+function PublicTeamGroupCard({
+  teamName,
+  players,
+  expanded,
+  onToggle,
+  unassigned = false,
+}: {
+  teamName: string;
+  players: Player[];
+  expanded: boolean;
+  onToggle: () => void;
+  unassigned?: boolean;
+}) {
   return (
-    <div className="soft-card">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--ink)]">
-          Belum Dibagi Team
-        </h3>
-        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-          {players.length} player
+    <div
+      className={cn(
+        "rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-colors",
+        expanded && "border-[var(--ink-muted)]",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left hover:bg-[var(--surface-frame)]"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          {unassigned ? (
+            <span className="text-sm font-semibold text-[var(--ink)]">
+              {teamName}
+            </span>
+          ) : (
+            <TeamBadge team={teamName} size="md" />
+          )}
         </span>
-      </div>
-      <ul className="mt-3 space-y-1.5">
-        {players.map((p) => (
-          <PlayerCompactRow key={p.id} player={p} />
-        ))}
-      </ul>
+        <span className="flex shrink-0 items-center gap-3">
+          <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+            {players.length} player
+          </span>
+          <span className="text-xs font-semibold text-[var(--ink-secondary)]">
+            {expanded ? "Tutup" : "Lihat"}
+          </span>
+        </span>
+      </button>
+      {/* Roster rows render ONLY when this team is expanded — closed
+       * teams stay DOM-light, which is the whole point of this UX
+       * change (page no longer balloons on mobile). */}
+      {expanded && (
+        <ul className="space-y-1.5 px-3 pb-3">
+          {players.map((p) => (
+            <PlayerCompactRow key={p.id} player={p} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
