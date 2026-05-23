@@ -38,6 +38,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
+import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
 import { TeamBadge } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
@@ -341,7 +342,10 @@ function Dashboard() {
       }
     }
     try {
-      await assignTeamsToPlayers(selectedRoom.roomCode, assignments);
+      await regenerateTeamAssignments(selectedRoom.roomCode, assignments, {
+        clearAssignments: clearTeamAssignmentsForRoom,
+        assignAssignments: (rc, list) => assignTeamsToPlayers(rc, list),
+      });
       reload(false);
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan team ke Convex."));
