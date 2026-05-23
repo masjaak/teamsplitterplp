@@ -1109,16 +1109,13 @@ function MatchRosterPanel({
   // Sorted by created_at so the same 5 are consistent across reloads.
   const aClamp = clampActiveRoster(rosterFor(teamAName));
   const bClamp = clampActiveRoster(rosterFor(teamBName));
-  // Mobile: stacked team sections with a thin divider between them
-  // (no card-grid feel). Desktop (>=768px): two columns side-by-side.
+  // Mobile (<768px): team sections stacked vertically with a 24px
+  // gap. Desktop (>=768px): 2 equal columns. Each team owns one
+  // subtle surface block — no card-grid of mini-boxes per player.
   return (
-    <div className="md:grid md:grid-cols-2 md:gap-6">
+    <div className="grid gap-6 md:grid-cols-2">
       <RosterColumn name={teamAName} players={aClamp.active} />
-      <RosterColumn
-        name={teamBName}
-        players={bClamp.active}
-        secondColumn
-      />
+      <RosterColumn name={teamBName} players={bClamp.active} />
     </div>
   );
 }
@@ -1126,27 +1123,21 @@ function MatchRosterPanel({
 function RosterColumn({
   name,
   players,
-  secondColumn = false,
 }: {
   name?: string;
   players: Player[];
-  /** Apply mobile-only top divider so stacked teams have a clean
-   *  visual break without an extra DOM element. */
-  secondColumn?: boolean;
 }) {
   if (!name) return null;
   return (
-    <section
-      className={
-        secondColumn
-          ? "mt-5 border-t border-[var(--line)] pt-5 md:mt-0 md:border-t-0 md:pt-0"
-          : ""
-      }
-    >
-      {/* Team name as a clean section heading. No '· N player' suffix
-       * (always 5v5 implicit), no logo (collapsed match row above
-       * already shows them). */}
-      <h4 className="text-base font-bold tracking-tight text-[var(--ink)]">
+    <section>
+      {/* Team heading sits ABOVE the roster surface so the team
+       * identity reads as a section title, not as another row inside
+       * a card. No logo here — the collapsed match row directly
+       * above already shows team logos. */}
+      <h4
+        className="text-[15px] font-semibold leading-tight text-[var(--ink)]"
+        style={{ overflowWrap: "anywhere" }}
+      >
         {name}
       </h4>
       {players.length === 0 ? (
@@ -1154,35 +1145,36 @@ function RosterColumn({
           Roster belum tersedia.
         </p>
       ) : (
-        // Plain rows separated by a hairline. Replaces the previous
-        // bordered mini-card per player — the catalog-grid look.
-        <ul className="mt-3 divide-y divide-[var(--line)]">
+        // One soft surface per team. Players inside are separated by
+        // a hairline divider — premium feel without a per-player
+        // card. 'overflow-hidden' clips the divider lines flush to
+        // the rounded corners.
+        <ol className="mt-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] divide-y divide-[var(--line)]">
           {players.map((p) => {
             const primary = getDisplayName(p);
-            // Build the secondary line as separate parts so the role
-            // can carry a slightly stronger visual weight than the
-            // name. Single-source-of-truth via the existing helpers.
             const role = getDisplayRole(p);
             const nameTrim = (p.name ?? "").trim();
             const nickTrim = (p.nickname ?? "").trim();
             const showName = nameTrim !== "" && nameTrim !== nickTrim;
             return (
-              <li key={p.id} className="py-2.5 first:pt-0 last:pb-0">
+              <li key={p.id} className="px-3.5 py-3">
                 <div
-                  className="text-[15px] font-semibold leading-snug text-[var(--ink)]"
+                  className="text-[15px] font-semibold leading-tight text-[var(--ink)]"
                   style={{ overflowWrap: "anywhere" }}
                 >
                   {primary}
                 </div>
                 {(showName || role) && (
                   <div
-                    className="mt-0.5 text-sm leading-snug text-[var(--ink-muted)]"
+                    className="mt-1 text-[13px] leading-snug text-[var(--ink-muted)]"
                     style={{ overflowWrap: "anywhere" }}
                   >
                     {showName && <span>{nameTrim}</span>}
-                    {showName && role && <span> · </span>}
+                    {showName && role && (
+                      <span className="mx-1.5 text-[var(--ink-muted)]">·</span>
+                    )}
                     {role && (
-                      <span className="font-semibold text-[var(--ink-secondary)]">
+                      <span className="font-medium text-[var(--ink-secondary)]">
                         {role}
                       </span>
                     )}
@@ -1191,7 +1183,7 @@ function RosterColumn({
               </li>
             );
           })}
-        </ul>
+        </ol>
       )}
     </section>
   );
