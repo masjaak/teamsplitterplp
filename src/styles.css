@@ -271,23 +271,28 @@
 
 /* Section eyebrow / kicker — small uppercase label above headings. */
 .eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink-muted);
 }
 
 /* Hero display — strong bold display heading for hero / main page titles
  * only. Body copy, labels, helper text continue using Inter at normal
- * weights. Sized with clamp() so it scales smoothly across mobile (360px)
- * to desktop without ever overflowing or feeling cramped. */
+ * weights. Sized with clamp() so it scales smoothly across 360px mobile
+ * to desktop without ever overflowing the page-frame or feeling cramped.
+ *
+ * Scale chosen so "PAK LOGIN PAK" (13 chars at Inter 900 -0.022em) fits
+ * inside a 440px-wide container at the upper clamp (3.2rem ≈ 51px) and
+ * inside a 280px content width at the lower clamp (1.75rem ≈ 28px).
+ * 7vw covers the middle smoothly. */
 .hero-display {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   font-weight: 900;
-  font-size: clamp(2.4rem, 8vw, 4.2rem);
-  line-height: 0.92;
-  letter-spacing: -0.04em;
+  font-size: clamp(1.75rem, 7vw, 3.2rem);
+  line-height: 0.96;
+  letter-spacing: -0.022em;
   text-transform: uppercase;
   color: var(--ink);
   text-wrap: balance;
@@ -298,9 +303,9 @@
 .hero-display-md {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   font-weight: 900;
-  font-size: clamp(1.8rem, 6vw, 3rem);
-  line-height: 0.96;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.5rem, 5.5vw, 2.4rem);
+  line-height: 1;
+  letter-spacing: -0.018em;
   text-transform: uppercase;
   color: var(--ink);
   text-wrap: balance;
