@@ -63,7 +63,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`88a7e4f` (this commit)** — homepage filter tabs (Open default; Selesai / Arsip / Semua), pure `filterRoomsByTab` helper with 9 specs, mobile-friendly pill row, friendly empty state with "Lihat semua room" fallback.
+- **`(this commit)`** — soft 3D raised card visuals: lifted `--surface` to `#fafaf7` (was `#efefeb`) for clear contrast vs body; bumped `--line` to `rgba(15,23,42,0.07)` so borders are visible without being heavy; strengthened drop shadows on `.soft-card` / `.soft-card-flat` / `.soft-card-lg` and lifted inset top highlight to 0.9. Token-level only — no component edits.
+- **`3615751`** — homepage filter tabs (Open default; Selesai / Arsip / Semua), pure `filterRoomsByTab` helper with 9 specs, mobile-friendly pill row, friendly empty state with "Lihat semua room" fallback.
 - **`94a1372`** — expanded roster: one soft surface per team (rounded + bg-surface-frame + line border), heading sits above, hairline dividers between players, premium feel.
 - **`421676f`** — match header row: rounded-2xl, no border-rail, ring + bg active state, `text-lg` team code, small outlined CTA pill.
 - **`2d43fa0`** — roster rows (not cards), stronger role contrast (semibold ink-secondary), quieter CTA.
@@ -72,7 +73,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`da95193`** — selected match visibility + tappable roster CTA on mobile.
 - **`8a5ebe4`** — drop public 'cadangan tidak ditampilkan' note from match roster.
 - **`31b7955`** — render-time 5v5 clamp + drop player-count from match roster header.
-- **`09796ed`** — Google-Form-style room flow polish (no-auth Option B).
 
 ## Definition of Done for any task
 

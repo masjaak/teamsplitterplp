@@ -109,10 +109,20 @@
   --ink: #0e0e12;
   --ink-secondary: #5b5e66;
   --ink-muted: #7a7d85;
-  --line: rgba(0, 0, 0, 0.04);
-  --line-strong: rgba(0, 0, 0, 0.08);
-  --surface: #efefeb;
-  --surface-frame: #ececea;
+  --line: rgba(15, 23, 42, 0.07);
+  --line-strong: rgba(15, 23, 42, 0.12);
+  /*
+   * Elevation scale — three surface tokens with deliberate contrast.
+   * Cards sit visibly above frame, frame visibly above body. Without
+   * this gap the soft drop-shadow does all the work and cards read
+   * as flat. Reference: soft white rounded panel on light gray bg.
+   *
+   *   --surface-body   — page background (the lowest layer)
+   *   --surface-frame  — nested containers (roster surface, etc.)
+   *   --surface        — main raised cards (.soft-card / -flat / -lg)
+   */
+  --surface: #fafaf7;
+  --surface-frame: #efefeb;
   --surface-body: #e6e6e2;
   --action: #1e2430;
   --action-hover: #2a3140;
@@ -222,11 +232,20 @@
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 26px;
+  /*
+   * Soft 3D raised panel:
+   *   - 1px inset top highlight (catches the eye like real lighting)
+   *   - hairline ambient shadow
+   *   - mid drop for separation from the body bg
+   *   - long soft drop for the floating-panel feel
+   * Total weight stays lighter than a glass / neumorphism card —
+   * premium feel, no harshness.
+   */
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 6px 14px rgba(15, 23, 42, 0.06),
-    0 18px 32px rgba(15, 23, 42, 0.08);
+    0 8px 16px rgba(15, 23, 42, 0.07),
+    0 22px 42px rgba(15, 23, 42, 0.12);
   padding: 22px;
   color: var(--ink);
 }
@@ -243,11 +262,13 @@
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 30px;
+  /* Hero / form card — same recipe as soft-card but pitched larger
+   * for floating-panel impact on bigger surfaces. */
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
     0 2px 4px rgba(15, 23, 42, 0.04),
-    0 12px 24px rgba(15, 23, 42, 0.07),
-    0 28px 50px rgba(15, 23, 42, 0.1);
+    0 14px 28px rgba(15, 23, 42, 0.08),
+    0 32px 56px rgba(15, 23, 42, 0.14);
   padding: 26px;
   color: var(--ink);
 }
@@ -281,10 +302,10 @@
   border: 1px solid var(--line);
   border-radius: 26px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 6px 14px rgba(15, 23, 42, 0.06),
-    0 18px 32px rgba(15, 23, 42, 0.08);
+    0 8px 16px rgba(15, 23, 42, 0.07),
+    0 22px 42px rgba(15, 23, 42, 0.12);
   color: var(--ink);
   overflow: hidden; /* clip child borders to the rounded corners */
 }
