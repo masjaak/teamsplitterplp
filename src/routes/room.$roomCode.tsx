@@ -464,55 +464,147 @@ function Field({
 // ============================================================================
 
 function PublicParticipantList({ players }: { players: Player[] }) {
-  const PREVIEW_COUNT = 5;
-  const [showAll, setShowAll] = useState(false);
+  // Group by team. When at least one player has a team_name, render the
+  // grouped layout (one card per team + Belum Dibagi Team at the end).
+  // Otherwise fall back to the compact flat list.
+  const groups = useMemo(() => {
+    const byTeam = new Map<string, Player[]>();
+    const unassigned: Player[] = [];
+    for (const p of players) {
+      if (p.team_name) {
+        const arr = byTeam.get(p.team_name);
+        if (arr) arr.push(p);
+        else byTeam.set(p.team_name, [p]);
+      } else {
+        unassigned.push(p);
+      }
+    }
+    const teamGroups = [...byTeam.entries()]
+      .map(([teamName, list]) => ({
+        teamName,
+        branded: findBrandedTeamByName(teamName),
+        players: list,
+      }))
+      .sort((a, b) => {
+        // Sort branded teams by their canonical index; unknown names
+        // (synthesized index 0) drop to the bottom.
+        const ai = a.branded.index || 9999;
+        const bi = b.branded.index || 9999;
+        return ai - bi;
+      });
+    return { teamGroups, unassigned };
+  }, [players]);
+
   if (players.length === 0) {
     return (
-      <div className="soft-card-empty mt-6">Belum ada player yang masuk list.</div>
+      <div className="soft-card-empty mt-6">
+        Belum ada player yang masuk list.
+      </div>
     );
   }
-  const visible = showAll ? players : players.slice(0, PREVIEW_COUNT);
-  const hasMore = players.length > PREVIEW_COUNT;
+
+  const hasTeams = groups.teamGroups.length > 0;
+
   return (
     <section className="mt-6">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)]">
+          Daftar Player
+        </h2>
         <span className="text-xs text-[var(--ink-muted)]">
           {players.length} player
         </span>
       </div>
-      <ul className="mt-3 space-y-2">
+
+      {hasTeams ? (
+        <div className="mt-3 space-y-3">
+          {groups.teamGroups.map((g) => (
+            <PublicTeamGroupCard
+              key={g.teamName}
+              teamName={g.teamName}
+              players={g.players}
+            />
+          ))}
+          {groups.unassigned.length > 0 && (
+            <PublicUnassignedGroupCard players={groups.unassigned} />
+          )}
+        </div>
+      ) : (
+        <PublicFlatPlayerList players={players} />
+      )}
+    </section>
+  );
+}
+
+function PublicTeamGroupCard({
+  teamName,
+  players,
+}: {
+  teamName: string;
+  players: Player[];
+}) {
+  const PREVIEW = 3;
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? players : players.slice(0, PREVIEW);
+  const hasMore = players.length > PREVIEW;
+  return (
+    <div className="soft-card">
+      <div className="flex items-center justify-between gap-2">
+        <TeamBadge team={teamName} size="md" />
+        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          {players.length} player
+        </span>
+      </div>
+      <ul className="mt-3 space-y-1.5">
         {visible.map((p) => (
-          <li
-            key={p.id}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3"
-          >
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-[var(--ink)]">
-                {p.name}
-              </div>
-              <div className="truncate text-xs text-[var(--ink-muted)]">
-                {p.nickname}
-              </div>
-              {p.team_name && (
-                <div className="mt-1.5">
-                  <TeamBadge team={p.team_name} size="sm" />
-                </div>
-              )}
-            </div>
-            <div className="shrink-0 text-right">
-              <div className="text-xs font-medium text-[var(--ink-secondary)]">
-                {p.main_role}
-                {p.secondary_role ? ` / ${p.secondary_role}` : ""}
-              </div>
-              <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                {p.rank}
-                {!p.is_valid && (
-                  <span className="ml-1 text-destructive">· Invalid</span>
-                )}
-              </div>
-            </div>
-          </li>
+          <PlayerCompactRow key={p.id} player={p} />
+        ))}
+      </ul>
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="soft-button-secondary mt-3 w-full"
+        >
+          {showAll
+            ? "Sembunyikan"
+            : `Lihat ${players.length - PREVIEW} player lainnya`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PublicUnassignedGroupCard({ players }: { players: Player[] }) {
+  return (
+    <div className="soft-card">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[var(--ink)]">
+          Belum Dibagi Team
+        </h3>
+        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          {players.length} player
+        </span>
+      </div>
+      <ul className="mt-3 space-y-1.5">
+        {players.map((p) => (
+          <PlayerCompactRow key={p.id} player={p} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PublicFlatPlayerList({ players }: { players: Player[] }) {
+  const PREVIEW_COUNT = 5;
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? players : players.slice(0, PREVIEW_COUNT);
+  const hasMore = players.length > PREVIEW_COUNT;
+  return (
+    <>
+      <ul className="mt-3 space-y-1.5">
+        {visible.map((p) => (
+          <PlayerCompactRow key={p.id} player={p} />
         ))}
       </ul>
       {hasMore && (
@@ -526,7 +618,38 @@ function PublicParticipantList({ players }: { players: Player[] }) {
             : `Lihat ${players.length - PREVIEW_COUNT} player lainnya`}
         </button>
       )}
-    </section>
+    </>
+  );
+}
+
+function PlayerCompactRow({ player }: { player: Player }) {
+  const meta = [
+    player.nickname,
+    player.secondary_role
+      ? `${player.main_role} / ${player.secondary_role}`
+      : player.main_role,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <li className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-[var(--ink)]">
+            {player.name}
+          </div>
+          <div className="truncate text-xs text-[var(--ink-muted)]">
+            {meta}
+          </div>
+        </div>
+        <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          {player.rank}
+          {!player.is_valid && (
+            <span className="ml-1 text-destructive">· Invalid</span>
+          )}
+        </span>
+      </div>
+    </li>
   );
 }
 
@@ -618,6 +741,8 @@ function PublicBracketSection({
                     );
                   }
                   const expanded = openMatchId === m._id;
+                  const aCount = m.teamAName ? rosterFor(m.teamAName).length : 0;
+                  const bCount = m.teamBName ? rosterFor(m.teamBName).length : 0;
                   return (
                     <li key={m._id}>
                       <button
@@ -667,6 +792,16 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
+                        {/* High-level summary so users can scan match
+                         * info without expanding. */}
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                          <span>
+                            {aCount} player vs {bCount} player
+                          </span>
+                          <span className="font-medium text-[var(--ink-secondary)]">
+                            {expanded ? "Tutup roster" : "Lihat roster"}
+                          </span>
+                        </div>
                       </button>
                       {/* Roster DOM is rendered ONLY for the currently
                        * expanded match. Closed matches stay light. */}
@@ -701,37 +836,52 @@ function MatchRosterPanel({
 }) {
   const a = rosterFor(teamAName);
   const b = rosterFor(teamBName);
-  const renderRoster = (name?: string, list?: Player[]) => {
-    if (!name) return null;
-    return (
-      <div>
-        <TeamBadge team={name} size="sm" />
-        {list && list.length > 0 ? (
-          <ul className="mt-2 space-y-1 text-xs">
-            {list.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2">
-                <span className="truncate font-medium text-[var(--ink)]">
-                  {p.name}{" "}
-                  <span className="text-[var(--ink-muted)]">/ {p.nickname}</span>
-                </span>
-                <span className="shrink-0 text-[var(--ink-secondary)]">
-                  {p.main_role}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-xs text-[var(--ink-muted)]">
-            Roster belum tersedia.
-          </p>
-        )}
-      </div>
-    );
-  };
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {renderRoster(teamAName, a)}
-      {renderRoster(teamBName, b)}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <RosterColumn name={teamAName} players={a} />
+      <RosterColumn name={teamBName} players={b} />
+    </div>
+  );
+}
+
+function RosterColumn({
+  name,
+  players,
+}: {
+  name?: string;
+  players: Player[];
+}) {
+  if (!name) return null;
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <TeamBadge team={name} size="md" />
+        <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          {players.length} player
+        </span>
+      </div>
+      {players.length === 0 ? (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          Roster belum tersedia.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-1.5">
+          {players.map((p) => (
+            <li
+              key={p.id}
+              className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
+            >
+              <div className="text-sm font-semibold text-[var(--ink)]">
+                {p.name}
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                {p.nickname} · {p.main_role}
+                {p.secondary_role ? ` / ${p.secondary_role}` : ""}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
