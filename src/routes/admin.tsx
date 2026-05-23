@@ -320,7 +320,11 @@ function Dashboard() {
     // Persist branded team assignments for the public room view.
     // Non-fatal: admin's local result is still usable if Convex fails.
     if (!selectedRoom) return;
-    const assignments: Array<{ playerId: string; teamName: string }> = [];
+    const assignments: Array<{
+      playerId: string;
+      teamName: string;
+      assignedRole: string;
+    }> = [];
     for (const team of split.teams) {
       const brandForThisTeam = branded[team.index - 1] ?? getBrandedTeam(team.index);
       for (const slot of team.slots) {
@@ -328,6 +332,10 @@ function Dashboard() {
           assignments.push({
             playerId: slot.player.id,
             teamName: brandForThisTeam.name,
+            // The role the splitter actually slotted them into. After
+            // this persists, the public roster shows ONE role per
+            // player instead of "Main / Secondary".
+            assignedRole: slot.role,
           });
         }
       }

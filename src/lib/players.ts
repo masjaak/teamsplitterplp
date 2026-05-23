@@ -52,11 +52,17 @@ export type Player = {
   updated_at: string;
   /** Branded team this player was assigned to. Empty when not yet split. */
   team_name: string;
+  /**
+   * Final role assigned by Split Team. Empty when not yet split or the
+   * splitter didn't tag this player. Display layer falls back to
+   * `main_role` then `secondary_role`.
+   */
+  assigned_role: string;
 };
 
 export type NewPlayer = Omit<
   Player,
-  "id" | "created_at" | "updated_at" | "is_valid" | "team_name"
+  "id" | "created_at" | "updated_at" | "is_valid" | "team_name" | "assigned_role"
 >;
 
 // ---------------------------------------------------------------------------
@@ -75,6 +81,7 @@ type ConvexPlayerRow = {
   createdAt: number;
   updatedAt: number;
   teamName?: string;
+  assignedRole?: string;
 };
 
 function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -90,6 +97,7 @@ function rowToPlayer(row: ConvexPlayerRow): Player {
     created_at: new Date(row.createdAt).toISOString(),
     updated_at: new Date(row.updatedAt).toISOString(),
     team_name: row.teamName ?? "",
+    assigned_role: row.assignedRole ?? "",
   };
 }
 
@@ -214,7 +222,12 @@ export async function nicknameExists(nickname: string): Promise<boolean> {
  */
 export async function assignTeamsToPlayers(
   roomCode: string,
-  assignments: Array<{ playerId: string; teamName: string }>,
+  assignments: Array<{
+    playerId: string;
+    teamName: string;
+    /** Final role this player will play in the assigned team. */
+    assignedRole?: string;
+  }>,
 ): Promise<{ assigned: number }> {
   if (assignments.length === 0) return { assigned: 0 };
   return (await client().mutation(api.players.assignTeamsToPlayers, {

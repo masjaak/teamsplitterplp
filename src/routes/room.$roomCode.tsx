@@ -38,6 +38,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamCodeStack } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
+import { getDisplayName, getDisplaySecondary } from "@/lib/player-display";
 import { cn } from "@/lib/utils";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
@@ -665,24 +666,24 @@ function PublicFlatPlayerList({ players }: { players: Player[] }) {
 }
 
 function PlayerCompactRow({ player }: { player: Player }) {
-  const meta = [
-    player.nickname,
-    player.secondary_role
-      ? `${player.main_role} / ${player.secondary_role}`
-      : player.main_role,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // Spec change: in-game nickname is the primary identity (mabar
+  // matters more than registration name), name + assigned-role from
+  // Split Team is the secondary line. See `player-display.ts` for the
+  // priority ladder + tests.
+  const primary = getDisplayName(player);
+  const secondary = getDisplaySecondary(player);
   return (
     <li className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2">
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-[var(--ink)]">
-            {player.name}
+            {primary}
           </div>
-          <div className="truncate text-xs text-[var(--ink-muted)]">
-            {meta}
-          </div>
+          {secondary && (
+            <div className="truncate text-xs text-[var(--ink-muted)]">
+              {secondary}
+            </div>
+          )}
         </div>
         <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
           {player.rank}
@@ -916,20 +917,28 @@ function RosterColumn({
         </p>
       ) : (
         <ul className="mt-3 space-y-1.5">
-          {players.map((p) => (
-            <li
-              key={p.id}
-              className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
-            >
-              <div className="text-sm font-semibold text-[var(--ink)]">
-                {p.name}
-              </div>
-              <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                {p.nickname} · {p.main_role}
-                {p.secondary_role ? ` / ${p.secondary_role}` : ""}
-              </div>
-            </li>
-          ))}
+          {players.map((p) => {
+            // Nickname is primary; name + assigned role on the
+            // secondary line. No per-player logo — logos belong on
+            // the team header above, not on every row.
+            const primary = getDisplayName(p);
+            const secondary = getDisplaySecondary(p);
+            return (
+              <li
+                key={p.id}
+                className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
+              >
+                <div className="text-sm font-semibold text-[var(--ink)]">
+                  {primary}
+                </div>
+                {secondary && (
+                  <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                    {secondary}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

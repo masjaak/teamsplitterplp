@@ -264,6 +264,11 @@ export const assignTeamsToPlayers = mutation({
       v.object({
         playerId: v.id("players"),
         teamName: v.string(),
+        // Optional final role assigned by Split Team. When absent we
+        // leave whatever was previously stored (or undefined for
+        // first-time assignments) — the display layer falls back to
+        // main_role.
+        assignedRole: v.optional(v.string()),
       }),
     ),
   },
@@ -283,7 +288,14 @@ export const assignTeamsToPlayers = mutation({
       if (player.roomId !== room._id) continue;
       const teamName = a.teamName.trim();
       if (!teamName) continue;
-      await ctx.db.patch(a.playerId, { teamName, updatedAt: now });
+      const patch: {
+        teamName: string;
+        updatedAt: number;
+        assignedRole?: string;
+      } = { teamName, updatedAt: now };
+      const role = a.assignedRole?.trim();
+      if (role) patch.assignedRole = role;
+      await ctx.db.patch(a.playerId, patch);
       assigned += 1;
     }
     return { assigned };
@@ -310,9 +322,13 @@ export const clearTeamAssignmentsForRoom = mutation({
     const now = Date.now();
     let cleared = 0;
     for (const p of players) {
-      const player = p as { teamName?: string };
-      if (player.teamName) {
-        await ctx.db.patch(p._id, { teamName: undefined, updatedAt: now });
+      const player = p as { teamName?: string; assignedRole?: string };
+      if (player.teamName || player.assignedRole) {
+        await ctx.db.patch(p._id, {
+          teamName: undefined,
+          assignedRole: undefined,
+          updatedAt: now,
+        });
         cleared += 1;
       }
     }

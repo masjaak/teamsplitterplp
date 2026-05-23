@@ -44,6 +44,10 @@ export default defineSchema({
     // Branded team this player was assigned to via Split Team. Optional
     // so existing rows (and rooms that haven't been split yet) validate.
     teamName: v.optional(v.string()),
+    // Final role assigned by Split Team. After a split, this is the
+    // role we display in the roster (instead of "main / secondary"
+    // which mixes form input). Optional so legacy rows validate.
+    assignedRole: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
