@@ -35,6 +35,10 @@ import {
   type SubmissionLock,
 } from "@/lib/submissionLock";
 import {
+  derivePersonalConfirmation,
+  type ConfirmationViewModel,
+} from "@/lib/personal-confirmation";
+import {
   deriveCardStatus,
   statusBadgeClasses,
 } from "@/lib/room-card-status";
@@ -311,23 +315,13 @@ function RoomForm() {
             </header>
 
             {submittedLock ? (
-              <div className="soft-card p-6 text-sm sm:p-7">
-                <p className="font-semibold" style={{ color: "var(--ink)" }}>
-                  Data kamu sudah masuk list mabar.
-                </p>
-                <p className="mt-2 text-sm" style={{ color: "var(--ink-secondary)" }}>
-                  Nickname{" "}
-                  <span className="font-semibold text-[var(--ink)]">
-                    {submittedLock.nickname}
-                  </span>{" "}
-                  sudah tercatat.
-                </p>
-                <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
-                  {bracket?.bracket && bracket.matches.length > 0
-                    ? "Cek Jadwal Match di bawah."
-                    : "Menunggu admin melakukan split team."}
-                </p>
-              </div>
+              <SubmittedConfirmationCard
+                lock={submittedLock}
+                players={players}
+                bracketReady={
+                  !!bracket?.bracket && bracket.matches.length > 0
+                }
+              />
             ) : !formOpen ? (
               <div className="soft-card p-6 text-sm sm:p-7">
                 <p style={{ color: "var(--ink-secondary)" }}>
@@ -501,6 +495,118 @@ function Field({
 // authoritative public source for which teams will play, since
 // `bracketMatches` IS persisted in Convex.
 // ============================================================================
+
+function SubmittedConfirmationCard({
+  lock,
+  players,
+  bracketReady,
+}: {
+  lock: SubmissionLock;
+  players: Player[] | null;
+  bracketReady: boolean;
+}) {
+  // Lookup the user's Convex player row by lock nickname
+  // (case-insensitive). Lock + Convex are independent sources of truth;
+  // we prefer the Convex row when present so post-split state (team +
+  // assigned role) is visible.
+  const me =
+    players?.find(
+      (p) => p.nickname.toLowerCase() === lock.nickname.toLowerCase(),
+    ) ?? null;
+  const vm: ConfirmationViewModel = derivePersonalConfirmation(
+    me,
+    players ?? [],
+    lock.nickname,
+  );
+
+  // Tail message — what the user should do next. Derived from the
+  // confirmation state and from whether a bracket exists yet.
+  let tail: string;
+  if (vm.kind === "HasTeam") {
+    tail = bracketReady
+      ? "Cek Jadwal Match di bawah."
+      : "Menunggu admin generate match schedule.";
+  } else if (vm.kind === "Cadangan") {
+    tail = "Tunggu info admin kalau ada slot tambahan.";
+  } else if (vm.kind === "Waiting") {
+    tail = "Cek lagi setelah admin generate team.";
+  } else {
+    tail = bracketReady
+      ? "Cek Jadwal Match di bawah."
+      : "Menunggu admin melakukan split team.";
+  }
+
+  return (
+    <div className="soft-card p-6 text-sm sm:p-7">
+      <p className="font-semibold" style={{ color: "var(--ink)" }}>
+        Data kamu sudah masuk list mabar.
+      </p>
+      <div
+        className="mt-3 text-sm"
+        style={{ color: "var(--ink-secondary)" }}
+      >
+        <p
+          className="text-base font-semibold"
+          style={{ color: "var(--ink)" }}
+        >
+          {vm.nickname}
+        </p>
+        {vm.kind === "HasTeam" && (
+          <p className="mt-1 text-sm">
+            Kamu masuk:{" "}
+            <span className="font-semibold text-[var(--ink)]">
+              {vm.teamName}
+            </span>
+            {" · "}
+            Role final:{" "}
+            <span className="font-semibold text-[var(--ink)]">
+              {vm.finalRole}
+            </span>
+          </p>
+        )}
+        {vm.kind === "Cadangan" && (
+          <p className="mt-1 text-sm">
+            Status:{" "}
+            <span className="font-semibold text-[var(--ink)]">Cadangan</span>
+            {vm.preferRoles && (
+              <>
+                {" · "}
+                Prefer role:{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  {vm.preferRoles}
+                </span>
+              </>
+            )}
+          </p>
+        )}
+        {vm.kind === "Waiting" && (
+          <p className="mt-1 text-sm">
+            Status:{" "}
+            <span className="font-semibold text-[var(--ink)]">
+              Menunggu admin split team
+            </span>
+            {vm.preferRoles && (
+              <>
+                {" · "}
+                Prefer role:{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  {vm.preferRoles}
+                </span>
+              </>
+            )}
+          </p>
+        )}
+        {/* Generic state shows just the nickname — no second line. */}
+      </div>
+      <p
+        className="mt-3 text-xs"
+        style={{ color: "var(--ink-muted)" }}
+      >
+        {tail}
+      </p>
+    </div>
+  );
+}
 
 function PublicParticipantList({ players }: { players: Player[] }) {
   // Group by team. When at least one player has a team_name, render the
