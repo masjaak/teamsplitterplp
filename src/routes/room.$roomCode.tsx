@@ -970,20 +970,22 @@ function PublicBracketSection({
                           setOpenMatchId(expanded ? null : m._id)
                         }
                         className={
-                          // Tap target ~44px on mobile (px-3 py-2.5).
-                          // Active state: subtle ring + soft bg, no
-                          // bulky border. Less competing visual
-                          // weight against the team codes.
-                          "block w-full rounded-xl px-3 py-2.5 text-left transition-colors " +
+                          // Compact match-row, not a card. Tap target
+                          // ~44px on mobile via px-4 py-3. Active
+                          // state: subtle ring + soft bg only — no
+                          // border rail competing with team codes.
+                          // Radius 16px sits between the parent
+                          // soft-card (26px) and the inner row.
+                          "block w-full rounded-2xl px-4 py-3 text-left transition-colors " +
                           (expanded
-                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/30 border-l-[3px] border-[var(--ink-secondary)] pl-[9px]"
-                            : "border-l-[3px] border-transparent hover:bg-[var(--surface-frame)]")
+                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/35"
+                            : "hover:bg-[var(--surface-frame)]")
                         }
                         aria-expanded={expanded}
                       >
                         {/* Row 1: match number + status */}
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                             Match {m.matchNumber}
                           </span>
                           {m.status === "Finished" && m.winnerTeamName && (
@@ -995,14 +997,13 @@ function PublicBracketSection({
                         {/* Row 2: matchup row — logo + CODE | vs |
                          * CODE + logo. The 1fr/auto/1fr grid + min-w-0
                          * cells guarantee the center "vs" can never be
-                         * pushed off-axis by long content because the
-                         * left/right cells truncate first. */}
-                        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                         * pushed off-axis. */}
+                        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                           <span className="flex min-w-0 items-center gap-2">
                             {brandedA ? (
                               <>
                                 <TeamLogo team={brandedA} size="sm" />
-                                <span className="truncate text-base font-bold tracking-tight text-[var(--ink)]">
+                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
                                   {brandedA.code}
                                 </span>
                               </>
@@ -1010,13 +1011,13 @@ function PublicBracketSection({
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
                           </span>
-                          <span className="px-1 text-xs text-[var(--ink-muted)]">
+                          <span className="px-1 text-xs uppercase tracking-wider text-[var(--ink-muted)]">
                             {center}
                           </span>
                           <span className="flex min-w-0 items-center justify-end gap-2">
                             {brandedB ? (
                               <>
-                                <span className="truncate text-base font-bold tracking-tight text-[var(--ink)]">
+                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
                                   {brandedB.code}
                                 </span>
                                 <TeamLogo team={brandedB} size="sm" />
@@ -1026,19 +1027,14 @@ function PublicBracketSection({
                             )}
                           </span>
                         </div>
-                        {/* Row 3: secondary full team names. Same 3-col
-                         * grid so left/right names never cross the
-                         * center column. The center cell is empty
-                         * (a sized spacer) so a long name on one side
-                         * cannot bleed into "vs" alignment. */}
+                        {/* Row 3: secondary full team names. Same
+                         * 3-col grid so left/right names never cross
+                         * the center column. */}
                         {(brandedA || brandedB) && (
-                          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                          <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                             <span className="truncate">
                               {brandedA?.name ?? ""}
                             </span>
-                            {/* Invisible spacer keeps the center
-                             * column's width identical to row 2 so
-                             * names align with their code/logo above. */}
                             <span aria-hidden className="invisible select-none px-1 text-xs">
                               {center}
                             </span>
@@ -1055,21 +1051,21 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
-                        {/* Footer: subtle text affordance, not a
-                         * pill. Pill competed visually with team
-                         * codes. Plain text + chevron is enough since
-                         * the whole row is the tap target. */}
+                        {/* Footer: small outlined pill — visible and
+                         * tappable but not competing with team codes.
+                         * Whole row is the tap target; this is the
+                         * affordance label. */}
                         <div className="mt-2 flex justify-end">
                           <span
                             className={
-                              "text-xs " +
+                              "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] " +
                               (expanded
-                                ? "font-semibold text-[var(--ink)]"
-                                : "font-medium text-[var(--ink-secondary)]")
+                                ? "border-[var(--line-strong)] font-semibold text-[var(--ink)]"
+                                : "border-[var(--line)] font-medium text-[var(--ink-secondary)]")
                             }
                             aria-hidden
                           >
-                            {expanded ? "Tutup roster ▴" : "Lihat roster ▾"}
+                            {expanded ? "Tutup" : "Lihat roster"}
                           </span>
                         </div>
                       </button>
