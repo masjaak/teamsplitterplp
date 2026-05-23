@@ -1,12 +1,15 @@
-// TeamBadge — small reusable identity chip used wherever a team appears:
-// admin "Hasil Split Team" rows, public bracket cards, public roster
-// expansion, player list "team" column.
+// TeamBadge — small reusable identity chip used wherever a team appears.
 //
-// Three sizes (sm / md / lg) keep visual weight consistent across the app.
+// Rendering rules (per the user's spec):
+//   - Logo PNG ships with transparent bg → render with object-contain on
+//     a transparent surface. NO white box, NO accent disc behind it.
+//   - On image load failure (or for unknown / non-branded names), fall
+//     back to an accent-colored circle with 2-letter initials.
 //
-// Logo image is loaded from BrandedTeam.logoSrc; if the image is missing
-// (404 or `logoSrc === ""` for unknown teams) the disc gracefully shows
-// the team's initials on its accent color instead.
+// Three sizes match the spec:
+//   sm  24px   list rows, daftar player team label
+//   md  36px   match rows, mid-density UI
+//   lg  48px   admin team cards, expanded roster
 
 import { useState } from "react";
 import {
@@ -18,16 +21,18 @@ import {
 type Size = "sm" | "md" | "lg";
 
 const SIZE = {
-  sm: { disc: 22, font: 9, label: "text-xs" },
-  md: { disc: 32, font: 11, label: "text-sm" },
-  lg: { disc: 44, font: 14, label: "text-base" },
+  sm: { disc: 24, font: 9, label: "text-xs" },
+  md: { disc: 36, font: 12, label: "text-sm" },
+  lg: { disc: 48, font: 16, label: "text-base" },
 } as const;
 
 function cn(...c: Array<string | undefined | false | null>): string {
   return c.filter(Boolean).join(" ");
 }
 
-function TeamLogoDisc({ team, size }: { team: BrandedTeam; size: Size }) {
+function TeamLogo({ team, size }: { team: BrandedTeam; size: Size }) {
+  // imgFailed defaults true when no logoSrc (synthesized "unknown team")
+  // so the initials fallback shows immediately without a 404 round-trip.
   const [imgFailed, setImgFailed] = useState(team.logoSrc === "");
   const dim = SIZE[size].disc;
   const fontSize = SIZE[size].font;
@@ -55,15 +60,17 @@ function TeamLogoDisc({ team, size }: { team: BrandedTeam; size: Size }) {
       width={dim}
       height={dim}
       onError={() => setImgFailed(true)}
-      className="shrink-0 rounded-full object-cover"
-      style={{ width: dim, height: dim, backgroundColor: team.accent }}
+      className="shrink-0 object-contain"
+      style={{ width: dim, height: dim }}
+      loading="lazy"
+      decoding="async"
     />
   );
 }
 
 /**
- * Inline badge — icon + name. Used in lists and rows where the team
- * appears next to other content.
+ * Inline badge — logo + name. Used in lists, rows, headers wherever a
+ * team identity needs to appear next to other content.
  */
 export function TeamBadge({
   team,
@@ -71,7 +78,7 @@ export function TeamBadge({
   className,
   showName = true,
 }: {
-  /** Pass either a BrandedTeam, a team name, or an index. */
+  /** Pass a BrandedTeam, a team name, or a 1-based team index. */
   team: BrandedTeam | string | number;
   size?: Size;
   className?: string;
@@ -91,7 +98,7 @@ export function TeamBadge({
         className,
       )}
     >
-      <TeamLogoDisc team={branded} size={size} />
+      <TeamLogo team={branded} size={size} />
       {showName && (
         <span className="font-semibold" style={{ color: "var(--ink)" }}>
           {branded.name}

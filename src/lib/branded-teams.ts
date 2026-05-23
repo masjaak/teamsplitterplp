@@ -50,7 +50,7 @@ function makeTeam(
     slug,
     initials,
     accent,
-    logoSrc: `/teams/${slug}.webp`,
+    logoSrc: `/team-logos/${slug}.png`,
   };
 }
 

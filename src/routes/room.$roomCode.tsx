@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ROLES,
@@ -540,16 +540,43 @@ function PublicBracketSection({
   players: Player[];
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
-  if (!bracket || matches.length === 0) return null;
-  const grouped = groupByRound(matches);
-  const totalRounds = Math.max(...grouped.keys());
 
-  function rosterFor(teamName: string | undefined): Player[] {
-    if (!teamName) return [];
-    return players.filter(
-      (p) => p.team_name?.toLowerCase() === teamName.toLowerCase(),
-    );
-  }
+  // Pre-group players by team_name once. Without this we were running
+  // O(matches × players) filters on every render — visibly janky on
+  // mobile when the user tapped a match. Now each accordion open is an
+  // O(1) Map lookup.
+  const rostersByTeam = useMemo(() => {
+    const map = new Map<string, Player[]>();
+    for (const p of players) {
+      if (!p.team_name) continue;
+      const key = p.team_name.toLowerCase();
+      const arr = map.get(key);
+      if (arr) {
+        arr.push(p);
+      } else {
+        map.set(key, [p]);
+      }
+    }
+    return map;
+  }, [players]);
+
+  const rosterFor = useCallback(
+    (teamName: string | undefined): Player[] => {
+      if (!teamName) return [];
+      return rostersByTeam.get(teamName.toLowerCase()) ?? [];
+    },
+    [rostersByTeam],
+  );
+
+  // Group matches by round once. Same memo prevents re-grouping on every
+  // open/close click.
+  const grouped = useMemo(() => groupByRound(matches), [matches]);
+  const totalRounds = useMemo(
+    () => (grouped.size === 0 ? 0 : Math.max(...grouped.keys())),
+    [grouped],
+  );
+
+  if (!bracket || matches.length === 0) return null;
 
   return (
     <section className="mt-6">
@@ -598,7 +625,7 @@ function PublicBracketSection({
                         onClick={() =>
                           setOpenMatchId(expanded ? null : m._id)
                         }
-                        className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-left transition hover:border-[var(--ink-muted)]"
+                        className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-left transition-colors hover:border-[var(--ink-muted)]"
                         aria-expanded={expanded}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -614,7 +641,7 @@ function PublicBracketSection({
                         <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                           <span className="min-w-0">
                             {m.teamAName ? (
-                              <TeamBadge team={m.teamAName} size="sm" />
+                              <TeamBadge team={m.teamAName} size="md" />
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
@@ -626,7 +653,7 @@ function PublicBracketSection({
                           </span>
                           <span className="flex min-w-0 justify-end">
                             {m.teamBName ? (
-                              <TeamBadge team={m.teamBName} size="sm" />
+                              <TeamBadge team={m.teamBName} size="md" />
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
@@ -641,6 +668,8 @@ function PublicBracketSection({
                           </div>
                         )}
                       </button>
+                      {/* Roster DOM is rendered ONLY for the currently
+                       * expanded match. Closed matches stay light. */}
                       {expanded && (
                         <div className="mt-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                           <MatchRosterPanel
