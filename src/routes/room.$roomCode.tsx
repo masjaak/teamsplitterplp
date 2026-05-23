@@ -39,6 +39,7 @@ import {
   type ConfirmationViewModel,
 } from "@/lib/personal-confirmation";
 import { buildShareText } from "@/lib/share-team";
+import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import {
   deriveCardStatus,
   statusBadgeClasses,
@@ -444,7 +445,12 @@ function RoomForm() {
               />
             )}
             {players && (
-              <PublicParticipantList players={players} />
+              <PublicParticipantList
+                players={players}
+                roomTitle={room.title}
+                roomCode={roomCode}
+                matches={bracket?.matches ?? []}
+              />
             )}
 
             <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
@@ -729,7 +735,18 @@ function findOpponentTeamName(
   return null;
 }
 
-function PublicParticipantList({ players }: { players: Player[] }) {
+function PublicParticipantList({
+  players,
+  roomTitle,
+  roomCode,
+  matches,
+}: {
+  players: Player[];
+  /** Pass-through for the per-team Copy lineup pill. */
+  roomTitle: string;
+  roomCode: string;
+  matches: BracketMatchRow[];
+}) {
   // Group by team. When at least one player has a team_name, render the
   // grouped layout (one card per team + Belum Dibagi Team at the end).
   // Otherwise fall back to the compact flat list.
@@ -786,6 +803,9 @@ function PublicParticipantList({ players }: { players: Player[] }) {
         <PublicTeamGroupAccordion
           teamGroups={groups.teamGroups}
           unassigned={groups.unassigned}
+          roomTitle={roomTitle}
+          roomCode={roomCode}
+          matches={matches}
         />
       ) : (
         <PublicFlatPlayerList players={players} />
@@ -806,9 +826,16 @@ function PublicParticipantList({ players }: { players: Player[] }) {
 function PublicTeamGroupAccordion({
   teamGroups,
   unassigned,
+  roomTitle,
+  roomCode,
+  matches,
 }: {
   teamGroups: Array<{ teamName: string; players: Player[] }>;
   unassigned: Player[];
+  /** Pass-through for the per-team Copy lineup pill. */
+  roomTitle: string;
+  roomCode: string;
+  matches: BracketMatchRow[];
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const onToggle = useCallback((id: string) => {
@@ -826,6 +853,15 @@ function PublicTeamGroupAccordion({
             players={g.players}
             expanded={expandedId === id}
             onToggle={() => onToggle(id)}
+            onCopyLineup={() => {
+              copyTeamLineup({
+                teamName: g.teamName,
+                players: g.players,
+                roomTitle,
+                roomCode,
+                matches,
+              });
+            }}
           />
         );
       })}
@@ -843,21 +879,77 @@ function PublicTeamGroupAccordion({
   );
 }
 
+/**
+ * Resolve branded code + opponent + room URL, build the lineup share
+ * text, copy to clipboard, and toast the result. Pure side-effect
+ * wrapper — the actual text formatting is in
+ * `src/lib/share-team-lineup.ts` (12 specs).
+ */
+async function copyTeamLineup({
+  teamName,
+  players,
+  roomTitle,
+  roomCode,
+  matches,
+}: {
+  teamName: string;
+  players: Player[];
+  roomTitle: string;
+  roomCode: string;
+  matches: BracketMatchRow[];
+}) {
+  const me = findBrandedTeamByName(teamName);
+  const opponentName = findOpponentTeamName(teamName, matches);
+  const opponentCode = opponentName
+    ? findBrandedTeamByName(opponentName).code
+    : null;
+  const text = buildTeamLineupShareText({
+    roomTitle,
+    teamName,
+    teamCode: me.code,
+    players,
+    opponentCode,
+    roomUrl:
+      typeof window !== "undefined"
+        ? `${window.location.origin}/room/${roomCode}`
+        : `/room/${roomCode}`,
+  });
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      toast.success("Lineup berhasil dicopy. Siap ditempel ke WhatsApp.");
+      return;
+    }
+    throw new Error("clipboard unavailable");
+  } catch {
+    toast.error("Gagal copy otomatis, coba salin manual.");
+  }
+}
+
 function PublicTeamGroupCard({
   teamName,
   players,
   expanded,
   onToggle,
   unassigned = false,
+  onCopyLineup,
 }: {
   teamName: string;
   players: Player[];
   expanded: boolean;
   onToggle: () => void;
   unassigned?: boolean;
+  /** When set AND team has players, render the 'Copy lineup' pill.
+   *  Caller is the parent accordion, which has opponent + room data. */
+  onCopyLineup?: () => void;
 }) {
+  // Copy-lineup pill is shown only on real teams (not 'Belum Dibagi
+  // Team'), only when the team has at least one player. Hidden for
+  // Cadangan / unassigned per spec.
+  const showCopyLineup =
+    !unassigned && onCopyLineup !== undefined && players.length > 0;
   return (
-    <div>
+    <div className="relative">
       <button
         type="button"
         onClick={onToggle}
@@ -877,11 +969,31 @@ function PublicTeamGroupCard({
           <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
             {players.length} player
           </span>
-          <span className="text-xs font-semibold text-[var(--ink-secondary)]">
-            {expanded ? "Tutup" : "Lihat"}
-          </span>
+          {/* When the copy pill is present we hide the inline
+           * Lihat/Tutup label — the pill plus the row-level click
+           * affordance is enough on mobile. */}
+          {!showCopyLineup && (
+            <span className="text-xs font-semibold text-[var(--ink-secondary)]">
+              {expanded ? "Tutup" : "Lihat"}
+            </span>
+          )}
         </span>
       </button>
+      {/* Copy lineup pill — sibling to the toggle, NOT nested inside,
+       * so we don't end up with <button> inside <button>. Positioned
+       * absolutely so the toggle's tap target stays the full row. */}
+      {showCopyLineup && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onCopyLineup?.();
+          }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+        >
+          Copy lineup
+        </button>
+      )}
       {/* Roster rows render ONLY when this team is expanded — closed
        * teams stay DOM-light, which is the whole point of this UX
        * change (page no longer balloons on mobile). */}
