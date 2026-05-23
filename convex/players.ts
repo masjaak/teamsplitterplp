@@ -16,12 +16,22 @@ export const listPlayers = query({
 
 // Room-scoped list. Use this everywhere new — admin selects a room and we
 // fetch only that room's submissions.
+//
+// Resolves the room by roomCode first, then queries players by roomId.
+// This guards against orphan player rows whose roomCode still matches a
+// previously-deleted room — they would otherwise leak into the new room
+// when a custom slug is reused.
 export const listPlayersByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!room) return [];
     const rows = await ctx.db
       .query("players")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
       .collect();
     return rows.sort((a, b) => a.createdAt - b.createdAt);
   },
@@ -39,13 +49,18 @@ export const getValidPlayerCount = query({
   },
 });
 
-// Room-scoped valid count.
+// Room-scoped valid count. Same orphan-safe lookup as listPlayersByRoom.
 export const getValidPlayerCountByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!room) return 0;
     const rows = await ctx.db
       .query("players")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
       .collect();
     return rows.filter((r) => r.isValid).length;
   },
@@ -68,19 +83,25 @@ function normalize(s: string) {
   return s.trim().toLowerCase();
 }
 
-// Find a same-nickname player. If `roomCode` is provided, only checks within
-// that room — same nickname can re-enter in a different future room.
+// Find a same-nickname player.
+//   - If `roomId` is provided, only checks within THAT room (orphan-safe:
+//     never matches against players whose roomCode still equals the slug
+//     but whose room no longer exists).
+//   - Otherwise checks globally (used by the legacy submitPlayer path).
+//
+// Same nickname can re-enter in a different future room because a fresh
+// room gets a fresh _id, so the by_roomId scope never overlaps.
 async function findDup(
   ctx: { db: { query: (t: "players") => any } },
   nickname: string,
-  roomCode?: string,
+  roomId?: string,
 ) {
   const target = normalize(nickname);
-  let rows: Array<{ nickname: string; roomCode?: string; _id: unknown }>;
-  if (roomCode) {
+  let rows: Array<{ nickname: string; _id: unknown }>;
+  if (roomId) {
     rows = await ctx.db
       .query("players")
-      .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+      .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
       .collect();
   } else {
     rows = await ctx.db.query("players").collect();
@@ -142,7 +163,10 @@ export const submitPlayerToRoom = mutation({
     if (!args.rank) throw new ConvexError("Pilih rank dulu.");
     if (!args.status) throw new ConvexError("Pilih status dulu.");
 
-    const dup = await findDup(ctx, nickname, args.roomCode);
+    // Scope dup-check by the live room's _id, not by the URL slug. Prevents
+    // orphan players from a previously-deleted room (whose roomCode is the
+    // same slug) from triggering a false-positive duplicate rejection.
+    const dup = await findDup(ctx, nickname, room._id);
     if (dup) throw new ConvexError("Nickname ini sudah masuk list untuk room ini.");
 
     const now = Date.now();
@@ -189,11 +213,12 @@ export const updatePlayer = mutation({
     if (patch.nickname !== undefined) {
       const nickname = patch.nickname.trim();
       if (!nickname) throw new ConvexError("Nickname tidak boleh kosong.");
-      // Dup check scoped to the player's own room (if any).
+      // Dup check scoped to the player's own room (by roomId, not roomCode,
+      // so orphan players from a deleted room can't cause false matches).
       const dup = await findDup(
         ctx,
         nickname,
-        (existing as { roomCode?: string }).roomCode,
+        (existing as { roomId?: string }).roomId,
       );
       if (dup && (dup as { _id: unknown })._id !== id) {
         throw new ConvexError("Nickname ini sudah dipakai player lain.");
