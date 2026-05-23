@@ -36,7 +36,7 @@ import {
 } from "@/lib/submissionLock";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { TeamBadge, TeamCodeStack } from "@/components/ui/team-badge";
+import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
 import { getDisplayName, getDisplaySecondary } from "@/lib/player-display";
 import { cn } from "@/lib/utils";
@@ -786,6 +786,20 @@ function PublicBracketSection({
                   const expanded = openMatchId === m._id;
                   const aCount = m.teamAName ? rosterFor(m.teamAName).length : 0;
                   const bCount = m.teamBName ? rosterFor(m.teamBName).length : 0;
+                  // Resolve branded identities once so the layout below
+                  // can render code (primary) and full name (secondary)
+                  // on separate rows without crossing into the "vs"
+                  // center cell.
+                  const brandedA = m.teamAName
+                    ? findBrandedTeamByName(m.teamAName)
+                    : null;
+                  const brandedB = m.teamBName
+                    ? findBrandedTeamByName(m.teamBName)
+                    : null;
+                  const center =
+                    m.status === "Finished" && m.winnerTeamName
+                      ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
+                      : "vs";
                   return (
                     <li key={m._id}>
                       <button
@@ -796,6 +810,7 @@ function PublicBracketSection({
                         className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-left transition-colors hover:border-[var(--ink-muted)]"
                         aria-expanded={expanded}
                       >
+                        {/* Row 1: match number + status */}
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
                             Match {m.matchNumber}
@@ -806,35 +821,61 @@ function PublicBracketSection({
                             </span>
                           )}
                         </div>
-                        <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                          <span className="min-w-0">
-                            {m.teamAName ? (
-                              <TeamCodeStack
-                                team={m.teamAName}
-                                size="md"
-                                align="left"
-                              />
+                        {/* Row 2: matchup row — logo + CODE | vs |
+                         * CODE + logo. The 1fr/auto/1fr grid + min-w-0
+                         * cells guarantee the center "vs" can never be
+                         * pushed off-axis by long content because the
+                         * left/right cells truncate first. */}
+                        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                          <span className="flex min-w-0 items-center gap-2">
+                            {brandedA ? (
+                              <>
+                                <TeamLogo team={brandedA} size="sm" />
+                                <span className="truncate text-base font-bold tracking-tight text-[var(--ink)]">
+                                  {brandedA.code}
+                                </span>
+                              </>
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
                           </span>
-                          <span className="text-xs text-[var(--ink-muted)]">
-                            {m.status === "Finished" && m.winnerTeamName
-                              ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
-                              : "vs"}
+                          <span className="px-1 text-xs text-[var(--ink-muted)]">
+                            {center}
                           </span>
-                          <span className="flex min-w-0 justify-end">
-                            {m.teamBName ? (
-                              <TeamCodeStack
-                                team={m.teamBName}
-                                size="md"
-                                align="right"
-                              />
+                          <span className="flex min-w-0 items-center justify-end gap-2">
+                            {brandedB ? (
+                              <>
+                                <span className="truncate text-base font-bold tracking-tight text-[var(--ink)]">
+                                  {brandedB.code}
+                                </span>
+                                <TeamLogo team={brandedB} size="sm" />
+                              </>
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
                           </span>
                         </div>
+                        {/* Row 3: secondary full team names. Same 3-col
+                         * grid so left/right names never cross the
+                         * center column. The center cell is empty
+                         * (a sized spacer) so a long name on one side
+                         * cannot bleed into "vs" alignment. */}
+                        {(brandedA || brandedB) && (
+                          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            <span className="truncate">
+                              {brandedA?.name ?? ""}
+                            </span>
+                            {/* Invisible spacer keeps the center
+                             * column's width identical to row 2 so
+                             * names align with their code/logo above. */}
+                            <span aria-hidden className="invisible select-none px-1 text-xs">
+                              {center}
+                            </span>
+                            <span className="truncate text-right">
+                              {brandedB?.name ?? ""}
+                            </span>
+                          </div>
+                        )}
                         {m.status === "Finished" && m.winnerTeamName && (
                           <div className="mt-1.5 text-xs text-[var(--ink-muted)]">
                             Pemenang:{" "}
@@ -843,9 +884,9 @@ function PublicBracketSection({
                             </span>
                           </div>
                         )}
-                        {/* High-level summary so users can scan match
-                         * info without expanding. */}
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                        {/* Row 4: footer — player counts + roster CTA.
+                         * Stays separate from team names. */}
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
                           <span>
                             {aCount} player vs {bCount} player
                           </span>
