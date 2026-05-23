@@ -271,6 +271,9 @@ function RoomForm() {
               {!loading && (
                 <p className="mt-3 text-xs text-[var(--ink-muted)]">
                   Slot terisi: {playerCount} / {room.maxPlayers}
+                  {bracket?.matches.length
+                    ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
+                    : ""}
                 </p>
               )}
             </header>
@@ -280,20 +283,17 @@ function RoomForm() {
                 <p className="font-semibold" style={{ color: "var(--ink)" }}>
                   Data kamu sudah masuk list mabar.
                 </p>
-                <p className="mt-2 leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                <p className="mt-2 text-sm" style={{ color: "var(--ink-secondary)" }}>
                   Nickname{" "}
                   <span className="font-semibold text-[var(--ink)]">
                     {submittedLock.nickname}
                   </span>{" "}
-                  sudah tercatat di daftar pemain.
+                  sudah tercatat.
                 </p>
                 <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
                   {bracket?.bracket && bracket.matches.length > 0
-                    ? "Admin sudah generate jadwal match — cek section Jadwal Match di bawah."
-                    : "Menunggu admin melakukan split team. Hasil dishare di grup WhatsApp."}
-                </p>
-                <p className="mt-3 text-xs" style={{ color: "var(--ink-muted)" }}>
-                  Kalau ada salah data, hubungi admin di grup WhatsApp.
+                    ? "Cek Jadwal Match di bawah."
+                    : "Menunggu admin melakukan split team."}
                 </p>
               </div>
             ) : !formOpen ? (
@@ -399,16 +399,17 @@ function RoomForm() {
             )}
 
             {/* Public sections — render when registration is closed OR the
-             * device has already submitted, so participants can see who
-             * else is in and which matchups are scheduled. */}
-            {(submittedLock || !formOpen) && players && (
-              <PublicParticipantList players={players} />
-            )}
+             * device has already submitted. Order matters: schedule first
+             * (most urgent for users), then the participant list (compact
+             * + collapsible so it doesn't dominate mobile). */}
             {(submittedLock || !formOpen) && bracket && (
               <PublicBracketSection
                 bracket={bracket.bracket}
                 matches={bracket.matches}
               />
+            )}
+            {(submittedLock || !formOpen) && players && (
+              <PublicParticipantList players={players} />
             )}
 
             <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
@@ -464,39 +465,63 @@ function Field({
 // ============================================================================
 
 function PublicParticipantList({ players }: { players: Player[] }) {
+  const PREVIEW_COUNT = 5;
+  const [showAll, setShowAll] = useState(false);
   if (players.length === 0) {
     return (
       <div className="soft-card-empty mt-6">Belum ada player yang masuk list.</div>
     );
   }
+  const visible = showAll ? players : players.slice(0, PREVIEW_COUNT);
+  const hasMore = players.length > PREVIEW_COUNT;
   return (
     <section className="mt-6">
-      <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
-      <p className="mt-1 text-xs text-[var(--ink-muted)]">
-        {players.length} player tercatat di room ini.
-      </p>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
+        <span className="text-xs text-[var(--ink-muted)]">
+          {players.length} player
+        </span>
+      </div>
       <ul className="mt-3 space-y-2">
-        {players.map((p) => (
+        {visible.map((p) => (
           <li
             key={p.id}
-            className="soft-card flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3"
           >
-            <div>
-              <div className="font-semibold text-[var(--ink)]">{p.name}</div>
-              <div className="text-xs text-[var(--ink-muted)]">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-[var(--ink)]">
+                {p.name}
+              </div>
+              <div className="truncate text-xs text-[var(--ink-muted)]">
                 {p.nickname}
               </div>
             </div>
-            <div className="text-xs text-[var(--ink-secondary)]">
-              {p.main_role}
-              {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
-              {!p.is_valid && (
-                <span className="ml-2 text-destructive">Invalid</span>
-              )}
+            <div className="shrink-0 text-right">
+              <div className="text-xs font-medium text-[var(--ink-secondary)]">
+                {p.main_role}
+                {p.secondary_role ? ` / ${p.secondary_role}` : ""}
+              </div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                {p.rank}
+                {!p.is_valid && (
+                  <span className="ml-1 text-destructive">· Invalid</span>
+                )}
+              </div>
             </div>
           </li>
         ))}
       </ul>
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="soft-button-secondary mt-3 w-full"
+        >
+          {showAll
+            ? "Sembunyikan daftar"
+            : `Lihat ${players.length - PREVIEW_COUNT} player lainnya`}
+        </button>
+      )}
     </section>
   );
 }
