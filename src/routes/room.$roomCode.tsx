@@ -961,20 +961,14 @@ function MatchRosterPanel({
   // fix landed), the active match roster shows at most 5 per side.
   // Sorted by created_at so the same 5 are consistent across reloads.
   // See roster-clamp.test.ts for the state machine + regression test.
+  // The overflow count is intentionally not surfaced in the public
+  // UI — Jadwal Match is a clean 5v5 view, never a debug surface.
   const aClamp = clampActiveRoster(rosterFor(teamAName));
   const bClamp = clampActiveRoster(rosterFor(teamBName));
   return (
     <div className="grid gap-5 md:grid-cols-2 md:gap-6">
-      <RosterColumn
-        name={teamAName}
-        players={aClamp.active}
-        overflowCount={aClamp.overflow.length}
-      />
-      <RosterColumn
-        name={teamBName}
-        players={bClamp.active}
-        overflowCount={bClamp.overflow.length}
-      />
+      <RosterColumn name={teamAName} players={aClamp.active} />
+      <RosterColumn name={teamBName} players={bClamp.active} />
     </div>
   );
 }
@@ -982,29 +976,26 @@ function MatchRosterPanel({
 function RosterColumn({
   name,
   players,
-  overflowCount = 0,
 }: {
   name?: string;
   players: Player[];
-  /** Players who didn't fit in the 5-slot active roster (rare; only
-   * when old data has stale teamName for >5 players). */
-  overflowCount?: number;
 }) {
   if (!name) return null;
   return (
     <div>
       {/* Plain text header — no '· N player' suffix. App is always
-       * 5v5; the count is implicit and the suffix was visual noise. */}
+       * 5v5; the count is implicit and the suffix was visual noise.
+       *
+       * The active match roster is silently clamped to 5 by
+       * MatchRosterPanel via clampActiveRoster. Any overflow (rare;
+       * only when stale data has >5 players sharing one teamName)
+       * is intentionally NOT surfaced here — Jadwal Match is the
+       * public match-time view and a debug-style note like
+       * "+N cadangan tidak ditampilkan" reads as an error to users.
+       * Cadangan players still appear in Daftar Player under
+       * 'Belum Dibagi Team' if their teamName was cleared, or in
+       * their original team group otherwise. */}
       <h4 className="text-sm font-semibold text-[var(--ink)]">{name}</h4>
-      {overflowCount > 0 && (
-        // Surface a quiet hint if the underlying data has more than 5
-        // players sharing this teamName. Admin should run Reset Teams
-        // + Split Team to clean it up. Public users get a non-alarming
-        // note instead of a broken-looking 6-player roster.
-        <p className="mt-1 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-          +{overflowCount} cadangan tidak ditampilkan di match
-        </p>
-      )}
       {players.length === 0 ? (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           Roster belum tersedia.
