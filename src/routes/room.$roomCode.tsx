@@ -36,7 +36,7 @@ import {
 } from "@/lib/submissionLock";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { TeamBadge } from "@/components/ui/team-badge";
+import { TeamBadge, TeamCodeStack } from "@/components/ui/team-badge";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 
 export const Route = createFileRoute("/room/$roomCode")({
@@ -766,7 +766,11 @@ function PublicBracketSection({
                         <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                           <span className="min-w-0">
                             {m.teamAName ? (
-                              <TeamBadge team={m.teamAName} size="md" />
+                              <TeamCodeStack
+                                team={m.teamAName}
+                                size="md"
+                                align="left"
+                              />
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}
@@ -778,7 +782,11 @@ function PublicBracketSection({
                           </span>
                           <span className="flex min-w-0 justify-end">
                             {m.teamBName ? (
-                              <TeamBadge team={m.teamBName} size="md" />
+                              <TeamCodeStack
+                                team={m.teamBName}
+                                size="md"
+                                align="right"
+                              />
                             ) : (
                               <span className="text-[var(--ink-muted)]">—</span>
                             )}

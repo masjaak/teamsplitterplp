@@ -131,16 +131,35 @@ export function splitTeams(players: Player[], reshuffle = false): SplitResult {
 
 export function formatWhatsApp(
   result: SplitResult,
-  opts: { title?: string; mabarTime?: string; branded?: boolean } = {},
+  opts: {
+    title?: string;
+    mabarTime?: string;
+    /**
+     * If true, fall back to the canonical pool position when no
+     * `teamNames` override is provided.
+     */
+    branded?: boolean;
+    /**
+     * Per-team display names indexed by team.index - 1. Pass the
+     * actual shuffled selection so the WhatsApp text matches what the
+     * UI shows / what's persisted on players. Takes precedence over
+     * `branded`.
+     */
+    teamNames?: string[];
+  } = {},
 ): string {
   const title = opts.title ?? "MABAR PAK LOGIN PAK";
   const mabarTime = opts.mabarTime ?? "21.00 WIB";
   const branded = opts.branded === true;
+  const teamNames = opts.teamNames ?? [];
   const lines: string[] = [];
   lines.push(`${title.toUpperCase()} - JAM ${mabarTime}`);
   lines.push("");
   result.teams.forEach((team) => {
-    if (branded) {
+    const explicit = teamNames[team.index - 1];
+    if (explicit) {
+      lines.push(explicit.toUpperCase());
+    } else if (branded) {
       lines.push(getBrandedTeam(team.index).name.toUpperCase());
     } else {
       lines.push(`TEAM ${team.index}`);

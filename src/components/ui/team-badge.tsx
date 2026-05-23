@@ -30,7 +30,7 @@ function cn(...c: Array<string | undefined | false | null>): string {
   return c.filter(Boolean).join(" ");
 }
 
-function TeamLogo({ team, size }: { team: BrandedTeam; size: Size }) {
+function TeamLogoInner({ team, size }: { team: BrandedTeam; size: Size }) {
   // imgFailed defaults true when no logoSrc (synthesized "unknown team")
   // so the initials fallback shows immediately without a 404 round-trip.
   const [imgFailed, setImgFailed] = useState(team.logoSrc === "");
@@ -49,7 +49,7 @@ function TeamLogo({ team, size }: { team: BrandedTeam; size: Size }) {
           backgroundColor: team.accent,
         }}
       >
-        {team.initials}
+        {team.code}
       </span>
     );
   }
@@ -66,6 +66,27 @@ function TeamLogo({ team, size }: { team: BrandedTeam; size: Size }) {
       decoding="async"
     />
   );
+}
+
+/**
+ * Just the logo (or initials fallback). Used when the consumer wants
+ * to compose its own layout — e.g. compact match cards that render
+ * `code` as primary text with the full name as secondary text.
+ */
+export function TeamLogo({
+  team,
+  size = "sm",
+}: {
+  team: BrandedTeam | string | number;
+  size?: Size;
+}) {
+  const branded =
+    typeof team === "string"
+      ? findBrandedTeamByName(team)
+      : typeof team === "number"
+        ? getBrandedTeam(team)
+        : team;
+  return <TeamLogoInner team={branded} size={size} />;
 }
 
 /**
@@ -98,12 +119,63 @@ export function TeamBadge({
         className,
       )}
     >
-      <TeamLogo team={branded} size={size} />
+      <TeamLogoInner team={branded} size={size} />
       {showName && (
         <span className="font-semibold" style={{ color: "var(--ink)" }}>
           {branded.name}
         </span>
       )}
+    </span>
+  );
+}
+
+/**
+ * Compact stack: logo on the left, short code on top, full name as
+ * secondary text below. Used in collapsed match cards where the row
+ * needs to stay narrow on mobile.
+ *
+ *   [logo]  CS
+ *           Cicilan Savage
+ */
+export function TeamCodeStack({
+  team,
+  size = "md",
+  align = "left",
+}: {
+  team: BrandedTeam | string | number;
+  size?: Size;
+  align?: "left" | "right";
+}) {
+  const branded =
+    typeof team === "string"
+      ? findBrandedTeamByName(team)
+      : typeof team === "number"
+        ? getBrandedTeam(team)
+        : team;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-0 items-center gap-2",
+        align === "right" && "flex-row-reverse",
+      )}
+    >
+      <TeamLogoInner team={branded} size={size} />
+      <span
+        className={cn(
+          "min-w-0 leading-tight",
+          align === "right" ? "text-right" : "text-left",
+        )}
+      >
+        <span
+          className="block text-base font-bold tracking-tight"
+          style={{ color: "var(--ink)" }}
+        >
+          {branded.code}
+        </span>
+        <span className="block truncate text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          {branded.name}
+        </span>
+      </span>
     </span>
   );
 }

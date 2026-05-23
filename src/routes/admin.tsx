@@ -36,7 +36,7 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { getBrandedTeam } from "@/lib/branded-teams";
+import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { TeamBadge } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
@@ -181,6 +181,10 @@ function Dashboard() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
   const [result, setResult] = useState<SplitResult | null>(null);
+  // Holds the randomly-selected branded identities for the current
+  // result.teams[0..N-1]. Re-rolled on every Split / Reshuffle so the
+  // same teams aren't always picked. Cleared on Reset.
+  const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [editing, setEditing] = useState<Player | null>(null);
   const [now, setNow] = useState(() => new Date());
   const isMountedRef = useRef(true);
@@ -204,6 +208,7 @@ function Dashboard() {
   // Drop generated team result whenever the selected room changes.
   useEffect(() => {
     setResult(null);
+    setBrandedSelection([]);
   }, [selectedRoomId]);
 
   async function reload(showSpinner = false) {
@@ -304,17 +309,24 @@ function Dashboard() {
     const split = splitTeams(eligible, reshuffle);
     setResult(split);
 
+    // Pick a fresh random selection of branded identities from the full
+    // 10-team pool. This is the fix for the bug where Split / Reshuffle
+    // always produced [Ronda Midlane, Cicilan Savage, Bapak Turret, ...]
+    // because we used to do BRANDED_TEAMS.slice(0, N).
+    const branded = pickRandomBrandedTeams(split.teams.length);
+    setBrandedSelection(branded);
+
     // Persist branded team assignments for the public room view.
     // Non-fatal: admin's local result is still usable if Convex fails.
     if (!selectedRoom) return;
     const assignments: Array<{ playerId: string; teamName: string }> = [];
     for (const team of split.teams) {
-      const branded = getBrandedTeam(team.index);
+      const brandForThisTeam = branded[team.index - 1] ?? getBrandedTeam(team.index);
       for (const slot of team.slots) {
         if (slot.player) {
           assignments.push({
             playerId: slot.player.id,
-            teamName: branded.name,
+            teamName: brandForThisTeam.name,
           });
         }
       }
@@ -329,6 +341,7 @@ function Dashboard() {
 
   async function handleReset() {
     setResult(null);
+    setBrandedSelection([]);
     if (!selectedRoom) return;
     try {
       await clearTeamAssignmentsForRoom(selectedRoom.roomCode);
@@ -345,7 +358,9 @@ function Dashboard() {
         formatWhatsApp(result, {
           title: selectedRoom.title,
           mabarTime: `${selectedRoom.matchTime} WIB`,
-          branded: true,
+          // Pass the actual shuffled selection so the WhatsApp text
+          // matches what's shown in the UI / persisted on players.
+          teamNames: brandedSelection.map((b) => b.name),
         }),
       );
       toast.success("Format WhatsApp berhasil dicopy.");
@@ -456,32 +471,37 @@ function Dashboard() {
               ) : (
                 <>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {result.teams.map((team) => (
-                      <div key={team.index} className="soft-card p-4">
-                        <div className="mb-2 flex items-baseline justify-between gap-2">
-                          <TeamBadge team={team.index} size="md" />
-                          <span className="text-xs text-muted-foreground">{team.note}</span>
+                    {result.teams.map((team) => {
+                      const branded =
+                        brandedSelection[team.index - 1] ??
+                        getBrandedTeam(team.index);
+                      return (
+                        <div key={team.index} className="soft-card p-4">
+                          <div className="mb-2 flex items-baseline justify-between gap-2">
+                            <TeamBadge team={branded} size="md" />
+                            <span className="text-xs text-muted-foreground">{team.note}</span>
+                          </div>
+                          <ul className="space-y-1.5 text-sm">
+                            {team.slots.map((slot, i) => (
+                              <li key={i} className="flex justify-between gap-2">
+                                <span className="font-medium text-muted-foreground">{slot.role}</span>
+                                <span className="truncate text-right">
+                                  {slot.player ? (
+                                    <>
+                                      {slot.player.name}{" "}
+                                      <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
+                                      <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
+                                    </>
+                                  ) : (
+                                    <span className="text-muted-foreground">—</span>
+                                  )}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <ul className="space-y-1.5 text-sm">
-                          {team.slots.map((slot, i) => (
-                            <li key={i} className="flex justify-between gap-2">
-                              <span className="font-medium text-muted-foreground">{slot.role}</span>
-                              <span className="truncate text-right">
-                                {slot.player ? (
-                                  <>
-                                    {slot.player.name}{" "}
-                                    <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
-                                    <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
-                                  </>
-                                ) : (
-                                  <span className="text-muted-foreground">—</span>
-                                )}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="mt-6">
                     <h3 className="mb-2 text-base font-semibold text-[var(--ink)]">Waiting List</h3>
@@ -514,6 +534,7 @@ function Dashboard() {
               roomCode={selectedRoom.roomCode}
               roomTitle={selectedRoom.title}
               splitResult={result}
+              brandedSelection={brandedSelection}
             />
 
             {/* Player management */}
@@ -1576,10 +1597,12 @@ function BracketSection({
   roomCode,
   roomTitle,
   splitResult,
+  brandedSelection,
 }: {
   roomCode: string;
   roomTitle: string;
   splitResult: SplitResult | null;
+  brandedSelection: BrandedTeam[];
 }) {
   const [bracket, setBracket] = useState<BracketRow | null>(null);
   const [matches, setMatches] = useState<BracketMatchRow[]>([]);
@@ -1606,8 +1629,14 @@ function BracketSection({
 
   const teamNames = useMemo(() => {
     if (!splitResult) return [] as string[];
-    return splitResult.teams.map((t) => getBrandedTeam(t.index).name);
-  }, [splitResult]);
+    // Use the random branded selection from the parent if available;
+    // fall back to canonical pool position so older flows still work.
+    return splitResult.teams.map((t) => {
+      const branded = brandedSelection[t.index - 1];
+      if (branded) return branded.name;
+      return getBrandedTeam(t.index).name;
+    });
+  }, [splitResult, brandedSelection]);
 
   async function handleGenerate() {
     if (teamNames.length < 2) {

@@ -1,32 +1,29 @@
 // 10 official "Pak Login Pak" team identities used across the app.
 //
-// `index` is the 1-based slot the team-splitter produces. We map index →
-// branded identity so admin/public/whatsapp/bracket all show the same
-// branded name instead of generic "Team 1, Team 2".
+// `index` is the canonical position in the pool. The team-splitter
+// produces 1-based slot numbers; admin's Split / Reshuffle action picks a
+// RANDOM subset of N branded identities from this pool (see
+// `pickRandomBrandedTeams`) so the same teams aren't always picked.
 //
-// `accent` is the team color used for the small avatar disc + accents.
-// `initials` is shown inside the disc as a logo placeholder until the
-// real logo image is dropped into public/teams/<slug>.webp (see
-// `logoSrc` resolver below).
+// `code` is the short label shown in compact UI (collapsed match cards).
+// `accent` is the color used for the initials fallback disc.
 //
-// Adding the actual logo files later: drop a webp/png into
-//   public/teams/ronda-midlane.webp
-//   public/teams/cicilan-savage.webp
-//   ...
-// and `getBrandedTeam(...).logoSrc` will pick them up automatically.
+// Logo asset path: public/team-logos/<slug>.png. Files are transparent
+// PNG; the badge component renders them with object-contain — no white
+// box, no accent ring around the image.
 
 export type BrandedTeam = {
-  /** 1-based index from the team splitter. */
+  /** 1-based canonical pool index. */
   index: number;
   /** Display name. */
   name: string;
+  /** Short code (CS, RM, PRT, ...). Used in compact UI. */
+  code: string;
   /** Slug used for the logo filename. */
   slug: string;
-  /** 2–3 letter fallback shown inside the avatar disc. */
-  initials: string;
-  /** Accent color for the avatar disc + small UI accents. */
+  /** Accent color used for the initials fallback disc. */
   accent: string;
-  /** Path to the optional logo image (PNG/WEBP). */
+  /** Path to the logo PNG. */
   logoSrc: string;
 };
 
@@ -40,47 +37,49 @@ function teamSlug(name: string): string {
 function makeTeam(
   index: number,
   name: string,
-  initials: string,
+  code: string,
   accent: string,
 ): BrandedTeam {
   const slug = teamSlug(name);
   return {
     index,
     name,
+    code,
     slug,
-    initials,
     accent,
     logoSrc: `/team-logos/${slug}.png`,
   };
 }
 
+// Codes are exactly per the user's mapping:
+//   RM  CS  BT  WJ  SL  PRT  KI  LL  PR  LSS
 export const BRANDED_TEAMS: ReadonlyArray<BrandedTeam> = [
-  makeTeam(1, "Ronda Midlane", "RM", "#3B82F6"),       // blue
-  makeTeam(2, "Cicilan Savage", "CS", "#EF4444"),      // red
-  makeTeam(3, "Bapak Turret", "BT", "#F59E0B"),        // amber
-  makeTeam(4, "Warkop Jungler", "WJ", "#10B981"),      // green
-  makeTeam(5, "Satpam Lord", "SL", "#6366F1"),         // indigo
-  makeTeam(6, "Push Rank RT", "PR", "#8B5CF6"),        // violet
-  makeTeam(7, "Kredit Immortal", "KI", "#EC4899"),     // pink
-  makeTeam(8, "Lembur Legends", "LL", "#14B8A6"),      // teal
-  makeTeam(9, "Panik Recall", "PN", "#F97316"),        // orange
-  makeTeam(10, "Lord Sebelum Subuh", "LS", "#0EA5E9"), // sky
+  makeTeam(1, "Ronda Midlane",       "RM",  "#3B82F6"),
+  makeTeam(2, "Cicilan Savage",      "CS",  "#EF4444"),
+  makeTeam(3, "Bapak Turret",        "BT",  "#F59E0B"),
+  makeTeam(4, "Warkop Jungler",      "WJ",  "#10B981"),
+  makeTeam(5, "Satpam Lord",         "SL",  "#6366F1"),
+  makeTeam(6, "Push Rank RT",        "PRT", "#8B5CF6"),
+  makeTeam(7, "Kredit Immortal",     "KI",  "#EC4899"),
+  makeTeam(8, "Lembur Legends",      "LL",  "#14B8A6"),
+  makeTeam(9, "Panik Recall",        "PR",  "#F97316"),
+  makeTeam(10, "Lord Sebelum Subuh", "LSS", "#0EA5E9"),
 ];
 
 /**
- * Get the branded identity for a team-splitter slot. Wraps modulo so we
- * don't crash on more than 10 teams (highly unlikely for mabar).
+ * Get the canonical branded identity at a given pool position.
+ * Modulo-safe so 11+ team splits don't crash.
  */
 export function getBrandedTeam(index1Based: number): BrandedTeam {
-  const i = ((index1Based - 1) % BRANDED_TEAMS.length + BRANDED_TEAMS.length) %
-    BRANDED_TEAMS.length;
+  const len = BRANDED_TEAMS.length;
+  const i = ((index1Based - 1) % len + len) % len;
   return BRANDED_TEAMS[i];
 }
 
 /**
- * Look up a branded team by its display name. Falls back to a synthesized
- * record (with a neutral gray accent) so old rooms / unknown names still
- * render gracefully.
+ * Look up a branded team by its display name. Returns a synthesized
+ * neutral-gray record for unknown / legacy names so old data renders
+ * without crashing.
  */
 export function findBrandedTeamByName(name: string): BrandedTeam {
   const found = BRANDED_TEAMS.find(
@@ -90,9 +89,39 @@ export function findBrandedTeamByName(name: string): BrandedTeam {
   return {
     index: 0,
     name,
+    code: name.slice(0, 3).toUpperCase(),
     slug: teamSlug(name) || "team",
-    initials: name.slice(0, 2).toUpperCase(),
-    accent: "#6b7280", // neutral gray for unknowns
+    accent: "#6b7280",
     logoSrc: "",
   };
+}
+
+/**
+ * Pick `count` distinct branded identities at random from the pool.
+ * Used by admin's Split / Reshuffle so the same teams aren't always
+ * picked — every regen feels fresh.
+ *
+ * Pure: when `rng` is provided, output is deterministic. The default
+ * `Math.random` makes production picks non-repeating.
+ */
+export function pickRandomBrandedTeams(
+  count: number,
+  rng: () => number = Math.random,
+): BrandedTeam[] {
+  if (count <= 0) return [];
+  const pool = [...BRANDED_TEAMS];
+  // Fisher–Yates shuffle, in-place on the local copy.
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  // If caller asks for more teams than the pool, wrap around (matches
+  // getBrandedTeam's modulo behavior). Mabar with >10 teams is exotic
+  // but we don't crash on it.
+  if (count <= pool.length) return pool.slice(0, count);
+  const out: BrandedTeam[] = [];
+  while (out.length < count) {
+    out.push(...pool);
+  }
+  return out.slice(0, count);
 }
