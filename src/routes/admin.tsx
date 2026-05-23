@@ -1452,29 +1452,29 @@ function EditDialog({
         <h3 className="text-lg font-semibold">Edit Player</h3>
         <div className="mt-4 space-y-3">
           <DialogField label="Nama">
-            <input className="dialog-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input className="soft-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </DialogField>
           <DialogField label="Nickname ML">
-            <input className="dialog-input" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
+            <input className="soft-input" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
           </DialogField>
           <DialogField label="Main Role">
-            <select className="dialog-input" value={form.main_role} onChange={(e) => setForm({ ...form, main_role: e.target.value as Role })}>
+            <select className="soft-input" value={form.main_role} onChange={(e) => setForm({ ...form, main_role: e.target.value as Role })}>
               {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Secondary Role">
-            <select className="dialog-input" value={form.secondary_role} onChange={(e) => setForm({ ...form, secondary_role: e.target.value as Role | "" })}>
+            <select className="soft-input" value={form.secondary_role} onChange={(e) => setForm({ ...form, secondary_role: e.target.value as Role | "" })}>
               <option value="">—</option>
               {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Rank">
-            <select className="dialog-input" value={form.rank} onChange={(e) => setForm({ ...form, rank: e.target.value as Rank })}>
+            <select className="soft-input" value={form.rank} onChange={(e) => setForm({ ...form, rank: e.target.value as Rank })}>
               {RANKS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </DialogField>
           <DialogField label="Status">
-            <select className="dialog-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Status })}>
+            <select className="soft-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Status })}>
               {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </DialogField>
@@ -1486,10 +1486,6 @@ function EditDialog({
           </button>
         </div>
       </div>
-      <style>{`
-        .dialog-input { width: 100%; border: 1px solid var(--color-border); background: var(--color-card); border-radius: 8px; padding: 8px 12px; font-size: 14px; outline: none; }
-        .dialog-input:focus { border-color: var(--color-primary); }
-      `}</style>
     </div>
   );
 }

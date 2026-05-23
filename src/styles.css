@@ -366,6 +366,56 @@ textarea.soft-input {
 }
 
 /* ---------------------------------------------------------------------------
+ * Native <select> styling — match the app's soft-card visual language.
+ *
+ * The dropdown panel itself is rendered by the browser and can't be fully
+ * themed. The CLOSED select trigger is what we control: appearance reset,
+ * remove the default chrome triangle, and inject a clean chevron SVG so
+ * the trigger reads as one of our cards' affordances.
+ *
+ * Rule applies to every variant the routes use today: .soft-input,
+ * .glass-input (legacy shim), .dialog-input (admin EditDialog).
+ * --------------------------------------------------------------------------- */
+select.soft-input,
+select.glass-input,
+select.dialog-input {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230e0e12' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 14px;
+  padding-right: 40px;
+  cursor: pointer;
+  /* Remove the focus ring's default outline so the soft-card focus ring
+   * shows through cleanly. */
+  -webkit-text-fill-color: var(--ink);
+}
+
+/* IE / legacy fallback to hide the dropdown arrow. */
+select.soft-input::-ms-expand,
+select.glass-input::-ms-expand,
+select.dialog-input::-ms-expand {
+  display: none;
+}
+
+/* The empty-string "Pilih …" placeholder option should look like the
+ * placeholder, not the actual chosen value. */
+select.soft-input:invalid,
+select.glass-input:invalid,
+select.dialog-input:invalid {
+  color: var(--ink-muted);
+}
+
+select.soft-input option,
+select.glass-input option,
+select.dialog-input option {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+/* ---------------------------------------------------------------------------
  * Buttons — primary (solid dark) and secondary (white surface).
  * --------------------------------------------------------------------------- */
 
