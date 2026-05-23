@@ -33,6 +33,7 @@ import {
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
@@ -684,30 +685,23 @@ function RoomSection({
       {!loading && rooms.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 md:flex-row md:items-center">
           <label className="text-xs text-muted-foreground md:w-32">Pilih room</label>
-          <select
-            className="soft-input md:flex-1"
-            value={selectedRoom?.id ?? ""}
-            onChange={(e) => onSelect(e.target.value)}
+          <SoftSelect
+            value={selectedRoom?.id ?? undefined}
+            onValueChange={(v) => onSelect(v)}
+            placeholder="Pilih room"
+            triggerClassName="md:flex-1"
           >
-            {liveRooms.length > 0 && (
-              <optgroup label="Aktif / Closed">
-                {liveRooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title} · {r.roomCode} · {r.status}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {archivedRooms.length > 0 && (
-              <optgroup label="Archived">
-                {archivedRooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title} · {r.roomCode} · Archived
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
+            {liveRooms.map((r) => (
+              <SoftSelectItem key={r.id} value={r.id}>
+                {r.title} · {r.roomCode} · {r.status}
+              </SoftSelectItem>
+            ))}
+            {archivedRooms.map((r) => (
+              <SoftSelectItem key={r.id} value={r.id}>
+                {r.title} · {r.roomCode} · Archived
+              </SoftSelectItem>
+            ))}
+          </SoftSelect>
         </div>
       )}
 
@@ -915,17 +909,14 @@ function RoomCreateForm({
         />
       </SettingField>
       <SettingField label="Zona Waktu">
-        <select
-          className="soft-input"
+        <SoftSelect
           value={form.timezoneLabel}
-          onChange={(e) =>
-            setForm({ ...form, timezoneLabel: e.target.value as TzLabel })
-          }
+          onValueChange={(v) => setForm({ ...form, timezoneLabel: v as TzLabel })}
         >
-          <option value="WIB">WIB (Jakarta, +07:00)</option>
-          <option value="WITA">WITA (Makassar, +08:00)</option>
-          <option value="WIT">WIT (Jayapura, +09:00)</option>
-        </select>
+          <SoftSelectItem value="WIB">WIB (Jakarta, +07:00)</SoftSelectItem>
+          <SoftSelectItem value="WITA">WITA (Makassar, +08:00)</SoftSelectItem>
+          <SoftSelectItem value="WIT">WIT (Jayapura, +09:00)</SoftSelectItem>
+        </SoftSelect>
       </SettingField>
       <SettingField label="Jadwal Mabar">
         <input
@@ -1209,15 +1200,14 @@ function RoomEditSection({
             />
           </SettingField>
           <SettingField label="Zona Waktu">
-            <select
-              className="soft-input"
+            <SoftSelect
               value={tzLabel}
-              onChange={(e) => setTzLabel(e.target.value as TzLabel)}
+              onValueChange={(v) => setTzLabel(v as TzLabel)}
             >
-              <option value="WIB">WIB (Jakarta, +07:00)</option>
-              <option value="WITA">WITA (Makassar, +08:00)</option>
-              <option value="WIT">WIT (Jayapura, +09:00)</option>
-            </select>
+              <SoftSelectItem value="WIB">WIB (Jakarta, +07:00)</SoftSelectItem>
+              <SoftSelectItem value="WITA">WITA (Makassar, +08:00)</SoftSelectItem>
+              <SoftSelectItem value="WIT">WIT (Jayapura, +09:00)</SoftSelectItem>
+            </SoftSelect>
           </SettingField>
           <SettingField label="Jadwal Mabar">
             <input
@@ -1458,25 +1448,52 @@ function EditDialog({
             <input className="soft-input" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
           </DialogField>
           <DialogField label="Main Role">
-            <select className="soft-input" value={form.main_role} onChange={(e) => setForm({ ...form, main_role: e.target.value as Role })}>
-              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            <SoftSelect
+              value={form.main_role}
+              onValueChange={(v) => setForm({ ...form, main_role: v as Role })}
+            >
+              {ROLES.map((r) => (
+                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+              ))}
+            </SoftSelect>
           </DialogField>
           <DialogField label="Secondary Role">
-            <select className="soft-input" value={form.secondary_role} onChange={(e) => setForm({ ...form, secondary_role: e.target.value as Role | "" })}>
-              <option value="">—</option>
-              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            {/* Radix Select forbids item value="", so we use a sentinel
+                __none for the "no secondary role" option. */}
+            <SoftSelect
+              value={form.secondary_role || "__none"}
+              onValueChange={(v) =>
+                setForm({
+                  ...form,
+                  secondary_role: v === "__none" ? "" : (v as Role),
+                })
+              }
+            >
+              <SoftSelectItem value="__none">—</SoftSelectItem>
+              {ROLES.map((r) => (
+                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+              ))}
+            </SoftSelect>
           </DialogField>
           <DialogField label="Rank">
-            <select className="soft-input" value={form.rank} onChange={(e) => setForm({ ...form, rank: e.target.value as Rank })}>
-              {RANKS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            <SoftSelect
+              value={form.rank}
+              onValueChange={(v) => setForm({ ...form, rank: v as Rank })}
+            >
+              {RANKS.map((r) => (
+                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+              ))}
+            </SoftSelect>
           </DialogField>
           <DialogField label="Status">
-            <select className="soft-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Status })}>
-              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            <SoftSelect
+              value={form.status}
+              onValueChange={(v) => setForm({ ...form, status: v as Status })}
+            >
+              {STATUSES.map((s) => (
+                <SoftSelectItem key={s} value={s}>{s}</SoftSelectItem>
+              ))}
+            </SoftSelect>
           </DialogField>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -1800,19 +1817,22 @@ function BracketMatchCard({
         />
       </div>
       <div className="mt-2">
-        <select
-          className="soft-input"
-          value={winner}
-          onChange={(e) => setWinner(e.target.value)}
+        <SoftSelect
+          value={winner || undefined}
+          onValueChange={(v) => setWinner(v)}
+          placeholder="Pilih pemenang"
         >
-          <option value="">Pilih pemenang</option>
           {match.teamAName && (
-            <option value={match.teamAName}>{match.teamAName}</option>
+            <SoftSelectItem value={match.teamAName}>
+              {match.teamAName}
+            </SoftSelectItem>
           )}
           {match.teamBName && (
-            <option value={match.teamBName}>{match.teamBName}</option>
+            <SoftSelectItem value={match.teamBName}>
+              {match.teamBName}
+            </SoftSelectItem>
           )}
-        </select>
+        </SoftSelect>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button

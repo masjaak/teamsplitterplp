@@ -35,6 +35,7 @@ import {
   type SubmissionLock,
 } from "@/lib/submissionLock";
 import { extractErrorMessage } from "@/lib/errors";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -328,64 +329,59 @@ function RoomForm() {
                 </Field>
 
                 <Field label="Main Role" error={errors.main_role}>
-                  <select
-                    className="soft-input"
+                  <SoftSelect
                     value={form.main_role}
-                    onChange={(e) => update("main_role", e.target.value as Role)}
+                    onValueChange={(v) => update("main_role", v as Role)}
+                    placeholder="Pilih role utama"
                   >
-                    <option value="">Pilih role utama</option>
                     {ROLES.map((r) => (
-                      <option key={r} value={r}>
+                      <SoftSelectItem key={r} value={r}>
                         {r}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </Field>
 
                 <Field label="Secondary Role (opsional)">
-                  <select
-                    className="soft-input"
+                  <SoftSelect
                     value={form.secondary_role}
-                    onChange={(e) =>
-                      update("secondary_role", e.target.value as Role)
-                    }
+                    onValueChange={(v) => update("secondary_role", v as Role)}
+                    placeholder="Pilih role kedua"
                   >
-                    <option value="">Pilih role kedua</option>
                     {ROLES.map((r) => (
-                      <option key={r} value={r}>
+                      <SoftSelectItem key={r} value={r}>
                         {r}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </Field>
 
                 <Field label="Rank" error={errors.rank}>
-                  <select
-                    className="soft-input"
+                  <SoftSelect
                     value={form.rank}
-                    onChange={(e) => update("rank", e.target.value as Rank)}
+                    onValueChange={(v) => update("rank", v as Rank)}
+                    placeholder="Pilih rank"
                   >
-                    <option value="">Pilih rank</option>
                     {RANKS.map((r) => (
-                      <option key={r} value={r}>
+                      <SoftSelectItem key={r} value={r}>
                         {r}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </Field>
 
                 <Field label="Status" error={errors.status}>
-                  <select
-                    className="soft-input"
+                  <SoftSelect
                     value={form.status}
-                    onChange={(e) => update("status", e.target.value as Status)}
+                    onValueChange={(v) => update("status", v as Status)}
+                    placeholder="Pilih status"
                   >
                     {STATUSES.map((s) => (
-                      <option key={s} value={s}>
+                      <SoftSelectItem key={s} value={s}>
                         {s}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </Field>
 
                 <button
