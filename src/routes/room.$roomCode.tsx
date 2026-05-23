@@ -538,68 +538,92 @@ function SubmittedConfirmationCard({
 
   return (
     <div className="soft-card p-6 text-sm sm:p-7">
+      {/* Top: title */}
       <p className="font-semibold" style={{ color: "var(--ink)" }}>
         Data kamu sudah masuk list mabar.
       </p>
+
+      {/* Middle: logo column (HasTeam only) + user info block.
+       * Grid keeps logo and text aligned; min-w-0 on the text cell
+       * lets long team names wrap inside their column without
+       * pushing the logo off-axis. */}
       <div
-        className="mt-3 text-sm"
-        style={{ color: "var(--ink-secondary)" }}
+        className={
+          vm.kind === "HasTeam"
+            ? "mt-4 grid grid-cols-[80px_minmax(0,1fr)] items-start gap-4 sm:gap-5"
+            : "mt-4"
+        }
       >
-        <p
-          className="text-base font-semibold"
-          style={{ color: "var(--ink)" }}
-        >
-          {vm.nickname}
-        </p>
         {vm.kind === "HasTeam" && (
-          <p className="mt-1 text-sm">
-            Kamu masuk:{" "}
-            <span className="font-semibold text-[var(--ink)]">
-              {vm.teamName}
-            </span>
-            {" · "}
-            Role final:{" "}
-            <span className="font-semibold text-[var(--ink)]">
-              {vm.finalRole}
-            </span>
-          </p>
+          <TeamLogo team={vm.teamName} size="xl" />
         )}
-        {vm.kind === "Cadangan" && (
-          <p className="mt-1 text-sm">
-            Status:{" "}
-            <span className="font-semibold text-[var(--ink)]">Cadangan</span>
-            {vm.preferRoles && (
-              <>
-                {" · "}
-                Prefer role:{" "}
-                <span className="font-medium text-[var(--ink)]">
-                  {vm.preferRoles}
-                </span>
-              </>
-            )}
+        <div className="min-w-0">
+          <p
+            className="text-base font-semibold"
+            style={{ color: "var(--ink)", overflowWrap: "anywhere" }}
+          >
+            {vm.nickname}
           </p>
-        )}
-        {vm.kind === "Waiting" && (
-          <p className="mt-1 text-sm">
-            Status:{" "}
-            <span className="font-semibold text-[var(--ink)]">
-              Menunggu admin split team
-            </span>
-            {vm.preferRoles && (
-              <>
-                {" · "}
-                Prefer role:{" "}
-                <span className="font-medium text-[var(--ink)]">
-                  {vm.preferRoles}
-                </span>
-              </>
-            )}
-          </p>
-        )}
-        {/* Generic state shows just the nickname — no second line. */}
+          {vm.kind === "HasTeam" && (
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-[var(--ink-muted)]">Team:</dt>
+                <dd
+                  className="font-semibold text-[var(--ink)]"
+                  style={{ overflowWrap: "anywhere" }}
+                >
+                  {vm.teamName}
+                </dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-[var(--ink-muted)]">Role final:</dt>
+                <dd className="font-semibold text-[var(--ink)]">
+                  {vm.finalRole}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {vm.kind === "Cadangan" && (
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-[var(--ink-muted)]">Status:</dt>
+                <dd className="font-semibold text-[var(--ink)]">Cadangan</dd>
+              </div>
+              {vm.preferRoles && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
+                  <dd className="font-medium text-[var(--ink)]">
+                    {vm.preferRoles}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {vm.kind === "Waiting" && (
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-[var(--ink-muted)]">Status:</dt>
+                <dd className="font-semibold text-[var(--ink)]">
+                  Menunggu admin split team
+                </dd>
+              </div>
+              {vm.preferRoles && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
+                  <dd className="font-medium text-[var(--ink)]">
+                    {vm.preferRoles}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {/* Generic state shows just the nickname — no info block. */}
+        </div>
       </div>
+
+      {/* Bottom: helper / what's next. */}
       <p
-        className="mt-3 text-xs"
+        className="mt-4 text-xs"
         style={{ color: "var(--ink-muted)" }}
       >
         {tail}

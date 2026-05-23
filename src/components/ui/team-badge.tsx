@@ -18,12 +18,16 @@ import {
   getBrandedTeam,
 } from "@/lib/branded-teams";
 
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "lg" | "xl";
 
 const SIZE = {
   sm: { disc: 24, font: 9, label: "text-xs" },
   md: { disc: 36, font: 12, label: "text-sm" },
   lg: { disc: 48, font: 16, label: "text-base" },
+  // xl is used by the personalized confirmation card (HasTeam state).
+  // 80px reads as a hero-level identity asset without dominating the
+  // card on 360px mobile.
+  xl: { disc: 80, font: 24, label: "text-lg" },
 } as const;
 
 function cn(...c: Array<string | undefined | false | null>): string {
