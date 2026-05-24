@@ -76,7 +76,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Local time display for room schedule. Public room route now shows a secondary "Waktu kamu: 22.00 WITA" line beneath the organizer's full schedule (and beneath the form-close time) whenever the viewer's browser timezone differs from the organizer's. Detection via `Intl.DateTimeFormat().resolvedOptions().timeZone` mapped to WIB / WITA / WIT — pure helper `detectViewerTz()` (10 specs) with safe nullable fallback for non-Indonesia / Intl-unavailable cases. New time-only formatter `formatTimeInTz` (8 specs) emits `HH.MM <TZ>` without the date prefix. Same absolute moment displayed; no schedule data is mutated. Old rooms without `matchAt`/`registrationDeadlineAt` (text-only fields) skip the secondary line silently. No geolocation requested. Admin timezone picker already used `SoftSelect` (commit `44bbd36`).
+- **`(this commit)`** — Form typing perf fix. Confirmed root cause: `<PublicParticipantList matches={bracket?.matches ?? []} />` created a new empty-array literal on every parent render whenever bracket was undefined (loading or no-bracket rooms), defeating the `memo()` wrapper around `PublicParticipantList`. Every keystroke in the public form re-rendered the entire Daftar Player including grouping logic + accordion state. Fix: hoisted a module-level `const EMPTY_MATCHES: BracketMatchRow[] = []` and route the fallback through that. Now memo bails out cleanly while bracket is undefined; one render per actual data change instead of one render per keystroke. **Guardrail: do not inline `?? []` (or any fresh literal) in JSX for memo'd children — use a stable module-level constant.** Other 4 reported symptoms (dropdown flicker, scroll stutter, blank gray screen, expand/collapse jump) had no confirmable code-level root cause from static analysis; static infrastructure is correct (GPU-promoted background, single soft-card-flat for admin mobile, memoized public sections, conditional offscreen Player Card export, error/notFound boundaries on root route). Live-device repro with DevTools needed before any further fixes — see `HANDOFF_CURRENT.md` triage notes below.
+- **`824153e`** — Local time display for room schedule (viewer tz hint).
 - **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
 - **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
 - **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
@@ -85,7 +86,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`9bbc351`** — Quote bank: refactor into role pools (assignedRole-aware).
 - **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
-- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1.
 
 ## Definition of Done for any task
 

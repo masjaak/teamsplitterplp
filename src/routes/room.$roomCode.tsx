@@ -106,6 +106,18 @@ const initial: FormState = {
 
 const REFRESH_INTERVAL_MS = 30_000;
 
+// Stable module-level empty fallbacks. Used as the default `matches`
+// prop for PublicParticipantList when bracket data hasn't arrived yet.
+// Without this, `bracket?.matches ?? []` would create a fresh array
+// literal on every render — defeating the React.memo() wrapper around
+// PublicParticipantList and causing the entire roster to re-render on
+// every keystroke in the public form.
+//
+// Guardrail: if you add another memoized public section, route any
+// nullable array props through a constant like this. Do not inline
+// `?? []` in JSX for memo'd children.
+const EMPTY_MATCHES: BracketMatchRow[] = [];
+
 function RoomForm() {
   const { roomCode } = Route.useParams();
   const [form, setForm] = useState<FormState>(initial);
@@ -510,7 +522,7 @@ function RoomForm() {
                 players={players}
                 roomTitle={room.title}
                 roomCode={roomCode}
-                matches={bracket?.matches ?? []}
+                matches={bracket?.matches ?? EMPTY_MATCHES}
               />
             )}
 
