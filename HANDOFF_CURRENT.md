@@ -51,6 +51,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Viewer timezone detection (browser → WIB/WITA/WIT) | `src/lib/viewer-tz.ts` | `viewer-tz.test.ts` (10) |
 | Time-only schedule formatter (HH.MM TZ) | `convex/roomTime.ts` (`formatTimeInTz`) | `roomTime-format-time.test.ts` (8) |
 | Room health check (pre-mabar admin sanity) | `src/lib/room-health-check.ts` | `room-health-check.test.ts` (15) |
+| Admin session label (localStorage, NOT auth) | `src/lib/admin-session.ts` | `admin-session.test.ts` (11) |
+| Audit log line formatter (time · actor · action · target) | `src/lib/audit-log-format.ts` | `audit-log-format.test.ts` (6) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -77,7 +79,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Room Health admin panel. New pure helper `getRoomHealthCheck({room, players, matches})` (15 specs) returns `{overall, checks[]}` with severity ladder ok/warning/error. Six probes: team-overflow (error if any team > 5 active), team-undersized (warning if a bracketed team has < 5 active), duplicate-nicknames (case+whitespace normalized), mvp-stale (MVP refers to deleted player or wrong-team player), over-capacity (validPlayerCount > maxPlayers), excluded-with-team (Batal/No-show with stale team_name). Compact `RoomHealthPanel` mounts after admin Stats and before Actions; shows just an "Sehat / Perlu dicek / Ada masalah" pill when ok, expands into bullet rows for warning/error cases. Admin-only, non-blocking, no public exposure. Hidden when room empty + no bracket.
+- **`(this commit)`** — Admin audit log + session label (lightweight accountability, NOT auth). New Convex table `auditLogs(roomId, action, actorLabel, targetType?, targetId?, targetLabel?, before?, after?, createdAt)` with index `by_roomId_createdAt`. New mutation `createAuditLog` (best-effort insert, never bubbles errors back to the calling admin action) and query `listAuditLogsByRoom` (latest 20). Pure helpers: `admin-session.ts` (11 specs) for the localStorage-backed admin label (default `Admin`, capped at 32 chars, SSR-safe), `audit-log-format.ts` (6 specs) for the `21.34 · Reza · Promote Cadangan · AquaAir → Ronda Midlane` line format. Admin UI: compact `AdminSessionLabelControl` in the dashboard header (button → input + Simpan/Batal); collapsed `AuditLogPanel` mounted next to the Room Health panel inside each room view. **Logged actions** (initial set, 13 keys): `room.create`, `team.split`, `team.regenerate`, `team.reset`, `player.status` (with before/after), `player.promote`, `player.delete`, `player.invalidate`, `player.restore_valid`, `player.edit`, `match.result`, `match.reset`, `match.mvp_set`, `match.mvp_clear`. **Best-effort guarantee**: a failed audit log write never blocks or rolls back the admin's actual mutation; one warning logs to console. Convex deployed (additive table + index, no migration needed for old rooms).
+- **`92f880b`** — Admin Room Health panel (15 specs).
 - **`940a1c8`** — Form typing perf fix (stable EMPTY_MATCHES fallback for memoized PublicParticipantList).
 - **`824153e`** — Local time display for room schedule (viewer tz hint).
 - **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
@@ -86,7 +89,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
 - **`5f65e95`** — Copy lineup placement fix.
 - **`9bbc351`** — Quote bank: refactor into role pools (assignedRole-aware).
-- **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 
 ## Definition of Done for any task
 

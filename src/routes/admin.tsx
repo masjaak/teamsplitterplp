@@ -29,6 +29,14 @@ import {
   type HealthCheck,
 } from "@/lib/room-health-check";
 import {
+  ADMIN_LABEL_DEFAULT,
+  ADMIN_LABEL_MAX_LENGTH,
+  getAdminLabel,
+  setAdminLabel as persistAdminLabel,
+} from "@/lib/admin-session";
+import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
+import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
+import {
   splitTeams,
   formatWhatsApp,
   exportCsv,
@@ -202,6 +210,12 @@ function Dashboard() {
   const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [editing, setEditing] = useState<Player | null>(null);
   const [now, setNow] = useState(() => new Date());
+  // Lightweight admin session label (NOT auth) — stamps audit-log
+  // entries so multi-admin scenarios stay traceable. Default "Admin".
+  // Persisted in localStorage via setAdminLabel().
+  const [adminLabel, setAdminLabelState] = useState<string>(() =>
+    getAdminLabel(),
+  );
   const isMountedRef = useRef(true);
 
   const selectedRoom = useMemo(
@@ -359,6 +373,14 @@ function Dashboard() {
         clearAssignments: clearTeamAssignmentsForRoom,
         assignAssignments: (rc, list) => assignTeamsToPlayers(rc, list),
       });
+      void logAdminAction({
+        roomId: selectedRoom.id,
+        action: reshuffle ? "team.regenerate" : "team.split",
+        actorLabel: adminLabel,
+        targetType: "room",
+        targetId: selectedRoom.id,
+        targetLabel: `${split.teams.length} team`,
+      });
       reload(false);
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan team ke Convex."));
@@ -379,6 +401,13 @@ function Dashboard() {
       await resetTeamsForRoom(selectedRoom.roomCode, {
         clearAssignments: clearTeamAssignmentsForRoom,
         resetBracket,
+      });
+      void logAdminAction({
+        roomId: selectedRoom.id,
+        action: "team.reset",
+        actorLabel: adminLabel,
+        targetType: "room",
+        targetId: selectedRoom.id,
       });
       reload(false);
     } catch (e) {
@@ -417,7 +446,18 @@ function Dashboard() {
 
   async function toggleValid(p: Player) {
     try {
-      await updatePlayer(p.id, { is_valid: !p.is_valid });
+      const wasValid = p.is_valid;
+      await updatePlayer(p.id, { is_valid: !wasValid });
+      if (selectedRoom) {
+        void logAdminAction({
+          roomId: selectedRoom.id,
+          action: wasValid ? "player.invalidate" : "player.restore_valid",
+          actorLabel: adminLabel,
+          targetType: "player",
+          targetId: p.id,
+          targetLabel: p.nickname,
+        });
+      }
       reload();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal update."));
@@ -428,6 +468,16 @@ function Dashboard() {
     if (!confirm(`Hapus ${p.name} (${p.nickname})?`)) return;
     try {
       await deletePlayer(p.id);
+      if (selectedRoom) {
+        void logAdminAction({
+          roomId: selectedRoom.id,
+          action: "player.delete",
+          actorLabel: adminLabel,
+          targetType: "player",
+          targetId: p.id,
+          targetLabel: `${p.nickname} (${p.name})`,
+        });
+      }
       reload();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal hapus."));
@@ -438,6 +488,18 @@ function Dashboard() {
     if (p.status === nextStatus) return;
     try {
       await updatePlayer(p.id, { status: nextStatus as Status });
+      if (selectedRoom) {
+        void logAdminAction({
+          roomId: selectedRoom.id,
+          action: "player.status",
+          actorLabel: adminLabel,
+          targetType: "player",
+          targetId: p.id,
+          targetLabel: `${p.nickname}: ${p.status} → ${nextStatus}`,
+          before: p.status,
+          after: nextStatus,
+        });
+      }
       reload();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal ubah status."));
@@ -453,6 +515,14 @@ function Dashboard() {
         playerId: p.id,
         teamName,
         assignedRole: role,
+      });
+      void logAdminAction({
+        roomId: selectedRoom.id,
+        action: "player.promote",
+        actorLabel: adminLabel,
+        targetType: "player",
+        targetId: p.id,
+        targetLabel: `${p.nickname} → ${teamName}${role ? ` (${role})` : ""}`,
       });
       toast.success(`Promote ${p.nickname} ke ${teamName}.`);
       reload();
@@ -500,14 +570,25 @@ function Dashboard() {
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-6xl">
         <header className="mb-6">
-          <h1 className="hero-display-md">
-            Admin Split Team
-          </h1>
-          <p
-            className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base"
-          >
-            Buat room mabar, share form link, kurasi player, lalu split team.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="hero-display-md">
+                Admin Split Team
+              </h1>
+              <p
+                className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base"
+              >
+                Buat room mabar, share form link, kurasi player, lalu split team.
+              </p>
+            </div>
+            <AdminSessionLabelControl
+              value={adminLabel}
+              onChange={(next) => {
+                persistAdminLabel(next);
+                setAdminLabelState(getAdminLabel());
+              }}
+            />
+          </div>
         </header>
 
         {/* Room section: create / select / share */}
@@ -517,6 +598,13 @@ function Dashboard() {
           loading={loading}
           onSelect={setSelectedRoomId}
           onCreated={(id) => {
+            void logAdminAction({
+              roomId: id,
+              action: "room.create",
+              actorLabel: adminLabel,
+              targetType: "room",
+              targetId: id,
+            });
             setSelectedRoomId(id);
             reload(false);
           }}
@@ -554,6 +642,11 @@ function Dashboard() {
             {/* Room Health — pre-mabar sanity check (admin-only,
               * non-blocking). Hidden when room is empty + no bracket. */}
             <RoomHealthPanel room={selectedRoom} players={players} />
+
+            {/* Riwayat Admin — last 20 audit-log entries for this
+              * room. Collapsed by default. Stamps actorLabel from the
+              * AdminSessionLabelControl above. */}
+            <AuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
 
             {/* Actions */}
             <section className="mb-6 flex flex-wrap gap-2">
@@ -633,10 +726,12 @@ function Dashboard() {
             {/* Bracket Match */}
             <BracketSection
               roomCode={selectedRoom.roomCode}
+              roomId={selectedRoom.id}
               roomTitle={selectedRoom.title}
               splitResult={result}
               brandedSelection={brandedSelection}
               players={players}
+              actorLabel={adminLabel}
             />
 
             {/* Player management */}
@@ -714,6 +809,16 @@ function Dashboard() {
           player={editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
+            if (selectedRoom && editing) {
+              void logAdminAction({
+                roomId: selectedRoom.id,
+                action: "player.edit",
+                actorLabel: adminLabel,
+                targetType: "player",
+                targetId: editing.id,
+                targetLabel: editing.nickname,
+              });
+            }
             setEditing(null);
             reload();
           }}
@@ -1849,6 +1954,158 @@ function SettingField({
 }
 
 // ============================================================================
+// Admin session label + Audit log panel
+// ============================================================================
+//
+// Lightweight accountability layer (NOT auth). The label stamps each
+// admin-initiated mutation as an entry in the auditLogs Convex table;
+// the panel reads the latest 20 entries scoped to the active room.
+// All localStorage / mutation logic lives in src/lib/admin-session.ts
+// + src/lib/audit-log.ts; this module is just the UI layer.
+
+function AdminSessionLabelControl({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  // Reset the local draft when the parent's value flips (e.g. another
+  // tab updated localStorage and the page reloaded the label).
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="shrink-0 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+        title="Ubah label admin yang muncul di Riwayat Admin."
+      >
+        Admin aktif: <span className="text-[var(--ink)]">{value}</span>
+      </button>
+    );
+  }
+
+  return (
+    <form
+      className="flex shrink-0 items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onChange(draft);
+        setEditing(false);
+      }}
+    >
+      <input
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={ADMIN_LABEL_MAX_LENGTH}
+        className="soft-input h-8 w-32 px-3 py-1 text-xs"
+        placeholder="Mis: Reza"
+      />
+      <button
+        type="submit"
+        className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-frame)]"
+      >
+        Simpan
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setDraft(value);
+          setEditing(false);
+        }}
+        className="text-xs text-[var(--ink-muted)]"
+      >
+        Batal
+      </button>
+    </form>
+  );
+}
+
+function AuditLogPanel({
+  roomId,
+  reloadSignal,
+}: {
+  roomId: string;
+  // Reactivity proxy — when this reference changes the panel re-fetches
+  // (admin actions usually mutate the players array, so this is "did
+  // anything happen recently?" without a heavy live subscription).
+  reloadSignal: unknown;
+}) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<AuditLogRow[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!open) return;
+    setLoading(true);
+    (async () => {
+      const fetched = await listAuditLogsByRoom(roomId, 20);
+      if (cancelled) return;
+      setRows(fetched);
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, roomId, reloadSignal]);
+
+  return (
+    <section className="mb-6 soft-card p-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 text-left"
+        aria-expanded={open}
+      >
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            Riwayat Admin
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            20 aksi admin terakhir di room ini. Bukan login — hanya
+            label dari kolom &ldquo;Admin aktif&rdquo;.
+          </p>
+        </div>
+        <span className="shrink-0 text-xs font-semibold text-[var(--ink-secondary)]">
+          {open ? "Tutup" : "Buka"}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-3 border-t border-[var(--line)] pt-3">
+          {loading ? (
+            <div className="text-xs text-muted-foreground">Memuat...</div>
+          ) : rows.length === 0 ? (
+            <div className="text-xs text-muted-foreground">
+              Belum ada aksi admin di room ini.
+            </div>
+          ) : (
+            <ul className="space-y-1.5">
+              {rows.map((r) => (
+                <li
+                  key={r._id}
+                  className="rounded-md bg-[var(--surface-frame)] px-3 py-1.5 text-xs text-[var(--ink-secondary)]"
+                >
+                  {formatAuditLine(r)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ============================================================================
 // Room Health panel — pre-mabar sanity check
 // ============================================================================
 //
@@ -1996,17 +2253,22 @@ function HealthCheckRow({ check }: { check: HealthCheck }) {
 
 function BracketSection({
   roomCode,
+  roomId,
   roomTitle,
   splitResult,
   brandedSelection,
   players,
+  actorLabel,
 }: {
   roomCode: string;
+  roomId: string;
   roomTitle: string;
   splitResult: SplitResult | null;
   brandedSelection: BrandedTeam[];
   /** Room player list — used to populate the per-match MVP select. */
   players: Player[];
+  /** Admin session label for audit-log stamps. */
+  actorLabel: string;
 }) {
   const [bracket, setBracket] = useState<BracketRow | null>(null);
   const [matches, setMatches] = useState<BracketMatchRow[]>([]);
@@ -2170,6 +2432,8 @@ function BracketSection({
                       match={m}
                       players={players}
                       onChanged={reload}
+                      roomId={roomId}
+                      actorLabel={actorLabel}
                     />
                   ))}
                 </div>
@@ -2185,10 +2449,14 @@ function BracketMatchCard({
   match,
   players,
   onChanged,
+  roomId,
+  actorLabel,
 }: {
   match: BracketMatchRow;
   players: Player[];
   onChanged: () => void;
+  roomId: string;
+  actorLabel: string;
 }) {
   const [scoreA, setScoreA] = useState(match.teamAScore?.toString() ?? "");
   const [scoreB, setScoreB] = useState(match.teamBScore?.toString() ?? "");
@@ -2249,6 +2517,14 @@ function BracketMatchCard({
         teamBScore: b,
         winnerTeamName: winner,
       });
+      void logAdminAction({
+        roomId,
+        action: "match.result",
+        actorLabel,
+        targetType: "match",
+        targetId: match._id,
+        targetLabel: `Match ${match.matchNumber}: ${match.teamAName} ${a} - ${b} ${match.teamBName} (W: ${winner})`,
+      });
       toast.success("Hasil disimpan.");
       onChanged();
     } catch (e) {
@@ -2262,6 +2538,14 @@ function BracketMatchCard({
     setSaving(true);
     try {
       await resetMatchResult(match._id);
+      void logAdminAction({
+        roomId,
+        action: "match.reset",
+        actorLabel,
+        targetType: "match",
+        targetId: match._id,
+        targetLabel: `Match ${match.matchNumber}`,
+      });
       toast.success("Hasil di-reset.");
       onChanged();
     } catch (e) {
@@ -2345,6 +2629,19 @@ function BracketMatchCard({
             setSaving(true);
             try {
               await setMatchMvp(match._id, next || null);
+              const mvpPlayer = next
+                ? players.find((p) => p.id === next)
+                : null;
+              void logAdminAction({
+                roomId,
+                action: next ? "match.mvp_set" : "match.mvp_clear",
+                actorLabel,
+                targetType: "match",
+                targetId: match._id,
+                targetLabel: next
+                  ? `Match ${match.matchNumber} MVP: ${mvpPlayer?.nickname ?? next}`
+                  : `Match ${match.matchNumber}`,
+              });
               toast.success(next ? "MVP disimpan." : "MVP dihapus.");
               onChanged();
             } catch (err) {

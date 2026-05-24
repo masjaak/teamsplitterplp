@@ -9,6 +9,7 @@
  */
 
 import type * as active_team_guard from "../active_team_guard.js";
+import type * as auditLogs from "../auditLogs.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
 import type * as players from "../players.js";
@@ -25,6 +26,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
+  auditLogs: typeof auditLogs;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
   players: typeof players;

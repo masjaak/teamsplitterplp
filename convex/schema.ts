@@ -104,4 +104,25 @@ export default defineSchema({
   })
     .index("by_bracketId", ["bracketId"])
     .index("by_roomCode", ["roomCode"]),
+
+  // ---------------------------------------------------------------------------
+  // Audit logs (lightweight admin accountability, NOT auth).
+  //
+  // Each record describes one meaningful admin action, scoped to a room.
+  // Payload is intentionally small — short string fields only, no nested
+  // objects — so the table stays cheap to query for the per-room "Riwayat
+  // Admin" panel. Additive table; old rooms work without it.
+  // ---------------------------------------------------------------------------
+  auditLogs: defineTable({
+    roomId: v.id("rooms"),
+    action: v.string(),
+    actorLabel: v.string(),
+    targetType: v.optional(v.string()),
+    targetId: v.optional(v.string()),
+    targetLabel: v.optional(v.string()),
+    before: v.optional(v.string()),
+    after: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_roomId_createdAt", ["roomId", "createdAt"]),
 });
