@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as active_team_guard from "../active_team_guard.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
 import type * as players from "../players.js";
@@ -23,6 +24,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  active_team_guard: typeof active_team_guard;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
   players: typeof players;

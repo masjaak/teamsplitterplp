@@ -47,6 +47,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
+| Restore-overflow guard (server-side) | `convex/active_team_guard.ts` | `convex/active_team_guard.test.ts` (12) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -73,16 +74,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Scroll perf hardening: explicit GPU-layer promotion (`will-change: transform; transform: translateZ(0)`) on the two fixed-positioned background pseudo-elements (`body::before` mesh gradient, `.page-shell.calm::before` admin overlay). Earlier `5660b08` moved the gradient off `background-attachment: fixed` to a `position: fixed` pseudo-element, but Chrome / Safari auto-promotion to GPU layers is inconsistent without the explicit hint — so on some browsers the gradient could still cause per-frame paint during scroll. This guarantees compositing.
+- **`(this commit)`** — Restore-overflow guard. Confirmed bug: marking a player Batal/No-show + promoting a Cadangan into their team + restoring the original could leave 6 active players assigned to one teamName in the database. Fix: pure helper `canRestoreToActive` (12 specs, in `convex/active_team_guard.ts`) checks if a status transition from excluded (Batal/No-show) to active-eligible would overflow the team's 5-player capacity. Wired into `convex/players.ts` `updatePlayer` mutation — admin gets a clear `"Team penuh. Tandai 1 player aktif... dulu, atau pindahkan ke team lain."` ConvexError + toast instead of silent overflow + render clamp. Convex deployed.
+- **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay (`will-change: transform`).
 - **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
 - **`5f65e95`** — Copy lineup placement fix.
 - **`9bbc351`** — Quote bank: refactor into role pools (assignedRole-aware).
 - **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
-- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1 (background-attachment removal + React.memo on public sections).
+- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1.
 - **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
 - **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
-- **`0aae558`** — 100-quote bapak-bapak bank (now refactored into role pools by `9bbc351`).
 
 ## Definition of Done for any task
 

@@ -1,5 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import {
+  ACTIVE_TEAM_EXCLUDED_STATUSES,
+  canRestoreToActive,
+} from "./active_team_guard";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -224,6 +228,57 @@ export const updatePlayer = mutation({
         throw new ConvexError("Nickname ini sudah dipakai player lain.");
       }
       next.nickname = nickname;
+    }
+
+    // Active-team capacity guard.
+    //
+    // When admin restores a Batal/No-show player back to an active-
+    // eligible status (Ready / Tentative / Cadangan), check whether
+    // their existing teamName already has 5 active players. If so,
+    // reject with a clear message — a Cadangan likely already filled
+    // their slot via promotePlayerToTeam.
+    //
+    // See `convex/active-team-guard.ts` (12 specs).
+    if (patch.status !== undefined) {
+      const fromStatus = (existing as { status?: string }).status ?? "";
+      const toStatus = patch.status.trim();
+      const teamName =
+        ((existing as { teamName?: string }).teamName ?? "").trim();
+      const fromExcluded = ACTIVE_TEAM_EXCLUDED_STATUSES.has(fromStatus);
+      const toExcluded = ACTIVE_TEAM_EXCLUDED_STATUSES.has(toStatus);
+      if (teamName && fromExcluded && !toExcluded) {
+        // Count active-eligible OTHER players on this team in the
+        // same room. Skip the guard for legacy players without a
+        // roomId (room-less rows pre-date the rooms feature).
+        const roomId = (existing as { roomId?: string }).roomId;
+        if (roomId) {
+          const teammates = await ctx.db
+            .query("players")
+            .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
+            .collect();
+          const teamActiveCount = teammates.filter((m) => {
+            const mm = m as {
+              _id: unknown;
+              teamName?: string;
+              status?: string;
+              isValid?: boolean;
+            };
+            if (mm._id === id) return false;
+            if (mm.isValid === false) return false;
+            if ((mm.teamName ?? "").trim() !== teamName) return false;
+            if (ACTIVE_TEAM_EXCLUDED_STATUSES.has(mm.status ?? ""))
+              return false;
+            return true;
+          }).length;
+          const check = canRestoreToActive({
+            fromStatus,
+            toStatus,
+            teamName,
+            teamActiveCount,
+          });
+          if (!check.allowed) throw new ConvexError(check.reason);
+        }
+      }
     }
 
     await ctx.db.patch(id, next);
