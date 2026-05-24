@@ -37,6 +37,10 @@ export type ShareTeamOpts = {
   /** Opponent team code, or null when the bracket isn't generated yet. */
   opponentCode: string | null;
   roomUrl: string;
+  /** Optional pre-resolved quote. When provided, takes precedence
+   *  over the role-based default — used by the room route so the
+   *  copy-text and the downloadable card always show the same line. */
+  quote?: string;
 };
 
 /**
@@ -48,7 +52,8 @@ export function buildShareText(opts: ShareTeamOpts): string {
   const matchLine = opts.opponentCode
     ? `${opts.teamCode} vs ${opts.opponentCode}`
     : "Menunggu jadwal match dari admin";
-  const quote = getRoleQuote(role);
+  const quote =
+    opts.quote && opts.quote.trim() ? opts.quote : getRoleQuote(role);
   const lines = [
     "🔥 TEAM GUE MALAM INI",
     "",

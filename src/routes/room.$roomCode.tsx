@@ -38,9 +38,10 @@ import {
   derivePersonalConfirmation,
   type ConfirmationViewModel,
 } from "@/lib/personal-confirmation";
-import { buildShareText, getRoleQuote } from "@/lib/share-team";
+import { buildShareText } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import { buildMatchScheduleText } from "@/lib/share-match-schedule";
+import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -667,6 +668,16 @@ function SubmittedConfirmationCard({
           matches={matches}
           roomCode={roomCode}
           roomTitle={roomTitle}
+          quote={getPlayerCardQuote({
+            // Stable seed: roomCode is the slug, persisted per room,
+            // so every reload picks the same shuffled-quote slot.
+            roomId: roomCode,
+            playerId: me?.id ?? "",
+            nickname: vm.nickname,
+            // Pass the full roster so the helper can give every
+            // player in the room a UNIQUE quote (when ≤100 players).
+            allPlayerIds: (players ?? []).map((p) => p.id),
+          })}
         />
       )}
     </div>
@@ -680,6 +691,7 @@ function ShareMyTeamButton({
   matches,
   roomCode,
   roomTitle,
+  quote,
 }: {
   nickname: string;
   teamName: string;
@@ -687,6 +699,9 @@ function ShareMyTeamButton({
   matches: BracketMatchRow[];
   roomCode: string;
   roomTitle: string;
+  /** Pre-resolved by the parent so the same player gets the same
+   *  quote across the share text + the downloadable card. */
+  quote: string;
 }) {
   // Hidden share card — only mounted when 'downloading' is true so
   // the public room page stays light. After capture we unmount it.
@@ -710,6 +725,7 @@ function ShareMyTeamButton({
       teamCode: me.code,
       role: finalRole,
       opponentCode,
+      quote,
       roomUrl:
         typeof window !== "undefined"
           ? `${window.location.origin}/room/${roomCode}`
@@ -746,7 +762,7 @@ function ShareMyTeamButton({
         branded,
         opponentBranded,
         opponentCode,
-        quote: getRoleQuote(role),
+        quote,
         roomTitle,
       });
       // Wait two animation frames so React commits the hidden card

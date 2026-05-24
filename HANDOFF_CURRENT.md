@@ -47,6 +47,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
+| Player card quote bank + selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (13) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
 
 ## Hard invariants (do not break)
@@ -67,16 +68,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Pre-Tuesday stability pass: explicit 30-player and 32-player splitter regression specs (6 teams of 5; +0/+2 reserve). Added Copy Match Schedule — pure `buildMatchScheduleText` helper (10 specs) and a small "Copy jadwal" pill on the public Jadwal Match section header. Renders rounds grouped, codes for upcoming/active matches, "BYE - <team>" for byes, "<code> A - B <code> (<winner> menang)" for finished matches. Empty state emits "Jadwal belum tersedia". No schema / behavior changes.
-- **`1cc8362`** — Player Team Card layout rebalance v2: matchup is now the visual hero — logos enlarged to 220 px each (was 170), "VS" to 60 px font-weight 900, caption to 30 px. Identity compacted (logo 200, nickname 56, team name 24, role pill 20) and gets its own `border-bottom` divider. Layout swapped from `gap + marginTop:auto` to `justifyContent: space-between` so the canvas height drives the rhythm — the empty void above the footer is gone. Card size unchanged at 1080×1350.
-- **`86b9573`** — Player Team Card layout rebalance v1: match logos 120→170, "VS" to 44 px, footer enriched with two-line meta strip.
-- **`4d84299`** — Player Team Card visual refinement: top branding eyebrow + accent "PLAYER CARD" tag, role pill in team-accent color, logo-vs-logo match section.
+- **`(this commit)`** — 100-quote bapak-bapak bank for the Player Team Card "Misi Malam Ini" line. Pure `getPlayerCardQuote({roomId, playerId, nickname, allPlayerIds})` helper (13 specs) — deterministic per (room, player), distributes UNIQUE quotes across all players in the same room when ≤100 via FNV-1a + LCG-seeded Fisher-Yates shuffle. Wired into both Share My Team copy-text AND the downloadable card so the same player sees the same quote everywhere. `buildShareText` extended with optional `quote` override (existing 10 specs unchanged).
+- **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs) + "Copy jadwal" pill on the Jadwal Match section header.
+- **`1cc8362`** — Player Team Card layout rebalance v2: matchup hero (220 px logos, 60 px VS), `space-between` removes the empty void.
+- **`86b9573`** — Player Team Card layout rebalance v1: 170 px logos, footer enriched.
+- **`4d84299`** — Player Team Card visual refinement: eyebrow + role pill + logo-vs-logo match.
 - **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
-- **`c9367ac`** — Copy Team Lineup feature: pure helper (12 specs).
-- **`0056b69`** — Share My Team feature: pure helpers (10 specs).
-- **`a5fcd62`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows.
+- **`c9367ac`** — Copy Team Lineup: pure helper (12 specs).
+- **`0056b69`** — Share My Team: pure helpers (10 specs).
+- **`a5fcd62`** — admin mobile player list: rows-in-one-card.
 - **`765ba38`** — soft 3D raised card visuals: token-level lift.
-- **`3615751`** — homepage filter tabs (Open default).
 
 ## Definition of Done for any task
 
