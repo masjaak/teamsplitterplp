@@ -49,6 +49,10 @@ import { buildShareText } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { getPlayerCardQuote } from "@/lib/share-quote-bank";
+import {
+  derivePlayerMatchResult,
+  type PlayerMatchResult,
+} from "@/lib/player-match-result";
 import { isExcludedFromActive } from "@/lib/player-status";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
@@ -686,6 +690,14 @@ function SubmittedConfirmationCard({
             // player in the room a UNIQUE quote (when ≤100 players).
             allPlayerIds: (players ?? []).map((p) => p.id),
           })}
+          matchResult={derivePlayerMatchResult({
+            playerId: me?.id ?? "",
+            playerTeamName: vm.teamName,
+            playerStatus: me?.status ?? "Ready",
+            matches,
+            resolveCode: (n) =>
+              n ? findBrandedTeamByName(n).code : "",
+          })}
         />
       )}
     </div>
@@ -700,6 +712,7 @@ function ShareMyTeamButton({
   roomCode,
   roomTitle,
   quote,
+  matchResult,
 }: {
   nickname: string;
   teamName: string;
@@ -710,6 +723,10 @@ function ShareMyTeamButton({
   /** Pre-resolved by the parent so the same player gets the same
    *  quote across the share text + the downloadable card. */
   quote: string;
+  /** Player Card Result Mode (Phase 4). When status === 'finished'
+   *  the share card switches to HASIL MATCH layout with WIN/LOSE +
+   *  score + optional MVP. Otherwise the original MISI block stays. */
+  matchResult: PlayerMatchResult;
 }) {
   // Hidden share card — only mounted when 'downloading' is true so
   // the public room page stays light. After capture we unmount it.
@@ -772,6 +789,12 @@ function ShareMyTeamButton({
         opponentCode,
         quote,
         roomTitle,
+        matchResult: {
+          status: matchResult.status,
+          result: matchResult.result,
+          scoreLabel: matchResult.scoreLabel,
+          isMvp: matchResult.isMvp,
+        },
       });
       // Wait two animation frames so React commits the hidden card
       // BEFORE we try to read it. Then wait for BOTH logos to fully

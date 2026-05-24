@@ -30,6 +30,15 @@ export type PlayerShareCardData = {
   /** Short role-mapped quote (from getRoleQuote). */
   quote: string;
   roomTitle: string;
+  /** Optional match-result snapshot (Phase 4). When present and
+   *  status === 'finished' the card switches to Result Mode:
+   *  shows WIN / LOSE + score, plus an MVP badge if isMvp. */
+  matchResult?: {
+    status: "none" | "pending" | "finished";
+    result: "WIN" | "LOSE" | null;
+    scoreLabel: string | null;
+    isMvp: boolean;
+  };
 };
 
 // Inline logo or a code-badge fallback. Used by both the main
@@ -345,39 +354,163 @@ export function PlayerShareCard({
           )}
         </div>
 
-        {/* MISI — sits directly under the match block (no big gap
-         * because flex space-between distributes evenly). */}
-        <div
-          style={{
-            paddingLeft: 18,
-            borderLeft: `3px solid ${accent}`,
-          }}
-        >
+        {/* PHASE 4: Conditional result/quote section.
+         *
+         * When matchResult.status === 'finished', show HASIL MATCH
+         * with WIN/LOSE pill, score, optional MVP badge, and the
+         * quote demoted to a small supporting line.
+         *
+         * Otherwise (pending / none / unset), render the original
+         * MISI MALAM INI block — visually identical to the pre-
+         * Phase-4 card.
+         *
+         * Cadangan / Batal / No-show players already resolve to
+         * status='none' in the deriver — they never see the result
+         * section. */}
+        {data.matchResult && data.matchResult.status === "finished" ? (
           <div
             style={{
-              fontSize: 16,
-              fontWeight: 700,
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: "#7a7d85",
+              paddingLeft: 18,
+              borderLeft: `3px solid ${
+                data.matchResult.result === "WIN" ? "#10b981" : accent
+              }`,
             }}
           >
-            Misi Malam Ini
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                letterSpacing: "0.22em",
+                textTransform: "uppercase",
+                color: "#7a7d85",
+              }}
+            >
+              Hasil Match
+            </div>
+            <div
+              style={{
+                marginTop: 10,
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 14,
+              }}
+            >
+              {/* WIN / LOSE pill — green for WIN, neutral grey for
+               * LOSE so the card never feels punitive. */}
+              {data.matchResult.result && (
+                <span
+                  style={{
+                    display: "inline-block",
+                    padding: "6px 16px",
+                    borderRadius: 999,
+                    border: `1.5px solid ${
+                      data.matchResult.result === "WIN"
+                        ? "#10b981"
+                        : "rgba(15,23,42,0.18)"
+                    }`,
+                    backgroundColor:
+                      data.matchResult.result === "WIN"
+                        ? "rgba(16,185,129,0.12)"
+                        : "rgba(15,23,42,0.04)",
+                    color:
+                      data.matchResult.result === "WIN"
+                        ? "#0c7257"
+                        : "#5b5e66",
+                    fontSize: 26,
+                    fontWeight: 800,
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  {data.matchResult.result}
+                </span>
+              )}
+              {/* Score from player perspective, e.g. RM 2 - 1 SL */}
+              {data.matchResult.scoreLabel && (
+                <span
+                  style={{
+                    fontSize: 28,
+                    fontWeight: 800,
+                    letterSpacing: "0.04em",
+                    color: "#0e0e12",
+                  }}
+                >
+                  {data.matchResult.scoreLabel}
+                </span>
+              )}
+              {/* MVP — only when this player IS the MVP. Soft gold,
+               * star prefix, intentionally compact so the card
+               * doesn't read as cluttered. */}
+              {data.matchResult.isMvp && (
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "6px 14px",
+                    borderRadius: 999,
+                    border: "1.5px solid rgba(202,158,51,0.5)",
+                    backgroundColor: "rgba(252,233,175,0.5)",
+                    color: "#7c5a16",
+                    fontSize: 22,
+                    fontWeight: 800,
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  ★ MVP
+                </span>
+              )}
+            </div>
+            {/* Quote demoted to small supporting line under the result. */}
+            {data.quote && (
+              <div
+                style={{
+                  marginTop: 14,
+                  fontSize: 18,
+                  fontWeight: 500,
+                  fontStyle: "italic",
+                  color: "#5b5e66",
+                  lineHeight: 1.3,
+                  wordBreak: "break-word",
+                }}
+              >
+                “{data.quote}”
+              </div>
+            )}
           </div>
+        ) : (
           <div
             style={{
-              marginTop: 8,
-              fontSize: 24,
-              fontWeight: 500,
-              fontStyle: "italic",
-              color: "#0e0e12",
-              lineHeight: 1.3,
-              wordBreak: "break-word",
+              paddingLeft: 18,
+              borderLeft: `3px solid ${accent}`,
             }}
           >
-            “{data.quote}”
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                letterSpacing: "0.22em",
+                textTransform: "uppercase",
+                color: "#7a7d85",
+              }}
+            >
+              Misi Malam Ini
+            </div>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 24,
+                fontWeight: 500,
+                fontStyle: "italic",
+                color: "#0e0e12",
+                lineHeight: 1.3,
+                wordBreak: "break-word",
+              }}
+            >
+              “{data.quote}”
+            </div>
           </div>
-        </div>
+        )}
 
         {/* FOOTER — naturally anchored at the bottom of the panel via
          * justifyContent: space-between. No marginTop: auto needed. */}

@@ -48,6 +48,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
+| Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
 | Player card quote bank + selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (13) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
@@ -71,7 +72,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Optional MVP per bracket match (Phase 3 of the result system; Phase 1+2 already shipped). Schema: additive `mvpPlayerId: v.optional(v.id("players"))` on `bracketMatches`. New Convex mutation `setMatchMvp(matchId, mvpPlayerId | null)` deployed; validates player belongs to teamA/B of that match. Admin: native MVP `<select>` in BracketMatchCard, saves immediately on change (independent of score Save flow), candidates filtered via `getMvpCandidates` pure helper (8 specs) — only teamA + teamB members, excludes Cadangan / Batal / No-show / Mark-Invalid. Public expanded match panel shows a soft-gold "★ MVP: <nickname>" pill above the roster grid, hidden gracefully if MVP is unset or player can't be resolved. Player Card result-mode display deferred to Phase 4.
+- **`(this commit)`** — Player Card Result Mode (Phase 4 of the result system). Pure `derivePlayerMatchResult({playerId, playerTeamName, playerStatus, matches, resolveCode})` helper (15 specs) returns `{status, result, scoreLabel, teamCode, opponentCode, isMvp, mvpPlayerId, matchId}`. State machine: `none` (no team / Cadangan / Batal / No-show / no match) → keeps current MISI card; `pending` (match upcoming) → keeps MISI card; `finished` → switches card to **HASIL MATCH** layout: WIN (subtle green) / LOSE (neutral grey) pill + score from player perspective + ★ MVP badge if `mvpPlayerId === playerId`. Quote demoted to small italic supporting line under the result. Score label format: `<myCode> myScore - opScore <opCode>`. No KDA, no fight participation, no awards.
+- **`4f784f4`** — Optional MVP per bracket match (Phase 3): additive `mvpPlayerId` on bracketMatches + `setMatchMvp` mutation + admin select + public expanded-match badge.
 - **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf (`background-attachment` removal + `React.memo` on public sections).
 - **`239f58a`** — Vercel Edge Middleware: room-specific OG meta for `/room/:code`. Requires `CONVEX_URL` env on Vercel.
 - **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
@@ -80,7 +82,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`1cc8362`** — Player Team Card layout rebalance v2.
 - **`86b9573`** — Player Team Card layout rebalance v1.
 - **`4d84299`** — Player Team Card visual refinement.
-- **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
 
 ## Definition of Done for any task
 
