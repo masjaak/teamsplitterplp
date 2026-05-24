@@ -261,6 +261,60 @@ export const resetMatchResult = mutation({
   },
 });
 
+/**
+ * Set or clear the MVP of a single bracket match.
+ *
+ * Pass `mvpPlayerId: null` (or omit it) to clear. Validates that the
+ * chosen player belongs to teamA or teamB of this match by comparing
+ * `players.teamName` to the match's recorded team names — same check
+ * the admin UI uses to filter the candidate list.
+ *
+ * Independent from score/winner — admin can set MVP after the score
+ * is recorded, change the MVP, or clear it without touching the
+ * match status / round progression.
+ */
+export const setMatchMvp = mutation({
+  args: {
+    matchId: v.id("bracketMatches"),
+    mvpPlayerId: v.optional(v.id("players")),
+  },
+  handler: async (ctx, { matchId, mvpPlayerId }) => {
+    const match = await ctx.db.get(matchId);
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
+    if (match.status === MATCH_STATUS.Bye) {
+      throw new ConvexError("BYE tidak punya MVP.");
+    }
+
+    if (!mvpPlayerId) {
+      // Clear path — null / undefined removes the field.
+      await ctx.db.patch(matchId, {
+        mvpPlayerId: undefined,
+        updatedAt: Date.now(),
+      });
+      return null;
+    }
+
+    const player = await ctx.db.get(mvpPlayerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as { teamName?: string };
+    const team = (p.teamName ?? "").trim();
+    if (
+      !team ||
+      (team !== match.teamAName && team !== match.teamBName)
+    ) {
+      throw new ConvexError(
+        "Player MVP harus dari Team A atau Team B match ini.",
+      );
+    }
+
+    await ctx.db.patch(matchId, {
+      mvpPlayerId,
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Round progression (private helper)
 // ---------------------------------------------------------------------------

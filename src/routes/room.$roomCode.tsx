@@ -1477,6 +1477,14 @@ function PublicBracketSectionImpl({
                             teamAName={m.teamAName}
                             teamBName={m.teamBName}
                             rosterFor={rosterFor}
+                            mvpDisplayName={(() => {
+                              if (!m.mvpPlayerId) return undefined;
+                              const mvp = players.find(
+                                (p) => p.id === m.mvpPlayerId,
+                              );
+                              if (!mvp) return undefined;
+                              return (mvp.nickname || mvp.name).trim() || undefined;
+                            })()}
                           />
                         </div>
                       )}
@@ -1495,10 +1503,14 @@ function MatchRosterPanel({
   teamAName,
   teamBName,
   rosterFor,
+  mvpDisplayName,
 }: {
   teamAName?: string;
   teamBName?: string;
   rosterFor: (teamName: string | undefined) => Player[];
+  /** Pre-resolved MVP nickname/name from the parent. Undefined when
+   *  no MVP set or the player can't be resolved. */
+  mvpDisplayName?: string;
 }) {
   // Defensive clamp at the rendering layer. Even if old data has 6+
   // players sharing one teamName (rooms split before the regenerate
@@ -1510,9 +1522,27 @@ function MatchRosterPanel({
   // gap. Desktop (>=768px): 2 equal columns. Each team owns one
   // subtle surface block — no card-grid of mini-boxes per player.
   return (
-    <div className="grid gap-6 md:grid-cols-2">
-      <RosterColumn name={teamAName} players={aClamp.active} />
-      <RosterColumn name={teamBName} players={bClamp.active} />
+    <div>
+      {/* MVP badge — soft gold, compact, sits above the team grid.
+       * Hidden gracefully when no MVP set or the player isn't in
+       * the room's player list (deleted / unresolved). */}
+      {mvpDisplayName && (
+        <div
+          className="mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
+          style={{
+            borderColor: "rgba(202, 158, 51, 0.45)",
+            backgroundColor: "rgba(252, 233, 175, 0.45)",
+            color: "#7c5a16",
+          }}
+        >
+          <span aria-hidden>★</span>
+          <span>MVP: {mvpDisplayName}</span>
+        </div>
+      )}
+      <div className="grid gap-6 md:grid-cols-2">
+        <RosterColumn name={teamAName} players={aClamp.active} />
+        <RosterColumn name={teamBName} players={bClamp.active} />
+      </div>
     </div>
   );
 }

@@ -93,6 +93,9 @@ export default defineSchema({
     winnerTeamName: v.optional(v.string()),
     loserTeamName: v.optional(v.string()),
     byeTeamName: v.optional(v.string()),
+    /** Optional MVP for this match. Not enforced server-side beyond
+     *  membership-in-this-match; clearable; never required. */
+    mvpPlayerId: v.optional(v.id("players")),
     status: v.string(), // "Upcoming" | "Finished" | "Bye"
     nextMatchId: v.optional(v.id("bracketMatches")),
     nextSlot: v.optional(v.string()), // "A" | "B"

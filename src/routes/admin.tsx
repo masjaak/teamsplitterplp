@@ -22,6 +22,7 @@ import {
   derivePromotionRole,
   isExcludedFromActive,
 } from "@/lib/player-status";
+import { getMvpCandidates } from "@/lib/mvp-candidates";
 import {
   splitTeams,
   formatWhatsApp,
@@ -60,6 +61,7 @@ import {
   resetBracket,
   updateMatchResult,
   resetMatchResult,
+  setMatchMvp,
   groupByRound,
   roundLabel,
   formatBracketWhatsApp,
@@ -625,6 +627,7 @@ function Dashboard() {
               roomTitle={selectedRoom.title}
               splitResult={result}
               brandedSelection={brandedSelection}
+              players={players}
             />
 
             {/* Player management */}
@@ -1845,11 +1848,14 @@ function BracketSection({
   roomTitle,
   splitResult,
   brandedSelection,
+  players,
 }: {
   roomCode: string;
   roomTitle: string;
   splitResult: SplitResult | null;
   brandedSelection: BrandedTeam[];
+  /** Room player list — used to populate the per-match MVP select. */
+  players: Player[];
 }) {
   const [bracket, setBracket] = useState<BracketRow | null>(null);
   const [matches, setMatches] = useState<BracketMatchRow[]>([]);
@@ -2011,6 +2017,7 @@ function BracketSection({
                     <BracketMatchCard
                       key={m._id}
                       match={m}
+                      players={players}
                       onChanged={reload}
                     />
                   ))}
@@ -2025,21 +2032,39 @@ function BracketSection({
 
 function BracketMatchCard({
   match,
+  players,
   onChanged,
 }: {
   match: BracketMatchRow;
+  players: Player[];
   onChanged: () => void;
 }) {
   const [scoreA, setScoreA] = useState(match.teamAScore?.toString() ?? "");
   const [scoreB, setScoreB] = useState(match.teamBScore?.toString() ?? "");
   const [winner, setWinner] = useState(match.winnerTeamName ?? "");
+  const [mvp, setMvp] = useState(match.mvpPlayerId ?? "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setScoreA(match.teamAScore?.toString() ?? "");
     setScoreB(match.teamBScore?.toString() ?? "");
     setWinner(match.winnerTeamName ?? "");
-  }, [match._id, match.teamAScore, match.teamBScore, match.winnerTeamName]);
+    setMvp(match.mvpPlayerId ?? "");
+  }, [
+    match._id,
+    match.teamAScore,
+    match.teamBScore,
+    match.winnerTeamName,
+    match.mvpPlayerId,
+  ]);
+
+  // MVP candidates filtered to teamA + teamB members, excluding
+  // Cadangan / Batal / No-show / Mark-Invalid players. Pure helper
+  // (`getMvpCandidates`) covered by 8 specs.
+  const mvpCandidates = useMemo(
+    () => getMvpCandidates(match, players),
+    [match, players],
+  );
 
   if (match.status === "Bye") {
     return (
@@ -2144,6 +2169,45 @@ function BracketMatchCard({
             </SoftSelectItem>
           )}
         </SoftSelect>
+      </div>
+      {/* MVP (opsional) — saved immediately on change so admin can
+       * pick / change / clear independently of the score Save flow.
+       * Disabled when no candidates exist (no Cadangan-only or empty
+       * teams). Native <select> here keeps the picker tight; the
+       * winner above stays SoftSelect to match the existing style.
+       */}
+      <div className="mt-2">
+        <label className="text-xs text-muted-foreground">
+          MVP (opsional)
+        </label>
+        <select
+          value={mvp}
+          disabled={saving || mvpCandidates.length === 0}
+          onChange={async (e) => {
+            const next = e.target.value;
+            setMvp(next);
+            setSaving(true);
+            try {
+              await setMatchMvp(match._id, next || null);
+              toast.success(next ? "MVP disimpan." : "MVP dihapus.");
+              onChanged();
+            } catch (err) {
+              toast.error(extractErrorMessage(err, "Gagal simpan MVP."));
+              // Roll back local state on failure.
+              setMvp(match.mvpPlayerId ?? "");
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-xs"
+        >
+          <option value="">Belum dipilih</option>
+          {mvpCandidates.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nickname || p.name} · {p.team_name}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button

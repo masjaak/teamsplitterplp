@@ -28,6 +28,8 @@ export type BracketMatchRow = {
   winnerTeamName?: string;
   loserTeamName?: string;
   byeTeamName?: string;
+  /** Optional MVP. Resolved client-side via the room's player list. */
+  mvpPlayerId?: string;
   status: "Upcoming" | "Finished" | "Bye";
   createdAt: number;
   updatedAt: number;
@@ -74,6 +76,21 @@ export async function updateMatchResult(input: {
 
 export async function resetMatchResult(matchId: string): Promise<void> {
   await client().mutation(api.brackets.resetMatchResult, { matchId });
+}
+
+/**
+ * Set or clear the MVP for a single bracket match. Pass `null` to
+ * clear. Convex mutation validates that the chosen player belongs
+ * to teamA or teamB of this match.
+ */
+export async function setMatchMvp(
+  matchId: string,
+  mvpPlayerId: string | null,
+): Promise<void> {
+  await client().mutation(api.brackets.setMatchMvp, {
+    matchId,
+    mvpPlayerId: mvpPlayerId ?? undefined,
+  });
 }
 
 // ---------------------------------------------------------------------------

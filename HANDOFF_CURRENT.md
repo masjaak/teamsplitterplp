@@ -47,6 +47,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
+| MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
 | Player card quote bank + selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (13) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
@@ -70,16 +71,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — QA + bug fix: (1) admin desktop table was read-only for status — added the same status dropdown + Promote-ke-team select that mobile got in `712aa75`. (2) Scroll-perf root cause was `body { background-attachment: fixed }` + 4 stacked radial gradients forcing per-frame full-viewport repaint on every scroll. Moved gradient to a fixed-positioned `body::before` pseudo-element on its own composite layer — same visual, GPU-composited, no per-scroll repaint. (3) Form re-render storm: wrapped `PublicBracketSection` and `PublicParticipantList` in `React.memo` so typing in the form doesn't re-execute their bodies on every keystroke.
-- **`239f58a`** — Vercel Edge Middleware: room-specific OG meta for `/room/:code`. Requires `CONVEX_URL` env var on Vercel.
-- **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show). Mobile only — fixed for desktop in this commit.
+- **`(this commit)`** — Optional MVP per bracket match (Phase 3 of the result system; Phase 1+2 already shipped). Schema: additive `mvpPlayerId: v.optional(v.id("players"))` on `bracketMatches`. New Convex mutation `setMatchMvp(matchId, mvpPlayerId | null)` deployed; validates player belongs to teamA/B of that match. Admin: native MVP `<select>` in BracketMatchCard, saves immediately on change (independent of score Save flow), candidates filtered via `getMvpCandidates` pure helper (8 specs) — only teamA + teamB members, excludes Cadangan / Batal / No-show / Mark-Invalid. Public expanded match panel shows a soft-gold "★ MVP: <nickname>" pill above the roster grid, hidden gracefully if MVP is unset or player can't be resolved. Player Card result-mode display deferred to Phase 4.
+- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf (`background-attachment` removal + `React.memo` on public sections).
+- **`239f58a`** — Vercel Edge Middleware: room-specific OG meta for `/room/:code`. Requires `CONVEX_URL` env on Vercel.
+- **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
 - **`0aae558`** — 100-quote bapak-bapak bank for the Player Team Card with deterministic uniqueness.
 - **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
-- **`1cc8362`** — Player Team Card layout rebalance v2: matchup hero (220 px logos, 60 px VS), `space-between` removes the empty void.
+- **`1cc8362`** — Player Team Card layout rebalance v2.
 - **`86b9573`** — Player Team Card layout rebalance v1.
-- **`4d84299`** — Player Team Card visual refinement: eyebrow + role pill + logo-vs-logo match.
+- **`4d84299`** — Player Team Card visual refinement.
 - **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
-- **`c9367ac`** — Copy Team Lineup: pure helper (12 specs).
 
 ## Definition of Done for any task
 
