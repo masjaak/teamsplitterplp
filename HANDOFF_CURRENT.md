@@ -63,7 +63,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **No "5 player vs 5 player"** on collapsed match cards. Always 5v5 implicit.
 - **Submission lock** is per-room: `plp-submitted-room-<code>-<roomId>`. Convex `submitPlayerToRoom` enforces room-scoped nickname dedupe (case + whitespace normalized).
 - **Edge OG middleware** at `middleware.ts` (repo root) injects room-specific `<title>` / `og:title` / `og:description` / etc. for `/room/:roomCode` requests. Requires server-side env var `CONVEX_URL` on Vercel (NOT `VITE_CONVEX_URL`, which only exists in the browser bundle). Failure mode: returns the unmodified shell.
-- **Use `<AppSelect>` for every dropdown.** Do not introduce raw default `<select>` UI for new admin / product controls. The shared component lives at `src/components/ui/app-select.tsx` — native `<select>` under the hood (accessible, mobile-native picker), styled trigger to match the soft card system. `SoftSelect` (radix-based) is for full-custom dropdowns when needed; `AppSelect` is the default for typed admin pickers.
+- **Use `<SoftSelect>` for every admin dropdown.** Native `<select>` cannot fully style its OPENED menu (Safari / Firefox / Chrome each draw their own OS picker), which breaks the soft-card visual language. The shared component lives at `src/components/ui/soft-select.tsx` — Radix-Select-backed, fully-styled trigger AND popover content. Compact `size="sm"` variant is the canonical inline picker for admin player rows. `tone="destructive"` for excluded statuses. Radix Select disallows `value=""` items — use a sentinel like `"__clear__"` or pass `value={undefined}` for placeholder state. The earlier `AppSelect` (native-select-with-styled-trigger) was a partial fix and has been removed.
 
 ## Convex schema fields that matter
 
@@ -73,16 +73,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — UI consistency: (1) Daftar Player Copy lineup pill restructured from absolute-positioned overlay to a sibling flex child of the toggle button — was floating in the middle of the player list when teams were expanded because it was positioned against the wrapper that contained the roster too. Now sits cleanly in the team header row at all states. (2) New shared `<AppSelect>` styled wrapper (`src/components/ui/app-select.tsx`) — native `<select>` under the hood for accessibility + mobile native picker; styled trigger (rounded-full, soft surface, line-strong border, chevron) to match the app's card system. All 5 admin native selects (status × 2, promote × 2, MVP × 1) converted. Documented invariant: do NOT introduce raw `<select>` UI for new admin / product controls.
-- **`9bbc351`** — Quote bank refactored into role pools (assignedRole-aware). 16 quotes per role × 6 pools.
-- **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` helper (15 specs).
+- **`(this commit)`** — Admin dropdowns: replaced 5 native-`<select>` instances with the existing Radix-backed `SoftSelect` (extended with `size="sm"` + `tone="destructive"` props). Native `<select>` still ships an OS picker even with a styled trigger; the previous AppSelect attempt only fixed the closed look. Now the OPENED menu also matches the soft-card system (rounded surface + soft shadow + check indicator on the selected item). Admin row actions cleaned up: `Hapus` no longer uses the big destructive-fill button — converted to a small destructive-outline matching the height of `Edit` / `Mark Invalid`. AppSelect deleted.
+- **`5f65e95`** — Copy lineup placement fix + initial AppSelect (replaced in this commit).
+- **`9bbc351`** — Quote bank refactored into role pools (assignedRole-aware).
+- **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
 - **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf.
 - **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
 - **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
-- **`0aae558`** — 100-quote bapak-bapak bank (now refactored above into role pools).
+- **`0aae558`** — 100-quote bapak-bapak bank (now refactored into role pools by `9bbc351`).
 - **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
-- **`1cc8362`** — Player Team Card layout rebalance v2.
 
 ## Definition of Done for any task
 

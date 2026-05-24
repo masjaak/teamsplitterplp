@@ -43,7 +43,6 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { AppSelect } from "@/components/ui/app-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
@@ -1514,23 +1513,23 @@ function PlayerList({
                      * desktop too. Tints destructive when the value
                      * is excluded (Batal / No-show) or the player
                      * is hard-marked Invalid. */}
-                    <AppSelect
+                    <SoftSelect
                       size="sm"
                       tone={excluded || !p.is_valid ? "destructive" : "default"}
                       value={p.is_valid ? p.status : "Invalid"}
-                      onChange={(e) => onChangeStatus(p, e.target.value)}
+                      onValueChange={(v) => onChangeStatus(p, v)}
                       disabled={!p.is_valid}
-                      aria-label="Status player"
+                      placeholder="Status"
                     >
                       {!p.is_valid ? (
-                        <option value="Invalid">Invalid</option>
+                        <SoftSelectItem value="Invalid">Invalid</SoftSelectItem>
                       ) : null}
                       {ADMIN_STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
+                        <SoftSelectItem key={s} value={s}>
                           {s}
-                        </option>
+                        </SoftSelectItem>
                       ))}
-                    </AppSelect>
+                    </SoftSelect>
                   </td>
                   <td className="px-3 py-2.5">
                     <span
@@ -1555,26 +1554,27 @@ function PlayerList({
                       >
                         {p.is_valid ? "Mark Invalid" : "Mark Valid"}
                       </button>
-                      <button onClick={() => onDelete(p)} className="btn-danger">
+                      <button
+                        onClick={() => onDelete(p)}
+                        className="rounded-md border border-destructive/40 bg-card px-2.5 py-1 text-xs text-destructive hover:bg-destructive/10"
+                      >
                         Hapus
                       </button>
                       {showPromote && (
-                        <AppSelect
+                        <SoftSelect
                           size="sm"
-                          value=""
-                          onChange={(e) => {
-                            if (e.target.value) onPromote(p, e.target.value);
-                            e.target.value = "";
+                          value={undefined}
+                          onValueChange={(v) => {
+                            if (v) onPromote(p, v);
                           }}
-                          aria-label="Promote ke team"
+                          placeholder="Promote ke..."
                         >
-                          <option value="">Promote ke...</option>
                           {incompleteTeams.map((tn) => (
-                            <option key={tn} value={tn}>
+                            <SoftSelectItem key={tn} value={tn}>
                               {tn}
-                            </option>
+                            </SoftSelectItem>
                           ))}
-                        </AppSelect>
+                        </SoftSelect>
                       )}
                     </div>
                   </td>
@@ -1616,24 +1616,25 @@ function PlayerList({
                     {/* Status dropdown — primary admin control. Tints
                      * destructive when the player is in an excluded
                      * status (Batal / No-show) or marked invalid. */}
-                    <AppSelect
+                    <SoftSelect
                       size="sm"
                       tone={excluded || !p.is_valid ? "destructive" : "default"}
                       value={p.is_valid ? p.status : "Invalid"}
-                      onChange={(e) => onChangeStatus(p, e.target.value)}
+                      onValueChange={(v) => onChangeStatus(p, v)}
                       disabled={!p.is_valid}
-                      aria-label="Status player"
+                      placeholder="Status"
                       className="shrink-0"
+                      align="end"
                     >
                       {!p.is_valid ? (
-                        <option value="Invalid">Invalid</option>
+                        <SoftSelectItem value="Invalid">Invalid</SoftSelectItem>
                       ) : null}
                       {ADMIN_STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
+                        <SoftSelectItem key={s} value={s}>
                           {s}
-                        </option>
+                        </SoftSelectItem>
                       ))}
-                    </AppSelect>
+                    </SoftSelect>
                   </div>
                   <div className="mt-2 text-xs text-muted-foreground">
                     {p.main_role}
@@ -1661,7 +1662,10 @@ function PlayerList({
                     >
                       {p.is_valid ? "Mark Invalid" : "Mark Valid"}
                     </button>
-                    <button onClick={() => onDelete(p)} className="btn-danger">
+                    <button
+                      onClick={() => onDelete(p)}
+                      className="rounded-md border border-destructive/40 bg-card px-2.5 py-1 text-xs text-destructive hover:bg-destructive/10"
+                    >
                       Hapus
                     </button>
                     {/* Promote ke Team — only for Cadangan rows when
@@ -1669,24 +1673,20 @@ function PlayerList({
                      * team in the select to promote this cadangan
                      * into that team with derived role assignment. */}
                     {showPromote && (
-                      <AppSelect
+                      <SoftSelect
                         size="sm"
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) onPromote(p, e.target.value);
-                          // Reset to placeholder so the same option
-                          // can be re-selected if needed.
-                          e.target.value = "";
+                        value={undefined}
+                        onValueChange={(v) => {
+                          if (v) onPromote(p, v);
                         }}
-                        aria-label="Promote ke team"
+                        placeholder="Promote ke..."
                       >
-                        <option value="">Promote ke...</option>
                         {incompleteTeams.map((tn) => (
-                          <option key={tn} value={tn}>
+                          <SoftSelectItem key={tn} value={tn}>
                             {tn}
-                          </option>
+                          </SoftSelectItem>
                         ))}
-                      </AppSelect>
+                      </SoftSelect>
                     )}
                   </div>
                 </li>
@@ -2180,13 +2180,16 @@ function BracketMatchCard({
         <label className="text-xs text-muted-foreground">
           MVP (opsional)
         </label>
-        <AppSelect
+        <SoftSelect
           size="md"
-          className="mt-1 block w-full"
-          value={mvp}
+          className="mt-1 w-full"
+          value={mvp || undefined}
           disabled={saving || mvpCandidates.length === 0}
-          onChange={async (e) => {
-            const next = e.target.value;
+          placeholder="Belum dipilih"
+          onValueChange={async (v) => {
+            // Sentinel '__clear__' ⇢ clear (Radix Select disallows
+            // an item with value="").
+            const next = v === "__clear__" ? "" : v;
             setMvp(next);
             setSaving(true);
             try {
@@ -2202,13 +2205,13 @@ function BracketMatchCard({
             }
           }}
         >
-          <option value="">Belum dipilih</option>
+          <SoftSelectItem value="__clear__">Belum dipilih</SoftSelectItem>
           {mvpCandidates.map((p) => (
-            <option key={p.id} value={p.id}>
+            <SoftSelectItem key={p.id} value={p.id}>
               {p.nickname || p.name} · {p.team_name}
-            </option>
+            </SoftSelectItem>
           ))}
-        </AppSelect>
+        </SoftSelect>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button

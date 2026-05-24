@@ -40,6 +40,17 @@ export type SoftSelectProps = {
   contentClassName?: string;
   /** Where the trigger renders relative to the root viewport. */
   align?: "start" | "center" | "end";
+  /**
+   * Compact variant for inline rows (admin player tables, action
+   * cells). Smaller padding, smaller font; same Radix popover for
+   * the open menu.
+   */
+  size?: "sm" | "md";
+  /**
+   * Tints the trigger destructive-red. Used for excluded statuses
+   * (Batal / No-show / Invalid).
+   */
+  tone?: "default" | "destructive";
   children: React.ReactNode;
 };
 
@@ -52,17 +63,28 @@ export function SoftSelect({
   triggerClassName,
   contentClassName,
   align = "start",
+  size = "md",
+  tone = "default",
   children,
 }: SoftSelectProps) {
+  const triggerSize =
+    size === "sm"
+      ? "h-8 rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold"
+      : "soft-input";
+  const triggerTone =
+    tone === "destructive" ? "text-destructive" : "text-[var(--ink)]";
   return (
     <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Select.Trigger
         className={cn(
-          "soft-input flex items-center justify-between gap-2",
+          "flex items-center justify-between gap-2",
+          triggerSize,
+          triggerTone,
           // Radix sets data-state="open" on the trigger; reflect that in
           // the focus ring so it persists while the panel is open.
           "data-[state=open]:border-[color:var(--action)]",
           "data-[state=open]:shadow-[0_0_0_3px_rgba(30,36,48,0.1)]",
+          "disabled:cursor-not-allowed disabled:opacity-60",
           triggerClassName,
           className,
         )}
@@ -70,7 +92,10 @@ export function SoftSelect({
         <Select.Value placeholder={placeholder} />
         <Select.Icon asChild>
           <ChevronDown
-            className="size-4 shrink-0 text-[var(--ink-muted)] transition-transform data-[state=open]:rotate-180"
+            className={cn(
+              "shrink-0 text-[var(--ink-muted)] transition-transform data-[state=open]:rotate-180",
+              size === "sm" ? "size-3.5" : "size-4",
+            )}
             aria-hidden
           />
         </Select.Icon>
