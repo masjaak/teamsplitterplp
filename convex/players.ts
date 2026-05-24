@@ -239,6 +239,64 @@ export const deletePlayer = mutation({
   },
 });
 
+/**
+ * Promote a Cadangan / Batal-restored player into a team that has an
+ * open slot. Used by admin's "Promote cadangan" flow when an active
+ * player is marked Batal/No-show after Split Team has run.
+ *
+ * Effects (atomic per player):
+ *   - status      → "Ready"
+ *   - teamName    → <target team>
+ *   - assignedRole → caller-derived role (or kept blank → fallback)
+ *   - updatedAt   → now
+ *
+ * Validates:
+ *   - player exists and belongs to the given room
+ *   - teamName is non-empty
+ *
+ * Does NOT enforce a 5-player cap server-side — that invariant is
+ * the caller's responsibility (admin UI checks team size before
+ * showing the promote action). Render-time clampActiveRoster is the
+ * fallback safety net.
+ */
+export const promotePlayerToTeam = mutation({
+  args: {
+    roomCode: v.string(),
+    playerId: v.id("players"),
+    teamName: v.string(),
+    assignedRole: v.optional(v.string()),
+  },
+  handler: async (ctx, { roomCode, playerId, teamName, assignedRole }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as { roomId?: string };
+    if (p.roomId !== room._id) {
+      throw new ConvexError("Player bukan dari room ini.");
+    }
+
+    const team = teamName.trim();
+    if (!team) throw new ConvexError("Nama team tidak boleh kosong.");
+
+    const now = Date.now();
+    const patch: {
+      status: string;
+      teamName: string;
+      updatedAt: number;
+      assignedRole?: string;
+    } = { status: "Ready", teamName: team, updatedAt: now };
+    const role = assignedRole?.trim();
+    if (role) patch.assignedRole = role;
+    await ctx.db.patch(playerId, patch);
+    return null;
+  },
+});
+
 export const markPlayerValid = mutation({
   args: { id: v.id("players"), isValid: v.boolean() },
   handler: async (ctx, { id, isValid }) => {

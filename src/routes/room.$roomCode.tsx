@@ -42,6 +42,7 @@ import { buildShareText } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { getPlayerCardQuote } from "@/lib/share-quote-bank";
+import { isExcludedFromActive } from "@/lib/player-status";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -889,6 +890,9 @@ function PublicParticipantList({
     const byTeam = new Map<string, Player[]>();
     const unassigned: Player[] = [];
     for (const p of players) {
+      // Hide Batal/No-show from the public Daftar Player. Admin
+      // still sees them on the dashboard.
+      if (isExcludedFromActive(p.status)) continue;
       if (p.team_name) {
         const arr = byTeam.get(p.team_name);
         if (arr) arr.push(p);
@@ -1224,6 +1228,10 @@ function PublicBracketSection({
     const map = new Map<string, Player[]>();
     for (const p of players) {
       if (!p.team_name) continue;
+      // Exclude Batal / No-show from the active match roster. The
+      // record is preserved (admin sees them), but the public
+      // panel shows the active 5v5 only.
+      if (isExcludedFromActive(p.status)) continue;
       const key = p.team_name.toLowerCase();
       const arr = map.get(key);
       if (arr) {

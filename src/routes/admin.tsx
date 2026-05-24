@@ -8,14 +8,20 @@ import {
   countValidPlayersByRoom,
   assignTeamsToPlayers,
   clearTeamAssignmentsForRoom,
+  promotePlayerToTeam,
   ROLES,
   RANKS,
   STATUSES,
+  ADMIN_STATUS_OPTIONS,
   type Player,
   type Role,
   type Rank,
   type Status,
 } from "@/lib/players";
+import {
+  derivePromotionRole,
+  isExcludedFromActive,
+} from "@/lib/player-status";
 import {
   splitTeams,
   formatWhatsApp,
@@ -421,6 +427,68 @@ function Dashboard() {
     }
   }
 
+  async function changeStatus(p: Player, nextStatus: string) {
+    if (p.status === nextStatus) return;
+    try {
+      await updatePlayer(p.id, { status: nextStatus as Status });
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal ubah status."));
+    }
+  }
+
+  async function promoteCadangan(p: Player, teamName: string) {
+    if (!selectedRoom) return;
+    const role = derivePromotionRole(missingRolesByTeam[teamName] ?? "", p);
+    try {
+      await promotePlayerToTeam({
+        roomCode: selectedRoom.roomCode,
+        playerId: p.id,
+        teamName,
+        assignedRole: role,
+      });
+      toast.success(`Promote ${p.nickname} ke ${teamName}.`);
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal promote cadangan."));
+    }
+  }
+
+  // Teams with < 5 active players (where some Batal/No-show happened
+  // after Split Team). Surface a "Promote ke <Team>" pill on each
+  // Cadangan row in PlayerList.
+  const { incompleteTeams, missingRolesByTeam } = useMemo(() => {
+    if (!result || brandedSelection.length === 0) {
+      return {
+        incompleteTeams: [] as string[],
+        missingRolesByTeam: {} as Record<string, string>,
+      };
+    }
+    const incomplete: string[] = [];
+    const missing: Record<string, string> = {};
+    // Use the splitter's own team.slots structure as the source of
+    // truth for which roles each team should have.
+    for (const team of result.teams) {
+      const branded =
+        brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
+      const teamPlayers = players.filter(
+        (pl) =>
+          pl.team_name === branded.name && !isExcludedFromActive(pl.status),
+      );
+      if (teamPlayers.length < 5) {
+        incomplete.push(branded.name);
+        // Find which canonical role is missing — the first role from
+        // team.slots.role that nobody on the active team is filling.
+        const filledRoles = new Set(
+          teamPlayers.map((pl) => pl.assigned_role).filter(Boolean),
+        );
+        const slot = team.slots.find((s) => !filledRoles.has(s.role));
+        missing[branded.name] = slot ? slot.role : "";
+      }
+    }
+    return { incompleteTeams: incomplete, missingRolesByTeam: missing };
+  }, [result, brandedSelection, players]);
+
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-6xl">
@@ -619,6 +687,9 @@ function Dashboard() {
                   onEdit={setEditing}
                   onToggleValid={toggleValid}
                   onDelete={removePlayer}
+                  onChangeStatus={changeStatus}
+                  onPromote={promoteCadangan}
+                  incompleteTeams={incompleteTeams}
                 />
               )}
             </section>
@@ -1390,11 +1461,19 @@ function PlayerList({
   onEdit,
   onToggleValid,
   onDelete,
+  onChangeStatus,
+  onPromote,
+  incompleteTeams,
 }: {
   players: Player[];
   onEdit: (p: Player) => void;
   onToggleValid: (p: Player) => void;
   onDelete: (p: Player) => void;
+  onChangeStatus: (p: Player, nextStatus: string) => void;
+  onPromote: (p: Player, teamName: string) => void;
+  /** Team names with < 5 active players. When non-empty, Cadangan
+   *  rows show a "Promote ke <Team>" select. */
+  incompleteTeams: string[];
 }) {
   return (
     <>
@@ -1451,49 +1530,103 @@ function PlayerList({
           // (rows inside a single rounded surface). Logic / actions
           // unchanged.
           <ul className="soft-card-flat divide-y divide-[var(--line)]">
-            {players.map((p) => (
-              <li key={p.id} className="px-4 py-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div
-                      className="truncate font-semibold"
-                      style={{ overflowWrap: "anywhere" }}
+            {players.map((p) => {
+              const excluded = isExcludedFromActive(p.status);
+              const showPromote =
+                p.status === "Cadangan" && incompleteTeams.length > 0;
+              return (
+                <li key={p.id} className="px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div
+                        className="truncate font-semibold"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        {p.name}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {p.nickname}
+                      </div>
+                    </div>
+                    {/* Status dropdown — primary admin control. Tints
+                     * destructive when the player is in an excluded
+                     * status (Batal / No-show) or marked invalid. */}
+                    <select
+                      value={p.is_valid ? p.status : "Invalid"}
+                      onChange={(e) => onChangeStatus(p, e.target.value)}
+                      disabled={!p.is_valid}
+                      aria-label="Status player"
+                      className={`shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs ${
+                        excluded || !p.is_valid ? "text-destructive" : ""
+                      }`}
                     >
-                      {p.name}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {p.nickname}
-                    </div>
+                      {!p.is_valid ? (
+                        <option value="Invalid">Invalid</option>
+                      ) : null}
+                      {ADMIN_STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <span
-                    className={`shrink-0 text-xs ${p.is_valid ? "text-muted-foreground" : "text-destructive"}`}
-                  >
-                    {p.is_valid ? p.status : "Invalid"}
-                  </span>
-                </div>
-                <div className="mt-2 text-xs text-muted-foreground">
-                  {p.main_role}
-                  {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <button
-                    onClick={() => onEdit(p)}
-                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => onToggleValid(p)}
-                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
-                  >
-                    {p.is_valid ? "Mark Invalid" : "Mark Valid"}
-                  </button>
-                  <button onClick={() => onDelete(p)} className="btn-danger">
-                    Hapus
-                  </button>
-                </div>
-              </li>
-            ))}
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {p.main_role}
+                    {p.secondary_role ? ` / ${p.secondary_role}` : ""} ·{" "}
+                    {p.rank}
+                    {p.team_name ? (
+                      <>
+                        {" · "}
+                        <span className="text-foreground">
+                          {p.team_name}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <button
+                      onClick={() => onEdit(p)}
+                      className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => onToggleValid(p)}
+                      className="rounded-md border border-border bg-card px-2.5 py-1 text-xs"
+                    >
+                      {p.is_valid ? "Mark Invalid" : "Mark Valid"}
+                    </button>
+                    <button onClick={() => onDelete(p)} className="btn-danger">
+                      Hapus
+                    </button>
+                    {/* Promote ke Team — only for Cadangan rows when
+                     * at least one active team is short of 5. Tap a
+                     * team in the select to promote this cadangan
+                     * into that team with derived role assignment. */}
+                    {showPromote && (
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) onPromote(p, e.target.value);
+                          // Reset to placeholder so the same option
+                          // can be re-selected if needed.
+                          e.target.value = "";
+                        }}
+                        aria-label="Promote ke team"
+                        className="rounded-md border border-border bg-card px-2 py-1 text-xs"
+                      >
+                        <option value="">Promote ke ▾</option>
+                        {incompleteTeams.map((tn) => (
+                          <option key={tn} value={tn}>
+                            {tn}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

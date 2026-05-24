@@ -32,12 +32,28 @@ export const RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
+// Public form statuses — what a player picks when they register.
+// Stays exactly 3 to keep the form simple and the radio buttons tight.
 export const STATUSES = ["Ready", "Tentative", "Cadangan"] as const;
+
+// Admin-only operational statuses — used in the admin dashboard once
+// the room is split. Active-eligible: Ready / Tentative / Cadangan.
+// Excluded from the active roster on the public page: Batal / No-show.
+//
+// Schema column is v.string() so adding statuses is non-breaking —
+// existing rows still validate, no migration needed.
+export const ADMIN_STATUS_OPTIONS = [
+  "Ready",
+  "Tentative",
+  "Cadangan",
+  "Batal",
+  "No-show",
+] as const;
 
 export type Role = (typeof ROLES)[number];
 export type CoreRole = (typeof CORE_ROLES)[number];
 export type Rank = (typeof RANKS)[number];
-export type Status = (typeof STATUSES)[number];
+export type Status = (typeof ADMIN_STATUS_OPTIONS)[number];
 
 export type Player = {
   id: string;
@@ -247,4 +263,18 @@ export async function clearTeamAssignmentsForRoom(
   return (await client().mutation(api.players.clearTeamAssignmentsForRoom, {
     roomCode,
   })) as { cleared: number };
+}
+
+/**
+ * Promote a Cadangan player into a team with an open slot. Used by
+ * admin when a player is marked Batal/No-show after Split Team has
+ * run — keeps match pairings stable and only swaps roster members.
+ */
+export async function promotePlayerToTeam(opts: {
+  roomCode: string;
+  playerId: string;
+  teamName: string;
+  assignedRole?: string;
+}): Promise<void> {
+  await client().mutation(api.players.promotePlayerToTeam, opts);
 }

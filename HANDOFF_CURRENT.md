@@ -46,6 +46,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Homepage filter tabs | `src/lib/room-filter.ts` | `room-filter.test.ts` (9) |
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
+| Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
 | Player card quote bank + selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (13) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
@@ -68,16 +69,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — 100-quote bapak-bapak bank for the Player Team Card "Misi Malam Ini" line. Pure `getPlayerCardQuote({roomId, playerId, nickname, allPlayerIds})` helper (13 specs) — deterministic per (room, player), distributes UNIQUE quotes across all players in the same room when ≤100 via FNV-1a + LCG-seeded Fisher-Yates shuffle. Wired into both Share My Team copy-text AND the downloadable card so the same player sees the same quote everywhere. `buildShareText` extended with optional `quote` override (existing 10 specs unchanged).
-- **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs) + "Copy jadwal" pill on the Jadwal Match section header.
+- **`(this commit)`** — admin player status + promote cadangan flow. Status union widened to include `Batal` / `No-show` (no schema change — column was already `v.string()`). Pure helpers `isExcludedFromActive` / `getActivePlayers` / `derivePromotionRole` (14 specs). Public route hides Batal/No-show from match roster + Daftar Player (admin still sees them). Admin mobile player row now has a **status dropdown** (Ready / Tentative / Cadangan / Batal / No-show) and a **"Promote ke ▾"** select on Cadangan rows when a team has < 5 active players. New additive Convex mutation `promotePlayerToTeam(roomCode, playerId, teamName, assignedRole?)` deployed to `mellow-ermine-742`. Match pairings stay stable on swap — no Reset Teams needed.
+- **`0aae558`** — 100-quote bapak-bapak bank for the Player Team Card with deterministic uniqueness.
+- **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
 - **`1cc8362`** — Player Team Card layout rebalance v2: matchup hero (220 px logos, 60 px VS), `space-between` removes the empty void.
-- **`86b9573`** — Player Team Card layout rebalance v1: 170 px logos, footer enriched.
+- **`86b9573`** — Player Team Card layout rebalance v1.
 - **`4d84299`** — Player Team Card visual refinement: eyebrow + role pill + logo-vs-logo match.
 - **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
 - **`c9367ac`** — Copy Team Lineup: pure helper (12 specs).
 - **`0056b69`** — Share My Team: pure helpers (10 specs).
 - **`a5fcd62`** — admin mobile player list: rows-in-one-card.
-- **`765ba38`** — soft 3D raised card visuals: token-level lift.
 
 ## Definition of Done for any task
 
