@@ -1,5 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import {
   ROLES,
@@ -871,7 +878,7 @@ function findOpponentTeamName(
   return null;
 }
 
-function PublicParticipantList({
+function PublicParticipantListImpl({
   players,
   roomTitle,
   roomCode,
@@ -1205,7 +1212,7 @@ function PlayerCompactRow({ player }: { player: Player }) {
   );
 }
 
-function PublicBracketSection({
+function PublicBracketSectionImpl({
   bracket,
   matches,
   players,
@@ -1578,3 +1585,12 @@ function RosterColumn({
     </section>
   );
 }
+
+
+// PERF: Wrap the public sections in React.memo so typing in the
+// RoomForm doesn't re-render the (large) bracket + Daftar Player
+// trees on every keystroke. Their props are stable references —
+// `players`, `bracket.matches`, `roomTitle`, `roomCode` — so the
+// default shallow-equality bail-out is safe and effective.
+const PublicBracketSection = memo(PublicBracketSectionImpl);
+const PublicParticipantList = memo(PublicParticipantListImpl);

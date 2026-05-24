@@ -135,11 +135,18 @@
     color: var(--ink);
   }
 
-  /* Subtle mesh gradient on the body — soft pale-blue, cream, and lavender
-   * clouds blended over the warm off-white base. Low saturation, large
-   * blur radii so it never competes with cards or text. Fixed-attachment
-   * so scrolling doesn't drag the gradient with content. */
-  body {
+  /* Subtle mesh gradient as a fixed-positioned pseudo-element on its
+   * own composite layer. Previous version used `background-attachment:
+   * fixed` on the body which forces a full-viewport repaint on every
+   * scroll frame on iOS Safari, Firefox, and several mobile Chromes —
+   * that was the dominant cause of "heavy scroll" reports. The new
+   * approach is identical visually but the gradient lives on a GPU-
+   * composited layer that doesn't repaint while content scrolls. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
     background-image:
       radial-gradient(
         ellipse 80% 60% at 18% 10%,
@@ -157,9 +164,9 @@
         rgba(224, 220, 232, 0) 65%
       ),
       linear-gradient(135deg, #e6e6e2 0%, #ebebe6 100%);
-    background-attachment: fixed;
     background-size: cover;
     background-position: center;
+    pointer-events: none;
   }
 }
 

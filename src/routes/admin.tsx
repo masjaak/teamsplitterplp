@@ -1492,30 +1492,92 @@ function PlayerList({
             </tr>
           </thead>
           <tbody>
-            {players.map((p) => (
-              <tr key={p.id} className="border-t border-border">
-                <td className="px-3 py-2.5">{p.name}</td>
-                <td className="px-3 py-2.5">{p.nickname}</td>
-                <td className="px-3 py-2.5">{p.main_role}</td>
-                <td className="px-3 py-2.5 text-muted-foreground">{p.secondary_role ?? "—"}</td>
-                <td className="px-3 py-2.5">{p.rank}</td>
-                <td className="px-3 py-2.5">{p.status}</td>
-                <td className="px-3 py-2.5">
-                  <span className={p.is_valid ? "text-foreground" : "text-destructive"}>
-                    {p.is_valid ? "Valid" : "Invalid"}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-right">
-                  <div className="inline-flex gap-1.5">
-                    <button onClick={() => onEdit(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary">Edit</button>
-                    <button onClick={() => onToggleValid(p)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary">
-                      {p.is_valid ? "Mark Invalid" : "Mark Valid"}
-                    </button>
-                    <button onClick={() => onDelete(p)} className="btn-danger">Hapus</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {players.map((p) => {
+              const excluded = isExcludedFromActive(p.status);
+              const showPromote =
+                p.status === "Cadangan" && incompleteTeams.length > 0;
+              return (
+                <tr key={p.id} className="border-t border-border">
+                  <td className="px-3 py-2.5">{p.name}</td>
+                  <td className="px-3 py-2.5">{p.nickname}</td>
+                  <td className="px-3 py-2.5">{p.main_role}</td>
+                  <td className="px-3 py-2.5 text-muted-foreground">
+                    {p.secondary_role ?? "—"}
+                  </td>
+                  <td className="px-3 py-2.5">{p.rank}</td>
+                  <td className="px-3 py-2.5">
+                    {/* Status dropdown — primary admin control on
+                     * desktop too. Tints destructive when the value
+                     * is excluded (Batal / No-show) or the player
+                     * is hard-marked Invalid. */}
+                    <select
+                      value={p.is_valid ? p.status : "Invalid"}
+                      onChange={(e) => onChangeStatus(p, e.target.value)}
+                      disabled={!p.is_valid}
+                      aria-label="Status player"
+                      className={`rounded-md border border-border bg-card px-2 py-1 text-xs ${
+                        excluded || !p.is_valid ? "text-destructive" : ""
+                      }`}
+                    >
+                      {!p.is_valid ? (
+                        <option value="Invalid">Invalid</option>
+                      ) : null}
+                      {ADMIN_STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span
+                      className={
+                        p.is_valid ? "text-foreground" : "text-destructive"
+                      }
+                    >
+                      {p.is_valid ? "Valid" : "Invalid"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <button
+                        onClick={() => onEdit(p)}
+                        className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => onToggleValid(p)}
+                        className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
+                      >
+                        {p.is_valid ? "Mark Invalid" : "Mark Valid"}
+                      </button>
+                      <button onClick={() => onDelete(p)} className="btn-danger">
+                        Hapus
+                      </button>
+                      {showPromote && (
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) onPromote(p, e.target.value);
+                            e.target.value = "";
+                          }}
+                          aria-label="Promote ke team"
+                          className="rounded-md border border-border bg-card px-2 py-1 text-xs"
+                        >
+                          <option value="">Promote ke ▾</option>
+                          {incompleteTeams.map((tn) => (
+                            <option key={tn} value={tn}>
+                              {tn}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
