@@ -24,6 +24,11 @@ import {
 } from "@/lib/player-status";
 import { getMvpCandidates } from "@/lib/mvp-candidates";
 import {
+  getRoomHealthCheck,
+  type HealthSeverity,
+  type HealthCheck,
+} from "@/lib/room-health-check";
+import {
   splitTeams,
   formatWhatsApp,
   exportCsv,
@@ -545,6 +550,10 @@ function Dashboard() {
               <Stat label="Tim Lengkap" value={stats.complete} />
               <Stat label="Waiting List" value={stats.waiting} />
             </section>
+
+            {/* Room Health — pre-mabar sanity check (admin-only,
+              * non-blocking). Hidden when room is empty + no bracket. */}
+            <RoomHealthPanel room={selectedRoom} players={players} />
 
             {/* Actions */}
             <section className="mb-6 flex flex-wrap gap-2">
@@ -1836,6 +1845,148 @@ function SettingField({
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
+  );
+}
+
+// ============================================================================
+// Room Health panel — pre-mabar sanity check
+// ============================================================================
+//
+// Compact admin-only panel that surfaces invariant violations the
+// admin can fix BEFORE a mabar starts. Pure derivation via
+// `getRoomHealthCheck` (16 specs); this component is just a thin
+// renderer + a one-shot bracket fetch.
+//
+// Severity ladder mapped to badge tone:
+//   ok      → "Sehat" (subtle green)
+//   warning → "Perlu dicek" (amber)
+//   error   → "Ada masalah" (red, must-fix)
+
+function RoomHealthPanel({
+  room,
+  players,
+}: {
+  room: { roomCode: string; maxPlayers: number; status?: string };
+  players: Player[];
+}) {
+  const [matches, setMatches] = useState<BracketMatchRow[]>([]);
+
+  // Re-fetch when room changes OR player list changes (proxy for any
+  // admin action that might have touched the bracket — Split, Reset,
+  // result entry, MVP edit). Keeps the panel reactive without a
+  // heavy live subscription.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const board = await getBracketBoard(room.roomCode);
+        if (cancelled) return;
+        setMatches(board?.matches ?? []);
+      } catch {
+        if (!cancelled) setMatches([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [room.roomCode, players]);
+
+  const health = useMemo(
+    () => getRoomHealthCheck({ room, players, matches }),
+    [room, players, matches],
+  );
+
+  // Hide the panel entirely when the room is empty AND has no
+  // bracket — there's nothing to assess yet.
+  if (players.length === 0 && matches.length === 0) return null;
+
+  return (
+    <section className="mb-6 soft-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            Room Health
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Cek otomatis sebelum mabar mulai. Tidak memblokir aksi.
+          </p>
+        </div>
+        <HealthBadge severity={health.overall} />
+      </div>
+      {health.overall !== "ok" && (
+        <ul className="mt-3 space-y-2">
+          {health.checks
+            .filter((c) => c.severity !== "ok")
+            .map((c) => (
+              <HealthCheckRow key={c.id} check={c} />
+            ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function HealthBadge({ severity }: { severity: HealthSeverity }) {
+  const { label, classes } = healthBadgeStyle(severity);
+  return (
+    <span
+      className={
+        "inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider " +
+        classes
+      }
+    >
+      {label}
+    </span>
+  );
+}
+
+function healthBadgeStyle(severity: HealthSeverity): {
+  label: string;
+  classes: string;
+} {
+  if (severity === "error") {
+    return {
+      label: "Ada masalah",
+      classes:
+        "border-destructive/40 bg-destructive/10 text-destructive",
+    };
+  }
+  if (severity === "warning") {
+    return {
+      label: "Perlu dicek",
+      // Amber via inline-safe Tailwind tokens already used elsewhere
+      // in the app (status pills). Keeps the visual language calm.
+      classes:
+        "border-amber-300/60 bg-amber-50 text-amber-700",
+    };
+  }
+  return {
+    label: "Sehat",
+    classes:
+      "border-emerald-300/60 bg-emerald-50 text-emerald-700",
+  };
+}
+
+function HealthCheckRow({ check }: { check: HealthCheck }) {
+  const isError = check.severity === "error";
+  return (
+    <li
+      className={
+        "rounded-lg border px-3 py-2 text-xs " +
+        (isError
+          ? "border-destructive/40 bg-destructive/5 text-destructive"
+          : "border-amber-200/60 bg-amber-50/60 text-amber-800")
+      }
+    >
+      <div className="font-semibold">{check.message}</div>
+      {check.details && check.details.length > 0 && (
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          {check.details.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
 
