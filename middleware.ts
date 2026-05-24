@@ -1,0 +1,239 @@
+// Vercel Edge Middleware — room-specific Open Graph injection.
+//
+// WHY THIS EXISTS
+//
+// The app ships as a Vite SPA: every URL serves the same prerendered
+// `dist/client/index.html`, which carries the global OG meta from
+// `src/routes/__root.tsx`. WhatsApp / Discord / Twitter crawlers
+// don't execute JS, so they only ever see the homepage's OG when a
+// user shares a `/room/<code>` link.
+//
+// This middleware intercepts `/room/<code>` (and `/room/<code>/...`)
+// requests at the Edge, fetches the static `index.html`, queries
+// Convex for the actual room state, and rewrites the OG-related
+// meta tags before returning the response. Crawlers see room-
+// specific previews; humans get the same SPA shell as before, just
+// with the right meta tags pre-populated for the route they land on.
+//
+// IMPLEMENTATION CONTRACT
+//
+//   matcher       : "/room/:path*" (Vercel-style)
+//   runtime       : Edge (V8 isolate, fetch-only)
+//   side effects  : 1 internal fetch of /index.html, 1-3 Convex
+//                   queries (cached on Vercel's Edge for 60s).
+//   data sources  : Convex via ConvexHttpClient, server-side env
+//                   var CONVEX_URL (NOT VITE_CONVEX_URL — that
+//                   only exists in the browser bundle).
+//   failure mode  : on ANY error, returns the unmodified
+//                   index.html. Never blocks the user.
+//
+// WHATSAPP CACHING
+//
+// Once a URL has been fetched by WhatsApp's crawler, the preview is
+// cached for 7+ days. Status changes (Open → Closed → Finished)
+// won't refresh the preview until cache expiry. Acceptable for
+// internal mabar use.
+
+import { ConvexHttpClient } from "convex/browser";
+import { api } from "./convex/_generated/api";
+
+export const config = {
+  // Match /room/<code> and any sub-path (e.g. /room/<code>/bracket).
+  matcher: "/room/:path*",
+};
+
+const FALLBACK_TITLE = "Pak Login Pak Team Splitter";
+const FALLBACK_DESC =
+  "Tool mabar untuk daftar, split team, lihat roster, dan share hasil ke WhatsApp.";
+const ROOT_OG_IMAGE = "/og-image.png";
+
+type RoomLike = {
+  title: string;
+  status: "Open" | "Closed" | "Archived";
+  matchTime: string;
+  registrationDeadline: string;
+  maxPlayers: number;
+};
+
+type BracketLike = { status: string } | null;
+
+type OgState = {
+  title: string;
+  description: string;
+};
+
+/**
+ * Decide the OG copy from room + bracket + count. Mirrors the user's
+ * spec exactly:
+ *   Open + no bracket           → '<title> · Pak Login Pak Team Splitter'
+ *                                 'Open · N/M player · Form tutup HH.MM'
+ *   Bracket Finished            → '<title> selesai'
+ *                                 'Cek hasil match dan recap mabar.'
+ *   Bracket exists (Active)     → 'Roster <title> sudah keluar'
+ *                                 'Cek jadwal match, team kamu, dan daftar player.'
+ *   Closed + no bracket         → '<title> · Form sudah ditutup'
+ *                                 'Tunggu admin split team dan cek roster di link room.'
+ *   Room not found / errors     → fallback global copy
+ */
+function deriveOg(
+  room: RoomLike | null,
+  bracket: BracketLike,
+  validCount: number,
+): OgState {
+  if (!room) {
+    return { title: FALLBACK_TITLE, description: FALLBACK_DESC };
+  }
+  if (bracket?.status === "Finished") {
+    return {
+      title: `${room.title} selesai`,
+      description: "Cek hasil match dan recap mabar.",
+    };
+  }
+  if (bracket && bracket.status !== "Finished") {
+    return {
+      title: `Roster ${room.title} sudah keluar`,
+      description: "Cek jadwal match, team kamu, dan daftar player.",
+    };
+  }
+  if (room.status !== "Open") {
+    return {
+      title: `${room.title} · Form sudah ditutup`,
+      description:
+        "Tunggu admin split team dan cek roster di link room.",
+    };
+  }
+  return {
+    title: `${room.title} · Pak Login Pak Team Splitter`,
+    description: `Open · ${validCount}/${room.maxPlayers} player · Form tutup ${room.registrationDeadline}`,
+  };
+}
+
+/**
+ * HTML-escape a string for safe insertion into a meta `content="..."`
+ * attribute. Targets the four characters that can break out of an
+ * attribute value: ", &, <, >.
+ */
+function escAttr(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
+ * Replace the `content="..."` value of a meta tag matching a given
+ * key/value pair (e.g. `property="og:title"`). Single-tag scope; the
+ * regex is non-greedy and stops at the first `>`.
+ */
+function setMetaContent(
+  html: string,
+  attrPair: string,
+  newContent: string,
+): string {
+  // Matches:  <meta {attrPair} ... content="OLD" ... />
+  //   or     <meta ... content="OLD" ... {attrPair} ... />
+  // Both orderings handled by two passes.
+  const safe = escAttr(newContent);
+  const a = new RegExp(
+    `(<meta[^>]*${attrPair}[^>]*content=")[^"]*(")`,
+    "i",
+  );
+  if (a.test(html)) return html.replace(a, `$1${safe}$2`);
+  const b = new RegExp(
+    `(<meta[^>]*content=")[^"]*("[^>]*${attrPair}[^>]*>)`,
+    "i",
+  );
+  return html.replace(b, `$1${safe}$2`);
+}
+
+function setTitle(html: string, title: string): string {
+  return html.replace(
+    /<title>[^<]*<\/title>/i,
+    `<title>${escAttr(title)}</title>`,
+  );
+}
+
+/**
+ * Inject `<meta property="og:url">` if absent — index.html doesn't
+ * ship one today. Insertion site: just before the closing </head>.
+ */
+function ensureOgUrl(html: string, url: string): string {
+  if (/property=["']og:url["']/i.test(html)) {
+    return setMetaContent(html, `property="og:url"`, url);
+  }
+  return html.replace(
+    /<\/head>/i,
+    `<meta property="og:url" content="${escAttr(url)}"/></head>`,
+  );
+}
+
+export default async function middleware(request: Request) {
+  const url = new URL(request.url);
+  // Strict path: /room/<code> or /room/<code>/<rest>
+  const m = url.pathname.match(/^\/room\/([^/]+)(?:\/.*)?$/);
+  if (!m) return; // not our concern; let SPA serve normally
+  const roomCode = decodeURIComponent(m[1]);
+
+  // 1) Fetch the static index.html that the SPA shell is built into.
+  // We re-fetch it from the same origin so we always see the latest
+  // build's HTML (no need to hard-code paths from this code).
+  const shellRes = await fetch(new URL("/index.html", url.origin), {
+    headers: { "user-agent": request.headers.get("user-agent") ?? "" },
+  });
+  if (!shellRes.ok) return; // serve fallback silently
+  let html = await shellRes.text();
+
+  // 2) Resolve room state. Wrapped in try/catch so a Convex hiccup
+  //    never breaks page loads — we just return the unmodified
+  //    shell on any failure.
+  let og: OgState = { title: FALLBACK_TITLE, description: FALLBACK_DESC };
+  try {
+    const convexUrl = process.env.CONVEX_URL;
+    if (convexUrl) {
+      const convex = new ConvexHttpClient(convexUrl);
+      const [room, bracketBoard, validCount] = await Promise.all([
+        convex.query(api.rooms.getRoomByCode, { roomCode }),
+        convex
+          .query(api.brackets.getBracketByRoom, { roomCode })
+          .catch(() => null),
+        convex
+          .query(api.players.getValidPlayerCountByRoom, { roomCode })
+          .catch(() => 0),
+      ]);
+      og = deriveOg(
+        (room as RoomLike | null) ?? null,
+        (bracketBoard as BracketLike) ?? null,
+        Number(validCount) || 0,
+      );
+    }
+  } catch {
+    // fallback already set
+  }
+
+  // 3) Rewrite meta tags. Order: title first, then meta tags by
+  //    selector. Each setMetaContent call is a no-op if the tag
+  //    isn't present, so adding more tags later is safe.
+  html = setTitle(html, og.title);
+  html = setMetaContent(html, `name="description"`, og.description);
+  html = setMetaContent(html, `property="og:title"`, og.title);
+  html = setMetaContent(html, `property="og:description"`, og.description);
+  // og:image stays at the global PNG for now (Phase 2 scope).
+  html = setMetaContent(html, `property="og:image"`, ROOT_OG_IMAGE);
+  html = setMetaContent(html, `name="twitter:title"`, og.title);
+  html = setMetaContent(html, `name="twitter:description"`, og.description);
+  html = setMetaContent(html, `name="twitter:image"`, ROOT_OG_IMAGE);
+  // og:url is not in the static shell — inject it.
+  html = ensureOgUrl(html, `${url.origin}${url.pathname}`);
+
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      // Short Edge cache so a flurry of crawler hits doesn't slam
+      // Convex. WhatsApp will cache the response for ~7 days
+      // independently — that's the dominant constraint, not ours.
+      "cache-control":
+        "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+    },
+  });
+}

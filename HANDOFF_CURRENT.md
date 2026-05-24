@@ -60,6 +60,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **Logos only at team-level**: collapsed match row, expanded roster team header (when shown), Daftar Player team accordion header, admin team-result card. Never on player rows.
 - **No "5 player vs 5 player"** on collapsed match cards. Always 5v5 implicit.
 - **Submission lock** is per-room: `plp-submitted-room-<code>-<roomId>`. Convex `submitPlayerToRoom` enforces room-scoped nickname dedupe (case + whitespace normalized).
+- **Edge OG middleware** at `middleware.ts` (repo root) injects room-specific `<title>` / `og:title` / `og:description` / etc. for `/room/:roomCode` requests. Requires server-side env var `CONVEX_URL` on Vercel (NOT `VITE_CONVEX_URL`, which only exists in the browser bundle). Failure mode: returns the unmodified shell.
 
 ## Convex schema fields that matter
 
@@ -69,7 +70,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — admin player status + promote cadangan flow. Status union widened to include `Batal` / `No-show` (no schema change — column was already `v.string()`). Pure helpers `isExcludedFromActive` / `getActivePlayers` / `derivePromotionRole` (14 specs). Public route hides Batal/No-show from match roster + Daftar Player (admin still sees them). Admin mobile player row now has a **status dropdown** (Ready / Tentative / Cadangan / Batal / No-show) and a **"Promote ke ▾"** select on Cadangan rows when a team has < 5 active players. New additive Convex mutation `promotePlayerToTeam(roomCode, playerId, teamName, assignedRole?)` deployed to `mellow-ermine-742`. Match pairings stay stable on swap — no Reset Teams needed.
+- **`(this commit)`** — Vercel Edge Middleware (`middleware.ts` at repo root) injects room-specific OG meta for `/room/:roomCode`. Per-room `<title>` / `og:title` / `og:description` / `twitter:*` / `og:url` rewritten before the response leaves the Edge so WhatsApp / Discord / Twitter crawlers see the right preview. Copy varies by state: Open + form details, Closed + waiting message, Roster generated, Finished. `og:image` still global `/og-image.png` (Phase 3 not done). Requires `CONVEX_URL` env var on Vercel. Falls back to global meta on any error.
+- **`712aa75`** — admin player status + promote cadangan flow. Status union widened to include `Batal` / `No-show` (no schema change). `promotePlayerToTeam` Convex mutation deployed.
 - **`0aae558`** — 100-quote bapak-bapak bank for the Player Team Card with deterministic uniqueness.
 - **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
 - **`1cc8362`** — Player Team Card layout rebalance v2: matchup hero (220 px logos, 60 px VS), `space-between` removes the empty void.
@@ -78,7 +80,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
 - **`c9367ac`** — Copy Team Lineup: pure helper (12 specs).
 - **`0056b69`** — Share My Team: pure helpers (10 specs).
-- **`a5fcd62`** — admin mobile player list: rows-in-one-card.
 
 ## Definition of Done for any task
 
