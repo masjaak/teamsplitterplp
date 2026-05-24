@@ -46,6 +46,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Homepage filter tabs | `src/lib/room-filter.ts` | `room-filter.test.ts` (9) |
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
+| Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
 
 ## Hard invariants (do not break)
@@ -66,7 +67,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Player Team Card layout rebalance v2: matchup is now the visual hero — logos enlarged to 220 px each (was 170), "VS" to 60 px font-weight 900, caption to 30 px. Identity compacted (logo 200, nickname 56, team name 24, role pill 20) and gets its own `border-bottom` divider. Layout swapped from `gap + marginTop:auto` to `justifyContent: space-between` so the canvas height drives the rhythm — the empty void above the footer is gone. Card size unchanged at 1080×1350.
+- **`(this commit)`** — Pre-Tuesday stability pass: explicit 30-player and 32-player splitter regression specs (6 teams of 5; +0/+2 reserve). Added Copy Match Schedule — pure `buildMatchScheduleText` helper (10 specs) and a small "Copy jadwal" pill on the public Jadwal Match section header. Renders rounds grouped, codes for upcoming/active matches, "BYE - <team>" for byes, "<code> A - B <code> (<winner> menang)" for finished matches. Empty state emits "Jadwal belum tersedia". No schema / behavior changes.
+- **`1cc8362`** — Player Team Card layout rebalance v2: matchup is now the visual hero — logos enlarged to 220 px each (was 170), "VS" to 60 px font-weight 900, caption to 30 px. Identity compacted (logo 200, nickname 56, team name 24, role pill 20) and gets its own `border-bottom` divider. Layout swapped from `gap + marginTop:auto` to `justifyContent: space-between` so the canvas height drives the rhythm — the empty void above the footer is gone. Card size unchanged at 1080×1350.
 - **`86b9573`** — Player Team Card layout rebalance v1: match logos 120→170, "VS" to 44 px, footer enriched with two-line meta strip.
 - **`4d84299`** — Player Team Card visual refinement: top branding eyebrow + accent "PLAYER CARD" tag, role pill in team-accent color, logo-vs-logo match section.
 - **`3d59522`** — Download Player Team Card: 1080×1350 PNG via dynamically-imported `html-to-image`.
@@ -75,7 +77,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`a5fcd62`** — admin mobile player list: replaced N×`.soft-card p-4` with one `soft-card-flat` + `divide-y` rows.
 - **`765ba38`** — soft 3D raised card visuals: token-level lift.
 - **`3615751`** — homepage filter tabs (Open default).
-- **`94a1372`** — expanded roster: one soft surface per team.
 
 ## Definition of Done for any task
 

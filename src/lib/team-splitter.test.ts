@@ -113,6 +113,27 @@ describe("splitTeams — strict 5v5 invariant", () => {
     }
   });
 
+  it("30 players → 6 teams of 5 + 0 reserve (Tuesday internal mabar)", () => {
+    // Explicit pre-event regression for the planned Tuesday count.
+    const result = splitTeams(makePlayers(30));
+    expect(result.teams).toHaveLength(6);
+    expect(result.waitingList).toHaveLength(0);
+    for (const team of result.teams) {
+      expect(team.slots.filter((s) => s.player).length).toBe(5);
+    }
+  });
+
+  it("32 players → 6 teams of 5 + 2 reserve (Tuesday +2 walk-ins)", () => {
+    // 30 with 2 late joiners — still exactly 6 teams of 5; the 2
+    // walk-ins land in waiting list / Cadangan.
+    const result = splitTeams(makePlayers(32));
+    expect(result.teams).toHaveLength(6);
+    expect(result.waitingList).toHaveLength(2);
+    for (const team of result.teams) {
+      expect(team.slots.filter((s) => s.player).length).toBe(5);
+    }
+  });
+
   it("no player is duplicated across teams or into waiting list", () => {
     const players = makePlayers(23);
     const result = splitTeams(players);

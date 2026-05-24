@@ -40,6 +40,7 @@ import {
 } from "@/lib/personal-confirmation";
 import { buildShareText, getRoleQuote } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
+import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -448,6 +449,8 @@ function RoomForm() {
                 bracket={bracket.bracket}
                 matches={bracket.matches}
                 players={players}
+                roomTitle={room.title}
+                roomCode={roomCode}
               />
             )}
             {players && (
@@ -1186,10 +1189,14 @@ function PublicBracketSection({
   bracket,
   matches,
   players,
+  roomTitle,
+  roomCode,
 }: {
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
   players: Player[];
+  roomTitle: string;
+  roomCode: string;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
 
@@ -1230,9 +1237,43 @@ function PublicBracketSection({
 
   if (!bracket || matches.length === 0) return null;
 
+  async function onCopySchedule() {
+    const text = buildMatchScheduleText({
+      roomTitle,
+      roomUrl:
+        typeof window !== "undefined"
+          ? `${window.location.origin}/room/${roomCode}`
+          : `/room/${roomCode}`,
+      matches,
+      resolveCode: (name) =>
+        name ? findBrandedTeamByName(name).code : "",
+    });
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast.success("Jadwal match berhasil dicopy.");
+        return;
+      }
+      throw new Error("clipboard unavailable");
+    } catch {
+      toast.error("Gagal copy otomatis, coba salin manual.");
+    }
+  }
+
   return (
     <section className="mt-6">
-      <h2 className="text-lg font-semibold text-[var(--ink)]">Jadwal Match</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[var(--ink)]">
+          Jadwal Match
+        </h2>
+        <button
+          type="button"
+          onClick={onCopySchedule}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+        >
+          Copy jadwal
+        </button>
+      </div>
       {bracket.status === "Finished" && bracket.championTeamName && (
         <div className="soft-card mt-3 flex items-baseline justify-between">
           <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
