@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRestoreToActive } from "./active_team_guard";
+import { canPromoteToTeam, canRestoreToActive } from "./active_team_guard";
 
 // State machine for the "restore would overflow team" guard.
 //
@@ -159,5 +159,71 @@ describe("canRestoreToActive", () => {
   // excluded status, this test catches the drift.
   it("EXCLUDED constant matches expected values", () => {
     expect(EXCLUDED.sort()).toEqual(["Batal", "No-show"]);
+  });
+});
+
+describe("canPromoteToTeam — promote-cadangan capacity guard", () => {
+  // State machine:
+  //   Inputs:  teamName, teamActiveCount (other players on this team
+  //            who are active-eligible), max?
+  //   Output:  same RestoreCheck shape as canRestoreToActive
+  //
+  //   Rule: block when teamActiveCount >= max. Empty teamName is
+  //   considered allowed (defensive — promote mutation rejects empty
+  //   first anyway, helper just doesn't add a second error path).
+
+  it("allows promote into a team with 4 active players", () => {
+    expect(
+      canPromoteToTeam({
+        teamName: "RM",
+        teamActiveCount: 4,
+      }),
+    ).toEqual({ allowed: true });
+  });
+
+  it("BLOCKS promote into a team with 5 active players (full)", () => {
+    const result = canPromoteToTeam({
+      teamName: "RM",
+      teamActiveCount: 5,
+    });
+    expect(result.allowed).toBe(false);
+    if (!result.allowed) {
+      expect(result.reason).toContain("Team penuh");
+    }
+  });
+
+  it("BLOCKS promote into a team with 6+ active players (legacy bad data)", () => {
+    const result = canPromoteToTeam({
+      teamName: "RM",
+      teamActiveCount: 6,
+    });
+    expect(result.allowed).toBe(false);
+  });
+
+  it("respects configurable max (e.g. max=3 boundary)", () => {
+    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 2, max: 3 }))
+      .toEqual({ allowed: true });
+    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 3, max: 3 }))
+      .toMatchObject({ allowed: false });
+  });
+
+  it("empty teamName treated as allowed (defensive)", () => {
+    // Promote mutation rejects empty teamName first; helper just
+    // doesn't add a redundant error.
+    expect(
+      canPromoteToTeam({ teamName: "", teamActiveCount: 5 }),
+    ).toEqual({ allowed: true });
+  });
+
+  it("error reason is human-readable Indonesian (admin-facing)", () => {
+    const result = canPromoteToTeam({
+      teamName: "RM",
+      teamActiveCount: 5,
+    });
+    expect(result.allowed).toBe(false);
+    if (!result.allowed) {
+      expect(result.reason.toLowerCase()).toMatch(/team|penuh/);
+      expect(result.reason.length).toBeGreaterThan(20);
+    }
   });
 });

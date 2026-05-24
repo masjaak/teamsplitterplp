@@ -47,7 +47,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
-| Restore-overflow guard (server-side) | `convex/active_team_guard.ts` | `convex/active_team_guard.test.ts` (12) |
+| Restore-overflow + Promote-overflow guard (server-side) | `convex/active_team_guard.ts` | `convex/active_team_guard.test.ts` (18) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -56,7 +56,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Hard invariants (do not break)
 
-- **5v5**: `splitTeams()` always produces teams of exactly 5 slots; `regenerateTeamAssignments` clears stale `teamName` before writing new ones; `clampActiveRoster` is the rendering safety net.
+- **5v5**: `splitTeams()` always produces teams of exactly 5 slots; `regenerateTeamAssignments` clears stale `teamName` before writing new ones; `clampActiveRoster` is the rendering safety net. **Server-side** capacity guards now also block restore (`updatePlayer`) and promote (`promotePlayerToTeam`) Convex mutations from creating a 6-active-player team — see `convex/active_team_guard.ts`.
 - **Reset Teams clears bracket**: `resetTeamsForRoom` calls both `clearTeamAssignmentsForRoom` AND `resetBracket`. A previous regression had only the first running, so old bracket names persisted forever.
 - **Random branded selection on every Split / Reshuffle**: `pickRandomBrandedTeams(N)`. Never `BRANDED_TEAMS.slice(0, N)`.
 - **Nickname-primary**: `getDisplayName` returns nickname first; `getDisplayRole` returns assigned > main > secondary; never `Main / Secondary` after split.
@@ -74,8 +74,9 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Restore-overflow guard. Confirmed bug: marking a player Batal/No-show + promoting a Cadangan into their team + restoring the original could leave 6 active players assigned to one teamName in the database. Fix: pure helper `canRestoreToActive` (12 specs, in `convex/active_team_guard.ts`) checks if a status transition from excluded (Batal/No-show) to active-eligible would overflow the team's 5-player capacity. Wired into `convex/players.ts` `updatePlayer` mutation — admin gets a clear `"Team penuh. Tandai 1 player aktif... dulu, atau pindahkan ke team lain."` ConvexError + toast instead of silent overflow + render clamp. Convex deployed.
-- **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay (`will-change: transform`).
+- **`(this commit)`** — Server-side capacity guard for promote-cadangan. Earlier `b4653af` blocked restore overflow; this commit completes the invariant by adding `canPromoteToTeam` to the same guard module (6 new specs; 18 total) and wiring it into the `promotePlayerToTeam` Convex mutation. Now BOTH mutation paths that can put a player in an active team (restore + promote) reject when the target team already has 5 active players. Admin sees a clear `"Team penuh. Tandai 1 player aktif di team tujuan sebagai Batal/No-show dulu, atau pilih team lain."` toast. No team can exceed 5 active players from any current write path. Convex deployed.
+- **`b4653af`** — Block restore that would overflow a team to 6 active players (server-side guard, 12 specs).
+- **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
 - **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
 - **`5f65e95`** — Copy lineup placement fix.
 - **`9bbc351`** — Quote bank: refactor into role pools (assignedRole-aware).
@@ -83,7 +84,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
 - **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1.
 - **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
-- **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
 
 ## Definition of Done for any task
 

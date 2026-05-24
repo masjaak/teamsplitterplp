@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
   ACTIVE_TEAM_EXCLUDED_STATUSES,
+  canPromoteToTeam,
   canRestoreToActive,
 } from "./active_team_guard";
 
@@ -337,6 +338,34 @@ export const promotePlayerToTeam = mutation({
 
     const team = teamName.trim();
     if (!team) throw new ConvexError("Nama team tidak boleh kosong.");
+
+    // Capacity guard — count active-eligible OTHER players already on
+    // this target team. Reject when the team is full so the data
+    // layer never holds a 6-player team. Mirrors the restore-side
+    // guard in updatePlayer; same shared helper. See
+    // `convex/active_team_guard.ts` (18 specs).
+    const teammates = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
+      .collect();
+    const teamActiveCount = teammates.filter((m) => {
+      const mm = m as {
+        _id: unknown;
+        teamName?: string;
+        status?: string;
+        isValid?: boolean;
+      };
+      if (mm._id === playerId) return false; // exclude self
+      if (mm.isValid === false) return false;
+      if ((mm.teamName ?? "").trim() !== team) return false;
+      if (ACTIVE_TEAM_EXCLUDED_STATUSES.has(mm.status ?? "")) return false;
+      return true;
+    }).length;
+    const check = canPromoteToTeam({
+      teamName: team,
+      teamActiveCount,
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
 
     const now = Date.now();
     const patch: {
