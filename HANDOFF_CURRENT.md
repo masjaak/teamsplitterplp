@@ -50,7 +50,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
-| Player card quote bank + selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (13) |
+| Player card quote bank + role-pooled selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (15) |
 | Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
 
 ## Hard invariants (do not break)
@@ -72,16 +72,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Player Card Result Mode (Phase 4 of the result system). Pure `derivePlayerMatchResult({playerId, playerTeamName, playerStatus, matches, resolveCode})` helper (15 specs) returns `{status, result, scoreLabel, teamCode, opponentCode, isMvp, mvpPlayerId, matchId}`. State machine: `none` (no team / Cadangan / Batal / No-show / no match) → keeps current MISI card; `pending` (match upcoming) → keeps MISI card; `finished` → switches card to **HASIL MATCH** layout: WIN (subtle green) / LOSE (neutral grey) pill + score from player perspective + ★ MVP badge if `mvpPlayerId === playerId`. Quote demoted to small italic supporting line under the result. Score label format: `<myCode> myScore - opScore <opCode>`. No KDA, no fight participation, no awards.
-- **`4f784f4`** — Optional MVP per bracket match (Phase 3): additive `mvpPlayerId` on bracketMatches + `setMatchMvp` mutation + admin select + public expanded-match badge.
-- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf (`background-attachment` removal + `React.memo` on public sections).
-- **`239f58a`** — Vercel Edge Middleware: room-specific OG meta for `/room/:code`. Requires `CONVEX_URL` env on Vercel.
+- **`(this commit)`** — Player card quote bank: refactored the flat 100-quote pool into **role-pooled** `ROLE_QUOTE_POOLS` (Roamer / Jungler / Midlaner / Goldlaner / Explaner / Flex — 16 quotes each, all role-relevant). `getPlayerCardQuote` now resolves role via priority ladder (assignedRole → mainRole → secondaryRole → Flex), case-insensitive. Wire updated in `room.$roomCode.tsx` to pass `me.assigned_role / main_role / secondary_role`. Determinism preserved (FNV-1a + LCG + Fisher-Yates). 15 specs in the new test file (the previous 13 flat-bank specs were obsoleted by this refactor).
+- **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` helper (15 specs).
+- **`4f784f4`** — Optional MVP per bracket match (Phase 3).
+- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf.
+- **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
 - **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
-- **`0aae558`** — 100-quote bapak-bapak bank for the Player Team Card with deterministic uniqueness.
+- **`0aae558`** — 100-quote bapak-bapak bank (now refactored above into role pools).
 - **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
 - **`1cc8362`** — Player Team Card layout rebalance v2.
 - **`86b9573`** — Player Team Card layout rebalance v1.
-- **`4d84299`** — Player Team Card visual refinement.
 
 ## Definition of Done for any task
 

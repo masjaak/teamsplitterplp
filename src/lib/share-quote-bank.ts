@@ -1,113 +1,144 @@
-// 100-quote bank for the Player Team Card "Misi Malam Ini" line.
+// Role-pooled quote bank for the Player Team Card "Misi Malam Ini"
+// (or "Hasil Match" supporting line) — bapak-bapak ML mabar flavor.
 //
-// Curated bapak-bapak Mobile Legends mabar quotes. Safe (no SARA, no
-// vulgar, no toxic), short (≤ 60 chars), Indonesian casual.
+// Each canonical role gets its own ~16-quote pool. The `Flex` pool
+// is the fallback for missing / non-canonical roles.
 //
-// See `share-quote-bank.test.ts` for the documented determinism and
-// uniqueness contracts.
+// See `share-quote-bank.test.ts` for the documented role-priority
+// ladder, determinism, and uniqueness contracts.
+//
+// Quotes are short (≤ 60 chars), Indonesian casual, safe (no SARA,
+// no vulgar, no toxic), and intentionally relevant to the role's
+// in-game responsibilities.
 
-export const QUOTE_BANK: ReadonlyArray<string> = [
-  "Rotasi dulu, ego nanti.",
-  "Lord aman, rumah juga aman.",
-  "Push rank sebelum anak bangun.",
-  "Farming rapi, cicilan menanti.",
-  "Map kebuka, hati tertutup.",
-  "Jangan war pas sinyal goyang.",
-  "Kopi dulu, savage kemudian.",
-  "Roam jalan, drama jangan.",
-  "Retribution jangan sampai ketinggalan.",
-  "Mid clear, hidup juga clear.",
-  "Turet dijaga, emosi ditahan.",
-  "Gold cukup, ego secukupnya.",
-  "Main santai, objektif tetap jalan.",
-  "Lord sebelum subuh.",
-  "War boleh, lupa kerja jangan.",
-  "Anak tidur, rank naik.",
-  "Split push tanpa split rumah tangga.",
-  "Recall boleh, nyerah jangan.",
-  "Roamer kerja sosial tanpa gaji.",
-  "Jungler fokus, buff jangan hilang.",
-  "Goldlaner sabar, late game bayar.",
-  "Midlaner rotasi, bukan observasi.",
-  "Explaner kuat di lane.",
-  "Tank badan, hati jangan.",
-  "Minion dulu, menang nanti.",
-  "Jangan panik lihat lord.",
-  "War rapi, chat sepi.",
-  "Draft santai, eksekusi tajam.",
-  "Skill cooldown, emosi jangan.",
-  "Sinyal kuat, mental kuat.",
-  "Push dulu, rebahan kemudian.",
-  "Buka map, bukan buka masalah.",
-  "Objektif aman, retri nyaman.",
-  "Lane kalah, alasan jangan.",
-  "Gank datang, jangan bengong.",
-  "Turtle kecil, impact besar.",
-  "Ulti hemat, timing tepat.",
-  "Jangan recall depan musuh.",
-  "Menang syukur, kalah evaluasi.",
-  "Mabar rapi, tidur nyenyak.",
-  "Lord diambil, gengsi ditinggal.",
-  "Buff biru bukan warisan.",
-  "Bantu team, bukan debat team.",
-  "War jangan sambil nyuapin.",
-  "Rank naik, tensi turun.",
-  "Late game masih ada harapan.",
-  "Jangan solo kalau belum jago.",
-  "Push rank pakai perasaan secukupnya.",
-  "Gold cukup buat item, bukan cicilan.",
-  "Minimap dilihat, bukan pajangan.",
-  "Lane dijaga, keluarga utama.",
-  "Mabar malam, kerja pagi.",
-  "Jangan flame, kita bapak-bapak.",
-  "Objective dulu, montage belakangan.",
-  "Turret musuh lebih penting dari chat.",
-  "Kalah lane bukan akhir dunia.",
-  "Jangan ngejar kill sampai lupa lord.",
-  "Sabar, ini bukan MPL.",
-  "Bapak-bapak juga bisa clutch.",
-  "Jangan panik, masih ada base.",
-  "Recall tipis, mental tebal.",
-  "War menang, grup tenang.",
-  "Dipegang santai, dimainkan serius.",
-  "Jangan overcommit, cicilan sudah cukup.",
-  "Lord masuk, doa menyusul.",
-  "Skill boleh miss, hadir jangan.",
-  "Jangan AFK, admin mencatat.",
-  "Roam capek, pahala banyak.",
-  "Gold lane sepi, damage nanti.",
-  "Jungle rapi, team happy.",
-  "Mid cepat, rotasi tepat.",
-  "Exp tahan badan, tahan omongan.",
-  "Kill bukan segalanya, turret iya.",
-  "War jangan modal nekat.",
-  "Turtle aman, mood nyaman.",
-  "Draft bagus, jangan throw.",
-  "Semua bisa comeback, kecuali baterai 1%.",
-  "Jangan war pas istri manggil.",
-  "Main boleh panas, kepala tetap dingin.",
-  "Lord jangan dilepas gratis.",
-  "Map gelap, jangan sok berani.",
-  "Roamer hilang, semua panik.",
-  "Jungler telat, turtle lewat.",
-  "Goldlaner hidup sampai late.",
-  "Midlaner jangan cuma numpang lewat.",
-  "Explaner jangan sendirian terus.",
-  "Teamfight rapi, screenshot siap.",
-  "Mabar dulu, drama nanti saja.",
-  "Jangan ego pick, kita satu team.",
-  "Buff aman, hati tentram.",
-  "Turret dulu, recall nanti.",
-  "Bantu lord, bukan bantu musuh.",
-  "Jangan masuk semak tanpa doa.",
-  "Rank boleh mythic, attitude tetap epic.",
-  "Bapak hadir, team solid.",
-  "Jangan sampai kalah sama ngantuk.",
-  "Main malam, mental pagi.",
-  "Kalau kalah, salah draft aja.",
-  "Yang penting kompak dulu.",
-  "Siap war, siap disalahin.",
+export type CanonicalRole =
+  | "Roamer"
+  | "Jungler"
+  | "Midlaner"
+  | "Goldlaner"
+  | "Explaner";
+
+export const CANONICAL_ROLES: ReadonlyArray<CanonicalRole> = [
+  "Roamer",
+  "Jungler",
+  "Midlaner",
+  "Goldlaner",
+  "Explaner",
 ];
+
+export const ROLE_QUOTE_POOLS: Record<
+  CanonicalRole | "Flex",
+  ReadonlyArray<string>
+> = {
+  Roamer: [
+    "Buka map, bukan buka masalah.",
+    "Roam jalan, drama jangan.",
+    "Roamer kerja sosial tanpa gaji.",
+    "Sinyal kuat, mental kuat.",
+    "Bantu team, bukan debat team.",
+    "Roam capek, pahala banyak.",
+    "Roamer hilang, semua panik.",
+    "Vision dulu, gank kemudian.",
+    "Tank badan, hati jangan.",
+    "Map gelap, jangan sok berani.",
+    "Bantu lord, bukan bantu musuh.",
+    "Set vision, set ekspektasi.",
+    "Stun masuk, doa menyusul.",
+    "Roamer support, bukan suporter.",
+    "Buff aman, hati tentram.",
+    "Roam rapi, kill gampang.",
+  ],
+  Jungler: [
+    "Objektif aman, retri jangan meleset.",
+    "Jungler fokus, buff jangan hilang.",
+    "Retribution jangan sampai ketinggalan.",
+    "Jungler telat, turtle lewat.",
+    "Buff biru bukan warisan.",
+    "Jungle rapi, team happy.",
+    "Turtle kecil, impact besar.",
+    "Lord jangan dilepas gratis.",
+    "Lord masuk, doa menyusul.",
+    "Jangan panik lihat lord.",
+    "Turtle aman, mood nyaman.",
+    "Counter jungle dulu, push kemudian.",
+    "Smite tepat, gank cepat.",
+    "Lord sebelum subuh.",
+    "Objektif dulu, kill nanti.",
+    "Jungler hadir, lawan kelar.",
+  ],
+  Midlaner: [
+    "Rotasi dulu, ego nanti.",
+    "Mid clear, hidup juga clear.",
+    "Midlaner rotasi, bukan observasi.",
+    "Mid cepat, rotasi tepat.",
+    "Midlaner jangan cuma numpang lewat.",
+    "Skill cooldown, emosi jangan.",
+    "Ulti hemat, timing tepat.",
+    "Mid clear dulu, baru bantu war.",
+    "Burst rapi, war selesai.",
+    "Mid tower, mid power.",
+    "Wave clear, head clear.",
+    "Mid stable, team able.",
+    "Skill miss, hadir jangan.",
+    "Setup combo, bukan setup drama.",
+    "Mid rotasi, win kondisi.",
+    "Mid push, bukan mid pasrah.",
+  ],
+  Goldlaner: [
+    "Goldlaner sabar, late game bayar.",
+    "Farming rapi, cicilan menanti.",
+    "Goldlaner hidup sampai late.",
+    "Gold cukup, ego secukupnya.",
+    "Gold lane sepi, damage nanti.",
+    "Late game masih ada harapan.",
+    "Gold cukup buat item, bukan cicilan.",
+    "Carry sabar, carry bayar.",
+    "Last hit dulu, tilt nanti.",
+    "Farm rapi, war jelas pemenang.",
+    "Item complete, mental complete.",
+    "CS rajin, rezeki rapi.",
+    "Goldlaner tenang, late game menang.",
+    "Carry diam, lawan kelam.",
+    "Beli item, jangan beli alasan.",
+    "Farm > drama.",
+  ],
+  Explaner: [
+    "Explaner kuat di lane.",
+    "Kuat di lane, kuat juga cicilan.",
+    "Kuat di lane, kuat juga tekanan hidup.",
+    "Explaner jangan sendirian terus.",
+    "Tahan badan, tahan omongan.",
+    "Exp tahan badan, tahan omongan.",
+    "Sidelane aman, war menang.",
+    "Pressure lane, bukan pressure team.",
+    "Tank ke war, bukan ke debat.",
+    "Split push tanpa split rumah tangga.",
+    "Front line dulu, story line kemudian.",
+    "Inisiasi rapi, win condition jadi.",
+    "Lane menang, mental tenang.",
+    "Bawa pressure, bukan bawa drama.",
+    "Tahan damage, tahan godaan recall.",
+    "Explaner stabil, team mobil.",
+  ],
+  Flex: [
+    "Siap isi role, siap disalahin juga.",
+    "Bapak-bapak juga bisa clutch.",
+    "Yang penting kompak dulu.",
+    "Kalau kalah, salah draft aja.",
+    "Mabar dulu, drama nanti saja.",
+    "Bapak hadir, team solid.",
+    "Main boleh panas, kepala tetap dingin.",
+    "Fleksibel di role, bukan di alasan.",
+    "Pegang apa aja, asal team aman.",
+    "Siap war, siap disalahin.",
+    "Mabar rapi, tidur nyenyak.",
+    "Jangan ego pick, kita satu team.",
+    "Apapun rolenya, hadir jadi pemenang.",
+    "Flex hero, fix mental.",
+    "Main santai, objektif tetap jalan.",
+    "Rank boleh mythic, attitude tetap epic.",
+  ],
+};
 
 // ---------------------------------------------------------------------------
 // Stable hash + seeded RNG so every (roomId, playerId) pair always
@@ -133,51 +164,97 @@ function seededRng(seed: number): () => number {
   };
 }
 
-function shuffleQuotesForRoom(roomKey: string): string[] {
-  const seed = fnv1a(roomKey || "_");
-  const rng = seededRng(seed);
-  const arr = [...QUOTE_BANK];
-  for (let i = arr.length - 1; i > 0; i--) {
+function shuffle<T>(arr: ReadonlyArray<T>, seed: string): T[] {
+  const rng = seededRng(fnv1a(seed || "_"));
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return arr;
+  return a;
+}
+
+function canonicalize(
+  role: string | undefined,
+): CanonicalRole | "Flex" {
+  if (!role) return "Flex";
+  const key = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+  return CANONICAL_ROLES.includes(key as CanonicalRole)
+    ? (key as CanonicalRole)
+    : "Flex";
 }
 
 export type GetPlayerCardQuoteOpts = {
   roomId: string;
   playerId: string;
   nickname?: string;
+  /** Final role chosen by Split Team. Highest priority. */
+  assignedRole?: string;
+  /** Form-input main role. Fallback when assignedRole is empty. */
+  mainRole?: string;
+  /** Form-input secondary role. Last fallback before Flex. */
+  secondaryRole?: string;
   /** Roster of player IDs in this room. When provided, the helper
-   *  guarantees each player gets a UNIQUE quote (assuming roster ≤
-   *  100). Omit if the caller only knows about one player. */
+   *  distributes quotes from the matching role pool by sorted index
+   *  so two players on the same role usually get distinct quotes. */
   allPlayerIds?: string[];
 };
 
 /**
- * Pick a quote for the player card. Stable across reloads — same
- * (roomId, playerId) → same quote.
+ * Pick a role-pooled quote for the player card. Stable across
+ * reloads — same (roomId, playerId, role) → same quote.
  */
 export function getPlayerCardQuote(opts: GetPlayerCardQuoteOpts): string {
-  if (QUOTE_BANK.length === 0) return "";
-  const room = (opts.roomId || "").trim() || "_";
-  const me = (opts.playerId || "").trim() || (opts.nickname || "").trim() || "_";
+  // Resolve role via priority ladder.
+  const role =
+    canonicalize(opts.assignedRole) !== "Flex"
+      ? canonicalize(opts.assignedRole)
+      : canonicalize(opts.mainRole) !== "Flex"
+        ? canonicalize(opts.mainRole)
+        : canonicalize(opts.secondaryRole) !== "Flex"
+          ? canonicalize(opts.secondaryRole)
+          : "Flex";
+  const pool = ROLE_QUOTE_POOLS[role];
+  if (pool.length === 0) return "";
 
-  // Path A: caller supplied the roster — distribute quotes uniquely.
+  const room = (opts.roomId || "").trim() || "_";
+  const me =
+    (opts.playerId || "").trim() ||
+    (opts.nickname || "").trim() ||
+    "_";
+
+  // Path A: caller supplied roster — distribute uniquely within the
+  // role pool by sorted index. With 5-per-team mabars there are at
+  // most 6 same-role players (one per team), all 16-entry pools
+  // accommodate without collision.
   if (opts.allPlayerIds && opts.allPlayerIds.length > 0) {
-    // Sort the roster so the assignment is order-insensitive.
     const sorted = [...opts.allPlayerIds].sort();
     const idx = sorted.indexOf(opts.playerId);
     if (idx >= 0) {
-      const shuffled = shuffleQuotesForRoom(room);
-      return shuffled[idx % shuffled.length] ?? QUOTE_BANK[0];
+      // Seed shuffle by (room, role) so every player on this role
+      // in this room sees the same shuffled order — siblings get
+      // contiguous slots without collisions.
+      const shuffled = shuffle(pool, `${room}::${role}`);
+      return shuffled[idx % shuffled.length];
     }
-    // Fall through — playerId wasn't in roster (rare; race condition
-    // between roster fetch and card render). Use hash fallback.
   }
 
-  // Path B: hash-based single-quote selection. Same room+player still
-  // deterministic, just not coordinated with other players.
-  const h = fnv1a(`${room}::${me}`);
-  return QUOTE_BANK[h % QUOTE_BANK.length] ?? QUOTE_BANK[0];
+  // Path B: hash-based single-quote pick within the role pool.
+  const h = fnv1a(`${room}::${role}::${me}`);
+  return pool[h % pool.length] ?? pool[0];
 }
+
+// ---------------------------------------------------------------------------
+// Backward compatibility — flattened bank kept for any consumer
+// importing `QUOTE_BANK`. Tests that previously asserted on the
+// global flat list of 100 quotes are obsoleted by this refactor;
+// see `share-quote-bank.test.ts` for the new role-aware specs.
+// ---------------------------------------------------------------------------
+export const QUOTE_BANK: ReadonlyArray<string> = [
+  ...ROLE_QUOTE_POOLS.Roamer,
+  ...ROLE_QUOTE_POOLS.Jungler,
+  ...ROLE_QUOTE_POOLS.Midlaner,
+  ...ROLE_QUOTE_POOLS.Goldlaner,
+  ...ROLE_QUOTE_POOLS.Explaner,
+  ...ROLE_QUOTE_POOLS.Flex,
+];

@@ -686,8 +686,14 @@ function SubmittedConfirmationCard({
             roomId: roomCode,
             playerId: me?.id ?? "",
             nickname: vm.nickname,
+            // Role priority: assigned (post-Split) > main > secondary
+            // → role-pooled quote. Falls through to Flex when empty.
+            assignedRole: me?.assigned_role ?? "",
+            mainRole: me?.main_role ?? "",
+            secondaryRole: me?.secondary_role ?? "",
             // Pass the full roster so the helper can give every
-            // player in the room a UNIQUE quote (when ≤100 players).
+            // player in the room a UNIQUE quote within their role
+            // pool (when same-role siblings ≤ pool size).
             allPlayerIds: (players ?? []).map((p) => p.id),
           })}
           matchResult={derivePlayerMatchResult({
