@@ -141,12 +141,22 @@
    * scroll frame on iOS Safari, Firefox, and several mobile Chromes —
    * that was the dominant cause of "heavy scroll" reports. The new
    * approach is identical visually but the gradient lives on a GPU-
-   * composited layer that doesn't repaint while content scrolls. */
+   * composited layer that doesn't repaint while content scrolls.
+   *
+   * `will-change: transform` + `transform: translateZ(0)` force the
+   * browser to promote this element to its own composite layer.
+   * Without that hint, Chrome's auto-promotion heuristics are
+   * inconsistent and the gradient can still get repainted per-frame
+   * during scroll. The hint costs ~one extra GPU layer (a few MB at
+   * most) and saves the per-scroll paint cost of 4 stacked radial
+   * gradients. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
+    will-change: transform;
+    transform: translateZ(0);
     background-image:
       radial-gradient(
         ellipse 80% 60% at 18% 10%,
@@ -196,6 +206,11 @@
 /* Calmer page-shell variant for admin: applies a subtle off-white veil on
  * top of the body's mesh gradient so dense data tables stay readable.
  * Mesh tone still reads through; saturation just gets dialled down. */
+/* Calmer page-shell variant for admin: applies a subtle off-white veil on
+ * top of the body's mesh gradient so dense data tables stay readable.
+ * Mesh tone still reads through; saturation just gets dialled down.
+ * Same GPU-layer promotion trick as body::before so this overlay
+ * never repaints during scroll. */
 .page-shell.calm::before {
   content: "";
   position: fixed;
@@ -203,6 +218,8 @@
   background: rgba(248, 248, 245, 0.55);
   pointer-events: none;
   z-index: -1;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .page-frame {

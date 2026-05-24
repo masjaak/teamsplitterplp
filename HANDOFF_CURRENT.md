@@ -73,16 +73,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Admin dropdowns: replaced 5 native-`<select>` instances with the existing Radix-backed `SoftSelect` (extended with `size="sm"` + `tone="destructive"` props). Native `<select>` still ships an OS picker even with a styled trigger; the previous AppSelect attempt only fixed the closed look. Now the OPENED menu also matches the soft-card system (rounded surface + soft shadow + check indicator on the selected item). Admin row actions cleaned up: `Hapus` no longer uses the big destructive-fill button — converted to a small destructive-outline matching the height of `Edit` / `Mark Invalid`. AppSelect deleted.
-- **`5f65e95`** — Copy lineup placement fix + initial AppSelect (replaced in this commit).
-- **`9bbc351`** — Quote bank refactored into role pools (assignedRole-aware).
+- **`(this commit)`** — Scroll perf hardening: explicit GPU-layer promotion (`will-change: transform; transform: translateZ(0)`) on the two fixed-positioned background pseudo-elements (`body::before` mesh gradient, `.page-shell.calm::before` admin overlay). Earlier `5660b08` moved the gradient off `background-attachment: fixed` to a `position: fixed` pseudo-element, but Chrome / Safari auto-promotion to GPU layers is inconsistent without the explicit hint — so on some browsers the gradient could still cause per-frame paint during scroll. This guarantees compositing.
+- **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
+- **`5f65e95`** — Copy lineup placement fix.
+- **`9bbc351`** — Quote bank: refactor into role pools (assignedRole-aware).
 - **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
-- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf.
+- **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1 (background-attachment removal + React.memo on public sections).
 - **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
 - **`712aa75`** — admin player status + promote cadangan flow (Batal / No-show).
 - **`0aae558`** — 100-quote bapak-bapak bank (now refactored into role pools by `9bbc351`).
-- **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
 
 ## Definition of Done for any task
 
