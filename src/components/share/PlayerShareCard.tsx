@@ -118,10 +118,17 @@ export function PlayerShareCard({
     >
       {/* Raised inner panel.
        *
-       * Vertical rhythm — 4 evenly composed blocks (per the user's
-       * spec): Branding, Identity, Matchup, Mission+Footer. Sections
-       * are separated by 'gap: 28px' instead of a flex-1 spacer; the
-       * footer is no longer pinned to the bottom by an empty void. */}
+       * Layout: 5 blocks distributed via 'justifyContent: space-between'
+       * so the canvas height drives the rhythm — no manual flex-1
+       * spacer that collapses into an empty void.
+       *   1. Branding
+       *   2. Identity (logo + nickname + team name + role pill)
+       *   3. Match HERO (220px logos + big VS + caption)
+       *   4. Mission (accent-rail quote)
+       *   5. Footer (room title + caption + CTA)
+       *
+       * The match block is intentionally the visual focal point of
+       * the lower half. */}
       <div
         style={{
           width: "100%",
@@ -135,7 +142,7 @@ export function PlayerShareCard({
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          gap: 28,
+          justifyContent: "space-between",
         }}
       >
         {/* TOP BRANDING */}
@@ -191,13 +198,22 @@ export function PlayerShareCard({
           </div>
         </div>
 
-        {/* MAIN IDENTITY */}
-        <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
-          <LogoOrBadge team={data.branded} size={220} imgRef={logoRef} />
+        {/* MAIN IDENTITY — compacted slightly so the match block can
+         * dominate the lower half. */}
+        <div
+          style={{
+            display: "flex",
+            gap: 32,
+            alignItems: "center",
+            paddingBottom: 24,
+            borderBottom: "1px solid rgba(15,23,42,0.07)",
+          }}
+        >
+          <LogoOrBadge team={data.branded} size={200} imgRef={logoRef} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
-                fontSize: 60,
+                fontSize: 56,
                 fontWeight: 800,
                 letterSpacing: "-0.02em",
                 lineHeight: 1.04,
@@ -208,8 +224,8 @@ export function PlayerShareCard({
             </div>
             <div
               style={{
-                marginTop: 14,
-                fontSize: 26,
+                marginTop: 10,
+                fontSize: 24,
                 fontWeight: 600,
                 color: "#5b5e66",
                 lineHeight: 1.2,
@@ -218,16 +234,16 @@ export function PlayerShareCard({
             >
               {data.teamName}
             </div>
-            <div style={{ marginTop: 14 }}>
+            <div style={{ marginTop: 12 }}>
               <span
                 style={{
                   display: "inline-block",
-                  padding: "8px 18px",
+                  padding: "6px 16px",
                   borderRadius: 999,
                   border: `1.5px solid ${accent}`,
                   backgroundColor: "#ffffff",
                   color: "#0e0e12",
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: 700,
                   letterSpacing: "0.02em",
                 }}
@@ -238,15 +254,9 @@ export function PlayerShareCard({
           </div>
         </div>
 
-        {/* Subtle divider between identity and match */}
-        <div
-          style={{
-            height: 1,
-            backgroundColor: "rgba(15,23,42,0.07)",
-          }}
-        />
-
-        {/* MATCH — bigger logos, stronger focal point */}
+        {/* MATCH HERO — the main focal point of the lower half.
+         * 220px logos + 60px 'VS' so the matchup dominates instead
+         * of feeling decorative. */}
         <div>
           <div
             style={{
@@ -264,7 +274,7 @@ export function PlayerShareCard({
             <>
               <div
                 style={{
-                  marginTop: 18,
+                  marginTop: 22,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -278,12 +288,12 @@ export function PlayerShareCard({
                     justifyContent: "center",
                   }}
                 >
-                  <LogoOrBadge team={data.branded} size={170} />
+                  <LogoOrBadge team={data.branded} size={220} />
                 </div>
                 <div
                   style={{
-                    fontSize: 44,
-                    fontWeight: 800,
+                    fontSize: 60,
+                    fontWeight: 900,
                     letterSpacing: "0.18em",
                     textTransform: "uppercase",
                     color: "#0e0e12",
@@ -300,18 +310,18 @@ export function PlayerShareCard({
                 >
                   <LogoOrBadge
                     team={data.opponentBranded}
-                    size={170}
+                    size={220}
                     imgRef={opponentLogoRef}
                   />
                 </div>
               </div>
               <div
                 style={{
-                  marginTop: 14,
+                  marginTop: 18,
                   textAlign: "center",
-                  fontSize: 26,
+                  fontSize: 30,
                   fontWeight: 800,
-                  letterSpacing: "0.06em",
+                  letterSpacing: "0.08em",
                   color: "#0e0e12",
                 }}
               >
@@ -321,11 +331,13 @@ export function PlayerShareCard({
           ) : (
             <div
               style={{
-                marginTop: 18,
-                fontSize: 26,
+                marginTop: 24,
+                fontSize: 28,
                 fontWeight: 600,
                 color: "#5b5e66",
                 textAlign: "center",
+                paddingTop: 60,
+                paddingBottom: 60,
               }}
             >
               Menunggu jadwal match dari admin
@@ -333,7 +345,8 @@ export function PlayerShareCard({
           )}
         </div>
 
-        {/* MISI — compact accent-rail block */}
+        {/* MISI — sits directly under the match block (no big gap
+         * because flex space-between distributes evenly). */}
         <div
           style={{
             paddingLeft: 18,
@@ -366,10 +379,10 @@ export function PlayerShareCard({
           </div>
         </div>
 
-        {/* FOOTER — enriched two-line meta strip + CTA */}
+        {/* FOOTER — naturally anchored at the bottom of the panel via
+         * justifyContent: space-between. No marginTop: auto needed. */}
         <div
           style={{
-            marginTop: "auto",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-end",
