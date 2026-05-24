@@ -146,6 +146,33 @@ export function formatRoomSchedule(
   return `${day} ${month} ${year}, ${hh}.${mm} ${label}`;
 }
 
+/**
+ * Time-only variant of `formatRoomSchedule` — emits "HH.MM <TZ>"
+ * without the date prefix. Used by the public room page for the
+ * secondary "Waktu kamu: 22.00 WITA" hint beneath the organizer's
+ * full schedule line.
+ *
+ * Same contract as `formatRoomSchedule`: returns "" on bad input,
+ * unknown tzLabel falls back to WIB.
+ */
+export function formatTimeInTz(
+  iso: string,
+  tzLabel: TzLabel | string | undefined,
+): string {
+  if (!iso) return "";
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  const label =
+    tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT"
+      ? tzLabel
+      : "WIB";
+  const minutes = tzOffsetMinutes(label);
+  const shifted = new Date(t.getTime() + minutes * 60 * 1000);
+  const hh = pad2(shifted.getUTCHours());
+  const mm = pad2(shifted.getUTCMinutes());
+  return `${hh}.${mm} ${label}`;
+}
+
 // ---------------------------------------------------------------------------
 // Effective status state machine
 // ---------------------------------------------------------------------------

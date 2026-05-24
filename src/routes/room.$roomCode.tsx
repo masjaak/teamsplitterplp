@@ -26,8 +26,10 @@ import {
 } from "@/lib/rooms";
 import {
   formatRoomSchedule,
+  formatTimeInTz,
   getRoomEffectiveStatus,
 } from "@/lib/roomTime";
+import { detectViewerTz } from "@/lib/viewer-tz";
 import {
   getBracketBoard,
   groupByRound,
@@ -124,6 +126,10 @@ function RoomForm() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
+  // Browser timezone → WIB / WITA / WIT (or null when outside
+  // Indonesia / Intl unavailable). Resolved once on mount; doesn't
+  // ask for geolocation. See `viewer-tz.ts` (10 specs).
+  const [viewerTz] = useState(() => detectViewerTz());
   const isMountedRef = useRef(true);
 
   // Read the per-device lock once we know the current room's identity.
@@ -313,6 +319,23 @@ function RoomForm() {
                     : `${room.matchTime} WIB`}
                 </span>
                 .
+                {/* Secondary: viewer-local time when their TZ differs
+                 *  from the organizer's. Skipped silently for legacy
+                 *  rooms that only have the text matchTime field
+                 *  (no absolute datetime to convert). */}
+                {viewerTz &&
+                  room.matchAt &&
+                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                    <>
+                      <br />
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        Waktu kamu:{" "}
+                        <span className="font-medium text-[var(--ink-secondary)]">
+                          {formatTimeInTz(room.matchAt, viewerTz)}
+                        </span>
+                      </span>
+                    </>
+                  )}
                 <br />
                 Form tutup:{" "}
                 <span className="font-medium" style={{ color: "var(--ink)" }}>
@@ -324,6 +347,22 @@ function RoomForm() {
                     : `${room.registrationDeadline} WIB`}
                 </span>
                 .
+                {viewerTz &&
+                  room.registrationDeadlineAt &&
+                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                    <>
+                      <br />
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        Waktu kamu:{" "}
+                        <span className="font-medium text-[var(--ink-secondary)]">
+                          {formatTimeInTz(
+                            room.registrationDeadlineAt,
+                            viewerTz,
+                          )}
+                        </span>
+                      </span>
+                    </>
+                  )}
               </p>
               {!loading && (
                 <p className="mt-3 text-xs text-[var(--ink-muted)]">

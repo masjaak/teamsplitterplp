@@ -6,6 +6,7 @@ export {
   tzOffsetForLabel,
   nextDefaultSchedule,
   formatRoomSchedule,
+  formatTimeInTz,
   getRoomEffectiveStatus,
   type TzLabel,
   type RoomLike,

@@ -48,6 +48,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
 | Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
 | Restore-overflow + Promote-overflow guard (server-side) | `convex/active_team_guard.ts` | `convex/active_team_guard.test.ts` (18) |
+| Viewer timezone detection (browser → WIB/WITA/WIT) | `src/lib/viewer-tz.ts` | `viewer-tz.test.ts` (10) |
+| Time-only schedule formatter (HH.MM TZ) | `convex/roomTime.ts` (`formatTimeInTz`) | `roomTime-format-time.test.ts` (8) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -74,8 +76,9 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Server-side capacity guard for promote-cadangan. Earlier `b4653af` blocked restore overflow; this commit completes the invariant by adding `canPromoteToTeam` to the same guard module (6 new specs; 18 total) and wiring it into the `promotePlayerToTeam` Convex mutation. Now BOTH mutation paths that can put a player in an active team (restore + promote) reject when the target team already has 5 active players. Admin sees a clear `"Team penuh. Tandai 1 player aktif di team tujuan sebagai Batal/No-show dulu, atau pilih team lain."` toast. No team can exceed 5 active players from any current write path. Convex deployed.
-- **`b4653af`** — Block restore that would overflow a team to 6 active players (server-side guard, 12 specs).
+- **`(this commit)`** — Local time display for room schedule. Public room route now shows a secondary "Waktu kamu: 22.00 WITA" line beneath the organizer's full schedule (and beneath the form-close time) whenever the viewer's browser timezone differs from the organizer's. Detection via `Intl.DateTimeFormat().resolvedOptions().timeZone` mapped to WIB / WITA / WIT — pure helper `detectViewerTz()` (10 specs) with safe nullable fallback for non-Indonesia / Intl-unavailable cases. New time-only formatter `formatTimeInTz` (8 specs) emits `HH.MM <TZ>` without the date prefix. Same absolute moment displayed; no schedule data is mutated. Old rooms without `matchAt`/`registrationDeadlineAt` (text-only fields) skip the secondary line silently. No geolocation requested. Admin timezone picker already used `SoftSelect` (commit `44bbd36`).
+- **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
+- **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
 - **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
 - **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
 - **`5f65e95`** — Copy lineup placement fix.
@@ -83,7 +86,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
 - **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf v1.
-- **`239f58a`** — Vercel Edge Middleware: room-specific OG meta. Requires `CONVEX_URL` on Vercel.
 
 ## Definition of Done for any task
 
