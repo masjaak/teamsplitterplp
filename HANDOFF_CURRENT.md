@@ -63,6 +63,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **No "5 player vs 5 player"** on collapsed match cards. Always 5v5 implicit.
 - **Submission lock** is per-room: `plp-submitted-room-<code>-<roomId>`. Convex `submitPlayerToRoom` enforces room-scoped nickname dedupe (case + whitespace normalized).
 - **Edge OG middleware** at `middleware.ts` (repo root) injects room-specific `<title>` / `og:title` / `og:description` / etc. for `/room/:roomCode` requests. Requires server-side env var `CONVEX_URL` on Vercel (NOT `VITE_CONVEX_URL`, which only exists in the browser bundle). Failure mode: returns the unmodified shell.
+- **Use `<AppSelect>` for every dropdown.** Do not introduce raw default `<select>` UI for new admin / product controls. The shared component lives at `src/components/ui/app-select.tsx` — native `<select>` under the hood (accessible, mobile-native picker), styled trigger to match the soft card system. `SoftSelect` (radix-based) is for full-custom dropdowns when needed; `AppSelect` is the default for typed admin pickers.
 
 ## Convex schema fields that matter
 
@@ -72,7 +73,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Player card quote bank: refactored the flat 100-quote pool into **role-pooled** `ROLE_QUOTE_POOLS` (Roamer / Jungler / Midlaner / Goldlaner / Explaner / Flex — 16 quotes each, all role-relevant). `getPlayerCardQuote` now resolves role via priority ladder (assignedRole → mainRole → secondaryRole → Flex), case-insensitive. Wire updated in `room.$roomCode.tsx` to pass `me.assigned_role / main_role / secondary_role`. Determinism preserved (FNV-1a + LCG + Fisher-Yates). 15 specs in the new test file (the previous 13 flat-bank specs were obsoleted by this refactor).
+- **`(this commit)`** — UI consistency: (1) Daftar Player Copy lineup pill restructured from absolute-positioned overlay to a sibling flex child of the toggle button — was floating in the middle of the player list when teams were expanded because it was positioned against the wrapper that contained the roster too. Now sits cleanly in the team header row at all states. (2) New shared `<AppSelect>` styled wrapper (`src/components/ui/app-select.tsx`) — native `<select>` under the hood for accessibility + mobile native picker; styled trigger (rounded-full, soft surface, line-strong border, chevron) to match the app's card system. All 5 admin native selects (status × 2, promote × 2, MVP × 1) converted. Documented invariant: do NOT introduce raw `<select>` UI for new admin / product controls.
+- **`9bbc351`** — Quote bank refactored into role pools (assignedRole-aware). 16 quotes per role × 6 pools.
 - **`b5058dc`** — Player Card Result Mode (Phase 4): WIN/LOSE/score/MVP. `derivePlayerMatchResult` helper (15 specs).
 - **`4f784f4`** — Optional MVP per bracket match (Phase 3).
 - **`5660b08`** — QA fix: admin desktop status dropdown + scroll perf.
@@ -81,7 +83,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`0aae558`** — 100-quote bapak-bapak bank (now refactored above into role pools).
 - **`1e6cfb9`** — Pre-Tuesday stability: 30/32-player splitter regression specs + Copy Match Schedule helper (10 specs).
 - **`1cc8362`** — Player Team Card layout rebalance v2.
-- **`86b9573`** — Player Team Card layout rebalance v1.
 
 ## Definition of Done for any task
 

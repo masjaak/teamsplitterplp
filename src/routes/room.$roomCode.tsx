@@ -1124,51 +1124,50 @@ function PublicTeamGroupCard({
   const showCopyLineup =
     !unassigned && onCopyLineup !== undefined && players.length > 0;
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-frame)]"
-      >
-        <span className="flex min-w-0 items-center gap-3">
-          {unassigned ? (
-            <span className="text-sm font-semibold text-[var(--ink)]">
-              {teamName}
-            </span>
-          ) : (
-            <TeamBadge team={teamName} size="md" />
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-3">
-          <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-            {players.length} player
+    <div>
+      {/* Header row: toggle button + meta + (optional) copy pill,
+       * all as SIBLING flex children. The toggle is a single button
+       * spanning the title block; the pill is its own button next
+       * to it — never nested, never absolute-positioned. Avoids the
+       * old bug where the pill (positioned absolute against a
+       * wrapper that grew to include the expanded roster) ended up
+       * floating in the middle of the player list when the team
+       * was expanded. */}
+      <div className="flex items-center gap-2 px-2 py-1 sm:gap-3 sm:px-3">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-[var(--surface-frame)]"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            {unassigned ? (
+              <span className="text-sm font-semibold text-[var(--ink)]">
+                {teamName}
+              </span>
+            ) : (
+              <TeamBadge team={teamName} size="md" />
+            )}
           </span>
-          {/* When the copy pill is present we hide the inline
-           * Lihat/Tutup label — the pill plus the row-level click
-           * affordance is enough on mobile. */}
-          {!showCopyLineup && (
+          <span className="flex shrink-0 items-center gap-3">
+            <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              {players.length} player
+            </span>
             <span className="text-xs font-semibold text-[var(--ink-secondary)]">
               {expanded ? "Tutup" : "Lihat"}
             </span>
-          )}
-        </span>
-      </button>
-      {/* Copy lineup pill — sibling to the toggle, NOT nested inside,
-       * so we don't end up with <button> inside <button>. Positioned
-       * absolutely so the toggle's tap target stays the full row. */}
-      {showCopyLineup && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCopyLineup?.();
-          }}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
-        >
-          Copy lineup
+          </span>
         </button>
-      )}
+        {showCopyLineup && (
+          <button
+            type="button"
+            onClick={onCopyLineup}
+            className="shrink-0 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+          >
+            Copy lineup
+          </button>
+        )}
+      </div>
       {/* Roster rows render ONLY when this team is expanded — closed
        * teams stay DOM-light, which is the whole point of this UX
        * change (page no longer balloons on mobile). */}

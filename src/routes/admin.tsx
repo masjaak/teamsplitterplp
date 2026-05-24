@@ -43,6 +43,7 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import { AppSelect } from "@/components/ui/app-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
@@ -1513,14 +1514,13 @@ function PlayerList({
                      * desktop too. Tints destructive when the value
                      * is excluded (Batal / No-show) or the player
                      * is hard-marked Invalid. */}
-                    <select
+                    <AppSelect
+                      size="sm"
+                      tone={excluded || !p.is_valid ? "destructive" : "default"}
                       value={p.is_valid ? p.status : "Invalid"}
                       onChange={(e) => onChangeStatus(p, e.target.value)}
                       disabled={!p.is_valid}
                       aria-label="Status player"
-                      className={`rounded-md border border-border bg-card px-2 py-1 text-xs ${
-                        excluded || !p.is_valid ? "text-destructive" : ""
-                      }`}
                     >
                       {!p.is_valid ? (
                         <option value="Invalid">Invalid</option>
@@ -1530,7 +1530,7 @@ function PlayerList({
                           {s}
                         </option>
                       ))}
-                    </select>
+                    </AppSelect>
                   </td>
                   <td className="px-3 py-2.5">
                     <span
@@ -1559,22 +1559,22 @@ function PlayerList({
                         Hapus
                       </button>
                       {showPromote && (
-                        <select
+                        <AppSelect
+                          size="sm"
                           value=""
                           onChange={(e) => {
                             if (e.target.value) onPromote(p, e.target.value);
                             e.target.value = "";
                           }}
                           aria-label="Promote ke team"
-                          className="rounded-md border border-border bg-card px-2 py-1 text-xs"
                         >
-                          <option value="">Promote ke ▾</option>
+                          <option value="">Promote ke...</option>
                           {incompleteTeams.map((tn) => (
                             <option key={tn} value={tn}>
                               {tn}
                             </option>
                           ))}
-                        </select>
+                        </AppSelect>
                       )}
                     </div>
                   </td>
@@ -1616,14 +1616,14 @@ function PlayerList({
                     {/* Status dropdown — primary admin control. Tints
                      * destructive when the player is in an excluded
                      * status (Batal / No-show) or marked invalid. */}
-                    <select
+                    <AppSelect
+                      size="sm"
+                      tone={excluded || !p.is_valid ? "destructive" : "default"}
                       value={p.is_valid ? p.status : "Invalid"}
                       onChange={(e) => onChangeStatus(p, e.target.value)}
                       disabled={!p.is_valid}
                       aria-label="Status player"
-                      className={`shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs ${
-                        excluded || !p.is_valid ? "text-destructive" : ""
-                      }`}
+                      className="shrink-0"
                     >
                       {!p.is_valid ? (
                         <option value="Invalid">Invalid</option>
@@ -1633,7 +1633,7 @@ function PlayerList({
                           {s}
                         </option>
                       ))}
-                    </select>
+                    </AppSelect>
                   </div>
                   <div className="mt-2 text-xs text-muted-foreground">
                     {p.main_role}
@@ -1669,7 +1669,8 @@ function PlayerList({
                      * team in the select to promote this cadangan
                      * into that team with derived role assignment. */}
                     {showPromote && (
-                      <select
+                      <AppSelect
+                        size="sm"
                         value=""
                         onChange={(e) => {
                           if (e.target.value) onPromote(p, e.target.value);
@@ -1678,15 +1679,14 @@ function PlayerList({
                           e.target.value = "";
                         }}
                         aria-label="Promote ke team"
-                        className="rounded-md border border-border bg-card px-2 py-1 text-xs"
                       >
-                        <option value="">Promote ke ▾</option>
+                        <option value="">Promote ke...</option>
                         {incompleteTeams.map((tn) => (
                           <option key={tn} value={tn}>
                             {tn}
                           </option>
                         ))}
-                      </select>
+                      </AppSelect>
                     )}
                   </div>
                 </li>
@@ -2180,7 +2180,9 @@ function BracketMatchCard({
         <label className="text-xs text-muted-foreground">
           MVP (opsional)
         </label>
-        <select
+        <AppSelect
+          size="md"
+          className="mt-1 block w-full"
           value={mvp}
           disabled={saving || mvpCandidates.length === 0}
           onChange={async (e) => {
@@ -2199,7 +2201,6 @@ function BracketMatchCard({
               setSaving(false);
             }
           }}
-          className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-xs"
         >
           <option value="">Belum dipilih</option>
           {mvpCandidates.map((p) => (
@@ -2207,7 +2208,7 @@ function BracketMatchCard({
               {p.nickname || p.name} · {p.team_name}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button
