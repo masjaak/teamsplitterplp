@@ -188,9 +188,16 @@ export default async function middleware(request: Request) {
   //    never breaks page loads — we just return the unmodified
   //    shell on any failure.
   let og: OgState = { title: FALLBACK_TITLE, description: FALLBACK_DESC };
+  // Diagnostic headers — non-sensitive, used to verify in production
+  // whether the middleware actually resolved a per-room override or
+  // fell back, and why. Visible in `curl -i`. Never include env values.
+  let ogResolution: "room" | "fallback" = "fallback";
+  let ogReason: string | null = null;
   try {
     const convexUrl = process.env.CONVEX_URL;
-    if (convexUrl) {
+    if (!convexUrl) {
+      ogReason = "missing-env";
+    } else {
       const convex = new ConvexHttpClient(convexUrl);
       const [room, bracketBoard, validCount] = await Promise.all([
         convex.query(api.rooms.getRoomByCode, { roomCode }),
@@ -201,6 +208,11 @@ export default async function middleware(request: Request) {
           .query(api.players.getValidPlayerCountByRoom, { roomCode })
           .catch(() => 0),
       ]);
+      if (!room) {
+        ogReason = "room-not-found";
+      } else {
+        ogResolution = "room";
+      }
       og = deriveOg(
         (room as RoomLike | null) ?? null,
         (bracketBoard as BracketLike) ?? null,
@@ -208,7 +220,7 @@ export default async function middleware(request: Request) {
       );
     }
   } catch {
-    // fallback already set
+    ogReason = "convex-error";
   }
 
   // 3) Rewrite meta tags. Order: title first, then meta tags by
@@ -234,6 +246,11 @@ export default async function middleware(request: Request) {
       // independently — that's the dominant constraint, not ours.
       "cache-control":
         "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+      // Diagnostic-only. Helps verify in production that the
+      // middleware ran and which branch it took. Never includes
+      // any secret value or env content.
+      "x-plp-og": ogResolution,
+      ...(ogReason ? { "x-plp-og-reason": ogReason } : {}),
     },
   });
 }
