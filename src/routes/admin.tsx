@@ -36,6 +36,7 @@ import {
 } from "@/lib/admin-session";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
+import { MOODS, type Mood } from "@/lib/mood";
 import {
   splitTeams,
   formatWhatsApp,
@@ -1829,6 +1830,7 @@ function EditDialog({
     secondary_role: player.secondary_role ?? "",
     rank: player.rank,
     status: player.status,
+    mood: (player.mood ?? "") as Mood | "",
   });
   const [saving, setSaving] = useState(false);
 
@@ -1846,6 +1848,7 @@ function EditDialog({
         secondary_role: (form.secondary_role || null) as Role | null,
         rank: form.rank as Rank,
         status: form.status as Status,
+        mood: form.mood ? (form.mood as Mood) : "",
       });
       toast.success("Data player diupdate.");
       onSaved();
@@ -1912,6 +1915,25 @@ function EditDialog({
             >
               {STATUSES.map((s) => (
                 <SoftSelectItem key={s} value={s}>{s}</SoftSelectItem>
+              ))}
+            </SoftSelect>
+          </DialogField>
+          <DialogField label="Mood (opsional)">
+            <SoftSelect
+              value={form.mood || undefined}
+              onValueChange={(v) =>
+                setForm({
+                  ...form,
+                  mood: (v === "__none__" ? "" : v) as Mood | "",
+                })
+              }
+              placeholder="Tidak diisi"
+            >
+              <SoftSelectItem value="__none__">— Tidak diisi —</SoftSelectItem>
+              {MOODS.map((m) => (
+                <SoftSelectItem key={m} value={m}>
+                  {m}
+                </SoftSelectItem>
               ))}
             </SoftSelect>
           </DialogField>

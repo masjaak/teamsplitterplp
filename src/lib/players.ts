@@ -102,6 +102,12 @@ export type Player = {
    * `main_role` then `secondary_role`.
    */
   assigned_role: string;
+  /**
+   * Optional "Mood malam ini" — display-only flavor for the Player
+   * Card. Empty / undefined for players who skipped the field.
+   * Never read by split / balance / Room Health Check.
+   */
+  mood?: string;
 };
 
 export type NewPlayer = Omit<
@@ -126,6 +132,7 @@ type ConvexPlayerRow = {
   updatedAt: number;
   teamName?: string;
   assignedRole?: string;
+  mood?: string;
 };
 
 function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -142,6 +149,7 @@ function rowToPlayer(row: ConvexPlayerRow): Player {
     updated_at: new Date(row.updatedAt).toISOString(),
     team_name: row.teamName ?? "",
     assigned_role: row.assignedRole ?? "",
+    mood: row.mood,
   };
 }
 
@@ -198,6 +206,7 @@ export async function insertPlayerToRoom(
     secondaryRole: p.secondary_role ?? "",
     rank: p.rank,
     status: p.status,
+    mood: p.mood ? p.mood : undefined,
   });
 }
 
@@ -224,6 +233,7 @@ export async function updatePlayer(
   if (patch.rank !== undefined) next.rank = patch.rank;
   if (patch.status !== undefined) next.status = patch.status;
   if (patch.is_valid !== undefined) next.isValid = patch.is_valid;
+  if (patch.mood !== undefined) next.mood = patch.mood;
 
   // is_valid uses a dedicated mutation for clarity (no other fields).
   if (

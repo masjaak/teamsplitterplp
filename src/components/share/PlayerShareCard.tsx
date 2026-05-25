@@ -30,6 +30,13 @@ export type PlayerShareCardData = {
   /** Short role-mapped quote (from getRoleQuote). */
   quote: string;
   roomTitle: string;
+  /** Optional "Mood malam ini" — display-only. Empty / undefined
+   *  hides the chip entirely. Never affects layout when absent. */
+  mood?: string;
+  /** Optional in-joke flavor line for known nicknames (Pablo Honey,
+   *  El Jumawa, …). Resolved via `getSpecialPlayerFlavor`. Empty /
+   *  null hides the section entirely. */
+  specialFlavor?: string | null;
   /** Optional match-result snapshot (Phase 4). When present and
    *  status === 'finished' the card switches to Result Mode:
    *  shows WIN / LOSE + score, plus an MVP badge if isMvp. */
@@ -353,6 +360,87 @@ export function PlayerShareCard({
             </div>
           )}
         </div>
+
+        {/* MOOD + CATATAN MALAM INI — optional flavor sections.
+         * Render only when present so the layout stays clean for
+         * the 99% case (no mood, no special flavor → nothing here).
+         * Sits between the match hero and the result/quote section
+         * so it never competes with WIN/LOSE/MVP for prominence. */}
+        {(data.mood || data.specialFlavor) && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            {data.mood && (
+              <div
+                style={{
+                  paddingLeft: 18,
+                  borderLeft: `3px solid ${accent}`,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    letterSpacing: "0.22em",
+                    textTransform: "uppercase",
+                    color: "#7a7d85",
+                  }}
+                >
+                  Mood
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontSize: 22,
+                    fontWeight: 600,
+                    color: "#0e0e12",
+                    lineHeight: 1.3,
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {data.mood}
+                </div>
+              </div>
+            )}
+            {data.specialFlavor && (
+              <div
+                style={{
+                  paddingLeft: 18,
+                  borderLeft: `3px solid ${accent}`,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    letterSpacing: "0.22em",
+                    textTransform: "uppercase",
+                    color: "#7a7d85",
+                  }}
+                >
+                  Catatan Malam Ini
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontSize: 20,
+                    fontWeight: 500,
+                    fontStyle: "italic",
+                    color: "#0e0e12",
+                    lineHeight: 1.3,
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {data.specialFlavor}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* PHASE 4: Conditional result/quote section.
          *

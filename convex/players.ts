@@ -5,6 +5,7 @@ import {
   canPromoteToTeam,
   canRestoreToActive,
 } from "./active_team_guard";
+import { isValidMood } from "./mood";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -82,6 +83,10 @@ const PLAYER_FIELDS = {
   secondaryRole: v.string(),
   rank: v.string(),
   status: v.string(),
+  // Optional. Validated server-side via isValidMood — empty/undefined
+  // accepted (form left blank), known controlled-vocab entries
+  // accepted, anything else rejected.
+  mood: v.optional(v.string()),
 };
 
 function normalize(s: string) {
@@ -126,6 +131,9 @@ export const submitPlayer = mutation({
     if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
     if (!args.rank) throw new ConvexError("Pilih rank dulu.");
     if (!args.status) throw new ConvexError("Pilih status dulu.");
+    if (!isValidMood(args.mood)) {
+      throw new ConvexError("Mood tidak valid.");
+    }
 
     const dup = await findDup(ctx, nickname);
     if (dup) throw new ConvexError("Nickname ini sudah masuk list.");
@@ -138,6 +146,7 @@ export const submitPlayer = mutation({
       secondaryRole: args.secondaryRole,
       rank: args.rank,
       status: args.status,
+      mood: args.mood ?? undefined,
       isValid: true,
       createdAt: now,
       updatedAt: now,
@@ -167,6 +176,9 @@ export const submitPlayerToRoom = mutation({
     if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
     if (!args.rank) throw new ConvexError("Pilih rank dulu.");
     if (!args.status) throw new ConvexError("Pilih status dulu.");
+    if (!isValidMood(args.mood)) {
+      throw new ConvexError("Mood tidak valid.");
+    }
 
     // Scope dup-check by the live room's _id, not by the URL slug. Prevents
     // orphan players from a previously-deleted room (whose roomCode is the
@@ -182,6 +194,7 @@ export const submitPlayerToRoom = mutation({
       secondaryRole: args.secondaryRole,
       rank: args.rank,
       status: args.status,
+      mood: args.mood ?? undefined,
       isValid: true,
       roomId: room._id,
       roomCode: args.roomCode,
@@ -202,11 +215,15 @@ export const updatePlayer = mutation({
       rank: v.optional(v.string()),
       status: v.optional(v.string()),
       isValid: v.optional(v.boolean()),
+      mood: v.optional(v.string()),
     }),
   },
   handler: async (ctx, { id, patch }) => {
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError("Player tidak ditemukan.");
+    if (patch.mood !== undefined && !isValidMood(patch.mood)) {
+      throw new ConvexError("Mood tidak valid.");
+    }
 
     const next: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
 

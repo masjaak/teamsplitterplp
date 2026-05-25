@@ -20,6 +20,7 @@ import {
   type Rank,
   type Status,
 } from "@/lib/players";
+import { MOODS, type Mood } from "@/lib/mood";
 import {
   getRoomByCode,
   type Room,
@@ -51,6 +52,7 @@ import { buildShareText } from "@/lib/share-team";
 import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { getPlayerCardQuote } from "@/lib/share-quote-bank";
+import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
 import {
   derivePlayerMatchResult,
   type PlayerMatchResult,
@@ -93,6 +95,8 @@ type FormState = {
   secondary_role: Role | "";
   rank: Rank | "";
   status: Status | "";
+  /** Optional "Mood malam ini" — empty string = not selected. */
+  mood: Mood | "";
 };
 
 const initial: FormState = {
@@ -102,6 +106,7 @@ const initial: FormState = {
   secondary_role: "",
   rank: "",
   status: "Ready",
+  mood: "",
 };
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -255,6 +260,7 @@ function RoomForm() {
         secondary_role: (form.secondary_role || null) as Role | null,
         rank: form.rank as Rank,
         status: form.status as Status,
+        mood: form.mood ? (form.mood as Mood) : undefined,
       });
       const lock: SubmissionLock = {
         roomId: fresh.id,
@@ -494,6 +500,29 @@ function RoomForm() {
                   </SoftSelect>
                 </Field>
 
+                {/* Mood is purely fun — never affects split / balance.
+                  * Empty string sentinel maps to "no mood selected" via
+                  * the "__none__" item below (Radix Select disallows
+                  * value=""). */}
+                <Field label="Mood malam ini (opsional)">
+                  <SoftSelect
+                    value={form.mood || undefined}
+                    onValueChange={(v) =>
+                      update("mood", (v === "__none__" ? "" : v) as Mood | "")
+                    }
+                    placeholder="Pilih mood (opsional)"
+                  >
+                    <SoftSelectItem value="__none__">
+                      — Tidak pilih —
+                    </SoftSelectItem>
+                    {MOODS.map((m) => (
+                      <SoftSelectItem key={m} value={m}>
+                        {m}
+                      </SoftSelectItem>
+                    ))}
+                  </SoftSelect>
+                </Field>
+
                 <button
                   type="submit"
                   disabled={submitting}
@@ -728,6 +757,7 @@ function SubmittedConfirmationCard({
           nickname={vm.nickname}
           teamName={vm.teamName}
           finalRole={vm.finalRole}
+          mood={me?.mood ?? ""}
           matches={matches}
           roomCode={roomCode}
           roomTitle={roomTitle}
@@ -765,6 +795,7 @@ function ShareMyTeamButton({
   nickname,
   teamName,
   finalRole,
+  mood,
   matches,
   roomCode,
   roomTitle,
@@ -774,6 +805,8 @@ function ShareMyTeamButton({
   nickname: string;
   teamName: string;
   finalRole: string;
+  /** Optional. Empty / undefined hides the Mood chip on the card. */
+  mood?: string;
   matches: BracketMatchRow[];
   roomCode: string;
   roomTitle: string;
@@ -846,6 +879,8 @@ function ShareMyTeamButton({
         opponentCode,
         quote,
         roomTitle,
+        mood: mood || undefined,
+        specialFlavor: getSpecialPlayerFlavor(nickname),
         matchResult: {
           status: matchResult.status,
           result: matchResult.result,

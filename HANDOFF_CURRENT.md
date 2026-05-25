@@ -54,6 +54,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Admin session label (localStorage, NOT auth) | `src/lib/admin-session.ts` | `admin-session.test.ts` (11) |
 | Audit log line formatter (time · actor · action · target) | `src/lib/audit-log-format.ts` | `audit-log-format.test.ts` (6) |
 | Full MLBB rank ladder + safe `rankWeight` for legacy values | `src/lib/players.ts` (`RANKS`, `rankWeight`) | `rank-ladder.test.ts` (9) |
+| Optional player Mood ("Mood malam ini") + server validator | `convex/mood.ts` (re-exported via `src/lib/mood.ts`) | `mood.test.ts` (8) |
+| In-joke special player flavor (Pablo Honey, El Jumawa) | `src/lib/special-player-flavor.ts` | `special-player-flavor.test.ts` (14) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -80,7 +82,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Full practical Mobile Legends rank ladder. `RANKS` extended from 6 entries (Epic..Mythical Immortal) to **11 entries** ordered lowest→highest: `Unranked / Classic Player`, `Warrior`, `Elite`, `Master`, `Grandmaster`, `Epic`, `Legend`, `Mythic`, `Mythical Honor`, `Mythical Glory`, `Mythical Immortal`. New low-end ranks added at the START of the array — preserves relative ordering of every previously-saved row (Epic still ranks below Legend, etc.). New defensive `rankWeight(r)` helper exported from `src/lib/players.ts`: returns the array index for known ranks, or the **middle of the ladder** for unknown / legacy / null / empty values so the splitter's averaging arithmetic can never go negative or NaN. Splitter now imports the helper instead of inlining `RANKS.indexOf`. **No Roman-numeral divisions or star points** by design — keeps the dropdown short and the splitter stable. Public form + admin Edit dialog both `RANKS.map(...)` so they pick up the new options automatically. Schema unchanged (`rank: v.string()` already accepts any string). **Player vibe field deferred** — adding a 7th form input would crowd the public mobile form (current spec: "do not make form crowded"); revisit if a calmer placement (e.g., post-submit upsell, or admin-only column) emerges.
+- **`(this commit)`** — Optional Mood field + in-joke special player flavor on the Player Card. **Mood**: 7 controlled options ("Santai aja", "Ngantuk tapi gas", "Cari hiburan", "Butuh win", "Nunggu aman", "Lagi cooldown hidup", "War tipis-tipis"). Single source of truth in `convex/mood.ts` (re-exported from `src/lib/mood.ts`, same pattern as `roomTime`). Schema: `players.mood: v.optional(v.string())` (additive, no migration). Server-side `isValidMood` rejects arbitrary strings; both `submitPlayerToRoom` and `updatePlayer.patch` validate. Public form: optional SoftSelect after Status with `— Tidak pilih —` sentinel. Admin EditDialog: same option set under "Mood (opsional)". **Display-only** — never read by split / balance / Room Health Check / clamp / capacity guards. **Special player flavor**: pure helper `getSpecialPlayerFlavor(nickname)` returns a playful in-joke line for two known mabar regulars by exact normalized nickname match (case + whitespace insensitive); returns null for everyone else. No DB field, no schema, no admin control. Both Mood and flavor render as compact "MOOD" + "CATATAN MALAM INI" blocks on the Player Card BETWEEN the match hero and the result/quote section, so the priority ladder (Result/MVP > nickname/team/role > mood/flavor > role-quote) stays intact. Convex deployed (additive schema only).
+- **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
 - **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
 - **`aaa7237`** — Admin: lightweight audit log + session label (NOT auth).
 - **`92f880b`** — Admin Room Health panel (15 specs).
@@ -89,7 +92,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
 - **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
 - **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
-- **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
 
 ## Definition of Done for any task
 

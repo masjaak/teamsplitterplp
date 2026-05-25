@@ -48,6 +48,11 @@ export default defineSchema({
     // role we display in the roster (instead of "main / secondary"
     // which mixes form input). Optional so legacy rows validate.
     assignedRole: v.optional(v.string()),
+    // Optional "Mood malam ini" — display-only flavor for the
+    // Player Card. Never read by split / balance / room health.
+    // Empty / undefined for players who skip the field. Validated
+    // client-side AND server-side against `src/lib/mood.ts` MOODS.
+    mood: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
