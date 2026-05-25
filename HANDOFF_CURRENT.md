@@ -53,6 +53,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Room health check (pre-mabar admin sanity) | `src/lib/room-health-check.ts` | `room-health-check.test.ts` (15) |
 | Admin session label (localStorage, NOT auth) | `src/lib/admin-session.ts` | `admin-session.test.ts` (11) |
 | Audit log line formatter (time · actor · action · target) | `src/lib/audit-log-format.ts` | `audit-log-format.test.ts` (6) |
+| Full MLBB rank ladder + safe `rankWeight` for legacy values | `src/lib/players.ts` (`RANKS`, `rankWeight`) | `rank-ladder.test.ts` (9) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -79,7 +80,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — OG middleware diagnostic headers + verified production. Investigation triggered by user reporting "OG not working." **No bug found** — middleware confirmed working in production via `curl -s -A "WhatsApp/2.0" "https://teamsplitterplp.vercel.app/room/lobbyafterbedtime"` returning `<title>LOBBY AFTER BEDTIME · Pak Login Pak Team Splitter</title>`, `og:title` + `og:description` + `og:url` + twitter pair all room-specific. Homepage still returns global meta. `?v=2` cache-buster works. Trailing-slash works. Uppercase falls back safely (Convex `roomCode` index is case-sensitive — design choice). `og:image` stays global by Phase 1 scope (per the original spec). User's perception was likely WhatsApp's 7-day preview cache. **Added `x-plp-og: room | fallback` and `x-plp-og-reason: missing-env | room-not-found | convex-error` headers** — visible via `curl -i`, never expose env values, allow the user to self-verify in seconds. No business logic change. No new dependencies.
+- **`(this commit)`** — Full practical Mobile Legends rank ladder. `RANKS` extended from 6 entries (Epic..Mythical Immortal) to **11 entries** ordered lowest→highest: `Unranked / Classic Player`, `Warrior`, `Elite`, `Master`, `Grandmaster`, `Epic`, `Legend`, `Mythic`, `Mythical Honor`, `Mythical Glory`, `Mythical Immortal`. New low-end ranks added at the START of the array — preserves relative ordering of every previously-saved row (Epic still ranks below Legend, etc.). New defensive `rankWeight(r)` helper exported from `src/lib/players.ts`: returns the array index for known ranks, or the **middle of the ladder** for unknown / legacy / null / empty values so the splitter's averaging arithmetic can never go negative or NaN. Splitter now imports the helper instead of inlining `RANKS.indexOf`. **No Roman-numeral divisions or star points** by design — keeps the dropdown short and the splitter stable. Public form + admin Edit dialog both `RANKS.map(...)` so they pick up the new options automatically. Schema unchanged (`rank: v.string()` already accepts any string). **Player vibe field deferred** — adding a 7th form input would crowd the public mobile form (current spec: "do not make form crowded"); revisit if a calmer placement (e.g., post-submit upsell, or admin-only column) emerges.
+- **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
 - **`aaa7237`** — Admin: lightweight audit log + session label (NOT auth).
 - **`92f880b`** — Admin Room Health panel (15 specs).
 - **`940a1c8`** — Form typing perf fix (stable EMPTY_MATCHES fallback).
@@ -88,7 +90,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
 - **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
 - **`44bbd36`** — Admin dropdowns: SoftSelect (Radix) + cleaner row action group.
-- **`5f65e95`** — Copy lineup placement fix.
 
 ## Definition of Done for any task
 

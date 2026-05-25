@@ -1,4 +1,9 @@
-import { CORE_ROLES, type CoreRole, type Player, RANKS, type Rank } from "./players";
+import {
+  CORE_ROLES,
+  type CoreRole,
+  type Player,
+  rankWeight,
+} from "./players";
 import { getBrandedTeam } from "./branded-teams";
 
 export type TeamSlot = {
@@ -18,7 +23,10 @@ export type SplitResult = {
   waitingList: Player[];
 };
 
-const rankWeight = (r: Rank) => RANKS.indexOf(r);
+// rankWeight is now imported from `./players` (safe: returns the
+// middle of the ladder for unknown / legacy values so a stray
+// invalid rank can't skew the team-balance averaging into NaN
+// territory).
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];

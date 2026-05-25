@@ -24,7 +24,20 @@ export const CORE_ROLES = [
   "Goldlaner",
   "Explaner",
 ] as const;
+// Mobile Legends rank ladder. Ordered LOWEST → HIGHEST so the
+// splitter's `rankWeight = RANKS.indexOf(r)` reads naturally:
+// index 0 is the weakest, last index is the strongest. Adding new
+// low-end ranks at the START preserves the relative ordering of
+// every previously-saved row (Epic still ranks below Legend, etc.).
+//
+// No Roman-numeral divisions / star points by design — keeps the
+// dropdown short and the splitter's averaging stable.
 export const RANKS = [
+  "Unranked / Classic Player",
+  "Warrior",
+  "Elite",
+  "Master",
+  "Grandmaster",
   "Epic",
   "Legend",
   "Mythic",
@@ -32,6 +45,21 @@ export const RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
+
+/**
+ * Defensive ladder lookup. Returns a finite number for ANY input
+ * — including legacy/unknown values from old saved rows. The
+ * splitter averages this across teammates so a sneaky `-1` from
+ * `RANKS.indexOf` would skew the team-balance arithmetic.
+ *
+ * Unknown / empty / null / undefined → middle of the ladder (a
+ * neutral pull rather than a 'free buff' or 'free debuff').
+ */
+export function rankWeight(r: Rank | string | null | undefined): number {
+  if (typeof r !== "string" || !r) return Math.floor(RANKS.length / 2);
+  const i = (RANKS as readonly string[]).indexOf(r);
+  return i >= 0 ? i : Math.floor(RANKS.length / 2);
+}
 // Public form statuses — what a player picks when they register.
 // Stays exactly 3 to keep the form simple and the radio buttons tight.
 export const STATUSES = ["Ready", "Tentative", "Cadangan"] as const;
