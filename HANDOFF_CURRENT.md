@@ -89,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Public room: read-only horizontal Bracket Board. Extracted the admin Bracket Board into a shared `<BracketBoardView mode="admin" | "public">` component (`src/components/bracket/BracketBoardView.tsx`) — same visual structure (round columns, connectors, "Pemenang Match X" placeholders, MVP footers) with the per-node Edit button gated behind `mode === "admin"`. Admin uses it via `mode="admin" + onEditMatch={...}`; public room uses `mode="public"` and never exposes any editing UI. Public Jadwal Match section now has a `[Board] [List]` toggle (NOT a native select). Default is **Board** for true tournament data; auto-flips to **List** when `isLegacyBracket` detects single-round casual data (the existing match-card list is preserved as the List view). Mobile keeps the stacked-rounds layout; desktop renders the wide bracket via the same horizontal grid + connectors as admin. ~500 lines of duplicate UI removed from `admin.tsx`. No data / mutation / schema changes.
+- **`(this commit)`** — Public room desktop polish. Last commit (`6d7ddb9`) added the wide page-frame + Board view; the existing **List view** + closed-state notice were still rendering as mobile-style stretched cards. Fixes: (a) List view's per-round soft-cards now flow as `md:grid-cols-2 xl:grid-cols-3` — multiple round cards sit side-by-side on desktop, each at a controlled ~480 px width. Match rows inside become naturally compact: team A and team B sit close to each other, "vs"/score chip stops floating in dead-center whitespace, "Lihat roster" pill stays consistent at the row's right edge. (b) Closed-state notice ("Slot mabar sudah penuh" / closed message) now renders **without the 520 px column cap** so it spans the full page-frame as a banner-style notice instead of looking like a tiny floating card on a 1120 px viewport. Form + submitted card still keep the 520 px cap (forms are more readable narrow). Mobile layout untouched. No data / mutation / schema changes.
+- **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
 - **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
 - **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
 - **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
@@ -98,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
 - **`c504a1c`** — Admin: rename bracket toggle to [Editor] [Bracket Board] + visual polish.
 - **`3f48443`** — Admin: simplified read-only Bracket View alongside List View (10 specs).
-- **`37aa97a`** — Admin: cascade-delete room with typed-roomCode confirmation (9 specs).
 
 ## Definition of Done for any task
 

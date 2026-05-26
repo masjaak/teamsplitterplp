@@ -406,19 +406,24 @@ function RoomForm() {
              *  readable (long form rows look weird at 1120px). The
              *  bracket + roster sections below span the wider
              *  outer container for real screen-real-estate use. */}
-            <div className="mx-auto w-full max-w-[520px]">
             {submittedLock ? (
-              <SubmittedConfirmationCard
-                lock={submittedLock}
-                players={players}
-                bracketReady={
-                  !!bracket?.bracket && bracket.matches.length > 0
-                }
-                matches={bracket?.matches ?? []}
-                roomCode={roomCode}
-                roomTitle={room.title}
-              />
+              <div className="mx-auto w-full max-w-[520px]">
+                <SubmittedConfirmationCard
+                  lock={submittedLock}
+                  players={players}
+                  bracketReady={
+                    !!bracket?.bracket && bracket.matches.length > 0
+                  }
+                  matches={bracket?.matches ?? []}
+                  roomCode={roomCode}
+                  roomTitle={room.title}
+                />
+              </div>
             ) : !formOpen ? (
+              // Full-width banner-style notice on desktop. Avoids a
+              // tiny "floating card" centered on a wide page-frame
+              // when the room is closed/full — admin's main message
+              // is informational, not a form.
               <div className="soft-card p-6 text-sm sm:p-7">
                 <p style={{ color: "var(--ink-secondary)" }}>
                   {state?.message}
@@ -435,7 +440,7 @@ function RoomForm() {
             ) : (
               <form
                 onSubmit={onSubmit}
-                className="soft-card p-6 space-y-4 sm:p-7"
+                className="mx-auto w-full max-w-[520px] soft-card p-6 space-y-4 sm:p-7"
               >
                 <Field label="Nama" error={errors.name}>
                   <input
@@ -547,7 +552,6 @@ function RoomForm() {
                 </button>
               </form>
             )}
-            </div>
 
             {/* Public sections — visible to everyone (browse mode), per
              * the Google-Form-style spec. Schedule first (most urgent),
@@ -1505,7 +1509,7 @@ function PublicBracketSectionImpl({
           />
         </div>
       ) : (
-      <div className="mt-3 space-y-3">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {[...grouped.keys()]
           .sort((a, b) => a - b)
           .map((round) => (
