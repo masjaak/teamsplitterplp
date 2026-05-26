@@ -61,6 +61,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
 | Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
+| Detect legacy / casual single-round bracket data | `src/lib/legacy-bracket.ts` | `legacy-bracket.test.ts` (5) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -88,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — **Architecture fix**: bracket generator now creates the FULL tree upfront (every round, every match, with `nextMatchId` + `nextSlot` linking) instead of lazily creating round 2+ as winners came in. Root cause: with 10 teams, the old generator only inserted round-1 matches at create time → admin saw 5 matches all labeled "Final" because round 1 WAS the highest existing round. New pure helper `buildSingleEliminationStructure` (10 specs) implements proper play-in + bye + advancement: 10 teams → Play-In (2 matches, 4 teams play, 6 get bye) → QF (4 matches) → SF (2 matches) → Final (1 match) = 9 matches across 4 rounds. `createBracketFromGeneratedTeams` now does a 2-pass insert (all matches without nextMatchId, then patches the cross-references). `maybeAdvanceRound` replaced by `propagateWinner` (single-target patch on the linked next match's slot). `resetMatchResult` cascade now CLEARS downstream slots + reverts dependent finished matches instead of deleting future-round rows. Bracket Board renders empty downstream slots as `Pemenang Match X` (resolved via a feederMap), so the bracket structure is obvious before any results come in. **No schema change** — `nextMatchId` + `nextSlot` were already in the schema, just not used. Convex deployed.
+- **`(this commit)`** — Bracket Board legacy detection + amber warning. Confirmed via direct Convex query: production room had **5 matches, all round 1, 0 with `nextMatchId`** — i.e., legacy data from before the full-tree builder shipped. Even with the new builder deployed (commit `3e9784b`), pre-existing brackets don't auto-upgrade. Fix: pure helper `isLegacyBracket(matches)` (5 specs) detects single-round + zero-progression-wiring data; Bracket Board now shows an amber **"Bracket lama (Match Board)"** banner with explicit instructions ("Reset Bracket lalu Generate Match"), and the round label is forced to `Match Board` instead of the misleading `Final`. New brackets generated through the new builder render normally with proper Play-In / Quarterfinal / Semifinal / Final labels (added `Play-In` to `roundLabel` for the 4-round-from-end case). No state-machine / data / mutation / schema changes.
+- **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
 - **`ab863fd`** — Admin: Bracket Board with real connector lines (true tournament layout).
 - **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
 - **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
@@ -97,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`37aa97a`** — Admin: cascade-delete room with typed-roomCode confirmation (9 specs).
 - **`3c71100`** — Player Card: optional Mood + in-joke special player flavor.
 - **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
-- **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
 
 ## Definition of Done for any task
 

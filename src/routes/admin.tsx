@@ -34,6 +34,7 @@ import {
   type MatchNodeView,
 } from "@/lib/bracket-node-view";
 import { pairMatchesByNext } from "@/lib/bracket-pairs";
+import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
@@ -2445,22 +2446,36 @@ function BracketBoard({
     else if (m.nextSlot === "B") entry.B = m.matchNumber;
     feederMap.set(m.nextMatchId, entry);
   }
+  // Legacy / casual-match-list bracket: rooms generated before the
+  // full single-elimination tree builder shipped only have round-1
+  // rows with no nextMatchId wiring. We render them honestly (no
+  // misleading "Final" label) and tell admin how to upgrade.
+  const legacy = isLegacyBracket(allMatchesFlatForFeeders);
   return (
     // Bracket Board container — distinct from the Editor's per-round
     // soft-card stack: a single bordered surface with a horizontal
     // scroll viewport so multiple round columns line up side-by-side
     // and never compete with the editor's form-card visual language.
     <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
-      {/* Mobile: stacked round sections (no horizontal squeeze).
-       *  Desktop: real tournament bracket — round columns side-by-
-       *  side with horizontal stubs + vertical join lines drawn via
-       *  CSS pseudo-element-style spans, computed from per-pair
-       *  geometry (justify-around makes the math work cleanly). */}
+      {legacy && (
+        <div className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="font-semibold uppercase tracking-wider">
+            Bracket lama (Match Board)
+          </div>
+          <div className="mt-1 leading-snug">
+            Bracket ini cuma satu round (tanpa progression antar round).
+            Klik <strong>Reset Bracket</strong> lalu{" "}
+            <strong>Generate Match</strong> untuk dapet tampilan
+            tournament board (Play-In · QF · SF · Final) dengan
+            connector + slot pemenang.
+          </div>
+        </div>
+      )}
       <div className="md:hidden flex flex-col gap-5">
         {rounds.map((round, roundIndex) => (
           <div key={round} className="flex flex-col gap-2">
             <BracketRoundHeader
-              label={roundLabel(round, totalRounds)}
+              label={legacy ? "Match Board" : roundLabel(round, totalRounds)}
               count={(grouped.get(round) ?? []).length}
               showChevron={roundIndex > 0}
             />
@@ -2505,7 +2520,11 @@ function BracketBoard({
                 }}
               >
                 <BracketRoundHeader
-                  label={roundLabel(column.round, totalRounds)}
+                  label={
+                    legacy
+                      ? "Match Board"
+                      : roundLabel(column.round, totalRounds)
+                  }
                   count={
                     (grouped.get(column.round) ?? []).length
                   }

@@ -124,11 +124,14 @@ export function groupByRound(
 
 export function roundLabel(roundNumber: number, totalRounds: number): string {
   // Last round is Final, second-to-last is Semifinal, third-to-last is
-  // Quarterfinal. Earlier rounds use generic "Round N" naming.
+  // Quarterfinal, fourth-to-last is Play-In (the qualifying round in
+  // a single-elimination bracket with byes — e.g. 10-team bracket).
+  // Earlier rounds use generic "Round N" naming.
   const fromEnd = totalRounds - roundNumber;
   if (fromEnd === 0) return "Final";
   if (fromEnd === 1) return "Semifinal";
   if (fromEnd === 2) return "Quarterfinal";
+  if (fromEnd === 3) return "Play-In";
   return `Round ${roundNumber}`;
 }
 
