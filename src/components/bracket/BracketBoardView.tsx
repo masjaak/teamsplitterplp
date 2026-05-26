@@ -82,6 +82,14 @@ export function BracketBoardView({
   }
   const legacy = isLegacyBracket(allMatchesFlat);
 
+  // DEFENSIVE: drop the edit callback entirely when mode === "public".
+  // Even though `showEdit` already gates the Edit button render,
+  // stripping the callback means a public-mode <BracketBoardView>
+  // can NEVER invoke admin mutations regardless of any future
+  // refactor or accidental render-path change. Belt + suspenders.
+  const effectiveEdit: ((id: string) => void) | undefined =
+    mode === "admin" ? onEditMatch : undefined;
+
   return (
     <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
       {legacy && (
@@ -139,7 +147,7 @@ export function BracketBoardView({
                       key={pair.map((p) => p._id).join("|") + pairIndex}
                       pair={pair}
                       players={players}
-                      onEditMatch={onEditMatch}
+                      onEditMatch={effectiveEdit}
                       isFinalColumn={column.isFinal}
                       feederMap={feederMap}
                       showEdit={mode === "admin"}
