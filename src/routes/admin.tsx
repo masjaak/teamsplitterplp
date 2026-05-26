@@ -2430,6 +2430,21 @@ function BracketBoard({
       </EmptyCard>
     );
   }
+  // Pre-compute feeder map: downstream match ID → { A?: feederMatchNumber,
+  // B?: feederMatchNumber }. Used so empty downstream slots render
+  // "Pemenang Match X" instead of generic placeholder text. Shared by
+  // both mobile and desktop branches so naming is consistent.
+  const allMatchesFlatForFeeders = rounds.flatMap(
+    (r) => grouped.get(r) ?? [],
+  );
+  const feederMap = new Map<string, { A?: number; B?: number }>();
+  for (const m of allMatchesFlatForFeeders) {
+    if (!m.nextMatchId || !m.nextSlot) continue;
+    const entry = feederMap.get(m.nextMatchId) ?? {};
+    if (m.nextSlot === "A") entry.A = m.matchNumber;
+    else if (m.nextSlot === "B") entry.B = m.matchNumber;
+    feederMap.set(m.nextMatchId, entry);
+  }
   return (
     // Bracket Board container — distinct from the Editor's per-round
     // soft-card stack: a single bordered surface with a horizontal
@@ -2450,13 +2465,18 @@ function BracketBoard({
               showChevron={roundIndex > 0}
             />
             <div className="flex flex-col gap-2">
-              {(grouped.get(round) ?? []).map((m) => (
-                <BracketBoardNode
-                  key={m._id}
-                  view={getMatchNodeView(m, players)}
-                  onEdit={() => onEditMatch(m._id)}
-                />
-              ))}
+              {(grouped.get(round) ?? []).map((m) => {
+                const feeders = feederMap.get(m._id);
+                return (
+                  <BracketBoardNode
+                    key={m._id}
+                    view={getMatchNodeView(m, players)}
+                    onEdit={() => onEditMatch(m._id)}
+                    feederA={feeders?.A}
+                    feederB={feeders?.B}
+                  />
+                );
+              })}
             </div>
           </div>
         ))}
@@ -2466,9 +2486,8 @@ function BracketBoard({
         style={{ gap: "0" }}
       >
         {(() => {
-          const columns = pairMatchesByNext(
-            rounds.flatMap((r) => grouped.get(r) ?? []),
-          );
+          const allMatchesFlat = rounds.flatMap((r) => grouped.get(r) ?? []);
+          const columns = pairMatchesByNext(allMatchesFlat);
           return columns.map((column, columnIndex) => {
             const isLast = columnIndex === columns.length - 1;
             return (
@@ -2504,6 +2523,7 @@ function BracketBoard({
                       players={players}
                       onEditMatch={onEditMatch}
                       isFinalColumn={column.isFinal}
+                      feederMap={feederMap}
                     />
                   ))}
                 </div>
@@ -2537,11 +2557,13 @@ function BracketBoardPair({
   players,
   onEditMatch,
   isFinalColumn,
+  feederMap,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
   onEditMatch: (matchId: string) => void;
   isFinalColumn: boolean;
+  feederMap: Map<string, { A?: number; B?: number }>;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -2551,23 +2573,28 @@ function BracketBoardPair({
       // not inside the pair's own width. Draw lines via absolute
       // children that escape the pair box on the right.
     >
-      {pair.map((m) => (
-        <div key={m._id} className="relative">
-          <BracketBoardNode
-            view={getMatchNodeView(m, players)}
-            onEdit={() => onEditMatch(m._id)}
-          />
-          {/* Horizontal stub from this match's right midline into the
-           *  column's gap area. Hidden for final-column matches. */}
-          {!isFinalColumn && (
-            <span
-              aria-hidden
-              className="absolute top-1/2 border-t border-[color:var(--line-strong)] pointer-events-none"
-              style={{ right: "-1.25rem", width: "1.25rem" }}
+      {pair.map((m) => {
+        const feeders = feederMap.get(m._id);
+        return (
+          <div key={m._id} className="relative">
+            <BracketBoardNode
+              view={getMatchNodeView(m, players)}
+              onEdit={() => onEditMatch(m._id)}
+              feederA={feeders?.A}
+              feederB={feeders?.B}
             />
-          )}
-        </div>
-      ))}
+            {/* Horizontal stub from this match's right midline into the
+             *  column's gap area. Hidden for final-column matches. */}
+            {!isFinalColumn && (
+              <span
+                aria-hidden
+                className="absolute top-1/2 border-t border-[color:var(--line-strong)] pointer-events-none"
+                style={{ right: "-1.25rem", width: "1.25rem" }}
+              />
+            )}
+          </div>
+        );
+      })}
       {/* Vertical join line on the pair's right edge — only when
        *  there are 2 matches in the pair (real pairing). Spans from
        *  25% (top match midline) to 75% (bottom match midline). */}
@@ -2626,9 +2653,15 @@ function BracketRoundHeader({
 function BracketBoardNode({
   view,
   onEdit,
+  feederA,
+  feederB,
 }: {
   view: MatchNodeView;
   onEdit: () => void;
+  /** Match number of the upstream feeder for slot A — used to show
+   *  "Winner Match X" when teamAName isn't decided yet. */
+  feederA?: number;
+  feederB?: number;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -2710,6 +2743,7 @@ function BracketBoardNode({
             logo={brandedA}
             score={scoreA}
             isWinner={view.winnerSide === "A"}
+            feederMatchNumber={feederA}
           />
           <BracketTeamRow
             code={brandedB?.code ?? null}
@@ -2717,6 +2751,7 @@ function BracketBoardNode({
             logo={brandedB}
             score={scoreB}
             isWinner={view.winnerSide === "B"}
+            feederMatchNumber={feederB}
           />
         </div>
       )}
@@ -2763,12 +2798,16 @@ function BracketTeamRow({
   logo,
   score,
   isWinner,
+  feederMatchNumber,
 }: {
   code: string | null;
   name: string;
   logo: BrandedTeam | null;
   score: string | null;
   isWinner: boolean;
+  /** When the slot is empty, render "Pemenang Match {feederMatchNumber}"
+   *  to make the bracket structure obvious before results land. */
+  feederMatchNumber?: number;
 }) {
   const empty = !name;
   return (
@@ -2799,7 +2838,11 @@ function BracketTeamRow({
                 : "font-bold text-[var(--ink)]")
           }
         >
-          {empty ? "Menunggu pemenang" : (code ?? name)}
+          {empty
+            ? feederMatchNumber !== undefined
+              ? `Pemenang Match ${feederMatchNumber}`
+              : "Menunggu pemenang"
+            : (code ?? name)}
         </div>
         {!empty && code && code !== name && (
           <div className="truncate text-[11px] text-[var(--ink-muted)]">

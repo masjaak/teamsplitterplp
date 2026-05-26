@@ -18,6 +18,7 @@ import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
 import type * as settings from "../settings.js";
+import type * as single_elim_builder from "../single_elim_builder.js";
 
 import type {
   ApiFromModules,
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   roomTime: typeof roomTime;
   rooms: typeof rooms;
   settings: typeof settings;
+  single_elim_builder: typeof single_elim_builder;
 }>;
 
 /**

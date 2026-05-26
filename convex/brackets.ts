@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { pairTeamsRandom } from "./bracketPairing";
+import { buildSingleEliminationStructure } from "./single_elim_builder";
 
 // ---------------------------------------------------------------------------
 // State machines (documented here + in convex/brackets-state.test.ts):
@@ -140,31 +141,39 @@ export const createBracketFromGeneratedTeams = mutation({
       updatedAt: now,
     });
 
-    const pairing = pairTeamsRandom(teamNames);
-    for (const m of pairing.matches) {
-      await ctx.db.insert("bracketMatches", {
+    // Build the FULL tree upfront (every round, every match, with
+    // nextMatchNumber + nextSlot wiring). Persist via a 2-pass insert:
+    //   pass 1: insert all matches without nextMatchId (we don't have
+    //           the Convex IDs yet; only the seed matchNumber).
+    //   pass 2: patch nextMatchId on each match by looking up the
+    //           target match's Convex ID via the seed-matchNumber map.
+    const structure = buildSingleEliminationStructure(teamNames);
+
+    const idByMatchNumber = new Map<number, unknown>();
+    for (const seed of structure.matches) {
+      const id = await ctx.db.insert("bracketMatches", {
         bracketId,
         roomCode,
-        round: 1,
-        matchNumber: m.matchNumber,
-        teamAName: m.teamA,
-        teamBName: m.teamB,
+        round: seed.round,
+        matchNumber: seed.matchNumber,
+        teamAName: seed.teamA,
+        teamBName: seed.teamB,
         status: MATCH_STATUS.Upcoming,
         createdAt: now,
         updatedAt: now,
       });
+      idByMatchNumber.set(seed.matchNumber, id);
     }
-    if (pairing.byeTeam) {
-      await ctx.db.insert("bracketMatches", {
-        bracketId,
-        roomCode,
-        round: 1,
-        matchNumber: pairing.matches.length + 1,
-        byeTeamName: pairing.byeTeam,
-        winnerTeamName: pairing.byeTeam,
-        status: MATCH_STATUS.Bye,
-        createdAt: now,
-        updatedAt: now,
+
+    // Wire nextMatchId / nextSlot.
+    for (const seed of structure.matches) {
+      if (seed.nextMatchNumber === undefined) continue;
+      const myId = idByMatchNumber.get(seed.matchNumber);
+      const targetId = idByMatchNumber.get(seed.nextMatchNumber);
+      if (!myId || !targetId) continue;
+      await ctx.db.patch(myId as never, {
+        nextMatchId: targetId as never,
+        nextSlot: seed.nextSlot,
       });
     }
 
@@ -213,7 +222,7 @@ export const updateMatchResult = mutation({
       updatedAt: Date.now(),
     });
 
-    await maybeAdvanceRound(ctx, match.roomCode);
+    await propagateWinner(ctx, matchId, winnerTeamName);
     return null;
   },
 });
@@ -226,6 +235,7 @@ export const resetMatchResult = mutation({
     if (match.status === MATCH_STATUS.Bye) {
       throw new ConvexError("BYE tidak bisa di-reset.");
     }
+    const oldWinner = match.winnerTeamName;
     await ctx.db.patch(matchId, {
       teamAScore: undefined,
       teamBScore: undefined,
@@ -234,18 +244,16 @@ export const resetMatchResult = mutation({
       status: MATCH_STATUS.Upcoming,
       updatedAt: Date.now(),
     });
-    // Cascade: drop all matches in rounds > current, since they were
-    // generated from this match's (now reverted) winner.
-    const allMatches = await ctx.db
-      .query("bracketMatches")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", match.roomCode))
-      .collect();
-    for (const m of allMatches) {
-      if (m.round > match.round) {
-        await ctx.db.delete(m._id);
-      }
+    // Cascade-clear: this match's winner had been propagated into a
+    // pre-existing downstream slot; we need to remove it (and revert
+    // any further-downstream matches that already finished using it
+    // as a feeder). Pre-built tree: matches stay in place, only
+    // their team slots / status get cleared.
+    if (oldWinner) {
+      await cascadeClearDownstream(ctx, matchId, oldWinner);
     }
-    // Bracket goes back to Active if it was Finished.
+    // Bracket goes back to Active if it was Finished due to this
+    // chain.
     const bracket = await ctx.db
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", match.roomCode))
@@ -319,85 +327,102 @@ export const setMatchMvp = mutation({
 // Round progression (private helper)
 // ---------------------------------------------------------------------------
 
-async function maybeAdvanceRound(ctx: { db: any }, roomCode: string): Promise<void> {
-  const bracket = await ctx.db
-    .query("brackets")
-    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
-    .unique();
-  if (!bracket) return;
+/**
+ * Propagate the winner of a freshly-finished match into its
+ * pre-existing downstream slot. The full bracket tree was created
+ * upfront by `createBracketFromGeneratedTeams` (with `nextMatchId`
+ * + `nextSlot` already wired), so this just patches one record:
+ * the next match's teamAName or teamBName based on slot.
+ *
+ * If the finished match has no `nextMatchId` it is the final — set
+ * the bracket's championTeamName instead.
+ */
+async function propagateWinner(
+  ctx: { db: any },
+  matchId: unknown,
+  winnerTeamName: string,
+): Promise<void> {
+  const match = await ctx.db.get(matchId);
+  if (!match) return;
 
-  const allMatches = await ctx.db
-    .query("bracketMatches")
-    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
-    .collect();
-  if (allMatches.length === 0) return;
-
-  // Find the highest round that has any matches.
-  const maxRound = allMatches.reduce(
-    (acc: number, m: { round: number }) => Math.max(acc, m.round),
-    0,
-  );
-  const currentRoundMatches = allMatches.filter(
-    (m: { round: number }) => m.round === maxRound,
-  );
-
-  // Round complete only when every match is settled.
-  const allSettled = currentRoundMatches.every(
-    (m: { status: string }) =>
-      m.status === MATCH_STATUS.Finished || m.status === MATCH_STATUS.Bye,
-  );
-  if (!allSettled) return;
-
-  // Collect the winners (in matchNumber order so the next-round seeding is
-  // deterministic and predictable).
-  const sorted = [...currentRoundMatches].sort(
-    (a: { matchNumber: number }, b: { matchNumber: number }) =>
-      a.matchNumber - b.matchNumber,
-  );
-  const winners: string[] = [];
-  for (const m of sorted) {
-    if (m.winnerTeamName) winners.push(m.winnerTeamName as string);
-  }
-
-  // Champion case.
-  if (winners.length === 1) {
-    await ctx.db.patch(bracket._id, {
-      status: BRACKET_STATUS.Finished,
-      championTeamName: winners[0],
-      updatedAt: Date.now(),
-    });
+  // Final match → mark bracket Finished.
+  if (!match.nextMatchId) {
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q: any) => q.eq("roomCode", match.roomCode))
+      .unique();
+    if (bracket) {
+      await ctx.db.patch(bracket._id, {
+        status: BRACKET_STATUS.Finished,
+        championTeamName: winnerTeamName,
+        updatedAt: Date.now(),
+      });
+    }
     return;
   }
 
-  // Otherwise build the next round.
-  if (winners.length < 2) return; // shouldn't happen
+  // Non-final → patch the linked next match's slot.
+  const slotField = match.nextSlot === "B" ? "teamBName" : "teamAName";
+  await ctx.db.patch(match.nextMatchId, {
+    [slotField]: winnerTeamName,
+    updatedAt: Date.now(),
+  });
+}
 
-  const now = Date.now();
-  const pairing = pairTeamsRandom(winners);
-  for (const m of pairing.matches) {
-    await ctx.db.insert("bracketMatches", {
-      bracketId: bracket._id,
-      roomCode,
-      round: maxRound + 1,
-      matchNumber: m.matchNumber,
-      teamAName: m.teamA,
-      teamBName: m.teamB,
+/**
+ * Cascade-clear: when a finished match is reverted (or when its
+ * winner changes), we must purge that winner from any downstream
+ * matches that already received it. Recursive — propagates as far
+ * as the chain of finished downstream matches goes.
+ */
+async function cascadeClearDownstream(
+  ctx: { db: any },
+  matchId: unknown,
+  oldWinnerTeamName: string | undefined,
+): Promise<void> {
+  const match = await ctx.db.get(matchId);
+  if (!match || !match.nextMatchId || !oldWinnerTeamName) return;
+
+  const downstream = await ctx.db.get(match.nextMatchId);
+  if (!downstream) return;
+
+  // Decide which slot held the old winner.
+  const slotField =
+    match.nextSlot === "B" ? "teamBName" : "teamAName";
+  const currentSlotValue =
+    match.nextSlot === "B" ? downstream.teamBName : downstream.teamAName;
+
+  if (currentSlotValue !== oldWinnerTeamName) return; // nothing to clean
+
+  // If downstream was Finished and its winner depended on the old
+  // value, recurse before clearing this slot.
+  if (downstream.status === MATCH_STATUS.Finished) {
+    await cascadeClearDownstream(ctx, downstream._id, downstream.winnerTeamName);
+    await ctx.db.patch(downstream._id, {
+      teamAScore: undefined,
+      teamBScore: undefined,
+      winnerTeamName: undefined,
+      loserTeamName: undefined,
       status: MATCH_STATUS.Upcoming,
-      createdAt: now,
-      updatedAt: now,
+      updatedAt: Date.now(),
     });
   }
-  if (pairing.byeTeam) {
-    await ctx.db.insert("bracketMatches", {
-      bracketId: bracket._id,
-      roomCode,
-      round: maxRound + 1,
-      matchNumber: pairing.matches.length + 1,
-      byeTeamName: pairing.byeTeam,
-      winnerTeamName: pairing.byeTeam,
-      status: MATCH_STATUS.Bye,
-      createdAt: now,
-      updatedAt: now,
+
+  await ctx.db.patch(downstream._id, {
+    [slotField]: undefined,
+    updatedAt: Date.now(),
+  });
+
+  // If the bracket was Finished due to this chain, revert it.
+  const bracket = await ctx.db
+    .query("brackets")
+    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", match.roomCode))
+    .unique();
+  if (bracket && bracket.status === BRACKET_STATUS.Finished) {
+    await ctx.db.patch(bracket._id, {
+      status: BRACKET_STATUS.Active,
+      championTeamName: undefined,
+      updatedAt: Date.now(),
     });
   }
 }
