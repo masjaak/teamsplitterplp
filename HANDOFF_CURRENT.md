@@ -59,6 +59,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Typed-confirmation gate for destructive room delete | `src/lib/room-delete-confirm.ts` | `room-delete-confirm.test.ts` (9) |
 | Bracket node view derivation (List + Bracket views) | `src/lib/bracket-node-view.ts` | `bracket-node-view.test.ts` (10) |
 | Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
+| Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -86,7 +87,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — **Critical bug fix**: generated teams now LOCK across page refresh. Root cause: the admin's `Hasil Split Team` view rendered from local React state (`result`, `brandedSelection`) which was reset to null on refresh / room switch. Players' `team_name` + `assigned_role` were ALREADY persisted in Convex (via the existing `regenerateTeamAssignments` mutation), but the admin saw `Belum ada team yang digenerate` after refresh and would intuitively click `Split Team` again — re-running the random splitter and OVERWRITING the persisted assignments with brand-new teams. Fix: new pure helper `deriveSplitResultFromPlayers(players)` (10 specs) reconstructs the local `SplitResult` + `brandedSelection` shape from the persisted player rows WITHOUT calling any randomizer. New `useEffect` in the admin route watches the players array and rehydrates `result` only when `result` is null (so it never stomps a freshly-randomized state). The public room page already reads from persisted `team_name` directly and was unaffected. Bracket data was already persisted via `bracketMatches` rows. **No schema change. No splitter algorithm change. No data migration.** Existing rooms whose admin already accidentally re-randomized: that data is gone (persisted), but every future refresh stays locked.
+- **`(this commit)`** — Bracket Board now renders **real tournament bracket connectors** (horizontal stubs from each match into a vertical join line on the right edge of the pair, then an outgoing horizontal stub into the next column). Pairs are derived from `match.nextMatchId` via the new pure helper `pairMatchesByNext` (9 specs) — schema already encoded the progression mapping; only the renderer needed it. Each round column uses `flex flex-col flex-1 justify-around` so pair midpoints visually align with the next round's match nodes — the geometry that makes connectors land cleanly on the receiving match. Final column has no outgoing stubs / vertical joins. Mobile keeps the stacked-by-round-section layout (no horizontal squeeze). Editor view byte-for-byte unchanged. `BracketMatchRow` client type extended with optional `nextMatchId` + `nextSlot` (additive, no schema change). 428/428 tests, build green.
+- **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
 - **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
 - **`c504a1c`** — Admin: rename bracket toggle to [Editor] [Bracket Board] + visual polish.
 - **`3f48443`** — Admin: simplified read-only Bracket View alongside List View (10 specs).
@@ -95,7 +97,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
 - **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
 - **`aaa7237`** — Admin: lightweight audit log + session label (NOT auth).
-- **`92f880b`** — Admin Room Health panel (15 specs).
 
 ## Definition of Done for any task
 

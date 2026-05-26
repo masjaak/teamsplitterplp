@@ -33,6 +33,7 @@ import {
   getMatchNodeView,
   type MatchNodeView,
 } from "@/lib/bracket-node-view";
+import { pairMatchesByNext } from "@/lib/bracket-pairs";
 import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
@@ -2435,9 +2436,11 @@ function BracketBoard({
     // scroll viewport so multiple round columns line up side-by-side
     // and never compete with the editor's form-card visual language.
     <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
-      {/* Mobile: stacked round sections (no horizontal scroll, no
-       *  cramped tiny columns). Desktop: real bracket-style row of
-       *  columns with subtle dashed guides between rounds. */}
+      {/* Mobile: stacked round sections (no horizontal squeeze).
+       *  Desktop: real tournament bracket — round columns side-by-
+       *  side with horizontal stubs + vertical join lines drawn via
+       *  CSS pseudo-element-style spans, computed from per-pair
+       *  geometry (justify-around makes the math work cleanly). */}
       <div className="md:hidden flex flex-col gap-5">
         {rounds.map((round, roundIndex) => (
           <div key={round} className="flex flex-col gap-2">
@@ -2459,44 +2462,137 @@ function BracketBoard({
         ))}
       </div>
       <div
-        className="hidden md:grid -mx-1 overflow-x-auto"
-        style={{
-          gap: "1.25rem",
-          gridAutoFlow: "column",
-          gridAutoColumns: "minmax(16rem, 1fr)",
-        }}
+        className="hidden md:flex -mx-1 overflow-x-auto items-stretch"
+        style={{ gap: "0" }}
       >
-        {rounds.map((round, roundIndex) => (
-          <div
-            key={round}
-            className={
-              "flex flex-col gap-2.5 px-1 " +
-              (roundIndex > 0
-                ? "border-l border-dashed border-[color:var(--line)] pl-5"
-                : "")
-            }
-            // Center match nodes vertically within the column so each
-            // round visually 'aligns' with the matches feeding into
-            // it — implies bracket progression without SVG curves.
-            style={{ justifyContent: "center" }}
-          >
-            <BracketRoundHeader
-              label={roundLabel(round, totalRounds)}
-              count={(grouped.get(round) ?? []).length}
-              showChevron={roundIndex > 0}
-            />
-            <div className="flex flex-col gap-3 justify-around flex-1">
-              {(grouped.get(round) ?? []).map((m) => (
-                <BracketBoardNode
-                  key={m._id}
-                  view={getMatchNodeView(m, players)}
-                  onEdit={() => onEditMatch(m._id)}
+        {(() => {
+          const columns = pairMatchesByNext(
+            rounds.flatMap((r) => grouped.get(r) ?? []),
+          );
+          return columns.map((column, columnIndex) => {
+            const isLast = columnIndex === columns.length - 1;
+            return (
+              <div
+                key={column.round}
+                className="flex flex-col px-1 shrink-0"
+                // Each round column has a fixed minimum width and
+                // grows to fill remaining space. Right-padding holds
+                // the gap area where horizontal stubs + vertical
+                // joins are drawn for connector geometry.
+                style={{
+                  flex: "1 0 16rem",
+                  minWidth: "16rem",
+                  paddingRight: isLast ? "0" : "2.5rem",
+                }}
+              >
+                <BracketRoundHeader
+                  label={roundLabel(column.round, totalRounds)}
+                  count={
+                    (grouped.get(column.round) ?? []).length
+                  }
+                  showChevron={columnIndex > 0}
                 />
-              ))}
-            </div>
-          </div>
-        ))}
+                {/* Pair list. Use justify-around so pair midpoints
+                 *  align with the next round's match nodes — that's
+                 *  the geometry that makes the connectors land
+                 *  cleanly on the receiving match. */}
+                <div className="flex flex-col flex-1 justify-around gap-6 mt-2">
+                  {column.pairs.map((pair, pairIndex) => (
+                    <BracketBoardPair
+                      key={pair.map((p) => p._id).join("|") + pairIndex}
+                      pair={pair}
+                      players={players}
+                      onEditMatch={onEditMatch}
+                      isFinalColumn={column.isFinal}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          });
+        })()}
       </div>
+    </div>
+  );
+}
+
+// Single-pair wrapper. When the pair has 2 matches we draw:
+//   - a vertical join line on the right edge of the wrapper that
+//     spans from the top match's vertical midpoint to the bottom
+//     match's vertical midpoint;
+//   - a horizontal stub from each match going right into the
+//     vertical join line;
+//   - a horizontal stub coming OUT of the join's center going further
+//     right toward the next round's match node.
+//
+// When the pair has 1 match (singleton — final round, or partial
+// data), only the outgoing horizontal stub is drawn (no vertical
+// join, no need for a feeder line geometry).
+//
+// CSS strategy: justify-content: space-around within the pair places
+// the two matches at 25% and 75% of the pair height — those are the
+// anchor points the vertical join + horizontal stubs target.
+function BracketBoardPair({
+  pair,
+  players,
+  onEditMatch,
+  isFinalColumn,
+}: {
+  pair: BracketMatchRow[];
+  players: Player[];
+  onEditMatch: (matchId: string) => void;
+  isFinalColumn: boolean;
+}) {
+  const isPair = pair.length === 2;
+  return (
+    <div
+      className="relative flex flex-col flex-1 justify-around gap-3"
+      // The connector area sits in the parent column's paddingRight,
+      // not inside the pair's own width. Draw lines via absolute
+      // children that escape the pair box on the right.
+    >
+      {pair.map((m) => (
+        <div key={m._id} className="relative">
+          <BracketBoardNode
+            view={getMatchNodeView(m, players)}
+            onEdit={() => onEditMatch(m._id)}
+          />
+          {/* Horizontal stub from this match's right midline into the
+           *  column's gap area. Hidden for final-column matches. */}
+          {!isFinalColumn && (
+            <span
+              aria-hidden
+              className="absolute top-1/2 border-t border-[color:var(--line-strong)] pointer-events-none"
+              style={{ right: "-1.25rem", width: "1.25rem" }}
+            />
+          )}
+        </div>
+      ))}
+      {/* Vertical join line on the pair's right edge — only when
+       *  there are 2 matches in the pair (real pairing). Spans from
+       *  25% (top match midline) to 75% (bottom match midline). */}
+      {isPair && !isFinalColumn && (
+        <span
+          aria-hidden
+          className="absolute border-r border-[color:var(--line-strong)] pointer-events-none"
+          style={{
+            right: "-1.25rem",
+            top: "25%",
+            height: "50%",
+          }}
+        />
+      )}
+      {/* Outgoing horizontal stub from the pair's vertical midpoint
+       *  into the next column's left edge. Drawn for paired columns
+       *  AND for singleton non-final pairs (so the lone match's line
+       *  still points to the next round). */}
+      {!isFinalColumn && (
+        <span
+          aria-hidden
+          className="absolute top-1/2 border-t border-[color:var(--line-strong)] pointer-events-none"
+          style={{ right: "-2.5rem", width: "1.25rem" }}
+        />
+      )}
     </div>
   );
 }

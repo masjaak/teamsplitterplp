@@ -31,6 +31,16 @@ export type BracketMatchRow = {
   /** Optional MVP. Resolved client-side via the room's player list. */
   mvpPlayerId?: string;
   status: "Upcoming" | "Finished" | "Bye";
+  /**
+   * Match ID this match's WINNER advances into. Drives the Bracket
+   * Board connector geometry — pairs of matches sharing a
+   * `nextMatchId` form the visual fork that joins under the
+   * receiving match. Optional because the final-round match has no
+   * downstream target.
+   */
+  nextMatchId?: string;
+  /** "A" or "B" — which slot of `nextMatchId` the winner lands in. */
+  nextSlot?: string;
   createdAt: number;
   updatedAt: number;
 };
