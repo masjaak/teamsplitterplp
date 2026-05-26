@@ -57,6 +57,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Optional player Mood ("Mood malam ini") + server validator | `convex/mood.ts` (re-exported via `src/lib/mood.ts`) | `mood.test.ts` (8) |
 | In-joke special player flavor (Pablo Honey, El Jumawa) | `src/lib/special-player-flavor.ts` | `special-player-flavor.test.ts` (14) |
 | Typed-confirmation gate for destructive room delete | `src/lib/room-delete-confirm.ts` | `room-delete-confirm.test.ts` (9) |
+| Bracket node view derivation (List + Bracket views) | `src/lib/bracket-node-view.ts` | `bracket-node-view.test.ts` (10) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -83,7 +84,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Admin destructive: hard-delete a room WITH CASCADE for test-room cleanup. New Convex mutation `deleteRoomWithCascade(id)` deletes in order: `auditLogs` (by_roomId), `bracketMatches` (by_roomCode), `brackets` (by_roomCode), `players` (by_roomCode + defensive by_roomId sweep), then the room itself. Returns a counts summary (`{auditLogsDeleted, bracketMatchesDeleted, bracketsDeleted, playersDeleted}`) so the admin toast can show "Room X dihapus (ikut terhapus: 23 player, 7 match, 1 bracket, 14 audit log)". Idempotent across missing relations. Existing safe `deleteRoom` mutation kept (still refuses non-empty rooms) for backward compat. Client-side: replaced the old `confirm()` Delete Room button with a typed-roomCode confirmation modal — admin must type the exact `roomCode` before the destructive button enables (gated by pure helper `canConfirmRoomDelete`, 9 specs). Public route already shows safe "Room mabar tidak ditemukan." for missing rooms; OG middleware already returns `x-plp-og-reason: room-not-found` on deleted rooms (verified). **No audit log entry written for the cascade deletion itself** — by design, since the cascade also wipes that room's audit rows; a global audit channel is out of scope. Convex deployed.
+- **`(this commit)`** — Admin Bracket Match section gains a read-only **Bracket View** alongside the existing **List View**. Toggle is a two-button pill group (NOT native `<select>`) styled with the same `--surface` / `--line-strong` tokens as the rest of the dashboard. Default view is **List** (preserves existing edit muscle-memory). Bracket View renders rounds as columns in a CSS grid (`gridAutoFlow: column`, `gridAutoColumns: minmax(18rem, 1fr)`) with `overflow-x-auto` for horizontal scroll on small viewports — no SVG connectors, no animation-heavy bracket library, no neon theme. Each match node shows match number, both teams, score, status pill (Selesai / Upcoming / Bye), winner highlight (subtle emerald fill), MVP nickname when set, and an "Edit di List View →" link that flips the toggle back so `BracketMatchCard` continues to own all editing logic. Pure helper `getMatchNodeView` (10 specs) does the state-machine derivation (Bye / Upcoming / Finished) so the renderer stays branch-free. No schema, no Convex changes, no new dependencies.
+- **`37aa97a`** — Admin: cascade-delete room with typed-roomCode confirmation (9 specs).
 - **`3c71100`** — Player Card: optional Mood + in-joke special player flavor.
 - **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
 - **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
@@ -92,7 +94,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`940a1c8`** — Form typing perf fix (stable EMPTY_MATCHES fallback).
 - **`824153e`** — Local time display for room schedule (viewer tz hint).
 - **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
-- **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
 
 ## Definition of Done for any task
 

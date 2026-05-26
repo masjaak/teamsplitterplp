@@ -30,6 +30,10 @@ import {
 } from "@/lib/room-health-check";
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import {
+  getMatchNodeView,
+  type MatchNodeView,
+} from "@/lib/bracket-node-view";
+import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
   getAdminLabel,
@@ -2365,6 +2369,204 @@ function HealthCheckRow({ check }: { check: HealthCheck }) {
 // Bracket Match section
 // ============================================================================
 
+// Read-only Bracket View — simplified visual overview that complements
+// the editable List View. Style-matched to the rest of the admin
+// dashboard (soft-card surfaces, muted secondary text, no neon /
+// gradient theming).
+//
+// Layout strategy:
+//   - Desktop: each round is a column in a horizontally-scrollable
+//     CSS-grid track. No SVG connectors (intentional — they were
+//     deemed fragile by the spec). Spacing + round labels carry the
+//     'flow' visual.
+//   - Mobile: same grid; on small viewports it falls back to a
+//     vertical stack via `auto-cols-[18rem]` width on each column +
+//     overflow-x-auto wrapper.
+//
+// Interaction: read-only by design. A single 'Edit di List View'
+// link per match flips the parent view back to List, where
+// BracketMatchCard owns all editing logic.
+
+function BracketBoard({
+  grouped,
+  totalRounds,
+  players,
+  onEditMatch,
+}: {
+  grouped: Map<number, BracketMatchRow[]>;
+  totalRounds: number;
+  players: Player[];
+  onEditMatch: () => void;
+}) {
+  const rounds = [...grouped.keys()].sort((a, b) => a - b);
+  if (rounds.length === 0) {
+    return (
+      <EmptyCard>
+        Belum ada match. Gunakan Generate Match untuk buat bracket.
+      </EmptyCard>
+    );
+  }
+  return (
+    <div className="-mx-1 overflow-x-auto">
+      {/* px-1 + -mx-1 lets the scroll container bleed cleanly past the
+       *  parent padding on mobile without changing the soft-card
+       *  alignment elsewhere. */}
+      <div
+        className="grid gap-3 px-1 md:gap-4"
+        style={{
+          gridAutoFlow: "column",
+          gridAutoColumns: "minmax(18rem, 1fr)",
+        }}
+      >
+        {rounds.map((round) => (
+          <div key={round} className="flex flex-col gap-3">
+            <div className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+              {roundLabel(round, totalRounds)}
+            </div>
+            <div className="flex flex-col gap-3">
+              {(grouped.get(round) ?? []).map((m) => (
+                <BracketBoardNode
+                  key={m._id}
+                  view={getMatchNodeView(m, players)}
+                  onEdit={onEditMatch}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BracketBoardNode({
+  view,
+  onEdit,
+}: {
+  view: MatchNodeView;
+  onEdit: () => void;
+}) {
+  const isFinished = view.kind === "finished";
+  const isBye = view.kind === "bye";
+  return (
+    <div className="rounded-xl border border-[color:var(--line)] bg-[var(--surface)] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Match {view.matchNumber}
+        </span>
+        {isBye ? (
+          <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            Bye
+          </span>
+        ) : isFinished ? (
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+            Selesai
+          </span>
+        ) : (
+          <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+            Upcoming
+          </span>
+        )}
+      </div>
+      {isBye ? (
+        <div className="mt-2 text-sm">
+          <span className="font-semibold text-[var(--ink)]">
+            {view.byeTeamName || "Team"}
+          </span>
+          <span className="ml-2 text-xs text-[var(--ink-muted)]">
+            advance (walkover)
+          </span>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-col gap-1.5 text-sm">
+          <BracketBoardSide
+            name={view.teamAName}
+            score={
+              isFinished && view.scoreLabel
+                ? view.scoreLabel.split(" – ")[0]
+                : null
+            }
+            isWinner={view.winnerSide === "A"}
+          />
+          <BracketBoardSide
+            name={view.teamBName}
+            score={
+              isFinished && view.scoreLabel
+                ? view.scoreLabel.split(" – ")[1]
+                : null
+            }
+            isWinner={view.winnerSide === "B"}
+          />
+        </div>
+      )}
+      {view.mvpNickname && (
+        <div className="mt-2 text-[11px] text-[var(--ink-muted)]">
+          ★ MVP:{" "}
+          <span className="font-semibold text-[var(--ink-secondary)]">
+            {view.mvpNickname}
+          </span>
+        </div>
+      )}
+      {!isBye && (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="mt-2 text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:underline"
+          title="Buka List View untuk edit hasil / pilih MVP"
+        >
+          Edit di List View →
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BracketBoardSide({
+  name,
+  score,
+  isWinner,
+}: {
+  name: string;
+  score: string | null;
+  isWinner: boolean;
+}) {
+  const empty = !name;
+  return (
+    <div
+      className={
+        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 " +
+        (isWinner
+          ? "bg-emerald-50 text-emerald-900"
+          : "bg-[var(--surface-frame)]/70 text-[var(--ink)]")
+      }
+    >
+      <span
+        className={
+          "min-w-0 truncate " +
+          (empty
+            ? "italic text-[var(--ink-muted)]"
+            : isWinner
+              ? "font-semibold"
+              : "font-medium")
+        }
+        style={{ overflowWrap: "anywhere" }}
+      >
+        {empty ? "Menunggu pemenang" : name}
+      </span>
+      {score !== null && (
+        <span
+          className={
+            "shrink-0 tabular-nums " +
+            (isWinner ? "font-bold" : "text-[var(--ink-secondary)]")
+          }
+        >
+          {score}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function BracketSection({
   roomCode,
   roomId,
@@ -2475,6 +2677,11 @@ function BracketSection({
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
+  // List View = full edit cards per round (default; preserves existing
+  // workflow). Bracket View = read-only column-per-round overview.
+  // Persisted in component state only — view choice doesn't need to
+  // survive reloads.
+  const [bracketView, setBracketView] = useState<"list" | "bracket">("list");
 
   return (
     <section className="mb-8">
@@ -2512,6 +2719,47 @@ function BracketSection({
         </button>
       </div>
 
+      {/* View toggle. Two-button group styled to match the existing
+       *  `.btn-secondary` family — NOT a native <select>. List View
+       *  is the default so admin's existing edit muscle-memory is
+       *  preserved; Bracket View is a read-only overview. */}
+      {bracket && matches.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Tampilan bracket"
+          className="mb-3 inline-flex rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5 text-xs font-semibold"
+        >
+          <button
+            role="tab"
+            type="button"
+            aria-selected={bracketView === "list"}
+            onClick={() => setBracketView("list")}
+            className={
+              "rounded-full px-3 py-1 transition-colors " +
+              (bracketView === "list"
+                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+            }
+          >
+            List View
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={bracketView === "bracket"}
+            onClick={() => setBracketView("bracket")}
+            className={
+              "rounded-full px-3 py-1 transition-colors " +
+              (bracketView === "bracket"
+                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+            }
+          >
+            Bracket View
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <EmptyCard>Memuat bracket...</EmptyCard>
       ) : !bracket ? (
@@ -2532,27 +2780,36 @@ function BracketSection({
               </div>
             </div>
           )}
-          {[...grouped.keys()]
-            .sort((a, b) => a - b)
-            .map((round) => (
-              <div key={round} className="soft-card p-4">
-                <h3 className="mb-3 text-base font-semibold">
-                  {roundLabel(round, totalRounds)}
-                </h3>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {(grouped.get(round) ?? []).map((m) => (
-                    <BracketMatchCard
-                      key={m._id}
-                      match={m}
-                      players={players}
-                      onChanged={reload}
-                      roomId={roomId}
-                      actorLabel={actorLabel}
-                    />
-                  ))}
+          {bracketView === "list" ? (
+            [...grouped.keys()]
+              .sort((a, b) => a - b)
+              .map((round) => (
+                <div key={round} className="soft-card p-4">
+                  <h3 className="mb-3 text-base font-semibold">
+                    {roundLabel(round, totalRounds)}
+                  </h3>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {(grouped.get(round) ?? []).map((m) => (
+                      <BracketMatchCard
+                        key={m._id}
+                        match={m}
+                        players={players}
+                        onChanged={reload}
+                        roomId={roomId}
+                        actorLabel={actorLabel}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+          ) : (
+            <BracketBoard
+              grouped={grouped}
+              totalRounds={totalRounds}
+              players={players}
+              onEditMatch={() => setBracketView("list")}
+            />
+          )}
         </div>
       )}
     </section>
