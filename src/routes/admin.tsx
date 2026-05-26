@@ -65,6 +65,7 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
+import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
@@ -245,6 +246,22 @@ function Dashboard() {
     setResult(null);
     setBrandedSelection([]);
   }, [selectedRoomId]);
+
+  // Rehydrate the local "Hasil Split Team" view from persisted player
+  // rows AFTER a refresh / room-switch / first load. CRITICAL: this
+  // path must NEVER call splitTeams() or any randomizer — it just
+  // mirrors what's already in Convex (player.team_name +
+  // player.assigned_role). If `result` is already set (admin just
+  // clicked Split or Acak Ulang) the effect bails so we don't stomp
+  // the freshly-randomized state.
+  useEffect(() => {
+    if (result) return;
+    if (players.length === 0) return;
+    const derived = deriveSplitResultFromPlayers(players);
+    if (!derived) return;
+    setResult(derived.result);
+    setBrandedSelection(derived.brandedSelection);
+  }, [players, result]);
 
   async function reload(showSpinner = false) {
     if (showSpinner) setLoading(true);
