@@ -287,7 +287,14 @@ function RoomForm() {
 
   return (
     <main className="page-shell flex items-start justify-center sm:items-center">
-      <div className="page-frame w-full max-w-[480px]">
+      {/* Outer container: mobile-narrow card, scales up on tablet
+       *  and desktop so the bracket + roster sections have real
+       *  breathing room (vs the previous 480px lock that made every
+       *  desktop view look like a phone screenshot).
+       *  - Form / submitted card stay capped to ~520px below (more
+       *    readable line-length for inputs).
+       *  - Header / bracket / roster span the wider container. */}
+      <div className="page-frame w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
         {loading ? (
           <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
             Memuat room...
@@ -392,6 +399,12 @@ function RoomForm() {
               )}
             </header>
 
+            {/* Form / submitted-card / closed-state column — capped
+             *  to ~520px even on desktop so input lines stay
+             *  readable (long form rows look weird at 1120px). The
+             *  bracket + roster sections below span the wider
+             *  outer container for real screen-real-estate use. */}
+            <div className="mx-auto w-full max-w-[520px]">
             {submittedLock ? (
               <SubmittedConfirmationCard
                 lock={submittedLock}
@@ -532,6 +545,7 @@ function RoomForm() {
                 </button>
               </form>
             )}
+            </div>
 
             {/* Public sections — visible to everyone (browse mode), per
              * the Google-Form-style spec. Schedule first (most urgent),

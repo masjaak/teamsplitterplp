@@ -89,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Bracket Board legacy detection + amber warning. Confirmed via direct Convex query: production room had **5 matches, all round 1, 0 with `nextMatchId`** — i.e., legacy data from before the full-tree builder shipped. Even with the new builder deployed (commit `3e9784b`), pre-existing brackets don't auto-upgrade. Fix: pure helper `isLegacyBracket(matches)` (5 specs) detects single-round + zero-progression-wiring data; Bracket Board now shows an amber **"Bracket lama (Match Board)"** banner with explicit instructions ("Reset Bracket lalu Generate Match"), and the round label is forced to `Match Board` instead of the misleading `Final`. New brackets generated through the new builder render normally with proper Play-In / Quarterfinal / Semifinal / Final labels (added `Play-In` to `roundLabel` for the 4-round-from-end case). No state-machine / data / mutation / schema changes.
+- **`(this commit)`** — Public room page responsive width fix. **Root cause**: outer `page-frame` was hardcoded to `max-w-[480px]` — fine for mobile, but on desktop the entire page (including bracket + roster sections) was locked to a 480 px column centered in a 1920 px viewport, making the page read like a phone screenshot. Fix: outer container now scales `max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]` so bracket + Daftar Player + match schedule get real breathing room on desktop. Form / submitted-card / closed-state ternary wrapped in an inner `mx-auto w-full max-w-[520px]` so input fields stay readable (long form rows look weird stretched to 1120 px). Public bracket subroute (`/room/:roomCode/bracket`) updated with the same responsive scale. **No data / mutation / schema changes.** Mobile 360 / 390 px layout untouched.
+- **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
 - **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
 - **`ab863fd`** — Admin: Bracket Board with real connector lines (true tournament layout).
 - **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
@@ -98,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`3f48443`** — Admin: simplified read-only Bracket View alongside List View (10 specs).
 - **`37aa97a`** — Admin: cascade-delete room with typed-roomCode confirmation (9 specs).
 - **`3c71100`** — Player Card: optional Mood + in-joke special player flavor.
-- **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
 
 ## Definition of Done for any task
 
