@@ -11,18 +11,18 @@
 //   - findBrandedTeamByName + TeamLogo (team identity resolution)
 //
 // Layout strategy:
-//   - Single horizontal-scroll layout at EVERY viewport. Round
-//     columns sit side-by-side with `flex 1 0 16rem` (256px floor)
-//     so mobile (360 / 390 px) sees ~one column at a time and the
-//     user swipes left→right through Play-In → QF → SF → Final. No
-//     vertical stacking — that's reserved for the List view in the
-//     public room route.
-//   - snap-x snap-mandatory + per-column snap-start makes mobile
-//     swipes feel intentional (column-snapping rather than free
-//     scroll).
-//   - Connectors (horizontal stubs + vertical join lines) work the
-//     same at every viewport because they're absolutely positioned
-//     within their pair container, not viewport-relative.
+//   - Mobile (<md): each round column has a 16rem (256px) floor +
+//     shrink-0, so the bracket overflows the surface and the user
+//     swipes left→right through Play-In → QF → SF → Final. snap-x
+//     anchors swipes to column starts.
+//   - Desktop (md+): min-w-0 + flex-1 + overflow-visible. Columns
+//     share the available width equally so the full board fits
+//     inside the page-frame without horizontal scroll. Compact
+//     columns; the typical 4-round bracket lands at ~250-280px per
+//     column inside a 1120px page-frame.
+//   - Connectors (horizontal stubs + vertical join lines) work
+//     identically at both sizes because they're absolutely
+//     positioned within their pair container, not viewport-relative.
 //
 // Connector geometry: each pair container uses
 // `justify-content: space-around` so a 2-match pair places matches
@@ -98,13 +98,18 @@ export function BracketBoardView({
           </div>
         </div>
       )}
-      {/* True horizontal tournament bracket. Used at every viewport
-       *  size — mobile swipes through round columns left→right (no
-       *  vertical stacking), desktop sees them all without scroll
-       *  if the viewport is wide enough. snap-x makes mobile swipes
-       *  feel intentional. */}
+      {/* True horizontal tournament bracket.
+       *  - Mobile: each column has min-w-[16rem] floor + shrink-0
+       *    so the row overflows the surface and the user swipes
+       *    Play-In → QF → SF → Final. snap-x keeps swipes
+       *    column-anchored.
+       *  - Desktop (md+): min-w-0 + flex-1 lets columns share the
+       *    available width equally, so the full board fits inside
+       *    the page-frame without horizontal scroll.
+       *  - overflow-x-auto degrades to overflow-visible on md+ so
+       *    no scrollbar appears when the board fits cleanly. */}
       <div
-        className="-mx-1 overflow-x-auto items-stretch flex snap-x snap-mandatory"
+        className="-mx-1 flex items-stretch snap-x snap-mandatory overflow-x-auto md:overflow-visible md:snap-none"
         style={{ gap: "0" }}
       >
         {(() => {
@@ -114,10 +119,8 @@ export function BracketBoardView({
             return (
               <div
                 key={column.round}
-                className="flex flex-col px-1 shrink-0 snap-start"
+                className="flex flex-col flex-1 shrink-0 px-1 snap-start min-w-[16rem] md:min-w-0 md:shrink"
                 style={{
-                  flex: "1 0 16rem",
-                  minWidth: "16rem",
                   paddingRight: isLast ? "0" : "2.5rem",
                 }}
               >

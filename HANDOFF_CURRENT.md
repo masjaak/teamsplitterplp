@@ -89,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Bracket Board: drop the mobile vertical-stack branch; use the real horizontal swipe layout at EVERY viewport. **Root cause**: `BracketBoardView` was using `md:hidden` for a stacked-rounds layout under 768 px. That made mobile users see Play-In / QF / SF / Final as a vertical list — which the user explicitly called out as wrong (Board view ≠ List view). Fix: removed the stacked branch entirely; the horizontal layout (round columns side-by-side, `flex 1 0 16rem` floor, `overflow-x-auto`) now serves all viewports. Added `snap-x snap-mandatory` + per-column `snap-start` so mobile swipes feel column-anchored. At 360 / 390 px, the user swipes left→right through Play-In → QF → SF → Final, exactly mirroring the admin Bracket Board's progression. Public List view continues to be the vertical option (with its own multi-column grid on desktop). Connectors keep working at every viewport because they're absolutely positioned within their pair containers (viewport-independent geometry). Both admin and public benefit since they share the same component. No data / mutation / schema changes.
+- **`(this commit)`** — Bracket Board: desktop fits-without-scroll, mobile keeps swipe. Last commit unified mobile/desktop into one horizontal layout but kept the 16 rem column floor at every viewport, forcing desktop to scroll horizontally too. Spec said: desktop should show the full Play-In → QF → SF → Final at once; mobile should still swipe. Fix: each round column now uses `flex-1 shrink-0 min-w-[16rem] md:min-w-0 md:shrink` — mobile keeps the 256 px floor (overflow → swipe with `snap-x snap-mandatory`); desktop relaxes the floor and lets `flex-1` share width equally inside the page-frame so all 4 columns of a 10-team bracket fit at ~250–280 px each. The container's `overflow-x-auto md:overflow-visible md:snap-none` cleanly degrades — no scrollbar appears on desktop when the board fits. No data / mutation / schema changes.
+- **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
 - **`2fc307f`** — Public room: desktop list-view density + closed-state full-width banner.
 - **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
 - **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
@@ -98,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`ab863fd`** — Admin: Bracket Board with real connector lines (true tournament layout).
 - **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
 - **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
-- **`c504a1c`** — Admin: rename bracket toggle to [Editor] [Bracket Board] + visual polish.
 
 ## Definition of Done for any task
 
