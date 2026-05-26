@@ -90,7 +90,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Vercel build unblocked. Changed `vercel.json` `buildCommand` from `npx convex deploy --cmd 'npm run build'` to plain `npm run build`. **Diagnosis**: production was serving an old bundle (`assets/index-CnzSZyPQ.js`) even though 17 commits were on `origin/main`. Convex's `convex deploy` command in the Vercel build pipeline requires `CONVEX_DEPLOY_KEY` env var on Vercel — if it's missing/expired/rotated, the entire build fails and Vercel keeps serving the previous successful deploy. Production bundle scan confirmed zero new feature keywords (`Dibuka`, `Bracket Board`, `Pemenang Match`, `Mood`, `Admin aktif`, `Room Health`, all = 0). Workflow change: Convex backend now deployed MANUALLY via `npx convex deploy --yes` from a developer terminal before pushing to git; Vercel builds only the frontend.
+- **`(this commit)`** — Berjalan tab widened + smart-default. Per the updated spec: rooms that are full / closed / deadline-passed / match-started must all appear under **Berjalan** so they don't disappear when no longer in **Dibuka**. Mapping changed: `Berjalan → ["Penuh", "Berjalan", "Tutup"]` (added `Tutup`). `Selesai → []` (intentionally empty until per-room bracket-finished signal is wired — admin-archived rooms still surface under Arsip). New pure helper `pickInitialTab(cards)` smart-picks the first non-empty tab on first data arrival (Dibuka → Berjalan → Semua) so users don't land on an empty default when every room is full. **NO data mutation** — purely derived UI logic over existing `RoomCardStatusKind`. Existing room records, schema, mutations, room-creation logic untouched. Empty-state copy for Selesai now mentions the Arsip tab as a fallback.
+- **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
 - **`46a0d8f`** — Homepage filters: standardize to Indonesian + add Berjalan tab.
 - **`ef2bc30`** — Bracket Board: desktop fits-without-scroll, mobile swipe-only.
 - **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
@@ -99,7 +100,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
 - **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
 - **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
-- **`ab863fd`** — Admin: Bracket Board with real connector lines (true tournament layout).
 
 ## Definition of Done for any task
 

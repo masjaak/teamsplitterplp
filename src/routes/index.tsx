@@ -12,6 +12,7 @@ import {
   filterRoomsByTab,
   ROOM_FILTER_TABS,
   DEFAULT_ROOM_FILTER_TAB,
+  pickInitialTab,
   type RoomFilterTab,
 } from "@/lib/room-filter";
 
@@ -54,6 +55,11 @@ type RoomCardData = {
 function Landing() {
   const [rooms, setRooms] = useState<RoomCardData[] | null>(null);
   const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
+  // Once the rooms list lands, smart-pick the first non-empty tab so
+  // the user doesn't see an empty 'Dibuka' when every room is full.
+  // Only fires on the FIRST data arrival; subsequent tab changes are
+  // user-driven and respected.
+  const [tabAutoPicked, setTabAutoPicked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -79,6 +85,13 @@ function Landing() {
           return { room, count: counts[i], status, effective: eff };
         });
         setRooms(cards);
+        // Smart default on first arrival only — if Dibuka is empty
+        // but Berjalan has rooms, land the user there so full /
+        // closed rooms aren't hidden behind an empty default tab.
+        if (!tabAutoPicked) {
+          setTab(pickInitialTab(cards));
+          setTabAutoPicked(true);
+        }
       } catch (e) {
         console.error(e);
         if (!cancelled) setError("Gagal memuat daftar room.");
@@ -200,7 +213,7 @@ function Landing() {
                   : tab === "Berjalan"
                     ? "Belum ada room yang sedang berjalan."
                     : tab === "Selesai"
-                      ? "Belum ada room yang sudah selesai."
+                      ? "Belum ada room yang sudah selesai. Cek tab Arsip untuk room lama."
                       : tab === "Arsip"
                         ? "Belum ada room arsip."
                         : "Tidak ada room di filter ini."}
