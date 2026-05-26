@@ -89,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Public room desktop polish. Last commit (`6d7ddb9`) added the wide page-frame + Board view; the existing **List view** + closed-state notice were still rendering as mobile-style stretched cards. Fixes: (a) List view's per-round soft-cards now flow as `md:grid-cols-2 xl:grid-cols-3` — multiple round cards sit side-by-side on desktop, each at a controlled ~480 px width. Match rows inside become naturally compact: team A and team B sit close to each other, "vs"/score chip stops floating in dead-center whitespace, "Lihat roster" pill stays consistent at the row's right edge. (b) Closed-state notice ("Slot mabar sudah penuh" / closed message) now renders **without the 520 px column cap** so it spans the full page-frame as a banner-style notice instead of looking like a tiny floating card on a 1120 px viewport. Form + submitted card still keep the 520 px cap (forms are more readable narrow). Mobile layout untouched. No data / mutation / schema changes.
+- **`(this commit)`** — Bracket Board: drop the mobile vertical-stack branch; use the real horizontal swipe layout at EVERY viewport. **Root cause**: `BracketBoardView` was using `md:hidden` for a stacked-rounds layout under 768 px. That made mobile users see Play-In / QF / SF / Final as a vertical list — which the user explicitly called out as wrong (Board view ≠ List view). Fix: removed the stacked branch entirely; the horizontal layout (round columns side-by-side, `flex 1 0 16rem` floor, `overflow-x-auto`) now serves all viewports. Added `snap-x snap-mandatory` + per-column `snap-start` so mobile swipes feel column-anchored. At 360 / 390 px, the user swipes left→right through Play-In → QF → SF → Final, exactly mirroring the admin Bracket Board's progression. Public List view continues to be the vertical option (with its own multi-column grid on desktop). Connectors keep working at every viewport because they're absolutely positioned within their pair containers (viewport-independent geometry). Both admin and public benefit since they share the same component. No data / mutation / schema changes.
+- **`2fc307f`** — Public room: desktop list-view density + closed-state full-width banner.
 - **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
 - **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
 - **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
@@ -98,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
 - **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
 - **`c504a1c`** — Admin: rename bracket toggle to [Editor] [Bracket Board] + visual polish.
-- **`3f48443`** — Admin: simplified read-only Bracket View alongside List View (10 specs).
 
 ## Definition of Done for any task
 

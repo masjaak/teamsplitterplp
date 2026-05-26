@@ -11,11 +11,18 @@
 //   - findBrandedTeamByName + TeamLogo (team identity resolution)
 //
 // Layout strategy:
-//   - Mobile (<md): stacked round sections with horizontal scroll
-//     hint via snap utilities. Each round is a vertical group.
-//   - Desktop (md+): horizontal flex with round columns + dashed
-//     guide lines + vertical join + horizontal stubs forming a real
-//     tournament bracket.
+//   - Single horizontal-scroll layout at EVERY viewport. Round
+//     columns sit side-by-side with `flex 1 0 16rem` (256px floor)
+//     so mobile (360 / 390 px) sees ~one column at a time and the
+//     user swipes left→right through Play-In → QF → SF → Final. No
+//     vertical stacking — that's reserved for the List view in the
+//     public room route.
+//   - snap-x snap-mandatory + per-column snap-start makes mobile
+//     swipes feel intentional (column-snapping rather than free
+//     scroll).
+//   - Connectors (horizontal stubs + vertical join lines) work the
+//     same at every viewport because they're absolutely positioned
+//     within their pair container, not viewport-relative.
 //
 // Connector geometry: each pair container uses
 // `justify-content: space-around` so a 2-match pair places matches
@@ -91,37 +98,13 @@ export function BracketBoardView({
           </div>
         </div>
       )}
-      {/* Mobile branch — stacked sections per round with snap-x for
-       *  swipe-friendly horizontal scrolling on small viewports. */}
-      <div className="md:hidden flex flex-col gap-5">
-        {rounds.map((round, roundIndex) => (
-          <div key={round} className="flex flex-col gap-2">
-            <BracketRoundHeader
-              label={legacy ? "Match Board" : roundLabel(round, totalRounds)}
-              count={(grouped.get(round) ?? []).length}
-              showChevron={roundIndex > 0}
-            />
-            <div className="flex flex-col gap-2">
-              {(grouped.get(round) ?? []).map((m) => {
-                const feeders = feederMap.get(m._id);
-                return (
-                  <BracketBoardNode
-                    key={m._id}
-                    view={getMatchNodeView(m, players)}
-                    onEdit={onEditMatch ? () => onEditMatch(m._id) : undefined}
-                    feederA={feeders?.A}
-                    feederB={feeders?.B}
-                    showEdit={mode === "admin"}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      {/* Desktop branch — true horizontal tournament bracket. */}
+      {/* True horizontal tournament bracket. Used at every viewport
+       *  size — mobile swipes through round columns left→right (no
+       *  vertical stacking), desktop sees them all without scroll
+       *  if the viewport is wide enough. snap-x makes mobile swipes
+       *  feel intentional. */}
       <div
-        className="hidden md:flex -mx-1 overflow-x-auto items-stretch"
+        className="-mx-1 overflow-x-auto items-stretch flex snap-x snap-mandatory"
         style={{ gap: "0" }}
       >
         {(() => {
@@ -131,7 +114,7 @@ export function BracketBoardView({
             return (
               <div
                 key={column.round}
-                className="flex flex-col px-1 shrink-0"
+                className="flex flex-col px-1 shrink-0 snap-start"
                 style={{
                   flex: "1 0 16rem",
                   minWidth: "16rem",
