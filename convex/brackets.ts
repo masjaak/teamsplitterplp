@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
+import { canSwapMatchTeam } from "./swap_match_team_guard";
 
 // ---------------------------------------------------------------------------
 // State machines (documented here + in convex/brackets-state.test.ts):
@@ -426,3 +427,125 @@ async function cascadeClearDownstream(
     });
   }
 }
+
+/**
+ * Admin Swap Team in Match — fix a wrong team placement on an
+ * Upcoming match before it plays.
+ *
+ * Validates via canSwapMatchTeam (10 specs in
+ * swap_match_team_guard.test.ts). Conservative v1: blocks Finished
+ * matches, blocks placeholder slots (empty teamName), blocks
+ * duplicate-in-same-match, blocks team-already-active-in-other-
+ * upcoming-match.
+ *
+ * Patches only the target match's teamAName or teamBName.
+ * Bracket structure / nextMatchId / other matches are NEVER touched.
+ */
+export const swapMatchTeam = mutation({
+  args: {
+    matchId: v.id("bracketMatches"),
+    slot: v.string(), // "A" | "B"
+    newTeamName: v.string(),
+  },
+  handler: async (ctx, { matchId, slot, newTeamName }) => {
+    if (slot !== "A" && slot !== "B") {
+      throw new ConvexError("Slot harus 'A' atau 'B'.");
+    }
+    const match = await ctx.db.get(matchId);
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
+    const m = match as {
+      _id: unknown;
+      roomCode: string;
+      bracketId: unknown;
+      round: number;
+      matchNumber: number;
+      teamAName?: string;
+      teamBName?: string;
+      teamAScore?: number;
+      teamBScore?: number;
+      winnerTeamName?: string;
+      mvpPlayerId?: unknown;
+      status: string;
+      nextMatchId?: unknown;
+      nextSlot?: string;
+      createdAt: number;
+      updatedAt: number;
+    };
+
+    const allMatches = await ctx.db
+      .query("bracketMatches")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", m.roomCode))
+      .collect();
+
+    const check = canSwapMatchTeam({
+      match: {
+        _id: String(m._id),
+        bracketId: String(m.bracketId),
+        roomCode: m.roomCode,
+        round: m.round,
+        matchNumber: m.matchNumber,
+        teamAName: m.teamAName,
+        teamBName: m.teamBName,
+        teamAScore: m.teamAScore,
+        teamBScore: m.teamBScore,
+        winnerTeamName: m.winnerTeamName,
+        mvpPlayerId: m.mvpPlayerId ? String(m.mvpPlayerId) : undefined,
+        status: m.status as "Upcoming" | "Finished" | "Bye",
+        nextMatchId: m.nextMatchId ? String(m.nextMatchId) : undefined,
+        nextSlot: m.nextSlot,
+        createdAt: m.createdAt,
+        updatedAt: m.updatedAt,
+      },
+      slot: slot as "A" | "B",
+      newTeamName,
+      allMatches: allMatches.map((row) => {
+        const r = row as {
+          _id: unknown;
+          bracketId: unknown;
+          roomCode: string;
+          round: number;
+          matchNumber: number;
+          teamAName?: string;
+          teamBName?: string;
+          teamAScore?: number;
+          teamBScore?: number;
+          winnerTeamName?: string;
+          mvpPlayerId?: unknown;
+          status: string;
+          nextMatchId?: unknown;
+          nextSlot?: string;
+          createdAt: number;
+          updatedAt: number;
+        };
+        return {
+          _id: String(r._id),
+          bracketId: String(r.bracketId),
+          roomCode: r.roomCode,
+          round: r.round,
+          matchNumber: r.matchNumber,
+          teamAName: r.teamAName,
+          teamBName: r.teamBName,
+          teamAScore: r.teamAScore,
+          teamBScore: r.teamBScore,
+          winnerTeamName: r.winnerTeamName,
+          mvpPlayerId: r.mvpPlayerId ? String(r.mvpPlayerId) : undefined,
+          status: r.status as "Upcoming" | "Finished" | "Bye",
+          nextMatchId: r.nextMatchId ? String(r.nextMatchId) : undefined,
+          nextSlot: r.nextSlot,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt,
+        };
+      }),
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
+
+    const now = Date.now();
+    const trimmed = newTeamName.trim();
+    if (slot === "A") {
+      await ctx.db.patch(matchId, { teamAName: trimmed, updatedAt: now });
+    } else {
+      await ctx.db.patch(matchId, { teamBName: trimmed, updatedAt: now });
+    }
+    return null;
+  },
+});

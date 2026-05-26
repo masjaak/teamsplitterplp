@@ -7,6 +7,7 @@ import {
 } from "./active_team_guard";
 import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
+import { canMovePlayer } from "./move_player_guard";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -615,5 +616,104 @@ export const clearTeamAssignmentsForRoom = mutation({
       }
     }
     return { cleared };
+  },
+});
+
+/**
+ * Admin Pindah Team — manually move a player to a different team
+ * without regenerating the bracket.
+ *
+ * - Validates via canMovePlayer (9 specs in move_player_guard.test.ts).
+ * - Server-side computes target team's active count and finished-
+ *   match flag so the validator can run.
+ * - On success: patches player.teamName and (optionally)
+ *   assignedRole. status stays as-is.
+ *
+ * Bracket rows are NEVER touched.
+ */
+export const movePlayerToTeam = mutation({
+  args: {
+    playerId: v.id("players"),
+    targetTeamName: v.string(),
+    assignedRole: v.optional(v.string()),
+  },
+  handler: async (ctx, { playerId, targetTeamName, assignedRole }) => {
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as {
+      _id: unknown;
+      isValid: boolean;
+      teamName?: string;
+      status: string;
+      roomId?: string;
+    };
+    if (!p.roomId) {
+      throw new ConvexError("Player tidak punya room.");
+    }
+    const room = await ctx.db.get(p.roomId as never);
+    const roomCode = (room as { roomCode?: string } | null)?.roomCode;
+    if (!roomCode) {
+      throw new ConvexError("Room tidak ditemukan.");
+    }
+    const target = targetTeamName.trim();
+
+    // Compute target team active count (excludes the moving player).
+    const teammates = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q: any) => q.eq("roomId", p.roomId))
+      .collect();
+    const targetTeamActiveCount = teammates.filter((m) => {
+      const mm = m as {
+        _id: unknown;
+        teamName?: string;
+        status?: string;
+        isValid?: boolean;
+      };
+      if (mm._id === playerId) return false;
+      if (mm.isValid === false) return false;
+      if ((mm.teamName ?? "").trim() !== target) return false;
+      if (ACTIVE_TEAM_EXCLUDED_STATUSES.has(mm.status ?? "")) return false;
+      return true;
+    }).length;
+
+    // Compute "does target team have a Finished match?"
+    const matches = await ctx.db
+      .query("bracketMatches")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .collect();
+    const targetTeamHasFinishedMatch = matches.some((m) => {
+      const mm = m as {
+        status: string;
+        teamAName?: string;
+        teamBName?: string;
+      };
+      if (mm.status !== "Finished") return false;
+      return mm.teamAName === target || mm.teamBName === target;
+    });
+
+    const check = canMovePlayer({
+      player: {
+        isValid: p.isValid,
+        teamName: p.teamName,
+        status: p.status,
+      },
+      targetTeamName: target,
+      targetTeamActiveCount,
+      targetTeamHasFinishedMatch,
+    });
+    if (!check.allowed) {
+      throw new ConvexError(check.reason);
+    }
+
+    const now = Date.now();
+    const patch: {
+      teamName: string;
+      updatedAt: number;
+      assignedRole?: string;
+    } = { teamName: target, updatedAt: now };
+    const role = assignedRole?.trim();
+    if (role) patch.assignedRole = role;
+    await ctx.db.patch(playerId, patch);
+    return null;
   },
 });

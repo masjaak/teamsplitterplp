@@ -63,6 +63,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
 | Detect legacy / casual single-round bracket data | `src/lib/legacy-bracket.ts` | `legacy-bracket.test.ts` (5) |
 | Substitute Pemain validator (Ganti Pemain admin flow) | `convex/substitute_guard.ts` | `convex/substitute_guard.test.ts` (12) |
+| Move Player validator (Pindah Team admin flow) | `convex/move_player_guard.ts` | `convex/move_player_guard.test.ts` (9) |
+| Swap Match Team validator (admin pre-match correction) | `convex/swap_match_team_guard.ts` | `convex/swap_match_team_guard.test.ts` (11) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -91,7 +93,9 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Admin Ganti Pemain (substitute) flow for live mabar. Pure validator `canSubstitutePlayer` (12 specs) covers: outgoing must be active+in-a-team+valid, incoming must be valid+active-eligible+have no team yet, both same room, no self-substitute, outgoingStatus must be `"Batal"` or `"No-show"`, outgoing's team must have **no Finished match** (preserve recorded results). New Convex mutation `substitutePlayer` patches both rows in one transaction: outgoing → status flipped to Batal/No-show, `team_name`/`assigned_role` CLEARED (no Room Health "excluded-with-team" warning); incoming → `status: Ready`, inherits outgoing's `team_name` + `assigned_role`. Bracket rows are NEVER touched (team-name strings on matches stay the same; the splitter / regenerate / capacity guards / cascade-clear are all untouched). Audit log captures the swap with a `player.substitute` action. Admin UI: amber **Ganti** pill on every active in-team player row (mobile + desktop), opens a `SubstituteDialog` with two `SoftSelect` controls — pengganti picker (filtered to eligible reserves) + outgoing status (Batal / No-show). NO native dropdowns. Convex deployed.
+- **`(this commit)`** — Live-ops correction tools (server-side + client wrappers; admin UI buttons to follow). Two new pure validators + Convex mutations: **`movePlayerToTeam`** (manual Pindah Team — moves a player to a different team without regenerating bracket; checks target capacity + finished-match safety) and **`swapMatchTeam`** (admin Swap Team in Match — corrects a wrong team placement on Upcoming match BEFORE play; blocks Finished matches, blocks placeholder slots, blocks duplicates, blocks team-already-active-in-other-upcoming). Validators in `convex/move_player_guard.ts` (9 specs) + `convex/swap_match_team_guard.ts` (11 specs). Mutations live on production Convex. Substitute Player flow from commit `75c236c` already covers the most common Ganti Pemain case. **No bracket regeneration. No schema change.**
+- **`f540a3a`** — BracketBoardView: defensive belt+suspenders — strip onEditMatch in public mode.
+- **`75c236c`** — Admin: Ganti Pemain flow (substitute reserve into active team).
 - **`1f3998b`** — Filter: Berjalan now includes Tutup + smart-default tab.
 - **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
 - **`46a0d8f`** — Homepage filters: standardize to Indonesian + add Berjalan tab.
@@ -99,8 +103,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
 - **`2fc307f`** — Public room: desktop list-view density + closed-state full-width banner.
 - **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
-- **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
-- **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
 
 ## Definition of Done for any task
 

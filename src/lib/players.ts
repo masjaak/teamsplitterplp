@@ -333,3 +333,16 @@ export async function substitutePlayer(opts: {
 }): Promise<void> {
   await client().mutation(api.players.substitutePlayer, opts);
 }
+
+/**
+ * Admin Pindah Team — manually move a player to a different team
+ * without regenerating the bracket. Validation in
+ * `convex/move_player_guard.ts` (9 specs).
+ */
+export async function movePlayerToTeam(opts: {
+  playerId: string;
+  targetTeamName: string;
+  assignedRole?: string;
+}): Promise<void> {
+  await client().mutation(api.players.movePlayerToTeam, opts);
+}

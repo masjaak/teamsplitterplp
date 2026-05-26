@@ -181,3 +181,16 @@ export function formatBracketWhatsApp(
   lines.push(bracketUrl);
   return lines.join("\n");
 }
+
+/**
+ * Admin Swap Team in Match — fix a wrong team placement on an
+ * Upcoming match before play starts. Validation in
+ * `convex/swap_match_team_guard.ts` (10 specs).
+ */
+export async function swapMatchTeam(opts: {
+  matchId: string;
+  slot: "A" | "B";
+  newTeamName: string;
+}): Promise<void> {
+  await client().mutation(api.brackets.swapMatchTeam, opts);
+}
