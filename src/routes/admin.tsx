@@ -65,7 +65,7 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
-import { TeamBadge } from "@/components/ui/team-badge";
+import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import {
   formatRoomSchedule,
   getRoomEffectiveStatus,
@@ -2400,7 +2400,9 @@ function BracketBoard({
   grouped: Map<number, BracketMatchRow[]>;
   totalRounds: number;
   players: Player[];
-  onEditMatch: () => void;
+  /** Called with the matchId so the parent can switch to Editor and
+   *  scroll to the corresponding BracketMatchCard. */
+  onEditMatch: (matchId: string) => void;
 }) {
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
   if (rounds.length === 0) {
@@ -2416,56 +2418,94 @@ function BracketBoard({
     // scroll viewport so multiple round columns line up side-by-side
     // and never compete with the editor's form-card visual language.
     <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
-      <div className="-mx-1 overflow-x-auto">
-        <div
-          className="grid gap-4 px-1 md:gap-6"
-          style={{
-            gridAutoFlow: "column",
-            gridAutoColumns: "minmax(18rem, 1fr)",
-          }}
-        >
-          {rounds.map((round, roundIndex) => (
-            <div
-              key={round}
-              className={
-                "flex flex-col gap-3 " +
-                // Subtle vertical guide line between round columns.
-                // Mirrors traditional bracket layout without resorting
-                // to fragile SVG connectors.
-                (roundIndex > 0
-                  ? "border-l border-dashed border-[color:var(--line)] pl-4 md:pl-5"
-                  : "")
-              }
-            >
-              <div className="flex items-center gap-2 pb-2 border-b border-[color:var(--line)]">
-                {roundIndex > 0 && (
-                  <span
-                    className="text-[var(--ink-muted)]"
-                    aria-hidden
-                  >
-                    ›
-                  </span>
-                )}
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">
-                  {roundLabel(round, totalRounds)}
-                </span>
-                <span className="text-[10px] text-[var(--ink-muted)]">
-                  {(grouped.get(round) ?? []).length} match
-                </span>
-              </div>
-              <div className="flex flex-col gap-3">
-                {(grouped.get(round) ?? []).map((m) => (
-                  <BracketBoardNode
-                    key={m._id}
-                    view={getMatchNodeView(m, players)}
-                    onEdit={onEditMatch}
-                  />
-                ))}
-              </div>
+      {/* Mobile: stacked round sections (no horizontal scroll, no
+       *  cramped tiny columns). Desktop: real bracket-style row of
+       *  columns with subtle dashed guides between rounds. */}
+      <div className="md:hidden flex flex-col gap-5">
+        {rounds.map((round, roundIndex) => (
+          <div key={round} className="flex flex-col gap-2">
+            <BracketRoundHeader
+              label={roundLabel(round, totalRounds)}
+              count={(grouped.get(round) ?? []).length}
+              showChevron={roundIndex > 0}
+            />
+            <div className="flex flex-col gap-2">
+              {(grouped.get(round) ?? []).map((m) => (
+                <BracketBoardNode
+                  key={m._id}
+                  view={getMatchNodeView(m, players)}
+                  onEdit={() => onEditMatch(m._id)}
+                />
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
+      <div
+        className="hidden md:grid -mx-1 overflow-x-auto"
+        style={{
+          gap: "1.25rem",
+          gridAutoFlow: "column",
+          gridAutoColumns: "minmax(16rem, 1fr)",
+        }}
+      >
+        {rounds.map((round, roundIndex) => (
+          <div
+            key={round}
+            className={
+              "flex flex-col gap-2.5 px-1 " +
+              (roundIndex > 0
+                ? "border-l border-dashed border-[color:var(--line)] pl-5"
+                : "")
+            }
+            // Center match nodes vertically within the column so each
+            // round visually 'aligns' with the matches feeding into
+            // it — implies bracket progression without SVG curves.
+            style={{ justifyContent: "center" }}
+          >
+            <BracketRoundHeader
+              label={roundLabel(round, totalRounds)}
+              count={(grouped.get(round) ?? []).length}
+              showChevron={roundIndex > 0}
+            />
+            <div className="flex flex-col gap-3 justify-around flex-1">
+              {(grouped.get(round) ?? []).map((m) => (
+                <BracketBoardNode
+                  key={m._id}
+                  view={getMatchNodeView(m, players)}
+                  onEdit={() => onEditMatch(m._id)}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BracketRoundHeader({
+  label,
+  count,
+  showChevron,
+}: {
+  label: string;
+  count: number;
+  showChevron: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-2 border-b border-[color:var(--line)] pb-1.5">
+      {showChevron && (
+        <span className="text-[var(--ink-muted)]" aria-hidden>
+          ›
+        </span>
+      )}
+      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink)]">
+        {label}
+      </span>
+      <span className="ml-auto text-[10px] text-[var(--ink-muted)]">
+        {count} match
+      </span>
     </div>
   );
 }
@@ -2479,85 +2519,141 @@ function BracketBoardNode({
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
+  // Pull canonical branded codes/logos from the team-name strings on
+  // the match. findBrandedTeamByName is total — it returns a generic
+  // record for unknown names, so this is safe for empty slots too.
+  const brandedA = view.teamAName ? findBrandedTeamByName(view.teamAName) : null;
+  const brandedB = view.teamBName ? findBrandedTeamByName(view.teamBName) : null;
+  const brandedBye = view.byeTeamName
+    ? findBrandedTeamByName(view.byeTeamName)
+    : null;
+
+  const [scoreA, scoreB] =
+    isFinished && view.scoreLabel
+      ? view.scoreLabel.split(" – ")
+      : [null, null];
+
   return (
-    <div className="rounded-xl border border-[color:var(--line)] bg-[var(--surface)] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center justify-between gap-2">
+    <div className="rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* Header strip: match label + status + edit. Compact 24px row. */}
+      <div className="flex items-center gap-2 border-b border-[color:var(--line)] px-2.5 py-1.5">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
           Match {view.matchNumber}
         </span>
-        {isBye ? (
-          <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            Bye
-          </span>
-        ) : isFinished ? (
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-            Selesai
-          </span>
-        ) : (
-          <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-            Upcoming
-          </span>
+        <span className="ml-auto">
+          {isBye ? (
+            <BracketStatusBadge tone="muted" label="Bye" />
+          ) : isFinished ? (
+            <BracketStatusBadge tone="success" label="Selesai" />
+          ) : (
+            <BracketStatusBadge tone="default" label="Upcoming" />
+          )}
+        </span>
+        {!isBye && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit Match ${view.matchNumber} di Editor`}
+            title="Buka Editor untuk edit hasil / pilih MVP"
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-[color:var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="h-3 w-3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L6 12l-3 1 1-3 7.5-7.5Z" />
+            </svg>
+            Edit
+          </button>
         )}
       </div>
+      {/* Body */}
       {isBye ? (
-        <div className="mt-2 text-sm">
-          <span className="font-semibold text-[var(--ink)]">
-            {view.byeTeamName || "Team"}
-          </span>
-          <span className="ml-2 text-xs text-[var(--ink-muted)]">
-            advance (walkover)
+        <div className="flex items-center gap-2 px-2.5 py-2">
+          {brandedBye && <TeamLogo team={brandedBye} size="sm" />}
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-sm font-bold text-[var(--ink)]">
+              {brandedBye?.code ?? "—"}
+            </div>
+            <div className="truncate text-[11px] text-[var(--ink-muted)]">
+              {view.byeTeamName || "Team"}
+            </div>
+          </div>
+          <span className="ml-auto text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+            advance
           </span>
         </div>
       ) : (
-        <div className="mt-2 flex flex-col gap-1.5 text-sm">
-          <BracketBoardSide
+        <div className="divide-y divide-[color:var(--line)]">
+          <BracketTeamRow
+            code={brandedA?.code ?? null}
             name={view.teamAName}
-            score={
-              isFinished && view.scoreLabel
-                ? view.scoreLabel.split(" – ")[0]
-                : null
-            }
+            logo={brandedA}
+            score={scoreA}
             isWinner={view.winnerSide === "A"}
           />
-          <BracketBoardSide
+          <BracketTeamRow
+            code={brandedB?.code ?? null}
             name={view.teamBName}
-            score={
-              isFinished && view.scoreLabel
-                ? view.scoreLabel.split(" – ")[1]
-                : null
-            }
+            logo={brandedB}
+            score={scoreB}
             isWinner={view.winnerSide === "B"}
           />
         </div>
       )}
       {view.mvpNickname && (
-        <div className="mt-2 text-[11px] text-[var(--ink-muted)]">
-          ★ MVP:{" "}
+        <div className="border-t border-[color:var(--line)] px-2.5 py-1 text-[11px] text-[var(--ink-muted)]">
+          <span aria-hidden className="text-amber-500">★</span> MVP:{" "}
           <span className="font-semibold text-[var(--ink-secondary)]">
             {view.mvpNickname}
           </span>
         </div>
       )}
-      {!isBye && (
-        <button
-          type="button"
-          onClick={onEdit}
-          className="mt-2 text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:underline"
-          title="Buka Editor untuk edit hasil / pilih MVP"
-        >
-          Edit di Editor →
-        </button>
-      )}
     </div>
   );
 }
 
-function BracketBoardSide({
+function BracketStatusBadge({
+  tone,
+  label,
+}: {
+  tone: "default" | "success" | "muted";
+  label: string;
+}) {
+  const cls =
+    tone === "success"
+      ? "bg-emerald-50 text-emerald-700"
+      : tone === "muted"
+        ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
+        : "bg-[var(--surface-frame)] text-[var(--ink-secondary)]";
+  return (
+    <span
+      className={
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider " +
+        cls
+      }
+    >
+      {label}
+    </span>
+  );
+}
+
+function BracketTeamRow({
+  code,
   name,
+  logo,
   score,
   isWinner,
 }: {
+  code: string | null;
   name: string;
+  logo: BrandedTeam | null;
   score: string | null;
   isWinner: boolean;
 }) {
@@ -2565,35 +2661,52 @@ function BracketBoardSide({
   return (
     <div
       className={
-        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 " +
-        (isWinner
-          ? "bg-emerald-50 text-emerald-900"
-          : "bg-[var(--surface-frame)]/70 text-[var(--ink)]")
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 " +
+        (isWinner ? "bg-emerald-50/60" : "")
       }
     >
-      <span
-        className={
-          "min-w-0 truncate " +
-          (empty
-            ? "italic text-[var(--ink-muted)]"
-            : isWinner
-              ? "font-semibold"
-              : "font-medium")
-        }
-        style={{ overflowWrap: "anywhere" }}
-      >
-        {empty ? "Menunggu pemenang" : name}
-      </span>
-      {score !== null && (
+      {/* Logo / placeholder dot */}
+      {logo ? (
+        <TeamLogo team={logo} size="sm" />
+      ) : (
         <span
+          aria-hidden
+          className="block h-7 w-7 rounded-full border border-dashed border-[color:var(--line-strong)]"
+        />
+      )}
+      {/* Code (primary) + name (secondary) */}
+      <div className="min-w-0 leading-tight">
+        <div
           className={
-            "shrink-0 tabular-nums " +
-            (isWinner ? "font-bold" : "text-[var(--ink-secondary)]")
+            "truncate text-sm " +
+            (empty
+              ? "italic text-[var(--ink-muted)]"
+              : isWinner
+                ? "font-bold text-emerald-900"
+                : "font-bold text-[var(--ink)]")
           }
         >
-          {score}
-        </span>
-      )}
+          {empty ? "Menunggu pemenang" : (code ?? name)}
+        </div>
+        {!empty && code && code !== name && (
+          <div className="truncate text-[11px] text-[var(--ink-muted)]">
+            {name}
+          </div>
+        )}
+      </div>
+      {/* Score */}
+      <span
+        className={
+          "shrink-0 tabular-nums " +
+          (score === null
+            ? "text-[var(--ink-muted)]"
+            : isWinner
+              ? "text-base font-bold text-emerald-900"
+              : "text-base font-semibold text-[var(--ink-secondary)]")
+        }
+      >
+        {score ?? "—"}
+      </span>
     </div>
   );
 }
@@ -2840,7 +2953,24 @@ function BracketSection({
               grouped={grouped}
               totalRounds={totalRounds}
               players={players}
-              onEditMatch={() => setBracketView("list")}
+              onEditMatch={(matchId) => {
+                setBracketView("list");
+                // Two rAF: first for the view-flip render, second so
+                // BracketMatchCard exists in the DOM before we scroll.
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    const el = document.getElementById(
+                      "editor-match-" + matchId,
+                    );
+                    if (el) {
+                      el.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      });
+                    }
+                  });
+                });
+              }}
             />
           )}
         </div>
@@ -2962,7 +3092,10 @@ function BracketMatchCard({
   const isFinished = match.status === "Finished";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
+    <div
+      id={`editor-match-${match._id}`}
+      className="rounded-lg border border-border bg-card p-3 scroll-mt-4"
+    >
       <div className="text-xs uppercase tracking-wide text-muted-foreground">
         Match {match.matchNumber}
       </div>

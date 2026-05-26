@@ -84,7 +84,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Bracket Board UI polish + naming match. The toggle pill above the bracket section now reads `[Editor]` / `[Bracket Board]` (was `[List View]` / `[Bracket View]`) so it lines up with the spec's explicit naming. Bracket Board is now wrapped in a single bordered surface so the whole board reads as ONE artifact (vs the per-card stack that the Editor uses) — visually distinct from the form cards. Round columns past index 0 get a subtle dashed left border + a `›` chevron prefix in the round label, implying match progression without resorting to fragile SVG connectors. Round headers gain a thin baseline divider + a small "N match" count next to the label. Match nodes' link copy now reads `Edit di Editor →`. No state-machine / data / mutation changes — same `getMatchNodeView` (10 specs) drives the read-only nodes; clicking the link still flips back to Editor where `BracketMatchCard` owns every edit. Score / winner / MVP / Save Result fields are explicitly NOT shown in Bracket Board nodes (per spec). 409/409 tests, build green.
+- **`(this commit)`** — Bracket Board redesigned into a real visual bracket overview. Each match node is now a compact 3-row card: header strip with `MATCH N` + status badge + small inline `Edit` icon-button (replaces the weak text link), then two team rows in a `[logo (28px)] [code primary + name secondary] [score]` grid with `divide-y` between rows, then an optional MVP footer with ★ accent. Winner row gets `bg-emerald-50/60` + bolder code typography. Empty-slot teams render a dashed-circle placeholder + italic "Menunggu pemenang". Bye matches shrink to a single team row + `advance` chip. Layout: **mobile** stacks rounds vertically (no horizontal scroll, no cramped tiny columns); **desktop** uses a real horizontal bracket — round columns side-by-side via grid + `gridAutoFlow: column` + dashed left guides between rounds + per-column `justifyContent: center` so each round visually aligns with the matches feeding into it. Edit button now jumps back to Editor AND scrolls to the matching `BracketMatchCard` (each card got an `id="editor-match-<matchId>"` + double-rAF scrollIntoView). No state-machine / data / mutation / schema changes — same `getMatchNodeView` (10 specs) drives the nodes; Editor view byte-for-byte unchanged.
+- **`c504a1c`** — Admin: rename bracket toggle to [Editor] [Bracket Board] + visual polish.
 - **`3f48443`** — Admin: simplified read-only Bracket View alongside List View (10 specs).
 - **`37aa97a`** — Admin: cascade-delete room with typed-roomCode confirmation (9 specs).
 - **`3c71100`** — Player Card: optional Mood + in-joke special player flavor.
@@ -93,7 +94,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`aaa7237`** — Admin: lightweight audit log + session label (NOT auth).
 - **`92f880b`** — Admin Room Health panel (15 specs).
 - **`940a1c8`** — Form typing perf fix (stable EMPTY_MATCHES fallback).
-- **`824153e`** — Local time display for room schedule (viewer tz hint).
 
 ## Definition of Done for any task
 
