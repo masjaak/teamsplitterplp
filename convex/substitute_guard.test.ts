@@ -93,15 +93,42 @@ describe("canSubstitutePlayer", () => {
     expect(r.allowed).toBe(false);
   });
 
-  it("rejects incoming already in an active team", () => {
+  it("rejects incoming whose team is still active (has upcoming matches)", () => {
     const r = canSubstitutePlayer({
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ teamName: "PSG", status: ACTIVE }),
       outgoingStatus: BATAL,
       outgoingTeamHasFinishedMatch: false,
+      incomingTeamEliminated: false,
     });
     expect(r.allowed).toBe(false);
     if (!r.allowed) expect(r.reason).toContain("team");
+  });
+
+  it("ALLOWS incoming whose team is eliminated (lost / no upcoming matches)", () => {
+    // A player from a team that already lost should be reusable as
+    // a substitute for a still-active team. This is the live-mabar
+    // workflow.
+    const r = canSubstitutePlayer({
+      outgoing: p({ teamName: "RM", status: ACTIVE }),
+      incoming: p({ teamName: "Satpam Lord", status: ACTIVE }),
+      outgoingStatus: BATAL,
+      outgoingTeamHasFinishedMatch: false,
+      incomingTeamEliminated: true,
+    });
+    expect(r.allowed).toBe(true);
+  });
+
+  it("ALLOWS Ready/Tentative incoming with empty team_name (true reserve)", () => {
+    for (const s of [ACTIVE, TENTATIVE, CADANGAN]) {
+      const r = canSubstitutePlayer({
+        outgoing: p({ teamName: "RM", status: ACTIVE }),
+        incoming: p({ teamName: undefined, status: s }),
+        outgoingStatus: BATAL,
+        outgoingTeamHasFinishedMatch: false,
+      });
+      expect(r.allowed).toBe(true);
+    }
   });
 
   it("rejects incoming with excluded status (Batal/No-show)", () => {

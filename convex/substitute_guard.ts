@@ -50,6 +50,13 @@ export type CanSubstituteOpts = {
    * Computed by the mutation via a `bracketMatches` query.
    */
   outgoingTeamHasFinishedMatch: boolean;
+  /**
+   * True when incoming.teamName refers to a team that has NO upcoming
+   * matches (already eliminated / done). Lets players from losing
+   * teams substitute into still-active teams. Optional — default
+   * `false` (= old conservative behavior: must have empty teamName).
+   */
+  incomingTeamEliminated?: boolean;
 };
 
 export function canSubstitutePlayer(opts: CanSubstituteOpts): SubstituteCheck {
@@ -99,11 +106,19 @@ export function canSubstitutePlayer(opts: CanSubstituteOpts): SubstituteCheck {
     };
   }
   if (opts.incoming.teamName && opts.incoming.teamName.trim()) {
-    return {
-      allowed: false,
-      reason:
-        "Pemain pengganti sudah ada di team aktif. Pilih cadangan yang belum punya team.",
-    };
+    // Incoming has a team_name — allowed ONLY if that team is
+    // already eliminated from the bracket (no upcoming matches).
+    // Players from eliminated teams become "free agents" who can
+    // sub into still-active teams. This is the live-mabar
+    // workflow: a team that lost in the play-in can lend its
+    // players to surviving teams that need replacements.
+    if (!opts.incomingTeamEliminated) {
+      return {
+        allowed: false,
+        reason:
+          "Pemain pengganti masih di team aktif (team-nya masih punya match upcoming). Pilih dari player yang team-nya sudah kalah / tereliminasi, atau dari yang belum punya team.",
+      };
+    }
   }
   // ROOM check
   if (opts.outgoing.roomId !== opts.incoming.roomId) {

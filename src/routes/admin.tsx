@@ -889,6 +889,7 @@ function Dashboard() {
         <SubstituteDialog
           outgoing={subbingOut}
           allPlayers={players}
+          roomCode={selectedRoom?.roomCode ?? ""}
           onCancel={() => setSubbingOut(null)}
           onConfirm={(incoming, outgoingStatus) =>
             confirmSubstitute(subbingOut, incoming, outgoingStatus)
@@ -2143,29 +2144,81 @@ function EditDialog({
 function SubstituteDialog({
   outgoing,
   allPlayers,
+  roomCode,
   onCancel,
   onConfirm,
 }: {
   outgoing: Player;
   allPlayers: Player[];
+  /** Used to fetch the bracket so we can detect eliminated teams.
+   *  Empty string → eliminated detection skipped (only true
+   *  reserves with empty team_name qualify). */
+  roomCode: string;
   onCancel: () => void;
   onConfirm: (incoming: Player, outgoingStatus: "Batal" | "No-show") => void;
 }) {
   const [incomingId, setIncomingId] = useState<string | "">("");
   const [outStatus, setOutStatus] = useState<"Batal" | "No-show">("Batal");
+  // Track which team names are eliminated (have no Upcoming match
+  // scheduled). Players from those teams are eligible reserves even
+  // though they still have a team_name from the original split.
+  const [eliminatedTeams, setEliminatedTeams] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  // Fetch bracket once on mount to compute the eliminated-teams set.
+  // Best-effort: on failure, eliminatedTeams stays empty (= old
+  // conservative behavior, only true reserves with no team_name
+  // qualify).
+  useEffect(() => {
+    let cancelled = false;
+    if (!roomCode) return;
+    (async () => {
+      try {
+        const board = await getBracketBoard(roomCode);
+        if (cancelled || !board || !board.matches) return;
+        const inUpcoming = new Set<string>();
+        const seenTeams = new Set<string>();
+        for (const m of board.matches) {
+          if (m.teamAName) seenTeams.add(m.teamAName);
+          if (m.teamBName) seenTeams.add(m.teamBName);
+          if (m.status === "Upcoming") {
+            if (m.teamAName) inUpcoming.add(m.teamAName);
+            if (m.teamBName) inUpcoming.add(m.teamBName);
+          }
+        }
+        // Eliminated = team appears anywhere in matches but is NOT
+        // in any current Upcoming match.
+        const elim = new Set<string>();
+        for (const t of seenTeams) {
+          if (!inUpcoming.has(t)) elim.add(t);
+        }
+        setEliminatedTeams(elim);
+      } catch {
+        // best-effort
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [roomCode]);
 
   // Eligible reserves: valid, active-eligible status (Ready /
-  // Tentative / Cadangan), and NOT already in an active team.
-  // Excludes the outgoing player themselves defensively.
+  // Tentative / Cadangan), and NOT already in a still-active team.
+  // Players whose team has no upcoming matches (eliminated) ARE
+  // eligible — the live-mabar sub flow.
   const candidates = useMemo(() => {
     return allPlayers.filter((p) => {
       if (p.id === outgoing.id) return false;
       if (!p.is_valid) return false;
       if (isExcludedFromActive(p.status)) return false;
-      if (p.team_name && p.team_name.trim() !== "") return false;
+      // No team_name → true reserve, always eligible.
+      // Has team_name → only eligible if that team is eliminated.
+      const tn = (p.team_name ?? "").trim();
+      if (tn && !eliminatedTeams.has(tn)) return false;
       return true;
     });
-  }, [allPlayers, outgoing.id]);
+  }, [allPlayers, outgoing.id, eliminatedTeams]);
 
   const incoming = candidates.find((p) => p.id === incomingId) ?? null;
   const canSubmit = !!incoming;
@@ -2179,7 +2232,7 @@ function SubstituteDialog({
       <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
         <h3 className="text-lg font-semibold">Ganti Pemain</h3>
         <p className="mt-2 text-sm text-muted-foreground">
-          Pilih cadangan untuk menggantikan{" "}
+          Pilih pengganti untuk menggantikan{" "}
           <strong className="text-foreground">{outgoing.nickname}</strong>
           {outgoing.team_name ? (
             <>
@@ -2199,6 +2252,9 @@ function SubstituteDialog({
             "."
           )}
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Pilih player yang belum masuk roster aktif (cadangan, atau dari team yang sudah tereliminasi).
+        </p>
 
         <div className="mt-4 space-y-3">
           <DialogField label="Pengganti">
@@ -2207,16 +2263,17 @@ function SubstituteDialog({
               onValueChange={(v) => setIncomingId(v)}
               placeholder={
                 candidates.length === 0
-                  ? "Tidak ada cadangan tersedia"
-                  : "Pilih cadangan"
+                  ? "Tidak ada pengganti eligible"
+                  : "Pilih pengganti"
               }
               disabled={candidates.length === 0}
             >
               {candidates.map((c) => (
                 <SoftSelectItem key={c.id} value={c.id}>
                   {c.nickname}
-                  {c.main_role ? ` · ${c.main_role}` : ""}
                   {c.status ? ` · ${c.status}` : ""}
+                  {c.main_role ? ` · ${c.main_role}` : ""}
+                  {c.team_name ? ` · ex-${c.team_name}` : ""}
                 </SoftSelectItem>
               ))}
             </SoftSelect>

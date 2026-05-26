@@ -454,6 +454,7 @@ export const substitutePlayer = mutation({
     // by walking bracketMatches in this room. No bracket → no
     // finished matches → safe to substitute.
     let outgoingTeamHasFinishedMatch = false;
+    let incomingTeamEliminated = false;
     if (out.roomId && out.teamName) {
       // Look up the room by id (we have roomId on the player).
       const room = await ctx.db.get(out.roomId as never);
@@ -474,6 +475,22 @@ export const substitutePlayer = mutation({
             mm.teamAName === out.teamName || mm.teamBName === out.teamName
           );
         });
+
+        // Compute incomingTeamEliminated: incoming has a team_name AND
+        // that team has zero Upcoming matches (= already done / lost).
+        if (inc.teamName && inc.teamName.trim()) {
+          const incTeam = inc.teamName.trim();
+          const hasUpcoming = matches.some((m) => {
+            const mm = m as {
+              status: string;
+              teamAName?: string;
+              teamBName?: string;
+            };
+            if (mm.status !== "Upcoming") return false;
+            return mm.teamAName === incTeam || mm.teamBName === incTeam;
+          });
+          incomingTeamEliminated = !hasUpcoming;
+        }
       }
     }
 
@@ -492,6 +509,7 @@ export const substitutePlayer = mutation({
       },
       outgoingStatus: args.outgoingStatus,
       outgoingTeamHasFinishedMatch,
+      incomingTeamEliminated,
     });
     if (!check.allowed) {
       throw new ConvexError(check.reason);

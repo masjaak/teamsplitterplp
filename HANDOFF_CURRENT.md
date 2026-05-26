@@ -93,7 +93,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Live-ops correction tools (server-side + client wrappers; admin UI buttons to follow). Two new pure validators + Convex mutations: **`movePlayerToTeam`** (manual Pindah Team — moves a player to a different team without regenerating bracket; checks target capacity + finished-match safety) and **`swapMatchTeam`** (admin Swap Team in Match — corrects a wrong team placement on Upcoming match BEFORE play; blocks Finished matches, blocks placeholder slots, blocks duplicates, blocks team-already-active-in-other-upcoming). Validators in `convex/move_player_guard.ts` (9 specs) + `convex/swap_match_team_guard.ts` (11 specs). Mutations live on production Convex. Substitute Player flow from commit `75c236c` already covers the most common Ganti Pemain case. **No bracket regeneration. No schema change.**
+- **`(this commit)`** — Substitute eligibility expanded to players from eliminated teams. Pure validator `canSubstitutePlayer` (now 14 specs) accepts a new `incomingTeamEliminated?: boolean` flag — when true, an incoming player who still has `team_name` is allowed (their team has no upcoming matches = "free agent"). When the flag is false (or omitted), behavior matches before: only players with empty `team_name` qualify. The Convex `substitutePlayer` mutation computes the flag server-side by walking `bracketMatches` for the incoming's team and checking if it has any Upcoming match. Admin `SubstituteDialog` fetches the bracket once on mount via `getBracketBoard(roomCode)` to compute the eliminatedTeams set client-side, broadening the candidate dropdown to include all valid Ready/Tentative/Cadangan players whose team is either empty or already eliminated. Modal copy refreshed: title/body/placeholder now say "pengganti" not "cadangan", helper text explains eligibility, dropdown rows show `<nickname> · <status> · <role> · ex-<team>` so admin knows where they came from. **No bracket regeneration. No schema change.** Convex deployed.
+- **`3d4ab50`** — Live-ops: movePlayerToTeam + swapMatchTeam mutations (validators + wrappers).
 - **`f540a3a`** — BracketBoardView: defensive belt+suspenders — strip onEditMatch in public mode.
 - **`75c236c`** — Admin: Ganti Pemain flow (substitute reserve into active team).
 - **`1f3998b`** — Filter: Berjalan now includes Tutup + smart-default tab.
@@ -102,7 +103,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`ef2bc30`** — Bracket Board: desktop fits-without-scroll, mobile swipe-only.
 - **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
 - **`2fc307f`** — Public room: desktop list-view density + closed-state full-width banner.
-- **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
 
 ## Definition of Done for any task
 
