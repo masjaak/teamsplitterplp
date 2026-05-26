@@ -195,13 +195,15 @@ function Landing() {
           {sorted && sorted.length > 0 && visible && visible.length === 0 && (
             <div className="soft-card-empty mt-5 text-sm">
               <p>
-                {tab === "Open"
-                  ? "Belum ada room yang sedang open."
-                  : tab === "Selesai"
-                    ? "Belum ada room selesai."
-                    : tab === "Arsip"
-                      ? "Belum ada room arsip."
-                      : "Tidak ada room di filter ini."}
+                {tab === "Dibuka"
+                  ? "Belum ada room yang sedang dibuka."
+                  : tab === "Berjalan"
+                    ? "Belum ada room yang sedang berjalan."
+                    : tab === "Selesai"
+                      ? "Belum ada room yang sudah selesai."
+                      : tab === "Arsip"
+                        ? "Belum ada room arsip."
+                        : "Tidak ada room di filter ini."}
               </p>
               {tab !== "Semua" && (
                 <button

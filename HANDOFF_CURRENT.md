@@ -89,7 +89,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Bracket Board: desktop fits-without-scroll, mobile keeps swipe. Last commit unified mobile/desktop into one horizontal layout but kept the 16 rem column floor at every viewport, forcing desktop to scroll horizontally too. Spec said: desktop should show the full Play-In → QF → SF → Final at once; mobile should still swipe. Fix: each round column now uses `flex-1 shrink-0 min-w-[16rem] md:min-w-0 md:shrink` — mobile keeps the 256 px floor (overflow → swipe with `snap-x snap-mandatory`); desktop relaxes the floor and lets `flex-1` share width equally inside the page-frame so all 4 columns of a 10-team bracket fit at ~250–280 px each. The container's `overflow-x-auto md:overflow-visible md:snap-none` cleanly degrades — no scrollbar appears on desktop when the board fits. No data / mutation / schema changes.
+- **`(this commit)`** — Homepage room-filter tabs standardized to Indonesian + new **Berjalan** tab. Tabs are now `[Dibuka] [Berjalan] [Selesai] [Arsip] [Semua]`. Default = `Dibuka`. Mapping (without changing the schema or `RoomCardStatusKind` system): `Dibuka → ["Open"]`, `Berjalan → ["Penuh", "Berjalan"]` (rooms in active play / quota full / matchAt passed), `Selesai → ["Tutup"]` (form-closed window — closest signal that the mabar phase is over without loading bracket data per row), `Arsip → ["Arsip"]`, `Semua → all`. Pure helper + tests rewritten (12 specs, was 10). Homepage empty-state copy updated to match. Public-route `RoomFilterTab` type values now in Indonesian. **Limitation documented**: `Selesai` ≠ "bracket finished" because the homepage doesn't load bracket data per room — truly-finished brackets that admin hasn't archived yet still appear under their last computed status. Acceptable for an MVP signal.
+- **`ef2bc30`** — Bracket Board: desktop fits-without-scroll, mobile swipe-only.
 - **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
 - **`2fc307f`** — Public room: desktop list-view density + closed-state full-width banner.
 - **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
@@ -98,7 +99,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
 - **`ab863fd`** — Admin: Bracket Board with real connector lines (true tournament layout).
 - **`7a5731b`** — Critical: lock split teams across refresh (no re-randomization, 10 specs).
-- **`67ab26a`** — Admin: redesign Bracket Board into real visual bracket overview.
 
 ## Definition of Done for any task
 
