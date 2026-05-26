@@ -53,6 +53,8 @@ import { buildTeamLineupShareText } from "@/lib/share-team-lineup";
 import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
+import { BracketBoardView } from "@/components/bracket/BracketBoardView";
+import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   derivePlayerMatchResult,
   type PlayerMatchResult,
@@ -1354,6 +1356,10 @@ function PublicBracketSectionImpl({
   roomCode: string;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
+  // Public Board / List toggle. Board for true tournament brackets
+  // (column layout + connectors); List for casual single-round data
+  // (legacy fallback) and for users who prefer the linear schedule.
+  const [viewMode, setViewMode] = useState<"board" | "list">("board");
 
   // Pre-group players by team_name once. Without this we were running
   // O(matches × players) filters on every render — visibly janky on
@@ -1394,6 +1400,16 @@ function PublicBracketSectionImpl({
     [grouped],
   );
 
+  // Legacy data → list view is more useful (no progression to draw).
+  // Memoised so the effect below stabilises and doesn't loop.
+  const legacy = useMemo(() => isLegacyBracket(matches), [matches]);
+  // One-time switch: if the bracket is legacy, flip the toggle to
+  // List so the default render is the existing card schedule. Admin
+  // can still flip to Board (will show the legacy warning banner).
+  useEffect(() => {
+    if (legacy) setViewMode("list");
+  }, [legacy]);
+
   if (!bracket || matches.length === 0) return null;
 
   async function onCopySchedule() {
@@ -1433,6 +1449,45 @@ function PublicBracketSectionImpl({
           Copy jadwal
         </button>
       </div>
+      {/* Board / List toggle. Two-button pill, NOT a native select.
+       *  Board is the default for true tournament data; List is the
+       *  default + only useful view for legacy single-round data. */}
+      {!legacy && (
+        <div
+          role="tablist"
+          aria-label="Tampilan jadwal"
+          className="mt-3 inline-flex rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5 text-xs font-semibold"
+        >
+          <button
+            role="tab"
+            type="button"
+            aria-selected={viewMode === "board"}
+            onClick={() => setViewMode("board")}
+            className={
+              "rounded-full px-3 py-1 transition-colors " +
+              (viewMode === "board"
+                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+            }
+          >
+            Board
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={viewMode === "list"}
+            onClick={() => setViewMode("list")}
+            className={
+              "rounded-full px-3 py-1 transition-colors " +
+              (viewMode === "list"
+                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+            }
+          >
+            List
+          </button>
+        </div>
+      )}
       {bracket.status === "Finished" && bracket.championTeamName && (
         <div className="soft-card mt-3 flex items-baseline justify-between">
           <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
@@ -1441,6 +1496,15 @@ function PublicBracketSectionImpl({
           <TeamBadge team={bracket.championTeamName} size="md" />
         </div>
       )}
+      {viewMode === "board" && !legacy ? (
+        <div className="mt-3">
+          <BracketBoardView
+            matches={matches}
+            players={players}
+            mode="public"
+          />
+        </div>
+      ) : (
       <div className="mt-3 space-y-3">
         {[...grouped.keys()]
           .sort((a, b) => a - b)
@@ -1623,6 +1687,7 @@ function PublicBracketSectionImpl({
             </div>
           ))}
       </div>
+      )}
     </section>
   );
 }
