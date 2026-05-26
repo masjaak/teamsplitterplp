@@ -316,3 +316,20 @@ export async function promotePlayerToTeam(opts: {
 }): Promise<void> {
   await client().mutation(api.players.promotePlayerToTeam, opts);
 }
+
+/**
+ * Admin Ganti Pemain (substitute) — replaces an active team player
+ * with a reserve in one server-side patch. Outgoing's `team_name` and
+ * `assigned_role` are CLEARED on the server; incoming inherits both.
+ *
+ * Validation lives in `convex/substitute_guard.ts` (12 specs). The
+ * mutation also blocks substitution when the outgoing's team has a
+ * Finished match in the bracket — preserves recorded results.
+ */
+export async function substitutePlayer(opts: {
+  outgoingPlayerId: string;
+  incomingPlayerId: string;
+  outgoingStatus: "Batal" | "No-show";
+}): Promise<void> {
+  await client().mutation(api.players.substitutePlayer, opts);
+}

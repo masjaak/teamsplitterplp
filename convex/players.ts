@@ -6,6 +6,7 @@ import {
   canRestoreToActive,
 } from "./active_team_guard";
 import { isValidMood } from "./mood";
+import { canSubstitutePlayer } from "./substitute_guard";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -402,6 +403,128 @@ export const markPlayerValid = mutation({
   args: { id: v.id("players"), isValid: v.boolean() },
   handler: async (ctx, { id, isValid }) => {
     await ctx.db.patch(id, { isValid, updatedAt: Date.now() });
+    return null;
+  },
+});
+
+/**
+ * Admin Ganti Pemain (substitute) flow — replaces an active team
+ * player with a reserve in one transactional patch. Preserves:
+ *   - team_name (incoming inherits outgoing's team)
+ *   - assigned_role (incoming inherits outgoing's role)
+ *   - bracket structure (no match rows touched)
+ *
+ * Outgoing player's team_name + assigned_role are CLEARED so the
+ * data is clean (Room Health's `excluded-with-team` warning won't
+ * fire) and the substitution is unambiguous.
+ *
+ * Validation lives in `canSubstitutePlayer` (12 specs). Server-side
+ * computes `outgoingTeamHasFinishedMatch` by querying bracketMatches.
+ */
+export const substitutePlayer = mutation({
+  args: {
+    outgoingPlayerId: v.id("players"),
+    incomingPlayerId: v.id("players"),
+    outgoingStatus: v.string(), // "Batal" | "No-show"
+  },
+  handler: async (ctx, args) => {
+    const outgoing = await ctx.db.get(args.outgoingPlayerId);
+    const incoming = await ctx.db.get(args.incomingPlayerId);
+    if (!outgoing) throw new ConvexError("Pemain lama tidak ditemukan.");
+    if (!incoming) throw new ConvexError("Pemain pengganti tidak ditemukan.");
+
+    const out = outgoing as {
+      _id: unknown;
+      isValid: boolean;
+      teamName?: string;
+      status: string;
+      roomId?: string;
+      assignedRole?: string;
+    };
+    const inc = incoming as {
+      _id: unknown;
+      isValid: boolean;
+      teamName?: string;
+      status: string;
+      roomId?: string;
+    };
+
+    // Compute "does outgoing's team already have a Finished match?"
+    // by walking bracketMatches in this room. No bracket → no
+    // finished matches → safe to substitute.
+    let outgoingTeamHasFinishedMatch = false;
+    if (out.roomId && out.teamName) {
+      // Look up the room by id (we have roomId on the player).
+      const room = await ctx.db.get(out.roomId as never);
+      const roomCode = (room as { roomCode?: string } | null)?.roomCode;
+      if (roomCode) {
+        const matches = await ctx.db
+          .query("bracketMatches")
+          .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+          .collect();
+        outgoingTeamHasFinishedMatch = matches.some((m) => {
+          const mm = m as {
+            status: string;
+            teamAName?: string;
+            teamBName?: string;
+          };
+          if (mm.status !== "Finished") return false;
+          return (
+            mm.teamAName === out.teamName || mm.teamBName === out.teamName
+          );
+        });
+      }
+    }
+
+    const check = canSubstitutePlayer({
+      outgoing: {
+        isValid: out.isValid,
+        teamName: out.teamName,
+        status: out.status,
+        roomId: out.roomId as string | undefined,
+      },
+      incoming: {
+        isValid: inc.isValid,
+        teamName: inc.teamName,
+        status: inc.status,
+        roomId: inc.roomId as string | undefined,
+      },
+      outgoingStatus: args.outgoingStatus,
+      outgoingTeamHasFinishedMatch,
+    });
+    if (!check.allowed) {
+      throw new ConvexError(check.reason);
+    }
+
+    const now = Date.now();
+    const targetTeamName = out.teamName as string;
+    const inheritedRole = out.assignedRole;
+
+    // Patch outgoing — flip status, clear team data so the substitution
+    // is unambiguous (no Room Health "excluded-with-team" warning).
+    await ctx.db.patch(args.outgoingPlayerId, {
+      status: args.outgoingStatus,
+      teamName: undefined,
+      assignedRole: undefined,
+      updatedAt: now,
+    });
+
+    // Patch incoming — Ready + inherit team + role.
+    const incomingPatch: {
+      status: string;
+      teamName: string;
+      updatedAt: number;
+      assignedRole?: string;
+    } = {
+      status: "Ready",
+      teamName: targetTeamName,
+      updatedAt: now,
+    };
+    if (inheritedRole && inheritedRole.trim()) {
+      incomingPatch.assignedRole = inheritedRole;
+    }
+    await ctx.db.patch(args.incomingPlayerId, incomingPatch);
+
     return null;
   },
 });

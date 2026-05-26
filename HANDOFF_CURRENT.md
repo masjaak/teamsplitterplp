@@ -62,6 +62,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
 | Detect legacy / casual single-round bracket data | `src/lib/legacy-bracket.ts` | `legacy-bracket.test.ts` (5) |
+| Substitute Pemain validator (Ganti Pemain admin flow) | `convex/substitute_guard.ts` | `convex/substitute_guard.test.ts` (12) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -90,7 +91,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Berjalan tab widened + smart-default. Per the updated spec: rooms that are full / closed / deadline-passed / match-started must all appear under **Berjalan** so they don't disappear when no longer in **Dibuka**. Mapping changed: `Berjalan → ["Penuh", "Berjalan", "Tutup"]` (added `Tutup`). `Selesai → []` (intentionally empty until per-room bracket-finished signal is wired — admin-archived rooms still surface under Arsip). New pure helper `pickInitialTab(cards)` smart-picks the first non-empty tab on first data arrival (Dibuka → Berjalan → Semua) so users don't land on an empty default when every room is full. **NO data mutation** — purely derived UI logic over existing `RoomCardStatusKind`. Existing room records, schema, mutations, room-creation logic untouched. Empty-state copy for Selesai now mentions the Arsip tab as a fallback.
+- **`(this commit)`** — Admin Ganti Pemain (substitute) flow for live mabar. Pure validator `canSubstitutePlayer` (12 specs) covers: outgoing must be active+in-a-team+valid, incoming must be valid+active-eligible+have no team yet, both same room, no self-substitute, outgoingStatus must be `"Batal"` or `"No-show"`, outgoing's team must have **no Finished match** (preserve recorded results). New Convex mutation `substitutePlayer` patches both rows in one transaction: outgoing → status flipped to Batal/No-show, `team_name`/`assigned_role` CLEARED (no Room Health "excluded-with-team" warning); incoming → `status: Ready`, inherits outgoing's `team_name` + `assigned_role`. Bracket rows are NEVER touched (team-name strings on matches stay the same; the splitter / regenerate / capacity guards / cascade-clear are all untouched). Audit log captures the swap with a `player.substitute` action. Admin UI: amber **Ganti** pill on every active in-team player row (mobile + desktop), opens a `SubstituteDialog` with two `SoftSelect` controls — pengganti picker (filtered to eligible reserves) + outgoing status (Batal / No-show). NO native dropdowns. Convex deployed.
+- **`1f3998b`** — Filter: Berjalan now includes Tutup + smart-default tab.
 - **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
 - **`46a0d8f`** — Homepage filters: standardize to Indonesian + add Berjalan tab.
 - **`ef2bc30`** — Bracket Board: desktop fits-without-scroll, mobile swipe-only.
@@ -99,7 +101,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`6d7ddb9`** — Public room: read-only horizontal Bracket Board (extracted shared component).
 - **`497fedd`** — Public room: responsive desktop width (no more phone-only column on wide screens).
 - **`19ba672`** — Bracket Board: detect legacy single-round data + amber warning + relabel.
-- **`3e9784b`** — Bracket: build full single-elim tree upfront (play-in + byes + connectors).
 
 ## Definition of Done for any task
 

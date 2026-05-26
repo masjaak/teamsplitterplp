@@ -9,6 +9,7 @@ import {
   assignTeamsToPlayers,
   clearTeamAssignmentsForRoom,
   promotePlayerToTeam,
+  substitutePlayer,
   ROLES,
   RANKS,
   STATUSES,
@@ -213,6 +214,9 @@ function Dashboard() {
   // same teams aren't always picked. Cleared on Reset.
   const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [editing, setEditing] = useState<Player | null>(null);
+  // Active player being substituted out (admin clicked Ganti on
+  // their row). Null when the substitute dialog is closed.
+  const [subbingOut, setSubbingOut] = useState<Player | null>(null);
   const [now, setNow] = useState(() => new Date());
   // Lightweight admin session label (NOT auth) — stamps audit-log
   // entries so multi-admin scenarios stay traceable. Default "Admin".
@@ -551,6 +555,42 @@ function Dashboard() {
     }
   }
 
+  // Live Ganti Pemain — admin replaces an active team player with a
+  // reserve in one mutation. Server-side validation in
+  // `convex/substitute_guard.ts`. Bracket structure / match rows are
+  // never touched.
+  async function confirmSubstitute(
+    outgoing: Player,
+    incoming: Player,
+    outgoingStatus: "Batal" | "No-show",
+  ) {
+    if (!selectedRoom) return;
+    try {
+      await substitutePlayer({
+        outgoingPlayerId: outgoing.id,
+        incomingPlayerId: incoming.id,
+        outgoingStatus,
+      });
+      void logAdminAction({
+        roomId: selectedRoom.id,
+        action: "player.substitute",
+        actorLabel: adminLabel,
+        targetType: "player",
+        targetId: incoming.id,
+        targetLabel: `${outgoing.nickname} → ${incoming.nickname} (team ${outgoing.team_name || "—"}, ${outgoingStatus})`,
+        before: outgoing.nickname,
+        after: incoming.nickname,
+      });
+      toast.success(
+        `Ganti ${outgoing.nickname} → ${incoming.nickname} di team ${outgoing.team_name}.`,
+      );
+      setSubbingOut(null);
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal ganti pemain."));
+    }
+  }
+
   // Teams with < 5 active players (where some Batal/No-show happened
   // after Split Team). Surface a "Promote ke <Team>" pill on each
   // Cadangan row in PlayerList.
@@ -816,6 +856,7 @@ function Dashboard() {
                   onDelete={removePlayer}
                   onChangeStatus={changeStatus}
                   onPromote={promoteCadangan}
+                  onSubstitute={setSubbingOut}
                   incompleteTeams={incompleteTeams}
                 />
               )}
@@ -842,6 +883,16 @@ function Dashboard() {
             setEditing(null);
             reload();
           }}
+        />
+      )}
+      {subbingOut && (
+        <SubstituteDialog
+          outgoing={subbingOut}
+          allPlayers={players}
+          onCancel={() => setSubbingOut(null)}
+          onConfirm={(incoming, outgoingStatus) =>
+            confirmSubstitute(subbingOut, incoming, outgoingStatus)
+          }
         />
       )}
 
@@ -1691,6 +1742,7 @@ function PlayerList({
   onDelete,
   onChangeStatus,
   onPromote,
+  onSubstitute,
   incompleteTeams,
 }: {
   players: Player[];
@@ -1699,6 +1751,9 @@ function PlayerList({
   onDelete: (p: Player) => void;
   onChangeStatus: (p: Player, nextStatus: string) => void;
   onPromote: (p: Player, teamName: string) => void;
+  /** Open the Ganti Pemain dialog with this player as outgoing.
+   *  Only relevant for active players that have a `team_name`. */
+  onSubstitute: (p: Player) => void;
   /** Team names with < 5 active players. When non-empty, Cadangan
    *  rows show a "Promote ke <Team>" select. */
   incompleteTeams: string[];
@@ -1785,6 +1840,15 @@ function PlayerList({
                       >
                         Hapus
                       </button>
+                      {p.is_valid && p.team_name && !isExcludedFromActive(p.status) && (
+                        <button
+                          onClick={() => onSubstitute(p)}
+                          className="rounded-md border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                          title="Ganti pemain ini dengan cadangan"
+                        >
+                          Ganti
+                        </button>
+                      )}
                       {showPromote && (
                         <SoftSelect
                           size="sm"
@@ -1893,6 +1957,15 @@ function PlayerList({
                     >
                       Hapus
                     </button>
+                    {p.is_valid && p.team_name && !isExcludedFromActive(p.status) && (
+                      <button
+                        onClick={() => onSubstitute(p)}
+                        className="rounded-md border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                        title="Ganti pemain ini dengan cadangan"
+                      >
+                        Ganti
+                      </button>
+                    )}
                     {/* Promote ke Team — only for Cadangan rows when
                      * at least one active team is short of 5. Tap a
                      * team in the select to promote this cadangan
@@ -2052,6 +2125,130 @@ function EditDialog({
           <button onClick={onClose} className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Batal</button>
           <button onClick={save} disabled={saving} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {saving ? "Menyimpan..." : "Simpan"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Admin Ganti Pemain (substitute) modal. Lists eligible reserve
+// players (valid, active-eligible status, no team_name) so admin
+// can pick one to slot into the outgoing player's team. Outgoing's
+// teamName + assignedRole are inherited by incoming server-side.
+//
+// Dropdowns use SoftSelect (project standard — never a native OS
+// picker). Server-side validation in convex/substitute_guard.ts
+// (12 specs) guards the same rules even if the client UI is bypassed.
+function SubstituteDialog({
+  outgoing,
+  allPlayers,
+  onCancel,
+  onConfirm,
+}: {
+  outgoing: Player;
+  allPlayers: Player[];
+  onCancel: () => void;
+  onConfirm: (incoming: Player, outgoingStatus: "Batal" | "No-show") => void;
+}) {
+  const [incomingId, setIncomingId] = useState<string | "">("");
+  const [outStatus, setOutStatus] = useState<"Batal" | "No-show">("Batal");
+
+  // Eligible reserves: valid, active-eligible status (Ready /
+  // Tentative / Cadangan), and NOT already in an active team.
+  // Excludes the outgoing player themselves defensively.
+  const candidates = useMemo(() => {
+    return allPlayers.filter((p) => {
+      if (p.id === outgoing.id) return false;
+      if (!p.is_valid) return false;
+      if (isExcludedFromActive(p.status)) return false;
+      if (p.team_name && p.team_name.trim() !== "") return false;
+      return true;
+    });
+  }, [allPlayers, outgoing.id]);
+
+  const incoming = candidates.find((p) => p.id === incomingId) ?? null;
+  const canSubmit = !!incoming;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 md:items-center md:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
+        <h3 className="text-lg font-semibold">Ganti Pemain</h3>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Pilih cadangan untuk menggantikan{" "}
+          <strong className="text-foreground">{outgoing.nickname}</strong>
+          {outgoing.team_name ? (
+            <>
+              {" "}di team{" "}
+              <strong className="text-foreground">{outgoing.team_name}</strong>
+            </>
+          ) : null}
+          {outgoing.assigned_role ? (
+            <>
+              . Role akan mengikuti slot lama:{" "}
+              <strong className="text-foreground">
+                {outgoing.assigned_role}
+              </strong>
+              .
+            </>
+          ) : (
+            "."
+          )}
+        </p>
+
+        <div className="mt-4 space-y-3">
+          <DialogField label="Pengganti">
+            <SoftSelect
+              value={incomingId || undefined}
+              onValueChange={(v) => setIncomingId(v)}
+              placeholder={
+                candidates.length === 0
+                  ? "Tidak ada cadangan tersedia"
+                  : "Pilih cadangan"
+              }
+              disabled={candidates.length === 0}
+            >
+              {candidates.map((c) => (
+                <SoftSelectItem key={c.id} value={c.id}>
+                  {c.nickname}
+                  {c.main_role ? ` · ${c.main_role}` : ""}
+                  {c.status ? ` · ${c.status}` : ""}
+                </SoftSelectItem>
+              ))}
+            </SoftSelect>
+          </DialogField>
+          <DialogField label="Status pemain lama">
+            <SoftSelect
+              value={outStatus}
+              onValueChange={(v) =>
+                setOutStatus(v as "Batal" | "No-show")
+              }
+            >
+              <SoftSelectItem value="Batal">Batal</SoftSelectItem>
+              <SoftSelectItem value="No-show">No-show</SoftSelectItem>
+            </SoftSelect>
+          </DialogField>
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={() => incoming && onConfirm(incoming, outStatus)}
+            disabled={!canSubmit}
+            className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Konfirmasi Ganti
           </button>
         </div>
       </div>

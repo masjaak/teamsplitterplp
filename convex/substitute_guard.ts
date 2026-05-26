@@ -1,0 +1,124 @@
+// Pure validator for the admin Ganti Pemain (substitute) flow.
+// Returns the same shape as canRestoreToActive / canPromoteToTeam
+// in active_team_guard.ts so the admin UI surfaces consistent
+// error messages whether the check fires client-side OR server-side.
+//
+// State machine — all rules must hold:
+//   1. outgoing.is_valid (not soft-deleted)
+//   2. outgoing.status === "Ready" / "Tentative" / "Cadangan"
+//      (active-eligible — not Batal / No-show)
+//   3. outgoing.team_name is non-empty (player is actually in a team)
+//   4. incoming.is_valid
+//   5. incoming.status is active-eligible
+//   6. incoming.team_name is empty (incoming isn't already in an
+//      active team)
+//   7. outgoing.roomId === incoming.roomId
+//   8. outgoing !== incoming (no self-substitute)
+//   9. outgoingStatus is "Batal" OR "No-show" only
+//  10. outgoing's team has NO Finished match (preserve match result)
+//
+// Pure — no DB access. The Convex mutation queries data and passes
+// `outgoingTeamHasFinishedMatch` as a precomputed boolean.
+//
+// See `substitute_guard.test.ts` (12 specs) for canonical contract.
+
+const ACTIVE_ELIGIBLE_STATUSES = new Set<string>([
+  "Ready",
+  "Tentative",
+  "Cadangan",
+]);
+
+const ALLOWED_OUTGOING_STATUSES = new Set<string>(["Batal", "No-show"]);
+
+export type SubstituteCheck =
+  | { allowed: true }
+  | { allowed: false; reason: string };
+
+type PlayerLike = {
+  isValid: boolean;
+  teamName?: string;
+  status: string;
+  roomId?: string;
+};
+
+export type CanSubstituteOpts = {
+  outgoing: PlayerLike;
+  incoming: PlayerLike;
+  outgoingStatus: string;
+  /**
+   * True when ANY match the outgoing's team is in has status="Finished".
+   * Computed by the mutation via a `bracketMatches` query.
+   */
+  outgoingTeamHasFinishedMatch: boolean;
+};
+
+export function canSubstitutePlayer(opts: CanSubstituteOpts): SubstituteCheck {
+  if (opts.outgoing === opts.incoming) {
+    return {
+      allowed: false,
+      reason: "Pemain pengganti tidak boleh sama dengan yang diganti.",
+    };
+  }
+  if (!ALLOWED_OUTGOING_STATUSES.has(opts.outgoingStatus)) {
+    return {
+      allowed: false,
+      reason:
+        "Status pemain lama harus 'Batal' atau 'No-show'.",
+    };
+  }
+  // OUTGOING checks
+  if (!opts.outgoing.isValid) {
+    return {
+      allowed: false,
+      reason: "Pemain lama sudah ditandai invalid.",
+    };
+  }
+  if (!ACTIVE_ELIGIBLE_STATUSES.has(opts.outgoing.status)) {
+    return {
+      allowed: false,
+      reason: "Pemain lama bukan player aktif (sudah Batal/No-show).",
+    };
+  }
+  if (!opts.outgoing.teamName || !opts.outgoing.teamName.trim()) {
+    return {
+      allowed: false,
+      reason: "Pemain lama belum dapat team — tidak ada slot untuk diganti.",
+    };
+  }
+  // INCOMING checks
+  if (!opts.incoming.isValid) {
+    return {
+      allowed: false,
+      reason: "Pemain pengganti sudah ditandai invalid.",
+    };
+  }
+  if (!ACTIVE_ELIGIBLE_STATUSES.has(opts.incoming.status)) {
+    return {
+      allowed: false,
+      reason: "Pemain pengganti tidak aktif (Batal/No-show).",
+    };
+  }
+  if (opts.incoming.teamName && opts.incoming.teamName.trim()) {
+    return {
+      allowed: false,
+      reason:
+        "Pemain pengganti sudah ada di team aktif. Pilih cadangan yang belum punya team.",
+    };
+  }
+  // ROOM check
+  if (opts.outgoing.roomId !== opts.incoming.roomId) {
+    return {
+      allowed: false,
+      reason: "Pemain pengganti dari room berbeda.",
+    };
+  }
+  // MATCH-FINISHED check
+  if (opts.outgoingTeamHasFinishedMatch) {
+    return {
+      allowed: false,
+      reason:
+        "Match team ini sudah selesai. Ganti pemain hanya untuk match yang belum selesai.",
+    };
+  }
+  return { allowed: true };
+}
