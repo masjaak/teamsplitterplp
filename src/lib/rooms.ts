@@ -158,6 +158,30 @@ export async function deleteRoom(id: string): Promise<void> {
   await client().mutation(api.rooms.deleteRoom, { id });
 }
 
+/**
+ * Destructive: hard-delete a room AND every related record (audit
+ * logs, brackets, bracket matches, players). Returns a small summary
+ * so the admin UI can confirm the cascade landed.
+ *
+ * Gated client-side by `canConfirmRoomDelete` (typed-roomCode
+ * confirmation). Never auto-call without that gate.
+ */
+export async function deleteRoomWithCascade(id: string): Promise<{
+  auditLogsDeleted: number;
+  bracketMatchesDeleted: number;
+  bracketsDeleted: number;
+  playersDeleted: number;
+}> {
+  return (await client().mutation(api.rooms.deleteRoomWithCascade, {
+    id,
+  })) as {
+    auditLogsDeleted: number;
+    bracketMatchesDeleted: number;
+    bracketsDeleted: number;
+    playersDeleted: number;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

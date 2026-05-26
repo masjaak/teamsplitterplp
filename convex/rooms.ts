@@ -435,3 +435,107 @@ export const deleteRoom = mutation({
     return null;
   },
 });
+
+/**
+ * DESTRUCTIVE: Hard-delete a room AND every related record across
+ * tables. Intended for cleaning up test rooms (e.g. "testroom") where
+ * the safe `deleteRoom` mutation refuses because real player /
+ * bracket / audit-log data exists.
+ *
+ * Cascade order (dependents → parent):
+ *   1. auditLogs        by_roomId_createdAt where roomId === id
+ *   2. bracketMatches   by_roomCode where roomCode === room.roomCode
+ *   3. brackets         by_roomCode where roomCode === room.roomCode
+ *   4. players          by_roomCode (also by_roomId for legacy)
+ *   5. room itself
+ *
+ * Idempotent: missing related rows are tolerated (no throw). Returns
+ * a small summary so the admin UI can show "Deleted N players, M
+ * matches, …".
+ *
+ * Audit logging: by spec for test-room cleanup, audit rows scoped to
+ * the doomed room are deleted in step 1. We do NOT write a new audit
+ * entry for the deletion itself (it would either land in the
+ * doomed-room's logs and immediately be wiped, or require a global
+ * audit table that doesn't exist today). The destructive UX is
+ * already gated by typed-roomCode confirmation client-side.
+ */
+export const deleteRoomWithCascade = mutation({
+  args: { id: v.id("rooms") },
+  handler: async (ctx, { id }) => {
+    const room = await ctx.db.get(id);
+    if (!room) {
+      throw new ConvexError("Room tidak ditemukan.");
+    }
+
+    let auditLogsDeleted = 0;
+    let bracketMatchesDeleted = 0;
+    let bracketsDeleted = 0;
+    let playersDeleted = 0;
+
+    // 1) auditLogs by_roomId
+    const logs = await ctx.db
+      .query("auditLogs")
+      .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", id))
+      .collect();
+    for (const row of logs) {
+      await ctx.db.delete(row._id);
+      auditLogsDeleted++;
+    }
+
+    // 2) bracketMatches by_roomCode (delete BEFORE brackets so any
+    //    nextMatchId chains are torn down with their parents)
+    const matches = await ctx.db
+      .query("bracketMatches")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
+      .collect();
+    for (const row of matches) {
+      await ctx.db.delete(row._id);
+      bracketMatchesDeleted++;
+    }
+
+    // 3) brackets by_roomCode
+    const brackets = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
+      .collect();
+    for (const row of brackets) {
+      await ctx.db.delete(row._id);
+      bracketsDeleted++;
+    }
+
+    // 4) players by_roomCode (catches legacy rows + current rows; the
+    //    schema indexes both roomId and roomCode but roomCode is the
+    //    superset since every recent row has both)
+    const players = await ctx.db
+      .query("players")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))
+      .collect();
+    for (const row of players) {
+      await ctx.db.delete(row._id);
+      playersDeleted++;
+    }
+
+    // 4b) defensive sweep by_roomId (in case any row was created via
+    //     the legacy submitPlayer path that didn't fill roomCode but
+    //     still had roomId set somehow)
+    const playersByRoomId = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", id))
+      .collect();
+    for (const row of playersByRoomId) {
+      await ctx.db.delete(row._id);
+      playersDeleted++;
+    }
+
+    // 5) the room itself
+    await ctx.db.delete(id);
+
+    return {
+      auditLogsDeleted,
+      bracketMatchesDeleted,
+      bracketsDeleted,
+      playersDeleted,
+    };
+  },
+});

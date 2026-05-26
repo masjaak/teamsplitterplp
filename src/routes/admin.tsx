@@ -28,6 +28,7 @@ import {
   type HealthSeverity,
   type HealthCheck,
 } from "@/lib/room-health-check";
+import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
@@ -50,7 +51,7 @@ import {
   closeRoom,
   openRoom,
   archiveRoom,
-  deleteRoom,
+  deleteRoomWithCascade,
   buildRoomFormUrl,
   type Room,
 } from "@/lib/rooms";
@@ -860,6 +861,9 @@ function RoomSection({
 }) {
   const [showCreate, setShowCreate] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Targets the destructive cascade-delete confirm dialog. Null when
+  // the dialog is closed.
+  const [deleteConfirmFor, setDeleteConfirmFor] = useState<Room | null>(null);
 
   const liveRooms = rooms.filter((r) => r.status !== "Archived");
   const archivedRooms = rooms.filter((r) => r.status === "Archived");
@@ -1051,34 +1055,122 @@ function RoomSection({
             </button>
             <button
               type="button"
-              onClick={async () => {
-                if (
-                  !confirm(
-                    "Hapus room ini? Aksi ini hanya aman untuk room test yang belum punya player.",
-                  )
-                ) {
-                  return;
-                }
-                try {
-                  await deleteRoom(selectedRoom.id);
-                  toast.success("Room dihapus.");
-                  onChanged();
-                } catch (e) {
-                  toast.error(
-                    extractErrorMessage(e, "Gagal hapus room."),
-                  );
-                }
-              }}
+              onClick={() => setDeleteConfirmFor(selectedRoom)}
               disabled={busy}
               className="rounded-md border border-destructive/50 bg-card px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Hard-delete. Hanya untuk room kosong (0 player, 0 bracket)."
+              title="Hapus room + semua data terkait (player, bracket, hasil match, audit log). Konfirmasi diperlukan."
             >
-              Delete Room
+              Hapus Room
             </button>
           </div>
         </div>
       )}
+      {deleteConfirmFor && (
+        <RoomDeleteConfirmDialog
+          room={deleteConfirmFor}
+          onCancel={() => setDeleteConfirmFor(null)}
+          onDeleted={() => {
+            setDeleteConfirmFor(null);
+            onChanged();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+// Destructive cascade-delete dialog. Admin must type the room's
+// roomCode exactly to enable the destructive button. Logs nothing
+// to the audit table on success because the cascade also wipes
+// the audit rows for this room (per spec, test-room cleanup is
+// supposed to fully erase the room's data).
+function RoomDeleteConfirmDialog({
+  room,
+  onCancel,
+  onDeleted,
+}: {
+  room: Room;
+  onCancel: () => void;
+  onDeleted: () => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canDelete = canConfirmRoomDelete({
+    typed,
+    expected: room.roomCode,
+  });
+
+  async function confirmDelete() {
+    if (!canDelete || busy) return;
+    setBusy(true);
+    try {
+      const summary = await deleteRoomWithCascade(room.id);
+      const parts: string[] = [];
+      if (summary.playersDeleted)
+        parts.push(`${summary.playersDeleted} player`);
+      if (summary.bracketMatchesDeleted)
+        parts.push(`${summary.bracketMatchesDeleted} match`);
+      if (summary.bracketsDeleted)
+        parts.push(`${summary.bracketsDeleted} bracket`);
+      if (summary.auditLogsDeleted)
+        parts.push(`${summary.auditLogsDeleted} audit log`);
+      const tail = parts.length > 0 ? ` (ikut terhapus: ${parts.join(", ")})` : "";
+      toast.success(`Room ${room.roomCode} dihapus${tail}.`);
+      onDeleted();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal hapus room."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 md:items-center md:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
+        <h3 className="text-lg font-semibold text-destructive">
+          Hapus Room
+        </h3>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Aksi ini akan menghapus room <strong>{room.title}</strong>{" "}
+          (<code>{room.roomCode}</code>) <strong>beserta semua player,
+          bracket, hasil match, MVP, mood, dan audit log</strong> yang
+          terkait. Aksi ini tidak bisa di-undo.
+        </p>
+        <p className="mt-3 text-sm">
+          Untuk konfirmasi, ketik <code>{room.roomCode}</code> di bawah:
+        </p>
+        <input
+          autoFocus
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={room.roomCode}
+          className="soft-input mt-2"
+          aria-label="Ketik kode room untuk konfirmasi hapus"
+        />
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="rounded-lg border border-border bg-card px-4 py-2 text-sm disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={confirmDelete}
+            disabled={!canDelete || busy}
+            className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? "Menghapus..." : "Hapus permanen"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

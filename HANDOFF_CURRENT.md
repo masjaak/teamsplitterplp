@@ -56,6 +56,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Full MLBB rank ladder + safe `rankWeight` for legacy values | `src/lib/players.ts` (`RANKS`, `rankWeight`) | `rank-ladder.test.ts` (9) |
 | Optional player Mood ("Mood malam ini") + server validator | `convex/mood.ts` (re-exported via `src/lib/mood.ts`) | `mood.test.ts` (8) |
 | In-joke special player flavor (Pablo Honey, El Jumawa) | `src/lib/special-player-flavor.ts` | `special-player-flavor.test.ts` (14) |
+| Typed-confirmation gate for destructive room delete | `src/lib/room-delete-confirm.ts` | `room-delete-confirm.test.ts` (9) |
 | MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
 | Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
 | Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
@@ -82,7 +83,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Optional Mood field + in-joke special player flavor on the Player Card. **Mood**: 7 controlled options ("Santai aja", "Ngantuk tapi gas", "Cari hiburan", "Butuh win", "Nunggu aman", "Lagi cooldown hidup", "War tipis-tipis"). Single source of truth in `convex/mood.ts` (re-exported from `src/lib/mood.ts`, same pattern as `roomTime`). Schema: `players.mood: v.optional(v.string())` (additive, no migration). Server-side `isValidMood` rejects arbitrary strings; both `submitPlayerToRoom` and `updatePlayer.patch` validate. Public form: optional SoftSelect after Status with `— Tidak pilih —` sentinel. Admin EditDialog: same option set under "Mood (opsional)". **Display-only** — never read by split / balance / Room Health Check / clamp / capacity guards. **Special player flavor**: pure helper `getSpecialPlayerFlavor(nickname)` returns a playful in-joke line for two known mabar regulars by exact normalized nickname match (case + whitespace insensitive); returns null for everyone else. No DB field, no schema, no admin control. Both Mood and flavor render as compact "MOOD" + "CATATAN MALAM INI" blocks on the Player Card BETWEEN the match hero and the result/quote section, so the priority ladder (Result/MVP > nickname/team/role > mood/flavor > role-quote) stays intact. Convex deployed (additive schema only).
+- **`(this commit)`** — Admin destructive: hard-delete a room WITH CASCADE for test-room cleanup. New Convex mutation `deleteRoomWithCascade(id)` deletes in order: `auditLogs` (by_roomId), `bracketMatches` (by_roomCode), `brackets` (by_roomCode), `players` (by_roomCode + defensive by_roomId sweep), then the room itself. Returns a counts summary (`{auditLogsDeleted, bracketMatchesDeleted, bracketsDeleted, playersDeleted}`) so the admin toast can show "Room X dihapus (ikut terhapus: 23 player, 7 match, 1 bracket, 14 audit log)". Idempotent across missing relations. Existing safe `deleteRoom` mutation kept (still refuses non-empty rooms) for backward compat. Client-side: replaced the old `confirm()` Delete Room button with a typed-roomCode confirmation modal — admin must type the exact `roomCode` before the destructive button enables (gated by pure helper `canConfirmRoomDelete`, 9 specs). Public route already shows safe "Room mabar tidak ditemukan." for missing rooms; OG middleware already returns `x-plp-og-reason: room-not-found` on deleted rooms (verified). **No audit log entry written for the cascade deletion itself** — by design, since the cascade also wipes that room's audit rows; a global audit channel is out of scope. Convex deployed.
+- **`3c71100`** — Player Card: optional Mood + in-joke special player flavor.
 - **`5ddeda6`** — Full practical MLBB rank ladder (9 specs).
 - **`446ea1e`** — OG middleware: verified working in production + diagnostic headers.
 - **`aaa7237`** — Admin: lightweight audit log + session label (NOT auth).
@@ -91,7 +93,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`824153e`** — Local time display for room schedule (viewer tz hint).
 - **`5b1ac10`** — Server-side capacity guard for Promote Cadangan (6 specs).
 - **`b4653af`** — Block restore that would overflow a team to 6 active players (12 specs).
-- **`c04a18a`** — Scroll perf: GPU-layer promotion on fixed gradient + admin overlay.
 
 ## Definition of Done for any task
 
