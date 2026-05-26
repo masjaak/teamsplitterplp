@@ -2369,22 +2369,26 @@ function HealthCheckRow({ check }: { check: HealthCheck }) {
 // Bracket Match section
 // ============================================================================
 
-// Read-only Bracket View — simplified visual overview that complements
-// the editable List View. Style-matched to the rest of the admin
-// dashboard (soft-card surfaces, muted secondary text, no neon /
-// gradient theming).
+// Read-only Bracket Board — visual tournament-style overview that
+// complements the editable Editor (per-round form cards). Tabs:
+// [Editor] [Bracket Board].
+//
+// Style-matched to the rest of the admin dashboard:
+//   - soft surfaces (`--surface`, `--line`)
+//   - muted secondary text
+//   - no neon / gradient / poster theming
+//   - subtle dashed vertical guides between round columns to imply
+//     match progression without resorting to fragile SVG connectors
 //
 // Layout strategy:
 //   - Desktop: each round is a column in a horizontally-scrollable
-//     CSS-grid track. No SVG connectors (intentional — they were
-//     deemed fragile by the spec). Spacing + round labels carry the
-//     'flow' visual.
-//   - Mobile: same grid; on small viewports it falls back to a
-//     vertical stack via `auto-cols-[18rem]` width on each column +
-//     overflow-x-auto wrapper.
+//     CSS-grid track inside a single bordered surface, so the board
+//     reads as ONE artifact (not a stack of edit forms).
+//   - Mobile: same grid; columns scroll horizontally with a 18rem
+//     floor — each match node stays compact and readable.
 //
-// Interaction: read-only by design. A single 'Edit di List View'
-// link per match flips the parent view back to List, where
+// Interaction: read-only by design. A single 'Edit di Editor →'
+// link per match flips the parent tab back to Editor, where
 // BracketMatchCard owns all editing logic.
 
 function BracketBoard({
@@ -2407,33 +2411,60 @@ function BracketBoard({
     );
   }
   return (
-    <div className="-mx-1 overflow-x-auto">
-      {/* px-1 + -mx-1 lets the scroll container bleed cleanly past the
-       *  parent padding on mobile without changing the soft-card
-       *  alignment elsewhere. */}
-      <div
-        className="grid gap-3 px-1 md:gap-4"
-        style={{
-          gridAutoFlow: "column",
-          gridAutoColumns: "minmax(18rem, 1fr)",
-        }}
-      >
-        {rounds.map((round) => (
-          <div key={round} className="flex flex-col gap-3">
-            <div className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-              {roundLabel(round, totalRounds)}
+    // Bracket Board container — distinct from the Editor's per-round
+    // soft-card stack: a single bordered surface with a horizontal
+    // scroll viewport so multiple round columns line up side-by-side
+    // and never compete with the editor's form-card visual language.
+    <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
+      <div className="-mx-1 overflow-x-auto">
+        <div
+          className="grid gap-4 px-1 md:gap-6"
+          style={{
+            gridAutoFlow: "column",
+            gridAutoColumns: "minmax(18rem, 1fr)",
+          }}
+        >
+          {rounds.map((round, roundIndex) => (
+            <div
+              key={round}
+              className={
+                "flex flex-col gap-3 " +
+                // Subtle vertical guide line between round columns.
+                // Mirrors traditional bracket layout without resorting
+                // to fragile SVG connectors.
+                (roundIndex > 0
+                  ? "border-l border-dashed border-[color:var(--line)] pl-4 md:pl-5"
+                  : "")
+              }
+            >
+              <div className="flex items-center gap-2 pb-2 border-b border-[color:var(--line)]">
+                {roundIndex > 0 && (
+                  <span
+                    className="text-[var(--ink-muted)]"
+                    aria-hidden
+                  >
+                    ›
+                  </span>
+                )}
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">
+                  {roundLabel(round, totalRounds)}
+                </span>
+                <span className="text-[10px] text-[var(--ink-muted)]">
+                  {(grouped.get(round) ?? []).length} match
+                </span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {(grouped.get(round) ?? []).map((m) => (
+                  <BracketBoardNode
+                    key={m._id}
+                    view={getMatchNodeView(m, players)}
+                    onEdit={onEditMatch}
+                  />
+                ))}
+              </div>
             </div>
-            <div className="flex flex-col gap-3">
-              {(grouped.get(round) ?? []).map((m) => (
-                <BracketBoardNode
-                  key={m._id}
-                  view={getMatchNodeView(m, players)}
-                  onEdit={onEditMatch}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -2512,9 +2543,9 @@ function BracketBoardNode({
           type="button"
           onClick={onEdit}
           className="mt-2 text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:underline"
-          title="Buka List View untuk edit hasil / pilih MVP"
+          title="Buka Editor untuk edit hasil / pilih MVP"
         >
-          Edit di List View →
+          Edit di Editor →
         </button>
       )}
     </div>
@@ -2677,8 +2708,9 @@ function BracketSection({
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
-  // List View = full edit cards per round (default; preserves existing
-  // workflow). Bracket View = read-only column-per-round overview.
+  // Editor (state value: "list") = full edit cards per round (default;
+  // preserves existing edit muscle-memory). Bracket Board (state
+  // value: "bracket") = read-only column-per-round overview.
   // Persisted in component state only — view choice doesn't need to
   // survive reloads.
   const [bracketView, setBracketView] = useState<"list" | "bracket">("list");
@@ -2719,10 +2751,11 @@ function BracketSection({
         </button>
       </div>
 
-      {/* View toggle. Two-button group styled to match the existing
-       *  `.btn-secondary` family — NOT a native <select>. List View
-       *  is the default so admin's existing edit muscle-memory is
-       *  preserved; Bracket View is a read-only overview. */}
+      {/* View toggle. Two-button pill — NOT a native <select>.
+       *  Tabs: [Editor] (form cards, default; preserves admin's
+       *  existing edit muscle-memory) and [Bracket Board]
+       *  (read-only visual overview).
+       */}
       {bracket && matches.length > 0 && (
         <div
           role="tablist"
@@ -2741,7 +2774,7 @@ function BracketSection({
                 : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
             }
           >
-            List View
+            Editor
           </button>
           <button
             role="tab"
@@ -2755,7 +2788,7 @@ function BracketSection({
                 : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
             }
           >
-            Bracket View
+            Bracket Board
           </button>
         </div>
       )}
