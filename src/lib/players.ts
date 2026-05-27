@@ -183,6 +183,21 @@ export async function fetchPlayersByRoom(roomCode: string): Promise<Player[]> {
   return (rows ?? []).map(rowToPlayer);
 }
 
+/**
+ * Returns the eligible substitutes for a given outgoing player.
+ * Server-side eligibility logic — eliminates the prior client-side
+ * bracket-fetch dependency and ensures the dropdown reflects exactly
+ * what `substitutePlayer` will accept.
+ */
+export async function listEligibleSubstitutes(
+  outgoingPlayerId: string,
+): Promise<Player[]> {
+  const rows = (await client().query(api.players.listEligibleSubstitutes, {
+    outgoingPlayerId,
+  })) as ConvexPlayerRow[] | null;
+  return (rows ?? []).map(rowToPlayer);
+}
+
 export async function insertPlayer(p: NewPlayer): Promise<void> {
   await client().mutation(api.players.submitPlayer, {
     name: p.name,

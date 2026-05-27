@@ -45,6 +45,95 @@ export const listPlayersByRoom = query({
   },
 });
 
+// ---------------------------------------------------------------------------
+// listEligibleSubstitutes
+// ---------------------------------------------------------------------------
+//
+// Returns every player in the same room as `outgoingPlayerId` who is
+// eligible to step in as their substitute. Eligibility:
+//
+//   - is_valid: true
+//   - status NOT in {Batal, No-show}     (active-eligible)
+//   - id !== outgoingPlayerId
+//   - EITHER team_name is empty (true reserve)
+//     OR team_name belongs to a team that has zero remaining
+//        Upcoming bracket matches (= eliminated)
+//
+// Doing this server-side eliminates the prior client-side fetch
+// dependency and ensures the dropdown reflects exactly what the
+// `substitutePlayer` mutation will accept.
+// ---------------------------------------------------------------------------
+export const listEligibleSubstitutes = query({
+  args: { outgoingPlayerId: v.id("players") },
+  handler: async (ctx, { outgoingPlayerId }) => {
+    const out = await ctx.db.get(outgoingPlayerId);
+    if (!out) return [];
+    const roomId = (out as { roomId?: any }).roomId;
+    if (!roomId) return [];
+
+    // All players in the same room.
+    const all = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
+      .collect();
+
+    // Determine eliminated teams via the bracket. Best-effort:
+    // if the bracket query fails or returns no matches, fall back
+    // to "no teams eliminated" — only true reserves qualify.
+    const eliminatedTeams = new Set<string>();
+    const room = await ctx.db.get(roomId as never);
+    const roomCode = (room as { roomCode?: string } | null)?.roomCode;
+    if (roomCode) {
+      const matches = await ctx.db
+        .query("bracketMatches")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .collect();
+      const seen = new Set<string>();
+      const upcoming = new Set<string>();
+      for (const m of matches) {
+        const mm = m as {
+          status: string;
+          teamAName?: string;
+          teamBName?: string;
+        };
+        const a = (mm.teamAName ?? "").trim();
+        const b = (mm.teamBName ?? "").trim();
+        if (a) seen.add(a);
+        if (b) seen.add(b);
+        if (mm.status === "Upcoming") {
+          if (a) upcoming.add(a);
+          if (b) upcoming.add(b);
+        }
+      }
+      for (const t of seen) {
+        if (!upcoming.has(t)) eliminatedTeams.add(t);
+      }
+    }
+
+    const EXCLUDED = new Set(["Batal", "No-show"]);
+    const candidates = all.filter((p: any) => {
+      if (p._id === outgoingPlayerId) return false;
+      if (!p.isValid) return false;
+      if (EXCLUDED.has(p.status)) return false;
+      const tn = (p.teamName ?? "").trim();
+      if (tn && !eliminatedTeams.has(tn)) return false;
+      return true;
+    });
+
+    // Sort: empty-team_name reserves first (true Cadangan), then
+    // by ex-team name, then by nickname for stable display.
+    candidates.sort((a: any, b: any) => {
+      const aTn = (a.teamName ?? "").trim();
+      const bTn = (b.teamName ?? "").trim();
+      if (!aTn && bTn) return -1;
+      if (aTn && !bTn) return 1;
+      if (aTn !== bTn) return aTn.localeCompare(bTn);
+      return (a.nickname ?? "").localeCompare(b.nickname ?? "");
+    });
+    return candidates;
+  },
+});
+
 // Legacy global count.
 export const getValidPlayerCount = query({
   args: {},

@@ -10,6 +10,7 @@ import {
   clearTeamAssignmentsForRoom,
   promotePlayerToTeam,
   substitutePlayer,
+  listEligibleSubstitutes,
   ROLES,
   RANKS,
   STATUSES,
@@ -2150,75 +2151,65 @@ function SubstituteDialog({
 }: {
   outgoing: Player;
   allPlayers: Player[];
-  /** Used to fetch the bracket so we can detect eliminated teams.
-   *  Empty string → eliminated detection skipped (only true
-   *  reserves with empty team_name qualify). */
+  /** Used as a hint only — server-side query is the source of truth. */
   roomCode: string;
   onCancel: () => void;
   onConfirm: (incoming: Player, outgoingStatus: "Batal" | "No-show") => void;
 }) {
   const [incomingId, setIncomingId] = useState<string | "">("");
   const [outStatus, setOutStatus] = useState<"Batal" | "No-show">("Batal");
-  // Track which team names are eliminated (have no Upcoming match
-  // scheduled). Players from those teams are eligible reserves even
-  // though they still have a team_name from the original split.
-  const [eliminatedTeams, setEliminatedTeams] = useState<Set<string>>(
-    () => new Set(),
+  // Server-computed eligible substitutes. Includes:
+  //   - true reserves (no team_name)
+  //   - players whose team has no remaining Upcoming matches
+  // Fetched once on mount; the substitutePlayer mutation re-validates.
+  const [serverCandidates, setServerCandidates] = useState<Player[] | null>(
+    null,
   );
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Fetch bracket once on mount to compute the eliminated-teams set.
-  // Best-effort: on failure, eliminatedTeams stays empty (= old
-  // conservative behavior, only true reserves with no team_name
-  // qualify).
   useEffect(() => {
     let cancelled = false;
-    if (!roomCode) return;
+    setServerCandidates(null);
+    setLoadError(null);
     (async () => {
       try {
-        const board = await getBracketBoard(roomCode);
-        if (cancelled || !board || !board.matches) return;
-        const inUpcoming = new Set<string>();
-        const seenTeams = new Set<string>();
-        for (const m of board.matches) {
-          if (m.teamAName) seenTeams.add(m.teamAName);
-          if (m.teamBName) seenTeams.add(m.teamBName);
-          if (m.status === "Upcoming") {
-            if (m.teamAName) inUpcoming.add(m.teamAName);
-            if (m.teamBName) inUpcoming.add(m.teamBName);
-          }
+        const list = await listEligibleSubstitutes(outgoing.id);
+        if (!cancelled) setServerCandidates(list);
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Gagal memuat daftar pengganti",
+          );
         }
-        // Eliminated = team appears anywhere in matches but is NOT
-        // in any current Upcoming match.
-        const elim = new Set<string>();
-        for (const t of seenTeams) {
-          if (!inUpcoming.has(t)) elim.add(t);
-        }
-        setEliminatedTeams(elim);
-      } catch {
-        // best-effort
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [roomCode]);
+  }, [outgoing.id]);
 
-  // Eligible reserves: valid, active-eligible status (Ready /
-  // Tentative / Cadangan), and NOT already in a still-active team.
-  // Players whose team has no upcoming matches (eliminated) ARE
-  // eligible — the live-mabar sub flow.
-  const candidates = useMemo(() => {
+  // Fallback path: while the server query is in-flight, derive a
+  // local candidate list from `allPlayers` so the modal isn't blank.
+  // Local fallback is conservative (only valid + active-eligible
+  // status + not the outgoing player); it does NOT exclude players
+  // who are still in active teams. The server query replaces this
+  // as soon as it returns.
+  const localFallback = useMemo(() => {
     return allPlayers.filter((p) => {
       if (p.id === outgoing.id) return false;
       if (!p.is_valid) return false;
       if (isExcludedFromActive(p.status)) return false;
-      // No team_name → true reserve, always eligible.
-      // Has team_name → only eligible if that team is eliminated.
-      const tn = (p.team_name ?? "").trim();
-      if (tn && !eliminatedTeams.has(tn)) return false;
       return true;
     });
-  }, [allPlayers, outgoing.id, eliminatedTeams]);
+  }, [allPlayers, outgoing.id]);
+
+  const candidates = serverCandidates ?? localFallback;
+  // Marker so the empty-state text reflects whether the server has
+  // responded yet.
+  const isLoading = serverCandidates === null && !loadError;
+  // Suppress unused-prop warning; roomCode is kept as a hint that may
+  // be used in future client-side fallback paths.
+  void roomCode;
 
   const incoming = candidates.find((p) => p.id === incomingId) ?? null;
   const canSubmit = !!incoming;
@@ -2255,6 +2246,12 @@ function SubstituteDialog({
         <p className="mt-1 text-xs text-muted-foreground">
           Pilih player yang belum masuk roster aktif (cadangan, atau dari team yang sudah tereliminasi).
         </p>
+        {loadError ? (
+          <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            Gagal load daftar dari server: {loadError}. Menampilkan
+            fallback lokal — server tetap akan validasi pada saat submit.
+          </p>
+        ) : null}
 
         <div className="mt-4 space-y-3">
           <DialogField label="Pengganti">
@@ -2262,20 +2259,28 @@ function SubstituteDialog({
               value={incomingId || undefined}
               onValueChange={(v) => setIncomingId(v)}
               placeholder={
-                candidates.length === 0
-                  ? "Tidak ada pengganti eligible"
-                  : "Pilih pengganti"
+                isLoading
+                  ? "Memuat daftar pengganti..."
+                  : candidates.length === 0
+                    ? "Tidak ada pengganti eligible"
+                    : `Pilih pengganti (${candidates.length} eligible)`
               }
               disabled={candidates.length === 0}
             >
-              {candidates.map((c) => (
-                <SoftSelectItem key={c.id} value={c.id}>
-                  {c.nickname}
-                  {c.status ? ` · ${c.status}` : ""}
-                  {c.main_role ? ` · ${c.main_role}` : ""}
-                  {c.team_name ? ` · ex-${c.team_name}` : ""}
-                </SoftSelectItem>
-              ))}
+              {candidates.map((c) => {
+                const parts = [
+                  c.nickname || c.name || "(tanpa nickname)",
+                  c.name && c.name !== c.nickname ? c.name : null,
+                  c.status || null,
+                  (c.assigned_role || c.main_role) || null,
+                  c.team_name ? `ex-${c.team_name}` : "Cadangan",
+                ].filter((x): x is string => Boolean(x));
+                return (
+                  <SoftSelectItem key={c.id} value={c.id}>
+                    {parts.join(" · ")}
+                  </SoftSelectItem>
+                );
+              })}
             </SoftSelect>
           </DialogField>
           <DialogField label="Status pemain lama">
