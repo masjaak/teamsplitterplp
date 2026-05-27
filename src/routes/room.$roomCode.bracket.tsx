@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { getRoomByCode, type Room } from "@/lib/rooms";
+import { useMemo } from "react";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import {
-  getBracketBoard,
   groupByRound,
   roundLabel,
   type BracketRow,
@@ -19,43 +20,29 @@ export const Route = createFileRoute("/room/$roomCode/bracket")({
   component: PublicBracket,
 });
 
-const REFRESH_INTERVAL_MS = 30_000;
+// Removed 30s polling — public bracket page now subscribes via
+// Convex `useQuery` and updates the moment any admin mutation lands.
 
 function PublicBracket() {
   const { roomCode } = Route.useParams();
-  const [room, setRoom] = useState<Room | null>(null);
-  const [bracket, setBracket] = useState<BracketRow | null>(null);
-  const [matches, setMatches] = useState<BracketMatchRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [missing, setMissing] = useState(false);
 
-  async function reload() {
-    try {
-      const [r, board] = await Promise.all([
-        getRoomByCode(roomCode),
-        getBracketBoard(roomCode),
-      ]);
-      if (!r) {
-        setMissing(true);
-        return;
-      }
-      setMissing(false);
-      setRoom(r);
-      setBracket(board.bracket);
-      setMatches(board.matches);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const queryArgs = roomCode ? { roomCode } : "skip";
+  const roomRow = useQuery(
+    anyApi.rooms.getRoomByCode,
+    queryArgs as { roomCode: string },
+  ) as ConvexRoomRow | null | undefined;
+  const board = useQuery(
+    anyApi.brackets.getBracketBoard,
+    queryArgs as { roomCode: string },
+  ) as
+    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | undefined;
 
-  useEffect(() => {
-    reload();
-    const t = setInterval(reload, REFRESH_INTERVAL_MS);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode]);
+  const room: Room | null = roomRow ? rowToRoom(roomRow) : null;
+  const missing = roomRow === null;
+  const loading = roomRow === undefined || board === undefined;
+  const bracket = board?.bracket ?? null;
+  const matches = board?.matches ?? [];
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds =

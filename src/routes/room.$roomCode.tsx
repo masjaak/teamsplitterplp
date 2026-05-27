@@ -8,13 +8,16 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
 import {
   ROLES,
   RANKS,
   STATUSES,
   insertPlayerToRoom,
   countValidPlayersByRoom,
-  fetchPlayersByRoom,
+  rowToPlayer,
+  type ConvexPlayerRow,
   type Player,
   type Role,
   type Rank,
@@ -23,6 +26,8 @@ import {
 import { MOODS, type Mood } from "@/lib/mood";
 import {
   getRoomByCode,
+  rowToRoom,
+  type ConvexRoomRow,
   type Room,
 } from "@/lib/rooms";
 import {
@@ -32,7 +37,6 @@ import {
 } from "@/lib/roomTime";
 import { detectViewerTz } from "@/lib/viewer-tz";
 import {
-  getBracketBoard,
   groupByRound,
   roundLabel,
   type BracketRow,
@@ -111,7 +115,9 @@ const initial: FormState = {
   mood: "",
 };
 
-const REFRESH_INTERVAL_MS = 30_000;
+// Removed 30s polling — public route now uses reactive `useQuery`
+// from convex/react which pushes updates over the websocket the
+// moment any admin mutation lands. See `RoomForm` below.
 
 // Stable module-level empty fallbacks. Used as the default `matches`
 // prop for PublicParticipantList when bracket data hasn't arrived yet.
@@ -124,6 +130,13 @@ const REFRESH_INTERVAL_MS = 30_000;
 // nullable array props through a constant like this. Do not inline
 // `?? []` in JSX for memo'd children.
 const EMPTY_MATCHES: BracketMatchRow[] = [];
+const EMPTY_PLAYERS: Player[] = [];
+
+// Wall-clock tick for time-dependent UI (registration deadline,
+// effective room status). Decoupled from data fetch — Convex
+// reactive subscriptions push data updates, this only ticks the
+// clock so closing-time math re-evaluates each minute.
+const NOW_TICK_MS = 60_000;
 
 function RoomForm() {
   const { roomCode } = Route.useParams();
@@ -135,16 +148,60 @@ function RoomForm() {
   const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(
     null,
   );
-  const [room, setRoom] = useState<Room | null>(null);
-  const [roomMissing, setRoomMissing] = useState(false);
-  const [playerCount, setPlayerCount] = useState(0);
-  const [players, setPlayers] = useState<Player[] | null>(null);
-  const [bracket, setBracket] = useState<{
-    bracket: BracketRow | null;
-    matches: BracketMatchRow[];
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
+  // ---------------------------------------------------------------
+  // Reactive room/players/bracket data via Convex websocket.
+  //
+  // Replaces the previous 30s polling loop. `useQuery` returns
+  // `undefined` while the websocket is connecting and during the
+  // first round-trip, then pushes fresh data the moment any
+  // mutation lands (updateMatchResult, setMatchMvp, substitute, etc.).
+  //
+  // Empty roomCode skips the query (Convex `"skip"` sentinel).
+  // ---------------------------------------------------------------
+  const queryArgs = roomCode ? { roomCode } : "skip";
+  const roomRow = useQuery(
+    anyApi.rooms.getRoomByCode,
+    queryArgs as { roomCode: string },
+  ) as ConvexRoomRow | null | undefined;
+  const playerCountRaw = useQuery(
+    anyApi.players.getValidPlayerCountByRoom,
+    queryArgs as { roomCode: string },
+  ) as number | undefined;
+  const playerRows = useQuery(
+    anyApi.players.listPlayersByRoom,
+    queryArgs as { roomCode: string },
+  ) as ConvexPlayerRow[] | null | undefined;
+  const bracketRaw = useQuery(
+    anyApi.brackets.getBracketBoard,
+    queryArgs as { roomCode: string },
+  ) as
+    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | undefined;
+
+  const room = useMemo(
+    () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),
+    [roomRow],
+  );
+  const roomMissing = roomRow === null;
+  const playerCount = playerCountRaw ?? 0;
+  const players = useMemo<Player[] | null>(() => {
+    if (playerRows === undefined) return null;
+    if (playerRows === null) return EMPTY_PLAYERS;
+    return playerRows.map(rowToPlayer);
+  }, [playerRows]);
+  const bracket = bracketRaw ?? null;
+
+  // Loading = the room query hasn't responded yet. Other data
+  // streams in independently and renders as soon as available.
+  const loading = roomRow === undefined;
+
+  // Wall-clock tick for time-based UI (status open/closed). One
+  // setNow per minute. Decoupled from data fetch.
   const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), NOW_TICK_MS);
+    return () => clearInterval(t);
+  }, []);
   // Browser timezone → WIB / WITA / WIT (or null when outside
   // Indonesia / Intl unavailable). Resolved once on mount; doesn't
   // ask for geolocation. See `viewer-tz.ts` (10 specs).
@@ -168,50 +225,15 @@ function RoomForm() {
     setSubmittedLock(existing);
   }, [roomCode, room]);
 
-  async function refresh() {
-    try {
-      const r = await getRoomByCode(roomCode);
-      if (!isMountedRef.current) return;
-      if (!r) {
-        setRoomMissing(true);
-        setRoom(null);
-        setPlayerCount(0);
-        setPlayers(null);
-        setBracket(null);
-        return;
-      }
-      setRoomMissing(false);
-      setRoom(r);
-      // Fetch in parallel — count, full list, bracket. List + bracket are
-      // only meaningful when the registration is closed (or the user has
-      // already submitted), but we always fetch so the page is reactive
-      // when admin closes the room while it's open in another tab.
-      const [c, list, board] = await Promise.all([
-        countValidPlayersByRoom(roomCode),
-        fetchPlayersByRoom(roomCode).catch(() => [] as Player[]),
-        getBracketBoard(roomCode).catch(() => ({ bracket: null, matches: [] })),
-      ]);
-      if (!isMountedRef.current) return;
-      setPlayerCount(c);
-      setPlayers(list);
-      setBracket(board);
-      setNow(new Date());
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (isMountedRef.current) setLoading(false);
-    }
-  }
-
+  // NOTE: `refresh()` and the 30s polling effect have been removed.
+  // Reactive `useQuery` hooks above keep room/players/bracket in
+  // sync over the websocket. Submission flow still calls
+  // `getRoomByCode` directly for last-second validation (below).
   useEffect(() => {
     isMountedRef.current = true;
-    refresh();
-    const t = setInterval(refresh, REFRESH_INTERVAL_MS);
     return () => {
       isMountedRef.current = false;
-      clearInterval(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -248,8 +270,9 @@ function RoomForm() {
       const cnt = await countValidPlayersByRoom(roomCode);
       const freshState = getRoomEffectiveStatus(fresh, cnt, new Date());
       if (freshState.effectiveStatus === "Closed") {
-        setRoom(fresh);
-        setPlayerCount(cnt);
+        // Reactive useQuery already keeps `room` and `playerCount`
+        // fresh; just nudge `now` so the closing-time math
+        // re-evaluates synchronously here.
         setNow(new Date());
         toast.error(freshState.message);
         setSubmitting(false);
@@ -277,8 +300,9 @@ function RoomForm() {
       }
       setForm(initial);
       setSubmittedLock(lock);
-      setRoom(fresh);
-      setPlayerCount(cnt + 1);
+      // Reactive useQuery will deliver the post-insert player count
+      // and any room status update over the websocket; no manual
+      // setRoom/setPlayerCount needed.
     } catch (err) {
       const msg = extractErrorMessage(err, "Gagal kirim data.");
       toast.error(msg);

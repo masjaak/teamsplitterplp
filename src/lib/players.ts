@@ -119,7 +119,7 @@ export type NewPlayer = Omit<
 // Convex row → snake_case Player adapter
 // ---------------------------------------------------------------------------
 
-type ConvexPlayerRow = {
+export type ConvexPlayerRow = {
   _id: string;
   name: string;
   nickname: string;
@@ -135,7 +135,7 @@ type ConvexPlayerRow = {
   mood?: string;
 };
 
-function rowToPlayer(row: ConvexPlayerRow): Player {
+export function rowToPlayer(row: ConvexPlayerRow): Player {
   return {
     id: row._id,
     name: row.name,

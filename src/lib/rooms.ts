@@ -28,7 +28,7 @@ export type Room = {
   timezoneLabel?: string;
 };
 
-type ConvexRoomRow = {
+export type ConvexRoomRow = {
   _id: string;
   roomCode: string;
   title: string;
@@ -45,7 +45,7 @@ type ConvexRoomRow = {
   timezoneLabel?: string;
 };
 
-function rowToRoom(r: ConvexRoomRow): Room {
+export function rowToRoom(r: ConvexRoomRow): Room {
   return {
     id: r._id,
     roomCode: r.roomCode,
