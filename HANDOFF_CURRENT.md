@@ -93,7 +93,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Critical fix: admin form values reverting after Save ("muncul terus kereset lagi"). Root cause was a stale-response race — admin's 30s polling fetched data BEFORE a save mutation committed; that response arrived AFTER the save's reload and clobbered just-saved values. Plus `RoomEditSection` had a `useEffect` re-syncing form from the `room` prop on every reference change (every poll created a new ref → wiped in-progress edits). Fixed by switching admin to reactive `useQuery` for `rooms.listRooms`, `players.listPlayersByRoom`, `players.getValidPlayerCountByRoom`, and `brackets.getBracketBoard` (+`RoomHealthPanel` matches subscription). Convex's reactivity layer handles ordering correctly — no more stale responses. `RoomEditSection` and `BracketMatchCard` form-resync useEffects narrowed to fire ONLY on `room.id` / `match._id` change (not on field-level updates) so reactive updates don't overwrite in-progress edits. The `reload()` and `setInterval` polling removed; kept stub-only reload for compatibility with `onSaved`/`onChanged` callsites. Wall-clock tick decoupled to a 1-min interval. **No bracket regen. No schema change. No new dependencies — `convex/react` was already at the root.**
+- **`(this commit)`** — **Critical live-mabar incident resolved**: admin-saved Match 6 result was reverting to N/A on the public board within ~3 seconds. Root cause was NOT a code bug — the auto-sync daemon (`/tmp/auto-sync-daemon.py`, PID `10117`) launched on 2026-05-26 to bridge dev → prod was still running, polling dev every 3 seconds, and treating any `prod.status="Finished"` while `dev.status="Upcoming"` as drift to be corrected by calling `brackets:resetMatchResult` on prod. Once admin's `.env.local` was switched to write directly to prod (commit-time decision logged earlier), the daemon's purpose was obsolete — but the daemon kept running. Every prod save → 3 sec later → daemon resets prod to dev's stale Upcoming state. **Daemon killed (`SIGTERM` → confirmed dead)** and script/log moved to `/tmp/*.disabled.*` so they can't accidentally relaunch. `.env.local` confirmed pointing at `prod:mellow-ermine-742`. **No code changed**, no schema change, no Convex deploy needed. Match 6 (and any other future result save) will now persist correctly.
+- **`07ebe90`** — Admin: realtime via useQuery (fix save-then-revert race).
 - **`61bd662`** — Public room: realtime via useQuery (drop 30s polling).
 - **`a9c17ce`** — Substitute: allow advanced teams (fix outgoing-team rule).
 - **`4c2b1f0`** — Substitute: server-side eligibility query + enriched dropdown rows.
@@ -102,7 +103,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`f540a3a`** — BracketBoardView: defensive belt+suspenders — strip onEditMatch in public mode.
 - **`75c236c`** — Admin: Ganti Pemain flow (substitute reserve into active team).
 - **`1f3998b`** — Filter: Berjalan now includes Tutup + smart-default tab.
-- **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
 
 ## Definition of Done for any task
 
