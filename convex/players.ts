@@ -509,7 +509,7 @@ export const markPlayerValid = mutation({
  * fire) and the substitution is unambiguous.
  *
  * Validation lives in `canSubstitutePlayer` (12 specs). Server-side
- * computes `outgoingTeamHasFinishedMatch` by querying bracketMatches.
+ * computes `outgoingTeamHasUpcomingMatch` by querying bracketMatches.
  */
 export const substitutePlayer = mutation({
   args: {
@@ -539,10 +539,10 @@ export const substitutePlayer = mutation({
       roomId?: string;
     };
 
-    // Compute "does outgoing's team already have a Finished match?"
-    // by walking bracketMatches in this room. No bracket → no
-    // finished matches → safe to substitute.
-    let outgoingTeamHasFinishedMatch = false;
+    // Compute whether the outgoing's team has any Upcoming match
+    // remaining + whether incoming's team is eliminated. Both are
+    // derived from one bracketMatches query.
+    let outgoingTeamHasUpcomingMatch = false;
     let incomingTeamEliminated = false;
     if (out.roomId && out.teamName) {
       // Look up the room by id (we have roomId on the player).
@@ -553,13 +553,13 @@ export const substitutePlayer = mutation({
           .query("bracketMatches")
           .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
           .collect();
-        outgoingTeamHasFinishedMatch = matches.some((m) => {
+        outgoingTeamHasUpcomingMatch = matches.some((m) => {
           const mm = m as {
             status: string;
             teamAName?: string;
             teamBName?: string;
           };
-          if (mm.status !== "Finished") return false;
+          if (mm.status !== "Upcoming") return false;
           return (
             mm.teamAName === out.teamName || mm.teamBName === out.teamName
           );
@@ -581,6 +581,9 @@ export const substitutePlayer = mutation({
           incomingTeamEliminated = !hasUpcoming;
         }
       }
+    } else if (!out.teamName) {
+      // No team yet (e.g. pre-bracket admin actions): allow.
+      outgoingTeamHasUpcomingMatch = true;
     }
 
     const check = canSubstitutePlayer({
@@ -597,7 +600,7 @@ export const substitutePlayer = mutation({
         roomId: inc.roomId as string | undefined,
       },
       outgoingStatus: args.outgoingStatus,
-      outgoingTeamHasFinishedMatch,
+      outgoingTeamHasUpcomingMatch,
       incomingTeamEliminated,
     });
     if (!check.allowed) {

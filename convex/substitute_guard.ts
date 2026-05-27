@@ -15,10 +15,12 @@
 //   7. outgoing.roomId === incoming.roomId
 //   8. outgoing !== incoming (no self-substitute)
 //   9. outgoingStatus is "Batal" OR "No-show" only
-//  10. outgoing's team has NO Finished match (preserve match result)
+//  10. outgoing's team has at least one Upcoming match left
+//      (previous Finished matches do NOT block — a team that
+//       advanced still has live roster needs)
 //
 // Pure — no DB access. The Convex mutation queries data and passes
-// `outgoingTeamHasFinishedMatch` as a precomputed boolean.
+// `outgoingTeamHasUpcomingMatch` as a precomputed boolean.
 //
 // See `substitute_guard.test.ts` (12 specs) for canonical contract.
 
@@ -46,10 +48,15 @@ export type CanSubstituteOpts = {
   incoming: PlayerLike;
   outgoingStatus: string;
   /**
-   * True when ANY match the outgoing's team is in has status="Finished".
-   * Computed by the mutation via a `bracketMatches` query.
+   * True when the outgoing's team has at least one Upcoming
+   * (non-Finished) match remaining. Computed by the mutation via a
+   * `bracketMatches` query. Replaces the old
+   * `outgoingTeamHasFinishedMatch` flag, which incorrectly blocked
+   * teams that had advanced past round 1 (any Finished match made
+   * the validator reject — but those teams have legitimate Upcoming
+   * matches and should still allow substitution).
    */
-  outgoingTeamHasFinishedMatch: boolean;
+  outgoingTeamHasUpcomingMatch: boolean;
   /**
    * True when incoming.teamName refers to a team that has NO upcoming
    * matches (already eliminated / done). Lets players from losing
@@ -127,12 +134,14 @@ export function canSubstitutePlayer(opts: CanSubstituteOpts): SubstituteCheck {
       reason: "Pemain pengganti dari room berbeda.",
     };
   }
-  // MATCH-FINISHED check
-  if (opts.outgoingTeamHasFinishedMatch) {
+  // UPCOMING-MATCH check: a team is eligible for substitution as
+  // long as it has at least one match left to play. Previous
+  // Finished matches do NOT block substitution — a team that won
+  // R1 and is now in the Final still has live roster needs.
+  if (!opts.outgoingTeamHasUpcomingMatch) {
     return {
       allowed: false,
-      reason:
-        "Match team ini sudah selesai. Ganti pemain hanya untuk match yang belum selesai.",
+      reason: "Team ini sudah tidak punya match berikutnya.",
     };
   }
   return { allowed: true };

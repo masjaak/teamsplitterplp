@@ -93,7 +93,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Substitute eligibility computed server-side + dropdown rows enriched. New Convex query `players:listEligibleSubstitutes(outgoingPlayerId)` runs the full eligibility logic (valid + active-eligible status + (no team OR team eliminated)) on the server and returns the candidate list directly. Replaces the prior client-side bracket fetch + computation, which was prone to silent failures (empty roomCode, query timeout, schema drift). Admin SubstituteDialog now: shows a "Memuat..." placeholder while loading, shows the count `Pilih pengganti (25 eligible)`, falls back to a local list while in-flight (so the modal is never blank), surfaces server errors in an amber banner. Each row now shows up to five fields: `<nickname> · <name> · <status> · <role> · ex-<team>` (or `Cadangan` for true reserves) so admin can disambiguate. Verified live on `afterbedtimemabar`: 25 eligible substitutes returned (5 eliminated teams × 5 players). **No bracket regen. No schema change.** Convex deployed.
+- **`(this commit)`** — Critical bug fix: substitute on a team that **advanced** was incorrectly blocked. The validator field `outgoingTeamHasFinishedMatch` rejected ANY team with a Finished match — but a team that won R1 and is now in QF/SF/Final has Finished AND Upcoming matches and absolutely needs to allow roster substitution. Renamed to `outgoingTeamHasUpcomingMatch` (semantic flip): allow when team has at least one Upcoming match remaining, reject only when team has zero upcoming (= eliminated/done). Error copy: `"Team ini sudah tidak punya match berikutnya."`. Mutation in `convex/players.ts` now computes the new flag (still single bracketMatches walk). Tests: 14 → 16 specs (1 rejection spec rewritten + 2 new ALLOW specs covering the bug regression: team with Finished+Upcoming, team in Upcoming Final). Validator + mutation are server-side; UI was already passing the player ID and re-fetching candidates correctly. Live verification on `afterbedtimemabar`: Dencoy in Ronda Midlane (M2 Finished won, M6 Upcoming) — `listEligibleSubstitutes` returns 25 candidates, `canSubstitutePlayer` now returns `{ allowed: true }`. **No bracket regen. No schema change.** Convex deployed.
+- **`4c2b1f0`** — Substitute: server-side eligibility query + enriched dropdown rows.
 - **`3049fbc`** — Substitute: accept players from eliminated teams (live-mabar UX).
 - **`3d4ab50`** — Live-ops: movePlayerToTeam + swapMatchTeam mutations (validators + wrappers).
 - **`f540a3a`** — BracketBoardView: defensive belt+suspenders — strip onEditMatch in public mode.
@@ -102,7 +103,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
 - **`46a0d8f`** — Homepage filters: standardize to Indonesian + add Berjalan tab.
 - **`ef2bc30`** — Bracket Board: desktop fits-without-scroll, mobile swipe-only.
-- **`468c2f3`** — Bracket Board: horizontal swipe at all viewports (drop mobile vertical-stack).
 
 ## Definition of Done for any task
 

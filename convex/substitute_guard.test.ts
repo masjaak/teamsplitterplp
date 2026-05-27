@@ -5,7 +5,7 @@ import { canSubstitutePlayer } from "./substitute_guard";
 // Returns { allowed: true } or { allowed: false, reason: <Indonesian> }.
 //
 // The Convex mutation calls this with player rows + a precomputed
-// `outgoingTeamHasFinishedMatch` boolean (computed by querying
+// `outgoingTeamHasUpcomingMatch` boolean (computed by querying
 // bracketMatches). Same shape as canRestoreToActive /
 // canPromoteToTeam in active_team_guard.ts so the admin UI can
 // surface the same error messages either side.
@@ -45,7 +45,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ teamName: undefined, status: CADANGAN }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(true);
   });
@@ -55,7 +55,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ teamName: undefined, status: TENTATIVE }),
       outgoingStatus: NOSHOW,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: undefined, status: ACTIVE }),
       incoming: p({ status: CADANGAN }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
     if (!r.allowed) expect(r.reason).toContain("team");
@@ -77,7 +77,7 @@ describe("canSubstitutePlayer", () => {
         outgoing: p({ teamName: "RM", status: s }),
         incoming: p({ status: CADANGAN }),
         outgoingStatus: BATAL,
-        outgoingTeamHasFinishedMatch: false,
+        outgoingTeamHasUpcomingMatch: true,
       });
       expect(r.allowed).toBe(false);
     }
@@ -88,7 +88,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE, isValid: false }),
       incoming: p({ status: CADANGAN }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
   });
@@ -98,7 +98,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ teamName: "PSG", status: ACTIVE }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
       incomingTeamEliminated: false,
     });
     expect(r.allowed).toBe(false);
@@ -113,7 +113,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ teamName: "Satpam Lord", status: ACTIVE }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
       incomingTeamEliminated: true,
     });
     expect(r.allowed).toBe(true);
@@ -125,7 +125,7 @@ describe("canSubstitutePlayer", () => {
         outgoing: p({ teamName: "RM", status: ACTIVE }),
         incoming: p({ teamName: undefined, status: s }),
         outgoingStatus: BATAL,
-        outgoingTeamHasFinishedMatch: false,
+        outgoingTeamHasUpcomingMatch: true,
       });
       expect(r.allowed).toBe(true);
     }
@@ -137,7 +137,7 @@ describe("canSubstitutePlayer", () => {
         outgoing: p({ teamName: "RM", status: ACTIVE }),
         incoming: p({ status: s }),
         outgoingStatus: BATAL,
-        outgoingTeamHasFinishedMatch: false,
+        outgoingTeamHasUpcomingMatch: true,
       });
       expect(r.allowed).toBe(false);
     }
@@ -148,7 +148,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ status: CADANGAN, isValid: false }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
   });
@@ -158,21 +158,47 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE, roomId: "room-1" }),
       incoming: p({ status: CADANGAN, roomId: "room-2" }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
     if (!r.allowed) expect(r.reason).toContain("room");
   });
 
-  it("rejects when outgoing's team has a Finished match (preserve match result)", () => {
+  it("rejects when outgoing's team has NO upcoming match left (eliminated/done)", () => {
     const r = canSubstitutePlayer({
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ status: CADANGAN }),
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: true,
+      outgoingTeamHasUpcomingMatch: false,
     });
     expect(r.allowed).toBe(false);
-    if (!r.allowed) expect(r.reason.toLowerCase()).toContain("selesai");
+    if (!r.allowed) {
+      expect(r.reason.toLowerCase()).toContain("berikutnya");
+    }
+  });
+
+  it("ALLOWS substitution when team advanced (has Finished match AND Upcoming match)", () => {
+    // BUG REGRESSION: Ronda Midlane won R1 (Finished) and is now
+    // in Match 9 Final (Upcoming). Substitution must be allowed.
+    // Previously the validator blocked any team with ANY Finished
+    // match — wrong: only blocks if team has nothing upcoming.
+    const r = canSubstitutePlayer({
+      outgoing: p({ teamName: "Ronda Midlane", status: ACTIVE }),
+      incoming: p({ status: CADANGAN }),
+      outgoingStatus: BATAL,
+      outgoingTeamHasUpcomingMatch: true,
+    });
+    expect(r.allowed).toBe(true);
+  });
+
+  it("ALLOWS substitution for a team only in Upcoming Final", () => {
+    const r = canSubstitutePlayer({
+      outgoing: p({ teamName: "Final Team", status: ACTIVE }),
+      incoming: p({ status: CADANGAN }),
+      outgoingStatus: BATAL,
+      outgoingTeamHasUpcomingMatch: true,
+    });
+    expect(r.allowed).toBe(true);
   });
 
   it("rejects invalid outgoingStatus (must be Batal or No-show only)", () => {
@@ -180,7 +206,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: p({ teamName: "RM", status: ACTIVE }),
       incoming: p({ status: CADANGAN }),
       outgoingStatus: "Cadangan" as never,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
   });
@@ -191,7 +217,7 @@ describe("canSubstitutePlayer", () => {
       outgoing: same,
       incoming: same,
       outgoingStatus: BATAL,
-      outgoingTeamHasFinishedMatch: false,
+      outgoingTeamHasUpcomingMatch: true,
     });
     expect(r.allowed).toBe(false);
   });
