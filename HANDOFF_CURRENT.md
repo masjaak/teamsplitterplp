@@ -93,7 +93,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(this commit)`** — Public room + public bracket page now realtime via Convex `useQuery`. Replaced 30s `setInterval` polling in `src/routes/room.$roomCode.tsx` and `src/routes/room.$roomCode.bracket.tsx` with reactive subscriptions to `rooms.getRoomByCode`, `players.getValidPlayerCountByRoom`, `players.listPlayersByRoom`, and `brackets.getBracketBoard`. Admin mutations (`updateMatchResult`, `resetMatchResult`, `setMatchMvp`, `substitutePlayer`, `movePlayerToTeam`, `swapMatchTeam`) write directly to `bracketMatches`/`players`/`rooms` — Convex pushes the update over the open websocket and useQuery delivers fresh data within ~50–200ms with no manual refresh. Wall-clock tick decoupled into a 1-min `setNow` interval (only re-evaluates closing-time UI). Submission flow keeps its one-shot last-second validation fetch. `EMPTY_PLAYERS` constant added alongside `EMPTY_MATCHES` so memo'd children don't bust on every render. `rowToRoom` + `rowToPlayer` exported from `@/lib/rooms` and `@/lib/players` so the route can transform raw query rows. **No bracket regen. No schema change. No new dependencies — `convex/react` was already in use at the root.**
+- **`(this commit)`** — Critical fix: admin form values reverting after Save ("muncul terus kereset lagi"). Root cause was a stale-response race — admin's 30s polling fetched data BEFORE a save mutation committed; that response arrived AFTER the save's reload and clobbered just-saved values. Plus `RoomEditSection` had a `useEffect` re-syncing form from the `room` prop on every reference change (every poll created a new ref → wiped in-progress edits). Fixed by switching admin to reactive `useQuery` for `rooms.listRooms`, `players.listPlayersByRoom`, `players.getValidPlayerCountByRoom`, and `brackets.getBracketBoard` (+`RoomHealthPanel` matches subscription). Convex's reactivity layer handles ordering correctly — no more stale responses. `RoomEditSection` and `BracketMatchCard` form-resync useEffects narrowed to fire ONLY on `room.id` / `match._id` change (not on field-level updates) so reactive updates don't overwrite in-progress edits. The `reload()` and `setInterval` polling removed; kept stub-only reload for compatibility with `onSaved`/`onChanged` callsites. Wall-clock tick decoupled to a 1-min interval. **No bracket regen. No schema change. No new dependencies — `convex/react` was already at the root.**
+- **`61bd662`** — Public room: realtime via useQuery (drop 30s polling).
 - **`a9c17ce`** — Substitute: allow advanced teams (fix outgoing-team rule).
 - **`4c2b1f0`** — Substitute: server-side eligibility query + enriched dropdown rows.
 - **`3049fbc`** — Substitute: accept players from eliminated teams (live-mabar UX).
@@ -102,7 +103,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`75c236c`** — Admin: Ganti Pemain flow (substitute reserve into active team).
 - **`1f3998b`** — Filter: Berjalan now includes Tutup + smart-default tab.
 - **`aaa959c`** — Vercel: drop convex deploy from build (frontend-only build command).
-- **`46a0d8f`** — Homepage filters: standardize to Indonesian + add Berjalan tab.
 
 ## Definition of Done for any task
 

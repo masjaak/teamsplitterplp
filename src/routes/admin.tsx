@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
 import {
-  fetchPlayersByRoom,
   updatePlayer,
   deletePlayer,
-  countValidPlayersByRoom,
   assignTeamsToPlayers,
   clearTeamAssignmentsForRoom,
   promotePlayerToTeam,
@@ -15,6 +15,8 @@ import {
   RANKS,
   STATUSES,
   ADMIN_STATUS_OPTIONS,
+  rowToPlayer,
+  type ConvexPlayerRow,
   type Player,
   type Role,
   type Rank,
@@ -56,6 +58,8 @@ import {
   archiveRoom,
   deleteRoomWithCascade,
   buildRoomFormUrl,
+  rowToRoom,
+  type ConvexRoomRow,
   type Room,
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
@@ -91,7 +95,9 @@ import {
 const PIN = "paklogin21";
 const STORAGE_KEY = "pakLoginAdminUnlocked";
 const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
-const REFRESH_INTERVAL_MS = 30_000;
+// REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
+// reactive subscriptions; data updates push over the websocket
+// the moment any mutation lands. See `Dashboard()` below.
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -201,11 +207,18 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 type FilterTab = "all" | Status | "Invalid";
 
 function Dashboard() {
-  const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [validCount, setValidCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  // Reactive: rooms, players, validCount come from useQuery (websocket
+  // push). No more 30s polling, no more stale-response races against
+  // save mutations. See the realtime fix that landed for public route.
+  const roomRows = useQuery(anyApi.rooms.listRooms, {}) as
+    | ConvexRoomRow[]
+    | null
+    | undefined;
+  const rooms = useMemo<Room[]>(
+    () => (roomRows ? roomRows.map(rowToRoom) : []),
+    [roomRows],
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
@@ -231,6 +244,26 @@ function Dashboard() {
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
     [rooms, selectedRoomId],
   );
+
+  // Reactive players + valid count for the selected room. Skip both
+  // queries when no room is selected.
+  const playerQueryArgs = selectedRoom ? { roomCode: selectedRoom.roomCode } : "skip";
+  const playerRows = useQuery(
+    anyApi.players.listPlayersByRoom,
+    playerQueryArgs as { roomCode: string },
+  ) as ConvexPlayerRow[] | null | undefined;
+  const validCountRaw = useQuery(
+    anyApi.players.getValidPlayerCountByRoom,
+    playerQueryArgs as { roomCode: string },
+  ) as number | undefined;
+  const players = useMemo<Player[]>(
+    () => (playerRows ? playerRows.map(rowToPlayer) : []),
+    [playerRows],
+  );
+  const validCount = validCountRaw ?? 0;
+
+  // Loading: rooms haven't been fetched yet.
+  const loading = roomRows === undefined;
 
   // Persist selected room ID across sessions for the same browser.
   useEffect(() => {
@@ -265,60 +298,45 @@ function Dashboard() {
     setBrandedSelection(derived.brandedSelection);
   }, [players, result]);
 
-  async function reload(showSpinner = false) {
-    if (showSpinner) setLoading(true);
+  // Reactive useQuery handles all data refresh. `reload()` is kept
+  // as a no-op stub so existing onSaved/onChanged call sites still
+  // compile — they no longer need to trigger a manual refetch.
+  // `setRefreshing` toggles a brief spinner for the manual Refresh
+  // button (still useful UX).
+  async function reload(_showSpinner = false) {
+    void _showSpinner;
+    setRefreshing(true);
     try {
-      const rs = await listRooms();
-      if (!isMountedRef.current) return;
-      setRooms(rs);
-
-      // Auto-select: previously chosen room (if still exists), or newest non-archived.
-      let activeId = selectedRoomId;
-      if (!activeId || !rs.some((r) => r.id === activeId)) {
-        const fallback = rs.find((r) => r.status !== "Archived") ?? rs[0] ?? null;
-        activeId = fallback?.id ?? null;
-        setSelectedRoomId(activeId);
-      }
-
-      if (activeId) {
-        const room = rs.find((r) => r.id === activeId);
-        if (room) {
-          const [pl, c] = await Promise.all([
-            fetchPlayersByRoom(room.roomCode),
-            countValidPlayersByRoom(room.roomCode),
-          ]);
-          if (!isMountedRef.current) return;
-          setPlayers(pl);
-          setValidCount(c);
-        }
-      } else {
-        setPlayers([]);
-        setValidCount(0);
-      }
-      setNow(new Date());
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal ambil data."));
+      // Minimal yield so a re-render commits and Convex receives any
+      // pending mutation before the spinner clears.
+      await Promise.resolve();
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      setRefreshing(false);
     }
   }
 
+  // Auto-select effect — picks an active room when reactive `rooms`
+  // first loads, or when the previously-selected room disappears.
+  useEffect(() => {
+    if (!rooms.length) return;
+    if (selectedRoomId && rooms.some((r) => r.id === selectedRoomId)) return;
+    const fallback =
+      rooms.find((r) => r.status !== "Archived") ?? rooms[0] ?? null;
+    setSelectedRoomId(fallback?.id ?? null);
+  }, [rooms, selectedRoomId]);
+
+  // Wall-clock tick (1-min) for time-based UI like effective room
+  // status. Decoupled from data fetch — Convex pushes data updates
+  // over the websocket; this only refreshes "registration closed"
+  // math.
   useEffect(() => {
     isMountedRef.current = true;
-    reload(true);
-    const t = setInterval(() => reload(false), REFRESH_INTERVAL_MS);
+    const t = setInterval(() => setNow(new Date()), 60_000);
     return () => {
       isMountedRef.current = false;
       clearInterval(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Re-fetch players whenever the selected room changes (after initial load).
-  useEffect(() => {
-    if (!loading) reload(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedRoomId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1540,12 +1558,23 @@ function RoomEditSection({
   );
   const [saving, setSaving] = useState(false);
 
+  // NOTE: We intentionally do NOT auto-resync the form from the
+  // `room` prop on every reference change. Reactive useQuery in
+  // the parent will replace the room reference whenever ANY field
+  // changes (even fields the user is currently editing), which
+  // would otherwise wipe in-progress edits ("muncul terus kereset
+  // lagi" bug). The form initializes from props on mount and stays
+  // local-only until save. Parent uses `key={room.id}` to remount
+  // this component when the user switches rooms.
+  // The `setForm(room)` call below is preserved for room.id changes
+  // ONLY (mount path), but as a defense-in-depth no-op after mount.
   useEffect(() => {
     setForm(room);
     setTzLabel((room.timezoneLabel as TzLabel) ?? "WIB");
     setMatchAtLocal(isoToLocalDatetime(room.matchAt));
     setDeadlineAtLocal(isoToLocalDatetime(room.registrationDeadlineAt));
-  }, [room]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.id]);
 
   async function save() {
     if (!form.title.trim()) {
@@ -2517,27 +2546,16 @@ function RoomHealthPanel({
   room: { roomCode: string; maxPlayers: number; status?: string };
   players: Player[];
 }) {
-  const [matches, setMatches] = useState<BracketMatchRow[]>([]);
-
-  // Re-fetch when room changes OR player list changes (proxy for any
-  // admin action that might have touched the bracket — Split, Reset,
-  // result entry, MVP edit). Keeps the panel reactive without a
-  // heavy live subscription.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const board = await getBracketBoard(room.roomCode);
-        if (cancelled) return;
-        setMatches(board?.matches ?? []);
-      } catch {
-        if (!cancelled) setMatches([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [room.roomCode, players]);
+  // Reactive bracket — same source the BracketSection subscribes to.
+  // Convex de-duplicates identical subscriptions, so this doesn't
+  // double the network cost.
+  const board = useQuery(
+    anyApi.brackets.getBracketBoard,
+    room.roomCode ? { roomCode: room.roomCode } : "skip",
+  ) as
+    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | undefined;
+  const matches = board?.matches ?? [];
 
   const health = useMemo(
     () => getRoomHealthCheck({ room, players, matches }),
@@ -2661,28 +2679,29 @@ function BracketSection({
   /** Admin session label for audit-log stamps. */
   actorLabel: string;
 }) {
-  const [bracket, setBracket] = useState<BracketRow | null>(null);
-  const [matches, setMatches] = useState<BracketMatchRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Reactive: bracket + matches via useQuery. Convex pushes updates
+  // the moment any admin mutation lands (updateMatchResult,
+  // resetMatchResult, setMatchMvp, etc.) — eliminates the prior
+  // race where polling fetched data BEFORE the save committed and
+  // its stale response clobbered the just-saved values.
+  const board = useQuery(
+    anyApi.brackets.getBracketBoard,
+    roomCode ? { roomCode } : "skip",
+  ) as
+    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | undefined;
+  const bracket = board?.bracket ?? null;
+  const matches = board?.matches ?? [];
+  const loading = board === undefined;
   const [busy, setBusy] = useState(false);
 
+  // No-op stub kept for compatibility with onChanged call sites.
+  // Reactive useQuery handles the refresh automatically.
   async function reload() {
-    setLoading(true);
-    try {
-      const board = await getBracketBoard(roomCode);
-      setBracket(board.bracket);
-      setMatches(board.matches);
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal ambil bracket."));
-    } finally {
-      setLoading(false);
-    }
+    // Tiny yield so any caller awaiting reload() doesn't return
+    // synchronously (matches old async semantics).
+    await Promise.resolve();
   }
-
-  useEffect(() => {
-    reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode]);
 
   const teamNames = useMemo(() => {
     if (!splitResult) return [] as string[];
@@ -2929,18 +2948,18 @@ function BracketMatchCard({
   const [mvp, setMvp] = useState(match.mvpPlayerId ?? "");
   const [saving, setSaving] = useState(false);
 
+  // Resync from props only when switching to a DIFFERENT match
+  // (match._id change). Field-level deps (teamAScore, etc.) are
+  // intentionally NOT in the dep list — they would wipe an
+  // in-progress admin edit the moment another admin saved a
+  // different match (reactive cross-tab updates).
   useEffect(() => {
     setScoreA(match.teamAScore?.toString() ?? "");
     setScoreB(match.teamBScore?.toString() ?? "");
     setWinner(match.winnerTeamName ?? "");
     setMvp(match.mvpPlayerId ?? "");
-  }, [
-    match._id,
-    match.teamAScore,
-    match.teamBScore,
-    match.winnerTeamName,
-    match.mvpPlayerId,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match._id]);
 
   // MVP candidates filtered to teamA + teamB members, excluding
   // Cadangan / Batal / No-show / Mark-Invalid players. Pure helper
