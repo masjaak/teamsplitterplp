@@ -1129,7 +1129,7 @@ function RoomSection({
             <button
               type="button"
               onClick={() => handleStatus("open")}
-              disabled={busy || selectedRoom.status === "Open" || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"}
+              disabled={busy || selectedRoom.status === "Open"}
               className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Open Registration

@@ -340,12 +340,9 @@ export const openRoom = mutation({
       throw new ConvexError("Room tidak ditemukan.");
     }
 
-    if (room.status === "Archived") {
-      throw new ConvexError("Room ini sudah di-archive.");
-    }
-
     await ctx.db.patch(id, {
       status: "Open",
+      archivedAt: undefined,
       updatedAt: Date.now(),
     });
 
