@@ -11,14 +11,15 @@ import {
 } from "./roomTime";
 
 // ---------------------------------------------------------------------------
-// State machine fixture (per agent_rule.txt). New priority order:
+// State machine fixture (per agent_rule.txt). Priority order:
 //
 //   1. archived         (room.status === "Archived")
-//   2. manual_closed    (room.status === "Closed")
-//   3. quota_full       (validPlayerCount >= maxPlayers)
-//   4. match_started    (now >= matchAt)
-//   5. deadline_passed  (now >= registrationDeadlineAt)
-//   6. open             (else)
+//   2. finished         (room.status === "Finished")
+//   3. manual_closed    (room.status === "Closed")
+//   4. quota_full       (validPlayerCount >= maxPlayers)
+//   5. match_started    (now >= matchAt)
+//   6. deadline_passed  (now >= registrationDeadlineAt)
+//   7. open             (else)
 //
 // Falls back to old text fields (matchTime / registrationDeadline) only
 // when the matchAt / registrationDeadlineAt fields are missing.
@@ -152,7 +153,28 @@ describe("getRoomEffectiveStatus — invalid / auto-close transitions", () => {
     expect(s.reason).toBe("archived");
   });
 
-  it("rule #2: manual_closed beats quota / match / deadline", () => {
+  it("rule #2: finished beats everything except archived", () => {
+    const r = makeRoom({
+      status: "Finished",
+      maxPlayers: 1,
+      matchAt: "2020-01-01T00:00:00+07:00",
+      registrationDeadlineAt: "2020-01-01T00:00:00+07:00",
+    });
+    const s = getRoomEffectiveStatus(r, 99, NOW);
+    expect(s.reason).toBe("finished");
+  });
+
+  it("rule #2b: archived still beats finished", () => {
+    const r = makeRoom({
+      status: "Archived",
+      matchAt: "2020-01-01T00:00:00+07:00",
+      registrationDeadlineAt: "2020-01-01T00:00:00+07:00",
+    });
+    const s = getRoomEffectiveStatus(r, 99, NOW);
+    expect(s.reason).toBe("archived");
+  });
+
+  it("rule #3: manual_closed beats quota / match / deadline", () => {
     const r = makeRoom({
       status: "Closed",
       maxPlayers: 1,
@@ -163,7 +185,7 @@ describe("getRoomEffectiveStatus — invalid / auto-close transitions", () => {
     expect(s.reason).toBe("manual_closed");
   });
 
-  it("rule #3: quota_full beats match_started + deadline_passed", () => {
+  it("rule #4: quota_full beats match_started + deadline_passed", () => {
     const r = makeRoom({
       maxPlayers: 1,
       matchAt: "2020-01-01T00:00:00+07:00",
@@ -173,7 +195,7 @@ describe("getRoomEffectiveStatus — invalid / auto-close transitions", () => {
     expect(s.reason).toBe("quota_full");
   });
 
-  it("rule #4: match_started fires when matchAt has passed", () => {
+  it("rule #5: match_started fires when matchAt has passed", () => {
     const r = makeRoom({
       matchAt: "2026-05-22T14:00:00+07:00", // 1h ago
       registrationDeadlineAt: "2026-05-22T20:50:00+07:00",
@@ -182,7 +204,7 @@ describe("getRoomEffectiveStatus — invalid / auto-close transitions", () => {
     expect(s.reason).toBe("match_started");
   });
 
-  it("rule #5: deadline_passed when only deadline has passed", () => {
+  it("rule #6: deadline_passed when only deadline has passed", () => {
     const r = makeRoom({
       matchAt: "2026-05-22T22:00:00+07:00",
       registrationDeadlineAt: "2026-05-22T14:00:00+07:00", // 1h ago

@@ -40,7 +40,8 @@ const SORT_BAND: Record<RoomCardStatus["kind"], number> = {
   Penuh: 1,
   Berjalan: 2,
   Tutup: 3,
-  Arsip: 4,
+  Selesai: 4,
+  Arsip: 5,
 };
 
 // ---------------------------------------------------------------------------

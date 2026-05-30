@@ -17,14 +17,14 @@ import type { RoomCardStatusKind } from "./room-card-status";
 //   Transitions:
 //     Dibuka   → matches Open
 //     Berjalan → matches Penuh + Berjalan + Tutup   (active, not archived)
-//     Selesai  → matches []                          (empty by design)
+//     Selesai  → matches Selesai                    (admin marked as selesai)
 //     Arsip    → matches Arsip
 //     Semua    → matches everything (no filter)
 //
 //   Default tab on first render: smart-pick — first non-empty of
 //   Dibuka → Berjalan → Semua. Selesai/Arsip are skipped from the
-//   fallback chain (Selesai is empty by design; Arsip is admin
-//   noise on first visit).
+//   fallback chain (they're terminal states that are noise on
+//   first visit).
 
 type StatusOnly = { status: { kind: RoomCardStatusKind } };
 
@@ -39,6 +39,7 @@ describe("filterRoomsByTab", () => {
     card("Penuh"),
     card("Berjalan"),
     card("Tutup"),
+    card("Selesai"),
     card("Arsip"),
     card("Arsip"),
   ];
@@ -52,12 +53,13 @@ describe("filterRoomsByTab", () => {
     ).toBe(true);
   });
 
-  it("Berjalan: includes Penuh + Berjalan + Tutup, excludes Open + Arsip", () => {
+  it("Berjalan: includes Penuh + Berjalan + Tutup, excludes Open + Selesai + Arsip", () => {
     const filtered = filterRoomsByTab(all, "Berjalan");
     expect(filtered).toHaveLength(3);
     const kinds = filtered.map((c) => c.status.kind);
     expect(new Set(kinds)).toEqual(new Set(["Penuh", "Berjalan", "Tutup"]));
     expect(kinds).not.toContain("Open");
+    expect(kinds).not.toContain("Selesai");
     expect(kinds).not.toContain("Arsip");
   });
 
@@ -68,8 +70,12 @@ describe("filterRoomsByTab", () => {
     expect(filterRoomsByTab([fullRoom], "Berjalan")).toEqual([fullRoom]);
   });
 
-  it("Selesai: intentionally empty until bracket-finished signal is wired", () => {
-    expect(filterRoomsByTab(all, "Selesai")).toEqual([]);
+  it("Selesai: only Selesai kind passes", () => {
+    const selesai = card("Selesai");
+    expect(filterRoomsByTab([selesai], "Selesai")).toEqual([selesai]);
+    const withoutSelesai = [card("Open"), card("Penuh")];
+    expect(filterRoomsByTab(withoutSelesai, "Selesai")).toEqual([]);
+    expect(filterRoomsByTab([selesai, ...withoutSelesai], "Selesai")).toEqual([selesai]);
   });
 
   it("Arsip: only Arsip kind passes", () => {
@@ -123,6 +129,15 @@ describe("filterRoomsByTab", () => {
     expect(filterRoomsByTab([archive], "Semua")).toEqual([archive]);
   });
 
+  it("regression: Selesai kind only under Selesai / Semua", () => {
+    const selesai = card("Selesai");
+    expect(filterRoomsByTab([selesai], "Dibuka")).toEqual([]);
+    expect(filterRoomsByTab([selesai], "Berjalan")).toEqual([]);
+    expect(filterRoomsByTab([selesai], "Selesai")).toEqual([selesai]);
+    expect(filterRoomsByTab([selesai], "Arsip")).toEqual([]);
+    expect(filterRoomsByTab([selesai], "Semua")).toEqual([selesai]);
+  });
+
   it("regression: Open kind only under Dibuka / Semua", () => {
     const open = card("Open");
     expect(filterRoomsByTab([open], "Dibuka")).toEqual([open]);
@@ -146,10 +161,10 @@ describe("isTabEmpty", () => {
     expect(isTabEmpty([card("Penuh")], "Berjalan")).toBe(false);
   });
 
-  it("Selesai is always empty by design (current data model)", () => {
+  it("Selesai is only non-empty for Selesai-kind rooms", () => {
     expect(isTabEmpty([card("Open")], "Selesai")).toBe(true);
     expect(isTabEmpty([card("Penuh")], "Selesai")).toBe(true);
-    expect(isTabEmpty([card("Tutup")], "Selesai")).toBe(true);
+    expect(isTabEmpty([card("Selesai")], "Selesai")).toBe(false);
   });
 });
 
@@ -179,8 +194,9 @@ describe("pickInitialTab", () => {
     expect(pickInitialTab([])).toBe("Semua");
   });
 
-  it("never picks Selesai (empty by design)", () => {
-    // Even if a Tutup room exists, Selesai isn't in the chain.
+  it("never picks Selesai (terminal state, not in fallback chain)", () => {
+    // Even if a Selesai room exists, Selesai isn't in the fallback chain.
+    expect(pickInitialTab([card("Selesai")])).toBe("Semua");
     expect(pickInitialTab([card("Tutup")])).toBe("Berjalan");
   });
 });

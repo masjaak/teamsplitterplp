@@ -56,6 +56,7 @@ import {
   closeRoom,
   openRoom,
   archiveRoom,
+  finishRoom,
   deleteRoomWithCascade,
   buildRoomFormUrl,
   rowToRoom,
@@ -954,7 +955,8 @@ function RoomSection({
   // the dialog is closed.
   const [deleteConfirmFor, setDeleteConfirmFor] = useState<Room | null>(null);
 
-  const liveRooms = rooms.filter((r) => r.status !== "Archived");
+  const liveRooms = rooms.filter((r) => r.status !== "Archived" && r.status !== "Finished");
+  const finishedRooms = rooms.filter((r) => r.status === "Finished");
   const archivedRooms = rooms.filter((r) => r.status === "Archived");
 
   async function copy(text: string, successMsg: string) {
@@ -966,7 +968,7 @@ function RoomSection({
     }
   }
 
-  async function handleStatus(action: "open" | "close" | "archive") {
+  async function handleStatus(action: "open" | "close" | "archive" | "finish") {
     if (!selectedRoom) return;
     if (action === "archive" && !confirm(`Archive room "${selectedRoom.title}"? Data tetap tersimpan.`)) {
       return;
@@ -975,9 +977,10 @@ function RoomSection({
     try {
       if (action === "open") await openRoom(selectedRoom.id);
       else if (action === "close") await closeRoom(selectedRoom.id);
+      else if (action === "finish") await finishRoom(selectedRoom.id);
       else await archiveRoom(selectedRoom.id);
       toast.success(
-        action === "open" ? "Room dibuka." : action === "close" ? "Room ditutup." : "Room di-archive.",
+        action === "open" ? "Room dibuka." : action === "close" ? "Room ditutup." : action === "finish" ? "Room ditandai selesai." : "Room di-archive.",
       );
       onChanged();
     } catch (e) {
@@ -1056,6 +1059,11 @@ function RoomSection({
                 {r.title} · {r.roomCode} · {r.status}
               </SoftSelectItem>
             ))}
+            {finishedRooms.map((r) => (
+              <SoftSelectItem key={r.id} value={r.id}>
+                {r.title} · {r.roomCode} · Finished
+              </SoftSelectItem>
+            ))}
             {archivedRooms.map((r) => (
               <SoftSelectItem key={r.id} value={r.id}>
                 {r.title} · {r.roomCode} · Archived
@@ -1121,7 +1129,7 @@ function RoomSection({
             <button
               type="button"
               onClick={() => handleStatus("open")}
-              disabled={busy || selectedRoom.status === "Open" || selectedRoom.status === "Archived"}
+              disabled={busy || selectedRoom.status === "Open" || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"}
               className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Open Registration
@@ -1133,6 +1141,14 @@ function RoomSection({
               className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Close Registration
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStatus("finish")}
+              disabled={busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"}
+              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Tandai Selesai
             </button>
             <button
               type="button"

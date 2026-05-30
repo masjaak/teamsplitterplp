@@ -7,21 +7,13 @@
 //   Tab → kinds the user wants to see (NO data mutation; pure derived view)
 //     Dibuka   → ['Open']                          (registration open)
 //     Berjalan → ['Penuh', 'Berjalan', 'Tutup']    (full / match-started / closed)
-//     Selesai  → []  (intentionally empty — see below)
+//     Selesai  → ['Selesai']                       (admin marked as selesai)
 //     Arsip    → ['Arsip']                          (admin archived)
 //     Semua    → all kinds                          (no filter)
 //
-// "Selesai" intentionally empty:
-//   The current data model has no per-room "finished" signal. Bracket
-//   status lives on a separate table (brackets.status === "Finished")
-//   which the homepage doesn't load per row today. Until that wiring
-//   exists, Selesai stays empty rather than overlapping with another
-//   tab. Admin-archived rooms (which represent post-mabar cleanup)
-//   appear under Arsip.
-//
 // Why "Tutup" lives under Berjalan and not Selesai:
 //   "Tutup" means the room is closed (manual_closed OR deadline_passed)
-//   but NOT yet archived. From the user's perspective the mabar is
+//   but NOT yet finished. From the user's perspective the mabar is
 //   actively happening or just wrapped up — it's not a leftover state.
 //   Including it in Berjalan keeps full + closed + match-started rooms
 //   together so a quick scan of "Berjalan" surfaces every room that's
@@ -58,8 +50,7 @@ function kindsForTab(tab: RoomFilterTab): Set<RoomCardStatusKind> | null {
     case "Berjalan":
       return new Set<RoomCardStatusKind>(["Penuh", "Berjalan", "Tutup"]);
     case "Selesai":
-      // Empty until per-room bracket-finished signal is wired up.
-      return new Set<RoomCardStatusKind>();
+      return new Set<RoomCardStatusKind>(["Selesai"]);
     case "Arsip":
       return new Set<RoomCardStatusKind>(["Arsip"]);
     case "Semua":
@@ -94,9 +85,8 @@ export function isTabEmpty<
  * else Semua. Keeps the user from landing on an empty default and
  * having to manually click around.
  *
- * Selesai is intentionally not in the fallback chain (it's empty
- * by design today). Arsip is also skipped — admin-archived rooms
- * are usually noise on first visit.
+ * Selesai and Arsip are skipped from the fallback chain —
+ * they're terminal states that are noise on first visit.
  */
 export function pickInitialTab<
   T extends { status: { kind: RoomCardStatusKind } },

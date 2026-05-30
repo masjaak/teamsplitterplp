@@ -252,9 +252,10 @@ export const updateRoom = mutation({
       patch.status !== undefined &&
       patch.status !== "Open" &&
       patch.status !== "Closed" &&
-      patch.status !== "Archived"
+      patch.status !== "Archived" &&
+      patch.status !== "Finished"
     ) {
-      throw new ConvexError("Status room harus Open, Closed, atau Archived.");
+      throw new ConvexError("Status room harus Open, Closed, Archived, atau Finished.");
     }
 
     if (patch.closedMessage !== undefined && !patch.closedMessage.trim()) {
@@ -389,6 +390,30 @@ export const archiveRoom = mutation({
       status: "Archived",
       archivedAt: now,
       updatedAt: now,
+    });
+
+    return null;
+  },
+});
+
+export const finishRoom = mutation({
+  args: {
+    id: v.id("rooms"),
+  },
+  handler: async (ctx, { id }) => {
+    const room = await ctx.db.get(id);
+
+    if (!room) {
+      throw new ConvexError("Room tidak ditemukan.");
+    }
+
+    if (room.status === "Archived") {
+      throw new ConvexError("Room ini sudah di-archive.");
+    }
+
+    await ctx.db.patch(id, {
+      status: "Finished",
+      updatedAt: Date.now(),
     });
 
     return null;

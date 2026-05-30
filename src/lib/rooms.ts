@@ -8,7 +8,7 @@ import { getConvexClient } from "./convex";
 
 const api = anyApi;
 
-export type RoomStatus = "Open" | "Closed" | "Archived";
+export type RoomStatus = "Open" | "Closed" | "Archived" | "Finished";
 
 export type Room = {
   id: string;
@@ -152,6 +152,10 @@ export async function closeRoom(id: string): Promise<void> {
 
 export async function archiveRoom(id: string): Promise<void> {
   await client().mutation(api.rooms.archiveRoom, { id });
+}
+
+export async function finishRoom(id: string): Promise<void> {
+  await client().mutation(api.rooms.finishRoom, { id });
 }
 
 export async function deleteRoom(id: string): Promise<void> {

@@ -194,6 +194,7 @@ export type EffectiveReason =
   | "open"
   | "manual_closed"
   | "archived"
+  | "finished"
   | "quota_full"
   | "deadline_passed"
   | "match_started";
@@ -213,6 +214,8 @@ const DEADLINE_MSG =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MSG = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
 const ARCHIVED_MSG = "Room mabar ini sudah selesai.";
+const FINISHED_MSG = "Mabar sudah selesai. Terima kasih sudah ikut serta!";
+
 const DEFAULT_CLOSED_MSG =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
 
@@ -252,11 +255,12 @@ function normalizeTz(label: string | undefined): TzLabel {
  *
  * Priority order (most authoritative first):
  *   1. archived          — admin filed the room away
- *   2. manual_closed     — admin pressed Close
- *   3. quota_full        — registered count reached maxPlayers
- *   4. match_started     — now >= matchAt
- *   5. deadline_passed   — now >= registrationDeadlineAt
- *   6. open              — none of the above
+ *   2. finished          — admin marked room as selesai
+ *   3. manual_closed     — admin pressed Close
+ *   4. quota_full        — registered count reached maxPlayers
+ *   5. match_started     — now >= matchAt
+ *   6. deadline_passed   — now >= registrationDeadlineAt
+ *   7. open              — none of the above
  *
  * matchAt / registrationDeadlineAt are the source of truth when present.
  * Falls back to the legacy text fields for rooms created before this
@@ -286,6 +290,9 @@ export function getRoomEffectiveStatus(
 
   if (room.status === "Archived") {
     return closed("archived", ARCHIVED_MSG);
+  }
+  if (room.status === "Finished") {
+    return closed("finished", FINISHED_MSG);
   }
   if (room.status === "Closed") {
     const msg = room.closedMessage?.trim() || DEFAULT_CLOSED_MSG;

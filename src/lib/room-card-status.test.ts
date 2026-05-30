@@ -35,6 +35,13 @@ describe("deriveCardStatus — shared room status state machine", () => {
     });
   });
 
+  it("finished → Selesai, beats everything except archived", () => {
+    expect(deriveCardStatus(eff("Closed", "finished"), false)).toEqual({
+      kind: "Selesai",
+      cta: "Lihat Hasil",
+    });
+  });
+
   it("match_started wins over deadline_passed and quota_full", () => {
     expect(deriveCardStatus(eff("Closed", "match_started"), false)).toEqual({
       kind: "Berjalan",
@@ -74,11 +81,14 @@ describe("deriveCardStatus — shared room status state machine", () => {
     expect(status.kind).toBe("Open");
   });
 
-  it("priority: isArchived > match_started > quota_full > Closed > Open", () => {
+  it("priority: isArchived > finished > match_started > quota_full > Closed > Open", () => {
     // Re-asserts the priority document in code form.
     expect(
       deriveCardStatus(eff("Closed", "manual_closed"), true).kind,
     ).toBe("Arsip");
+    expect(
+      deriveCardStatus(eff("Closed", "finished"), false).kind,
+    ).toBe("Selesai");
     expect(
       deriveCardStatus(eff("Closed", "match_started"), false).kind,
     ).toBe("Berjalan");

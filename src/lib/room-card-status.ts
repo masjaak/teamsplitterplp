@@ -17,6 +17,7 @@
 //
 //   Priority (top wins):
 //     isArchived                 → Arsip      (Lihat Hasil)
+//     reason === "finished"      → Selesai    (Lihat Hasil)
 //     reason === "match_started" → Berjalan   (Lihat Roster)
 //     reason === "quota_full"    → Penuh      (Lihat Roster)
 //     effectiveStatus === Closed → Tutup      (Lihat Roster)
@@ -29,6 +30,7 @@ export type RoomCardStatusKind =
   | "Penuh"
   | "Tutup"
   | "Berjalan"
+  | "Selesai"
   | "Arsip";
 
 export type RoomCardCta = "Masuk Room" | "Lihat Roster" | "Lihat Hasil";
@@ -43,6 +45,8 @@ export function deriveCardStatus(
   isArchived: boolean,
 ): RoomCardStatus {
   if (isArchived) return { kind: "Arsip", cta: "Lihat Hasil" };
+  if (eff.reason === "finished")
+    return { kind: "Selesai", cta: "Lihat Hasil" };
   if (eff.reason === "match_started")
     return { kind: "Berjalan", cta: "Lihat Roster" };
   if (eff.reason === "quota_full")
@@ -67,6 +71,8 @@ export function statusBadgeClasses(kind: RoomCardStatusKind): string {
       return "bg-sky-100 text-sky-700 border-sky-200";
     case "Tutup":
       return "bg-slate-100 text-slate-600 border-slate-200";
+    case "Selesai":
+      return "bg-purple-100 text-purple-700 border-purple-200";
     case "Arsip":
       return "bg-zinc-100 text-zinc-500 border-zinc-200";
   }
