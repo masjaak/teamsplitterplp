@@ -1126,14 +1126,25 @@ function RoomSection({
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => handleStatus("open")}
-              disabled={busy || selectedRoom.status === "Open"}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Open Registration
-            </button>
+            {selectedRoom.status === "Archived" ? (
+              <button
+                type="button"
+                onClick={() => handleStatus("open")}
+                disabled={busy}
+                className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Unarchive
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleStatus("open")}
+                disabled={busy || selectedRoom.status === "Open"}
+                className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Open Registration
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleStatus("close")}
