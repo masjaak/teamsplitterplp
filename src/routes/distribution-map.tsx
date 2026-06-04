@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { parseExcelFile } from "@/services/excelParser";
 import { aggregateByCity, type CityData } from "@/services/locationAggregator";
 import { aggregateByProvince } from "@/services/provinceAggregator";
@@ -38,6 +39,7 @@ function DashboardPage() {
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
     if (!file) return;
     setLoading(true);
     try {
@@ -50,9 +52,10 @@ function DashboardPage() {
         totalMembers: members.length,
         uploadedAt: new Date(),
       });
+      toast.success(`Loaded ${members.length} members from ${aggregated.length} cities.`);
       void resolveMissing(aggregated);
-    } catch {
-      alert("Failed to read the Excel file. Please check the format.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to read the Excel file.");
     } finally {
       setLoading(false);
     }
