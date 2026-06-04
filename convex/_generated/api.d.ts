@@ -12,6 +12,7 @@ import type * as active_team_guard from "../active_team_guard.js";
 import type * as auditLogs from "../auditLogs.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
+import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
 import type * as players from "../players.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   auditLogs: typeof auditLogs;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
+  distributionSnapshots: typeof distributionSnapshots;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
   players: typeof players;

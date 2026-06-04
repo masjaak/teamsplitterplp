@@ -1,12 +1,10 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx, type MutationCtx } from "./_generated/server";
 
-const TABLE = "distributionSnapshots" as const;
-
-async function activeRows(ctx: { db: { query: (t: typeof TABLE) => any } }) {
+async function activeRows(ctx: QueryCtx | MutationCtx) {
   return await ctx.db
-    .query(TABLE)
-    .withIndex("by_status", (q: any) => q.eq("status", "active"))
+    .query("distributionSnapshots")
+    .withIndex("by_status", (q) => q.eq("status", "active"))
     .collect();
 }
 
@@ -26,7 +24,7 @@ export const getActive = query({
 export const listAll = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query(TABLE).collect();
+    const rows = await ctx.db.query("distributionSnapshots").collect();
     rows.sort((a, b) => b.uploadedAt - a.uploadedAt);
     return rows;
   },
@@ -50,12 +48,17 @@ export const publish = mutation({
     // Only one active snapshot — archive any currently active ones first.
     for (const r of await activeRows(ctx)) await ctx.db.patch(r._id, { status: "archived" });
     const now = Date.now();
-    return await ctx.db.insert(TABLE, { ...a, status: "active", uploadedAt: now, createdAt: now });
+    return await ctx.db.insert("distributionSnapshots", {
+      ...a,
+      status: "active",
+      uploadedAt: now,
+      createdAt: now,
+    });
   },
 });
 
 export const archive = mutation({
-  args: { id: v.id(TABLE) },
+  args: { id: v.id("distributionSnapshots") },
   handler: async (ctx, { id }) => {
     await ctx.db.patch(id, { status: "archived" });
     return null;
@@ -63,7 +66,7 @@ export const archive = mutation({
 });
 
 export const setActive = mutation({
-  args: { id: v.id(TABLE) },
+  args: { id: v.id("distributionSnapshots") },
   handler: async (ctx, { id }) => {
     for (const r of await activeRows(ctx)) await ctx.db.patch(r._id, { status: "archived" });
     await ctx.db.patch(id, { status: "active" });
@@ -72,7 +75,7 @@ export const setActive = mutation({
 });
 
 export const remove = mutation({
-  args: { id: v.id(TABLE) },
+  args: { id: v.id("distributionSnapshots") },
   handler: async (ctx, { id }) => {
     await ctx.db.delete(id);
     return null;
