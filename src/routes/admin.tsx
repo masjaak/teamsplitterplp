@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
@@ -669,6 +669,11 @@ function Dashboard() {
               }}
             />
           </div>
+          <nav className="mt-4 flex flex-wrap gap-2">
+            <Link to="/admin/distribution" className="soft-button-secondary gap-1.5">
+              Community Analytics
+            </Link>
+          </nav>
         </header>
 
         {/* Room section: create / select / share */}

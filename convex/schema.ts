@@ -130,4 +130,25 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_roomId_createdAt", ["roomId", "createdAt"]),
+
+  // ---------------------------------------------------------------------------
+  // Distribution snapshots — the single source of truth for the public
+  // Member Distribution map. Admins publish a snapshot; exactly one is
+  // "active" at a time and that's what the public dashboard renders.
+  // `data` holds the pre-aggregated + geocoded payload as a JSON string
+  // ({ cities, provinces }) so the public page never re-parses or geocodes.
+  // Additive table — does not affect any existing feature.
+  // ---------------------------------------------------------------------------
+  distributionSnapshots: defineTable({
+    name: v.string(),
+    status: v.string(), // "active" | "archived"
+    uploadedBy: v.string(),
+    uploadedAt: v.number(),
+    totalMembers: v.number(),
+    totalCities: v.number(),
+    totalProvinces: v.number(),
+    coverage: v.number(), // province-resolution coverage %
+    data: v.string(), // JSON: { cities: CityData[], provinces: ProvinceData[] }
+    createdAt: v.number(),
+  }).index("by_status", ["status"]),
 });
