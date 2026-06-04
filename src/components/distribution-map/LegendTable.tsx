@@ -15,10 +15,7 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
   const [search, setSearch] = useState("");
   const [province, setProvince] = useState("all");
 
-  const provinces = useMemo(
-    () => [...new Set(data.map((d) => d.province))].sort(),
-    [data],
-  );
+  const provinces = useMemo(() => [...new Set(data.map((d) => d.province))].sort(), [data]);
 
   const rows = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -44,9 +41,7 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
 
   const exportCSV = () => {
     const header = "City,Province,Members\n";
-    const body = rows
-      .map((r) => `"${r.city}","${r.province}",${r.count}`)
-      .join("\n");
+    const body = rows.map((r) => `"${r.city}","${r.province}",${r.count}`).join("\n");
     const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -56,37 +51,35 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
     URL.revokeObjectURL(url);
   };
 
+  const inputCls =
+    "rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] text-sm text-[var(--ink)] focus:border-[var(--action)] focus:outline-none";
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm">
+    <div className="soft-card-flat">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-white/10 p-4">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] p-4">
         <div className="relative min-w-[180px] flex-1">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search city..."
-            className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pr-3 pl-9 text-sm text-white placeholder:text-gray-500 focus:border-emerald-500/50 focus:outline-none"
+            className={`${inputCls} w-full py-2 pr-3 pl-9 placeholder:text-[var(--ink-muted)]`}
           />
         </div>
         <select
           value={province}
           onChange={(e) => setProvince(e.target.value)}
-          className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500/50 focus:outline-none"
+          className={`${inputCls} px-3 py-2`}
         >
-          <option value="all" className="bg-[#0f0f23]">
-            All provinces
-          </option>
+          <option value="all">All provinces</option>
           {provinces.map((p) => (
-            <option key={p} value={p} className="bg-[#0f0f23]">
+            <option key={p} value={p}>
               {p}
             </option>
           ))}
         </select>
-        <button
-          onClick={exportCSV}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-gray-300 transition hover:bg-white/10"
-        >
+        <button onClick={exportCSV} className="soft-button-secondary gap-2">
           <Download className="h-4 w-4" />
           Export
         </button>
@@ -94,13 +87,13 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
 
       <div className="max-h-[360px] overflow-y-auto">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 border-b border-white/10 bg-[#12122b]/90 backdrop-blur">
+          <thead className="sticky top-0 border-b border-[var(--line)] bg-[var(--surface)]">
             <tr>
               {(["city", "province", "count"] as SortKey[]).map((key) => (
                 <th
                   key={key}
                   onClick={() => toggleSort(key)}
-                  className="cursor-pointer px-4 py-3 font-medium text-gray-400 select-none hover:text-white"
+                  className="cursor-pointer px-4 py-3 font-medium text-[var(--ink-muted)] select-none hover:text-[var(--ink)]"
                 >
                   <span className="inline-flex items-center gap-1 capitalize">
                     {key === "count" ? "Members" : key}
@@ -115,24 +108,24 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
               <tr
                 key={`${row.city}-${i}`}
                 onClick={() => onSelectCity?.(row)}
-                className="cursor-pointer border-b border-white/5 transition hover:bg-white/5"
+                className="cursor-pointer border-b border-[var(--line)] transition-colors odd:bg-black/[0.015] hover:bg-[var(--surface-frame)]"
               >
-                <td className="px-4 py-2.5 capitalize text-white">{row.city}</td>
-                <td className="px-4 py-2.5 text-gray-400">{row.province}</td>
+                <td className="px-4 py-2.5 font-medium text-[var(--ink)] capitalize">{row.city}</td>
+                <td className="px-4 py-2.5 text-[var(--ink-secondary)]">{row.province}</td>
                 <td className="px-4 py-2.5">
                   <span className="inline-flex items-center gap-2">
                     <span
                       className="h-2.5 w-2.5 rounded-full"
                       style={{ backgroundColor: getMarkerColor(row.count) }}
                     />
-                    <span className="font-medium text-white">{row.count}</span>
+                    <span className="font-semibold text-[var(--ink)]">{row.count}</span>
                   </span>
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-sm text-gray-500">
+                <td colSpan={3} className="px-4 py-8 text-center text-sm text-[var(--ink-muted)]">
                   No cities match your filters.
                 </td>
               </tr>

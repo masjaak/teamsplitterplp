@@ -7,10 +7,7 @@ import { aggregateByProvince } from "@/services/provinceAggregator";
 import { geocodeCity } from "@/services/geocodingService";
 import { StatsCards } from "@/components/distribution-map/StatsCards";
 import { LegendTable } from "@/components/distribution-map/LegendTable";
-import {
-  DashboardSidebar,
-  type UploadInfo,
-} from "@/components/distribution-map/DashboardSidebar";
+import { DashboardSidebar, type UploadInfo } from "@/components/distribution-map/DashboardSidebar";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
 import { EmptyState } from "@/components/distribution-map/EmptyState";
 
@@ -23,7 +20,7 @@ const DistributionMap = lazy(() =>
 export const Route = createFileRoute("/distribution-map")({
   head: () => ({
     meta: [
-      { title: "Team Splitter — Member Distribution" },
+      { title: "Member Distribution — Team Splitter" },
       { name: "description", content: "Member distribution across Indonesia." },
     ],
   }),
@@ -88,23 +85,26 @@ function DashboardPage() {
   const sortedCities = useMemo(() => [...cities].sort((a, b) => b.count - a.count), [cities]);
 
   return (
-    <div className="min-h-screen bg-[#0b0b1a] text-white">
-      <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
+    <main className="page-shell">
+      <div className="page-frame mx-auto max-w-7xl">
         {/* Header */}
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Team Splitter</h1>
-            <p className="text-sm text-gray-400">Member Distribution Across Indonesia</p>
+            <p className="eyebrow">Team Splitter</p>
+            <h1 className="hero-display-md mt-2">Member Distribution</h1>
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--ink-secondary)]">
+              Visualize where community members are located across Indonesia.
+            </p>
           </div>
           <div className="flex items-center gap-3">
             {geocoding && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Resolving locations...
               </span>
             )}
             {hasData && (
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium transition hover:bg-white/10">
+              <label className="soft-button-secondary cursor-pointer gap-2">
                 <Upload className="h-4 w-4" />
                 {loading ? "Processing..." : "Re-upload"}
                 <input
@@ -120,19 +120,21 @@ function DashboardPage() {
         </header>
 
         {!hasData ? (
-          <EmptyState loading={loading} onFile={handleFile} />
+          <div className="mt-8">
+            <EmptyState loading={loading} onFile={handleFile} />
+          </div>
         ) : (
-          <div className="space-y-6">
+          <div className="mt-8 space-y-8">
             <StatsCards cities={sortedCities} provinces={provinces} />
 
             {/* Map + Sidebar */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
               <div className="lg:col-span-3">
-                <div className="h-[clamp(440px,calc(100vh-340px),760px)]">
+                <div className="h-[clamp(440px,calc(100vh-360px),760px)]">
                   <Suspense
                     fallback={
-                      <div className="flex h-full items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-                        <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
+                      <div className="soft-card-flat flex h-full items-center justify-center">
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
                       </div>
                     }
                   >
@@ -155,7 +157,7 @@ function DashboardPage() {
             </div>
 
             {/* Color legend + table */}
-            <div className="flex flex-wrap gap-4 text-xs text-gray-400">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
               {[
                 { color: "#22c55e", label: "1–10 members" },
                 { color: "#eab308", label: "11–25 members" },
@@ -163,7 +165,7 @@ function DashboardPage() {
                 { color: "#ef4444", label: "50+ members" },
               ].map((item) => (
                 <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   {item.label}
                 </span>
               ))}
@@ -175,6 +177,6 @@ function DashboardPage() {
       </div>
 
       <RegionDrawer city={drawerCity} onClose={() => setDrawerCity(null)} />
-    </div>
+    </main>
   );
 }
