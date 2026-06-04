@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowUpDown, Download, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { type CityData, getMarkerColor } from "@/services/locationAggregator";
 
 interface LegendTableProps {
@@ -9,11 +9,14 @@ interface LegendTableProps {
 
 type SortKey = "city" | "province" | "count";
 
+const PAGE_SIZE = 10;
+
 export function LegendTable({ data, onSelectCity }: LegendTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("count");
   const [asc, setAsc] = useState(false);
   const [search, setSearch] = useState("");
   const [province, setProvince] = useState("all");
+  const [page, setPage] = useState(0);
 
   const provinces = useMemo(() => [...new Set(data.map((d) => d.province))].sort(), [data]);
 
@@ -30,6 +33,12 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
       return a[sortKey].localeCompare(b[sortKey]) * mul;
     });
   }, [data, search, province, sortKey, asc]);
+
+  useEffect(() => setPage(0), [search, province, sortKey, asc, data]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setAsc(!asc);
@@ -104,7 +113,7 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => (
+            {pageRows.map((row, i) => (
               <tr
                 key={`${row.city}-${i}`}
                 onClick={() => onSelectCity?.(row)}
@@ -113,12 +122,12 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
                 <td className="px-4 py-2.5 font-medium text-[var(--ink)] capitalize">{row.city}</td>
                 <td className="px-4 py-2.5 text-[var(--ink-secondary)]">{row.province}</td>
                 <td className="px-4 py-2.5">
-                  <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-black/[0.04] px-2 py-0.5 font-semibold text-[var(--ink)]">
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: getMarkerColor(row.count) }}
                     />
-                    <span className="font-semibold text-[var(--ink)]">{row.count}</span>
+                    {row.count}
                   </span>
                 </td>
               </tr>
@@ -133,6 +142,37 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination */}
+      {rows.length > 0 && (
+        <div className="flex items-center justify-between border-t border-[var(--line)] px-4 py-3 text-xs text-[var(--ink-muted)]">
+          <span>
+            {current * PAGE_SIZE + 1}–{Math.min((current + 1) * PAGE_SIZE, rows.length)} of{" "}
+            {rows.length}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={current === 0}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--line-strong)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:opacity-40"
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="px-1">
+              {current + 1} / {pageCount}
+            </span>
+            <button
+              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+              disabled={current >= pageCount - 1}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--line-strong)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:opacity-40"
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

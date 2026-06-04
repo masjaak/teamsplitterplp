@@ -4,11 +4,13 @@ import { Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { parseExcelFile } from "@/services/excelParser";
 import { aggregateByCity, type CityData } from "@/services/locationAggregator";
-import { aggregateByProvince } from "@/services/provinceAggregator";
+import { aggregateByProvince, type ProvinceData } from "@/services/provinceAggregator";
+import { resolveProvince } from "@/services/provinceResolver";
 import { geocodeCity } from "@/services/geocodingService";
+import { CoverageHero } from "@/components/distribution-map/CoverageHero";
 import { StatsCards } from "@/components/distribution-map/StatsCards";
 import { LegendTable } from "@/components/distribution-map/LegendTable";
-import { DashboardSidebar, type UploadInfo } from "@/components/distribution-map/DashboardSidebar";
+import { CommunityInsights, type UploadInfo } from "@/components/distribution-map/CommunityInsights";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
 import { EmptyState } from "@/components/distribution-map/EmptyState";
 
@@ -28,9 +30,11 @@ export const Route = createFileRoute("/distribution-map")({
   component: DashboardPage,
 });
 
+const isKnown = (p: string) => !!p && p.toLowerCase() !== "unknown";
+
 function DashboardPage() {
   const [cities, setCities] = useState<CityData[]>([]);
-  const [provinces, setProvinces] = useState<ReturnType<typeof aggregateByProvince>>([]);
+  const [provinces, setProvinces] = useState<ProvinceData[]>([]);
   const [uploadInfo, setUploadInfo] = useState<UploadInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
@@ -39,19 +43,17 @@ function DashboardPage() {
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-selecting the same file
+    e.target.value = "";
     if (!file) return;
     setLoading(true);
     try {
-      const members = await parseExcelFile(file);
+      const raw = await parseExcelFile(file);
+      // Infer province from city when missing/Unknown.
+      const members = raw.map((m) => ({ ...m, province: resolveProvince(m.city, m.province) }));
       const aggregated = aggregateByCity(members);
       setCities(aggregated);
       setProvinces(aggregateByProvince(members));
-      setUploadInfo({
-        fileName: file.name,
-        totalMembers: members.length,
-        uploadedAt: new Date(),
-      });
+      setUploadInfo({ fileName: file.name, totalMembers: members.length, uploadedAt: new Date() });
       toast.success(`Loaded ${members.length} members from ${aggregated.length} cities.`);
       void resolveMissing(aggregated);
     } catch (err) {
@@ -84,8 +86,18 @@ function DashboardPage() {
     setDrawerCity(city);
   };
 
+  // Fly to the strongest city within a region without opening the drawer.
+  const handleSelectRegion = (province: string) => {
+    const top = cities
+      .filter((c) => c.province === province)
+      .sort((a, b) => b.count - a.count)[0];
+    if (top) setFocusCity({ ...top });
+  };
+
   const hasData = cities.length > 0;
   const sortedCities = useMemo(() => [...cities].sort((a, b) => b.count - a.count), [cities]);
+  const knownProvinces = useMemo(() => provinces.filter((p) => isKnown(p.province)), [provinces]);
+  const totalMembers = useMemo(() => cities.reduce((s, c) => s + c.count, 0), [cities]);
 
   return (
     <main className="page-shell">
@@ -128,38 +140,32 @@ function DashboardPage() {
           </div>
         ) : (
           <div className="mt-8 space-y-8">
-            <StatsCards cities={sortedCities} provinces={provinces} />
+            {/* Coverage hero */}
+            <CoverageHero
+              totalMembers={totalMembers}
+              totalCities={cities.length}
+              totalProvinces={knownProvinces.length}
+              uploadedAt={uploadInfo?.uploadedAt ?? null}
+            />
 
-            {/* Map + Sidebar */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-              <div className="lg:col-span-3">
-                <div className="h-[clamp(440px,calc(100vh-360px),760px)]">
-                  <Suspense
-                    fallback={
-                      <div className="soft-card-flat flex h-full items-center justify-center">
-                        <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
-                      </div>
-                    }
-                  >
-                    <DistributionMap
-                      data={cities}
-                      focusCity={focusCity}
-                      onSelectCity={handleSelectCity}
-                    />
-                  </Suspense>
-                </div>
-              </div>
-              <div className="lg:col-span-1">
-                <DashboardSidebar
-                  cities={sortedCities}
-                  provinces={provinces}
-                  uploadInfo={uploadInfo}
+            {/* Hero map — full width */}
+            <div className="h-[clamp(440px,68vh,750px)]">
+              <Suspense
+                fallback={
+                  <div className="soft-card-flat flex h-full items-center justify-center">
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
+                  </div>
+                }
+              >
+                <DistributionMap
+                  data={cities}
+                  focusCity={focusCity}
                   onSelectCity={handleSelectCity}
                 />
-              </div>
+              </Suspense>
             </div>
 
-            {/* Color legend + table */}
+            {/* Color legend */}
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
               {[
                 { color: "#22c55e", label: "1–10 members" },
@@ -174,6 +180,19 @@ function DashboardPage() {
               ))}
             </div>
 
+            {/* Supporting stats */}
+            <StatsCards cities={sortedCities} provinces={knownProvinces} />
+
+            {/* Community insights */}
+            <CommunityInsights
+              cities={sortedCities}
+              provinces={knownProvinces}
+              uploadInfo={uploadInfo}
+              onSelectCity={handleSelectCity}
+              onSelectRegion={handleSelectRegion}
+            />
+
+            {/* Full table */}
             <LegendTable data={cities} onSelectCity={handleSelectCity} />
           </div>
         )}

@@ -24,6 +24,7 @@ function MapController({ focus }: { focus?: CityData | null }) {
 export function DistributionMap({ data, focusCity, onSelectCity }: DistributionMapProps) {
   const maxCount = data[0]?.count ?? 1;
   const markerRefs = useRef<Record<string, LeafletCircleMarker>>({});
+  const focusKey = focusCity ? keyOf(focusCity) : null;
 
   useEffect(() => {
     if (focusCity) markerRefs.current[keyOf(focusCity)]?.openPopup();
@@ -49,6 +50,7 @@ export function DistributionMap({ data, focusCity, onSelectCity }: DistributionM
           const color = getMarkerColor(city.count);
           const radius = getMarkerRadius(city.count, maxCount);
           const k = keyOf(city);
+          const focused = k === focusKey;
           return (
             <CircleMarker
               key={k}
@@ -56,13 +58,21 @@ export function DistributionMap({ data, focusCity, onSelectCity }: DistributionM
                 if (el) markerRefs.current[k] = el;
               }}
               center={[city.lat, city.lng]}
-              radius={radius}
-              pathOptions={{ color: "#ffffff", fillColor: color, fillOpacity: 0.9, weight: 2 }}
+              radius={focused ? radius + 4 : radius}
+              pathOptions={{
+                color: focused ? "#0e0e12" : "#ffffff",
+                fillColor: color,
+                fillOpacity: focused ? 1 : 0.9,
+                weight: focused ? 3 : 2,
+              }}
               eventHandlers={{
                 click: () => onSelectCity(city),
                 mouseover: (e: LeafletMouseEvent) => e.target.setStyle({ weight: 3, fillOpacity: 1 }),
                 mouseout: (e: LeafletMouseEvent) =>
-                  e.target.setStyle({ weight: 2, fillOpacity: 0.9 }),
+                  e.target.setStyle({
+                    weight: focused ? 3 : 2,
+                    fillOpacity: focused ? 1 : 0.9,
+                  }),
               }}
             >
               <Popup>
