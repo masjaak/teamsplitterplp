@@ -2,12 +2,18 @@ import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
 import type { CircleMarker as LeafletCircleMarker, LeafletMouseEvent } from "leaflet";
 import { type CityData, getMarkerColor, getMarkerRadius } from "@/services/locationAggregator";
+import { ProvinceChoropleth } from "./ProvinceChoropleth";
 import "leaflet/dist/leaflet.css";
+
+export type MapMode = "markers" | "heatmap";
 
 interface DistributionMapProps {
   data: CityData[];
+  mode?: MapMode;
+  membersByProvince?: Map<string, number>;
   focusCity?: CityData | null;
   onSelectCity: (city: CityData) => void;
+  onSelectProvince?: (province: string) => void;
 }
 
 const keyOf = (c: CityData) => `${c.city}-${c.lat.toFixed(3)}-${c.lng.toFixed(3)}`;
@@ -21,14 +27,21 @@ function MapController({ focus }: { focus?: CityData | null }) {
   return null;
 }
 
-export function DistributionMap({ data, focusCity, onSelectCity }: DistributionMapProps) {
+export function DistributionMap({
+  data,
+  mode = "markers",
+  membersByProvince,
+  focusCity,
+  onSelectCity,
+  onSelectProvince,
+}: DistributionMapProps) {
   const maxCount = data[0]?.count ?? 1;
   const markerRefs = useRef<Record<string, LeafletCircleMarker>>({});
   const focusKey = focusCity ? keyOf(focusCity) : null;
 
   useEffect(() => {
-    if (focusCity) markerRefs.current[keyOf(focusCity)]?.openPopup();
-  }, [focusCity]);
+    if (focusCity && mode === "markers") markerRefs.current[keyOf(focusCity)]?.openPopup();
+  }, [focusCity, mode]);
 
   return (
     <div className="soft-card-flat h-full">
@@ -46,7 +59,13 @@ export function DistributionMap({ data, focusCity, onSelectCity }: DistributionM
         />
         <MapController focus={focusCity} />
 
-        {data.map((city) => {
+        {mode === "heatmap" && membersByProvince ? (
+          <ProvinceChoropleth
+            membersByProvince={membersByProvince}
+            onSelectProvince={(p) => onSelectProvince?.(p)}
+          />
+        ) : (
+          data.map((city) => {
           const color = getMarkerColor(city.count);
           const radius = getMarkerRadius(city.count, maxCount);
           const k = keyOf(city);
@@ -90,7 +109,8 @@ export function DistributionMap({ data, focusCity, onSelectCity }: DistributionM
               </Popup>
             </CircleMarker>
           );
-        })}
+          })
+        )}
       </MapContainer>
 
       <style>{`

@@ -4,12 +4,26 @@ import { Loader2, MapPinned } from "lucide-react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { type CityData } from "@/services/locationAggregator";
-import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
-import { CoverageHero } from "@/components/distribution-map/CoverageHero";
+import { rowToSnapshot, type SnapshotRow, type SnapshotData } from "@/lib/distribution-snapshots";
+import {
+  buildProvinceStats,
+  communityMetrics,
+  type ProvinceStat,
+} from "@/services/provinceIntelligence";
+import { computeGrowth } from "@/services/growth";
+import { computeHealth } from "@/services/communityHealth";
+import { canonProvince, CHOROPLETH_SCALE } from "@/services/provinceGeo";
+import type { MapMode } from "@/components/distribution-map/DistributionMap";
 import { DatasetInfoCard } from "@/components/distribution-map/DatasetInfoCard";
-import { StatsCards } from "@/components/distribution-map/StatsCards";
+import { ExecutiveSummary } from "@/components/distribution-map/ExecutiveSummary";
+import { CoverageAnalytics } from "@/components/distribution-map/CoverageAnalytics";
+import { IntelligenceMetrics } from "@/components/distribution-map/IntelligenceMetrics";
+import { MapModeToggle } from "@/components/distribution-map/MapModeToggle";
+import { RegionalLeaderboard } from "@/components/distribution-map/RegionalLeaderboard";
+import { CommunityHealthCard } from "@/components/distribution-map/CommunityHealthCard";
+import { RegionComparison } from "@/components/distribution-map/RegionComparison";
 import { LegendTable } from "@/components/distribution-map/LegendTable";
-import { CommunityInsights } from "@/components/distribution-map/CommunityInsights";
+import { ProvinceDetailPanel } from "@/components/distribution-map/ProvinceDetailPanel";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
 
 const DistributionMap = lazy(() =>
@@ -22,37 +36,79 @@ export const Route = createFileRoute("/distribution-map")({
   head: () => ({
     meta: [
       { title: "Member Distribution — Team Splitter" },
-      { name: "description", content: "Member distribution across Indonesia." },
+      { name: "description", content: "Community intelligence across Indonesia." },
     ],
   }),
   component: DashboardPage,
 });
-
-const isKnown = (p: string) => !!p && p.toLowerCase() !== "unknown";
 
 function DashboardPage() {
   const row = useQuery(anyApi.distributionSnapshots.getActive, {}) as
     | SnapshotRow
     | null
     | undefined;
-  const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
+  const allRows = useQuery(anyApi.distributionSnapshots.listAll, {}) as
+    | SnapshotRow[]
+    | null
+    | undefined;
 
+  const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
+  const previousData = useMemo<SnapshotData | null>(() => {
+    if (!allRows) return null;
+    const archived = allRows.filter((r) => r.status !== "active");
+    return archived.length ? rowToSnapshot(archived[0]).data : null;
+  }, [allRows]);
+
+  const [mode, setMode] = useState<MapMode>("markers");
   const [focusCity, setFocusCity] = useState<CityData | null>(null);
   const [drawerCity, setDrawerCity] = useState<CityData | null>(null);
+  const [province, setProvince] = useState<ProvinceStat | null>(null);
 
   const cities = snapshot?.data.cities ?? [];
-  const provinces = snapshot?.data.provinces ?? [];
+
   const sortedCities = useMemo(() => [...cities].sort((a, b) => b.count - a.count), [cities]);
-  const knownProvinces = useMemo(() => provinces.filter((p) => isKnown(p.province)), [provinces]);
-  const totalMembers = useMemo(() => cities.reduce((s, c) => s + c.count, 0), [cities]);
+  const stats = useMemo(() => buildProvinceStats(cities), [cities]);
+  const metrics = useMemo(() => communityMetrics(cities, stats), [cities, stats]);
+  const health = useMemo(() => computeHealth(cities, stats), [cities, stats]);
+  const growth = useMemo(
+    () => computeGrowth(snapshot?.data ?? { cities: [], provinces: [] }, previousData),
+    [snapshot, previousData],
+  );
+
+  const membersByProvince = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of stats) m.set(canonProvince(s.province), s.members);
+    return m;
+  }, [stats]);
+  const statByCanon = useMemo(() => {
+    const m = new Map<string, ProvinceStat>();
+    for (const s of stats) m.set(canonProvince(s.province), s);
+    return m;
+  }, [stats]);
 
   const handleSelectCity = (city: CityData) => {
     setFocusCity({ ...city });
     setDrawerCity(city);
   };
-  const handleSelectRegion = (province: string) => {
-    const top = cities.filter((c) => c.province === province).sort((a, b) => b.count - a.count)[0];
+  const flyToProvince = (provinceName: string) => {
+    const top = cities
+      .filter((c) => c.province === provinceName)
+      .sort((a, b) => b.count - a.count)[0];
     if (top) setFocusCity({ ...top });
+  };
+  const openProvinceByName = (provinceName: string) => {
+    const s = stats.find((x) => x.province === provinceName);
+    if (s) {
+      setProvince(s);
+      flyToProvince(provinceName);
+    }
+  };
+  const openProvinceByCanon = (canon: string) => {
+    const s = statByCanon.get(canon);
+    if (s) {
+      setProvince(s);
+      flyToProvince(s.province);
+    }
   };
 
   const loading = row === undefined;
@@ -65,7 +121,7 @@ function DashboardPage() {
           <p className="eyebrow">Team Splitter</p>
           <h1 className="hero-display-md mt-2">Member Distribution</h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--ink-secondary)]">
-            Visualize where community members are located across Indonesia.
+            Community intelligence — where members are, which regions lead, and how they grow.
           </p>
         </header>
 
@@ -94,53 +150,80 @@ function DashboardPage() {
               totalMembers={snapshot.totalMembers}
             />
 
-            <CoverageHero
-              totalMembers={totalMembers}
-              totalCities={cities.length}
-              totalProvinces={knownProvinces.length}
-              uploadedAt={new Date(snapshot.uploadedAt)}
-            />
+            <ExecutiveSummary metrics={metrics} growth={growth} healthScore={health.score} />
 
-            {/* Hero map */}
-            <div className="h-[clamp(440px,68vh,750px)]">
-              <Suspense
-                fallback={
-                  <div className="soft-card-flat flex h-full items-center justify-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
-                  </div>
-                }
-              >
-                <DistributionMap data={cities} focusCity={focusCity} onSelectCity={handleSelectCity} />
-              </Suspense>
+            <CoverageAnalytics metrics={metrics} />
+
+            {/* Map with mode toggle */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-[var(--ink)]">Distribution Map</h2>
+                <MapModeToggle mode={mode} onChange={setMode} />
+              </div>
+              <div className="h-[clamp(440px,66vh,750px)]">
+                <Suspense
+                  fallback={
+                    <div className="soft-card-flat flex h-full items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
+                    </div>
+                  }
+                >
+                  <DistributionMap
+                    data={cities}
+                    mode={mode}
+                    membersByProvince={membersByProvince}
+                    focusCity={focusCity}
+                    onSelectCity={handleSelectCity}
+                    onSelectProvince={openProvinceByCanon}
+                  />
+                </Suspense>
+              </div>
+              {/* Dynamic legend */}
+              {mode === "markers" ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
+                  {[
+                    { color: "#22c55e", label: "1–10" },
+                    { color: "#eab308", label: "11–25" },
+                    { color: "#f97316", label: "26–50" },
+                    { color: "#ef4444", label: "50+" },
+                  ].map((i) => (
+                    <span key={i.label} className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i.color }} />
+                      {i.label} members
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
+                  {[...CHOROPLETH_SCALE].reverse().map((t) => (
+                    <span key={t.label} className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: t.color }} />
+                      {t.label} members
+                    </span>
+                  ))}
+                  <span className="text-[var(--ink-muted)]">· click a province for details</span>
+                </div>
+              )}
+            </section>
+
+            <IntelligenceMetrics metrics={metrics} />
+
+            <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <RegionalLeaderboard
+                  stats={stats}
+                  growthByProvince={growth.perProvince}
+                  hasPrevious={growth.hasPrevious}
+                  onSelectProvince={openProvinceByName}
+                />
+              </div>
+              <CommunityHealthCard health={health} />
             </div>
 
-            {/* Color legend */}
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
-              {[
-                { color: "#22c55e", label: "1–10 members" },
-                { color: "#eab308", label: "11–25 members" },
-                { color: "#f97316", label: "26–50 members" },
-                { color: "#ef4444", label: "50+ members" },
-              ].map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-
-            <StatsCards cities={sortedCities} provinces={knownProvinces} />
-
-            <CommunityInsights
-              cities={sortedCities}
-              provinces={knownProvinces}
-              uploadInfo={{
-                fileName: snapshot.name,
-                totalMembers: snapshot.totalMembers,
-                uploadedAt: new Date(snapshot.uploadedAt),
-              }}
-              onSelectCity={handleSelectCity}
-              onSelectRegion={handleSelectRegion}
+            <RegionComparison
+              stats={stats}
+              growthByProvince={growth.perProvince}
+              hasPrevious={growth.hasPrevious}
             />
 
             <LegendTable data={cities} onSelectCity={handleSelectCity} />
@@ -148,6 +231,7 @@ function DashboardPage() {
         )}
       </div>
 
+      <ProvinceDetailPanel stat={province} cities={cities} onClose={() => setProvince(null)} />
       <RegionDrawer city={drawerCity} onClose={() => setDrawerCity(null)} />
     </main>
   );
