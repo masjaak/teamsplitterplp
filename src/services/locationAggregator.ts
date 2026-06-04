@@ -6,6 +6,8 @@ export interface CityData {
   count: number;
   lat: number;
   lng: number;
+  members: string[];
+  resolved: boolean;
 }
 
 const CITY_COORDS: Record<string, [number, number]> = {
@@ -62,30 +64,35 @@ const CITY_COORDS: Record<string, [number, number]> = {
   "tangerang selatan": [-6.2886, 106.7186],
 };
 
-function getCoords(city: string): [number, number] | null {
+const INDONESIA_CENTER: [number, number] = [-2.5, 118];
+
+export function getStaticCoords(city: string): [number, number] | null {
   const key = city.toLowerCase().replace(/kota\s*/i, "").trim();
   return CITY_COORDS[key] || null;
 }
 
 export function aggregateByCity(members: MemberRow[]): CityData[] {
-  const map = new Map<string, { province: string; count: number }>();
+  const map = new Map<string, { province: string; names: string[] }>();
 
   for (const m of members) {
     const key = m.city.toLowerCase().trim();
     const existing = map.get(key);
-    if (existing) existing.count++;
-    else map.set(key, { province: m.province, count: 1 });
+    if (existing) existing.names.push(m.name);
+    else map.set(key, { province: m.province, names: [m.name] });
   }
 
   const result: CityData[] = [];
-  for (const [city, { province, count }] of map) {
-    const coords = getCoords(city);
-    if (coords) {
-      result.push({ city, province, count, lat: coords[0], lng: coords[1] });
-    } else {
-      const offset = result.length * 0.1;
-      result.push({ city, province, count, lat: -2.5 + offset, lng: 118 + offset });
-    }
+  for (const [city, { province, names }] of map) {
+    const coords = getStaticCoords(city);
+    result.push({
+      city,
+      province,
+      count: names.length,
+      lat: coords ? coords[0] : INDONESIA_CENTER[0],
+      lng: coords ? coords[1] : INDONESIA_CENTER[1],
+      members: names,
+      resolved: !!coords,
+    });
   }
 
   return result.sort((a, b) => b.count - a.count);
@@ -93,11 +100,11 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
 
 export function getMarkerColor(count: number): string {
   if (count <= 10) return "#22c55e";
-  if (count <= 20) return "#eab308";
+  if (count <= 25) return "#eab308";
   if (count <= 50) return "#f97316";
   return "#ef4444";
 }
 
 export function getMarkerRadius(count: number, maxCount: number): number {
-  return 8 + (count / maxCount) * 32;
+  return 8 + (count / Math.max(maxCount, 1)) * 28;
 }
