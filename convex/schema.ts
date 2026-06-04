@@ -53,12 +53,21 @@ export default defineSchema({
     // Empty / undefined for players who skip the field. Validated
     // client-side AND server-side against `src/lib/mood.ts` MOODS.
     mood: v.optional(v.string()),
+    // ----- Team registration (Phase 7.2) -------------------------------
+    // Squad a player self-registered with via "Register as Team". Distinct
+    // from `teamName` (assigned later by the splitter). Optional so every
+    // existing solo row stays valid with zero migration.
+    registeredTeamName: v.optional(v.string()),
+    // Captain flag within a registered squad. Optional; only the captain
+    // row is true. Solo players leave it undefined.
+    isCaptain: v.optional(v.boolean()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
     .index("by_isValid", ["isValid"])
     .index("by_roomId", ["roomId"])
-    .index("by_roomCode", ["roomCode"]),
+    .index("by_roomCode", ["roomCode"])
+    .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
 
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.

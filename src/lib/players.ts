@@ -108,6 +108,10 @@ export type Player = {
    * Never read by split / balance / Room Health Check.
    */
   mood?: string;
+  /** Squad this player self-registered with (Team mode). Empty for solo. */
+  registered_team_name?: string;
+  /** True only for the captain row of a registered squad. */
+  is_captain?: boolean;
 };
 
 export type NewPlayer = Omit<
@@ -133,6 +137,8 @@ export type ConvexPlayerRow = {
   teamName?: string;
   assignedRole?: string;
   mood?: string;
+  registeredTeamName?: string;
+  isCaptain?: boolean;
 };
 
 export function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -150,6 +156,8 @@ export function rowToPlayer(row: ConvexPlayerRow): Player {
     team_name: row.teamName ?? "",
     assigned_role: row.assignedRole ?? "",
     mood: row.mood,
+    registered_team_name: row.registeredTeamName ?? "",
+    is_captain: row.isCaptain ?? false,
   };
 }
 
@@ -360,4 +368,55 @@ export async function movePlayerToTeam(opts: {
   assignedRole?: string;
 }): Promise<void> {
   await client().mutation(api.players.movePlayerToTeam, opts);
+}
+
+// ---------------------------------------------------------------------------
+// Team registration (Phase 7.2)
+// ---------------------------------------------------------------------------
+
+export type TeamMemberInput = {
+  name: string;
+  nickname: string;
+  mainRole: Role;
+  secondaryRole?: Role | null;
+  rank: Rank;
+};
+
+/**
+ * Register a full squad in one atomic submission. Mains become status
+ * "Ready", reserves reuse the existing "Cadangan" status. Exactly one main
+ * must be flagged captain. Validation + audit happen server-side.
+ */
+export async function submitTeamToRoom(input: {
+  roomCode: string;
+  teamName: string;
+  mains: Array<TeamMemberInput & { isCaptain: boolean }>;
+  reserves: TeamMemberInput[];
+}): Promise<{ teamName: string; inserted: number }> {
+  const mapMember = (m: TeamMemberInput) => ({
+    name: m.name,
+    nickname: m.nickname,
+    mainRole: m.mainRole,
+    secondaryRole: m.secondaryRole ?? "",
+    rank: m.rank,
+  });
+  return (await client().mutation(api.players.submitTeamToRoom, {
+    roomCode: input.roomCode,
+    teamName: input.teamName,
+    mains: input.mains.map((m) => ({ ...mapMember(m), isCaptain: m.isCaptain })),
+    reserves: input.reserves.map(mapMember),
+  })) as { teamName: string; inserted: number };
+}
+
+/** Admin: dissolve a registered team (deletes its rows). */
+export async function removeTeamFromRoom(
+  roomCode: string,
+  teamName: string,
+  actorLabel?: string,
+): Promise<{ removed: number }> {
+  return (await client().mutation(api.players.removeTeamFromRoom, {
+    roomCode,
+    teamName,
+    actorLabel,
+  })) as { removed: number };
 }

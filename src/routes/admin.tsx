@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
@@ -373,13 +374,18 @@ function Dashboard() {
     [selectedRoom, validCount, now],
   );
 
+  // Phase 7.2 — keep self-registered squads intact during Split (default off).
+  const [preserveTeams, setPreserveTeams] = useState(false);
+
   async function handleSplit(reshuffle = false) {
     const eligible = players.filter((p) => p.is_valid);
     if (eligible.filter((p) => p.status !== "Cadangan").length < 5) {
       toast.error("Minimal butuh 5 player valid untuk split team.");
       return;
     }
-    const split = splitTeams(eligible, reshuffle);
+    const split = splitTeams(eligible, reshuffle, {
+      preserveRegisteredTeams: preserveTeams,
+    });
     setResult(split);
 
     // Pick a fresh random selection of branded identities from the full
@@ -724,6 +730,15 @@ function Dashboard() {
               <Stat label="Waiting List" value={stats.waiting} />
             </section>
 
+            {/* Registered Teams (Phase 7.2) — squad registrations,
+              * room composition stats, and dissolve. Derived from the
+              * existing players list (no extra fetch). */}
+            <RegisteredTeamsPanel
+              roomCode={selectedRoom.roomCode}
+              players={players}
+              actorLabel={adminLabel}
+            />
+
             {/* Room Health — pre-mabar sanity check (admin-only,
               * non-blocking). Hidden when room is empty + no bracket. */}
             <RoomHealthPanel room={selectedRoom} players={players} />
@@ -734,12 +749,21 @@ function Dashboard() {
             <AuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
 
             {/* Actions */}
-            <section className="mb-6 flex flex-wrap gap-2">
+            <section className="mb-6 flex flex-wrap items-center gap-2">
               <button onClick={() => handleSplit(false)} className="btn-primary">Split Team</button>
               <button onClick={() => handleSplit(true)} className="btn-secondary" disabled={!result}>Acak Ulang</button>
               <button onClick={handleReset} className="btn-secondary" disabled={!result}>Reset Teams</button>
               <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>Copy ke WhatsApp</button>
               <button onClick={handleExportCsv} className="btn-secondary">Export Player List</button>
+              <label className="ml-1 inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--ink-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={preserveTeams}
+                  onChange={(e) => setPreserveTeams(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--action)]"
+                />
+                Preserve Registered Teams
+              </label>
             </section>
 
             {/* Team result */}

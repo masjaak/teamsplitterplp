@@ -827,3 +827,150 @@ export const movePlayerToTeam = mutation({
     return null;
   },
 });
+
+// ---------------------------------------------------------------------------
+// Team registration (Phase 7.2)
+//
+// A captain registers a whole squad in one atomic submission. Creates one
+// `players` row per member, all sharing `registeredTeamName`. Mains are
+// status "Ready"; reserves reuse the existing "Cadangan" status (NO second
+// reserve system). Convex mutations are transactional: any validation throw
+// rolls back every insert, so a rejected team never half-writes.
+// ---------------------------------------------------------------------------
+
+const TEAM_MEMBER = {
+  name: v.string(),
+  nickname: v.string(),
+  mainRole: v.string(),
+  secondaryRole: v.optional(v.string()),
+  rank: v.string(),
+};
+
+export const submitTeamToRoom = mutation({
+  args: {
+    roomCode: v.string(),
+    teamName: v.string(),
+    mains: v.array(v.object({ ...TEAM_MEMBER, isCaptain: v.boolean() })),
+    reserves: v.array(v.object(TEAM_MEMBER)),
+  },
+  handler: async (ctx, args) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+
+    const teamName = args.teamName.trim();
+    if (teamName.length < 3) throw new ConvexError("Nama tim minimal 3 karakter.");
+    if (args.mains.length < 5 || args.mains.length > 7)
+      throw new ConvexError("Pemain inti harus 5–7 orang.");
+    if (args.reserves.length > 3) throw new ConvexError("Cadangan maksimal 3 orang.");
+
+    const captains = args.mains.filter((m) => m.isCaptain);
+    if (captains.length !== 1) throw new ConvexError("Tim harus punya tepat 1 kapten.");
+
+    const all = [...args.mains, ...args.reserves];
+    for (const m of all) {
+      if (!m.name.trim()) throw new ConvexError("Nama pemain belum diisi.");
+      if (!m.nickname.trim()) throw new ConvexError("Nickname pemain belum diisi.");
+      if (!m.mainRole) throw new ConvexError("Role pemain belum dipilih.");
+      if (!m.rank) throw new ConvexError("Rank pemain belum dipilih.");
+    }
+
+    // Duplicate nickname inside the same team.
+    const seen = new Set<string>();
+    for (const m of all) {
+      const key = normalize(m.nickname);
+      if (seen.has(key)) throw new ConvexError(`Nickname ganda di dalam tim: ${m.nickname}.`);
+      seen.add(key);
+    }
+
+    // Duplicate vs players already in this room, and duplicate team name.
+    const existing = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const existingNicks = new Set(existing.map((p) => normalize(p.nickname)));
+    for (const m of all) {
+      if (existingNicks.has(normalize(m.nickname)))
+        throw new ConvexError(`Nickname sudah terdaftar di room ini: ${m.nickname}.`);
+    }
+    const teamExists = existing.some(
+      (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === teamName.toLowerCase(),
+    );
+    if (teamExists) throw new ConvexError("Nama tim sudah dipakai di room ini.");
+
+    const now = Date.now();
+    const insert = (m: (typeof all)[number], status: string, isCaptain: boolean) =>
+      ctx.db.insert("players", {
+        name: m.name.trim(),
+        nickname: m.nickname.trim(),
+        mainRole: m.mainRole,
+        secondaryRole: m.secondaryRole ?? "",
+        rank: m.rank,
+        status,
+        isValid: true,
+        roomId: room._id,
+        roomCode: args.roomCode,
+        registeredTeamName: teamName,
+        isCaptain,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+    for (const m of args.mains) await insert(m, "Ready", m.isCaptain);
+    for (const m of args.reserves) await insert(m, "Cadangan", false);
+
+    const captainName = captains[0].name.trim();
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      action: "team.registered",
+      actorLabel: captainName || "Kapten",
+      targetType: "team",
+      targetLabel: teamName,
+      after: `${args.mains.length} inti, ${args.reserves.length} cadangan`,
+      createdAt: now,
+    });
+
+    return { teamName, inserted: all.length };
+  },
+});
+
+// Admin: dissolve a registered team (deletes its player rows). Used by the
+// "Bubarkan" action on a Team Card. Logged as team.removed.
+export const removeTeamFromRoom = mutation({
+  args: {
+    roomCode: v.string(),
+    teamName: v.string(),
+    actorLabel: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+
+    const target = args.teamName.trim().toLowerCase();
+    const rows = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const members = rows.filter(
+      (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === target,
+    );
+    for (const m of members) await ctx.db.delete(m._id);
+
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      action: "team.removed",
+      actorLabel: (args.actorLabel ?? "Admin").trim() || "Admin",
+      targetType: "team",
+      targetLabel: args.teamName.trim(),
+      before: `${members.length} pemain`,
+      createdAt: Date.now(),
+    });
+
+    return { removed: members.length };
+  },
+});

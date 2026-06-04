@@ -64,6 +64,7 @@ import {
   type PlayerMatchResult,
 } from "@/lib/player-match-result";
 import { isExcludedFromActive } from "@/lib/player-status";
+import { TeamRegisterForm } from "@/components/room/TeamRegisterForm";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -148,6 +149,7 @@ function RoomForm() {
   const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(
     null,
   );
+  const [regMode, setRegMode] = useState<"solo" | "team">("solo");
   // ---------------------------------------------------------------
   // Reactive room/players/bracket data via Convex websocket.
   //
@@ -462,10 +464,37 @@ function RoomForm() {
                 ) : null}
               </div>
             ) : (
-              <form
-                onSubmit={onSubmit}
-                className="mx-auto w-full max-w-[520px] soft-card p-6 space-y-4 sm:p-7"
-              >
+              <div className="mx-auto w-full max-w-[520px] space-y-4">
+                {/* Registration mode selector. Solo = current flow (default). */}
+                <div className="inline-flex rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] p-1">
+                  {(["solo", "team"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setRegMode(m)}
+                      className={
+                        "rounded-[9px] px-4 py-1.5 text-sm font-medium transition-colors " +
+                        (regMode === m
+                          ? "bg-[var(--action)] text-white"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink)]")
+                      }
+                    >
+                      {m === "solo" ? "Solo Player" : "Daftar Tim"}
+                    </button>
+                  ))}
+                </div>
+
+                {regMode === "team" ? (
+                  <TeamRegisterForm
+                    roomCode={roomCode}
+                    room={room}
+                    onRegistered={(lock) => setSubmittedLock(lock)}
+                  />
+                ) : (
+                  <form
+                    onSubmit={onSubmit}
+                    className="soft-card p-6 space-y-4 sm:p-7"
+                  >
                 <Field label="Nama" error={errors.name}>
                   <input
                     type="text"
@@ -575,6 +604,8 @@ function RoomForm() {
                   {submitting ? "Mengirim..." : "Masuk List Mabar"}
                 </button>
               </form>
+                )}
+              </div>
             )}
 
             {/* Public sections — visible to everyone (browse mode), per

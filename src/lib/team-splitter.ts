@@ -105,7 +105,23 @@ function computeNote(slots: TeamSlot[]): string {
   return "Tim cukup balance.";
 }
 
-export function splitTeams(players: Player[], reshuffle = false): SplitResult {
+export type SplitOptions = {
+  /**
+   * When true, players who registered as a squad (registered_team_name set)
+   * stay together as intact teams; only solo players are balanced into the
+   * remaining slots. Default false → original "break all" behavior.
+   */
+  preserveRegisteredTeams?: boolean;
+};
+
+export function splitTeams(
+  players: Player[],
+  reshuffle = false,
+  opts: SplitOptions = {},
+): SplitResult {
+  if (opts.preserveRegisteredTeams) {
+    return splitTeamsPreserve(players, reshuffle);
+  }
   const pool = buildPool(players, reshuffle);
   const teams: Team[] = [];
 
@@ -135,6 +151,72 @@ export function splitTeams(players: Player[], reshuffle = false): SplitResult {
   }
 
   return { teams, waitingList: remaining };
+}
+
+// ---------------------------------------------------------------------------
+// Preserve Registered Teams (Phase 7.2)
+//
+// Keeps self-registered squads intact and only balances solo players into
+// the remaining teams using the EXISTING splitTeams() engine. Registered
+// reserves (status "Cadangan") stay benched in the waiting list, available
+// to the unchanged promote/substitute flow.
+// ---------------------------------------------------------------------------
+
+/** Fill CORE_ROLES from a squad's members, keeping the squad as-is (no cross-team rank target). */
+function seedTeamFromMembers(members: Player[]): { slots: TeamSlot[]; overflow: Player[] } {
+  const slots: TeamSlot[] = CORE_ROLES.map((role) => ({ role, player: null, forced: false }));
+  const remaining = [...members];
+  for (const slot of slots) {
+    const pick = pickForSlot(slot.role, remaining, null);
+    if (!pick) break;
+    slot.player = remaining[pick.idx];
+    slot.forced = pick.forced;
+    remaining.splice(pick.idx, 1);
+  }
+  return { slots, overflow: remaining };
+}
+
+function splitTeamsPreserve(players: Player[], reshuffle: boolean): SplitResult {
+  const valid = players.filter((p) => p.is_valid);
+  const groups = new Map<string, Player[]>();
+  const solo: Player[] = [];
+  for (const p of valid) {
+    const team = (p.registered_team_name ?? "").trim();
+    if (team) {
+      const arr = groups.get(team) ?? [];
+      arr.push(p);
+      groups.set(team, arr);
+    } else {
+      solo.push(p);
+    }
+  }
+
+  const teams: Team[] = [];
+  const waitingList: Player[] = [];
+
+  for (const members of groups.values()) {
+    const mains = members.filter((m) => m.status !== "Cadangan");
+    const reserves = members.filter((m) => m.status === "Cadangan");
+    if (mains.length === 0) {
+      waitingList.push(...reserves);
+      continue;
+    }
+    const { slots, overflow } = seedTeamFromMembers(mains);
+    teams.push({ index: 0, slots, note: computeNote(slots) });
+    waitingList.push(...overflow, ...reserves);
+  }
+
+  // Solo players go through the unchanged balancer.
+  const soloResult = splitTeams(solo, reshuffle);
+  teams.push(...soloResult.teams);
+  waitingList.push(...soloResult.waitingList);
+
+  // Sequential numbering across preserved + solo teams.
+  teams.forEach((t, i) => {
+    t.index = i + 1;
+  });
+
+  return { teams, waitingList };
 }
 
 export function formatWhatsApp(
