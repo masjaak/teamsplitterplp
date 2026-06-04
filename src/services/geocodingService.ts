@@ -33,7 +33,8 @@ export async function geocodeCity(
   if (cache[key]) return cache[key];
 
   try {
-    const q = encodeURIComponent(`${city}, ${province}, Indonesia`);
+    const region = province && province.toLowerCase() !== "unknown" ? province : "";
+    const q = encodeURIComponent([city, region, "Indonesia"].filter(Boolean).join(", "));
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`,
       { headers: { Accept: "application/json" } },
