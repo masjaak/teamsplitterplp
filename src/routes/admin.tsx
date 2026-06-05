@@ -2862,7 +2862,7 @@ function BracketSection({
   const [bracketView, setBracketView] = useState<"list" | "bracket">("list");
 
   return (
-    <section className="mb-8">
+    <section className="mb-6">
       <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">
         Bracket Match
         {bracket && (

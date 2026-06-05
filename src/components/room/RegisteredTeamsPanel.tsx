@@ -43,9 +43,9 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
   };
 
   return (
-    <section className="mt-6">
-      {/* Room statistics */}
-      <div className="grid grid-cols-3 gap-3">
+    <section className="mb-6 space-y-6">
+      {/* Room composition */}
+      <div className="grid grid-cols-3 gap-4">
         {stats.map((s) => (
           <div key={s.label} className="soft-card !p-4">
             <div className="flex items-center gap-2 text-[var(--ink-muted)]">
@@ -58,46 +58,67 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
       </div>
 
       {/* Registered teams */}
-      <h3 className="mt-6 mb-3 text-sm font-semibold text-[var(--ink)]">
-        Registered Teams ({teams.length})
-      </h3>
-      {teams.length > 0 && <TeamRegistrationSummary teams={teams} />}
-      {teams.length === 0 ? (
-        <div className="soft-card-empty text-sm">Belum ada tim terdaftar di room ini.</div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {teams.map((t) => (
-            <button
-              key={t.teamName}
-              onClick={() => setOpen(t)}
-              className="soft-card !p-4 text-left transition-colors hover:bg-[var(--surface-frame)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="truncate font-semibold text-[var(--ink)]">{t.teamName}</span>
-                <span
-                  className={
-                    "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase " +
-                    (t.status === "FULL"
-                      ? "bg-emerald-500/15 text-emerald-700"
-                      : "bg-amber-500/15 text-amber-700")
-                  }
-                >
-                  {t.status}
-                </span>
-              </div>
-              <p className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-                <Crown className="h-3 w-3 text-amber-500" />
-                {t.captain?.name ?? "—"}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[var(--ink-secondary)]">
-                <span>Main: {t.mains.length}</span>
-                <span>Reserve: {t.reserves.length}</span>
-                <span>Avg: {t.averageRankLabel}</span>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="space-y-4">
+        <h3 className="text-sm font-semibold text-[var(--ink)]">
+          Registered Teams ({teams.length})
+        </h3>
+        {teams.length > 0 && <TeamRegistrationSummary teams={teams} />}
+        {teams.length === 0 ? (
+          <div className="soft-card-empty text-sm">Belum ada tim terdaftar di room ini.</div>
+        ) : (
+          <div
+            className={
+              "grid gap-4 " + (teams.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")
+            }
+          >
+            {teams.map((t) => (
+              <button
+                key={t.teamName}
+                onClick={() => setOpen(t)}
+                className="soft-card flex flex-col gap-3 text-left transition-colors hover:bg-[var(--surface-frame)]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-semibold tracking-tight text-[var(--ink)] uppercase">
+                      {t.teamName}
+                    </p>
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+                      <Crown className="h-3 w-3 text-amber-500" />
+                      Captain: {t.captain?.name ?? "—"}
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase " +
+                      (t.status === "FULL"
+                        ? "bg-emerald-500/15 text-emerald-700"
+                        : "bg-amber-500/15 text-amber-700")
+                    }
+                  >
+                    {t.status === "FULL" ? "Full Team" : "Partial Team"}
+                  </span>
+                </div>
+
+                <div className="text-sm">
+                  <span className="font-semibold text-[var(--ink)]">{t.mains.length} Players</span>
+                  <span className="text-[var(--ink-muted)]"> · {t.averageRankLabel} Average</span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {t.mains.map((m, i) => (
+                    <span
+                      key={m.id ?? i}
+                      className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]"
+                    >
+                      {m.main_role}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Details drawer */}
       <AnimatePresence>
