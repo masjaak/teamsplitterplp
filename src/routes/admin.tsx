@@ -35,6 +35,7 @@ import {
 } from "@/lib/room-health-check";
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
+import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
@@ -2750,6 +2751,12 @@ function BracketSection({
   const matches = board?.matches ?? [];
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
+  // Phase 8 — bracket creation controls.
+  const [createMode, setCreateMode] = useState<"single_elimination" | "double_elimination">(
+    "single_elimination",
+  );
+  const [creationMode, setCreationMode] = useState<"random" | "manual">("random");
+  const [seedOrder, setSeedOrder] = useState<string[]>([]);
 
   // No-op stub kept for compatibility with onChanged call sites.
   // Reactive useQuery handles the refresh automatically.
@@ -2770,9 +2777,20 @@ function BracketSection({
     });
   }, [splitResult, brandedSelection]);
 
+  // Keep the manual seed order in sync with the generated team list.
+  useEffect(() => {
+    setSeedOrder(teamNames);
+  }, [teamNames]);
+
+  const dePow2 = (n: number) => n >= 4 && (n & (n - 1)) === 0;
+
   async function handleGenerate() {
     if (teamNames.length < 2) {
       toast.error("Split team dulu (minimal 2 team) sebelum generate bracket.");
+      return;
+    }
+    if (createMode === "double_elimination" && !dePow2(teamNames.length)) {
+      toast.error("Double elimination butuh 4, 8, 16, 32, atau 64 team.");
       return;
     }
     if (
@@ -2781,12 +2799,20 @@ function BracketSection({
     ) {
       return;
     }
+    // Manual seeding uses the admin-arranged order; random uses the
+    // split output order (server seeds by array position either way).
+    const orderedTeams =
+      creationMode === "manual" && seedOrder.length === teamNames.length
+        ? seedOrder
+        : teamNames;
     setBusy(true);
     try {
       await createBracketFromGeneratedTeams({
         roomCode,
         title: `Bracket ${roomTitle}`,
-        teamNames,
+        teamNames: orderedTeams,
+        bracketMode: createMode,
+        creationMode,
       });
       toast.success("Bracket dibuat.");
       await reload();
@@ -2827,6 +2853,7 @@ function BracketSection({
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
+  const isDE = bracket?.bracketMode === "double_elimination";
   // Editor (state value: "list") = full edit cards per round (default;
   // preserves existing edit muscle-memory). Bracket Board (state
   // value: "bracket") = read-only column-per-round overview.
@@ -2836,7 +2863,114 @@ function BracketSection({
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Bracket Match</h2>
+      <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">
+        Bracket Match
+        {bracket && (
+          <span className="ml-2 inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+            {bracket.bracketMode === "double_elimination"
+              ? "Double Elimination"
+              : "Single Elimination"}
+          </span>
+        )}
+      </h2>
+
+      {/* Creation controls (only meaningful before/when generating). */}
+      {!bracket && teamNames.length >= 2 && (
+        <div className="mb-3 space-y-2 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Format
+            </span>
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="radio"
+                checked={createMode === "single_elimination"}
+                onChange={() => setCreateMode("single_elimination")}
+                className="accent-[var(--action)]"
+              />
+              Single Elimination
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="radio"
+                checked={createMode === "double_elimination"}
+                onChange={() => setCreateMode("double_elimination")}
+                className="accent-[var(--action)]"
+              />
+              Double Elimination
+              {!dePow2(teamNames.length) && (
+                <span className="text-xs text-[var(--ink-muted)]">(butuh 4/8/16/32/64 team)</span>
+              )}
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Seeding
+            </span>
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="radio"
+                checked={creationMode === "random"}
+                onChange={() => setCreationMode("random")}
+                className="accent-[var(--action)]"
+              />
+              Random
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="radio"
+                checked={creationMode === "manual"}
+                onChange={() => setCreationMode("manual")}
+                className="accent-[var(--action)]"
+              />
+              Manual
+            </label>
+          </div>
+          {creationMode === "manual" && (
+            <ol className="mt-1 space-y-1">
+              {seedOrder.map((t, i) => (
+                <li
+                  key={t}
+                  className="flex items-center gap-2 rounded-[8px] bg-[var(--surface)] px-2 py-1 text-xs"
+                >
+                  <span className="w-5 font-semibold text-[var(--ink-muted)]">{i + 1}</span>
+                  <span className="flex-1 truncate text-[var(--ink)]">{t}</span>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() =>
+                      setSeedOrder((arr) => {
+                        const a = [...arr];
+                        [a[i - 1], a[i]] = [a[i], a[i - 1]];
+                        return a;
+                      })
+                    }
+                    className="rounded px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-30"
+                    aria-label="Naik"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === seedOrder.length - 1}
+                    onClick={() =>
+                      setSeedOrder((arr) => {
+                        const a = [...arr];
+                        [a[i + 1], a[i]] = [a[i], a[i + 1]];
+                        return a;
+                      })
+                    }
+                    className="rounded px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-30"
+                    aria-label="Turun"
+                  >
+                    ▼
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
 
       <div className="mb-3 flex flex-wrap gap-2">
         <button
@@ -2932,7 +3066,19 @@ function BracketSection({
               </div>
             </div>
           )}
-          {bracketView === "list" ? (
+          {isDE ? (
+            bracketView === "list" ? (
+              <DoubleElimEditor
+                matches={matches}
+                players={players}
+                onChanged={reload}
+                roomId={roomId}
+                actorLabel={actorLabel}
+              />
+            ) : (
+              <DoubleElimBoard matches={matches} />
+            )
+          ) : bracketView === "list" ? (
             [...grouped.keys()]
               .sort((a, b) => a - b)
               .map((round) => (
@@ -2982,6 +3128,53 @@ function BracketSection({
         </div>
       )}
     </section>
+  );
+}
+
+function DoubleElimEditor({
+  matches,
+  players,
+  onChanged,
+  roomId,
+  actorLabel,
+}: {
+  matches: BracketMatchRow[];
+  players: Player[];
+  onChanged: () => void;
+  roomId: string;
+  actorLabel: string;
+}) {
+  const sections: { key: string; label: string }[] = [
+    { key: "winner", label: "Winner Bracket" },
+    { key: "loser", label: "Lower Bracket" },
+    { key: "grand_final", label: "Grand Final" },
+  ];
+  return (
+    <>
+      {sections.map((s) => {
+        const inSection = matches
+          .filter((m) => (m.bracketSection ?? "winner") === s.key)
+          .sort((a, b) => a.round - b.round || a.matchNumber - b.matchNumber);
+        if (inSection.length === 0) return null;
+        return (
+          <div key={s.key} className="soft-card p-4">
+            <h3 className="mb-3 text-base font-semibold">{s.label}</h3>
+            <div className="grid gap-3 md:grid-cols-2">
+              {inSection.map((m) => (
+                <BracketMatchCard
+                  key={m._id}
+                  match={m}
+                  players={players}
+                  onChanged={onChanged}
+                  roomId={roomId}
+                  actorLabel={actorLabel}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </>
   );
 }
 

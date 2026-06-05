@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, Crown, Users, Shield } from "lucide-react";
 import { toast } from "sonner";
 import type { Player } from "@/lib/players";
-import { removeTeamFromRoom } from "@/lib/players";
+import { removeTeamFromRoom, RANKS, rankWeight } from "@/lib/players";
 import {
   groupRegisteredTeams,
   roomComposition,
@@ -61,6 +61,7 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
       <h3 className="mt-6 mb-3 text-sm font-semibold text-[var(--ink)]">
         Registered Teams ({teams.length})
       </h3>
+      {teams.length > 0 && <TeamRegistrationSummary teams={teams} />}
       {teams.length === 0 ? (
         <div className="soft-card-empty text-sm">Belum ada tim terdaftar di room ini.</div>
       ) : (
@@ -195,6 +196,46 @@ function RosterList({ title, players }: { title: string; players: Player[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function TeamRegistrationSummary({ teams }: { teams: RegisteredTeam[] }) {
+  const everyone = teams.flatMap((t) => [...t.mains, ...t.reserves]);
+  const totalPlayers = everyone.length;
+  const avgIdx =
+    totalPlayers === 0
+      ? 0
+      : Math.round(everyone.reduce((s, p) => s + rankWeight(p.rank), 0) / totalPlayers);
+  const avgRank = totalPlayers === 0 ? "—" : RANKS[Math.max(0, Math.min(RANKS.length - 1, avgIdx))];
+
+  const roleCounts = new Map<string, number>();
+  for (const p of everyone) roleCounts.set(p.main_role, (roleCounts.get(p.main_role) ?? 0) + 1);
+  const topRoles = [...roleCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([role, n]) => `${role} (${n})`)
+    .join(", ");
+
+  const items = [
+    { label: "Teams", value: String(teams.length) },
+    { label: "Players", value: String(totalPlayers) },
+    { label: "Average Rank", value: avgRank },
+    { label: "Top Roles", value: topRoles || "—" },
+  ];
+
+  return (
+    <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {items.map((it) => (
+        <div key={it.label} className="rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+          <p className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            {it.label}
+          </p>
+          <p className="mt-1 truncate text-sm font-semibold text-[var(--ink)]" title={it.value}>
+            {it.value}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

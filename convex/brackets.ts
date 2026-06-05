@@ -2,6 +2,10 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
+import {
+  buildDoubleEliminationStructure,
+  isPowerOfTwo,
+} from "./double_elim_builder";
 import { canSwapMatchTeam } from "./swap_match_team_guard";
 
 // ---------------------------------------------------------------------------
@@ -123,10 +127,19 @@ export const createBracketFromGeneratedTeams = mutation({
     roomCode: v.string(),
     title: v.string(),
     teamNames: v.array(v.string()),
+    // Phase 8 — optional. Omitted → single elimination (unchanged path).
+    bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    creationMode: v.optional(v.string()), // "random" | "manual"
   },
-  handler: async (ctx, { roomCode, title, teamNames }) => {
+  handler: async (ctx, { roomCode, title, teamNames, bracketMode, creationMode }) => {
     if (teamNames.length < 2) {
       throw new ConvexError("Butuh minimal 2 team untuk generate bracket.");
+    }
+    const isDouble = bracketMode === "double_elimination";
+    if (isDouble && !isPowerOfTwo(teamNames.length)) {
+      throw new ConvexError(
+        "Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).",
+      );
     }
 
     // Reset any prior bracket for this room.
@@ -136,22 +149,34 @@ export const createBracketFromGeneratedTeams = mutation({
     const bracketId = await ctx.db.insert("brackets", {
       roomCode,
       title: title.trim() || "Bracket Mabar",
-      mode: "Single Elimination",
+      mode: isDouble ? "Double Elimination" : "Single Elimination",
+      bracketMode: isDouble ? "double_elimination" : "single_elimination",
+      creationMode: creationMode === "manual" ? "manual" : "random",
       status: BRACKET_STATUS.Active,
       createdAt: now,
       updatedAt: now,
     });
 
-    // Build the FULL tree upfront (every round, every match, with
-    // nextMatchNumber + nextSlot wiring). Persist via a 2-pass insert:
-    //   pass 1: insert all matches without nextMatchId (we don't have
-    //           the Convex IDs yet; only the seed matchNumber).
-    //   pass 2: patch nextMatchId on each match by looking up the
-    //           target match's Convex ID via the seed-matchNumber map.
-    const structure = buildSingleEliminationStructure(teamNames);
+    // Build the FULL tree upfront. Both builders emit matchNumber-keyed
+    // graphs with winner wiring; the DE builder additionally emits loser
+    // drop wiring + a bracketSection per match. Persist via 2-pass insert.
+    type Seed = {
+      round: number;
+      matchNumber: number;
+      teamA?: string;
+      teamB?: string;
+      section?: "winner" | "loser" | "grand_final";
+      nextMatchNumber?: number;
+      nextSlot?: "A" | "B";
+      loserNextMatchNumber?: number;
+      loserNextSlot?: "A" | "B";
+    };
+    const seeds: Seed[] = isDouble
+      ? buildDoubleEliminationStructure(teamNames).matches
+      : buildSingleEliminationStructure(teamNames).matches;
 
     const idByMatchNumber = new Map<number, unknown>();
-    for (const seed of structure.matches) {
+    for (const seed of seeds) {
       const id = await ctx.db.insert("bracketMatches", {
         bracketId,
         roomCode,
@@ -160,22 +185,29 @@ export const createBracketFromGeneratedTeams = mutation({
         teamAName: seed.teamA,
         teamBName: seed.teamB,
         status: MATCH_STATUS.Upcoming,
+        bracketSection: seed.section,
         createdAt: now,
         updatedAt: now,
       });
       idByMatchNumber.set(seed.matchNumber, id);
     }
 
-    // Wire nextMatchId / nextSlot.
-    for (const seed of structure.matches) {
-      if (seed.nextMatchNumber === undefined) continue;
+    // Wire winner + loser links.
+    for (const seed of seeds) {
       const myId = idByMatchNumber.get(seed.matchNumber);
-      const targetId = idByMatchNumber.get(seed.nextMatchNumber);
-      if (!myId || !targetId) continue;
-      await ctx.db.patch(myId as never, {
-        nextMatchId: targetId as never,
-        nextSlot: seed.nextSlot,
-      });
+      if (!myId) continue;
+      const patch: Record<string, unknown> = {};
+      if (seed.nextMatchNumber !== undefined) {
+        patch.nextMatchId = idByMatchNumber.get(seed.nextMatchNumber);
+        patch.nextSlot = seed.nextSlot;
+      }
+      if (seed.loserNextMatchNumber !== undefined) {
+        patch.loserNextMatchId = idByMatchNumber.get(seed.loserNextMatchNumber);
+        patch.loserNextSlot = seed.loserNextSlot;
+      }
+      if (Object.keys(patch).length > 0) {
+        await ctx.db.patch(myId as never, patch as never);
+      }
     }
 
     return { bracketId };
@@ -224,6 +256,7 @@ export const updateMatchResult = mutation({
     });
 
     await propagateWinner(ctx, matchId, winnerTeamName);
+    if (loser) await propagateLoser(ctx, matchId, loser);
     return null;
   },
 });
@@ -237,6 +270,7 @@ export const resetMatchResult = mutation({
       throw new ConvexError("BYE tidak bisa di-reset.");
     }
     const oldWinner = match.winnerTeamName;
+    const oldLoser = match.loserTeamName;
     await ctx.db.patch(matchId, {
       teamAScore: undefined,
       teamBScore: undefined,
@@ -252,6 +286,11 @@ export const resetMatchResult = mutation({
     // their team slots / status get cleared.
     if (oldWinner) {
       await cascadeClearDownstream(ctx, matchId, oldWinner);
+    }
+    // Double-elim: the loser was dropped into the lower bracket — clear
+    // it from there too (no-op for single-elim, which has no loser link).
+    if (oldLoser) {
+      await cascadeClearLoserDrop(ctx, matchId, oldLoser);
     }
     // Bracket goes back to Active if it was Finished due to this
     // chain.
@@ -368,6 +407,72 @@ async function propagateWinner(
     [slotField]: winnerTeamName,
     updatedAt: Date.now(),
   });
+}
+
+/**
+ * Double-elimination loser drop. When a WB match finishes, its loser is
+ * placed into the wired lower-bracket slot. No-op for single-elim matches
+ * (no `loserNextMatchId`).
+ */
+async function propagateLoser(
+  ctx: { db: any },
+  matchId: unknown,
+  loserTeamName: string,
+): Promise<void> {
+  const match = await ctx.db.get(matchId);
+  if (!match || !match.loserNextMatchId) return;
+  const slotField = match.loserNextSlot === "B" ? "teamBName" : "teamAName";
+  await ctx.db.patch(match.loserNextMatchId, {
+    [slotField]: loserTeamName,
+    updatedAt: Date.now(),
+  });
+}
+
+/**
+ * Reverts a dropped loser from the lower bracket when a WB match is reset.
+ * Mirrors cascadeClearDownstream but follows `loserNextMatchId`. Recurses
+ * through any downstream matches that already consumed the dropped team.
+ * No-op for single-elim.
+ */
+async function cascadeClearLoserDrop(
+  ctx: { db: any },
+  matchId: unknown,
+  oldLoserTeamName: string | undefined,
+): Promise<void> {
+  const match = await ctx.db.get(matchId);
+  if (!match || !match.loserNextMatchId || !oldLoserTeamName) return;
+  const target = await ctx.db.get(match.loserNextMatchId);
+  if (!target) return;
+  const slotField = match.loserNextSlot === "B" ? "teamBName" : "teamAName";
+  const current = match.loserNextSlot === "B" ? target.teamBName : target.teamAName;
+  if (current !== oldLoserTeamName) return;
+
+  // If the target already played with this team, revert it first.
+  if (target.status === MATCH_STATUS.Finished) {
+    await cascadeClearDownstream(ctx, target._id, target.winnerTeamName);
+    await cascadeClearLoserDrop(ctx, target._id, target.loserTeamName);
+    await ctx.db.patch(target._id, {
+      teamAScore: undefined,
+      teamBScore: undefined,
+      winnerTeamName: undefined,
+      loserTeamName: undefined,
+      status: MATCH_STATUS.Upcoming,
+      updatedAt: Date.now(),
+    });
+  }
+  await ctx.db.patch(target._id, { [slotField]: undefined, updatedAt: Date.now() });
+
+  const bracket = await ctx.db
+    .query("brackets")
+    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", match.roomCode))
+    .unique();
+  if (bracket && bracket.status === BRACKET_STATUS.Finished) {
+    await ctx.db.patch(bracket._id, {
+      status: BRACKET_STATUS.Active,
+      championTeamName: undefined,
+      updatedAt: Date.now(),
+    });
+  }
 }
 
 /**

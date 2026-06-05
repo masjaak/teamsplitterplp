@@ -93,6 +93,10 @@ export default defineSchema({
     championTeamName: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
+    // Phase 8 — tournament engine. Optional so every existing bracket
+    // (which has none of these) keeps working as single-elimination.
+    bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    creationMode: v.optional(v.string()), // "random" | "manual"
   }).index("by_roomCode", ["roomCode"]),
 
   bracketMatches: defineTable({
@@ -115,6 +119,11 @@ export default defineSchema({
     nextSlot: v.optional(v.string()), // "A" | "B"
     createdAt: v.number(),
     updatedAt: v.number(),
+    // Phase 8 — double elimination. Optional: single-elim matches leave
+    // these undefined and behave exactly as before.
+    bracketSection: v.optional(v.string()), // "winner" | "loser" | "grand_final"
+    loserNextMatchId: v.optional(v.id("bracketMatches")),
+    loserNextSlot: v.optional(v.string()), // "A" | "B"
   })
     .index("by_bracketId", ["bracketId"])
     .index("by_roomCode", ["roomCode"]),

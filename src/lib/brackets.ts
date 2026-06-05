@@ -13,6 +13,10 @@ export type BracketRow = {
   championTeamName?: string;
   createdAt: number;
   updatedAt: number;
+  /** Phase 8 — "single_elimination" | "double_elimination" (absent = single). */
+  bracketMode?: string;
+  /** "random" | "manual" */
+  creationMode?: string;
 };
 
 export type BracketMatchRow = {
@@ -41,6 +45,11 @@ export type BracketMatchRow = {
   nextMatchId?: string;
   /** "A" or "B" — which slot of `nextMatchId` the winner lands in. */
   nextSlot?: string;
+  /** Phase 8 — "winner" | "loser" | "grand_final" (absent = single-elim). */
+  bracketSection?: string;
+  /** Double-elim: match the LOSER drops into. */
+  loserNextMatchId?: string;
+  loserNextSlot?: string;
   createdAt: number;
   updatedAt: number;
 };
@@ -64,6 +73,10 @@ export async function createBracketFromGeneratedTeams(input: {
   roomCode: string;
   title: string;
   teamNames: string[];
+  /** Phase 8 — "single_elimination" | "double_elimination". Default single. */
+  bracketMode?: "single_elimination" | "double_elimination";
+  /** "random" | "manual" — `teamNames` order IS the seeding for manual. */
+  creationMode?: "random" | "manual";
 }): Promise<{ bracketId: string }> {
   return (await client().mutation(
     api.brackets.createBracketFromGeneratedTeams,

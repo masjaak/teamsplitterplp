@@ -58,6 +58,7 @@ import { buildMatchScheduleText } from "@/lib/share-match-schedule";
 import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
+import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   derivePlayerMatchResult,
@@ -1462,6 +1463,7 @@ function PublicBracketSectionImpl({
   // Legacy data → list view is more useful (no progression to draw).
   // Memoised so the effect below stabilises and doesn't loop.
   const legacy = useMemo(() => isLegacyBracket(matches), [matches]);
+  const isDE = bracket?.bracketMode === "double_elimination";
   // One-time switch: if the bracket is legacy, flip the toggle to
   // List so the default render is the existing card schedule. Admin
   // can still flip to Board (will show the legacy warning banner).
@@ -1557,11 +1559,19 @@ function PublicBracketSectionImpl({
       )}
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
-          <BracketBoardView
-            matches={matches}
-            players={players}
-            mode="public"
-          />
+          {isDE ? (
+            <DoubleElimBoard matches={matches} />
+          ) : (
+            <BracketBoardView
+              matches={matches}
+              players={players}
+              mode="public"
+            />
+          )}
+        </div>
+      ) : isDE ? (
+        <div className="mt-3">
+          <DoubleElimBoard matches={matches} />
         </div>
       ) : (
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
