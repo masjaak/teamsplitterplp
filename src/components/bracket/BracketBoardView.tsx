@@ -114,17 +114,21 @@ export function BracketBoardView({
         </div>
       )}
       {/* True horizontal tournament bracket.
-       *  - Mobile: each column has min-w-[16rem] floor + shrink-0
-       *    so the row overflows the surface and the user swipes
-       *    Play-In → QF → SF → Final. snap-x keeps swipes
-       *    column-anchored.
-       *  - Desktop (md+): min-w-0 + flex-1 lets columns share the
-       *    available width equally, so the full board fits inside
-       *    the page-frame without horizontal scroll.
-       *  - overflow-x-auto degrades to overflow-visible on md+ so
-       *    no scrollbar appears when the board fits cleanly. */}
+       *  Columns are ALWAYS at least 16rem and ALWAYS shrink-0, so a
+       *  6-round Lower Bracket (Double Elimination, 16 teams) doesn't
+       *  squish match cards below the width needed to keep "Match N",
+       *  the status badge, and the Edit button on a single header
+       *  line. The container is `overflow-x-auto` at every breakpoint
+       *  — small brackets that already fit (3–4 rounds) hug to the
+       *  left with no scroll bar; larger brackets scroll horizontally
+       *  on both mobile and desktop. snap-x keeps swipes column-
+       *  anchored regardless of viewport. The previous `md:min-w-0
+       *  md:shrink` overrides made desktop shrink columns past the
+       *  point where headers wrapped to two lines and the Edit button
+       *  visually overflowed the card border (see DE-16 lower
+       *  bracket regression). */}
       <div
-        className="-mx-1 flex items-stretch snap-x snap-mandatory overflow-x-auto md:overflow-visible md:snap-none"
+        className="-mx-1 flex items-stretch snap-x snap-mandatory overflow-x-auto"
         style={{ gap: "0" }}
       >
         {(() => {
@@ -134,7 +138,7 @@ export function BracketBoardView({
             return (
               <div
                 key={column.round}
-                className="flex flex-col flex-1 shrink-0 px-1 snap-start min-w-[16rem] md:min-w-0 md:shrink"
+                className="flex flex-col shrink-0 px-1 snap-start min-w-[16rem] w-64"
                 style={{
                   paddingRight: isLast ? "0" : "2.5rem",
                 }}
@@ -287,9 +291,9 @@ function BracketBoardNode({
       : [null, null];
 
   return (
-    <div className="rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="overflow-hidden rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex items-center gap-2 border-b border-[color:var(--line)] px-2.5 py-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+        <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
           Match {view.matchNumber}
         </span>
         <span className="ml-auto">
