@@ -26,6 +26,11 @@ export type Room = {
   matchAt?: string;
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
+  /** Resolved Convex storage URL for the per-room OG image, or
+   *  null when admin hasn't uploaded one. Server (`getRoomByCode`)
+   *  resolves the storageId so middleware + admin UI can use the
+   *  URL directly. */
+  ogImageUrl?: string | null;
 };
 
 export type ConvexRoomRow = {
@@ -43,6 +48,7 @@ export type ConvexRoomRow = {
   matchAt?: string;
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
+  ogImageUrl?: string | null;
 };
 
 export function rowToRoom(r: ConvexRoomRow): Room {
@@ -61,6 +67,7 @@ export function rowToRoom(r: ConvexRoomRow): Room {
     matchAt: r.matchAt,
     registrationDeadlineAt: r.registrationDeadlineAt,
     timezoneLabel: r.timezoneLabel,
+    ogImageUrl: r.ogImageUrl ?? null,
   };
 }
 

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "convex/react";
+import { useQuery, useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   updatePlayer,
@@ -1754,6 +1754,9 @@ function RoomEditSection({
               onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
             />
           </SettingField>
+          <SettingField label="OG Image (Share Preview)" className="md:col-span-2">
+            <RoomOgImageField room={room} />
+          </SettingField>
           <SettingField label="Closed Message" className="md:col-span-2">
             <textarea
               className="soft-input min-h-[72px]"
@@ -1790,6 +1793,119 @@ function RoomEditSection({
 // ============================================================================
 // Preserved helpers (verbatim from previous admin.tsx)
 // ============================================================================
+
+function RoomOgImageField({ room }: { room: Room }) {
+  const generateUploadUrl = useMutation(
+    anyApi.rooms.generateRoomOgUploadUrl,
+  );
+  const setOgImage = useMutation(anyApi.rooms.setRoomOgImage);
+  const clearOgImage = useMutation(anyApi.rooms.clearRoomOgImage);
+  const [uploading, setUploading] = useState(false);
+
+  async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("File harus berupa gambar.");
+      e.target.value = "";
+      return;
+    }
+    // 2 MB hard cap so admins don't accidentally upload a 30 MB
+    // PNG that WhatsApp will silently refuse to render. The
+    // 300 KB / 1200×630 recommendation in helper text is the
+    // softer guidance.
+    if (file.size > 1024 * 1024 * 2) {
+      toast.error("Ukuran gambar maks 2 MB. Compress dulu (quality JPG ~75).");
+      e.target.value = "";
+      return;
+    }
+    setUploading(true);
+    try {
+      // 3-step Convex storage upload: generate one-shot URL, POST
+      // the bytes directly, then patch the room with the returned
+      // storageId. Convex docs: https://docs.convex.dev/file-storage/upload-files
+      const uploadUrl = (await generateUploadUrl({})) as string;
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!res.ok) {
+        throw new Error(`Upload gagal (HTTP ${res.status}).`);
+      }
+      const json = (await res.json()) as { storageId: string };
+      await setOgImage({
+        roomCode: room.roomCode,
+        storageId: json.storageId,
+      });
+      toast.success("OG image diupdate.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal upload OG image."));
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function onClear() {
+    if (!confirm("Hapus OG image custom untuk room ini?")) return;
+    try {
+      await clearOgImage({ roomCode: room.roomCode });
+      toast.success("OG image dihapus. Room akan pakai preview default.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal hapus OG image."));
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {room.ogImageUrl ? (
+        <div className="flex items-start gap-3">
+          <img
+            src={room.ogImageUrl}
+            alt="OG preview"
+            className="h-24 w-44 rounded-lg border border-border bg-card object-cover"
+          />
+          <div className="flex-1 space-y-1.5">
+            <p className="text-xs text-muted-foreground">
+              Image custom aktif. WhatsApp / Discord cache preview ~7 hari —
+              share link dengan <code>?v=N</code> baru untuk force refresh.
+            </p>
+            <button
+              type="button"
+              onClick={onClear}
+              className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
+            >
+              Hapus OG Image
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Belum ada OG image custom untuk room ini. Upload PNG/JPG biar share
+          preview di WhatsApp / Discord nyesuain room.
+        </p>
+      )}
+
+      <label className="inline-flex items-center gap-2">
+        <input
+          type="file"
+          accept="image/*"
+          disabled={uploading}
+          onChange={onFileSelected}
+          className="text-xs"
+        />
+        {uploading && (
+          <span className="text-xs text-muted-foreground">Mengupload…</span>
+        )}
+      </label>
+      <p className="text-[11px] text-muted-foreground">
+        Rekomendasi: 1200×630px, JPG &lt; 300KB. Title &amp; description
+        otomatis nyesuain dari <code>room.title</code>.
+      </p>
+    </div>
+  );
+}
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
