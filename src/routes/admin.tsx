@@ -2753,9 +2753,6 @@ function BracketSection({
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
   // Phase 8 — bracket creation controls.
-  const [createMode, setCreateMode] = useState<"single_elimination" | "double_elimination">(
-    "single_elimination",
-  );
   const [creationMode, setCreationMode] = useState<"random" | "manual">("random");
   const [seedOrder, setSeedOrder] = useState<string[]>([]);
 
@@ -2790,8 +2787,8 @@ function BracketSection({
       toast.error("Split team dulu (minimal 2 team) sebelum generate bracket.");
       return;
     }
-    if (createMode === "double_elimination" && !dePow2(teamNames.length)) {
-      toast.error("Double elimination butuh 4, 8, 16, 32, atau 64 team.");
+    if (!dePow2(teamNames.length)) {
+      toast.error("Bracket butuh 4, 8, 16, 32, atau 64 team. Untuk jumlah lain pakai Build Tournament di atas.");
       return;
     }
     if (
@@ -2812,7 +2809,7 @@ function BracketSection({
         roomCode,
         title: `Bracket ${roomTitle}`,
         teamNames: orderedTeams,
-        bracketMode: createMode,
+        bracketMode: "double_elimination",
         creationMode,
       });
       toast.success("Bracket dibuat.");
@@ -2892,32 +2889,13 @@ function BracketSection({
       {/* Creation controls (only meaningful before/when generating). */}
       {!bracket && teamNames.length >= 2 && (
         <div className="mb-3 space-y-2 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Format
-            </span>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={createMode === "single_elimination"}
-                onChange={() => setCreateMode("single_elimination")}
-                className="accent-[var(--action)]"
-              />
-              Single Elimination
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={createMode === "double_elimination"}
-                onChange={() => setCreateMode("double_elimination")}
-                className="accent-[var(--action)]"
-              />
-              Double Elimination
-              {!dePow2(teamNames.length) && (
-                <span className="text-xs text-[var(--ink-muted)]">(butuh 4/8/16/32/64 team)</span>
-              )}
-            </label>
-          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Format: <span className="font-semibold text-[var(--ink-secondary)]">Double Elimination</span>{" "}
+            · butuh 4/8/16/32/64 team{" "}
+            {!dePow2(teamNames.length) && (
+              <span className="text-[var(--ink-muted)]">(sekarang {teamNames.length} team — pakai Build Tournament di atas)</span>
+            )}
+          </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
               Seeding

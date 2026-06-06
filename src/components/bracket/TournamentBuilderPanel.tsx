@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Trophy, Shuffle, ListOrdered, Play, RotateCcw, Plus } from "lucide-react";
 import type { Player } from "@/lib/players";
@@ -13,15 +13,17 @@ import {
 } from "@/lib/brackets";
 import { groupRegisteredTeams } from "@/lib/team-registration";
 import { extractErrorMessage } from "@/lib/errors";
+import {
+  readManualPool,
+  writeManualPool,
+  clearManualPool,
+} from "@/lib/manual-pool-store";
+import {
+  validateTeamName,
+  TEAM_NAME_MAX_LENGTH,
+} from "@/lib/team-name-validation";
 
-const COUNTS = [4, 8, 10, 12, 16, 24, 32, 64];
-
-function nextPow2(n: number) {
-  let p = 1;
-  while (p < n) p *= 2;
-  return p;
-}
-const isPow2 = (n: number) => n >= 1 && (n & (n - 1)) === 0;
+const COUNTS = [4, 8, 16, 32, 64];
 
 const isR1 = (m: BracketMatchRow) =>
   m.bracketSection ? m.bracketSection === "winner" && m.round === 1 : m.round === 1;
@@ -74,29 +76,19 @@ function CreatePanel({
   onChanged: () => void;
 }) {
   const [count, setCount] = useState(8);
-  const [format, setFormat] = useState<"single_elimination" | "double_elimination">(
-    "single_elimination",
-  );
   const [busy, setBusy] = useState(false);
-  const B = nextPow2(count);
-  const byes = format === "single_elimination" ? B - count : 0;
-  const deOk = isPow2(count);
 
   const create = async () => {
-    if (format === "double_elimination" && !deOk) {
-      toast.error("Double elimination butuh 4 / 8 / 16 / 32 / 64 team.");
-      return;
-    }
     setBusy(true);
     try {
       await createTournamentStructure({
         roomCode,
         title: `Bracket ${roomTitle}`,
         teamCount: count,
-        bracketMode: format,
+        bracketMode: "double_elimination",
         creationMode: "manual",
       });
-      toast.success("Struktur tournament dibuat. Assign team ke slot.");
+      toast.success("Struktur Double Elimination dibuat. Assign team ke slot.");
       onChanged();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal buat struktur."));
@@ -130,34 +122,7 @@ function CreatePanel({
             </option>
           ))}
         </select>
-        <span className="text-xs text-[var(--ink-muted)]">
-          → {B} slot{byes > 0 ? ` · ${byes} BYE` : ""}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          Format
-        </span>
-        <label className="inline-flex items-center gap-1.5">
-          <input
-            type="radio"
-            checked={format === "single_elimination"}
-            onChange={() => setFormat("single_elimination")}
-            className="accent-[var(--action)]"
-          />
-          Single Elimination
-        </label>
-        <label className="inline-flex items-center gap-1.5">
-          <input
-            type="radio"
-            checked={format === "double_elimination"}
-            onChange={() => setFormat("double_elimination")}
-            className="accent-[var(--action)]"
-          />
-          Double Elimination
-          {!deOk && <span className="text-xs text-[var(--ink-muted)]">(butuh pow2)</span>}
-        </label>
+        <span className="text-xs text-[var(--ink-muted)]">→ {count} slot · Double Elimination</span>
       </div>
 
       <button onClick={create} disabled={busy} className="btn-primary">
@@ -184,7 +149,20 @@ function AssignmentPanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [manualName, setManualName] = useState("");
-  const [manualPool, setManualPool] = useState<string[]>([]);
+  // Seed from localStorage so admin doesn't lose typed names on refresh.
+  // Per-room key — see `manual-pool-store.ts`. SSR-safe: lazy initial
+  // state only touches `window` on the client.
+  const [manualPool, setManualPool] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    return readManualPool(roomCode, window.localStorage);
+  });
+
+  // Persist whenever the pool changes. The store internally clears the
+  // key when the list is empty so we don't accumulate dead entries.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    writeManualPool(roomCode, manualPool, window.localStorage);
+  }, [roomCode, manualPool]);
 
   const r1 = useMemo(
     () => matches.filter(isR1).sort((a, b) => a.matchNumber - b.matchNumber),
@@ -221,7 +199,8 @@ function AssignmentPanel({
     (n, m) => n + (!m.slotABye && m.teamAName ? 1 : 0) + (!m.slotBBye && m.teamBName ? 1 : 0),
     0,
   );
-  const allFilled = filledSeats === nonByeSeats && nonByeSeats > 0;
+  // Start allowed with ≥2 teams; any unfilled slot becomes a BYE.
+  const canStart = filledSeats >= 2;
 
   const setSeat = async (matchId: string, slot: "A" | "B", teamName: string | null) => {
     setBusy(true);
@@ -256,6 +235,12 @@ function AssignmentPanel({
     setBusy(true);
     try {
       await startTournament(roomCode);
+      // Tournament is live — manual pool no longer needed. Drop it so
+      // a future bracket starts clean and localStorage doesn't grow.
+      if (typeof window !== "undefined") {
+        clearManualPool(roomCode, window.localStorage);
+      }
+      setManualPool([]);
       toast.success("Tournament dimulai. BYE otomatis advance.");
       onChanged();
     } catch (e) {
@@ -270,6 +255,12 @@ function AssignmentPanel({
     setBusy(true);
     try {
       await resetBracket(roomCode);
+      // Same idea: a fresh bracket draft should start with no leftover
+      // typed names from the previous attempt.
+      if (typeof window !== "undefined") {
+        clearManualPool(roomCode, window.localStorage);
+      }
+      setManualPool([]);
       toast.success("Bracket dihapus.");
       onChanged();
     } catch (e) {
@@ -337,13 +328,27 @@ function AssignmentPanel({
         <input
           value={manualName}
           onChange={(e) => setManualName(e.target.value)}
+          maxLength={TEAM_NAME_MAX_LENGTH}
           placeholder="Tambah nama team ke pool"
           className="h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
         />
         <button
           onClick={() => {
-            const t = manualName.trim();
-            if (t && !pool.includes(t)) setManualPool((p) => [...p, t]);
+            // Centralised validator — same rule set the server enforces.
+            // We compare against the existing pool case-insensitively
+            // since the persistence layer dedupes that way too.
+            const result = validateTeamName(manualName);
+            if (!result.ok) {
+              toast.error(result.message);
+              return;
+            }
+            const cleaned = result.cleaned;
+            const lower = cleaned.toLowerCase();
+            if (pool.some((p) => p.toLowerCase() === lower)) {
+              toast.error("Team sudah ada di pool.");
+              return;
+            }
+            setManualPool((p) => [...p, cleaned]);
             setManualName("");
           }}
           className="soft-button-secondary gap-1.5"
@@ -371,9 +376,9 @@ function AssignmentPanel({
 
       <div className="flex items-center justify-between">
         <span className="text-xs text-[var(--ink-muted)]">
-          {filledSeats}/{nonByeSeats} slot terisi
+          {filledSeats}/{nonByeSeats} slot terisi · slot kosong jadi BYE otomatis
         </span>
-        <button onClick={start} disabled={busy || !allFilled} className="btn-primary gap-1.5">
+        <button onClick={start} disabled={busy || !canStart} className="btn-primary gap-1.5">
           <Play className="h-4 w-4" /> Start Tournament
         </button>
       </div>

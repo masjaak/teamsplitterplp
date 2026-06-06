@@ -8,6 +8,12 @@ import {
 } from "./double_elim_builder";
 import { nextPow2, seedPositions, isPow2 } from "./seed_positions";
 import { canSwapMatchTeam } from "./swap_match_team_guard";
+import { validateTeamName } from "../src/lib/team-name-validation";
+import {
+  canAssignTeamToSlot,
+  canStartTournament,
+  type R1MatchView,
+} from "./tournament_builder_guards";
 
 // ---------------------------------------------------------------------------
 // State machines (documented here + in convex/brackets-state.test.ts):
@@ -417,6 +423,7 @@ async function propagateWinner(
     [slotField]: winnerTeamName,
     updatedAt: Date.now(),
   });
+  await resolveByeIfReady(ctx, match.nextMatchId);
 }
 
 /**
@@ -436,6 +443,81 @@ async function propagateLoser(
     [slotField]: loserTeamName,
     updatedAt: Date.now(),
   });
+  await resolveByeIfReady(ctx, match.loserNextMatchId);
+}
+
+/** Finds the upstream match feeding (match, slot), with the edge kind. */
+async function findFeeder(
+  ctx: { db: any },
+  match: any,
+  slot: "A" | "B",
+): Promise<{ src: any; kind: "winner" | "loser" } | null> {
+  const siblings = await ctx.db
+    .query("bracketMatches")
+    .withIndex("by_bracketId", (q: any) => q.eq("bracketId", match.bracketId))
+    .collect();
+  for (const f of siblings) {
+    if (f.nextMatchId === match._id && (f.nextSlot ?? "A") === slot)
+      return { src: f, kind: "winner" };
+    if (f.loserNextMatchId === match._id && (f.loserNextSlot ?? "A") === slot)
+      return { src: f, kind: "loser" };
+  }
+  return null;
+}
+
+type SlotFill = "team" | "empty" | "pending";
+
+/** Resolves whether a slot has a team, is permanently empty, or still pending. */
+async function slotFillOf(ctx: { db: any }, match: any, slot: "A" | "B"): Promise<SlotFill> {
+  const name = slot === "A" ? match.teamAName : match.teamBName;
+  if (name) return "team";
+  const bye = slot === "A" ? match.slotABye : match.slotBBye;
+  if (bye) return "empty";
+  const feeder = await findFeeder(ctx, match, slot);
+  if (!feeder) return "empty"; // seed slot with no team → permanent BYE
+  const F = feeder.src;
+  if (F.status === MATCH_STATUS.Bye) {
+    // A BYE feeder produced a winner (already propagated) but no loser; a
+    // dead (both-empty) feeder produced neither.
+    if (feeder.kind === "loser") return "empty";
+    return F.winnerTeamName ? "pending" : "empty";
+  }
+  return "pending"; // real upstream match, not yet decided
+}
+
+/**
+ * Auto-advances a match as a BYE when exactly one team is present and the
+ * other slot can never be filled (seed gap, or the loser slot of a WB bye).
+ * Cascades forward. Idempotent + safe to call at start and during play.
+ */
+async function resolveByeIfReady(ctx: { db: any }, matchId: unknown): Promise<void> {
+  const m = await ctx.db.get(matchId);
+  if (!m || m.status !== MATCH_STATUS.Upcoming) return;
+  const sa = await slotFillOf(ctx, m, "A");
+  const sb = await slotFillOf(ctx, m, "B");
+  const present = (sa === "team" ? 1 : 0) + (sb === "team" ? 1 : 0);
+
+  if (present === 2) return; // real match — play it
+  if (present === 1) {
+    const other = sa === "team" ? sb : sa;
+    if (other !== "empty") return; // sibling still pending — wait
+    const winner = (sa === "team" ? m.teamAName : m.teamBName) as string;
+    await ctx.db.patch(m._id, {
+      winnerTeamName: winner,
+      byeTeamName: winner,
+      status: MATCH_STATUS.Bye,
+      updatedAt: Date.now(),
+    });
+    await propagateWinner(ctx, m._id, winner);
+    if (m.loserNextMatchId) await resolveByeIfReady(ctx, m.loserNextMatchId);
+    return;
+  }
+  // present === 0 → dead only if BOTH slots are permanently empty.
+  if (sa === "empty" && sb === "empty") {
+    await ctx.db.patch(m._id, { status: MATCH_STATUS.Bye, updatedAt: Date.now() });
+    if (m.nextMatchId) await resolveByeIfReady(ctx, m.nextMatchId);
+    if (m.loserNextMatchId) await resolveByeIfReady(ctx, m.loserNextMatchId);
+  }
 }
 
 /**
@@ -795,33 +877,47 @@ export const assignTeamToSlot = mutation({
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", match.roomCode))
       .unique();
-    if (!bracket) throw new ConvexError("Bracket tidak ditemukan.");
-    if (bracket.status !== BRACKET_STATUS.Draft) {
-      throw new ConvexError("Bracket sudah berjalan — slot tidak bisa diubah.");
-    }
-    if (!isFirstRound(match)) {
-      throw new ConvexError("Slot hanya bisa diisi di ronde pertama.");
-    }
     const isA = slot === "A";
-    if ((isA && match.slotABye) || (!isA && match.slotBBye)) {
-      throw new ConvexError("Slot ini adalah BYE.");
+    // Validate the team name FIRST so a bad string is rejected with a
+    // specific message (length / control char / type) rather than the
+    // generic guard's "duplicate"-shaped reasons.
+    let cleanedName: string | null = null;
+    if (teamName !== undefined && teamName !== null && teamName !== "") {
+      const result = validateTeamName(teamName);
+      if (!result.ok) throw new ConvexError(result.message);
+      cleanedName = result.cleaned;
     }
-    const name = (teamName ?? "").trim();
-    if (name) {
-      const r1 = await firstRoundMatches(ctx, match.bracketId);
-      for (const m of r1) {
-        if (m._id !== match._id || !isA) {
-          if ((m.teamAName ?? "").toLowerCase() === name.toLowerCase())
-            throw new ConvexError("Team sudah dipasang di slot lain.");
-        }
-        if (m._id !== match._id || isA) {
-          if ((m.teamBName ?? "").toLowerCase() === name.toLowerCase())
-            throw new ConvexError("Team sudah dipasang di slot lain.");
-        }
-      }
-    }
+    // Load OTHER R1 matches once so the guard can detect duplicates.
+    const allR1 = await firstRoundMatches(ctx, match.bracketId);
+    const otherR1Matches: R1MatchView[] = allR1
+      .filter((m: any) => m._id !== match._id)
+      .map((m: any) => ({
+        id: String(m._id),
+        isFirstRound: true,
+        teamAName: m.teamAName,
+        teamBName: m.teamBName,
+        slotABye: m.slotABye,
+        slotBBye: m.slotBBye,
+      }));
+    const verdict = canAssignTeamToSlot({
+      bracket: bracket
+        ? { status: bracket.status as "Draft" | "Active" | "Finished" }
+        : null,
+      match: {
+        id: String(match._id),
+        isFirstRound: isFirstRound(match),
+        teamAName: match.teamAName,
+        teamBName: match.teamBName,
+        slotABye: match.slotABye,
+        slotBBye: match.slotBBye,
+      },
+      slot: isA ? "A" : "B",
+      name: cleanedName,
+      otherR1Matches,
+    });
+    if (!verdict.allowed) throw new ConvexError(verdict.reason);
     await ctx.db.patch(matchId, {
-      [isA ? "teamAName" : "teamBName"]: name || undefined,
+      [isA ? "teamAName" : "teamBName"]: cleanedName ?? undefined,
       updatedAt: Date.now(),
     });
     return null;
@@ -847,9 +943,11 @@ export const autoAssignTeams = mutation({
     const B = bracket.slotCount ?? r1.length * 2;
     const N = bracket.teamCount ?? teamNames.length;
 
-    // Ordered list of assignable (non-bye) seats, by seed.
+    // Ordered list of assignable seats, BY SEED, so fewer-than-slot teams
+    // land in the top seeds and every empty seat pairs with a real team
+    // (team-vs-BYE) instead of creating BYE-vs-BYE dead matches.
     const order: Array<{ id: unknown; slot: "A" | "B" }> = [];
-    if (bracket.bracketMode === "double_elimination" || !isPow2(B)) {
+    if (!isPow2(B)) {
       for (const m of r1) {
         order.push({ id: m._id, slot: "A" });
         order.push({ id: m._id, slot: "B" });
@@ -858,7 +956,7 @@ export const autoAssignTeams = mutation({
       const sp = seedPositions(B);
       const seats: Array<{ seed: number; id: unknown; slot: "A" | "B" }> = [];
       for (let p = 0; p < B; p++) {
-        if (sp[p] > N) continue; // bye seat
+        if (sp[p] > N) continue; // pre-marked bye seat
         const i = Math.floor(p / 2);
         if (!r1[i]) continue;
         seats.push({ seed: sp[p], id: r1[i]._id, slot: p % 2 === 0 ? "A" : "B" });
@@ -868,6 +966,16 @@ export const autoAssignTeams = mutation({
     }
 
     let names = [...teamNames];
+    // Validate every name up-front. We bail before touching the DB so a
+    // bad input doesn't leave the bracket half-assigned. Same shared
+    // rule set as the client.
+    const cleaned: string[] = [];
+    for (const raw of names) {
+      const result = validateTeamName(raw);
+      if (!result.ok) throw new ConvexError(result.message);
+      cleaned.push(result.cleaned);
+    }
+    names = cleaned;
     if (mode === "random") {
       for (let i = names.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -897,32 +1005,43 @@ export const startTournament = mutation({
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
       .unique();
+    const r1 = bracket
+      ? await firstRoundMatches(ctx, bracket._id)
+      : ([] as Array<{
+          _id: unknown;
+          teamAName?: string;
+          teamBName?: string;
+          slotABye?: boolean;
+          slotBBye?: boolean;
+        }>);
+    const verdict = canStartTournament({
+      bracket: bracket
+        ? { status: bracket.status as "Draft" | "Active" | "Finished" }
+        : null,
+      r1Matches: r1.map((m: any) => ({
+        id: String(m._id),
+        isFirstRound: true,
+        teamAName: m.teamAName,
+        teamBName: m.teamBName,
+        slotABye: m.slotABye,
+        slotBBye: m.slotBBye,
+      })),
+    });
+    if (!verdict.allowed) throw new ConvexError(verdict.reason);
+    // bracket is non-null here because the guard would have rejected
+    // a missing bracket. Re-narrow for TypeScript.
     if (!bracket) throw new ConvexError("Bracket tidak ditemukan.");
-    if (bracket.status !== BRACKET_STATUS.Draft) {
-      throw new ConvexError("Tournament sudah dimulai.");
-    }
-    const r1 = await firstRoundMatches(ctx, bracket._id);
-    for (const m of r1) {
-      const aMissing = !m.slotABye && !m.teamAName;
-      const bMissing = !m.slotBBye && !m.teamBName;
-      if (aMissing || bMissing) {
-        throw new ConvexError("Masih ada slot kosong. Assign semua team dulu.");
-      }
-    }
+
     const now = Date.now();
-    for (const m of r1) {
-      let winner: string | undefined;
-      if (m.slotABye && m.teamBName) winner = m.teamBName;
-      else if (m.slotBBye && m.teamAName) winner = m.teamAName;
-      if (winner) {
-        await ctx.db.patch(m._id, {
-          winnerTeamName: winner,
-          byeTeamName: winner,
-          status: MATCH_STATUS.Bye,
-          updatedAt: now,
-        });
-        await propagateWinner(ctx, m._id, winner);
-      }
+    const all = await ctx.db
+      .query("bracketMatches")
+      .withIndex("by_bracketId", (q) => q.eq("bracketId", bracket._id))
+      .collect();
+    // Resolve BYEs in matchNumber order so upstream byes propagate before
+    // downstream matches are evaluated. Empty seats / missing losers cascade.
+    const ordered = [...all].sort((a, b) => a.matchNumber - b.matchNumber);
+    for (const m of ordered) {
+      await resolveByeIfReady(ctx, m._id);
     }
     await ctx.db.patch(bracket._id, { status: BRACKET_STATUS.Active, updatedAt: now });
     return null;

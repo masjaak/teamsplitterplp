@@ -43,6 +43,10 @@ import {
   type BracketMatchRow,
 } from "@/lib/brackets";
 import {
+  computeBracketPublicDisplay,
+  type BracketPublicDisplay,
+} from "@/lib/bracket-public-display";
+import {
   readSubmissionLock,
   writeSubmissionLock,
   clearLegacySubmissionLock,
@@ -1486,7 +1490,23 @@ function PublicBracketSectionImpl({
     if (legacy) setViewMode("list");
   }, [legacy]);
 
-  if (!bracket || matches.length === 0) return null;
+  // Decide what the public should see for this bracket. The state machine
+  // collapses the (status × matches × championTeamName) cross-product into
+  // a single tagged union — see `bracket-public-display.ts` for the full
+  // transition table & tests.
+  const publicDisplay: BracketPublicDisplay = useMemo(
+    () => computeBracketPublicDisplay(bracket, matches),
+    [bracket, matches],
+  );
+
+  if (publicDisplay.kind === "hidden") return null;
+  // Type-narrowing belt-and-braces: the state machine only returns a
+  // non-hidden kind when both `bracket` and `matches` are populated.
+  // The extra runtime check exists purely so TypeScript narrows
+  // `bracket` from `BracketRow | null` to `BracketRow` for the rest
+  // of the render — same outcome, no behavioural change.
+  if (!bracket) return null;
+  const isDraftPublic = publicDisplay.kind === "draft";
 
   async function onCopySchedule() {
     const text = buildMatchScheduleText({
@@ -1516,6 +1536,11 @@ function PublicBracketSectionImpl({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-[var(--ink)]">
           Jadwal Match
+          {isDraftPublic && (
+            <span className="ml-2 inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Belum dimulai
+            </span>
+          )}
         </h2>
         <button
           type="button"
@@ -1525,6 +1550,11 @@ function PublicBracketSectionImpl({
           Copy jadwal
         </button>
       </div>
+      {isDraftPublic && publicDisplay.kind === "draft" && (
+        <p className="mt-2 rounded-[10px] border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+          {publicDisplay.message}
+        </p>
+      )}
       {/* Board / List toggle. Two-button pill, NOT a native select.
        *  Board is the default for true tournament data; List is the
        *  default + only useful view for legacy single-round data. */}

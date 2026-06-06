@@ -9,6 +9,7 @@ import {
   type BracketRow,
   type BracketMatchRow,
 } from "@/lib/brackets";
+import { computeBracketPublicDisplay } from "@/lib/bracket-public-display";
 
 export const Route = createFileRoute("/room/$roomCode/bracket")({
   head: () => ({
@@ -47,6 +48,11 @@ function PublicBracket() {
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds =
     matches.length === 0 ? 0 : Math.max(...grouped.keys());
+  const publicDisplay = useMemo(
+    () => computeBracketPublicDisplay(bracket, matches),
+    [bracket, matches],
+  );
+  const isDraftPublic = publicDisplay.kind === "draft";
 
   return (
     <main className="page-shell">
@@ -79,6 +85,14 @@ function PublicBracket() {
               </div>
             ) : (
               <div className="space-y-4">
+                {isDraftPublic && publicDisplay.kind === "draft" && (
+                  <div className="soft-card border-dashed bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-secondary)]">
+                    <div className="mb-0.5 inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Belum dimulai
+                    </div>
+                    <div className="mt-1">{publicDisplay.message}</div>
+                  </div>
+                )}
                 {bracket.status === "Finished" && bracket.championTeamName && (
                   <div className="soft-card bg-secondary/40 p-4">
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
