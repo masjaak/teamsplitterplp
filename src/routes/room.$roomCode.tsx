@@ -70,8 +70,14 @@ import {
 } from "@/lib/player-match-result";
 import { isExcludedFromActive } from "@/lib/player-status";
 import { TeamRegisterForm } from "@/components/room/TeamRegisterForm";
-import { getTopBadge, BADGE_STYLE } from "@/lib/player-badges";
+import { BADGE_STYLE, topBadgeOf } from "@/lib/player-badges";
 import { PlayerBadgeChip } from "@/components/ui/player-badge-chip";
+import {
+  PlayerBadgesProvider,
+  usePlayerBadgesFor,
+  usePlayerBadgeMap,
+  resolveBadges,
+} from "@/components/ui/player-badges-provider";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -1316,6 +1322,7 @@ function PublicTeamGroupCard({
   // Copy-lineup pill is shown only on real teams (not 'Belum Dibagi
   // Team'), only when the team has at least one player. Hidden for
   // Cadangan / unassigned per spec.
+  const badgeMap = usePlayerBadgeMap();
   const showCopyLineup =
     !unassigned && onCopyLineup !== undefined && players.length > 0;
   return (
@@ -1422,7 +1429,7 @@ function PlayerCompactRow({ player }: { player: Player }) {
   // priority ladder + tests.
   const primary = getDisplayName(player);
   const secondary = getDisplaySecondary(player);
-  const topBadge = getTopBadge(player.nickname);
+  const topBadge = topBadgeOf(usePlayerBadgesFor(player.nickname));
   return (
     <li
       className={
@@ -1953,7 +1960,7 @@ function RosterColumn({
             return (
               <li
                 key={p.id}
-                className={"px-3.5 py-3 " + (getTopBadge(p.nickname) ? "bg-amber-50/60" : "")}
+                className={"px-3.5 py-3 " + (topBadgeOf(resolveBadges(badgeMap, p.nickname)) ? "bg-amber-50/60" : "")}
               >
                 <div
                   className="flex items-center gap-1.5 text-[15px] font-semibold leading-tight text-[var(--ink)]"

@@ -187,9 +187,20 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_status", ["status"]),
 
+  // Player "Hall of Fame" badges. Keyed by normalized nickname (trim +
+  // lowercase) so a badge follows a player across rooms/seasons. Admin-managed
+  // via /admin/badges; merged with the code-curated seed at render time.
+  playerBadges: defineTable({
+    nicknameNorm: v.string(),
+    displayName: v.optional(v.string()),
+    label: v.string(),
+    tier: v.string(), // "legendary" | "champion" | "mvp"
+    season: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_nickname", ["nicknameNorm"]),
+
   // Global team-catalog settings (singleton). Additive: records which
   // branded team CODES are disabled (hidden from the registration picker).
-  // The catalog itself (names/logos/colors) stays curated in code.
   teamCatalogSettings: defineTable({
     disabledCodes: v.array(v.string()),
     updatedAt: v.number(),

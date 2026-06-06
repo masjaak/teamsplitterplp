@@ -66,9 +66,31 @@ export function getPlayerBadges(nickname: string | undefined | null): PlayerBadg
 
 /** The highest-tier badge for a nickname, or null. Drives the card border. */
 export function getTopBadge(nickname: string | undefined | null): PlayerBadge | null {
-  const badges = getPlayerBadges(nickname);
+  return topBadgeOf(getPlayerBadges(nickname));
+}
+
+/** Highest-tier badge from an already-resolved list. */
+export function topBadgeOf(badges: PlayerBadge[]): PlayerBadge | null {
   if (badges.length === 0) return null;
   return [...badges].sort(
     (a, b) => TIER_PRIORITY.indexOf(a.tier) - TIER_PRIORITY.indexOf(b.tier),
   )[0];
+}
+
+/** Merge the code seed with admin/DB badges, de-duped by label. */
+export function mergeBadges(a: PlayerBadge[], b: PlayerBadge[]): PlayerBadge[] {
+  const seen = new Set<string>();
+  const out: PlayerBadge[] = [];
+  for (const badge of [...a, ...b]) {
+    const key = badge.label.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(badge);
+  }
+  return out;
+}
+
+/** Normalized nickname key (mirrors the server `normalize`). */
+export function normalizeNickname(nickname: string): string {
+  return normalizeNick(nickname);
 }

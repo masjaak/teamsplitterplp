@@ -1,10 +1,11 @@
 import { Crown } from "lucide-react";
-import { getPlayerBadges, BADGE_STYLE } from "@/lib/player-badges";
+import { BADGE_STYLE } from "@/lib/player-badges";
+import { usePlayerBadgesFor } from "@/components/ui/player-badges-provider";
 
 /**
- * Inline achievement badge(s) for a player, resolved by nickname.
- * Renders nothing when the player has no badges, so it's safe to drop
- * next to any nickname display.
+ * Inline achievement badge(s) for a player, resolved by nickname from the
+ * reactive context (code seed + admin/DB badges, de-duped). Renders nothing
+ * when the player has no badges, so it's safe to drop next to any nickname.
  */
 export function PlayerBadgeChip({
   nickname,
@@ -13,7 +14,7 @@ export function PlayerBadgeChip({
   nickname: string | undefined | null;
   size?: "xs" | "sm";
 }) {
-  const badges = getPlayerBadges(nickname);
+  const badges = usePlayerBadgesFor(nickname);
   if (badges.length === 0) return null;
   const pad = size === "xs" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
   return (
