@@ -892,10 +892,24 @@ export const submitTeamToRoom = mutation({
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
       .collect();
-    const existingNicks = new Set(existing.map((p) => normalize(p.nickname)));
+    // Reconcile against players already in this room:
+    //  - a SOLO registrant with the same nickname is ABSORBED into this team
+    //    (their solo row is deleted below so they never appear twice);
+    //  - a nickname already locked to ANOTHER registered team is a real
+    //    conflict → reject.
+    const byNick = new Map<string, (typeof existing)[number]>();
+    for (const p of existing) byNick.set(normalize(p.nickname), p);
+    const absorbIds: Array<(typeof existing)[number]["_id"]> = [];
     for (const m of all) {
-      if (existingNicks.has(normalize(m.nickname)))
-        throw new ConvexError(`Nickname sudah terdaftar di room ini: ${m.nickname}.`);
+      const ex = byNick.get(normalize(m.nickname));
+      if (!ex) continue;
+      const otherTeam = (ex.registeredTeamName ?? "").trim();
+      if (otherTeam) {
+        throw new ConvexError(
+          `Nickname ${m.nickname} sudah terdaftar di tim "${otherTeam}".`,
+        );
+      }
+      absorbIds.push(ex._id); // solo player → absorbed into this team
     }
 
     // Hard cap on the number of registered squads. Same constant the
@@ -917,6 +931,10 @@ export const submitTeamToRoom = mutation({
       (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === teamName.toLowerCase(),
     );
     if (teamExists) throw new ConvexError("Nama tim sudah dipakai di room ini.");
+
+    // Absorb: drop the solo rows so each player ends up only on the team
+    // (no double registration). Runs in the same transaction as the inserts.
+    for (const id of absorbIds) await ctx.db.delete(id);
 
     const now = Date.now();
     const insert = (m: (typeof all)[number], status: string, isCaptain: boolean) =>
