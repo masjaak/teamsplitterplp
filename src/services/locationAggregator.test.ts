@@ -101,6 +101,97 @@ describe("getProvinceForCity", () => {
     expect(getProvinceForCity("kalteng")).toBe("Kalimantan Tengah");
   });
 
+  it("merges common typos to canonical city (Selafan / Selatang → Selatan)", () => {
+    expect(getProvinceForCity("Tangerang Selafan")).toBe("Banten");
+    expect(getProvinceForCity("Tangerang Selatang")).toBe("Banten");
+  });
+
+  it("handles new Tangsel one-character typos (Tangxel/Tagsel/Tngsel)", () => {
+    expect(getProvinceForCity("Tangxel")).toBe("Banten");
+    expect(getProvinceForCity("Tangsl")).toBe("Banten");
+    expect(getProvinceForCity("Tagsel")).toBe("Banten");
+    expect(getProvinceForCity("Tngsel")).toBe("Banten");
+  });
+
+  it("collapses Jakarta administrative sub-cities into the parent province", () => {
+    expect(getProvinceForCity("Jakarta Selatan")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jakarta Timur")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jaksel")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jakpus")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jakut")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jakbar")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Jaktim")).toBe("DKI Jakarta");
+  });
+
+  it("resolves new cities added in this pass (Banda Aceh, Cepu, Kendal, etc.)", () => {
+    expect(getProvinceForCity("Banda Aceh")).toBe("Aceh");
+    expect(getProvinceForCity("Aceh")).toBe("Aceh"); // shorthand
+    expect(getProvinceForCity("Cepu")).toBe("Jawa Tengah");
+    expect(getProvinceForCity("Kendal")).toBe("Jawa Tengah");
+    expect(getProvinceForCity("Tulungagung")).toBe("Jawa Timur");
+    expect(getProvinceForCity("Sidoarjo")).toBe("Jawa Timur");
+    expect(getProvinceForCity("Banyuwangi")).toBe("Jawa Timur");
+    expect(getProvinceForCity("Cikarang")).toBe("Jawa Barat");
+    expect(getProvinceForCity("Karawang")).toBe("Jawa Barat");
+    expect(getProvinceForCity("Sleman")).toBe("DI Yogyakarta");
+    expect(getProvinceForCity("Manokwari")).toBe("Papua Barat");
+    expect(getProvinceForCity("Tanjungpinang")).toBe("Kepulauan Riau"); // no-space alias
+  });
+});
+
+describe("aggregateByCity merging", () => {
+  it("merges Tangsel + Tangerang Selatan + Tangerang Selafan into one bucket", async () => {
+    const { aggregateByCity } = await import("./locationAggregator");
+    const out = aggregateByCity([
+      { name: "Andi", city: "Tangsel", province: "Banten" },
+      { name: "Budi", city: "Tangerang Selatan", province: "Banten" },
+      { name: "Cici", city: "Tangerang Selafan", province: "Banten" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].count).toBe(3);
+    expect(out[0].members.sort()).toEqual(["Andi", "Budi", "Cici"]);
+  });
+
+  it("merges DKI / Jakarta / Jkt into a single Jakarta bucket", async () => {
+    const { aggregateByCity } = await import("./locationAggregator");
+    const out = aggregateByCity([
+      { name: "A", city: "Jakarta", province: "DKI Jakarta" },
+      { name: "B", city: "DKI", province: "DKI Jakarta" },
+      { name: "C", city: "Jkt", province: "DKI Jakarta" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].count).toBe(3);
+  });
+
+  it("displays merged city in title case (canonical name, not user input)", async () => {
+    const { aggregateByCity } = await import("./locationAggregator");
+    const out = aggregateByCity([
+      { name: "A", city: "tangsel", province: "Banten" },
+      { name: "B", city: "TANGERANG SELATAN", province: "Banten" },
+    ]);
+    expect(out[0].city).toBe("Tangerang Selatan");
+  });
+
+  it("keeps unknown cities as separate buckets (no false merging)", async () => {
+    const { aggregateByCity } = await import("./locationAggregator");
+    const out = aggregateByCity([
+      { name: "A", city: "Atlantis", province: "Unknown" },
+      { name: "B", city: "Mordor", province: "Unknown" },
+    ]);
+    expect(out).toHaveLength(2);
+  });
+
+  it("strips 'Kota ' / 'Kabupaten ' admin prefixes when merging", async () => {
+    const { aggregateByCity } = await import("./locationAggregator");
+    const out = aggregateByCity([
+      { name: "A", city: "Kota Bandung", province: "Jawa Barat" },
+      { name: "B", city: "Bandung", province: "Jawa Barat" },
+      { name: "C", city: "Kabupaten Bandung", province: "Jawa Barat" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].count).toBe(3);
+  });
+
   it("covers every city in CITY_COORDS — no plotted city without a province", async () => {
     // Sanity: pull the keys from the real coords table and assert each
     // resolves to a non-null province. Catches "added a city, forgot

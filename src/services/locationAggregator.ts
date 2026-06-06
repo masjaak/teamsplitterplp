@@ -66,6 +66,34 @@ const CITY_COORDS: Record<string, [number, number]> = {
   "tangerang selatan": [-6.2886, 106.7186],
   palangkaraya: [-2.2125, 113.9165],
   tarakan: [3.3274, 117.5773],
+  // Newly added — common cities seen in member uploads but missing
+  // from the original 50-city seed. Coordinates from OpenStreetMap.
+  "banda aceh": [5.5483, 95.3238],
+  cepu: [-7.1438, 111.5928],
+  kendal: [-6.9213, 110.2031],
+  tulungagung: [-8.0666, 111.9024],
+  sidoarjo: [-7.4478, 112.7183],
+  gresik: [-7.1546, 112.6535],
+  banyuwangi: [-8.2192, 114.3691],
+  probolinggo: [-7.7543, 113.2159],
+  blitar: [-8.0954, 112.1609],
+  pasuruan: [-7.6453, 112.9075],
+  klaten: [-7.7059, 110.6035],
+  magelang: [-7.4791, 110.2177],
+  salatiga: [-7.3305, 110.5084],
+  karawang: [-6.3056, 107.3026],
+  cikarang: [-6.2615, 107.1525],
+  cibinong: [-6.4815, 106.8546],
+  garut: [-7.2278, 107.9087],
+  cimahi: [-6.8714, 107.5421],
+  manokwari: [-0.8615, 134.0641],
+  "lubuk linggau": [-3.2929, 102.8617],
+  binjai: [3.6, 98.4854],
+  // Sleman/Bantul are part of greater Yogyakarta — for plotting we
+  // collapse to the Jogja centroid so a "Yogyakarta" search doesn't
+  // miss DI Yogya neighbouring members.
+  sleman: [-7.7166, 110.3554],
+  bantul: [-7.8881, 110.328],
 };
 // Re-exported so tests can introspect the data set without coupling
 // to private state. Same shape as the const above.
@@ -129,15 +157,40 @@ const CITY_PROVINCE: Record<string, string> = {
   "tangerang selatan": "Banten",
   palangkaraya: "Kalimantan Tengah",
   tarakan: "Kalimantan Utara",
+  "banda aceh": "Aceh",
+  cepu: "Jawa Tengah",
+  kendal: "Jawa Tengah",
+  tulungagung: "Jawa Timur",
+  sidoarjo: "Jawa Timur",
+  gresik: "Jawa Timur",
+  banyuwangi: "Jawa Timur",
+  probolinggo: "Jawa Timur",
+  blitar: "Jawa Timur",
+  pasuruan: "Jawa Timur",
+  klaten: "Jawa Tengah",
+  magelang: "Jawa Tengah",
+  salatiga: "Jawa Tengah",
+  karawang: "Jawa Barat",
+  cikarang: "Jawa Barat",
+  cibinong: "Jawa Barat",
+  garut: "Jawa Barat",
+  cimahi: "Jawa Barat",
+  manokwari: "Papua Barat",
+  "lubuk linggau": "Sumatera Selatan",
+  binjai: "Sumatera Utara",
+  sleman: "DI Yogyakarta",
+  bantul: "DI Yogyakarta",
 };
 
 /** Normalise a city string into the lookup key shape: trim, lowercase,
- *  strip the "Kota " administrative prefix that Indonesian forms
- *  often emit, then resolve common abbreviations / nicknames to the
- *  canonical CITY_COORDS / CITY_PROVINCE key. Returns "" for null /
- *  undefined / non-string input so callers can pass raw column cells
- *  without guards. */
-function cityLookupKey(city: unknown): string {
+ *  strip the "Kota " / "Kabupaten " administrative prefix that
+ *  Indonesian forms often emit, then resolve common abbreviations /
+ *  nicknames to the canonical CITY_COORDS / CITY_PROVINCE key.
+ *  Returns "" for null / undefined / non-string input so callers can
+ *  pass raw column cells without guards. Exported so the aggregator
+ *  uses the same normalisation when bucketing rows — keeps the
+ *  shorthand-merging contract consistent end-to-end. */
+export function cityLookupKey(city: unknown): string {
   if (typeof city !== "string") return "";
   const cleaned = city
     .toLowerCase()
@@ -190,6 +243,58 @@ const CITY_ALIASES: Record<string, string> = {
   ntb: "mataram",
   babel: "pangkalpinang",
   kepri: "tanjung pinang",
+  // Common typos / spelling drift seen in real admin uploads.
+  // Add new entries here as users surface them; canonical key on
+  // the right MUST exist in CITY_PROVINCE / CITY_COORDS.
+  "tangerang selafan": "tangerang selatan",
+  "tangerang selatang": "tangerang selatan",
+  "tanggerang": "tangerang",
+  "tanggerang selatan": "tangerang selatan",
+  "tangxel": "tangerang selatan",
+  "tangsl": "tangerang selatan",
+  "tagsel": "tangerang selatan",
+  "tngsel": "tangerang selatan",
+  "jogjakata": "yogyakarta",
+  "jakart": "jakarta",
+  "bandungg": "bandung",
+  "surabay": "surabaya",
+  "padangg": "padang",
+  // Jakarta administrative sub-cities (DKI province has 5 kota
+  // administrasi). Admins often type "Jakarta Selatan" or shorthand
+  // "Jaksel" — we collapse all five into the parent "jakarta" bucket
+  // so the city dot doesn't fragment across the same metro.
+  "jakarta pusat": "jakarta",
+  "jakarta utara": "jakarta",
+  "jakarta selatan": "jakarta",
+  "jakarta barat": "jakarta",
+  "jakarta timur": "jakarta",
+  jakpus: "jakarta",
+  jakut: "jakarta",
+  jaksel: "jakarta",
+  jakbar: "jakarta",
+  jaktim: "jakarta",
+  // Aceh province shorthand → its capital city.
+  aceh: "banda aceh",
+  // (Kepri already aliased above to tanjung pinang.)
+  // Variant spellings (no-space, alternative joins).
+  tanjungpinang: "tanjung pinang",
+  // Two-letter / three-letter city shorthands.
+  bks: "bekasi",
+  bgr: "bogor",
+  dpk: "depok",
+  tng: "tangerang",
+  bjm: "banjarmasin",
+  smg: "semarang",
+  plg: "palembang",
+  mks: "makassar",
+  mks2: "makassar",
+  mdn: "medan",
+  bli: "denpasar",
+  bpn: "balikpapan",
+  smr: "samarinda",
+  pky: "palangkaraya",
+  pny: "pontianak",
+  yia: "yogyakarta",
 };
 
 /**
@@ -256,22 +361,56 @@ export function getStaticCoords(city: string): [number, number] | null {
   return CITY_COORDS[key] || null;
 }
 
+/**
+ * Title-case a lower-case city key for display: "tangerang selatan"
+ * → "Tangerang Selatan". Keeps multi-word names readable in the
+ * dashboard table after canonical-key merging collapses casing.
+ */
+function titleCaseCity(key: string): string {
+  return key
+    .split(" ")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
 export function aggregateByCity(members: MemberRow[]): CityData[] {
+  // Bucket by canonical lookup key — collapses Tangsel + Tangerang
+  // Selatan + Tangerang Selafan + KOTA TANGERANG SELATAN + DKI +
+  // Jkt etc. into one entry. Display label is the title-cased
+  // canonical form so the dashboard never shows the raw user input
+  // ("tangsel", "DKI") that confused viewers about merging.
   const map = new Map<string, { province: string; names: string[] }>();
 
   for (const m of members) {
-    const key = m.city.toLowerCase().trim();
+    const key = cityLookupKey(m.city);
+    if (!key) continue;
     const existing = map.get(key);
-    if (existing) existing.names.push(m.name);
-    else map.set(key, { province: m.province, names: [m.name] });
+    if (existing) {
+      existing.names.push(m.name);
+      // Promote a real province if the bucket currently holds the
+      // "Unknown" placeholder (last-write-wins for known values).
+      if (
+        existing.province === "Unknown" &&
+        m.province &&
+        m.province !== "Unknown"
+      ) {
+        existing.province = m.province;
+      }
+    } else {
+      map.set(key, {
+        province: m.province || getProvinceForCity(key) || "Unknown",
+        names: [m.name],
+      });
+    }
   }
 
   const result: CityData[] = [];
-  for (const [city, { province, names }] of map) {
-    const coords = getStaticCoords(city);
+  for (const [key, { province, names }] of map) {
+    const display = titleCaseCity(key);
+    const coords = getStaticCoords(key);
     if (coords) {
       result.push({
-        city,
+        city: display,
         province,
         count: names.length,
         lat: coords[0],
@@ -285,7 +424,7 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
     // when the province is known; geocoding can later refine to the city.
     const centroid = getProvinceCentroid(province);
     result.push({
-      city,
+      city: display,
       province,
       count: names.length,
       lat: centroid ? centroid[0] : INDONESIA_CENTER[0],

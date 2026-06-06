@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
+import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation } from "convex/react";
@@ -785,6 +786,10 @@ function Dashboard() {
               * room. Collapsed by default. Stamps actorLabel from the
               * AdminSessionLabelControl above. */}
             <AuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
+
+            {/* Potential duplicates — nickname look-alikes (likely one
+              * person registered twice). Review + remove before splitting. */}
+            <DuplicateReviewPanel players={players} onRemove={removePlayer} />
 
             {/* Actions */}
             <section className="mb-6 flex flex-wrap items-center gap-2">
