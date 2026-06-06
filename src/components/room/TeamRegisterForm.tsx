@@ -5,6 +5,10 @@ import { ROLES, RANKS, type Role, type Rank, submitTeamToRoom } from "@/lib/play
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import {
+  PlayerPickerCombobox,
+  type ComboCandidate,
+} from "@/components/ui/player-combobox";
 import { countValidPlayersByRoom } from "@/lib/players";
 import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
@@ -45,6 +49,8 @@ interface TeamRegisterFormProps {
   currentTeamCount?: number;
   /** Branded team CODES disabled in the global catalog (hidden from picker). */
   disabledCodes?: string[];
+  /** Players already registered solo — offered as autocomplete in the form. */
+  soloCandidates?: ComboCandidate[];
 }
 
 export function TeamRegisterForm({
@@ -54,6 +60,7 @@ export function TeamRegisterForm({
   claimedTeamNames = [],
   currentTeamCount = 0,
   disabledCodes = [],
+  soloCandidates = [],
 }: TeamRegisterFormProps) {
   const quota = getTeamRegistrationQuota(currentTeamCount);
   const [teamName, setTeamName] = useState("");
@@ -181,6 +188,7 @@ export function TeamRegisterForm({
             key={i}
             row={m}
             captain={i === 0}
+            candidates={soloCandidates}
             onChange={(patch) => setMember(i, patch)}
           />
         ))}
@@ -326,10 +334,12 @@ function MemberFields({
   row,
   onChange,
   captain,
+  candidates,
 }: {
   row: MemberRow;
   onChange: (patch: Partial<MemberRow>) => void;
   captain?: boolean;
+  candidates: ComboCandidate[];
 }) {
   return (
     <div className="rounded-[14px] border border-[var(--line)] p-3">
@@ -347,12 +357,19 @@ function MemberFields({
           onChange={(e) => onChange({ name: e.target.value })}
           autoComplete="off"
         />
-        <input
-          className="soft-input"
-          placeholder="Nickname ML"
+        <PlayerPickerCombobox
           value={row.nickname}
-          onChange={(e) => onChange({ nickname: e.target.value })}
-          autoComplete="off"
+          onType={(v) => onChange({ nickname: v })}
+          onPick={(c) =>
+            onChange({
+              name: c.name,
+              nickname: c.nickname,
+              mainRole: c.mainRole as Role,
+              secondaryRole: (c.secondaryRole || "") as Role | "",
+              rank: c.rank as Rank,
+            })
+          }
+          candidates={candidates}
         />
         <SoftSelect
           value={row.mainRole || undefined}

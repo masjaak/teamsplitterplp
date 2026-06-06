@@ -219,6 +219,27 @@ function RoomForm() {
       ),
     [players],
   );
+  // Solo registrants (not yet on a team) — offered as autocomplete when a
+  // captain fills the team form, so the SAME nickname is reused (no double).
+  const soloCandidates = useMemo(
+    () =>
+      (players ?? [])
+        .filter(
+          (p) =>
+            p.is_valid &&
+            !(p.registered_team_name ?? "").trim() &&
+            !(p.team_name ?? "").trim() &&
+            (p.nickname ?? "").trim(),
+        )
+        .map((p) => ({
+          name: p.name,
+          nickname: p.nickname,
+          mainRole: p.main_role,
+          secondaryRole: p.secondary_role ?? undefined,
+          rank: p.rank,
+        })),
+    [players],
+  );
   const bracket = bracketRaw ?? null;
 
   // Loading = the room query hasn't responded yet. Other data
@@ -546,6 +567,7 @@ function RoomForm() {
                     claimedTeamNames={claimedTeamNames}
                     currentTeamCount={claimedTeamNames.length}
                     disabledCodes={teamSettings?.disabledCodes ?? []}
+                    soloCandidates={soloCandidates}
                   />
                 ) : (
                   <form
