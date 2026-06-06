@@ -22,6 +22,11 @@ export interface DistributionSnapshot {
   totalProvinces: number;
   coverage: number;
   data: SnapshotData;
+  /** Parsed raw rows. Set when the snapshot was published with the
+   *  long-term refactor in place; null on legacy snapshots. The
+   *  dashboard prefers re-aggregating from this when present so
+   *  alias / lookup improvements apply without an admin re-upload. */
+  members: import("@/services/excelParser").MemberRow[] | null;
 }
 
 export interface SnapshotRow {
@@ -35,9 +40,25 @@ export interface SnapshotRow {
   totalProvinces: number;
   coverage: number;
   data: string;
+  /** Raw members JSON, populated for snapshots published with the
+   *  long-term refactor in place. Legacy snapshots leave this
+   *  undefined and the dashboard falls back to the cached `data`. */
+  members?: string;
 }
 
 export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
+  // Parse raw members defensively: a corrupt/old payload should fall
+  // through to the cached `data` blob rather than crash the page.
+  type Member = import("@/services/excelParser").MemberRow;
+  let members: Member[] | null = null;
+  if (typeof r.members === "string" && r.members.length > 0) {
+    try {
+      const parsed = JSON.parse(r.members);
+      if (Array.isArray(parsed)) members = parsed as Member[];
+    } catch {
+      members = null;
+    }
+  }
   return {
     id: r._id,
     name: r.name,
@@ -49,6 +70,7 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
     totalProvinces: r.totalProvinces,
     coverage: r.coverage,
     data: JSON.parse(r.data) as SnapshotData,
+    members,
   };
 }
 
@@ -66,13 +88,19 @@ export interface PublishInput {
   totalProvinces: number;
   coverage: number;
   data: SnapshotData;
+  /** Raw parsed members. Stored alongside `data` so the public
+   *  dashboard can re-aggregate live with the latest alias /
+   *  province logic — no re-upload needed when the lookup tables
+   *  improve. */
+  members?: import("@/services/excelParser").MemberRow[];
 }
 
 export async function publishSnapshot(input: PublishInput): Promise<string> {
-  const { data, ...rest } = input;
+  const { data, members, ...rest } = input;
   return (await client().mutation(api.distributionSnapshots.publish, {
     ...rest,
     data: JSON.stringify(data),
+    ...(members ? { members: JSON.stringify(members) } : {}),
   })) as string;
 }
 

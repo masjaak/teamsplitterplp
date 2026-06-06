@@ -151,6 +151,7 @@ function CommunityAnalytics() {
         totalProvinces: known.length,
         coverage: preview.quality.coverage,
         data: { cities: preview.cities, provinces: preview.provinces },
+        members: preview.members,
       });
       toast.success("Dataset published. It is now the active public snapshot.");
       setPreview(null);

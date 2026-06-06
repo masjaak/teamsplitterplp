@@ -3,7 +3,9 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, MapPinned } from "lucide-react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { type CityData } from "@/services/locationAggregator";
+import { type CityData, aggregateByCity } from "@/services/locationAggregator";
+import { aggregateByProvince } from "@/services/provinceAggregator";
+import { resolveProvince } from "@/services/provinceResolver";
 import { rowToSnapshot, type SnapshotRow, type SnapshotData } from "@/lib/distribution-snapshots";
 import {
   buildProvinceStats,
@@ -53,6 +55,40 @@ function DashboardPage() {
     | undefined;
 
   const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
+  // Live re-aggregation: when the snapshot ships with raw members,
+  // we re-run aggregateByCity / aggregateByProvince on every render
+  // so improvements to the alias / city-coords / province-resolver
+  // tables reach the dashboard WITHOUT requiring an admin re-upload.
+  // Legacy snapshots (no members field) fall through to the cached
+  // `data` blob so old uploads keep rendering identically to before.
+  const liveData = useMemo<SnapshotData | null>(() => {
+    if (!snapshot) return null;
+    if (!snapshot.members || snapshot.members.length === 0) {
+      return snapshot.data;
+    }
+    const normalised = snapshot.members.map((m) => ({
+      ...m,
+      province: resolveProvince(m.city, m.province),
+    }));
+    const cities = aggregateByCity(normalised);
+    // Preserve coordinates the admin upload-time geocoder produced
+    // for cities not in our static table, so live re-aggregation
+    // doesn't drop those markers back to the country centroid.
+    const cachedByName = new Map(
+      snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]),
+    );
+    for (const c of cities) {
+      const cached = cachedByName.get(c.city.toLowerCase());
+      if (cached && (!c.resolved || c.approx) && cached.resolved) {
+        c.lat = cached.lat;
+        c.lng = cached.lng;
+        c.resolved = true;
+        c.approx = false;
+      }
+    }
+    const provinces = aggregateByProvince(normalised);
+    return { cities, provinces };
+  }, [snapshot]);
   const previousData = useMemo<SnapshotData | null>(() => {
     if (!allRows) return null;
     const archived = allRows.filter((r) => r.status !== "active");
@@ -64,15 +100,15 @@ function DashboardPage() {
   const [drawerCity, setDrawerCity] = useState<CityData | null>(null);
   const [province, setProvince] = useState<ProvinceStat | null>(null);
 
-  const cities = snapshot?.data.cities ?? [];
+  const cities = liveData?.cities ?? [];
 
   const sortedCities = useMemo(() => [...cities].sort((a, b) => b.count - a.count), [cities]);
   const stats = useMemo(() => buildProvinceStats(cities), [cities]);
   const metrics = useMemo(() => communityMetrics(cities, stats), [cities, stats]);
   const health = useMemo(() => computeHealth(cities, stats), [cities, stats]);
   const growth = useMemo(
-    () => computeGrowth(snapshot?.data ?? { cities: [], provinces: [] }, previousData),
-    [snapshot, previousData],
+    () => computeGrowth(liveData ?? { cities: [], provinces: [] }, previousData),
+    [liveData, previousData],
   );
 
   const membersByProvince = useMemo(() => {
