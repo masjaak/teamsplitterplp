@@ -173,6 +173,13 @@ const CITY_PROVINCE: Record<string, string> = {
   "kulon progo": "DI Yogyakarta",
   "gunung kidul": "DI Yogyakarta",
   gunungkidul: "DI Yogyakarta",
+  // Misc reported
+  cibinong: "Jawa Barat",
+  tenggarong: "Kalimantan Timur",
+  "tebing tinggi": "Sumatera Utara",
+  "pematang siantar": "Sumatera Utara",
+  siantar: "Sumatera Utara",
+  duri: "Riau",
 };
 
 /**
@@ -295,6 +302,20 @@ export function resolveProvince(city: string, province?: string): string {
   for (const seg of segments) {
     const hit = lookup(seg);
     if (hit) return hit;
+  }
+
+  // 2b. "{city} {province}" with no separator, e.g. "tebing tinggi sumut",
+  //     "indramayu jabar". Try the trailing 1-2 words as a province alias,
+  //     and the leading words as a city.
+  const words = key.split(" ").filter(Boolean);
+  if (words.length >= 2) {
+    for (let take = Math.min(2, words.length - 1); take >= 1; take--) {
+      const tail = words.slice(-take).join(" ");
+      if (PROVINCE_ALIAS[tail]) return PROVINCE_ALIAS[tail];
+      const head = words.slice(0, words.length - take).join(" ");
+      const headHit = lookup(head);
+      if (headHit) return headHit;
+    }
   }
 
   if (key.length >= 5) {

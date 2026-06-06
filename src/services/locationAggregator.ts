@@ -8,6 +8,8 @@ export interface CityData {
   lng: number;
   members: string[];
   resolved: boolean;
+  /** True when coords are a province-centroid fallback (not exact city). */
+  approx?: boolean;
 }
 
 const CITY_COORDS: Record<string, [number, number]> = {
@@ -205,6 +207,50 @@ export function getProvinceForCity(city: unknown): string | null {
 
 const INDONESIA_CENTER: [number, number] = [-2.5, 118];
 
+// Provincial capital coordinates — guaranteed on-land fallback so a city
+// without exact coords still plots inside its province (never the sea
+// center). Keyed by the canonical province name from provinceResolver.
+const PROVINCE_CENTROID: Record<string, [number, number]> = {
+  "DKI Jakarta": [-6.21, 106.85],
+  "Jawa Barat": [-6.91, 107.61],
+  "Jawa Tengah": [-6.97, 110.42],
+  "DI Yogyakarta": [-7.8, 110.36],
+  "Jawa Timur": [-7.26, 112.74],
+  Banten: [-6.12, 106.15],
+  Bali: [-8.65, 115.22],
+  "Nusa Tenggara Barat": [-8.58, 116.1],
+  "Nusa Tenggara Timur": [-10.18, 123.61],
+  Aceh: [5.55, 95.32],
+  "Sumatera Utara": [3.59, 98.67],
+  "Sumatera Barat": [-0.95, 100.35],
+  Riau: [0.51, 101.45],
+  "Kepulauan Riau": [0.92, 104.46],
+  Jambi: [-1.61, 103.61],
+  "Sumatera Selatan": [-2.98, 104.76],
+  Bengkulu: [-3.8, 102.27],
+  Lampung: [-5.4, 105.27],
+  "Kepulauan Bangka Belitung": [-2.13, 106.11],
+  "Kalimantan Barat": [-0.02, 109.34],
+  "Kalimantan Tengah": [-2.21, 113.92],
+  "Kalimantan Selatan": [-3.32, 114.59],
+  "Kalimantan Timur": [-0.5, 117.15],
+  "Kalimantan Utara": [2.84, 117.37],
+  "Sulawesi Utara": [1.49, 124.84],
+  "Sulawesi Tengah": [-0.9, 119.87],
+  "Sulawesi Selatan": [-5.13, 119.42],
+  "Sulawesi Tenggara": [-3.99, 122.51],
+  Gorontalo: [0.54, 123.06],
+  "Sulawesi Barat": [-2.68, 118.89],
+  Maluku: [-3.65, 128.19],
+  "Maluku Utara": [0.79, 127.38],
+  Papua: [-2.53, 140.72],
+  "Papua Barat": [-0.86, 134.06],
+};
+
+export function getProvinceCentroid(province: string): [number, number] | null {
+  return PROVINCE_CENTROID[province] ?? null;
+}
+
 export function getStaticCoords(city: string): [number, number] | null {
   const key = city.toLowerCase().replace(/kota\s*/i, "").trim();
   return CITY_COORDS[key] || null;
@@ -223,14 +269,30 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
   const result: CityData[] = [];
   for (const [city, { province, names }] of map) {
     const coords = getStaticCoords(city);
+    if (coords) {
+      result.push({
+        city,
+        province,
+        count: names.length,
+        lat: coords[0],
+        lng: coords[1],
+        members: names,
+        resolved: true,
+      });
+      continue;
+    }
+    // No exact city coords → fall back to the province centroid (on-land)
+    // when the province is known; geocoding can later refine to the city.
+    const centroid = getProvinceCentroid(province);
     result.push({
       city,
       province,
       count: names.length,
-      lat: coords ? coords[0] : INDONESIA_CENTER[0],
-      lng: coords ? coords[1] : INDONESIA_CENTER[1],
+      lat: centroid ? centroid[0] : INDONESIA_CENTER[0],
+      lng: centroid ? centroid[1] : INDONESIA_CENTER[1],
       members: names,
-      resolved: !!coords,
+      resolved: !!centroid,
+      approx: !!centroid,
     });
   }
 

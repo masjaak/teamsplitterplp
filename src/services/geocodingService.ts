@@ -42,7 +42,19 @@ export async function geocodeCity(
     if (!res.ok) return null;
     const json = (await res.json()) as Array<{ lat: string; lon: string }>;
     if (json[0]) {
-      const coord: [number, number] = [parseFloat(json[0].lat), parseFloat(json[0].lon)];
+      const lat = parseFloat(json[0].lat);
+      const lon = parseFloat(json[0].lon);
+      // Reject results outside Indonesia's bounding box (Nominatim
+      // sometimes matches a wrong/offshore place for ambiguous names).
+      const inIndonesia =
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        lat >= -11.5 &&
+        lat <= 6.5 &&
+        lon >= 94 &&
+        lon <= 141.5;
+      if (!inIndonesia) return null;
+      const coord: [number, number] = [lat, lon];
       cache[key] = coord;
       saveCache(cache);
       return coord;

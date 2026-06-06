@@ -112,13 +112,18 @@ function CommunityAnalytics() {
       // Geocode cities missing static coords so the snapshot ships with coordinates.
       setGeocoding(true);
       for (const c of cities) {
-        if (!c.resolved) {
+        // Geocode cities that have no exact coords yet: truly unresolved
+        // ones, and province-centroid (approx) placements we can refine.
+        if (!c.resolved || c.approx) {
           const coord = await geocodeCity(c.city, c.province);
           if (coord) {
             c.lat = coord[0];
             c.lng = coord[1];
             c.resolved = true;
+            c.approx = false;
           }
+          // On failure the province-centroid fallback (if any) stays,
+          // so the marker is still on-land in the right province.
         }
       }
       setGeocoding(false);
