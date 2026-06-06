@@ -1,4 +1,5 @@
 // Infers an Indonesian province from a city name when the source data omits it.
+import { ID_REGENCY_PROVINCE } from "./indonesia-regencies";
 const CITY_PROVINCE: Record<string, string> = {
   // DKI Jakarta
   jakarta: "DKI Jakarta",
@@ -267,14 +268,14 @@ function editDistance(a: string, b: string): number {
 function normalizeLoc(s: string): string {
   return s
     .toLowerCase()
-    .replace(/kab(upaten)?\.?|kota\s*(adm\.?)?|kec(amatan)?\.?/g, "")
+    .replace(/kab(upaten)?\.?|kota\s*(adm(inistrasi)?\.?)?|kec(amatan)?\.?/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 function lookup(key: string): string | null {
   if (!key) return null;
-  return CITY_PROVINCE[key] ?? PROVINCE_ALIAS[key] ?? null;
+  return CITY_PROVINCE[key] ?? PROVINCE_ALIAS[key] ?? ID_REGENCY_PROVINCE[key] ?? null;
 }
 
 /**
@@ -319,7 +320,11 @@ export function resolveProvince(city: string, province?: string): string {
   }
 
   if (key.length >= 5) {
-    const candidates = [...Object.keys(CITY_PROVINCE), ...Object.keys(PROVINCE_ALIAS)];
+    const candidates = [
+      ...Object.keys(CITY_PROVINCE),
+      ...Object.keys(PROVINCE_ALIAS),
+      ...Object.keys(ID_REGENCY_PROVINCE),
+    ];
     let best: string | null = null;
     let bestDist = 2;
     for (const cand of candidates) {
