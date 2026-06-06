@@ -342,6 +342,7 @@ function RoomForm() {
   }
 
   return (
+    <PlayerBadgesProvider>
     <main className="page-shell flex items-start justify-center sm:items-center">
       {/* Outer container: mobile-narrow card, scales up on tablet
        *  and desktop so the bracket + roster sections have real
@@ -672,6 +673,7 @@ function RoomForm() {
 
       
     </main>
+    </PlayerBadgesProvider>
   );
 }
 
@@ -1322,7 +1324,6 @@ function PublicTeamGroupCard({
   // Copy-lineup pill is shown only on real teams (not 'Belum Dibagi
   // Team'), only when the team has at least one player. Hidden for
   // Cadangan / unassigned per spec.
-  const badgeMap = usePlayerBadgeMap();
   const showCopyLineup =
     !unassigned && onCopyLineup !== undefined && players.length > 0;
   return (
@@ -1928,6 +1929,7 @@ function RosterColumn({
   name?: string;
   players: Player[];
 }) {
+  const badgeMap = usePlayerBadgeMap();
   if (!name) return null;
   return (
     <section>

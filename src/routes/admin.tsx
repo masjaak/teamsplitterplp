@@ -68,6 +68,7 @@ import {
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
+import { compressImageToOgSize } from "@/lib/compress-image";
 import { Upload, Trash2, X } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
@@ -684,6 +685,9 @@ function Dashboard() {
             </Link>
             <Link to="/admin/teams" className="soft-button-secondary gap-1.5">
               Team Management
+            </Link>
+            <Link to="/admin/badges" className="soft-button-secondary gap-1.5">
+              Player Badges
             </Link>
           </nav>
         </header>
@@ -1924,6 +1928,10 @@ function RoomOgImageField({ room }: { room: Room }) {
   const setOgImage = useMutation(anyApi.rooms.setRoomOgImage);
   const clearOgImage = useMutation(anyApi.rooms.clearRoomOgImage);
   const [uploading, setUploading] = useState(false);
+  // Two-phase status indicator so admin sees what the slow part is:
+  // (1) compressing on the client (canvas redraw can take ~500 ms
+  // for big PNGs), then (2) uploading the compressed JPEG to Convex.
+  const [compressing, setCompressing] = useState(false);
   // Filename of the most recent upload IN THIS SESSION. Lost on
   // page reload because Convex storage doesn't preserve original
   // filenames — we fall back to a generic label after refresh.
@@ -1937,15 +1945,30 @@ function RoomOgImageField({ room }: { room: Room }) {
       e.target.value = "";
       return;
     }
-    // 2 MB hard cap so admins don't accidentally upload a 30 MB
-    // PNG that WhatsApp will silently refuse to render. The
-    // 300 KB / 1200×630 recommendation in helper text is the
-    // softer guidance.
-    if (file.size > 1024 * 1024 * 2) {
-      toast.error("Ukuran gambar maks 2 MB. Compress dulu (quality JPG ~75).");
+    // 10 MB hard cap on the RAW input. The compressor downsizes any
+    // image to a 1200×630 JPEG ~250-300 KB before sending to Convex,
+    // but we still bound the source so the canvas doesn't OOM the
+    // browser tab on a phone-camera RAW.
+    if (file.size > 1024 * 1024 * 10) {
+      toast.error("Ukuran source max 10 MB. Compress dulu di luar.");
       e.target.value = "";
       return;
     }
+    setCompressing(true);
+    let blob: Blob;
+    try {
+      // Auto-compress to the canonical OG size + JPEG quality so the
+      // resulting URL serves <300KB to WhatsApp / Discord crawlers.
+      // See `compress-image.ts` for the cover-fit math + quality
+      // rationale.
+      blob = await compressImageToOgSize(file);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal kompres gambar."));
+      e.target.value = "";
+      setCompressing(false);
+      return;
+    }
+    setCompressing(false);
     setUploading(true);
     try {
       // 3-step Convex storage upload: generate one-shot URL, POST
@@ -1954,8 +1977,8 @@ function RoomOgImageField({ room }: { room: Room }) {
       const uploadUrl = (await generateUploadUrl({})) as string;
       const res = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
+        headers: { "Content-Type": "image/jpeg" },
+        body: blob,
       });
       if (!res.ok) {
         throw new Error(`Upload gagal (HTTP ${res.status}).`);
@@ -1966,7 +1989,8 @@ function RoomOgImageField({ room }: { room: Room }) {
         storageId: json.storageId,
       });
       setRecentFilename(file.name);
-      toast.success(`OG image diupdate: ${file.name}`);
+      const kb = Math.round(blob.size / 1024);
+      toast.success(`OG image diupdate: ${file.name} (${kb} KB).`);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload OG image."));
     } finally {
@@ -2026,7 +2050,7 @@ function RoomOgImageField({ room }: { room: Room }) {
           title={recentFilename ?? undefined}
           className={
             "soft-button-secondary inline-flex cursor-pointer items-center gap-1.5 text-xs " +
-            (uploading ? "pointer-events-none opacity-60" : "")
+            (uploading || compressing ? "pointer-events-none opacity-60" : "")
           }
         >
           <Upload className="h-3.5 w-3.5" />
@@ -2038,7 +2062,7 @@ function RoomOgImageField({ room }: { room: Room }) {
           <input
             type="file"
             accept="image/*"
-            disabled={uploading}
+            disabled={uploading || compressing}
             onChange={onFileSelected}
             className="hidden"
           />
@@ -2047,7 +2071,7 @@ function RoomOgImageField({ room }: { room: Room }) {
           <button
             type="button"
             onClick={onClear}
-            disabled={uploading}
+            disabled={uploading || compressing}
             className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
             title="Hapus OG image custom (kembalikan ke preview default)"
           >
@@ -2055,15 +2079,18 @@ function RoomOgImageField({ room }: { room: Room }) {
             Cancel
           </button>
         )}
+        {compressing && (
+          <span className="text-xs text-[var(--ink-muted)]">Mengompres…</span>
+        )}
         {uploading && (
           <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>
         )}
       </div>
 
       <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-        Rekomendasi: <strong>1200×630px</strong>, JPG{" "}
-        <strong>&lt; 300KB</strong> biar WhatsApp render preview-nya. Title
-        &amp; description otomatis nyesuain dari{" "}
+        Drop gambar apapun (PNG / JPG, max 10 MB). Auto-compress ke{" "}
+        <strong>1200×630px</strong> JPG biar WhatsApp render preview-nya.
+        Title &amp; description otomatis nyesuain dari{" "}
         <code className="rounded bg-[var(--surface-frame)] px-1 py-0.5">
           room.title
         </code>
