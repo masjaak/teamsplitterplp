@@ -81,7 +81,19 @@ export const listRooms = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("rooms").collect();
-    return sortRoomsByCreatedAtDesc(rows);
+    const sorted = sortRoomsByCreatedAtDesc(rows);
+    // Resolve the per-room OG image URL in parallel so admin sees
+    // the uploaded image immediately after the mutation lands —
+    // not on next manual refresh. Storage IDs alone are useless to
+    // the UI; the URL is what the <img> needs.
+    return await Promise.all(
+      sorted.map(async (row) => ({
+        ...row,
+        ogImageUrl: row.ogImageStorageId
+          ? await ctx.storage.getUrl(row.ogImageStorageId)
+          : null,
+      })),
+    );
   },
 });
 
@@ -93,7 +105,15 @@ export const getActiveRooms = query({
       .withIndex("by_status", (q) => q.eq("status", "Open"))
       .collect();
 
-    return sortRoomsByCreatedAtDesc(rows);
+    const sorted = sortRoomsByCreatedAtDesc(rows);
+    return await Promise.all(
+      sorted.map(async (row) => ({
+        ...row,
+        ogImageUrl: row.ogImageStorageId
+          ? await ctx.storage.getUrl(row.ogImageStorageId)
+          : null,
+      })),
+    );
   },
 });
 
@@ -101,7 +121,12 @@ export const getLatestActiveRoom = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("rooms").collect();
-    return pickLatestActiveRoom(rows);
+    const row = pickLatestActiveRoom(rows);
+    if (!row) return null;
+    const ogImageUrl = row.ogImageStorageId
+      ? await ctx.storage.getUrl(row.ogImageStorageId)
+      : null;
+    return { ...row, ogImageUrl };
   },
 });
 
