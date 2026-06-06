@@ -184,6 +184,13 @@ export default defineSchema({
     totalProvinces: v.number(),
     coverage: v.number(), // province-resolution coverage %
     data: v.string(), // JSON: { cities: CityData[], provinces: ProvinceData[] }
+    // Raw members array as JSON. Optional + additive: snapshots
+    // published before the long-term refactor stored only the
+    // pre-aggregated `data` blob — those continue to render via the
+    // legacy fallback path. New uploads write both, so when the
+    // alias / parser logic improves, the dashboard re-aggregates
+    // live from raw members on every load (no re-upload needed).
+    members: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_status", ["status"]),
 

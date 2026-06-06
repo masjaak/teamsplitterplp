@@ -5,10 +5,7 @@ import { ROLES, RANKS, type Role, type Rank, submitTeamToRoom } from "@/lib/play
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import {
-  PlayerPickerCombobox,
-  type ComboCandidate,
-} from "@/components/ui/player-combobox";
+import type { ComboCandidate } from "@/components/ui/player-combobox";
 import { countValidPlayersByRoom } from "@/lib/players";
 import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
@@ -349,6 +346,39 @@ function MemberFields({
           {captain ? "Kapten" : "Pemain"}
         </span>
       </div>
+      {candidates.length > 0 && (
+        <div className="mb-2">
+          <SoftSelect
+            value={
+              candidates.some((c) => c.nickname === row.nickname)
+                ? row.nickname
+                : undefined
+            }
+            onValueChange={(v) => {
+              const c = candidates.find((x) => x.nickname === v);
+              if (c)
+                onChange({
+                  name: c.name,
+                  nickname: c.nickname,
+                  mainRole: c.mainRole as Role,
+                  secondaryRole: (c.secondaryRole || "") as Role | "",
+                  rank: c.rank as Rank,
+                });
+            }}
+            placeholder="⚡ Pilih dari pendaftar solo…"
+            className="w-full"
+          >
+            {candidates.map((c) => (
+              <SoftSelectItem key={c.nickname} value={c.nickname}>
+                {c.name} — {c.nickname} · {c.mainRole}
+              </SoftSelectItem>
+            ))}
+          </SoftSelect>
+          <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            Belum daftar solo? Isi manual di bawah.
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input
           className="soft-input"
@@ -357,19 +387,12 @@ function MemberFields({
           onChange={(e) => onChange({ name: e.target.value })}
           autoComplete="off"
         />
-        <PlayerPickerCombobox
+        <input
+          className="soft-input"
+          placeholder="Nickname ML"
           value={row.nickname}
-          onType={(v) => onChange({ nickname: v })}
-          onPick={(c) =>
-            onChange({
-              name: c.name,
-              nickname: c.nickname,
-              mainRole: c.mainRole as Role,
-              secondaryRole: (c.secondaryRole || "") as Role | "",
-              rank: c.rank as Rank,
-            })
-          }
-          candidates={candidates}
+          onChange={(e) => onChange({ nickname: e.target.value })}
+          autoComplete="off"
         />
         <SoftSelect
           value={row.mainRole || undefined}

@@ -43,6 +43,12 @@ export const publish = mutation({
     totalProvinces: v.number(),
     coverage: v.number(),
     data: v.string(),
+    // Optional raw members JSON. New uploads from the admin form
+    // always include this; older callers (pre-refactor) can still
+    // call the mutation without it for backward compat. When set,
+    // the public dashboard re-aggregates from this field so alias
+    // / parser improvements apply without a re-upload.
+    members: v.optional(v.string()),
   },
   handler: async (ctx, a) => {
     // Only one active snapshot — archive any currently active ones first.
