@@ -71,6 +71,15 @@ export const listBracketMatchesByRoom = query({
   },
 });
 
+// Lightweight list of all brackets (one per room) for the public
+// Tournament Portal — status, champion, mode. Read-only.
+export const listBrackets = query({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db.query("brackets").collect();
+  },
+});
+
 /**
  * Convenience for the public bracket page: bracket + matches in one round-
  * trip.

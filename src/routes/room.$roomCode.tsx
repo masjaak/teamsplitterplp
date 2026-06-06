@@ -1190,6 +1190,7 @@ function PublicTeamGroupAccordion({
             players={g.players}
             expanded={expandedId === id}
             onToggle={() => onToggle(id)}
+            roomCode={roomCode}
             onCopyLineup={() => {
               copyTeamLineup({
                 teamName: g.teamName,
@@ -1270,6 +1271,7 @@ function PublicTeamGroupCard({
   onToggle,
   unassigned = false,
   onCopyLineup,
+  roomCode,
 }: {
   teamName: string;
   players: Player[];
@@ -1279,6 +1281,8 @@ function PublicTeamGroupCard({
   /** When set AND team has players, render the 'Copy lineup' pill.
    *  Caller is the parent accordion, which has opponent + room data. */
   onCopyLineup?: () => void;
+  /** Enables the "team page" link for real teams. */
+  roomCode?: string;
 }) {
   // Copy-lineup pill is shown only on real teams (not 'Belum Dibagi
   // Team'), only when the team has at least one player. Hidden for
@@ -1334,11 +1338,22 @@ function PublicTeamGroupCard({
        * teams stay DOM-light, which is the whole point of this UX
        * change (page no longer balloons on mobile). */}
       {expanded && (
-        <ul className="space-y-1.5 px-3 pb-3">
-          {players.map((p) => (
-            <PlayerCompactRow key={p.id} player={p} />
-          ))}
-        </ul>
+        <div className="px-3 pb-3">
+          <ul className="space-y-1.5">
+            {players.map((p) => (
+              <PlayerCompactRow key={p.id} player={p} />
+            ))}
+          </ul>
+          {!unassigned && roomCode && (
+            <Link
+              to="/team/$roomCode/$teamSlug"
+              params={{ roomCode, teamSlug: teamName }}
+              className="mt-2 inline-flex text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+            >
+              Lihat halaman tim →
+            </Link>
+          )}
+        </div>
       )}
     </div>
   );
