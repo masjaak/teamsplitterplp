@@ -3,7 +3,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, Crown, Users, Shield } from "lucide-react";
 import { toast } from "sonner";
 import type { Player } from "@/lib/players";
-import { removeTeamFromRoom, RANKS, rankWeight } from "@/lib/players";
+import { removeTeamFromRoom, renameRegisteredTeam, RANKS, rankWeight } from "@/lib/players";
+import { TeamLogo } from "@/components/ui/team-badge";
+import { BRANDED_TEAMS } from "@/lib/branded-teams";
+import { extractErrorMessage } from "@/lib/errors";
 import {
   groupRegisteredTeams,
   roomComposition,
@@ -21,6 +24,14 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
   const comp = useMemo(() => roomComposition(players), [players]);
   const [open, setOpen] = useState<RegisteredTeam | null>(null);
   const [busy, setBusy] = useState(false);
+  const [renameTo, setRenameTo] = useState("");
+  const claimedNames = useMemo(
+    () => new Set(teams.map((t) => t.teamName.toLowerCase())),
+    [teams],
+  );
+  const availableForRename = BRANDED_TEAMS.filter(
+    (b) => !claimedNames.has(b.name.toLowerCase()),
+  );
 
   const stats = [
     { label: "Registered Teams", value: comp.registeredTeams, icon: Shield },
@@ -37,6 +48,21 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
       setOpen(null);
     } catch {
       toast.error("Gagal membubarkan tim.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeIdentity = async (fromName: string) => {
+    if (!renameTo) return;
+    setBusy(true);
+    try {
+      const { updated } = await renameRegisteredTeam(roomCode, fromName, renameTo, actorLabel);
+      toast.success(`Identitas diganti ke "${renameTo}" (${updated} pemain).`);
+      setOpen(null);
+      setRenameTo("");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal ganti identitas."));
     } finally {
       setBusy(false);
     }
@@ -78,14 +104,17 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
                 className="soft-card flex flex-col gap-3 text-left transition-colors hover:bg-[var(--surface-frame)]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-semibold tracking-tight text-[var(--ink)] uppercase">
-                      {t.teamName}
-                    </p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-                      <Crown className="h-3 w-3 text-amber-500" />
-                      Captain: {t.captain?.name ?? "—"}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <TeamLogo team={t.teamName} size="md" />
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-semibold tracking-tight text-[var(--ink)] uppercase">
+                        {t.teamName}
+                      </p>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+                        <Crown className="h-3 w-3 text-amber-500" />
+                        Captain: {t.captain?.name ?? "—"}
+                      </p>
+                    </div>
                   </div>
                   <span
                     className={
@@ -143,7 +172,10 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
                   <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                     Tim Terdaftar
                   </p>
-                  <h2 className="text-2xl font-semibold text-[var(--ink)]">{open.teamName}</h2>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    <TeamLogo team={open.teamName} size="lg" />
+                    <h2 className="text-2xl font-semibold text-[var(--ink)]">{open.teamName}</h2>
+                  </div>
                   <p className="mt-1 inline-flex items-center gap-1 text-sm text-[var(--ink-secondary)]">
                     <Crown className="h-3.5 w-3.5 text-amber-500" /> {open.captain?.name ?? "—"} ·{" "}
                     {open.status} · Avg {open.averageRankLabel}
@@ -178,7 +210,31 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
                 )}
               </div>
 
-              <div className="border-t border-[var(--line)] p-4">
+              <div className="space-y-2 border-t border-[var(--line)] p-4">
+                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                  Ganti Identitas Tim
+                </label>
+                <div className="flex gap-2">
+                  <select
+                    className="soft-input flex-1"
+                    value={renameTo}
+                    onChange={(e) => setRenameTo(e.target.value)}
+                  >
+                    <option value="">Pilih identitas baru…</option>
+                    {availableForRename.map((b) => (
+                      <option key={b.slug} value={b.name}>
+                        {b.code} · {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => changeIdentity(open.teamName)}
+                    disabled={busy || !renameTo}
+                    className="soft-button-secondary shrink-0"
+                  >
+                    Ganti
+                  </button>
+                </div>
                 <button
                   onClick={() => dissolve(open.teamName)}
                   disabled={busy}

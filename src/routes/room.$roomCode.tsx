@@ -184,6 +184,9 @@ function RoomForm() {
   ) as
     | { bracket: BracketRow | null; matches: BracketMatchRow[] }
     | undefined;
+  const teamSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
+    | { disabledCodes: string[] }
+    | undefined;
 
   const room = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),
@@ -508,6 +511,7 @@ function RoomForm() {
                     onRegistered={(lock) => setSubmittedLock(lock)}
                     claimedTeamNames={claimedTeamNames}
                     currentTeamCount={claimedTeamNames.length}
+                    disabledCodes={teamSettings?.disabledCodes ?? []}
                   />
                 ) : (
                   <form

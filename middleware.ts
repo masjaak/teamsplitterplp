@@ -47,6 +47,33 @@ const FALLBACK_DESC =
   "Tool mabar untuk daftar, split team, lihat roster, dan share hasil ke WhatsApp.";
 const ROOT_OG_IMAGE = "/og-image.png";
 
+// Per-room static OG overrides. Keys are roomCode (lowercase). When a
+// room is listed here, its title / description / image (any subset)
+// replace the dynamic copy `deriveOg()` would otherwise produce. The
+// dynamic copy still drives every other room.
+//
+// Why hardcode rather than store in Convex: this list grows by hand
+// (one big tournament every few months) and the assets live in
+// `/public/`, which is part of the Vercel deploy. A schema field
+// would force admins to upload images to a separate CDN AND keep the
+// DB row in sync with the bundled file. Not worth it for v1.
+//
+// To force WhatsApp / Discord to refresh after an override change,
+// share the link with a `?v=N` cache-buster bumped to a fresh value.
+type RoomOgOverride = {
+  title?: string;
+  description?: string;
+  image?: string;
+};
+const ROOM_OG_OVERRIDES: Record<string, RoomOgOverride> = {
+  pakloginpakseason2: {
+    title: "Pak Login Pak Season 2 — Tournament Mabar Mobile Legends",
+    description:
+      "Tournament dimulai! Siapkan strategimu, raih kemenanganmu. Daftar tim, cek bracket, dan share hasil match di link ini.",
+    image: "/og-pakloginpakseason2.png",
+  },
+};
+
 type RoomLike = {
   title: string;
   status: "Open" | "Closed" | "Archived";
@@ -223,18 +250,26 @@ export default async function middleware(request: Request) {
     ogReason = "convex-error";
   }
 
+  // 2.5) Apply per-room OG override (if any). Static map keyed by
+  //      roomCode. The override wins over `deriveOg()`'s dynamic
+  //      copy — once a tournament has its own banner/title/desc,
+  //      we want that branding to stay regardless of room state.
+  const override = ROOM_OG_OVERRIDES[roomCode.toLowerCase()];
+  const ogImage = override?.image ?? ROOT_OG_IMAGE;
+  const ogTitle = override?.title ?? og.title;
+  const ogDesc = override?.description ?? og.description;
+
   // 3) Rewrite meta tags. Order: title first, then meta tags by
   //    selector. Each setMetaContent call is a no-op if the tag
   //    isn't present, so adding more tags later is safe.
-  html = setTitle(html, og.title);
-  html = setMetaContent(html, `name="description"`, og.description);
-  html = setMetaContent(html, `property="og:title"`, og.title);
-  html = setMetaContent(html, `property="og:description"`, og.description);
-  // og:image stays at the global PNG for now (Phase 2 scope).
-  html = setMetaContent(html, `property="og:image"`, ROOT_OG_IMAGE);
-  html = setMetaContent(html, `name="twitter:title"`, og.title);
-  html = setMetaContent(html, `name="twitter:description"`, og.description);
-  html = setMetaContent(html, `name="twitter:image"`, ROOT_OG_IMAGE);
+  html = setTitle(html, ogTitle);
+  html = setMetaContent(html, `name="description"`, ogDesc);
+  html = setMetaContent(html, `property="og:title"`, ogTitle);
+  html = setMetaContent(html, `property="og:description"`, ogDesc);
+  html = setMetaContent(html, `property="og:image"`, ogImage);
+  html = setMetaContent(html, `name="twitter:title"`, ogTitle);
+  html = setMetaContent(html, `name="twitter:description"`, ogDesc);
+  html = setMetaContent(html, `name="twitter:image"`, ogImage);
   // og:url is not in the static shell — inject it.
   html = ensureOgUrl(html, `${url.origin}${url.pathname}`);
 
