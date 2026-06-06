@@ -31,6 +31,9 @@ export type Room = {
    *  resolves the storageId so middleware + admin UI can use the
    *  URL directly. */
   ogImageUrl?: string | null;
+  /** Resolved Convex storage URLs for the per-room champion (Juara) photo. */
+  winnerPhotoLandscapeUrl?: string | null;
+  winnerPhotoPortraitUrl?: string | null;
 };
 
 export type ConvexRoomRow = {
@@ -49,6 +52,8 @@ export type ConvexRoomRow = {
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
   ogImageUrl?: string | null;
+  winnerPhotoLandscapeUrl?: string | null;
+  winnerPhotoPortraitUrl?: string | null;
 };
 
 export function rowToRoom(r: ConvexRoomRow): Room {
@@ -68,6 +73,8 @@ export function rowToRoom(r: ConvexRoomRow): Room {
     registrationDeadlineAt: r.registrationDeadlineAt,
     timezoneLabel: r.timezoneLabel,
     ogImageUrl: r.ogImageUrl ?? null,
+    winnerPhotoLandscapeUrl: r.winnerPhotoLandscapeUrl ?? null,
+    winnerPhotoPortraitUrl: r.winnerPhotoPortraitUrl ?? null,
   };
 }
 

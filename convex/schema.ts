@@ -28,6 +28,11 @@ export default defineSchema({
     // global /og-image.png. Resolved to a public URL by
     // `getRoomByCode` and consumed by `middleware.ts`.
     ogImageStorageId: v.optional(v.id("_storage")),
+    // Per-room champion photo (admin uploads landscape + portrait via Convex
+    // storage). Shown in the Juara section: portrait on mobile, landscape on
+    // desktop. Additive/optional; resolved to public URLs by getRoomByCode.
+    winnerPhotoLandscapeStorageId: v.optional(v.id("_storage")),
+    winnerPhotoPortraitStorageId: v.optional(v.id("_storage")),
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])

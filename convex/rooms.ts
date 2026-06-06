@@ -125,7 +125,13 @@ export const getRoomByCode = query({
     const ogImageUrl = row.ogImageStorageId
       ? await ctx.storage.getUrl(row.ogImageStorageId)
       : null;
-    return { ...row, ogImageUrl };
+    const winnerPhotoLandscapeUrl = row.winnerPhotoLandscapeStorageId
+      ? await ctx.storage.getUrl(row.winnerPhotoLandscapeStorageId)
+      : null;
+    const winnerPhotoPortraitUrl = row.winnerPhotoPortraitStorageId
+      ? await ctx.storage.getUrl(row.winnerPhotoPortraitStorageId)
+      : null;
+    return { ...row, ogImageUrl, winnerPhotoLandscapeUrl, winnerPhotoPortraitUrl };
   },
 });
 
@@ -659,6 +665,76 @@ export const clearRoomOgImage = mutation({
       ogImageStorageId: undefined,
       updatedAt: Date.now(),
     });
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Per-room champion (Juara) photo. Same 3-step upload flow as the OG image;
+// reuses `generateRoomOgUploadUrl` for step 1. Two slots: landscape +
+// portrait, rendered responsively in the room's Juara section.
+// ---------------------------------------------------------------------------
+
+export const setRoomWinnerPhoto = mutation({
+  args: {
+    roomCode: v.string(),
+    slot: v.union(v.literal("landscape"), v.literal("portrait")),
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, { roomCode, slot, storageId }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+    const prev =
+      slot === "portrait"
+        ? room.winnerPhotoPortraitStorageId
+        : room.winnerPhotoLandscapeStorageId;
+    if (prev) {
+      try {
+        await ctx.storage.delete(prev);
+      } catch {
+        // best-effort
+      }
+    }
+    await ctx.db.patch(
+      room._id,
+      slot === "portrait"
+        ? { winnerPhotoPortraitStorageId: storageId, updatedAt: Date.now() }
+        : { winnerPhotoLandscapeStorageId: storageId, updatedAt: Date.now() },
+    );
+    return null;
+  },
+});
+
+export const clearRoomWinnerPhoto = mutation({
+  args: {
+    roomCode: v.string(),
+    slot: v.union(v.literal("landscape"), v.literal("portrait")),
+  },
+  handler: async (ctx, { roomCode, slot }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+    const prev =
+      slot === "portrait"
+        ? room.winnerPhotoPortraitStorageId
+        : room.winnerPhotoLandscapeStorageId;
+    if (!prev) return null;
+    try {
+      await ctx.storage.delete(prev);
+    } catch {
+      // best-effort
+    }
+    await ctx.db.patch(
+      room._id,
+      slot === "portrait"
+        ? { winnerPhotoPortraitStorageId: undefined, updatedAt: Date.now() }
+        : { winnerPhotoLandscapeStorageId: undefined, updatedAt: Date.now() },
+    );
     return null;
   },
 });

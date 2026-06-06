@@ -642,6 +642,8 @@ function RoomForm() {
                 players={players}
                 roomTitle={room.title}
                 roomCode={roomCode}
+                winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
+                winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
               />
             )}
             {players && (
@@ -1445,12 +1447,16 @@ function PublicBracketSectionImpl({
   players,
   roomTitle,
   roomCode,
+  winnerPhotoLandscapeUrl,
+  winnerPhotoPortraitUrl,
 }: {
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
   players: Player[];
   roomTitle: string;
   roomCode: string;
+  winnerPhotoLandscapeUrl?: string | null;
+  winnerPhotoPortraitUrl?: string | null;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
   // Public Board / List toggle. Board for true tournament brackets

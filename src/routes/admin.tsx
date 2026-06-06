@@ -68,6 +68,7 @@ import {
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
+import { Upload, Trash2 } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
@@ -1794,6 +1795,125 @@ function RoomEditSection({
 // Preserved helpers (verbatim from previous admin.tsx)
 // ============================================================================
 
+function RoomWinnerPhotoField({ room }: { room: Room }) {
+  const generateUploadUrl = useMutation(anyApi.rooms.generateRoomOgUploadUrl);
+  const setPhoto = useMutation(anyApi.rooms.setRoomWinnerPhoto);
+  const clearPhoto = useMutation(anyApi.rooms.clearRoomWinnerPhoto);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function upload(slot: "landscape" | "portrait", file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("File harus berupa gambar.");
+      return;
+    }
+    if (file.size > 1024 * 1024 * 5) {
+      toast.error("Ukuran foto maks 5 MB.");
+      return;
+    }
+    setBusy(slot);
+    try {
+      const uploadUrl = (await generateUploadUrl({})) as string;
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!res.ok) throw new Error(`Upload gagal (HTTP ${res.status}).`);
+      const json = (await res.json()) as { storageId: string };
+      await setPhoto({ roomCode: room.roomCode, slot, storageId: json.storageId });
+      toast.success(`Foto juara (${slot}) diupdate.`);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal upload foto."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function clear(slot: "landscape" | "portrait") {
+    if (!confirm(`Hapus foto juara (${slot})?`)) return;
+    try {
+      await clearPhoto({ roomCode: room.roomCode, slot });
+      toast.success("Foto dihapus.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal hapus foto."));
+    }
+  }
+
+  const slots = [
+    { key: "landscape" as const, label: "Landscape (desktop)", url: room.winnerPhotoLandscapeUrl, box: "h-20 w-36" },
+    { key: "portrait" as const, label: "Portrait (mobile)", url: room.winnerPhotoPortraitUrl, box: "h-28 w-20" },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+        Foto juara tampil di bagian <strong>Juara</strong> room (saat bracket
+        Finished). Portrait otomatis dipakai di HP, landscape di desktop.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {slots.map((s) => (
+          <div
+            key={s.key}
+            className="space-y-2 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+          >
+            <p className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              {s.label}
+            </p>
+            {s.url ? (
+              <img
+                src={s.url}
+                alt={s.label}
+                className={`${s.box} rounded-lg border border-[var(--line)] bg-[var(--surface)] object-cover`}
+              />
+            ) : (
+              <div
+                className={`${s.box} flex items-center justify-center rounded-lg border border-dashed border-[var(--line)] text-[10px] text-[var(--ink-muted)]`}
+              >
+                Belum ada
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className={
+                  "soft-button-secondary inline-flex cursor-pointer items-center gap-1.5 text-xs " +
+                  (busy === s.key ? "pointer-events-none opacity-60" : "")
+                }
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {s.url ? "Ganti" : "Upload"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={busy === s.key}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) upload(s.key, f);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {s.url && (
+                <button
+                  type="button"
+                  onClick={() => clear(s.key)}
+                  className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus
+                </button>
+              )}
+              {busy === s.key && (
+                <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function RoomOgImageField({ room }: { room: Room }) {
   const generateUploadUrl = useMutation(
     anyApi.rooms.generateRoomOgUploadUrl,
@@ -1858,50 +1978,71 @@ function RoomOgImageField({ room }: { room: Room }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {room.ogImageUrl ? (
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3">
           <img
             src={room.ogImageUrl}
             alt="OG preview"
-            className="h-24 w-44 rounded-lg border border-border bg-card object-cover"
+            className="h-20 w-36 shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] object-cover"
           />
-          <div className="flex-1 space-y-1.5">
-            <p className="text-xs text-muted-foreground">
-              Image custom aktif. WhatsApp / Discord cache preview ~7 hari —
-              share link dengan <code>?v=N</code> baru untuk force refresh.
+          <div className="flex-1 space-y-2">
+            <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Image custom aktif untuk room ini. WhatsApp / Discord cache
+              preview ~7 hari — share link dengan{" "}
+              <code className="rounded bg-[var(--surface)] px-1 py-0.5 text-[10px]">
+                ?v=N
+              </code>{" "}
+              baru untuk force refresh.
             </p>
             <button
               type="button"
               onClick={onClear}
-              className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary"
+              disabled={uploading}
+              className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
             >
+              <Trash2 className="h-3.5 w-3.5" />
               Hapus OG Image
             </button>
           </div>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="rounded-[12px] border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
           Belum ada OG image custom untuk room ini. Upload PNG/JPG biar share
-          preview di WhatsApp / Discord nyesuain room.
+          preview di WhatsApp / Discord nyesuain banner room.
         </p>
       )}
 
-      <label className="inline-flex items-center gap-2">
-        <input
-          type="file"
-          accept="image/*"
-          disabled={uploading}
-          onChange={onFileSelected}
-          className="text-xs"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <label
+          className={
+            "soft-button-secondary inline-flex cursor-pointer items-center gap-1.5 text-xs " +
+            (uploading ? "pointer-events-none opacity-60" : "")
+          }
+        >
+          <Upload className="h-3.5 w-3.5" />
+          {room.ogImageUrl ? "Ganti Image" : "Upload OG Image"}
+          <input
+            type="file"
+            accept="image/*"
+            disabled={uploading}
+            onChange={onFileSelected}
+            className="hidden"
+          />
+        </label>
         {uploading && (
-          <span className="text-xs text-muted-foreground">Mengupload…</span>
+          <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>
         )}
-      </label>
-      <p className="text-[11px] text-muted-foreground">
-        Rekomendasi: 1200×630px, JPG &lt; 300KB. Title &amp; description
-        otomatis nyesuain dari <code>room.title</code>.
+      </div>
+
+      <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+        Rekomendasi: <strong>1200×630px</strong>, JPG{" "}
+        <strong>&lt; 300KB</strong> biar WhatsApp render preview-nya. Title
+        &amp; description otomatis nyesuain dari{" "}
+        <code className="rounded bg-[var(--surface-frame)] px-1 py-0.5">
+          room.title
+        </code>
+        .
       </p>
     </div>
   );

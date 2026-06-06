@@ -47,32 +47,20 @@ const FALLBACK_DESC =
   "Tool mabar untuk daftar, split team, lihat roster, dan share hasil ke WhatsApp.";
 const ROOT_OG_IMAGE = "/og-image.png";
 
-// Per-room static OG overrides. Keys are roomCode (lowercase). When a
-// room is listed here, its title / description / image (any subset)
-// replace the dynamic copy `deriveOg()` would otherwise produce. The
-// dynamic copy still drives every other room.
-//
-// Why hardcode rather than store in Convex: this list grows by hand
-// (one big tournament every few months) and the assets live in
-// `/public/`, which is part of the Vercel deploy. A schema field
-// would force admins to upload images to a separate CDN AND keep the
-// DB row in sync with the bundled file. Not worth it for v1.
-//
-// To force WhatsApp / Discord to refresh after an override change,
-// share the link with a `?v=N` cache-buster bumped to a fresh value.
+// Per-room static OG overrides — kept as an emergency hardcoded
+// fallback for cases where admin upload via Convex storage isn't
+// possible (e.g. backfilling a room before the schema migration
+// shipped). Empty by default — admin uploads via the dashboard
+// are the canonical source of truth, resolved server-side by
+// `getRoomByCode` and consumed below as `room.ogImageUrl`. To force
+// WhatsApp / Discord to refresh after an upload, share the link
+// with a `?v=N` cache-buster bumped to a fresh value.
 type RoomOgOverride = {
   title?: string;
   description?: string;
   image?: string;
 };
-const ROOM_OG_OVERRIDES: Record<string, RoomOgOverride> = {
-  pakloginpakseason2: {
-    title: "Pak Login Pak Season 2 — Tournament Mabar Mobile Legends",
-    description:
-      "Tournament dimulai! Siapkan strategimu, raih kemenanganmu. Daftar tim, cek bracket, dan share hasil match di link ini.",
-    image: "/og-pakloginpakseason2.jpg",
-  },
-};
+const ROOM_OG_OVERRIDES: Record<string, RoomOgOverride> = {};
 
 type RoomLike = {
   title: string;
