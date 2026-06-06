@@ -1758,6 +1758,9 @@ function RoomEditSection({
           <SettingField label="OG Image (Share Preview)" className="md:col-span-2">
             <RoomOgImageField room={room} />
           </SettingField>
+          <SettingField label="Foto Juara (Champion)" className="md:col-span-2">
+            <RoomWinnerPhotoField room={room} />
+          </SettingField>
           <SettingField label="Closed Message" className="md:col-span-2">
             <textarea
               className="soft-input min-h-[72px]"

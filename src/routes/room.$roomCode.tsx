@@ -1619,12 +1619,34 @@ function PublicBracketSectionImpl({
         </div>
       )}
       {bracket.status === "Finished" && bracket.championTeamName && (
-        <div className="soft-card mt-3 flex items-baseline justify-between">
-          <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
-            Juara
-          </span>
-          <TeamBadge team={bracket.championTeamName} size="md" />
-        </div>
+        winnerPhotoLandscapeUrl || winnerPhotoPortraitUrl ? (
+          <figure className="mt-3 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+            <picture>
+              {winnerPhotoPortraitUrl && (
+                <source media="(orientation: portrait)" srcSet={winnerPhotoPortraitUrl} />
+              )}
+              <img
+                src={winnerPhotoLandscapeUrl || winnerPhotoPortraitUrl || ""}
+                alt={`Juara — ${bracket.championTeamName}`}
+                className="block w-full"
+                loading="lazy"
+              />
+            </picture>
+            <figcaption className="flex items-center justify-between gap-2 border-t border-[var(--line)] px-3 py-2">
+              <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
+                Juara
+              </span>
+              <TeamBadge team={bracket.championTeamName} size="sm" />
+            </figcaption>
+          </figure>
+        ) : (
+          <div className="soft-card mt-3 flex items-baseline justify-between">
+            <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
+              Juara
+            </span>
+            <TeamBadge team={bracket.championTeamName} size="md" />
+          </div>
+        )
       )}
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
