@@ -114,6 +114,8 @@ describe("getProvinceForCity", () => {
   });
 
   it("collapses Jakarta administrative sub-cities into the parent province", () => {
+    // Sub-cities resolve to their OWN canonical key (distinct from
+    // umbrella "Jakarta") but share the DKI Jakarta province label.
     expect(getProvinceForCity("Jakarta Selatan")).toBe("DKI Jakarta");
     expect(getProvinceForCity("Jakarta Timur")).toBe("DKI Jakarta");
     expect(getProvinceForCity("Jaksel")).toBe("DKI Jakarta");
@@ -121,6 +123,9 @@ describe("getProvinceForCity", () => {
     expect(getProvinceForCity("Jakut")).toBe("DKI Jakarta");
     expect(getProvinceForCity("Jakbar")).toBe("DKI Jakarta");
     expect(getProvinceForCity("Jaktim")).toBe("DKI Jakarta");
+    // Jakarta umbrella stays its own bucket.
+    expect(getProvinceForCity("Jakarta")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("DKI")).toBe("DKI Jakarta");
   });
 
   it("resolves new cities added in this pass (Banda Aceh, Cepu, Kendal, etc.)", () => {
@@ -152,15 +157,20 @@ describe("aggregateByCity merging", () => {
     expect(out[0].members.sort()).toEqual(["Andi", "Budi", "Cici"]);
   });
 
-  it("merges DKI / Jakarta / Jkt into a single Jakarta bucket", async () => {
+  it("merges DKI / Jakarta / Jkt into a single Jakarta umbrella bucket (sub-cities stay separate)", async () => {
     const { aggregateByCity } = await import("./locationAggregator");
     const out = aggregateByCity([
       { name: "A", city: "Jakarta", province: "DKI Jakarta" },
       { name: "B", city: "DKI", province: "DKI Jakarta" },
       { name: "C", city: "Jkt", province: "DKI Jakarta" },
+      { name: "D", city: "Jakarta Selatan", province: "DKI Jakarta" },
+      { name: "E", city: "Jaksel", province: "DKI Jakarta" },
     ]);
-    expect(out).toHaveLength(1);
-    expect(out[0].count).toBe(3);
+    expect(out).toHaveLength(2);
+    const umbrella = out.find((c) => c.city === "Jakarta");
+    const selatan = out.find((c) => c.city === "Jakarta Selatan");
+    expect(umbrella?.count).toBe(3);
+    expect(selatan?.count).toBe(2);
   });
 
   it("displays merged city in title case (canonical name, not user input)", async () => {
@@ -231,7 +241,7 @@ describe("rebucketCitiesByCanonicalKey", () => {
     expect(out[0].members.sort()).toEqual(["A", "B", "C", "D", "E", "F"]);
   });
 
-  it("collapses Jakarta sub-cities (Jaksel/Jakpus) into one Jakarta bucket", async () => {
+  it("keeps Jakarta umbrella + sub-cities as separate buckets (Jaksel != Jakarta)", async () => {
     const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
     const out = rebucketCitiesByCanonicalKey([
       {
@@ -252,10 +262,22 @@ describe("rebucketCitiesByCanonicalKey", () => {
         members: ["f", "g"],
         resolved: false,
       },
+      {
+        city: "Jakarta Selatan",
+        province: "DKI Jakarta",
+        count: 1,
+        lat: -6.2615,
+        lng: 106.8106,
+        members: ["h"],
+        resolved: true,
+      },
     ]);
-    expect(out).toHaveLength(1);
-    expect(out[0].count).toBe(7);
-    expect(out[0].resolved).toBe(true); // promoted from the Jakarta bucket
+    expect(out).toHaveLength(2); // Jakarta + Jakarta Selatan
+    const umbrella = out.find((c) => c.city === "Jakarta");
+    const selatan = out.find((c) => c.city === "Jakarta Selatan");
+    expect(umbrella?.count).toBe(5);
+    expect(selatan?.count).toBe(3); // Jaksel + Jakarta Selatan
+    expect(selatan?.resolved).toBe(true); // promoted from canonical entry
   });
 
   it("preserves singletons that don't have aliases (no false merges)", async () => {

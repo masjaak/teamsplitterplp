@@ -3,7 +3,11 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, MapPinned } from "lucide-react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { type CityData, aggregateByCity } from "@/services/locationAggregator";
+import {
+  type CityData,
+  aggregateByCity,
+  rebucketCitiesByCanonicalKey,
+} from "@/services/locationAggregator";
 import { aggregateByProvince } from "@/services/provinceAggregator";
 import { resolveProvince } from "@/services/provinceResolver";
 import { rowToSnapshot, type SnapshotRow, type SnapshotData } from "@/lib/distribution-snapshots";
@@ -63,31 +67,38 @@ function DashboardPage() {
   // `data` blob so old uploads keep rendering identically to before.
   const liveData = useMemo<SnapshotData | null>(() => {
     if (!snapshot) return null;
-    if (!snapshot.members || snapshot.members.length === 0) {
-      return snapshot.data;
-    }
-    const normalised = snapshot.members.map((m) => ({
-      ...m,
-      province: resolveProvince(m.city, m.province),
-    }));
-    const cities = aggregateByCity(normalised);
-    // Preserve coordinates the admin upload-time geocoder produced
-    // for cities not in our static table, so live re-aggregation
-    // doesn't drop those markers back to the country centroid.
-    const cachedByName = new Map(
-      snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]),
-    );
-    for (const c of cities) {
-      const cached = cachedByName.get(c.city.toLowerCase());
-      if (cached && (!c.resolved || c.approx) && cached.resolved) {
-        c.lat = cached.lat;
-        c.lng = cached.lng;
-        c.resolved = true;
-        c.approx = false;
+    if (snapshot.members && snapshot.members.length > 0) {
+      // Snapshot was published with the long-term refactor in
+      // place — re-aggregate from raw rows so every alias / parser
+      // improvement applies live.
+      const normalised = snapshot.members.map((m) => ({
+        ...m,
+        province: resolveProvince(m.city, m.province),
+      }));
+      const cities = aggregateByCity(normalised);
+      const cachedByName = new Map(
+        snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]),
+      );
+      for (const c of cities) {
+        const cached = cachedByName.get(c.city.toLowerCase());
+        if (cached && (!c.resolved || c.approx) && cached.resolved) {
+          c.lat = cached.lat;
+          c.lng = cached.lng;
+          c.resolved = true;
+          c.approx = false;
+        }
       }
+      const provinces = aggregateByProvince(normalised);
+      return { cities, provinces };
     }
-    const provinces = aggregateByProvince(normalised);
-    return { cities, provinces };
+    // LEGACY snapshot path: no raw members stored. We can still
+    // collapse buckets that resolve to the same canonical key
+    // (Tangsel + Tangerang Selafan + Tangerang Selatan → one), so
+    // alias improvements reach old data without forcing a re-upload.
+    // Provinces are kept from the cached blob — re-deriving them
+    // from cities alone would lose the unresolved-province row.
+    const cities = rebucketCitiesByCanonicalKey(snapshot.data.cities);
+    return { cities, provinces: snapshot.data.provinces };
   }, [snapshot]);
   const previousData = useMemo<SnapshotData | null>(() => {
     if (!allRows) return null;

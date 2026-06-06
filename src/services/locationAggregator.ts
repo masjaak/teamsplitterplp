@@ -66,6 +66,15 @@ const CITY_COORDS: Record<string, [number, number]> = {
   "tangerang selatan": [-6.2886, 106.7186],
   palangkaraya: [-2.2125, 113.9165],
   tarakan: [3.3274, 117.5773],
+  // Jakarta admin sub-cities (5 kota administrasi DKI). Coords from
+  // OpenStreetMap. Each is a distinct canonical bucket so the dot
+  // appears in the right neighbourhood on the map; the umbrella
+  // "Jakarta" key stays for rows tagged with no sub-city.
+  "jakarta pusat": [-6.1865, 106.8343],
+  "jakarta utara": [-6.1214, 106.8741],
+  "jakarta selatan": [-6.2615, 106.8106],
+  "jakarta barat": [-6.1683, 106.7588],
+  "jakarta timur": [-6.225, 106.9004],
   // Newly added — common cities seen in member uploads but missing
   // from the original 50-city seed. Coordinates from OpenStreetMap.
   "banda aceh": [5.5483, 95.3238],
@@ -157,6 +166,11 @@ const CITY_PROVINCE: Record<string, string> = {
   "tangerang selatan": "Banten",
   palangkaraya: "Kalimantan Tengah",
   tarakan: "Kalimantan Utara",
+  "jakarta pusat": "DKI Jakarta",
+  "jakarta utara": "DKI Jakarta",
+  "jakarta selatan": "DKI Jakarta",
+  "jakarta barat": "DKI Jakarta",
+  "jakarta timur": "DKI Jakarta",
   "banda aceh": "Aceh",
   cepu: "Jawa Tengah",
   kendal: "Jawa Tengah",
@@ -260,19 +274,16 @@ const CITY_ALIASES: Record<string, string> = {
   "surabay": "surabaya",
   "padangg": "padang",
   // Jakarta administrative sub-cities (DKI province has 5 kota
-  // administrasi). Admins often type "Jakarta Selatan" or shorthand
-  // "Jaksel" — we collapse all five into the parent "jakarta" bucket
-  // so the city dot doesn't fragment across the same metro.
-  "jakarta pusat": "jakarta",
-  "jakarta utara": "jakarta",
-  "jakarta selatan": "jakarta",
-  "jakarta barat": "jakarta",
-  "jakarta timur": "jakarta",
-  jakpus: "jakarta",
-  jakut: "jakarta",
-  jaksel: "jakarta",
-  jakbar: "jakarta",
-  jaktim: "jakarta",
+  // administrasi). They are DISTINCT canonical buckets — Jakarta
+  // Selatan stays its own dot on the map. Only the umbrella "DKI"
+  // / "Jkt" / "DKI Jakarta" shorthands collapse into the parent
+  // "jakarta" bucket. Sub-city shorthands (jaksel/jakpus/etc.)
+  // resolve to their own sub-city key.
+  jakpus: "jakarta pusat",
+  jakut: "jakarta utara",
+  jaksel: "jakarta selatan",
+  jakbar: "jakarta barat",
+  jaktim: "jakarta timur",
   // Aceh province shorthand → its capital city.
   aceh: "banda aceh",
   // (Kepri already aliased above to tanjung pinang.)
@@ -436,6 +447,57 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
   }
 
   return result.sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Re-bucket already-aggregated CityData[] by their canonical lookup
+ * key. Used by the public dashboard to apply alias / lookup
+ * improvements to LEGACY snapshots that don't have raw members
+ * stored — admin uploaded before the long-term refactor; we don't
+ * want to force a re-upload just because we added "tangsel" to the
+ * alias map. Counts and member name lists are summed; coordinates
+ * and "resolved" status get promoted from whichever input bucket
+ * had the better (resolved + non-approx) location.
+ */
+export function rebucketCitiesByCanonicalKey(
+  cities: CityData[],
+): CityData[] {
+  const map = new Map<string, CityData>();
+  for (const c of cities) {
+    const key = cityLookupKey(c.city);
+    if (!key) continue;
+    const existing = map.get(key);
+    if (!existing) {
+      // Title-case the canonical key so the merged display name
+      // never echoes raw user input ("tangsel", "JAKSEL").
+      map.set(key, { ...c, city: titleCaseCity(key) });
+      continue;
+    }
+    existing.count += c.count;
+    existing.members = existing.members.concat(c.members);
+    // Promote the better location: a static-resolved bucket beats
+    // an approx province-centroid placement, which beats the
+    // country-centroid fallback.
+    const incomingBetter =
+      (c.resolved && !c.approx) &&
+      (!existing.resolved || existing.approx);
+    if (incomingBetter) {
+      existing.lat = c.lat;
+      existing.lng = c.lng;
+      existing.resolved = true;
+      existing.approx = false;
+    }
+    // Promote a real province if the existing bucket holds the
+    // "Unknown" placeholder.
+    if (
+      existing.province === "Unknown" &&
+      c.province &&
+      c.province !== "Unknown"
+    ) {
+      existing.province = c.province;
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count);
 }
 
 export function getMarkerColor(count: number): string {
