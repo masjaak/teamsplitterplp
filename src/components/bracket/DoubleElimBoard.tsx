@@ -53,6 +53,7 @@ export function DoubleElimBoard({
             mode={mode}
             onEditMatch={onEditMatch}
             suppressLegacyNotice
+            compact={s.key === "loser"}
             labelForRound={
               s.key === "grand_final"
                 ? () => "Final"

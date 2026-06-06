@@ -54,6 +54,11 @@ export type BracketBoardViewProps = {
   labelForRound?: (round: number, totalRounds: number) => string;
   /** Hide the "Match Board" legacy notice (used when embedding sections). */
   suppressLegacyNotice?: boolean;
+  /** Compact density (smaller logo, tighter padding, no per-card
+   *  header row). Used by DoubleElimBoard for the lower-bracket
+   *  section so a 6-round DE-16 lower fits more rounds on screen.
+   *  Defaults to false (full density). */
+  compact?: boolean;
 };
 
 export function BracketBoardView({
@@ -63,6 +68,7 @@ export function BracketBoardView({
   onEditMatch,
   labelForRound,
   suppressLegacyNotice,
+  compact = false,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -164,6 +170,7 @@ export function BracketBoardView({
                       isFinalColumn={column.isFinal}
                       feederMap={feederMap}
                       showEdit={mode === "admin"}
+                      compact={compact}
                     />
                   ))}
                 </div>
@@ -183,6 +190,7 @@ function BracketBoardPair({
   isFinalColumn,
   feederMap,
   showEdit,
+  compact,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
@@ -190,6 +198,7 @@ function BracketBoardPair({
   isFinalColumn: boolean;
   feederMap: Map<string, { A?: number; B?: number }>;
   showEdit: boolean;
+  compact?: boolean;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -205,6 +214,7 @@ function BracketBoardPair({
               feederB={feeders?.B}
               showEdit={showEdit}
               round={m.round}
+              compact={compact}
             />
             {!isFinalColumn && (
               <span
@@ -267,6 +277,7 @@ function BracketBoardNode({
   feederB,
   showEdit,
   round,
+  compact,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
@@ -277,6 +288,10 @@ function BracketBoardNode({
    *  R1 with no feeder → "TBD" (admin Draft). Optional for
    *  defensive callers that don't know it. */
   round?: number;
+  /** Compact density (smaller logo, tighter padding, no header
+   *  row). Lower bracket of DE-16 uses this so 6 rounds fit on
+   *  screen. */
+  compact?: boolean;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -292,9 +307,14 @@ function BracketBoardNode({
 
   return (
     <div className="overflow-hidden rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center gap-2 border-b border-[color:var(--line)] px-2.5 py-1.5">
+      <div
+        className={
+          "flex items-center gap-2 border-b border-[color:var(--line)] " +
+          (compact ? "px-2 py-0.5" : "px-2.5 py-1.5")
+        }
+      >
         <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-          Match {view.matchNumber}
+          {compact ? `M${view.matchNumber}` : `Match ${view.matchNumber}`}
         </span>
         <span className="ml-auto">
           {isBye ? (
@@ -311,7 +331,10 @@ function BracketBoardNode({
             onClick={onEdit}
             aria-label={`Edit Match ${view.matchNumber} di Editor`}
             title="Buka Editor untuk edit hasil / pilih MVP"
-            className="inline-flex h-6 items-center gap-1 rounded-md border border-[color:var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+            className={
+              "inline-flex items-center gap-1 rounded-md border border-[color:var(--line)] bg-[var(--surface)] text-[10px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)] " +
+              (compact ? "h-5 px-1.5" : "h-6 px-2")
+            }
           >
             <svg
               aria-hidden
@@ -325,20 +348,22 @@ function BracketBoardNode({
             >
               <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L6 12l-3 1 1-3 7.5-7.5Z" />
             </svg>
-            Edit
+            {!compact && "Edit"}
           </button>
         )}
       </div>
       {isBye ? (
-        <div className="flex items-center gap-2 px-2.5 py-2">
+        <div className={"flex items-center gap-2 " + (compact ? "px-2 py-1" : "px-2.5 py-2")}>
           {brandedBye && <TeamLogo team={brandedBye} size="sm" />}
           <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm font-bold text-[var(--ink)]">
+            <div className={"truncate font-bold text-[var(--ink)] " + (compact ? "text-xs" : "text-sm")}>
               {brandedBye?.code ?? "—"}
             </div>
-            <div className="truncate text-[11px] text-[var(--ink-muted)]">
-              {view.byeTeamName || "Team"}
-            </div>
+            {!compact && (
+              <div className="truncate text-[11px] text-[var(--ink-muted)]">
+                {view.byeTeamName || "Team"}
+              </div>
+            )}
           </div>
           <span className="ml-auto text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
             advance
@@ -354,6 +379,7 @@ function BracketBoardNode({
             isWinner={view.winnerSide === "A"}
             feederMatchNumber={feederA}
             round={round}
+            compact={compact}
           />
           <BracketTeamRow
             code={brandedB?.code ?? null}
@@ -363,10 +389,11 @@ function BracketBoardNode({
             isWinner={view.winnerSide === "B"}
             feederMatchNumber={feederB}
             round={round}
+            compact={compact}
           />
         </div>
       )}
-      {view.mvpNickname && (
+      {view.mvpNickname && !compact && (
         <div className="border-t border-[color:var(--line)] px-2.5 py-1 text-[11px] text-[var(--ink-muted)]">
           <span aria-hidden className="text-amber-500">★</span> MVP:{" "}
           <span className="font-semibold text-[var(--ink-secondary)]">
@@ -411,6 +438,7 @@ function BracketTeamRow({
   isWinner,
   feederMatchNumber,
   round,
+  compact,
 }: {
   code: string | null;
   name: string;
@@ -421,12 +449,16 @@ function BracketTeamRow({
   /** Match round, used by `getEmptySlotLabel` to pick the
    *  right placeholder ("TBD" for R1 with no feeder, etc.). */
   round?: number;
+  /** Compact density (smaller logo placeholder, tighter padding,
+   *  hide secondary team name line). */
+  compact?: boolean;
 }) {
   const empty = !name;
   return (
     <div
       className={
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 " +
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 " +
+        (compact ? "px-2 py-1 " : "px-2.5 py-2 ") +
         (isWinner ? "bg-emerald-50/60" : "")
       }
     >
@@ -435,13 +467,17 @@ function BracketTeamRow({
       ) : (
         <span
           aria-hidden
-          className="block h-7 w-7 rounded-full border border-dashed border-[color:var(--line-strong)]"
+          className={
+            "block rounded-full border border-dashed border-[color:var(--line-strong)] " +
+            (compact ? "h-5 w-5" : "h-7 w-7")
+          }
         />
       )}
       <div className="min-w-0 leading-tight">
         <div
           className={
-            "truncate text-sm " +
+            "truncate " +
+            (compact ? "text-xs " : "text-sm ") +
             (empty
               ? "italic text-[var(--ink-muted)]"
               : isWinner
@@ -456,7 +492,7 @@ function BracketTeamRow({
               })
             : (code ?? name)}
         </div>
-        {!empty && code && code !== name && (
+        {!compact && !empty && code && code !== name && (
           <div className="truncate text-[11px] text-[var(--ink-muted)]">
             {name}
           </div>
@@ -468,8 +504,8 @@ function BracketTeamRow({
           (score === null
             ? "text-[var(--ink-muted)]"
             : isWinner
-              ? "text-base font-bold text-emerald-900"
-              : "text-base font-semibold text-[var(--ink-secondary)]")
+              ? (compact ? "text-sm font-bold text-emerald-900" : "text-base font-bold text-emerald-900")
+              : (compact ? "text-sm font-semibold text-[var(--ink-secondary)]" : "text-base font-semibold text-[var(--ink-secondary)]"))
         }
       >
         {score ?? "—"}
