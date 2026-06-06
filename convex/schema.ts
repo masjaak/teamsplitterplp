@@ -23,6 +23,11 @@ export default defineSchema({
     matchAt: v.optional(v.string()),
     registrationDeadlineAt: v.optional(v.string()),
     timezoneLabel: v.optional(v.string()), // "WIB" | "WITA" | "WIT"
+    // Per-room Open Graph image (admin uploads via Convex storage).
+    // Optional + additive; rooms without one fall through to the
+    // global /og-image.png. Resolved to a public URL by
+    // `getRoomByCode` and consumed by `middleware.ts`.
+    ogImageStorageId: v.optional(v.id("_storage")),
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])

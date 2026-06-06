@@ -863,8 +863,8 @@ export const submitTeamToRoom = mutation({
 
     const teamName = args.teamName.trim();
     if (teamName.length < 3) throw new ConvexError("Nama tim minimal 3 karakter.");
-    if (args.mains.length !== 4)
-      throw new ConvexError("Tim harus tepat 4 pemain (1 kapten + 3 pemain).");
+    if (args.mains.length !== 5)
+      throw new ConvexError("Tim harus tepat 5 pemain (1 kapten + 4 pemain).");
     if (args.reserves.length > 0)
       throw new ConvexError("Registrasi tim tidak menerima pemain cadangan.");
 

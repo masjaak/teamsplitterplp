@@ -80,6 +80,10 @@ type RoomLike = {
   matchTime: string;
   registrationDeadline: string;
   maxPlayers: number;
+  /** Resolved by `getRoomByCode` (Convex storage URL or null). When
+   *  set, the middleware prefers it over ROOM_OG_OVERRIDES and the
+   *  global default. Admin uploads via the admin dashboard. */
+  ogImageUrl?: string | null;
 };
 
 type BracketLike = { status: string } | null;
@@ -220,13 +224,17 @@ export default async function middleware(request: Request) {
   // fell back, and why. Visible in `curl -i`. Never include env values.
   let ogResolution: "room" | "fallback" = "fallback";
   let ogReason: string | null = null;
+  // Hoisted out of the try block so the OG image resolution below
+  // can prefer `room.ogImageUrl` (admin-uploaded via Convex storage)
+  // over the hardcoded ROOM_OG_OVERRIDES fallback.
+  let room: RoomLike | null = null;
   try {
     const convexUrl = process.env.CONVEX_URL;
     if (!convexUrl) {
       ogReason = "missing-env";
     } else {
       const convex = new ConvexHttpClient(convexUrl);
-      const [room, bracketBoard, validCount] = await Promise.all([
+      const [roomRow, bracketBoard, validCount] = await Promise.all([
         convex.query(api.rooms.getRoomByCode, { roomCode }),
         convex
           .query(api.brackets.getBracketByRoom, { roomCode })
@@ -235,13 +243,14 @@ export default async function middleware(request: Request) {
           .query(api.players.getValidPlayerCountByRoom, { roomCode })
           .catch(() => 0),
       ]);
+      room = (roomRow as RoomLike | null) ?? null;
       if (!room) {
         ogReason = "room-not-found";
       } else {
         ogResolution = "room";
       }
       og = deriveOg(
-        (room as RoomLike | null) ?? null,
+        room,
         (bracketBoard as BracketLike) ?? null,
         Number(validCount) || 0,
       );
@@ -250,10 +259,17 @@ export default async function middleware(request: Request) {
     ogReason = "convex-error";
   }
 
-  // 2.5) Apply per-room OG override (if any). Static map keyed by
-  //      roomCode. The override wins over `deriveOg()`'s dynamic
-  //      copy — once a tournament has its own banner/title/desc,
-  //      we want that branding to stay regardless of room state.
+  // 2.5) Apply per-room OG override (if any). Resolution precedence:
+  //      1. Admin upload (`room.ogImageUrl`, Convex storage URL,
+  //         already absolute) — preferred when present.
+  //      2. Hardcoded `ROOM_OG_OVERRIDES` map — kept as a fallback
+  //         for legacy entries baked into the deploy.
+  //      3. Global `ROOT_OG_IMAGE` (relative path → absolutized
+  //         below).
+  //      Title / description follow the same precedence: an admin
+  //      upload doesn't override copy (the dynamic `deriveOg()`
+  //      already mirrors `room.title` + status), so override map
+  //      is the sole source for static title/description today.
   const override = ROOM_OG_OVERRIDES[roomCode.toLowerCase()];
   // og:image MUST be an absolute URL — WhatsApp / Discord crawlers
   // routinely fail to resolve relative paths, which is the silent
@@ -261,7 +277,8 @@ export default async function middleware(request: Request) {
   // up as "no image" in the share preview. The static shell ships
   // with a relative `/og-image.png` for the homepage; we always
   // upgrade it to absolute here regardless of override status.
-  const ogImagePath = override?.image ?? ROOT_OG_IMAGE;
+  const ogImagePath =
+    room?.ogImageUrl ?? override?.image ?? ROOT_OG_IMAGE;
   const ogImage = ogImagePath.startsWith("http")
     ? ogImagePath
     : `${url.origin}${ogImagePath}`;

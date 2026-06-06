@@ -117,7 +117,15 @@ export const getRoomByCode = query({
       .withIndex("by_roomCode", (q) => q.eq("roomCode", normalizedCode))
       .unique();
 
-    return row ?? null;
+    if (!row) return null;
+    // Resolve the per-room OG image (uploaded via admin) to a public
+    // URL the middleware can hand to crawlers verbatim. Storage IDs
+    // alone are useless to non-Convex clients. `getUrl` is null-safe
+    // when the file has been deleted out from under the row.
+    const ogImageUrl = row.ogImageStorageId
+      ? await ctx.storage.getUrl(row.ogImageStorageId)
+      : null;
+    return { ...row, ogImageUrl };
   },
 });
 
@@ -559,5 +567,98 @@ export const deleteRoomWithCascade = mutation({
       bracketsDeleted,
       playersDeleted,
     };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Per-room Open Graph image
+// ---------------------------------------------------------------------------
+//
+// Admin uploads a custom OG/share preview image for a specific room.
+// Convex storage holds the bytes; the room row holds only the
+// `ogImageStorageId` reference. `getRoomByCode` resolves the public
+// URL so the Edge middleware can hand it to WhatsApp / Discord
+// crawlers without an extra round-trip.
+//
+// Upload flow (matches Convex's recommended 3-step pattern):
+//   1. Client → `generateRoomOgUploadUrl` → returns a one-shot URL.
+//   2. Client → POSTs the file directly to that URL → gets storageId.
+//   3. Client → `setRoomOgImage` → links the storageId to the room.
+
+/**
+ * Step 1 of the upload flow. The returned URL is single-use, signed,
+ * and valid for ~60 seconds. The client is responsible for POSTing
+ * the file with the right `Content-Type` header.
+ */
+export const generateRoomOgUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/**
+ * Step 3 of the upload flow. Replaces (and deletes) any previous
+ * uploaded image for the same room so old files don't leak storage.
+ * `roomCode` is used as the lookup key — same key the public form
+ * already uses, so admins don't need to know the internal `_id`.
+ */
+export const setRoomOgImage = mutation({
+  args: {
+    roomCode: v.string(),
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, { roomCode, storageId }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+
+    // Delete the previous image if any so storage doesn't grow
+    // unbounded across re-uploads.
+    if (room.ogImageStorageId) {
+      try {
+        await ctx.storage.delete(room.ogImageStorageId);
+      } catch {
+        // best-effort: a missing storage object should not block
+        // the new write.
+      }
+    }
+
+    await ctx.db.patch(room._id, {
+      ogImageStorageId: storageId,
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
+/**
+ * Removes the per-room OG override. Falls the room back to the
+ * global `/og-image.png` for share previews. Does not throw if
+ * there's nothing to clear.
+ */
+export const clearRoomOgImage = mutation({
+  args: {
+    roomCode: v.string(),
+  },
+  handler: async (ctx, { roomCode }) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+    if (!room.ogImageStorageId) return null;
+    try {
+      await ctx.storage.delete(room.ogImageStorageId);
+    } catch {
+      // best-effort; clearing the FK is the important half.
+    }
+    await ctx.db.patch(room._id, {
+      ogImageStorageId: undefined,
+      updatedAt: Date.now(),
+    });
+    return null;
   },
 });

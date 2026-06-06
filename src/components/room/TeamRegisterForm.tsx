@@ -30,8 +30,8 @@ const emptyMember = (): MemberRow => ({
   rank: "",
 });
 
-// Team Registration V2 — exactly 4 players (1 captain + 3), no reserves.
-const TEAM_SIZE = 4;
+// Team Registration V2 — exactly 5 players (1 captain + 4), no reserves.
+const TEAM_SIZE = 5;
 
 interface TeamRegisterFormProps {
   roomCode: string;
@@ -72,7 +72,7 @@ export function TeamRegisterForm({
       return `Pendaftaran tim sudah penuh (${quota.used}/${quota.max}). Tunggu room berikutnya.`;
     }
     if (!teamName.trim()) return "Pilih identitas tim dulu.";
-    for (const m of members) if (!valid(m)) return "Lengkapi data semua 4 pemain.";
+    for (const m of members) if (!valid(m)) return "Lengkapi data semua 5 pemain.";
     const nicks = members.map((m) => m.nickname.trim().toLowerCase());
     if (new Set(nicks).size !== nicks.length) return "Ada nickname ganda di dalam tim.";
     return null;
@@ -173,7 +173,7 @@ export function TeamRegisterForm({
 
       <div className="space-y-3">
         <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          Pemain Tim (4) — 1 Kapten + 3 Pemain
+          Pemain Tim (5) — 1 Kapten + 4 Pemain
         </p>
         {members.map((m, i) => (
           <MemberFields
@@ -186,7 +186,7 @@ export function TeamRegisterForm({
       </div>
 
       <div className="rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-secondary)]">
-        Kapten: {members[0]?.name.trim() || "—"} · 4 pemain · Slot room {room.maxPlayers}
+        Kapten: {members[0]?.name.trim() || "—"} · 5 pemain · Slot room {room.maxPlayers}
       </div>
 
       {error && <p className="text-xs text-destructive">{error}</p>}
