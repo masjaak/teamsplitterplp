@@ -191,6 +191,149 @@ describe("aggregateByCity merging", () => {
     expect(out).toHaveLength(1);
     expect(out[0].count).toBe(3);
   });
+});
+
+describe("rebucketCitiesByCanonicalKey", () => {
+  it("merges legacy CityData entries that resolve to the same canonical key", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "Tangsel",
+        province: "Banten",
+        count: 2,
+        lat: -6.2886,
+        lng: 106.7186,
+        members: ["A", "B"],
+        resolved: true,
+      },
+      {
+        city: "Tangerang Selafan",
+        province: "Banten",
+        count: 1,
+        lat: -6.1781,
+        lng: 106.63,
+        members: ["C"],
+        resolved: true,
+      },
+      {
+        city: "Tangerang Selatan",
+        province: "Banten",
+        count: 3,
+        lat: -6.2886,
+        lng: 106.7186,
+        members: ["D", "E", "F"],
+        resolved: true,
+      },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].city).toBe("Tangerang Selatan");
+    expect(out[0].count).toBe(6);
+    expect(out[0].members.sort()).toEqual(["A", "B", "C", "D", "E", "F"]);
+  });
+
+  it("collapses Jakarta sub-cities (Jaksel/Jakpus) into one Jakarta bucket", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "Jakarta",
+        province: "DKI Jakarta",
+        count: 5,
+        lat: -6.2,
+        lng: 106.8,
+        members: ["a", "b", "c", "d", "e"],
+        resolved: true,
+      },
+      {
+        city: "Jaksel",
+        province: "DKI Jakarta",
+        count: 2,
+        lat: 0,
+        lng: 0,
+        members: ["f", "g"],
+        resolved: false,
+      },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].count).toBe(7);
+    expect(out[0].resolved).toBe(true); // promoted from the Jakarta bucket
+  });
+
+  it("preserves singletons that don't have aliases (no false merges)", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "Atlantis",
+        province: "Unknown",
+        count: 1,
+        lat: 0,
+        lng: 0,
+        members: ["a"],
+        resolved: false,
+      },
+      {
+        city: "Mordor",
+        province: "Unknown",
+        count: 1,
+        lat: 0,
+        lng: 0,
+        members: ["b"],
+        resolved: false,
+      },
+    ]);
+    expect(out).toHaveLength(2);
+  });
+
+  it("sorts result by count desc", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "Bandung",
+        province: "Jawa Barat",
+        count: 1,
+        lat: 0,
+        lng: 0,
+        members: ["x"],
+        resolved: true,
+      },
+      {
+        city: "Jakarta",
+        province: "DKI Jakarta",
+        count: 5,
+        lat: 0,
+        lng: 0,
+        members: ["a", "b", "c", "d", "e"],
+        resolved: true,
+      },
+    ]);
+    expect(out[0].city).toBe("Jakarta");
+    expect(out[1].city).toBe("Bandung");
+  });
+
+  it("promotes a real province label when one bucket has 'Unknown'", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "tangsel",
+        province: "Unknown",
+        count: 1,
+        lat: 0,
+        lng: 0,
+        members: ["x"],
+        resolved: false,
+      },
+      {
+        city: "Tangerang Selatan",
+        province: "Banten",
+        count: 2,
+        lat: -6.2886,
+        lng: 106.7186,
+        members: ["a", "b"],
+        resolved: true,
+      },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].province).toBe("Banten");
+  });
 
   it("covers every city in CITY_COORDS — no plotted city without a province", async () => {
     // Sanity: pull the keys from the real coords table and assert each

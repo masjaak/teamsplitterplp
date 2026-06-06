@@ -346,39 +346,47 @@ function MemberFields({
           {captain ? "Kapten" : "Pemain"}
         </span>
       </div>
-      {candidates.length > 0 && (
-        <div className="mb-2">
-          <SoftSelect
-            value={
-              candidates.some((c) => c.nickname === row.nickname)
-                ? row.nickname
-                : undefined
-            }
-            onValueChange={(v) => {
-              const c = candidates.find((x) => x.nickname === v);
-              if (c)
-                onChange({
-                  name: c.name,
-                  nickname: c.nickname,
-                  mainRole: c.mainRole as Role,
-                  secondaryRole: (c.secondaryRole || "") as Role | "",
-                  rank: c.rank as Rank,
-                });
-            }}
-            placeholder="⚡ Pilih dari pendaftar solo…"
-            className="w-full"
-          >
-            {candidates.map((c) => (
-              <SoftSelectItem key={c.nickname} value={c.nickname}>
-                {c.name} — {c.nickname} · {c.mainRole}
-              </SoftSelectItem>
-            ))}
-          </SoftSelect>
-          <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-            Belum daftar solo? Isi manual di bawah.
-          </p>
-        </div>
-      )}
+      <div className="mb-2">
+        <label className="mb-1 block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          Pilih pemain (yang sudah daftar solo)
+        </label>
+        <SoftSelect
+          value={
+            candidates.some((c) => c.nickname === row.nickname)
+              ? row.nickname
+              : undefined
+          }
+          onValueChange={(v) => {
+            const c = candidates.find((x) => x.nickname === v);
+            if (c)
+              onChange({
+                name: c.name,
+                nickname: c.nickname,
+                mainRole: c.mainRole as Role,
+                secondaryRole: (c.secondaryRole || "") as Role | "",
+                rank: c.rank as Rank,
+              });
+          }}
+          disabled={candidates.length === 0}
+          placeholder={
+            candidates.length > 0
+              ? "⚡ Pilih dari pendaftar solo…"
+              : "Belum ada pendaftar solo"
+          }
+          className="w-full"
+        >
+          {candidates.map((c) => (
+            <SoftSelectItem key={c.nickname} value={c.nickname}>
+              {c.name} — {c.nickname} · {c.mainRole}
+            </SoftSelectItem>
+          ))}
+        </SoftSelect>
+        <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+          {candidates.length > 0
+            ? "Belum daftar solo? Isi data manual di bawah."
+            : "Isi data pemain manual di bawah."}
+        </p>
+      </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input
           className="soft-input"
