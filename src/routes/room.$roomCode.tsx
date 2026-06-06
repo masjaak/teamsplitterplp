@@ -70,6 +70,8 @@ import {
 } from "@/lib/player-match-result";
 import { isExcludedFromActive } from "@/lib/player-status";
 import { TeamRegisterForm } from "@/components/room/TeamRegisterForm";
+import { getTopBadge, BADGE_STYLE } from "@/lib/player-badges";
+import { PlayerBadgeChip } from "@/components/ui/player-badge-chip";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import {
   PlayerShareCard,
@@ -784,6 +786,9 @@ function SubmittedConfirmationCard({
           >
             {vm.nickname}
           </p>
+          <div className="mt-1">
+            <PlayerBadgeChip nickname={vm.nickname} />
+          </div>
           {vm.kind === "HasTeam" && (
             <dl className="mt-2 space-y-1 text-sm">
               <div className="flex flex-wrap gap-x-2">
@@ -1417,12 +1422,21 @@ function PlayerCompactRow({ player }: { player: Player }) {
   // priority ladder + tests.
   const primary = getDisplayName(player);
   const secondary = getDisplaySecondary(player);
+  const topBadge = getTopBadge(player.nickname);
   return (
-    <li className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2">
+    <li
+      className={
+        "rounded-lg border bg-[var(--surface-frame)] px-3 py-2 " +
+        (topBadge
+          ? BADGE_STYLE[topBadge.tier].ring + " border-transparent " + BADGE_STYLE[topBadge.tier].glow
+          : "border-[var(--line)]")
+      }
+    >
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-[var(--ink)]">
-            {primary}
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+            <span className="truncate">{primary}</span>
+            <PlayerBadgeChip nickname={player.nickname} size="xs" />
           </div>
           {secondary && (
             <div className="truncate text-xs text-[var(--ink-muted)]">
@@ -1937,12 +1951,16 @@ function RosterColumn({
             const nickTrim = (p.nickname ?? "").trim();
             const showName = nameTrim !== "" && nameTrim !== nickTrim;
             return (
-              <li key={p.id} className="px-3.5 py-3">
+              <li
+                key={p.id}
+                className={"px-3.5 py-3 " + (getTopBadge(p.nickname) ? "bg-amber-50/60" : "")}
+              >
                 <div
-                  className="text-[15px] font-semibold leading-tight text-[var(--ink)]"
+                  className="flex items-center gap-1.5 text-[15px] font-semibold leading-tight text-[var(--ink)]"
                   style={{ overflowWrap: "anywhere" }}
                 >
-                  {primary}
+                  <span>{primary}</span>
+                  <PlayerBadgeChip nickname={p.nickname} size="xs" />
                 </div>
                 {(showName || role) && (
                   <div
