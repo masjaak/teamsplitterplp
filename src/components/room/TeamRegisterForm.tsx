@@ -1,12 +1,18 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Crown } from "lucide-react";
+import { Crown, Check } from "lucide-react";
 import { ROLES, RANKS, type Role, type Rank, submitTeamToRoom } from "@/lib/players";
+import { BRANDED_TEAMS } from "@/lib/branded-teams";
+import { TeamLogo } from "@/components/ui/team-badge";
 import { countValidPlayersByRoom } from "@/lib/players";
 import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
 import { extractErrorMessage } from "@/lib/errors";
 import { writeSubmissionLock, type SubmissionLock } from "@/lib/submissionLock";
+import {
+  getTeamRegistrationQuota,
+  TEAM_REGISTRATION_MAX,
+} from "@/lib/team-registration-quota";
 
 interface MemberRow {
   name: string;
@@ -31,9 +37,21 @@ interface TeamRegisterFormProps {
   roomCode: string;
   room: Room;
   onRegistered: (lock: SubmissionLock) => void;
+  /** Branded identity names already claimed in this room (for lock-out). */
+  claimedTeamNames?: string[];
+  /** How many squads have already registered. Used by the quota state
+   *  machine to show "X/4" indicator and lock the form when full. */
+  currentTeamCount?: number;
 }
 
-export function TeamRegisterForm({ roomCode, room, onRegistered }: TeamRegisterFormProps) {
+export function TeamRegisterForm({
+  roomCode,
+  room,
+  onRegistered,
+  claimedTeamNames = [],
+  currentTeamCount = 0,
+}: TeamRegisterFormProps) {
+  const quota = getTeamRegistrationQuota(currentTeamCount);
   const [teamName, setTeamName] = useState("");
   const [members, setMembers] = useState<MemberRow[]>(() =>
     Array.from({ length: TEAM_SIZE }, emptyMember),
@@ -47,7 +65,10 @@ export function TeamRegisterForm({ roomCode, room, onRegistered }: TeamRegisterF
   const valid = (m: MemberRow) => m.name.trim() && m.nickname.trim() && m.mainRole && m.rank;
 
   function validateLocal(): string | null {
-    if (teamName.trim().length < 3) return "Nama tim minimal 3 karakter.";
+    if (quota.full) {
+      return `Pendaftaran tim sudah penuh (${quota.used}/${quota.max}). Tunggu room berikutnya.`;
+    }
+    if (!teamName.trim()) return "Pilih identitas tim dulu.";
     for (const m of members) if (!valid(m)) return "Lengkapi data semua 4 pemain.";
     const nicks = members.map((m) => m.nickname.trim().toLowerCase());
     if (new Set(nicks).size !== nicks.length) return "Ada nickname ganda di dalam tim.";
@@ -112,16 +133,39 @@ export function TeamRegisterForm({ roomCode, room, onRegistered }: TeamRegisterF
 
   return (
     <form onSubmit={onSubmit} className="soft-card space-y-5 p-6 sm:p-7">
-      <div>
-        <label className="mb-1 block text-sm font-medium text-[var(--ink)]">Nama Tim</label>
-        <input
-          className="soft-input"
-          value={teamName}
-          onChange={(e) => setTeamName(e.target.value)}
-          placeholder="cth. RRQ KW"
-          autoComplete="off"
-        />
+      <div
+        className={
+          "flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2 text-xs " +
+          (quota.full
+            ? "border-amber-300/60 bg-amber-50 text-amber-900"
+            : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)]")
+        }
+      >
+        <span className="font-semibold tracking-wide uppercase text-[10px]">
+          Tim Terdaftar
+        </span>
+        <span className="font-semibold">
+          {quota.used}/{quota.max}
+          {quota.full
+            ? " — penuh"
+            : quota.remaining === 1
+              ? " — sisa 1 slot"
+              : ` — sisa ${quota.remaining} slot`}
+        </span>
       </div>
+
+      {quota.full && (
+        <div className="rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
+          Pendaftaran tim sudah penuh ({TEAM_REGISTRATION_MAX} tim).
+          Tunggu admin buka room berikutnya.
+        </div>
+      )}
+
+      <TeamIdentityPicker
+        selected={teamName}
+        onSelect={setTeamName}
+        claimed={claimedTeamNames}
+      />
 
       <div className="space-y-3">
         <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -143,10 +187,129 @@ export function TeamRegisterForm({ roomCode, room, onRegistered }: TeamRegisterF
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <button type="submit" className="soft-button-primary" disabled={submitting}>
-        {submitting ? "Mendaftarkan..." : "Daftarkan Tim"}
+      <button
+        type="submit"
+        className="soft-button-primary"
+        disabled={submitting || quota.full}
+      >
+        {quota.full
+          ? "Pendaftaran Tim Penuh"
+          : submitting
+            ? "Mendaftarkan..."
+            : "Daftarkan Tim"}
       </button>
     </form>
+  );
+}
+
+function TeamIdentityPicker({
+  selected,
+  onSelect,
+  claimed,
+}: {
+  selected: string;
+  onSelect: (name: string) => void;
+  claimed: string[];
+}) {
+  const claimedSet = new Set(
+    claimed.map((c) => c.trim().toLowerCase()).filter(Boolean),
+  );
+  const selectedTeam = BRANDED_TEAMS.find((t) => t.name === selected) ?? null;
+  const availableCount = BRANDED_TEAMS.filter(
+    (t) => !claimedSet.has(t.name.toLowerCase()),
+  ).length;
+  const allTaken = availableCount === 0;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <label className="block text-sm font-medium text-[var(--ink)]">
+          Pilih Identitas Tim
+        </label>
+        <span className="text-[11px] text-[var(--ink-muted)]">
+          {availableCount} dari {BRANDED_TEAMS.length} tersedia
+        </span>
+      </div>
+
+      {selectedTeam && (
+        <div
+          className="flex items-center gap-3 rounded-[14px] border-2 bg-[var(--surface-frame)] p-3"
+          style={{ borderColor: selectedTeam.accent }}
+        >
+          <TeamLogo team={selectedTeam} size="lg" />
+          <div className="min-w-0">
+            <div className="truncate text-base font-bold text-[var(--ink)]">
+              {selectedTeam.name}
+            </div>
+            <div className="text-xs text-[var(--ink-muted)]">
+              Kode {selectedTeam.code} · identitas dipilih
+            </div>
+          </div>
+          <span
+            className="ml-auto inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wider text-white uppercase"
+            style={{ backgroundColor: selectedTeam.accent }}
+          >
+            Dipilih
+          </span>
+        </div>
+      )}
+
+      {allTaken && !selectedTeam && (
+        <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900">
+          Semua identitas tim sudah diklaim di room ini.
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {BRANDED_TEAMS.map((t) => {
+          const taken = claimedSet.has(t.name.toLowerCase());
+          const isSelected = t.name === selected;
+          return (
+            <button
+              key={t.slug}
+              type="button"
+              disabled={taken}
+              onClick={() => onSelect(isSelected ? "" : t.name)}
+              aria-pressed={isSelected}
+              title={taken ? `${t.name} sudah diklaim` : t.name}
+              className={
+                "relative flex min-h-[104px] flex-col items-center justify-center gap-1.5 rounded-[14px] p-2.5 text-center transition " +
+                (taken
+                  ? "cursor-not-allowed border border-[var(--line)] bg-[var(--surface-frame)] opacity-45"
+                  : isSelected
+                    ? "border-2 bg-[var(--surface)] shadow-sm"
+                    : "border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)] hover:shadow-sm")
+              }
+              style={isSelected && !taken ? { borderColor: t.accent } : undefined}
+            >
+              <TeamLogo team={t} size="md" />
+              <span className="text-[11px] leading-tight font-semibold text-[var(--ink)]">
+                {t.name}
+              </span>
+              <span
+                className="rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white"
+                style={{ backgroundColor: taken ? "#9ca3af" : t.accent }}
+              >
+                {t.code}
+              </span>
+              {taken && (
+                <span className="absolute inset-x-1 top-1 rounded bg-[var(--ink)]/80 px-1 py-0.5 text-[8px] font-bold tracking-wider text-white uppercase">
+                  Terpakai
+                </span>
+              )}
+              {isSelected && !taken && (
+                <span
+                  className="absolute top-1 right-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: t.accent }}
+                >
+                  <Check className="h-2.5 w-2.5" />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

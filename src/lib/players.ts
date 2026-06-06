@@ -420,3 +420,18 @@ export async function removeTeamFromRoom(
     actorLabel,
   })) as { removed: number };
 }
+
+/** Admin: change a registered team's branded identity (frees the old one). */
+export async function renameRegisteredTeam(
+  roomCode: string,
+  fromName: string,
+  toName: string,
+  actorLabel?: string,
+): Promise<{ updated: number }> {
+  return (await client().mutation(api.players.renameRegisteredTeam, {
+    roomCode,
+    fromName,
+    toName,
+    actorLabel,
+  })) as { updated: number };
+}

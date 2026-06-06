@@ -64,6 +64,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Tournament Builder mutation guards (assignTeamToSlot, startTournament) | `convex/tournament_builder_guards.ts` | `convex/tournament_builder_guards.test.ts` (20) |
 | Empty bracket-slot label (TBD / Pemenang Match N / Menunggu pemenang) | `src/lib/bracket-slot-label.ts` | `bracket-slot-label.test.ts` (6) |
 | Dummy team names generator (admin "Isi Dummy Team" preview) | `src/lib/dummy-team-names.ts` | `dummy-team-names.test.ts` (9) |
+| Team registration quota (max 4 squads per room — shared client+server) | `src/lib/team-registration-quota.ts` | `team-registration-quota.test.ts` (10) |
 | Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
 | Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
@@ -98,6 +99,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
 ## Recent changes (newest first — keep ≤ 10 entries)
+
+- **`(this commit)`** — **Team registration capped at 4 squads with X/4 indicator** (`src/lib/team-registration-quota.ts`, 10 tests). Pure helper exposes `TEAM_REGISTRATION_MAX = 4` and a tagged `{ used, max, remaining, full }` shape. Wired into `TeamRegisterForm`: a banner at the top of the form ("Tim Terdaftar 2/4 — sisa 2 slot") flips amber when full, the submit button locks with the label "Pendaftaran Tim Penuh", and `validateLocal` rejects a final-submit attempt with the same copy. The parent room route passes `currentTeamCount={claimedTeamNames.length}` — same data source already used for the branded-identity lock-out picker, so no extra query. Server-side: `convex/players.ts:submitTeamToRoom` now counts distinct `registeredTeamName` (case-insensitive) on the loaded `existing` player rows and throws `ConvexError` if `>= TEAM_REGISTRATION_MAX` — same shared constant, imported from the lib so client and server can never disagree. Solo registration is untouched. 580 tests pass.
 
 - **`(this commit)`** — **Bracket connector geometry fix + dummy-test data-drive**. After columns became fixed `w-64` (16rem) with `paddingRight: 2.5rem`, the second horizontal connector stub (`right: -2.5rem, width: 1.25rem`) ended exactly at the column's right edge — but the next column has `px-1` left padding (0.25rem), which left a 4-px visible gap before the next match card and made connector lines look broken. Stub extended to `right: -2.75rem, width: 1.5rem` so it bridges the next column's `px-1` and meets the receiving card's left edge cleanly. Also: `dummy-team-names.test.ts` was hardcoding "Tim Sample 11" — broke when `BRANDED_TEAMS` grew from 10 → 20 entries. Test now derives the expected first-sample number from `BRANDED_TEAMS.length + 1`. 570 tests pass.
 

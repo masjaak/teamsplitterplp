@@ -25,6 +25,7 @@ import type * as settings from "../settings.js";
 import type * as single_elim_builder from "../single_elim_builder.js";
 import type * as substitute_guard from "../substitute_guard.js";
 import type * as swap_match_team_guard from "../swap_match_team_guard.js";
+import type * as teams from "../teams.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
 
 import type {
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   single_elim_builder: typeof single_elim_builder;
   substitute_guard: typeof substitute_guard;
   swap_match_team_guard: typeof swap_match_team_guard;
+  teams: typeof teams;
   tournament_builder_guards: typeof tournament_builder_guards;
 }>;
 

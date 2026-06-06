@@ -8,6 +8,7 @@ import {
 import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
+import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -896,6 +897,22 @@ export const submitTeamToRoom = mutation({
       if (existingNicks.has(normalize(m.nickname)))
         throw new ConvexError(`Nickname sudah terdaftar di room ini: ${m.nickname}.`);
     }
+
+    // Hard cap on the number of registered squads. Same constant the
+    // public form enforces — never trust the client. Counts DISTINCT
+    // `registeredTeamName` so a half-registered team that retried
+    // doesn't count twice.
+    const registeredTeamSet = new Set<string>();
+    for (const p of existing) {
+      const t = (p.registeredTeamName ?? "").trim().toLowerCase();
+      if (t) registeredTeamSet.add(t);
+    }
+    if (registeredTeamSet.size >= TEAM_REGISTRATION_MAX) {
+      throw new ConvexError(
+        `Pendaftaran tim sudah penuh (${registeredTeamSet.size}/${TEAM_REGISTRATION_MAX}). Tunggu room berikutnya.`,
+      );
+    }
+
     const teamExists = existing.some(
       (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === teamName.toLowerCase(),
     );
@@ -973,5 +990,59 @@ export const removeTeamFromRoom = mutation({
     });
 
     return { removed: members.length };
+  },
+});
+
+// Admin: change a registered team's branded identity. Renames
+// registeredTeamName on all of the team's rows. The new identity must not
+// already be claimed in the room; the previous identity is freed automatically.
+export const renameRegisteredTeam = mutation({
+  args: {
+    roomCode: v.string(),
+    fromName: v.string(),
+    toName: v.string(),
+    actorLabel: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
+      .unique();
+    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
+
+    const from = args.fromName.trim();
+    const to = args.toName.trim();
+    if (!to) throw new ConvexError("Identitas baru belum dipilih.");
+    if (from.toLowerCase() === to.toLowerCase()) return { updated: 0 };
+
+    const rows = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const taken = rows.some(
+      (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === to.toLowerCase(),
+    );
+    if (taken) throw new ConvexError("Identitas itu sudah diklaim tim lain di room ini.");
+    const members = rows.filter(
+      (p) => (p.registeredTeamName ?? "").trim().toLowerCase() === from.toLowerCase(),
+    );
+    if (members.length === 0) throw new ConvexError("Tim tidak ditemukan.");
+
+    const now = Date.now();
+    for (const m of members) {
+      await ctx.db.patch(m._id, { registeredTeamName: to, updatedAt: now });
+    }
+
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      action: "team.renamed",
+      actorLabel: (args.actorLabel ?? "Admin").trim() || "Admin",
+      targetType: "team",
+      targetLabel: to,
+      before: from,
+      after: to,
+      createdAt: now,
+    });
+    return { updated: members.length };
   },
 });

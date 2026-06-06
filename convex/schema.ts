@@ -176,4 +176,12 @@ export default defineSchema({
     data: v.string(), // JSON: { cities: CityData[], provinces: ProvinceData[] }
     createdAt: v.number(),
   }).index("by_status", ["status"]),
+
+  // Global team-catalog settings (singleton). Additive: records which
+  // branded team CODES are disabled (hidden from the registration picker).
+  // The catalog itself (names/logos/colors) stays curated in code.
+  teamCatalogSettings: defineTable({
+    disabledCodes: v.array(v.string()),
+    updatedAt: v.number(),
+  }),
 });

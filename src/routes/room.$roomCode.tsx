@@ -196,6 +196,18 @@ function RoomForm() {
     if (playerRows === null) return EMPTY_PLAYERS;
     return playerRows.map(rowToPlayer);
   }, [playerRows]);
+  // Branded identities already claimed in this room (for picker lock-out).
+  const claimedTeamNames = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (players ?? [])
+            .map((p) => (p.registered_team_name ?? "").trim())
+            .filter(Boolean),
+        ),
+      ),
+    [players],
+  );
   const bracket = bracketRaw ?? null;
 
   // Loading = the room query hasn't responded yet. Other data
@@ -494,6 +506,8 @@ function RoomForm() {
                     roomCode={roomCode}
                     room={room}
                     onRegistered={(lock) => setSubmittedLock(lock)}
+                    claimedTeamNames={claimedTeamNames}
+                    currentTeamCount={claimedTeamNames.length}
                   />
                 ) : (
                   <form
