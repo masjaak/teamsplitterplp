@@ -49,6 +49,7 @@ import {
 import {
   readSubmissionLock,
   writeSubmissionLock,
+  clearSubmissionLock,
   clearLegacySubmissionLock,
   type SubmissionLock,
 } from "@/lib/submissionLock";
@@ -275,6 +276,23 @@ function RoomForm() {
     );
     setSubmittedLock(existing);
   }, [roomCode, room]);
+
+  // Reconcile the per-device lock against live data: if the admin removed
+  // this player (or dissolved their team) server-side, their browser must
+  // stop showing the "terdaftar" state and let them register again. Only
+  // runs once players have actually loaded (players === null = still loading).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!submittedLock || !room || players === null) return;
+    const target = submittedLock.nickname.trim().toLowerCase();
+    const stillRegistered = players.some(
+      (p) => (p.nickname ?? "").trim().toLowerCase() === target,
+    );
+    if (!stillRegistered) {
+      clearSubmissionLock(roomCode, room.id, window.localStorage);
+      setSubmittedLock(null);
+    }
+  }, [players, submittedLock, room, roomCode]);
 
   // NOTE: `refresh()` and the 30s polling effect have been removed.
   // Reactive `useQuery` hooks above keep room/players/bracket in
