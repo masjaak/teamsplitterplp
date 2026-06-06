@@ -105,20 +105,213 @@ const CITY_PROVINCE: Record<string, string> = {
   jayapura: "Papua",
   sorong: "Papua Barat",
   manokwari: "Papua Barat",
+  // --- Additional regencies/cities (expanded coverage) ---
+  // Jawa Barat
+  indramayu: "Jawa Barat",
+  "bandung barat": "Jawa Barat",
+  kuningan: "Jawa Barat",
+  majalengka: "Jawa Barat",
+  cianjur: "Jawa Barat",
+  purwakarta: "Jawa Barat",
+  subang: "Jawa Barat",
+  sumedang: "Jawa Barat",
+  ciamis: "Jawa Barat",
+  banjar: "Jawa Barat",
+  pangandaran: "Jawa Barat",
+  // Jawa Tengah
+  kendal: "Jawa Tengah",
+  cepu: "Jawa Tengah",
+  blora: "Jawa Tengah",
+  jepara: "Jawa Tengah",
+  rembang: "Jawa Tengah",
+  pati: "Jawa Tengah",
+  demak: "Jawa Tengah",
+  grobogan: "Jawa Tengah",
+  klaten: "Jawa Tengah",
+  boyolali: "Jawa Tengah",
+  sragen: "Jawa Tengah",
+  wonogiri: "Jawa Tengah",
+  karanganyar: "Jawa Tengah",
+  sukoharjo: "Jawa Tengah",
+  purworejo: "Jawa Tengah",
+  kebumen: "Jawa Tengah",
+  banyumas: "Jawa Tengah",
+  cilacap: "Jawa Tengah",
+  brebes: "Jawa Tengah",
+  batang: "Jawa Tengah",
+  temanggung: "Jawa Tengah",
+  wonosobo: "Jawa Tengah",
+  banjarnegara: "Jawa Tengah",
+  purbalingga: "Jawa Tengah",
+  // Jawa Timur
+  lamongan: "Jawa Timur",
+  tulungagung: "Jawa Timur",
+  jombang: "Jawa Timur",
+  bojonegoro: "Jawa Timur",
+  tuban: "Jawa Timur",
+  nganjuk: "Jawa Timur",
+  blitar: "Jawa Timur",
+  pasuruan: "Jawa Timur",
+  lumajang: "Jawa Timur",
+  bondowoso: "Jawa Timur",
+  situbondo: "Jawa Timur",
+  ponorogo: "Jawa Timur",
+  magetan: "Jawa Timur",
+  ngawi: "Jawa Timur",
+  pacitan: "Jawa Timur",
+  trenggalek: "Jawa Timur",
+  sampang: "Jawa Timur",
+  pamekasan: "Jawa Timur",
+  sumenep: "Jawa Timur",
+  bangkalan: "Jawa Timur",
+  batu: "Jawa Timur",
+  // Banten
+  pandeglang: "Banten",
+  lebak: "Banten",
+  // DI Yogyakarta
+  kulonprogo: "DI Yogyakarta",
+  "kulon progo": "DI Yogyakarta",
+  "gunung kidul": "DI Yogyakarta",
+  gunungkidul: "DI Yogyakarta",
 };
 
 /**
- * Returns the province for a city. Existing valid province values are kept;
- * missing/"Unknown" values are inferred from the city name. Falls back to
- * "Unknown" only when no mapping exists.
+ * Canonical province names + common aliases/abbreviations, keyed normalized.
+ * Lets a row whose "city" is actually a PROVINCE (e.g. "Bali", "Jawa Timur",
+ * "Riau", "NTT") resolve to that province instead of falling to Unknown.
+ */
+const PROVINCE_ALIAS: Record<string, string> = {
+  "dki jakarta": "DKI Jakarta",
+  dki: "DKI Jakarta",
+  "jawa barat": "Jawa Barat",
+  jabar: "Jawa Barat",
+  "jawa tengah": "Jawa Tengah",
+  jateng: "Jawa Tengah",
+  "jawa timur": "Jawa Timur",
+  jatim: "Jawa Timur",
+  "di yogyakarta": "DI Yogyakarta",
+  diy: "DI Yogyakarta",
+  banten: "Banten",
+  bali: "Bali",
+  "nusa tenggara barat": "Nusa Tenggara Barat",
+  ntb: "Nusa Tenggara Barat",
+  "nusa tenggara timur": "Nusa Tenggara Timur",
+  ntt: "Nusa Tenggara Timur",
+  aceh: "Aceh",
+  "sumatera utara": "Sumatera Utara",
+  sumut: "Sumatera Utara",
+  "sumatera barat": "Sumatera Barat",
+  sumbar: "Sumatera Barat",
+  "sumatera selatan": "Sumatera Selatan",
+  sumsel: "Sumatera Selatan",
+  riau: "Riau",
+  "kepulauan riau": "Kepulauan Riau",
+  kepri: "Kepulauan Riau",
+  jambi: "Jambi",
+  bengkulu: "Bengkulu",
+  lampung: "Lampung",
+  "bangka belitung": "Kepulauan Bangka Belitung",
+  "kepulauan bangka belitung": "Kepulauan Bangka Belitung",
+  babel: "Kepulauan Bangka Belitung",
+  "kalimantan barat": "Kalimantan Barat",
+  kalbar: "Kalimantan Barat",
+  "kalimantan tengah": "Kalimantan Tengah",
+  kalteng: "Kalimantan Tengah",
+  "kalimantan selatan": "Kalimantan Selatan",
+  kalsel: "Kalimantan Selatan",
+  "kalimantan timur": "Kalimantan Timur",
+  kaltim: "Kalimantan Timur",
+  "kalimantan utara": "Kalimantan Utara",
+  kaltara: "Kalimantan Utara",
+  "sulawesi selatan": "Sulawesi Selatan",
+  sulsel: "Sulawesi Selatan",
+  "sulawesi utara": "Sulawesi Utara",
+  sulut: "Sulawesi Utara",
+  "sulawesi tengah": "Sulawesi Tengah",
+  sulteng: "Sulawesi Tengah",
+  "sulawesi tenggara": "Sulawesi Tenggara",
+  sultra: "Sulawesi Tenggara",
+  "sulawesi barat": "Sulawesi Barat",
+  sulbar: "Sulawesi Barat",
+  gorontalo: "Gorontalo",
+  maluku: "Maluku",
+  "maluku utara": "Maluku Utara",
+  malut: "Maluku Utara",
+  papua: "Papua",
+  "papua barat": "Papua Barat",
+};
+
+/** Levenshtein distance (small strings) — used for 1-char typo tolerance. */
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 99;
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
+
+function normalizeLoc(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/kab(upaten)?\.?|kota\s*(adm\.?)?|kec(amatan)?\.?/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function lookup(key: string): string | null {
+  if (!key) return null;
+  return CITY_PROVINCE[key] ?? PROVINCE_ALIAS[key] ?? null;
+}
+
+/**
+ * Returns the province for a city. Existing valid province values are kept
+ * (canonicalized if an alias); otherwise inferred from the location string:
+ *   1. exact city map / province name+alias,
+ *   2. segment split (handles "kupang-ntt", "cepu / blora", "x, jatim"),
+ *   3. fuzzy match (≤1 edit) to tolerate typos ("tangerang selafan").
+ * Falls back to "Unknown" only when nothing matches.
  */
 export function resolveProvince(city: string, province?: string): string {
   const p = (province ?? "").trim();
-  if (p && p.toLowerCase() !== "unknown") return p;
-  const key = city
-    .toLowerCase()
-    .replace(/kab(upaten)?\.?|kota\s*(adm\.?)?/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return CITY_PROVINCE[key] ?? "Unknown";
+  if (p && p.toLowerCase() !== "unknown") {
+    return PROVINCE_ALIAS[normalizeLoc(p)] ?? p;
+  }
+  const key = normalizeLoc(city);
+
+  const direct = lookup(key);
+  if (direct) return direct;
+
+  const segments = key
+    .split(/[-/,()]| dan | & /)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const seg of segments) {
+    const hit = lookup(seg);
+    if (hit) return hit;
+  }
+
+  if (key.length >= 5) {
+    const candidates = [...Object.keys(CITY_PROVINCE), ...Object.keys(PROVINCE_ALIAS)];
+    let best: string | null = null;
+    let bestDist = 2;
+    for (const cand of candidates) {
+      if (cand.length < 5) continue;
+      const d = editDistance(key, cand);
+      if (d < bestDist) {
+        bestDist = d;
+        best = cand;
+        if (d === 0) break;
+      }
+    }
+    if (best && bestDist <= 1) return lookup(best) ?? "Unknown";
+  }
+
+  return "Unknown";
 }
