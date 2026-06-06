@@ -68,7 +68,7 @@ import {
 } from "@/lib/rooms";
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
-import { Upload, Trash2 } from "lucide-react";
+import { Upload, Trash2, X } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
@@ -1924,6 +1924,10 @@ function RoomOgImageField({ room }: { room: Room }) {
   const setOgImage = useMutation(anyApi.rooms.setRoomOgImage);
   const clearOgImage = useMutation(anyApi.rooms.clearRoomOgImage);
   const [uploading, setUploading] = useState(false);
+  // Filename of the most recent upload IN THIS SESSION. Lost on
+  // page reload because Convex storage doesn't preserve original
+  // filenames — we fall back to a generic label after refresh.
+  const [recentFilename, setRecentFilename] = useState<string | null>(null);
 
   async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -1961,7 +1965,8 @@ function RoomOgImageField({ room }: { room: Room }) {
         roomCode: room.roomCode,
         storageId: json.storageId,
       });
-      toast.success("OG image diupdate.");
+      setRecentFilename(file.name);
+      toast.success(`OG image diupdate: ${file.name}`);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload OG image."));
     } finally {
@@ -1974,39 +1979,39 @@ function RoomOgImageField({ room }: { room: Room }) {
     if (!confirm("Hapus OG image custom untuk room ini?")) return;
     try {
       await clearOgImage({ roomCode: room.roomCode });
+      setRecentFilename(null);
       toast.success("OG image dihapus. Room akan pakai preview default.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal hapus OG image."));
     }
   }
 
+  const hasImage = !!room.ogImageUrl;
+  // Truncate long filenames so the button doesn't blow up the form.
+  // Visible in tooltip via title attribute; full name still reachable.
+  const shortenName = (name: string) =>
+    name.length > 28 ? name.slice(0, 25) + "…" : name;
+
   return (
     <div className="space-y-3">
-      {room.ogImageUrl ? (
+      {hasImage ? (
         <div className="flex items-start gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3">
           <img
-            src={room.ogImageUrl}
+            src={room.ogImageUrl ?? undefined}
             alt="OG preview"
             className="h-20 w-36 shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] object-cover"
           />
-          <div className="flex-1 space-y-2">
-            <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-              Image custom aktif untuk room ini. WhatsApp / Discord cache
-              preview ~7 hari — share link dengan{" "}
+          <div className="flex-1 space-y-1.5 min-w-0">
+            <p className="text-xs font-semibold text-[var(--ink)] truncate">
+              {recentFilename ?? "Image custom aktif"}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+              WhatsApp / Discord cache preview ~7 hari — share link dengan{" "}
               <code className="rounded bg-[var(--surface)] px-1 py-0.5 text-[10px]">
                 ?v=N
               </code>{" "}
               baru untuk force refresh.
             </p>
-            <button
-              type="button"
-              onClick={onClear}
-              disabled={uploading}
-              className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Hapus OG Image
-            </button>
           </div>
         </div>
       ) : (
@@ -2016,15 +2021,20 @@ function RoomOgImageField({ room }: { room: Room }) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <label
+          title={recentFilename ?? undefined}
           className={
             "soft-button-secondary inline-flex cursor-pointer items-center gap-1.5 text-xs " +
             (uploading ? "pointer-events-none opacity-60" : "")
           }
         >
           <Upload className="h-3.5 w-3.5" />
-          {room.ogImageUrl ? "Ganti Image" : "Upload OG Image"}
+          {hasImage
+            ? recentFilename
+              ? `Ganti: ${shortenName(recentFilename)}`
+              : "Ganti Image"
+            : "Upload OG Image"}
           <input
             type="file"
             accept="image/*"
@@ -2033,6 +2043,18 @@ function RoomOgImageField({ room }: { room: Room }) {
             className="hidden"
           />
         </label>
+        {hasImage && (
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={uploading}
+            className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
+            title="Hapus OG image custom (kembalikan ke preview default)"
+          >
+            <X className="h-3.5 w-3.5" />
+            Cancel
+          </button>
+        )}
         {uploading && (
           <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>
         )}
