@@ -115,7 +115,7 @@ function CreatePanel({
         <select
           value={count}
           onChange={(e) => setCount(Number(e.target.value))}
-          className="rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)]"
+          className="soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)]"
         >
           {COUNTS.map((n) => (
             <option key={n} value={n}>
@@ -315,7 +315,7 @@ function AssignmentPanel({
         value={current ?? ""}
         disabled={busy}
         onChange={(e) => setSeat(match._id, slot, e.target.value || null)}
-        className="h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+        className="soft-select h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
       >
         <option value="">— TBD —</option>
         {current && <option value={current}>{current}</option>}
@@ -368,7 +368,7 @@ function AssignmentPanel({
           onChange={(e) => setManualName(e.target.value)}
           maxLength={TEAM_NAME_MAX_LENGTH}
           placeholder="Tambah nama team ke pool"
-          className="h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+          className="soft-select h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
         />
         <button
           onClick={() => {

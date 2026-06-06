@@ -119,7 +119,7 @@ export function ProvinceDetailPanel({ stat, cities, onClose }: ProvinceDetailPan
                   <select
                     value={teamSize}
                     onChange={(e) => setTeamSize(Number(e.target.value))}
-                    className="rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 text-sm text-[var(--ink)]"
+                    className="soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 text-sm text-[var(--ink)]"
                   >
                     {[3, 4, 5, 6].map((n) => (
                       <option key={n} value={n}>

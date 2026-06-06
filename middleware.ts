@@ -87,8 +87,6 @@ const STATIC_PAGE_OG: Record<string, StaticPageOg> = {
     description:
       "Lihat sebaran komunitas Pak Login Pak di seluruh Indonesia. Data real-time dari turnamen, sharing session, dan member resmi.",
     image: "/og-distribution-map.jpg",
-    imageWidth: 1200,
-    imageHeight: 800,
   },
 };
 

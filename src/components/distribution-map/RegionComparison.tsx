@@ -32,7 +32,7 @@ export function RegionComparison({ stats, growthByProvince, hasPrevious }: Regio
   ];
 
   const sel =
-    "rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)] focus:border-[var(--action)] focus:outline-none";
+    "soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)] focus:border-[var(--action)] focus:outline-none";
 
   return (
     <div className="soft-card">

@@ -79,7 +79,7 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
         <select
           value={province}
           onChange={(e) => setProvince(e.target.value)}
-          className={`${inputCls} px-3 py-2`}
+          className={`${inputCls} soft-select px-3 py-2`}
         >
           <option value="all">All provinces</option>
           {provinces.map((p) => (

@@ -62,6 +62,8 @@ const CITY_COORDS: Record<string, [number, number]> = {
   mamuju: [-2.6748, 118.8885],
   cilegon: [-6.0023, 106.0507],
   "tangerang selatan": [-6.2886, 106.7186],
+  palangkaraya: [-2.2125, 113.9165],
+  tarakan: [3.3274, 117.5773],
 };
 // Re-exported so tests can introspect the data set without coupling
 // to private state. Same shape as the const above.
@@ -123,16 +125,70 @@ const CITY_PROVINCE: Record<string, string> = {
   mamuju: "Sulawesi Barat",
   cilegon: "Banten",
   "tangerang selatan": "Banten",
+  palangkaraya: "Kalimantan Tengah",
+  tarakan: "Kalimantan Utara",
 };
 
 /** Normalise a city string into the lookup key shape: trim, lowercase,
  *  strip the "Kota " administrative prefix that Indonesian forms
- *  often emit. Returns "" for null / undefined / non-string input so
- *  callers can pass raw column cells without guards. */
+ *  often emit, then resolve common abbreviations / nicknames to the
+ *  canonical CITY_COORDS / CITY_PROVINCE key. Returns "" for null /
+ *  undefined / non-string input so callers can pass raw column cells
+ *  without guards. */
 function cityLookupKey(city: unknown): string {
   if (typeof city !== "string") return "";
-  return city.toLowerCase().replace(/^kota\s+/i, "").trim();
+  const cleaned = city
+    .toLowerCase()
+    .replace(/^kota\s+/i, "")
+    .replace(/^kab(?:upaten)?\.?\s+/i, "")
+    .trim();
+  if (!cleaned) return "";
+  return CITY_ALIASES[cleaned] ?? cleaned;
 }
+
+// City / province shorthands → canonical key in CITY_COORDS or
+// CITY_PROVINCE. Indonesian admin forms routinely accept these
+// abbreviations and our lookup must follow. Province-level shorthands
+// resolve to a representative city in that province so the marker
+// still plots; admin can refine the row later.
+const CITY_ALIASES: Record<string, string> = {
+  // City-level shorthands
+  tangsel: "tangerang selatan",
+  jogja: "yogyakarta",
+  jogjakarta: "yogyakarta",
+  yogya: "yogyakarta",
+  jogyakarta: "yogyakarta",
+  surakarta: "solo",
+  dki: "jakarta",
+  "dki jakarta": "jakarta",
+  bdg: "bandung",
+  sby: "surabaya",
+  jkt: "jakarta",
+  bandar: "bandar lampung",
+  // Province-level shorthands → fall through to one canonical city
+  // per province (CITY_PROVINCE then maps that city back to the
+  // correct province label).
+  kalteng: "palangkaraya",
+  kalsel: "banjarmasin",
+  kaltim: "samarinda",
+  kalbar: "pontianak",
+  kaltara: "tarakan",
+  sumut: "medan",
+  sumbar: "padang",
+  sumsel: "palembang",
+  jateng: "semarang",
+  jatim: "surabaya",
+  jabar: "bandung",
+  sulsel: "makassar",
+  sulut: "manado",
+  sulteng: "palu",
+  sultra: "kendari",
+  sulbar: "mamuju",
+  ntt: "kupang",
+  ntb: "mataram",
+  babel: "pangkalpinang",
+  kepri: "tanjung pinang",
+};
 
 /**
  * Resolve an Indonesian city name to its province, or `null` when the

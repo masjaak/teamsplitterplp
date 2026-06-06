@@ -61,6 +61,46 @@ describe("getProvinceForCity", () => {
     expect(getProvinceForCity(undefined as unknown as string)).toBeNull();
   });
 
+  it("resolves common Indonesian city/province abbreviations", () => {
+    // City-level shorthands
+    expect(getProvinceForCity("Tangsel")).toBe("Banten");
+    expect(getProvinceForCity("Bandar")).toBe("Lampung");
+    expect(getProvinceForCity("Jogja")).toBe("DI Yogyakarta");
+    expect(getProvinceForCity("Jogjakarta")).toBe("DI Yogyakarta");
+    expect(getProvinceForCity("Yogya")).toBe("DI Yogyakarta");
+    expect(getProvinceForCity("Surakarta")).toBe("Jawa Tengah"); // = Solo
+    expect(getProvinceForCity("DKI")).toBe("DKI Jakarta");
+    expect(getProvinceForCity("Bdg")).toBe("Jawa Barat");
+    expect(getProvinceForCity("Sby")).toBe("Jawa Timur");
+  });
+
+  it("resolves province-level shorthands by mapping to a major city in that province", () => {
+    // Province shorthands (admin sometimes types the province abbrev
+    // instead of a city). We pick a representative city per province
+    // so the dot still plots — admin can refine later.
+    expect(getProvinceForCity("Kalteng")).toBe("Kalimantan Tengah");
+    expect(getProvinceForCity("Kalsel")).toBe("Kalimantan Selatan");
+    expect(getProvinceForCity("Kaltim")).toBe("Kalimantan Timur");
+    expect(getProvinceForCity("Kalbar")).toBe("Kalimantan Barat");
+    expect(getProvinceForCity("Kaltara")).toBe("Kalimantan Utara");
+    expect(getProvinceForCity("Sumut")).toBe("Sumatera Utara");
+    expect(getProvinceForCity("Sumbar")).toBe("Sumatera Barat");
+    expect(getProvinceForCity("Sumsel")).toBe("Sumatera Selatan");
+    expect(getProvinceForCity("Jateng")).toBe("Jawa Tengah");
+    expect(getProvinceForCity("Jatim")).toBe("Jawa Timur");
+    expect(getProvinceForCity("Jabar")).toBe("Jawa Barat");
+    expect(getProvinceForCity("Sulsel")).toBe("Sulawesi Selatan");
+    expect(getProvinceForCity("Sulut")).toBe("Sulawesi Utara");
+    expect(getProvinceForCity("NTT")).toBe("Nusa Tenggara Timur");
+    expect(getProvinceForCity("NTB")).toBe("Nusa Tenggara Barat");
+  });
+
+  it("aliases are case-insensitive and tolerate whitespace", () => {
+    expect(getProvinceForCity("TANGSEL")).toBe("Banten");
+    expect(getProvinceForCity("  jogja  ")).toBe("DI Yogyakarta");
+    expect(getProvinceForCity("kalteng")).toBe("Kalimantan Tengah");
+  });
+
   it("covers every city in CITY_COORDS — no plotted city without a province", async () => {
     // Sanity: pull the keys from the real coords table and assert each
     // resolves to a non-null province. Catches "added a city, forgot
