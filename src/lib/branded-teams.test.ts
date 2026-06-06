@@ -20,7 +20,7 @@ function mulberry32(seed: number): () => number {
 }
 
 describe("branded-teams pool", () => {
-  it("has all 10 official team codes per spec", () => {
+  it("has all 20 official team codes per spec", () => {
     const codes = BRANDED_TEAMS.map((t) => t.code);
     expect(codes).toEqual([
       "RM",
@@ -33,7 +33,22 @@ describe("branded-teams pool", () => {
       "LL",
       "PR",
       "LSS",
+      "AR",
+      "GBB",
+      "KM",
+      "JAG",
+      "WTF",
+      "BH",
+      "PDP",
+      "IIM",
+      "TGW",
+      "CEC",
     ]);
+  });
+
+  it("all team codes are unique", () => {
+    const codes = BRANDED_TEAMS.map((t) => t.code);
+    expect(new Set(codes).size).toBe(codes.length);
   });
 
   it("Push Rank RT uses code PRT (not PR)", () => {
@@ -53,8 +68,9 @@ describe("branded-teams pool", () => {
 
   it("getBrandedTeam handles modulo wraparound", () => {
     expect(getBrandedTeam(1).code).toBe("RM");
-    expect(getBrandedTeam(11).code).toBe("RM");
-    expect(getBrandedTeam(0).code).toBe("LSS");
+    expect(getBrandedTeam(20).code).toBe("CEC");
+    expect(getBrandedTeam(21).code).toBe("RM");
+    expect(getBrandedTeam(0).code).toBe("CEC");
   });
 
   it("findBrandedTeamByName matches case-insensitive", () => {
@@ -122,10 +138,10 @@ describe("pickRandomBrandedTeams", () => {
   });
 
   it("wraps around when count exceeds pool size (no crash)", () => {
-    const result = pickRandomBrandedTeams(13, mulberry32(5));
-    expect(result).toHaveLength(13);
-    // First 10 are unique, last 3 repeat from the pool.
-    const first10Codes = new Set(result.slice(0, 10).map((t) => t.code));
-    expect(first10Codes.size).toBe(10);
+    const result = pickRandomBrandedTeams(23, mulberry32(5));
+    expect(result).toHaveLength(23);
+    // First 20 are unique, last 3 repeat from the pool.
+    const first20Codes = new Set(result.slice(0, 20).map((t) => t.code));
+    expect(first20Codes.size).toBe(20);
   });
 });

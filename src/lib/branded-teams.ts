@@ -1,4 +1,4 @@
-// 10 official "Pak Login Pak" team identities used across the app.
+// 20 permanent "Pak Login Pak" team identities used across the app.
 //
 // `index` is the canonical position in the pool. The team-splitter
 // produces 1-based slot numbers; admin's Split / Reshuffle action picks a
@@ -52,7 +52,8 @@ function makeTeam(
 }
 
 // Codes are exactly per the user's mapping:
-//   RM  CS  BT  WJ  SL  PRT  KI  LL  PR  LSS
+//   RM  CS  BT  WJ  SL  PRT  KI  LL  PR  LSS  (1-10)
+//   AR  GBB  KM  JAG  WTF  BH  PDP  IIM  TGW  CEC  (11-20)
 export const BRANDED_TEAMS: ReadonlyArray<BrandedTeam> = [
   makeTeam(1, "Ronda Midlane",       "RM",  "#3B82F6"),
   makeTeam(2, "Cicilan Savage",      "CS",  "#EF4444"),
@@ -64,6 +65,16 @@ export const BRANDED_TEAMS: ReadonlyArray<BrandedTeam> = [
   makeTeam(8, "Lembur Legends",      "LL",  "#14B8A6"),
   makeTeam(9, "Panik Recall",        "PR",  "#F97316"),
   makeTeam(10, "Lord Sebelum Subuh", "LSS", "#0EA5E9"),
+  makeTeam(11, "Arisan Roamer",          "AR",  "#EAB308"),
+  makeTeam(12, "Galon Buff Biru",        "GBB", "#06B6D4"),
+  makeTeam(13, "Kontrakan Mythic",       "KM",  "#7C3AED"),
+  makeTeam(14, "Jemput Anak Gank",       "JAG", "#C2410C"),
+  makeTeam(15, "Warung Team Fight",      "WTF", "#EA580C"),
+  makeTeam(16, "Bensin Hyper",           "BH",  "#DC2626"),
+  makeTeam(17, "Poskampling Draft Pick", "PDP", "#475569"),
+  makeTeam(18, "Izin Istri MVP",         "IIM", "#D946EF"),
+  makeTeam(19, "Tukang Galon Winstreak", "TGW", "#0284C7"),
+  makeTeam(20, "Cicilan Epic Comeback",  "CEC", "#16A34A"),
 ];
 
 /**

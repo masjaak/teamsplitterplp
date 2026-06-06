@@ -59,14 +59,17 @@ describe("getDummyTeamNames", () => {
 
   it("extends with 'Tim Sample N' beyond the branded pool", () => {
     const out = getDummyTeamNames(BRANDED_TEAMS.length + 3);
-    // First 10 are branded
+    // First entries are the branded pool, in order
     for (let i = 0; i < BRANDED_TEAMS.length; i++) {
       expect(out[i]).toBe(BRANDED_TEAMS[i].name);
     }
-    // Next 3 are sequential samples starting at 11
-    expect(out[BRANDED_TEAMS.length]).toBe("Tim Sample 11");
-    expect(out[BRANDED_TEAMS.length + 1]).toBe("Tim Sample 12");
-    expect(out[BRANDED_TEAMS.length + 2]).toBe("Tim Sample 13");
+    // Next entries are sequential samples — number continues right
+    // after the branded pool size, so e.g. with 10 branded teams the
+    // first sample is "Tim Sample 11"; with 20 it's "Tim Sample 21".
+    const baseN = BRANDED_TEAMS.length + 1;
+    expect(out[BRANDED_TEAMS.length]).toBe(`Tim Sample ${baseN}`);
+    expect(out[BRANDED_TEAMS.length + 1]).toBe(`Tim Sample ${baseN + 1}`);
+    expect(out[BRANDED_TEAMS.length + 2]).toBe(`Tim Sample ${baseN + 2}`);
   });
 
   it("produces 16 unique names for the S2 16-team case", () => {

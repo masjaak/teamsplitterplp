@@ -237,7 +237,7 @@ function BracketBoardPair({
         <span
           aria-hidden
           className="absolute top-1/2 border-t border-[color:var(--line-strong)] pointer-events-none"
-          style={{ right: "-2.5rem", width: "1.25rem" }}
+          style={{ right: "-2.75rem", width: "1.5rem" }}
         />
       )}
     </div>
