@@ -1,0 +1,171 @@
+// Frontend wrapper around the Convex admin auth flow.
+//
+// The /admin PinGate calls `loginAdmin(pin)` which:
+//   1. Calls Convex action `auth.verifyAdminPin` with the entered PIN.
+//   2. Server compares against `process.env.ADMIN_PIN` and returns
+//      `{ token, expiresAt }` on success — or throws ConvexError.
+//   3. We persist `{ token, expiresAt }` to sessionStorage under
+//      ADMIN_SESSION_KEY so subsequent admin mutations can pull the
+//      token via `getAdminToken()` and pass it as `adminToken` arg.
+//
+// Why sessionStorage and not localStorage:
+//   - tab-scoped — closing the browser logs admin out, matches the
+//     existing UX where session ended on close.
+//   - reduces XSS blast radius (still vulnerable to in-page XSS, but
+//     a stale token can't survive a tab close).
+//
+// Why the legacy `pakLoginAdminUnlocked` flag is read on import:
+//   - migration grace period — admins who entered the old hardcoded
+//     PIN before deploy still see the gate after deploy. Cleared
+//     once detected so we don't re-prompt forever.
+
+import { getConvexClient } from "./convex";
+import { anyApi } from "convex/server";
+import { extractErrorMessage } from "./errors";
+
+const ADMIN_SESSION_KEY = "plp-admin-session-v1";
+const LEGACY_KEY = "pakLoginAdminUnlocked";
+
+export type AdminSession = {
+  token: string;
+  expiresAt: number;
+};
+
+function clearLegacyKey(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(LEGACY_KEY);
+  } catch {
+    // No-op.
+  }
+}
+
+function readSession(): AdminSession | null {
+  if (typeof window === "undefined") return null;
+  let raw: string | null;
+  try {
+    raw = window.sessionStorage.getItem(ADMIN_SESSION_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AdminSession>;
+    if (
+      typeof parsed.token === "string" &&
+      parsed.token.length >= 16 &&
+      typeof parsed.expiresAt === "number" &&
+      Number.isFinite(parsed.expiresAt)
+    ) {
+      return { token: parsed.token, expiresAt: parsed.expiresAt };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(session: AdminSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      ADMIN_SESSION_KEY,
+      JSON.stringify(session),
+    );
+  } catch {
+    // No-op (Safari Private Mode etc.).
+  }
+}
+
+function clearSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // No-op.
+  }
+}
+
+/**
+ * Verify a PIN against the server. On success, persists the session
+ * locally + returns it. On failure, throws an error with a
+ * user-facing message.
+ */
+export async function loginAdmin(
+  pin: string,
+  label?: string,
+): Promise<AdminSession> {
+  const client = getConvexClient();
+  if (!client) {
+    throw new Error("Convex client unavailable.");
+  }
+  const session = (await client.action(anyApi.auth.verifyAdminPin, {
+    pin,
+    label,
+  })) as AdminSession;
+  writeSession(session);
+  clearLegacyKey();
+  return session;
+}
+
+/**
+ * Returns the current admin token if the session exists AND hasn't
+ * expired. Otherwise returns null and clears the stale row so the
+ * UI can re-prompt PIN.
+ *
+ * Strict: a session expiring exactly now is treated as expired —
+ * matches the server-side `isAdminSessionValid` boundary.
+ */
+export function getAdminToken(): string | null {
+  const session = readSession();
+  if (!session) return null;
+  if (session.expiresAt <= Date.now()) {
+    clearSession();
+    return null;
+  }
+  return session.token;
+}
+
+/**
+ * Returns the full session record (token + expiresAt) for callers
+ * that need to display "session expires in N minutes" UI etc.
+ * Same expiry semantics as `getAdminToken`.
+ */
+export function getAdminSession(): AdminSession | null {
+  const session = readSession();
+  if (!session) return null;
+  if (session.expiresAt <= Date.now()) {
+    clearSession();
+    return null;
+  }
+  return session;
+}
+
+/**
+ * Best-effort logout: revoke the session row server-side AND clear
+ * local state. Server failure is swallowed because the local clear
+ * is the user-visible part — tab is "logged out" regardless.
+ */
+export async function logoutAdmin(): Promise<void> {
+  const session = readSession();
+  clearSession();
+  clearLegacyKey();
+  if (!session) return;
+  const client = getConvexClient();
+  if (!client) return;
+  try {
+    await client.mutation(anyApi.auth.revokeAdminSession, {
+      token: session.token,
+    });
+  } catch {
+    // No-op — local clear is the source of truth for the user.
+  }
+}
+
+/**
+ * Convenience: turn a thrown ConvexError into a user-facing string.
+ * Re-exported so callers don't have to remember which lib it lives in.
+ */
+export function describeAdminAuthError(err: unknown): string {
+  return extractErrorMessage(err, "Gagal verifikasi PIN admin.");
+}

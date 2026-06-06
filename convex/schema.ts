@@ -212,4 +212,18 @@ export default defineSchema({
     disabledCodes: v.array(v.string()),
     updatedAt: v.number(),
   }),
+
+  // Admin sessions — opaque session tokens issued by `auth.verifyAdminPin`
+  // after a server-side PIN check. Every admin mutation ends with
+  // `requireAdmin(ctx, args.adminToken)` which validates the row + expiry.
+  // No password / OAuth — community-internal tool, but the PIN is now
+  // server-only (Convex env var `ADMIN_PIN`) and the session is opaque
+  // and revocable; client never holds the credential.
+  adminSessions: defineTable({
+    token: v.string(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+    lastUsedAt: v.optional(v.number()),
+    label: v.optional(v.string()), // matches `getAdminLabel()` for audit
+  }).index("by_token", ["token"]),
 });

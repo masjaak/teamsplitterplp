@@ -5,7 +5,6 @@ import { ROLES, RANKS, type Role, type Rank, submitTeamToRoom } from "@/lib/play
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import type { ComboCandidate } from "@/components/ui/player-combobox";
 import { countValidPlayersByRoom } from "@/lib/players";
 import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
@@ -23,6 +22,15 @@ interface MemberRow {
   secondaryRole: Role | "";
   rank: Rank | "";
 }
+
+/** A solo registrant offered as an autocomplete option in the team form. */
+type ComboCandidate = {
+  name: string;
+  nickname: string;
+  mainRole: string;
+  secondaryRole?: string;
+  rank: string;
+};
 
 const emptyMember = (): MemberRow => ({
   name: "",

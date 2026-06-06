@@ -44,6 +44,11 @@ import {
   getAdminLabel,
   setAdminLabel as persistAdminLabel,
 } from "@/lib/admin-session";
+import {
+  loginAdmin,
+  getAdminToken,
+  describeAdminAuthError,
+} from "@/lib/admin-auth";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
 import { MOODS, type Mood } from "@/lib/mood";
@@ -100,8 +105,12 @@ import {
   type BracketMatchRow,
 } from "@/lib/brackets";
 
-const PIN = "paklogin21";
-const STORAGE_KEY = "pakLoginAdminUnlocked";
+// PIN constant intentionally removed — credentials are now compared
+// server-side via the `auth.verifyAdminPin` Convex action against the
+// `ADMIN_PIN` env var. The browser bundle never holds the PIN value.
+// `src/lib/admin-auth.ts` handles legacy `pakLoginAdminUnlocked`
+// flag clean-up so any tab that opened pre-deploy gets re-prompted
+// on first hit.
 const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 // REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
 // reactive subscriptions; data updates push over the websocket
@@ -153,11 +162,18 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminRoute() {
-  const [unlocked, setUnlocked] = useState(false);
+  // Initial check + reactive: if a valid session token exists in
+  // sessionStorage, render the dashboard immediately. The check
+  // re-runs on focus so a token that expires while the tab is in
+  // the background bumps the user back to PinGate on return.
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem(STORAGE_KEY) === "1") {
-      setUnlocked(true);
-    }
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
   return <Dashboard />;
@@ -166,13 +182,26 @@ function AdminRoute() {
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
-  function submit(e: React.FormEvent) {
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (pin === PIN) {
-      sessionStorage.setItem(STORAGE_KEY, "1");
+    if (!pin.trim()) {
+      setError("PIN belum diisi.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      // Server-side PIN check via Convex action. The PIN is compared
+      // against `process.env.ADMIN_PIN` on the server in constant
+      // time — no credential ever lands in the JS bundle.
+      await loginAdmin(pin, getAdminLabel());
       onUnlock();
-    } else {
-      setError("PIN salah. Coba lagi.");
+    } catch (err) {
+      setError(describeAdminAuthError(err));
+    } finally {
+      setSubmitting(false);
     }
   }
   return (
@@ -199,13 +228,19 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
           }}
           className="soft-input mt-5"
           placeholder="PIN"
+          autoComplete="current-password"
           autoFocus
+          disabled={submitting}
         />
         {error && (
           <p className="mt-2 text-xs text-destructive">{error}</p>
         )}
-        <button type="submit" className="soft-button-primary mt-5">
-          Masuk Dashboard
+        <button
+          type="submit"
+          className="soft-button-primary mt-5"
+          disabled={submitting}
+        >
+          {submitting ? "Memverifikasi..." : "Masuk Dashboard"}
         </button>
       </form>
     </main>
