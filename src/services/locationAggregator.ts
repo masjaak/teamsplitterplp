@@ -63,6 +63,89 @@ const CITY_COORDS: Record<string, [number, number]> = {
   cilegon: [-6.0023, 106.0507],
   "tangerang selatan": [-6.2886, 106.7186],
 };
+// Re-exported so tests can introspect the data set without coupling
+// to private state. Same shape as the const above.
+export { CITY_COORDS };
+
+// City → province map. Keys MUST stay aligned with CITY_COORDS so the
+// dashboard never plots a marker without a province label. Province
+// names follow the canonical Indonesian admin spelling (no "DKI " in
+// front of "DKI Jakarta", "DI Yogyakarta" with the DI prefix, etc.).
+const CITY_PROVINCE: Record<string, string> = {
+  jakarta: "DKI Jakarta",
+  surabaya: "Jawa Timur",
+  bandung: "Jawa Barat",
+  medan: "Sumatera Utara",
+  semarang: "Jawa Tengah",
+  makassar: "Sulawesi Selatan",
+  palembang: "Sumatera Selatan",
+  tangerang: "Banten",
+  depok: "Jawa Barat",
+  bekasi: "Jawa Barat",
+  denpasar: "Bali",
+  yogyakarta: "DI Yogyakarta",
+  bogor: "Jawa Barat",
+  malang: "Jawa Timur",
+  solo: "Jawa Tengah",
+  balikpapan: "Kalimantan Timur",
+  pontianak: "Kalimantan Barat",
+  banjarmasin: "Kalimantan Selatan",
+  samarinda: "Kalimantan Timur",
+  manado: "Sulawesi Utara",
+  padang: "Sumatera Barat",
+  pekanbaru: "Riau",
+  jambi: "Jambi",
+  lampung: "Lampung",
+  "bandar lampung": "Lampung",
+  batam: "Kepulauan Riau",
+  cirebon: "Jawa Barat",
+  serang: "Banten",
+  tasikmalaya: "Jawa Barat",
+  sukabumi: "Jawa Barat",
+  purwokerto: "Jawa Tengah",
+  tegal: "Jawa Tengah",
+  pekalongan: "Jawa Tengah",
+  kediri: "Jawa Timur",
+  madiun: "Jawa Timur",
+  jember: "Jawa Timur",
+  mataram: "Nusa Tenggara Barat",
+  kupang: "Nusa Tenggara Timur",
+  ambon: "Maluku",
+  jayapura: "Papua",
+  sorong: "Papua Barat Daya",
+  kendari: "Sulawesi Tenggara",
+  palu: "Sulawesi Tengah",
+  gorontalo: "Gorontalo",
+  ternate: "Maluku Utara",
+  bengkulu: "Bengkulu",
+  pangkalpinang: "Kepulauan Bangka Belitung",
+  "tanjung pinang": "Kepulauan Riau",
+  mamuju: "Sulawesi Barat",
+  cilegon: "Banten",
+  "tangerang selatan": "Banten",
+};
+
+/** Normalise a city string into the lookup key shape: trim, lowercase,
+ *  strip the "Kota " administrative prefix that Indonesian forms
+ *  often emit. Returns "" for null / undefined / non-string input so
+ *  callers can pass raw column cells without guards. */
+function cityLookupKey(city: unknown): string {
+  if (typeof city !== "string") return "";
+  return city.toLowerCase().replace(/^kota\s+/i, "").trim();
+}
+
+/**
+ * Resolve an Indonesian city name to its province, or `null` when the
+ * city isn't in our reference table. Used by the Excel uploader to
+ * auto-fill the province column when the source sheet only has
+ * cities — and by the location aggregator to label the public map
+ * markers.
+ */
+export function getProvinceForCity(city: unknown): string | null {
+  const key = cityLookupKey(city);
+  if (!key) return null;
+  return CITY_PROVINCE[key] ?? null;
+}
 
 const INDONESIA_CENTER: [number, number] = [-2.5, 118];
 

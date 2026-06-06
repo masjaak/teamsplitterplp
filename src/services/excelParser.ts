@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { getProvinceForCity } from "./locationAggregator";
 
 export interface MemberRow {
   name: string;
@@ -6,7 +7,7 @@ export interface MemberRow {
   province: string;
 }
 
-/** Thrown when no usable name + location rows can be found. */
+/** Thrown when no usable city rows can be found. */
 export class ExcelFormatError extends Error {}
 
 // Keyword groups — matched as case-insensitive substrings so "Nama Lengkap"
@@ -76,10 +77,18 @@ export function parseExcelFile(file: File): Promise<MemberRow[]> {
 
         const get = (row: unknown[], idx: number) => (idx >= 0 ? norm(row[idx]) : "");
 
+        // Loose contract (per user spec): the sheet only needs to have
+        // a recognizable city/location column. Missing names are
+        // synthesized as "Member 1", "Member 2", … so the row is still
+        // counted on the dashboard. Missing province auto-resolves
+        // from the city via `getProvinceForCity`; cities outside our
+        // reference table fall back to "Unknown" — the aggregator
+        // still plots them at the country centroid.
+        let synthCounter = 0;
         const members: MemberRow[] = aoa
           .slice(headerIdx + 1)
           .map((row) => {
-            const name = get(row, ni);
+            const rawName = get(row, ni);
             let city = get(row, ci);
             let province = get(row, pi);
             const loc = get(row, li);
@@ -89,16 +98,23 @@ export function parseExcelFile(file: File): Promise<MemberRow[]> {
               city = city || parts[0] || "";
               province = province || parts[1] || "";
             }
-            if (!city && province) city = province;
-            if (!province) province = city ? "Unknown" : "";
-            return { name, city, province };
+            // Derive city from the location cell if it's the only
+            // signal and the dedicated city column missed.
+            if (!city && loc) city = loc;
+            return { rawName, city, province };
           })
-          .filter((m) => m.name && m.city);
+          .filter((r) => r.city)
+          .map((r) => {
+            const name = r.rawName || `Member ${++synthCounter}`;
+            const province =
+              r.province || getProvinceForCity(r.city) || "Unknown";
+            return { name, city: r.city, province };
+          });
 
         if (members.length === 0) {
           reject(
             new ExcelFormatError(
-              "Couldn't find member rows. The sheet needs a name column and a location (city/province) column.",
+              "Couldn't find any city in the sheet. Pastikan ada kolom kota/domisili/lokasi dengan minimal satu baris terisi.",
             ),
           );
           return;
