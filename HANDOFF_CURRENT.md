@@ -60,6 +60,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Bracket node view derivation (List + Bracket views) | `src/lib/bracket-node-view.ts` | `bracket-node-view.test.ts` (10) |
 | Bracket public display gate (hidden / draft / active / finished) | `src/lib/bracket-public-display.ts` | `bracket-public-display.test.ts` (9) |
 | Manual team pool persistence (per-room localStorage) | `src/lib/manual-pool-store.ts` | `manual-pool-store.test.ts` (17) |
+| Team name validator (length / control-char / type — shared client+server) | `src/lib/team-name-validation.ts` | `team-name-validation.test.ts` (14) |
+| Tournament Builder mutation guards (assignTeamToSlot, startTournament) | `convex/tournament_builder_guards.ts` | `convex/tournament_builder_guards.test.ts` (20) |
 | Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
 | Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
