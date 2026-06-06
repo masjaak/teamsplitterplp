@@ -14,7 +14,7 @@ import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
 import { getDisplayName, getDisplayRole } from "@/lib/player-display";
 import { TeamBadge } from "@/components/ui/team-badge";
 
-export const Route = createFileRoute("/room/$roomCode/team/$teamSlug")({
+export const Route = createFileRoute("/team/$roomCode/$teamSlug")({
   head: () => ({
     meta: [
       { title: "Team — Pak Login Pak" },
