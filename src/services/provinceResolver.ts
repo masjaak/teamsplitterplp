@@ -278,6 +278,51 @@ function lookup(key: string): string | null {
   return CITY_PROVINCE[key] ?? PROVINCE_ALIAS[key] ?? ID_REGENCY_PROVINCE[key] ?? null;
 }
 
+// Words that signal RESIDENCE — the map cares about where someone lives, not
+// where they work. A location right after one of these wins on chatty inputs
+// like "kerja di kalteng, tinggal di jambi".
+const RESIDE_WORDS = new Set([
+  "tinggal",
+  "domisili",
+  "domisil",
+  "menetap",
+  "asal",
+  "tempat",
+  "rumah",
+  "kampung",
+]);
+
+/**
+ * Last-resort scan for a free-text / narrative answer (e.g.
+ * "kerja di kalteng, tinggal di jambi. pulang 1x sebulan wkwk").
+ * Finds every known location token; if a residence keyword precedes one,
+ * that wins, else the first match. Returns null when nothing is found.
+ */
+function scanForLocation(text: string): string | null {
+  const words = text.split(/[^a-z]+/).filter(Boolean);
+  const hits: { prov: string; idx: number }[] = [];
+  for (let i = 0; i < words.length; i++) {
+    for (let len = 3; len >= 1; len--) {
+      if (i + len > words.length) continue;
+      const phrase = words.slice(i, i + len).join(" ");
+      const p = lookup(phrase);
+      if (p) {
+        hits.push({ prov: p, idx: i });
+        i += len - 1;
+        break;
+      }
+    }
+  }
+  if (hits.length === 0) return null;
+  if (hits.length === 1) return hits[0].prov;
+  for (const h of hits) {
+    if (RESIDE_WORDS.has(words[h.idx - 1]) || RESIDE_WORDS.has(words[h.idx - 2])) {
+      return h.prov;
+    }
+  }
+  return hits[0].prov;
+}
+
 /**
  * Returns the province for a city. Existing valid province values are kept
  * (canonicalized if an alias); otherwise inferred from the location string:
@@ -318,6 +363,10 @@ export function resolveProvince(city: string, province?: string): string {
       if (headHit) return headHit;
     }
   }
+
+  // Free-text / narrative scan (e.g. "kerja di kalteng, tinggal di jambi").
+  const scanned = scanForLocation(key);
+  if (scanned) return scanned;
 
   if (key.length >= 5) {
     const candidates = [
