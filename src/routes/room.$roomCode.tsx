@@ -370,6 +370,31 @@ function RoomForm() {
             >
               ← Kembali ke daftar room
             </Link>
+            {room.ogImageUrl && (
+              <div className="relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
+                <img
+                  src={room.ogImageUrl}
+                  alt={`Banner ${room.title}`}
+                  loading="eager"
+                  className="block aspect-[1200/630] w-full object-cover"
+                />
+                {state && (
+                  <span
+                    className={
+                      "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
+                      statusBadgeClasses(
+                        deriveCardStatus(
+                          state,
+                          room.status === "Archived",
+                        ).kind,
+                      )
+                    }
+                  >
+                    {deriveCardStatus(state, room.status === "Archived").kind}
+                  </span>
+                )}
+              </div>
+            )}
             <header className="mb-6">
               <div className="flex items-center justify-between gap-2">
                 <p
@@ -377,7 +402,7 @@ function RoomForm() {
                 >
                   ROOM {room.roomCode.toUpperCase()}
                 </p>
-                {state && (
+                {state && !room.ogImageUrl && (
                   <span
                     className={
                       "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
