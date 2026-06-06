@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Trophy, Shuffle, ListOrdered, Play, RotateCcw, Plus } from "lucide-react";
+import { Trophy, Shuffle, ListOrdered, Play, RotateCcw, Plus, Sparkles } from "lucide-react";
 import type { Player } from "@/lib/players";
 import {
   createTournamentStructure,
@@ -22,6 +22,7 @@ import {
   validateTeamName,
   TEAM_NAME_MAX_LENGTH,
 } from "@/lib/team-name-validation";
+import { getDummyTeamNames } from "@/lib/dummy-team-names";
 
 const COUNTS = [4, 8, 16, 32, 64];
 
@@ -231,6 +232,35 @@ function AssignmentPanel({
     }
   };
 
+  // Admin-only preview helper: instantly fill the bracket with a
+  // deterministic dummy roster so the layout (especially the upcoming
+  // 16-team S2 board) can be eyeballed before any real teams have
+  // registered. Uses the same `autoAssignTeams` mutation as Auto
+  // Seeded — just with a synthetic name list. Idempotent: re-clicking
+  // re-fills with the same names.
+  const fillDummy = async () => {
+    const targetCount = bracket.teamCount ?? r1.length * 2;
+    const names = getDummyTeamNames(targetCount);
+    if (names.length < 2) {
+      toast.error("Bracket terlalu kecil untuk dummy fill.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { assigned: n } = await autoAssignTeams({
+        roomCode,
+        teamNames: names,
+        mode: "seeded",
+      });
+      toast.success(`${n} dummy team di-assign untuk preview layout.`);
+      onChanged();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal isi dummy."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const start = async () => {
     setBusy(true);
     try {
@@ -322,6 +352,14 @@ function AssignmentPanel({
         </button>
         <button onClick={() => auto("random")} disabled={busy} className="soft-button-secondary gap-1.5">
           <Shuffle className="h-3.5 w-3.5" /> Auto Random
+        </button>
+        <button
+          onClick={fillDummy}
+          disabled={busy}
+          className="soft-button-secondary gap-1.5"
+          title="Isi semua slot dengan dummy team (preview layout untuk turney 16 team dst)"
+        >
+          <Sparkles className="h-3.5 w-3.5" /> Isi Dummy Team
         </button>
       </div>
       <div className="flex items-center gap-2">

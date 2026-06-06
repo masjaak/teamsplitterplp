@@ -63,6 +63,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 | Team name validator (length / control-char / type — shared client+server) | `src/lib/team-name-validation.ts` | `team-name-validation.test.ts` (14) |
 | Tournament Builder mutation guards (assignTeamToSlot, startTournament) | `convex/tournament_builder_guards.ts` | `convex/tournament_builder_guards.test.ts` (20) |
 | Empty bracket-slot label (TBD / Pemenang Match N / Menunggu pemenang) | `src/lib/bracket-slot-label.ts` | `bracket-slot-label.test.ts` (6) |
+| Dummy team names generator (admin "Isi Dummy Team" preview) | `src/lib/dummy-team-names.ts` | `dummy-team-names.test.ts` (9) |
 | Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
 | Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
 | Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
@@ -97,6 +98,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
 ## Recent changes (newest first — keep ≤ 10 entries)
+
+- **`(this commit)`** — **Admin "Isi Dummy Team" preview button** (`src/lib/dummy-team-names.ts`, 9 tests). One-click fill the entire bracket with a deterministic dummy roster so admin can eyeball the layout (especially the upcoming 16-team S2 board) before any real teams have registered. Names = first 10 from `BRANDED_TEAMS` (matches the rest of the app's visual identity) + `Tim Sample 11`, `Tim Sample 12`, ... up to `bracket.teamCount`. Uses the existing `autoAssignTeams` mutation (no new server work) — just feeds it a synthetic name list with `mode: "seeded"`. Button sits next to Auto Random / Auto Seeded in `AssignmentPanel`. Pure helper, deterministic, defensive on bad counts (NaN / negative / fractional → []). 569 tests pass.
 
 - **`(this commit)`** — **R1 Draft slots show "TBD" instead of "Menunggu pemenang"; legacy admin generate path retired** (`src/lib/bracket-slot-label.ts`, 6 tests). The Phase 8.1 Draft flow lets admin create an empty bracket structure first and assign teams 1-by-1 — public board view (Challonge-style columns) renders during Draft thanks to the prior `bracket-public-display` state machine. The leftover bug: empty Round 1 seats labelled "Menunggu pemenang", which implies a feeder match exists. Fixed: `getEmptySlotLabel` returns "Pemenang Match N" when a feeder is known, "TBD" for R1 with no feeder (the Draft case), and falls back to "Menunggu pemenang" only for non-R1 corrupt data. Wired into `BracketBoardView`. Separately, the legacy "Format / Seeding" creation form in `admin.tsx` (which surfaced when admin had run Split Team but no bracket) is removed — duplicated `TournamentBuilderPanel` and confused admins about which button to press. The `Generate Match` button is now gated to bracket-already-exists (relabelled `Buat Ulang Bracket` for rebuild). New-bracket creation funnels through Tournament Builder. Admin bundle 142→139 kB. `npm test`: 560 pass.
 
