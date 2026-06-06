@@ -34,6 +34,7 @@ import type { BracketMatchRow } from "@/lib/brackets";
 import { getMatchNodeView, type MatchNodeView } from "@/lib/bracket-node-view";
 import { pairMatchesByNext } from "@/lib/bracket-pairs";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
+import { getEmptySlotLabel } from "@/lib/bracket-slot-label";
 import {
   findBrandedTeamByName,
   type BrandedTeam,
@@ -49,6 +50,10 @@ export type BracketBoardViewProps = {
   mode: BracketBoardViewMode;
   /** Required when mode === "admin"; ignored otherwise. */
   onEditMatch?: (matchId: string) => void;
+  /** Custom round-column label. Defaults to the SE labels (QF/SF/Final). */
+  labelForRound?: (round: number, totalRounds: number) => string;
+  /** Hide the "Match Board" legacy notice (used when embedding sections). */
+  suppressLegacyNotice?: boolean;
 };
 
 export function BracketBoardView({
@@ -56,6 +61,8 @@ export function BracketBoardView({
   players,
   mode,
   onEditMatch,
+  labelForRound,
+  suppressLegacyNotice,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -92,7 +99,7 @@ export function BracketBoardView({
 
   return (
     <div className="rounded-2xl border border-[color:var(--line)] bg-[var(--surface)] p-3 sm:p-4">
-      {legacy && (
+      {legacy && !suppressLegacyNotice && (
         <div className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
           <div className="font-semibold uppercase tracking-wider">
             {mode === "admin"
@@ -136,7 +143,9 @@ export function BracketBoardView({
                   label={
                     legacy
                       ? "Match Board"
-                      : roundLabel(column.round, totalRounds)
+                      : labelForRound
+                        ? labelForRound(column.round, totalRounds)
+                        : roundLabel(column.round, totalRounds)
                   }
                   count={(grouped.get(column.round) ?? []).length}
                   showChevron={columnIndex > 0}
@@ -191,6 +200,7 @@ function BracketBoardPair({
               feederA={feeders?.A}
               feederB={feeders?.B}
               showEdit={showEdit}
+              round={m.round}
             />
             {!isFinalColumn && (
               <span
@@ -252,12 +262,17 @@ function BracketBoardNode({
   feederA,
   feederB,
   showEdit,
+  round,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
   feederA?: number;
   feederB?: number;
   showEdit: boolean;
+  /** Match round, used to pick the right empty-slot label.
+   *  R1 with no feeder → "TBD" (admin Draft). Optional for
+   *  defensive callers that don't know it. */
+  round?: number;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -334,6 +349,7 @@ function BracketBoardNode({
             score={scoreA}
             isWinner={view.winnerSide === "A"}
             feederMatchNumber={feederA}
+            round={round}
           />
           <BracketTeamRow
             code={brandedB?.code ?? null}
@@ -342,6 +358,7 @@ function BracketBoardNode({
             score={scoreB}
             isWinner={view.winnerSide === "B"}
             feederMatchNumber={feederB}
+            round={round}
           />
         </div>
       )}
@@ -389,6 +406,7 @@ function BracketTeamRow({
   score,
   isWinner,
   feederMatchNumber,
+  round,
 }: {
   code: string | null;
   name: string;
@@ -396,6 +414,9 @@ function BracketTeamRow({
   score: string | null;
   isWinner: boolean;
   feederMatchNumber?: number;
+  /** Match round, used by `getEmptySlotLabel` to pick the
+   *  right placeholder ("TBD" for R1 with no feeder, etc.). */
+  round?: number;
 }) {
   const empty = !name;
   return (
@@ -425,9 +446,10 @@ function BracketTeamRow({
           }
         >
           {empty
-            ? feederMatchNumber !== undefined
-              ? `Pemenang Match ${feederMatchNumber}`
-              : "Menunggu pemenang"
+            ? getEmptySlotLabel({
+                round: round ?? 0,
+                feederMatchNumber,
+              })
             : (code ?? name)}
         </div>
         {!empty && code && code !== name && (

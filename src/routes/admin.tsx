@@ -2886,99 +2886,29 @@ function BracketSection({
         onChanged={reload}
       />
 
-      {/* Creation controls (only meaningful before/when generating). */}
-      {!bracket && teamNames.length >= 2 && (
-        <div className="mb-3 space-y-2 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm">
-          <p className="text-xs text-[var(--ink-muted)]">
-            Format: <span className="font-semibold text-[var(--ink-secondary)]">Double Elimination</span>{" "}
-            · butuh 4/8/16/32/64 team{" "}
-            {!dePow2(teamNames.length) && (
-              <span className="text-[var(--ink-muted)]">(sekarang {teamNames.length} team — pakai Build Tournament di atas)</span>
-            )}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Seeding
-            </span>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={creationMode === "random"}
-                onChange={() => setCreationMode("random")}
-                className="accent-[var(--action)]"
-              />
-              Random
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={creationMode === "manual"}
-                onChange={() => setCreationMode("manual")}
-                className="accent-[var(--action)]"
-              />
-              Manual
-            </label>
-          </div>
-          {creationMode === "manual" && (
-            <ol className="mt-1 space-y-1">
-              {seedOrder.map((t, i) => (
-                <li
-                  key={t}
-                  className="flex items-center gap-2 rounded-[8px] bg-[var(--surface)] px-2 py-1 text-xs"
-                >
-                  <span className="w-5 font-semibold text-[var(--ink-muted)]">{i + 1}</span>
-                  <span className="flex-1 truncate text-[var(--ink)]">{t}</span>
-                  <button
-                    type="button"
-                    disabled={i === 0}
-                    onClick={() =>
-                      setSeedOrder((arr) => {
-                        const a = [...arr];
-                        [a[i - 1], a[i]] = [a[i], a[i - 1]];
-                        return a;
-                      })
-                    }
-                    className="rounded px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-30"
-                    aria-label="Naik"
-                  >
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    disabled={i === seedOrder.length - 1}
-                    onClick={() =>
-                      setSeedOrder((arr) => {
-                        const a = [...arr];
-                        [a[i + 1], a[i]] = [a[i], a[i + 1]];
-                        return a;
-                      })
-                    }
-                    className="rounded px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-30"
-                    aria-label="Turun"
-                  >
-                    ▼
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      {/* Creation controls — DEPRECATED. The Phase 8.1 Tournament
+       *  Builder above (CreatePanel + AssignmentPanel) is now the
+       *  canonical "no bracket yet" path. The old legacy block below
+       *  surfaced double-elim seeding controls when a Split Team had
+       *  produced a team list; it duplicated functionality and made
+       *  admin unsure which button to press. Kept as a comment for
+       *  history. The `handleGenerate` mutation itself is still
+       *  invoked by the "Buat Ulang Bracket" button below for
+       *  rebuilding an existing Active/Finished bracket. */}
+      {/* Legacy block intentionally removed — see Tournament Builder above. */}
 
       <div className={"mb-3 flex-wrap gap-2 " + (isDraftBuilder ? "hidden" : "flex")}>
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={busy || teamNames.length < 2}
-          className="btn-primary"
-          title={
-            teamNames.length < 2
-              ? "Split team dulu (minimal 2 team)"
-              : "Buat bracket dari hasil split team"
-          }
-        >
-          {bracket ? "Buat Ulang Bracket" : "Generate Match"}
-        </button>
+        {bracket && (
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={busy || teamNames.length < 2}
+            className="btn-primary"
+            title="Buat ulang bracket dari hasil split team (overwrite bracket lama)"
+          >
+            Buat Ulang Bracket
+          </button>
+        )}
         <button
           type="button"
           onClick={handleCopy}
@@ -3069,7 +2999,24 @@ function BracketSection({
                 actorLabel={actorLabel}
               />
             ) : (
-              <DoubleElimBoard matches={matches} />
+              <DoubleElimBoard
+                matches={matches}
+                players={players}
+                mode="admin"
+                onEditMatch={(matchId) => {
+                  setBracketView("list");
+                  requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                      const el = document.getElementById(
+                        "editor-match-" + matchId,
+                      );
+                      if (el) {
+                        el.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }
+                    });
+                  });
+                }}
+              />
             )
           ) : bracketView === "list" ? (
             [...grouped.keys()]

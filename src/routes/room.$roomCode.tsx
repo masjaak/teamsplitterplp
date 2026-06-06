@@ -1605,7 +1605,7 @@ function PublicBracketSectionImpl({
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
-            <DoubleElimBoard matches={matches} />
+            <DoubleElimBoard matches={matches} players={players} mode="public" />
           ) : (
             <BracketBoardView
               matches={matches}
@@ -1616,7 +1616,7 @@ function PublicBracketSectionImpl({
         </div>
       ) : isDE ? (
         <div className="mt-3">
-          <DoubleElimBoard matches={matches} />
+          <DoubleElimBoard matches={matches} players={players} mode="public" />
         </div>
       ) : (
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
