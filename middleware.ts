@@ -38,8 +38,10 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "./convex/_generated/api";
 
 export const config = {
-  // Match /room/<code> and any sub-path (e.g. /room/<code>/bracket).
-  matcher: "/room/:path*",
+  // Match /room/<code> + sub-paths AND specific static pages that
+  // need their own OG preview (currently just /distribution-map).
+  // Vercel Edge supports an array of matchers, evaluated independently.
+  matcher: ["/room/:path*", "/distribution-map"],
 };
 
 const FALLBACK_TITLE = "Pak Login Pak Team Splitter";
@@ -61,6 +63,25 @@ type RoomOgOverride = {
   image?: string;
 };
 const ROOM_OG_OVERRIDES: Record<string, RoomOgOverride> = {};
+
+// Static-page OG overrides for routes outside `/room/<code>`. Keys are
+// the full path (lowercase). When a request matches one of these,
+// the middleware rewrites the shell's OG tags from this entry — no
+// Convex query, no room lookup. Used for promo / dashboard pages
+// that aren't tied to a specific mabar room.
+type StaticPageOg = {
+  title: string;
+  description: string;
+  image: string;
+};
+const STATIC_PAGE_OG: Record<string, StaticPageOg> = {
+  "/distribution-map": {
+    title: "Distribution Map · Pak Login Pak",
+    description:
+      "Lihat sebaran komunitas Pak Login Pak di seluruh Indonesia. Data real-time dari turnamen, sharing session, dan member resmi.",
+    image: "/og-distribution-map.jpg",
+  },
+};
 
 type RoomLike = {
   title: string;
@@ -189,6 +210,48 @@ function ensureOgUrl(html: string, url: string): string {
 
 export default async function middleware(request: Request) {
   const url = new URL(request.url);
+
+  // Static-page route handler runs FIRST so non-room paths (e.g.
+  // /distribution-map) get their override without paying the cost
+  // of a Convex round-trip. The matcher in `config` already
+  // narrows requests; we just look up by exact pathname.
+  const staticOg = STATIC_PAGE_OG[url.pathname.toLowerCase()];
+  if (staticOg) {
+    const shellRes = await fetch(new URL("/index.html", url.origin), {
+      headers: { "user-agent": request.headers.get("user-agent") ?? "" },
+    });
+    if (!shellRes.ok) return; // serve fallback silently
+    let html = await shellRes.text();
+    const absoluteImg = staticOg.image.startsWith("http")
+      ? staticOg.image
+      : `${url.origin}${staticOg.image}`;
+    html = setTitle(html, staticOg.title);
+    html = setMetaContent(html, `name="description"`, staticOg.description);
+    html = setMetaContent(html, `property="og:title"`, staticOg.title);
+    html = setMetaContent(
+      html,
+      `property="og:description"`,
+      staticOg.description,
+    );
+    html = setMetaContent(html, `property="og:image"`, absoluteImg);
+    html = setMetaContent(html, `name="twitter:title"`, staticOg.title);
+    html = setMetaContent(
+      html,
+      `name="twitter:description"`,
+      staticOg.description,
+    );
+    html = setMetaContent(html, `name="twitter:image"`, absoluteImg);
+    html = ensureOgUrl(html, `${url.origin}${url.pathname}`);
+    return new Response(html, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control":
+          "public, max-age=0, s-maxage=300, stale-while-revalidate=900",
+        "x-plp-og": "static-page",
+      },
+    });
+  }
+
   // Strict path: /room/<code> or /room/<code>/<rest>
   const m = url.pathname.match(/^\/room\/([^/]+)(?:\/.*)?$/);
   if (!m) return; // not our concern; let SPA serve normally

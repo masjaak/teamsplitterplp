@@ -71,7 +71,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { compressImageToOgSize } from "@/lib/compress-image";
 import { Upload, Trash2, X } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
+import { type BrandedTeam, BRANDED_TEAMS, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
 import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
@@ -379,24 +379,43 @@ function Dashboard() {
   );
 
   // Phase 7.2 — keep self-registered squads intact during Split (default off).
-  const [preserveTeams, setPreserveTeams] = useState(false);
-
   async function handleSplit(reshuffle = false) {
     const eligible = players.filter((p) => p.is_valid);
     if (eligible.filter((p) => p.status !== "Cadangan").length < 5) {
       toast.error("Minimal butuh 5 player valid untuk split team.");
       return;
     }
+    // Registered squads are ALWAYS kept intact when present — no manual
+    // toggle. Solo-only rooms fall through to the normal balancer.
+    const hasRegisteredTeams = eligible.some(
+      (p) => (p.registered_team_name ?? "").trim() !== "",
+    );
     const split = splitTeams(eligible, reshuffle, {
-      preserveRegisteredTeams: preserveTeams,
+      preserveRegisteredTeams: hasRegisteredTeams,
     });
     setResult(split);
 
-    // Pick a fresh random selection of branded identities from the full
-    // 10-team pool. This is the fix for the bug where Split / Reshuffle
-    // always produced [Ronda Midlane, Cicilan Savage, Bapak Turret, ...]
-    // because we used to do BRANDED_TEAMS.slice(0, N).
-    const branded = pickRandomBrandedTeams(split.teams.length);
+    // Identity per team:
+    //  - a preserved registered squad KEEPS its claimed branded identity
+    //    (registered_team_name = a branded name they picked at signup);
+    //  - solo-balanced teams get fresh random identities that don't
+    //    collide with the claimed ones.
+    const teamRegNames = split.teams.map((team) => {
+      const names = team.slots
+        .map((s) => (s.player?.registered_team_name ?? "").trim())
+        .filter(Boolean);
+      return names.length > 0 && names.every((n) => n === names[0]) ? names[0] : null;
+    });
+    const regNameSet = new Set(teamRegNames.filter((n): n is string => !!n));
+    const soloQueue = pickRandomBrandedTeams(BRANDED_TEAMS.length).filter(
+      (b) => !regNameSet.has(b.name),
+    );
+    let qi = 0;
+    const branded: BrandedTeam[] = split.teams.map((_, i) =>
+      teamRegNames[i]
+        ? findBrandedTeamByName(teamRegNames[i] as string)
+        : soloQueue[qi++] ?? getBrandedTeam(i + 1),
+    );
     setBrandedSelection(branded);
 
     // Persist branded team assignments for the public room view.
@@ -765,15 +784,19 @@ function Dashboard() {
               <button onClick={handleReset} className="btn-secondary" disabled={!result}>Reset Teams</button>
               <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>Copy ke WhatsApp</button>
               <button onClick={handleExportCsv} className="btn-secondary">Export Player List</button>
-              <label className="ml-1 inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--ink-secondary)]">
-                <input
-                  type="checkbox"
-                  checked={preserveTeams}
-                  onChange={(e) => setPreserveTeams(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--action)]"
-                />
-                Preserve Registered Teams
-              </label>
+              {(() => {
+                const regCount = new Set(
+                  players
+                    .map((p) => (p.registered_team_name ?? "").trim())
+                    .filter(Boolean),
+                ).size;
+                if (regCount === 0) return null;
+                return (
+                  <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                    🔒 {regCount} tim terdaftar otomatis dijaga utuh saat split
+                  </span>
+                );
+              })()}
             </section>
 
             {/* Team result */}
