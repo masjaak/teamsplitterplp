@@ -36,6 +36,7 @@ import {
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
+import { TournamentBuilderPanel } from "@/components/bracket/TournamentBuilderPanel";
 import {
   ADMIN_LABEL_DEFAULT,
   ADMIN_LABEL_MAX_LENGTH,
@@ -2854,6 +2855,7 @@ function BracketSection({
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
   const isDE = bracket?.bracketMode === "double_elimination";
+  const isDraftBuilder = bracket?.status === "Draft";
   // Editor (state value: "list") = full edit cards per round (default;
   // preserves existing edit muscle-memory). Bracket Board (state
   // value: "bracket") = read-only column-per-round overview.
@@ -2873,6 +2875,19 @@ function BracketSection({
           </span>
         )}
       </h2>
+
+      {/* Phase 8.1 — Tournament Builder: create empty structure + assign teams.
+       *  Self-gates: create form when no bracket, assignment panel when Draft,
+       *  renders nothing once the tournament is Active (existing editor takes over). */}
+      <TournamentBuilderPanel
+        roomCode={roomCode}
+        roomTitle={roomTitle}
+        bracket={bracket}
+        matches={matches}
+        players={players}
+        brandedTeamNames={teamNames}
+        onChanged={reload}
+      />
 
       {/* Creation controls (only meaningful before/when generating). */}
       {!bracket && teamNames.length >= 2 && (
@@ -2972,7 +2987,7 @@ function BracketSection({
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className={"mb-3 flex-wrap gap-2 " + (isDraftBuilder ? "hidden" : "flex")}>
         <button
           type="button"
           onClick={handleGenerate}
@@ -3009,7 +3024,7 @@ function BracketSection({
        *  existing edit muscle-memory) and [Bracket Board]
        *  (read-only visual overview).
        */}
-      {bracket && matches.length > 0 && (
+      {bracket && bracket.status !== "Draft" && matches.length > 0 && (
         <div
           role="tablist"
           aria-label="Tampilan bracket"
@@ -3054,7 +3069,7 @@ function BracketSection({
             ? "Split team dulu, lalu klik Generate Match untuk buat bracket."
             : "Belum ada bracket. Klik Generate Match untuk buat dari hasil split team."}
         </EmptyCard>
-      ) : (
+      ) : bracket.status === "Draft" ? null : (
         <div className="space-y-4">
           {bracket.status === "Finished" && bracket.championTeamName && (
             <div className="soft-card bg-secondary/40 p-4">

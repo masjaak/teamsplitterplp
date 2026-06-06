@@ -15,8 +15,11 @@ export type BracketRow = {
   updatedAt: number;
   /** Phase 8 — "single_elimination" | "double_elimination" (absent = single). */
   bracketMode?: string;
-  /** "random" | "manual" */
+  /** "random" | "manual" | "seeded" */
   creationMode?: string;
+  /** Phase 8.1 — Tournament Builder. */
+  teamCount?: number;
+  slotCount?: number;
 };
 
 export type BracketMatchRow = {
@@ -50,6 +53,9 @@ export type BracketMatchRow = {
   /** Double-elim: match the LOSER drops into. */
   loserNextMatchId?: string;
   loserNextSlot?: string;
+  /** Phase 8.1 — R1 seat marked BYE (auto-advances opponent at start). */
+  slotABye?: boolean;
+  slotBBye?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -86,6 +92,48 @@ export async function createBracketFromGeneratedTeams(input: {
 
 export async function resetBracket(roomCode: string): Promise<void> {
   await client().mutation(api.brackets.resetBracket, { roomCode });
+}
+
+// ---------------------------------------------------------------------------
+// Tournament Builder (Phase 8.1)
+// ---------------------------------------------------------------------------
+
+export async function createTournamentStructure(input: {
+  roomCode: string;
+  title: string;
+  teamCount: number;
+  bracketMode?: "single_elimination" | "double_elimination";
+  creationMode?: "random" | "manual" | "seeded";
+}): Promise<{ bracketId: string; slotCount: number; byeCount: number }> {
+  return (await client().mutation(api.brackets.createTournamentStructure, input)) as {
+    bracketId: string;
+    slotCount: number;
+    byeCount: number;
+  };
+}
+
+export async function assignTeamToSlot(input: {
+  matchId: string;
+  slot: "A" | "B";
+  teamName?: string | null;
+}): Promise<void> {
+  await client().mutation(api.brackets.assignTeamToSlot, {
+    matchId: input.matchId,
+    slot: input.slot,
+    teamName: input.teamName ?? undefined,
+  });
+}
+
+export async function autoAssignTeams(input: {
+  roomCode: string;
+  teamNames: string[];
+  mode?: "random" | "seeded";
+}): Promise<{ assigned: number }> {
+  return (await client().mutation(api.brackets.autoAssignTeams, input)) as { assigned: number };
+}
+
+export async function startTournament(roomCode: string): Promise<void> {
+  await client().mutation(api.brackets.startTournament, { roomCode });
 }
 
 export async function updateMatchResult(input: {

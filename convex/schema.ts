@@ -96,7 +96,10 @@ export default defineSchema({
     // Phase 8 — tournament engine. Optional so every existing bracket
     // (which has none of these) keeps working as single-elimination.
     bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
-    creationMode: v.optional(v.string()), // "random" | "manual"
+    creationMode: v.optional(v.string()), // "random" | "manual" | "seeded"
+    // Phase 8.1 — Tournament Builder. Optional; legacy brackets omit these.
+    teamCount: v.optional(v.number()), // intended team count (e.g. 10)
+    slotCount: v.optional(v.number()), // nearest power of two (e.g. 16)
   }).index("by_roomCode", ["roomCode"]),
 
   bracketMatches: defineTable({
@@ -124,6 +127,10 @@ export default defineSchema({
     bracketSection: v.optional(v.string()), // "winner" | "loser" | "grand_final"
     loserNextMatchId: v.optional(v.id("bracketMatches")),
     loserNextSlot: v.optional(v.string()), // "A" | "B"
+    // Phase 8.1 — Tournament Builder. R1 seats marked BYE (auto-advance the
+    // opposing team at start). Optional; legacy/non-builder matches omit them.
+    slotABye: v.optional(v.boolean()),
+    slotBBye: v.optional(v.boolean()),
   })
     .index("by_bracketId", ["bracketId"])
     .index("by_roomCode", ["roomCode"]),

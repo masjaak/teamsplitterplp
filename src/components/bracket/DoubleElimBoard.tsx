@@ -18,14 +18,22 @@ const SECTIONS: { key: string; label: string }[] = [
 ];
 
 function MiniMatch({ m }: { m: BracketMatchRow }) {
-  const row = (team: string | undefined, score: number | undefined, win: boolean) => (
+  const row = (team: string | undefined, score: number | undefined, win: boolean, bye: boolean) => (
     <div
       className={
         "flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs " +
         (win ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-secondary)]")
       }
     >
-      <span className="truncate">{team || <span className="text-[var(--ink-muted)]">TBD</span>}</span>
+      <span className="truncate">
+        {team ? (
+          team
+        ) : bye ? (
+          <span className="text-[var(--ink-muted)]">BYE</span>
+        ) : (
+          <span className="text-[var(--ink-muted)]">TBD</span>
+        )}
+      </span>
       <span className="tabular-nums text-[var(--ink-muted)]">{score ?? "–"}</span>
     </div>
   );
@@ -36,9 +44,9 @@ function MiniMatch({ m }: { m: BracketMatchRow }) {
       <div className="border-b border-[var(--line)] px-2.5 py-0.5 text-[10px] text-[var(--ink-muted)]">
         Match {m.matchNumber}
       </div>
-      {row(m.teamAName, m.teamAScore, winA)}
+      {row(m.teamAName, m.teamAScore, winA, !!m.slotABye)}
       <div className="border-t border-[var(--line)]" />
-      {row(m.teamBName, m.teamBScore, winB)}
+      {row(m.teamBName, m.teamBScore, winB, !!m.slotBBye)}
     </div>
   );
 }

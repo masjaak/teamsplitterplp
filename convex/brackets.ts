@@ -6,6 +6,7 @@ import {
   buildDoubleEliminationStructure,
   isPowerOfTwo,
 } from "./double_elim_builder";
+import { nextPow2, seedPositions, isPow2 } from "./seed_positions";
 import { canSwapMatchTeam } from "./swap_match_team_guard";
 
 // ---------------------------------------------------------------------------
@@ -651,6 +652,270 @@ export const swapMatchTeam = mutation({
     } else {
       await ctx.db.patch(matchId, { teamBName: trimmed, updatedAt: now });
     }
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Tournament Builder (Phase 8.1)
+//
+// Create a bracket STRUCTURE before teams exist (empty TBD slots + auto BYEs),
+// assign teams to R1 slots later, then start (resolving BYEs via the existing
+// propagateWinner). Reuses the single/double-elim builders for wiring and the
+// existing advancement engine — no engine rebuild.
+// ---------------------------------------------------------------------------
+
+type BuilderSeed = {
+  round: number;
+  matchNumber: number;
+  section?: "winner" | "loser" | "grand_final";
+  nextMatchNumber?: number;
+  nextSlot?: "A" | "B";
+  loserNextMatchNumber?: number;
+  loserNextSlot?: "A" | "B";
+};
+
+const isFirstRound = (m: { round: number; bracketSection?: string }) =>
+  m.bracketSection ? m.bracketSection === "winner" && m.round === 1 : m.round === 1;
+
+export const createTournamentStructure = mutation({
+  args: {
+    roomCode: v.string(),
+    title: v.string(),
+    teamCount: v.number(),
+    bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    creationMode: v.optional(v.string()), // "random" | "manual" | "seeded"
+  },
+  handler: async (ctx, { roomCode, title, teamCount, bracketMode, creationMode }) => {
+    if (teamCount < 2) throw new ConvexError("Butuh minimal 2 team.");
+    const isDouble = bracketMode === "double_elimination";
+    if (isDouble && !isPowerOfTwo(teamCount)) {
+      throw new ConvexError("Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).");
+    }
+    const B = isDouble ? teamCount : nextPow2(teamCount);
+    const byeCount = B - teamCount;
+
+    await deleteAllBracketsForRoom(ctx, roomCode);
+    const now = Date.now();
+    const bracketId = await ctx.db.insert("brackets", {
+      roomCode,
+      title: title.trim() || "Bracket Mabar",
+      mode: isDouble ? "Double Elimination" : "Single Elimination",
+      bracketMode: isDouble ? "double_elimination" : "single_elimination",
+      creationMode: creationMode ?? "manual",
+      teamCount,
+      slotCount: B,
+      status: BRACKET_STATUS.Draft,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const placeholders = Array.from({ length: B }, (_, i) => `__s${i}__`);
+    const seeds: BuilderSeed[] = isDouble
+      ? buildDoubleEliminationStructure(placeholders).matches
+      : buildSingleEliminationStructure(placeholders).matches;
+    const sp = !isDouble && byeCount > 0 ? seedPositions(B) : null;
+
+    const idByMatchNumber = new Map<number, unknown>();
+    let r1Index = 0;
+    for (const seed of seeds) {
+      const r1 = isFirstRound({ round: seed.round, bracketSection: seed.section });
+      let slotABye: boolean | undefined;
+      let slotBBye: boolean | undefined;
+      if (r1 && sp) {
+        if (sp[2 * r1Index] > teamCount) slotABye = true;
+        if (sp[2 * r1Index + 1] > teamCount) slotBBye = true;
+      }
+      if (r1) r1Index++;
+      const id = await ctx.db.insert("bracketMatches", {
+        bracketId,
+        roomCode,
+        round: seed.round,
+        matchNumber: seed.matchNumber,
+        teamAName: undefined, // TBD
+        teamBName: undefined, // TBD
+        status: MATCH_STATUS.Upcoming,
+        bracketSection: seed.section,
+        slotABye,
+        slotBBye,
+        createdAt: now,
+        updatedAt: now,
+      });
+      idByMatchNumber.set(seed.matchNumber, id);
+    }
+
+    for (const seed of seeds) {
+      const myId = idByMatchNumber.get(seed.matchNumber);
+      if (!myId) continue;
+      const patch: Record<string, unknown> = {};
+      if (seed.nextMatchNumber !== undefined) {
+        patch.nextMatchId = idByMatchNumber.get(seed.nextMatchNumber);
+        patch.nextSlot = seed.nextSlot;
+      }
+      if (seed.loserNextMatchNumber !== undefined) {
+        patch.loserNextMatchId = idByMatchNumber.get(seed.loserNextMatchNumber);
+        patch.loserNextSlot = seed.loserNextSlot;
+      }
+      if (Object.keys(patch).length > 0) await ctx.db.patch(myId as never, patch as never);
+    }
+
+    return { bracketId, slotCount: B, byeCount };
+  },
+});
+
+async function firstRoundMatches(ctx: { db: any }, bracketId: unknown) {
+  const all = await ctx.db
+    .query("bracketMatches")
+    .withIndex("by_bracketId", (q: any) => q.eq("bracketId", bracketId))
+    .collect();
+  return all
+    .filter((m: any) => isFirstRound(m))
+    .sort((a: any, b: any) => a.matchNumber - b.matchNumber);
+}
+
+export const assignTeamToSlot = mutation({
+  args: {
+    matchId: v.id("bracketMatches"),
+    slot: v.string(), // "A" | "B"
+    teamName: v.optional(v.string()),
+  },
+  handler: async (ctx, { matchId, slot, teamName }) => {
+    const match = await ctx.db.get(matchId);
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", match.roomCode))
+      .unique();
+    if (!bracket) throw new ConvexError("Bracket tidak ditemukan.");
+    if (bracket.status !== BRACKET_STATUS.Draft) {
+      throw new ConvexError("Bracket sudah berjalan — slot tidak bisa diubah.");
+    }
+    if (!isFirstRound(match)) {
+      throw new ConvexError("Slot hanya bisa diisi di ronde pertama.");
+    }
+    const isA = slot === "A";
+    if ((isA && match.slotABye) || (!isA && match.slotBBye)) {
+      throw new ConvexError("Slot ini adalah BYE.");
+    }
+    const name = (teamName ?? "").trim();
+    if (name) {
+      const r1 = await firstRoundMatches(ctx, match.bracketId);
+      for (const m of r1) {
+        if (m._id !== match._id || !isA) {
+          if ((m.teamAName ?? "").toLowerCase() === name.toLowerCase())
+            throw new ConvexError("Team sudah dipasang di slot lain.");
+        }
+        if (m._id !== match._id || isA) {
+          if ((m.teamBName ?? "").toLowerCase() === name.toLowerCase())
+            throw new ConvexError("Team sudah dipasang di slot lain.");
+        }
+      }
+    }
+    await ctx.db.patch(matchId, {
+      [isA ? "teamAName" : "teamBName"]: name || undefined,
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
+export const autoAssignTeams = mutation({
+  args: {
+    roomCode: v.string(),
+    teamNames: v.array(v.string()),
+    mode: v.optional(v.string()), // "random" | "seeded"
+  },
+  handler: async (ctx, { roomCode, teamNames, mode }) => {
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!bracket) throw new ConvexError("Bracket tidak ditemukan.");
+    if (bracket.status !== BRACKET_STATUS.Draft) {
+      throw new ConvexError("Bracket sudah berjalan.");
+    }
+    const r1 = await firstRoundMatches(ctx, bracket._id);
+    const B = bracket.slotCount ?? r1.length * 2;
+    const N = bracket.teamCount ?? teamNames.length;
+
+    // Ordered list of assignable (non-bye) seats, by seed.
+    const order: Array<{ id: unknown; slot: "A" | "B" }> = [];
+    if (bracket.bracketMode === "double_elimination" || !isPow2(B)) {
+      for (const m of r1) {
+        order.push({ id: m._id, slot: "A" });
+        order.push({ id: m._id, slot: "B" });
+      }
+    } else {
+      const sp = seedPositions(B);
+      const seats: Array<{ seed: number; id: unknown; slot: "A" | "B" }> = [];
+      for (let p = 0; p < B; p++) {
+        if (sp[p] > N) continue; // bye seat
+        const i = Math.floor(p / 2);
+        if (!r1[i]) continue;
+        seats.push({ seed: sp[p], id: r1[i]._id, slot: p % 2 === 0 ? "A" : "B" });
+      }
+      seats.sort((a, b) => a.seed - b.seed);
+      for (const s of seats) order.push({ id: s.id, slot: s.slot });
+    }
+
+    let names = [...teamNames];
+    if (mode === "random") {
+      for (let i = names.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [names[i], names[j]] = [names[j], names[i]];
+      }
+    }
+
+    const now = Date.now();
+    for (const m of r1) {
+      await ctx.db.patch(m._id, { teamAName: undefined, teamBName: undefined, updatedAt: now });
+    }
+    const count = Math.min(order.length, names.length);
+    for (let k = 0; k < count; k++) {
+      await ctx.db.patch(order[k].id as never, {
+        [order[k].slot === "A" ? "teamAName" : "teamBName"]: names[k],
+        updatedAt: now,
+      } as never);
+    }
+    return { assigned: count };
+  },
+});
+
+export const startTournament = mutation({
+  args: { roomCode: v.string() },
+  handler: async (ctx, { roomCode }) => {
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (!bracket) throw new ConvexError("Bracket tidak ditemukan.");
+    if (bracket.status !== BRACKET_STATUS.Draft) {
+      throw new ConvexError("Tournament sudah dimulai.");
+    }
+    const r1 = await firstRoundMatches(ctx, bracket._id);
+    for (const m of r1) {
+      const aMissing = !m.slotABye && !m.teamAName;
+      const bMissing = !m.slotBBye && !m.teamBName;
+      if (aMissing || bMissing) {
+        throw new ConvexError("Masih ada slot kosong. Assign semua team dulu.");
+      }
+    }
+    const now = Date.now();
+    for (const m of r1) {
+      let winner: string | undefined;
+      if (m.slotABye && m.teamBName) winner = m.teamBName;
+      else if (m.slotBBye && m.teamAName) winner = m.teamAName;
+      if (winner) {
+        await ctx.db.patch(m._id, {
+          winnerTeamName: winner,
+          byeTeamName: winner,
+          status: MATCH_STATUS.Bye,
+          updatedAt: now,
+        });
+        await propagateWinner(ctx, m._id, winner);
+      }
+    }
+    await ctx.db.patch(bracket._id, { status: BRACKET_STATUS.Active, updatedAt: now });
     return null;
   },
 });

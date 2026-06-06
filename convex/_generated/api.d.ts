@@ -20,6 +20,7 @@ import type * as players from "../players.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
+import type * as seed_positions from "../seed_positions.js";
 import type * as settings from "../settings.js";
 import type * as single_elim_builder from "../single_elim_builder.js";
 import type * as substitute_guard from "../substitute_guard.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   roomSlug: typeof roomSlug;
   roomTime: typeof roomTime;
   rooms: typeof rooms;
+  seed_positions: typeof seed_positions;
   settings: typeof settings;
   single_elim_builder: typeof single_elim_builder;
   substitute_guard: typeof substitute_guard;
