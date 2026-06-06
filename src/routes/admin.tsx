@@ -681,6 +681,9 @@ function Dashboard() {
             <Link to="/admin/distribution" className="soft-button-secondary gap-1.5">
               Community Analytics
             </Link>
+            <Link to="/admin/teams" className="soft-button-secondary gap-1.5">
+              Team Management
+            </Link>
           </nav>
         </header>
 

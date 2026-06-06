@@ -70,7 +70,7 @@ const ROOM_OG_OVERRIDES: Record<string, RoomOgOverride> = {
     title: "Pak Login Pak Season 2 — Tournament Mabar Mobile Legends",
     description:
       "Tournament dimulai! Siapkan strategimu, raih kemenanganmu. Daftar tim, cek bracket, dan share hasil match di link ini.",
-    image: "/og-pakloginpakseason2.png",
+    image: "/og-pakloginpakseason2.jpg",
   },
 };
 
@@ -255,7 +255,16 @@ export default async function middleware(request: Request) {
   //      copy — once a tournament has its own banner/title/desc,
   //      we want that branding to stay regardless of room state.
   const override = ROOM_OG_OVERRIDES[roomCode.toLowerCase()];
-  const ogImage = override?.image ?? ROOT_OG_IMAGE;
+  // og:image MUST be an absolute URL — WhatsApp / Discord crawlers
+  // routinely fail to resolve relative paths, which is the silent
+  // mode that makes a perfectly-correct relative `og:image` show
+  // up as "no image" in the share preview. The static shell ships
+  // with a relative `/og-image.png` for the homepage; we always
+  // upgrade it to absolute here regardless of override status.
+  const ogImagePath = override?.image ?? ROOT_OG_IMAGE;
+  const ogImage = ogImagePath.startsWith("http")
+    ? ogImagePath
+    : `${url.origin}${ogImagePath}`;
   const ogTitle = override?.title ?? og.title;
   const ogDesc = override?.description ?? og.description;
 

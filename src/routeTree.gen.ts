@@ -14,6 +14,7 @@ import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
@@ -43,6 +44,11 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTeamsRoute = AdminTeamsRouteImport.update({
+  id: '/admin_/teams',
+  path: '/admin/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDistributionRoute = AdminDistributionRouteImport.update({
   id: '/admin_/distribution',
   path: '/admin/distribution',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin_/distribution': typeof AdminDistributionRoute
+  '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/t'
     | '/admin/distribution'
+    | '/admin/teams'
     | '/room/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/t'
     | '/admin/distribution'
+    | '/admin/teams'
     | '/room/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/t'
     | '/admin_/distribution'
+    | '/admin_/teams'
     | '/room/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   DistributionMapRoute: typeof DistributionMapRoute
   TRoute: typeof TRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
+  AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
 }
@@ -168,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/room/$roomCode'
       fullPath: '/room/$roomCode'
       preLoaderRoute: typeof RoomRoomCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/teams': {
+      id: '/admin_/teams'
+      path: '/admin/teams'
+      fullPath: '/admin/teams'
+      preLoaderRoute: typeof AdminTeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/distribution': {
@@ -212,6 +232,7 @@ const rootRouteChildren: RootRouteChildren = {
   DistributionMapRoute: DistributionMapRoute,
   TRoute: TRoute,
   AdminDistributionRoute: AdminDistributionRoute,
+  AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,
 }

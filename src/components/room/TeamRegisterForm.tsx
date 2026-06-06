@@ -42,6 +42,8 @@ interface TeamRegisterFormProps {
   /** How many squads have already registered. Used by the quota state
    *  machine to show "X/4" indicator and lock the form when full. */
   currentTeamCount?: number;
+  /** Branded team CODES disabled in the global catalog (hidden from picker). */
+  disabledCodes?: string[];
 }
 
 export function TeamRegisterForm({
@@ -50,6 +52,7 @@ export function TeamRegisterForm({
   onRegistered,
   claimedTeamNames = [],
   currentTeamCount = 0,
+  disabledCodes = [],
 }: TeamRegisterFormProps) {
   const quota = getTeamRegistrationQuota(currentTeamCount);
   const [teamName, setTeamName] = useState("");
@@ -165,6 +168,7 @@ export function TeamRegisterForm({
         selected={teamName}
         onSelect={setTeamName}
         claimed={claimedTeamNames}
+        disabledCodes={disabledCodes}
       />
 
       <div className="space-y-3">
@@ -206,16 +210,20 @@ function TeamIdentityPicker({
   selected,
   onSelect,
   claimed,
+  disabledCodes,
 }: {
   selected: string;
   onSelect: (name: string) => void;
   claimed: string[];
+  disabledCodes: string[];
 }) {
   const claimedSet = new Set(
     claimed.map((c) => c.trim().toLowerCase()).filter(Boolean),
   );
+  const disabledSet = new Set(disabledCodes.map((c) => c.trim().toUpperCase()));
+  const catalog = BRANDED_TEAMS.filter((t) => !disabledSet.has(t.code.toUpperCase()));
   const selectedTeam = BRANDED_TEAMS.find((t) => t.name === selected) ?? null;
-  const availableCount = BRANDED_TEAMS.filter(
+  const availableCount = catalog.filter(
     (t) => !claimedSet.has(t.name.toLowerCase()),
   ).length;
   const allTaken = availableCount === 0;
@@ -227,7 +235,7 @@ function TeamIdentityPicker({
           Pilih Identitas Tim
         </label>
         <span className="text-[11px] text-[var(--ink-muted)]">
-          {availableCount} dari {BRANDED_TEAMS.length} tersedia
+          {availableCount} dari {catalog.length} tersedia
         </span>
       </div>
 
@@ -261,7 +269,7 @@ function TeamIdentityPicker({
       )}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {BRANDED_TEAMS.map((t) => {
+        {catalog.map((t) => {
           const taken = claimedSet.has(t.name.toLowerCase());
           const isSelected = t.name === selected;
           return (
