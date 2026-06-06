@@ -73,6 +73,13 @@ type StaticPageOg = {
   title: string;
   description: string;
   image: string;
+  /** Override the static `og:image:width` / `og:image:height` meta
+   *  tags when the page's image isn't the canonical 1200×630. Both
+   *  must be provided together. Crawlers use these to allocate the
+   *  preview slot before the image actually downloads — wrong values
+   *  → letterboxes / cropping at render time. */
+  imageWidth?: number;
+  imageHeight?: number;
 };
 const STATIC_PAGE_OG: Record<string, StaticPageOg> = {
   "/distribution-map": {
@@ -80,6 +87,8 @@ const STATIC_PAGE_OG: Record<string, StaticPageOg> = {
     description:
       "Lihat sebaran komunitas Pak Login Pak di seluruh Indonesia. Data real-time dari turnamen, sharing session, dan member resmi.",
     image: "/og-distribution-map.jpg",
+    imageWidth: 1200,
+    imageHeight: 800,
   },
 };
 
@@ -241,6 +250,18 @@ export default async function middleware(request: Request) {
       staticOg.description,
     );
     html = setMetaContent(html, `name="twitter:image"`, absoluteImg);
+    if (staticOg.imageWidth && staticOg.imageHeight) {
+      html = setMetaContent(
+        html,
+        `property="og:image:width"`,
+        String(staticOg.imageWidth),
+      );
+      html = setMetaContent(
+        html,
+        `property="og:image:height"`,
+        String(staticOg.imageHeight),
+      );
+    }
     html = ensureOgUrl(html, `${url.origin}${url.pathname}`);
     return new Response(html, {
       headers: {

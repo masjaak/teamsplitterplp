@@ -219,6 +219,101 @@ function splitTeamsPreserve(players: Player[], reshuffle: boolean): SplitResult 
   return { teams, waitingList };
 }
 
+/** Place a fixed set of members into CORE_ROLES slots by their assigned_role
+ *  (fallback: first open slot). Reconstructs an already-formed team. */
+function reconstructTeam(members: Player[]): Team {
+  const slots: TeamSlot[] = CORE_ROLES.map((role) => ({ role, player: null, forced: false }));
+  const roleMatch = (p: Player, role: CoreRole) =>
+    p.main_role === role || p.secondary_role === role;
+  const placed = new Set<string>();
+  for (const m of members) {
+    const r = (m.assigned_role ?? "") as CoreRole;
+    const slot = slots.find((s) => s.role === r && !s.player);
+    if (slot) {
+      slot.player = m;
+      slot.forced = !roleMatch(m, slot.role);
+      placed.add(m.id);
+    }
+  }
+  for (const m of members) {
+    if (placed.has(m.id)) continue;
+    const slot = slots.find((s) => !s.player);
+    if (slot) {
+      slot.player = m;
+      slot.forced = !roleMatch(m, slot.role);
+    }
+  }
+  return { index: 0, slots, note: computeNote(slots) };
+}
+
+/**
+ * Incremental ("additive") Split Team. Players already on a team
+ * (team_name set) stay put — clicking Split again NEVER reshuffles them.
+ * Only un-teamed players are placed:
+ *   1. fill empty slots in incomplete existing teams,
+ *   2. registered squads form intact teams; solos balance into new teams,
+ *   3. the final < 5 leftover becomes ONE partial team (visible in the list).
+ * Reserves (Cadangan) stay benched in the waiting list.
+ */
+export function splitTeamsIncremental(players: Player[], reshuffle = false): SplitResult {
+  const valid = players.filter((p) => p.is_valid);
+  const frozenGroups = new Map<string, Player[]>();
+  const unassigned: Player[] = [];
+  for (const p of valid) {
+    const tn = (p.team_name ?? "").trim();
+    if (tn) {
+      const arr = frozenGroups.get(tn) ?? [];
+      arr.push(p);
+      frozenGroups.set(tn, arr);
+    } else {
+      unassigned.push(p);
+    }
+  }
+
+  const teams: Team[] = [];
+  for (const members of frozenGroups.values()) {
+    teams.push(reconstructTeam(members));
+  }
+
+  // Solos eligible to fill incomplete existing teams (no squad, not benched).
+  const consumed = new Set<string>();
+  const soloOrder = buildPool(
+    unassigned.filter(
+      (p) => !(p.registered_team_name ?? "").trim() && p.status !== "Cadangan",
+    ),
+    reshuffle,
+  );
+  for (const team of teams) {
+    for (const slot of team.slots) {
+      if (slot.player) continue;
+      const avail = soloOrder.filter((p) => !consumed.has(p.id));
+      const pick = pickForSlot(slot.role, avail, null);
+      if (!pick) continue;
+      const chosen = avail[pick.idx];
+      slot.player = chosen;
+      slot.forced = pick.forced;
+      consumed.add(chosen.id);
+    }
+    team.note = computeNote(team.slots);
+  }
+
+  // Remaining un-teamed (registered squads + leftover solos + reserves) → preserve engine.
+  const remaining = unassigned.filter((p) => !consumed.has(p.id));
+  const fresh = splitTeamsPreserve(remaining, reshuffle);
+  teams.push(...fresh.teams);
+
+  // Leftover non-reserve players → ONE partial team; reserves stay waiting.
+  const leftoverMains = fresh.waitingList.filter((p) => p.status !== "Cadangan");
+  const waitingList = fresh.waitingList.filter((p) => p.status === "Cadangan");
+  if (leftoverMains.length > 0) {
+    teams.push(reconstructTeam(leftoverMains.slice(0, 5)));
+    waitingList.push(...leftoverMains.slice(5));
+  }
+
+  teams.forEach((t, i) => (t.index = i + 1));
+  return { teams, waitingList };
+}
+
 export function formatWhatsApp(
   result: SplitResult,
   opts: {

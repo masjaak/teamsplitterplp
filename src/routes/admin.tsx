@@ -48,6 +48,7 @@ import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
 import { MOODS, type Mood } from "@/lib/mood";
 import {
   splitTeams,
+  splitTeamsIncremental,
   formatWhatsApp,
   exportCsv,
   type SplitResult,
@@ -390,9 +391,11 @@ function Dashboard() {
     const hasRegisteredTeams = eligible.some(
       (p) => (p.registered_team_name ?? "").trim() !== "",
     );
-    const split = splitTeams(eligible, reshuffle, {
-      preserveRegisteredTeams: hasRegisteredTeams,
-    });
+    // Split Team = incremental (existing teams frozen, only new players placed).
+    // Acak Ulang (reshuffle) = full re-split (registered squads still kept intact).
+    const split = reshuffle
+      ? splitTeams(eligible, true, { preserveRegisteredTeams: hasRegisteredTeams })
+      : splitTeamsIncremental(eligible, false);
     setResult(split);
 
     // Identity per team:
@@ -401,6 +404,12 @@ function Dashboard() {
     //  - solo-balanced teams get fresh random identities that don't
     //    collide with the claimed ones.
     const teamRegNames = split.teams.map((team) => {
+      // Frozen team keeps its already-assigned identity…
+      const assigned = team.slots
+        .map((s) => (s.player?.team_name ?? "").trim())
+        .filter(Boolean);
+      if (assigned.length > 0 && assigned.every((n) => n === assigned[0])) return assigned[0];
+      // …else a registered squad keeps the identity it claimed at signup.
       const names = team.slots
         .map((s) => (s.player?.registered_team_name ?? "").trim())
         .filter(Boolean);
