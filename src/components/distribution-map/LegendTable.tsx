@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { type CityData, getMarkerColor } from "@/services/locationAggregator";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 
 interface LegendTableProps {
   data: CityData[];
@@ -76,18 +77,19 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
             className={`${inputCls} w-full py-2 pr-3 pl-9 placeholder:text-[var(--ink-muted)]`}
           />
         </div>
-        <select
+        <SoftSelect
           value={province}
-          onChange={(e) => setProvince(e.target.value)}
-          className={`${inputCls} soft-select px-3 py-2`}
+          onValueChange={setProvince}
+          size="sm"
+          className="min-w-[150px]"
         >
-          <option value="all">All provinces</option>
+          <SoftSelectItem value="all">All provinces</SoftSelectItem>
           {provinces.map((p) => (
-            <option key={p} value={p}>
+            <SoftSelectItem key={p} value={p}>
               {p}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
         <button onClick={exportCSV} className="soft-button-secondary gap-2">
           <Download className="h-4 w-4" />
           Export

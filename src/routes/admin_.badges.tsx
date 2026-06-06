@@ -5,6 +5,7 @@ import { useQuery, useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import { ArrowLeft, Trash2, Crown } from "lucide-react";
 import { BADGE_STYLE, type BadgeTier } from "@/lib/player-badges";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 
 const PIN = "paklogin21";
@@ -131,13 +132,13 @@ function BadgeManagement() {
               <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                 Tier
               </span>
-              <select className="soft-input" value={tier} onChange={(e) => setTier(e.target.value as BadgeTier)}>
+              <SoftSelect value={tier} onValueChange={(v) => setTier(v as BadgeTier)}>
                 {TIERS.map((t) => (
-                  <option key={t} value={t}>
+                  <SoftSelectItem key={t} value={t}>
                     {BADGE_STYLE[t].label}
-                  </option>
+                  </SoftSelectItem>
                 ))}
-              </select>
+              </SoftSelect>
             </label>
             <label className="text-sm">
               <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { Player } from "@/lib/players";
 import { removeTeamFromRoom, renameRegisteredTeam, RANKS, rankWeight } from "@/lib/players";
 import { TeamLogo } from "@/components/ui/team-badge";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { extractErrorMessage } from "@/lib/errors";
 import {
@@ -215,18 +216,18 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
                   Ganti Identitas Tim
                 </label>
                 <div className="flex gap-2">
-                  <select
-                    className="soft-input flex-1"
-                    value={renameTo}
-                    onChange={(e) => setRenameTo(e.target.value)}
+                  <SoftSelect
+                    value={renameTo || undefined}
+                    onValueChange={setRenameTo}
+                    placeholder="Pilih identitas baru…"
+                    className="flex-1"
                   >
-                    <option value="">Pilih identitas baru…</option>
                     {availableForRename.map((b) => (
-                      <option key={b.slug} value={b.name}>
+                      <SoftSelectItem key={b.slug} value={b.name}>
                         {b.code} · {b.name}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                   <button
                     onClick={() => changeIdentity(open.teamName)}
                     disabled={busy || !renameTo}

@@ -23,6 +23,7 @@ import {
   TEAM_NAME_MAX_LENGTH,
 } from "@/lib/team-name-validation";
 import { getDummyTeamNames } from "@/lib/dummy-team-names";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 
 const COUNTS = [4, 8, 16, 32, 64];
 
@@ -112,17 +113,17 @@ function CreatePanel({
         <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
           Jumlah Team
         </span>
-        <select
-          value={count}
-          onChange={(e) => setCount(Number(e.target.value))}
-          className="soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)]"
+        <SoftSelect
+          value={String(count)}
+          onValueChange={(v) => setCount(Number(v))}
+          size="sm"
         >
           {COUNTS.map((n) => (
-            <option key={n} value={n}>
+            <SoftSelectItem key={n} value={String(n)}>
               {n}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
         <span className="text-xs text-[var(--ink-muted)]">→ {count} slot · Double Elimination</span>
       </div>
 
@@ -311,20 +312,22 @@ function AssignmentPanel({
       );
     }
     return (
-      <select
-        value={current ?? ""}
+      <SoftSelect
+        value={current ?? undefined}
         disabled={busy}
-        onChange={(e) => setSeat(match._id, slot, e.target.value || null)}
-        className="soft-select h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+        onValueChange={(v) => setSeat(match._id, slot, v === "__tbd__" ? null : v)}
+        placeholder="— TBD —"
+        size="sm"
+        className="h-8 flex-1"
       >
-        <option value="">— TBD —</option>
-        {current && <option value={current}>{current}</option>}
+        <SoftSelectItem value="__tbd__">— TBD —</SoftSelectItem>
+        {current && <SoftSelectItem value={current}>{current}</SoftSelectItem>}
         {available.map((n) => (
-          <option key={n} value={n}>
+          <SoftSelectItem key={n} value={n}>
             {n}
-          </option>
+          </SoftSelectItem>
         ))}
-      </select>
+      </SoftSelect>
     );
   };
 

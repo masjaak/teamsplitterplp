@@ -4,6 +4,7 @@ import { Crown, Check } from "lucide-react";
 import { ROLES, RANKS, type Role, type Rank, submitTeamToRoom } from "@/lib/players";
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { countValidPlayersByRoom } from "@/lib/players";
 import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
@@ -353,42 +354,45 @@ function MemberFields({
           onChange={(e) => onChange({ nickname: e.target.value })}
           autoComplete="off"
         />
-        <select
-          className="soft-input"
-          value={row.mainRole}
-          onChange={(e) => onChange({ mainRole: e.target.value as Role })}
+        <SoftSelect
+          value={row.mainRole || undefined}
+          onValueChange={(v) => onChange({ mainRole: v as Role })}
+          placeholder="Role utama"
+          className="w-full"
         >
-          <option value="">Role utama</option>
           {ROLES.map((r) => (
-            <option key={r} value={r}>
+            <SoftSelectItem key={r} value={r}>
               {r}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
-        <select
-          className="soft-input"
-          value={row.secondaryRole}
-          onChange={(e) => onChange({ secondaryRole: e.target.value as Role })}
+        </SoftSelect>
+        <SoftSelect
+          value={row.secondaryRole || undefined}
+          onValueChange={(v) =>
+            onChange({ secondaryRole: v === "__none__" ? "" : (v as Role) })
+          }
+          placeholder="Role kedua (opsional)"
+          className="w-full"
         >
-          <option value="">Role kedua (opsional)</option>
+          <SoftSelectItem value="__none__">— Tidak ada —</SoftSelectItem>
           {ROLES.map((r) => (
-            <option key={r} value={r}>
+            <SoftSelectItem key={r} value={r}>
               {r}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
-        <select
-          className="soft-input sm:col-span-2"
-          value={row.rank}
-          onChange={(e) => onChange({ rank: e.target.value as Rank })}
+        </SoftSelect>
+        <SoftSelect
+          value={row.rank || undefined}
+          onValueChange={(v) => onChange({ rank: v as Rank })}
+          placeholder="Rank"
+          className="w-full sm:col-span-2"
         >
-          <option value="">Rank</option>
           {RANKS.map((r) => (
-            <option key={r} value={r}>
+            <SoftSelectItem key={r} value={r}>
               {r}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Users, Building2, Crown, Trophy, Copy } from "lucide-react";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { toast } from "sonner";
 import type { CityData } from "@/services/locationAggregator";
 import type { ProvinceStat } from "@/services/provinceIntelligence";
@@ -116,17 +117,17 @@ export function ProvinceDetailPanel({ stat, cities, onClose }: ProvinceDetailPan
                 </p>
                 <div className="flex items-center gap-2">
                   <label className="text-sm text-[var(--ink-secondary)]">Team size</label>
-                  <select
-                    value={teamSize}
-                    onChange={(e) => setTeamSize(Number(e.target.value))}
-                    className="soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 text-sm text-[var(--ink)]"
+                  <SoftSelect
+                    value={String(teamSize)}
+                    onValueChange={(v) => setTeamSize(Number(v))}
+                    size="sm"
                   >
                     {[3, 4, 5, 6].map((n) => (
-                      <option key={n} value={n}>
+                      <SoftSelectItem key={n} value={String(n)}>
                         {n}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={doGenerateTeams} className="soft-button-secondary gap-1.5">

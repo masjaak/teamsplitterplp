@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { GitCompare } from "lucide-react";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import type { ProvinceStat } from "@/services/provinceIntelligence";
 
 interface RegionComparisonProps {
@@ -31,9 +32,6 @@ export function RegionComparison({ stats, growthByProvince, hasPrevious }: Regio
     },
   ];
 
-  const sel =
-    "soft-select rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--ink)] focus:border-[var(--action)] focus:outline-none";
-
   return (
     <div className="soft-card">
       <div className="mb-3 flex items-center gap-2 text-[var(--ink-muted)]">
@@ -42,21 +40,21 @@ export function RegionComparison({ stats, growthByProvince, hasPrevious }: Regio
       </div>
 
       <div className="flex items-center gap-2">
-        <select value={a} onChange={(e) => setA(e.target.value)} className={`${sel} flex-1`}>
+        <SoftSelect value={a} onValueChange={setA} size="sm" className="flex-1">
           {names.map((n) => (
-            <option key={n} value={n}>
+            <SoftSelectItem key={n} value={n}>
               {n}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
         <span className="text-xs text-[var(--ink-muted)]">vs</span>
-        <select value={b} onChange={(e) => setB(e.target.value)} className={`${sel} flex-1`}>
+        <SoftSelect value={b} onValueChange={setB} size="sm" className="flex-1">
           {names.map((n) => (
-            <option key={n} value={n}>
+            <SoftSelectItem key={n} value={n}>
               {n}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
       </div>
 
       <table className="mt-4 w-full text-sm">
