@@ -879,6 +879,17 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <Link to="/admin/admins" className="soft-button-secondary gap-1.5">
               Kelola Admin
             </Link>
+            {selectedRoom && (
+              <Link
+                to="/admin/bracket/$roomCode"
+                params={{ roomCode: selectedRoom.roomCode }}
+                className="soft-button-secondary inline-flex items-center gap-1.5"
+                title={`Bracket — ${selectedRoom.title}`}
+              >
+                <Trophy className="h-3.5 w-3.5" aria-hidden />
+                Bracket Match
+              </Link>
+            )}
           </nav>
         </header>
 
