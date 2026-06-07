@@ -51,9 +51,11 @@ export function PortalGate({ route, children }: PortalGateProps) {
             </div>
             <p className="eyebrow mb-2">Pak Login Pak · Maintenance</p>
             <h1 className="hero-display-md leading-tight">{decision.title}</h1>
-            <p className="mx-auto mt-4 max-w-md text-[15px] text-[var(--ink-secondary)] leading-relaxed">
-              {decision.subtitle}
-            </p>
+            <div className="mx-auto mt-4 max-w-md space-y-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+              {splitIntoSentences(decision.subtitle).map((s, i) => (
+                <p key={i}>{s}</p>
+              ))}
+            </div>
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2 text-xs text-[var(--ink-muted)]">
               <Coffee className="h-3.5 w-3.5" aria-hidden />
@@ -83,4 +85,22 @@ function BapakBackground() {
       }}
     />
   );
+}
+
+/**
+ * Split a subtitle string into sentences for paragraph rendering.
+ * Keeps each sentence terminator attached. Falls back to single
+ * paragraph when there's no clear boundary, so short messages still
+ * render cleanly. Trailing punctuation kept; empty fragments dropped.
+ */
+function splitIntoSentences(text: string): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return [];
+  // Match runs of "...sentence terminator + space" with the terminator
+  // included on the LEFT side, so each chunk ends with its punctuation.
+  const parts = trimmed
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  return parts.length > 0 ? parts : [trimmed];
 }

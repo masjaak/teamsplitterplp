@@ -3343,7 +3343,6 @@ function BracketSection({
   // Auto-schedule controls (admin): bulk-fill date+time for every match,
   // then fine-tune any match manually on its card.
   const [schedStart, setSchedStart] = useState("");
-  const [schedPerDay, setSchedPerDay] = useState(4);
   const [schedParallel, setSchedParallel] = useState(2);
   const [schedBusy, setSchedBusy] = useState(false);
   useEffect(() => {
@@ -3358,7 +3357,6 @@ function BracketSection({
       matches,
       {
         startLocal: schedStart,
-        matchesPerDay: schedPerDay,
         parallelPerSlot: schedParallel,
         slotGapMinutes: 30,
       },
@@ -3623,18 +3621,6 @@ function BracketSection({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                  Match/hari
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={schedPerDay}
-                  onChange={(e) => setSchedPerDay(Number(e.target.value) || 1)}
-                  className="soft-input !py-1.5 w-20 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                   Paralel/slot
                 </label>
                 <input
@@ -3649,9 +3635,10 @@ function BracketSection({
                 {schedBusy ? "Mengisi…" : "Auto Jadwal"}
               </button>
               <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                Isi jadwal semua match otomatis: match paralel dapet jam sama,
-                slot berikutnya +30 menit, ganti hari tiap {schedPerDay} match
-                (BYE di-skip). Bisa diedit/ubah per match langsung di kartunya.
+                Tiap ronde = 1 hari, mulai jam yang sama (match paralel barengan,
+                slot berikutnya +30 menit). Winner Bracket dulu, lalu tiap ronde
+                Lower Bracket di hari sendiri jam sama, terus Grand Final. BYE
+                di-skip. Bisa diubah per match di kartunya.
               </p>
             </div>
           )}

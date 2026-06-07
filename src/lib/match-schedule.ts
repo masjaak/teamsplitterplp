@@ -61,18 +61,26 @@ export function localInputToIso(local: string, tz: string | undefined): string {
 export interface AutoScheduleParams {
   /** First day's start, "YYYY-MM-DDTHH:MM" (local in room tz). */
   startLocal: string;
-  /** Matches played per day (default 4). */
-  matchesPerDay: number;
   /** Matches that run in parallel in one slot (default 2). */
   parallelPerSlot: number;
   /** Minutes between consecutive slots on the same day (default 30). */
   slotGapMinutes: number;
 }
 
+/** Section play order: Winner Bracket → Lower Bracket → Grand Final. */
+function sectionOrder(section: string | undefined): number {
+  if (section === "loser") return 1;
+  if (section === "grand_final") return 2;
+  return 0; // winner / single-elim
+}
+
 /**
- * Computes a date+time for each PLAYABLE match (by matchNumber), grouped into
- * days and parallel slots. Returns [{ matchId, matchTime: ISO }]. BYE matches
- * are skipped. Empty when start time is invalid.
+ * Computes a date+time for each PLAYABLE match. Each ROUND (within its
+ * section) becomes its own DAY starting at the same clock time — so every
+ * round (incl. each Lower Bracket round) is clean & synced (21.00, 21.30…),
+ * different rounds land on different days, and a round never splits across
+ * a day boundary. Matches in a round run `parallelPerSlot` at a time.
+ * Returns [{ matchId, matchTime: ISO }]; BYE matches are skipped.
  */
 export function computeAutoSchedule(
   matches: BracketMatchRow[],
@@ -82,19 +90,31 @@ export function computeAutoSchedule(
   const baseIso = localInputToIso(params.startLocal, tz);
   if (!baseIso) return [];
   const base = new Date(baseIso).getTime();
-  const perDay = Math.max(1, params.matchesPerDay);
   const parallel = Math.max(1, params.parallelPerSlot);
   const gap = Math.max(0, params.slotGapMinutes);
 
-  const playable = matches
-    .filter((m) => m.status !== "Bye")
-    .sort((a, b) => a.matchNumber - b.matchNumber);
+  // Group playable matches by (section, round); one group = one day.
+  const groups = new Map<number, BracketMatchRow[]>();
+  for (const m of matches) {
+    if (m.status === "Bye") continue;
+    const key = sectionOrder(m.bracketSection) * 1000 + (m.round || 0);
+    const arr = groups.get(key) ?? [];
+    arr.push(m);
+    groups.set(key, arr);
+  }
+  const dayKeys = [...groups.keys()].sort((a, b) => a - b);
 
-  return playable.map((m, i) => {
-    const day = Math.floor(i / perDay);
-    const within = i % perDay;
-    const slot = Math.floor(within / parallel);
-    const ms = base + day * 86_400_000 + slot * gap * 60_000;
-    return { matchId: m._id, matchTime: new Date(ms).toISOString() };
+  const out: Array<{ matchId: string; matchTime: string }> = [];
+  dayKeys.forEach((key, dayIdx) => {
+    const dayStart = base + dayIdx * 86_400_000;
+    const dayMatches = (groups.get(key) ?? []).sort(
+      (a, b) => a.matchNumber - b.matchNumber,
+    );
+    dayMatches.forEach((m, i) => {
+      const slot = Math.floor(i / parallel);
+      const ms = dayStart + slot * gap * 60_000;
+      out.push({ matchId: m._id, matchTime: new Date(ms).toISOString() });
+    });
   });
+  return out;
 }
