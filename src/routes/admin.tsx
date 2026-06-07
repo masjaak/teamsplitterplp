@@ -49,6 +49,7 @@ import {
   getAdminToken,
   describeAdminAuthError,
 } from "@/lib/admin-auth";
+import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
 import { MOODS, type Mood } from "@/lib/mood";
@@ -96,6 +97,7 @@ import {
   createBracketFromGeneratedTeams,
   resetBracket,
   updateMatchResult,
+  setMatchTime,
   resetMatchResult,
   setMatchMvp,
   groupByRound,
@@ -1875,9 +1877,9 @@ function RoomEditSection({
 // ============================================================================
 
 function RoomWinnerPhotoField({ room }: { room: Room }) {
-  const generateUploadUrl = useMutation(anyApi.rooms.generateRoomOgUploadUrl);
-  const setPhoto = useMutation(anyApi.rooms.setRoomWinnerPhoto);
-  const clearPhoto = useMutation(anyApi.rooms.clearRoomWinnerPhoto);
+  const generateUploadUrl = useAdminMutation(anyApi.rooms.generateRoomOgUploadUrl);
+  const setPhoto = useAdminMutation(anyApi.rooms.setRoomWinnerPhoto);
+  const clearPhoto = useAdminMutation(anyApi.rooms.clearRoomWinnerPhoto);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function upload(slot: "landscape" | "portrait", file: File) {
@@ -1994,11 +1996,11 @@ function RoomWinnerPhotoField({ room }: { room: Room }) {
 }
 
 function RoomOgImageField({ room }: { room: Room }) {
-  const generateUploadUrl = useMutation(
+  const generateUploadUrl = useAdminMutation(
     anyApi.rooms.generateRoomOgUploadUrl,
   );
-  const setOgImage = useMutation(anyApi.rooms.setRoomOgImage);
-  const clearOgImage = useMutation(anyApi.rooms.clearRoomOgImage);
+  const setOgImage = useAdminMutation(anyApi.rooms.setRoomOgImage);
+  const clearOgImage = useAdminMutation(anyApi.rooms.clearRoomOgImage);
   const [uploading, setUploading] = useState(false);
   // Two-phase status indicator so admin sees what the slow part is:
   // (1) compressing on the client (canvas redraw can take ~500 ms
@@ -3387,6 +3389,13 @@ function BracketSection({
                 matches={matches}
                 players={players}
                 mode="admin"
+                onSetMatchTime={(matchId, time) =>
+                  setMatchTime(matchId, time)
+                    .then(() => reload())
+                    .catch((e) =>
+                      toast.error(extractErrorMessage(e, "Gagal set jam match.")),
+                    )
+                }
                 onEditMatch={(matchId) => {
                   setBracketView("list");
                   requestAnimationFrame(() => {
@@ -3429,6 +3438,13 @@ function BracketSection({
               matches={matches}
               players={players}
               mode="admin"
+              onSetMatchTime={(matchId, time) =>
+                setMatchTime(matchId, time)
+                  .then(() => reload())
+                  .catch((e) =>
+                    toast.error(extractErrorMessage(e, "Gagal set jam match.")),
+                  )
+              }
               onEditMatch={(matchId) => {
                 setBracketView("list");
                 // Two rAF: first for the view-flip render, second so

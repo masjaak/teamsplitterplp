@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -52,6 +53,7 @@ export const ensureDefaultSettings = mutation({
 
 export const saveSettings = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("mabarSettings"),
     patch: v.object({
       registrationStatus: v.optional(v.string()),
@@ -61,7 +63,8 @@ export const saveSettings = mutation({
       closedMessage: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, { id, patch }) => {
+  handler: async (ctx, { adminToken, id, patch }) => {
+    await requireAdmin(ctx, adminToken);
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError("Settings tidak ditemukan.");
 
@@ -94,8 +97,9 @@ export const saveSettings = mutation({
 });
 
 export const openRegistration = mutation({
-  args: { id: v.id("mabarSettings") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("mabarSettings") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     await ctx.db.patch(id, {
       registrationStatus: "Open",
       updatedAt: Date.now(),
@@ -105,8 +109,9 @@ export const openRegistration = mutation({
 });
 
 export const closeRegistration = mutation({
-  args: { id: v.id("mabarSettings") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("mabarSettings") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     await ctx.db.patch(id, {
       registrationStatus: "Closed",
       updatedAt: Date.now(),

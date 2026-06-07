@@ -17,6 +17,7 @@ interface DoubleElimBoardProps {
   players: Player[];
   mode?: BracketBoardViewMode;
   onEditMatch?: (matchId: string) => void;
+  onSetMatchTime?: (matchId: string, time: string) => void;
 }
 
 const SECTIONS: { key: string; label: string }[] = [
@@ -30,6 +31,7 @@ export function DoubleElimBoard({
   players,
   mode = "public",
   onEditMatch,
+  onSetMatchTime,
 }: DoubleElimBoardProps) {
   const sections = useMemo(
     () =>
@@ -52,6 +54,7 @@ export function DoubleElimBoard({
             players={players}
             mode={mode}
             onEditMatch={onEditMatch}
+            onSetMatchTime={onSetMatchTime}
             suppressLegacyNotice
             compact={s.key === "loser"}
             labelForRound={

@@ -141,6 +141,10 @@ export default defineSchema({
     // opposing team at start). Optional; legacy/non-builder matches omit them.
     slotABye: v.optional(v.boolean()),
     slotBBye: v.optional(v.boolean()),
+    // Optional per-match scheduled time label (admin-set, free text e.g.
+    // "21:00" / "21.30 WIB"). Shown on the bracket board so players can
+    // estimate when they play. Additive; legacy matches omit it.
+    matchTime: v.optional(v.string()),
   })
     .index("by_bracketId", ["bracketId"])
     .index("by_roomCode", ["roomCode"]),
@@ -226,4 +230,16 @@ export default defineSchema({
     lastUsedAt: v.optional(v.number()),
     label: v.optional(v.string()), // matches `getAdminLabel()` for audit
   }).index("by_token", ["token"]),
+
+  // ---------------------------------------------------------------------------
+  // PIN attempt log — backs the rate limiter on `verifyAdminPin`.
+  // Convex actions don't expose request IPs, so this is a global rolling
+  // bucket. Constants live in `convex/pin_rate_limit.ts`. Old rows can be
+  // pruned by hand or by a future cron; the helper only looks at attempts
+  // within the configured window so unbounded growth is bounded by usage.
+  // ---------------------------------------------------------------------------
+  pinAttempts: defineTable({
+    success: v.boolean(),
+    attemptedAt: v.number(),
+  }).index("by_attemptedAt", ["attemptedAt"]),
 });

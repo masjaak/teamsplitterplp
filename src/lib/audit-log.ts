@@ -21,6 +21,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { getConvexClient } from "./convex";
 import { getAdminLabel } from "./admin-session";
+import { getAdminToken } from "./admin-auth";
 import type { AuditLogRow } from "./audit-log-format";
 
 export type LogAdminActionInput = {
@@ -43,6 +44,7 @@ function client() {
 export async function logAdminAction(input: LogAdminActionInput): Promise<void> {
   try {
     await client().mutation(api.auditLogs.createAuditLog, {
+      adminToken: getAdminToken() ?? "",
       roomId: input.roomId as Id<"rooms">,
       action: input.action,
       actorLabel: (input.actorLabel ?? getAdminLabel()).trim() || "Admin",

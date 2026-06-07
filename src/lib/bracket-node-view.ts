@@ -31,6 +31,8 @@ export type MatchNodeView = {
   winnerSide: MatchNodeSide | null;
   /** Resolved MVP nickname when set + present in players. Null otherwise. */
   mvpNickname: string | null;
+  /** Admin-set scheduled time label (e.g. "21:00"), or null. */
+  matchTime: string | null;
 };
 
 const EM_DASH = "–";
@@ -77,5 +79,6 @@ export function getMatchNodeView(
     scoreLabel,
     winnerSide,
     mvpNickname,
+    matchTime: (match.matchTime ?? "").trim() || null,
   };
 }

@@ -3,6 +3,7 @@
 // existing route code don't need to change beyond the call signatures.
 
 import { getConvexClient } from "./convex";
+import { adminMutation } from "./admin-auth";
 // `anyApi` is Convex's untyped function-reference proxy. We use it instead of
 // importing from `convex/_generated/api` so the build is decoupled from
 // generated files (which only exist after `npx convex dev` has run).
@@ -263,21 +264,21 @@ export async function updatePlayer(
     Object.keys(next).length === 1 &&
     Object.prototype.hasOwnProperty.call(next, "isValid")
   ) {
-    await client().mutation(api.players.markPlayerValid, {
+    await adminMutation(api.players.markPlayerValid, {
       id,
       isValid: next.isValid as boolean,
     });
     return;
   }
 
-  await client().mutation(api.players.updatePlayer, {
+  await adminMutation(api.players.updatePlayer, {
     id,
     patch: next,
   });
 }
 
 export async function deletePlayer(id: string): Promise<void> {
-  await client().mutation(api.players.deletePlayer, { id });
+  await adminMutation(api.players.deletePlayer, { id });
 }
 
 export async function nicknameExists(nickname: string): Promise<boolean> {
@@ -307,10 +308,10 @@ export async function assignTeamsToPlayers(
   }>,
 ): Promise<{ assigned: number }> {
   if (assignments.length === 0) return { assigned: 0 };
-  return (await client().mutation(api.players.assignTeamsToPlayers, {
-    roomCode,
-    assignments,
-  })) as { assigned: number };
+  return await adminMutation<{ roomCode: string; assignments: typeof assignments }, { assigned: number }>(
+    api.players.assignTeamsToPlayers,
+    { roomCode, assignments },
+  );
 }
 
 /**
@@ -321,7 +322,7 @@ export async function assignTeamsToPlayers(
 export async function clearTeamAssignmentsForRoom(
   roomCode: string,
 ): Promise<{ cleared: number }> {
-  return (await client().mutation(api.players.clearTeamAssignmentsForRoom, {
+  return (await adminMutation(api.players.clearTeamAssignmentsForRoom, {
     roomCode,
   })) as { cleared: number };
 }
@@ -337,7 +338,7 @@ export async function promotePlayerToTeam(opts: {
   teamName: string;
   assignedRole?: string;
 }): Promise<void> {
-  await client().mutation(api.players.promotePlayerToTeam, opts);
+  await adminMutation(api.players.promotePlayerToTeam, opts);
 }
 
 /**
@@ -354,7 +355,7 @@ export async function substitutePlayer(opts: {
   incomingPlayerId: string;
   outgoingStatus: "Batal" | "No-show";
 }): Promise<void> {
-  await client().mutation(api.players.substitutePlayer, opts);
+  await adminMutation(api.players.substitutePlayer, opts);
 }
 
 /**
@@ -367,7 +368,7 @@ export async function movePlayerToTeam(opts: {
   targetTeamName: string;
   assignedRole?: string;
 }): Promise<void> {
-  await client().mutation(api.players.movePlayerToTeam, opts);
+  await adminMutation(api.players.movePlayerToTeam, opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,7 +415,7 @@ export async function removeTeamFromRoom(
   teamName: string,
   actorLabel?: string,
 ): Promise<{ removed: number }> {
-  return (await client().mutation(api.players.removeTeamFromRoom, {
+  return (await adminMutation(api.players.removeTeamFromRoom, {
     roomCode,
     teamName,
     actorLabel,
@@ -428,7 +429,7 @@ export async function renameRegisteredTeam(
   toName: string,
   actorLabel?: string,
 ): Promise<{ updated: number }> {
-  return (await client().mutation(api.players.renameRegisteredTeam, {
+  return (await adminMutation(api.players.renameRegisteredTeam, {
     roomCode,
     fromName,
     toName,

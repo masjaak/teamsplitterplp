@@ -8,9 +8,12 @@ import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { setTeamDisabled } from "@/lib/teams";
 import { extractErrorMessage } from "@/lib/errors";
-
-const PIN = "paklogin21";
-const STORAGE_KEY = "pakLoginAdminUnlocked";
+import {
+  loginAdmin,
+  getAdminToken,
+  describeAdminAuthError,
+} from "@/lib/admin-auth";
+import { getAdminLabel } from "@/lib/admin-session";
 
 export const Route = createFileRoute("/admin_/teams")({
   head: () => ({ meta: [{ title: "Team Management — Admin" }] }),
@@ -18,11 +21,14 @@ export const Route = createFileRoute("/admin_/teams")({
 });
 
 function AdminTeamsRoute() {
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem(STORAGE_KEY) === "1") {
-      setUnlocked(true);
-    }
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
   return <TeamManagement />;
@@ -133,13 +139,21 @@ function TeamManagement() {
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const [value, setValue] = useState("");
-  const submit = (e: React.FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (value === PIN) {
-      sessionStorage.setItem(STORAGE_KEY, "1");
+    if (!value.trim()) {
+      toast.error("PIN belum diisi.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await loginAdmin(value, getAdminLabel());
       onUnlock();
-    } else {
-      toast.error("PIN salah.");
+    } catch (err) {
+      toast.error(describeAdminAuthError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
   return (
@@ -158,8 +172,12 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             onChange={(e) => setValue(e.target.value)}
             autoFocus
           />
-          <button type="submit" className="soft-button-primary w-full justify-center">
-            Buka
+          <button
+            type="submit"
+            className="soft-button-primary w-full justify-center"
+            disabled={submitting}
+          >
+            {submitting ? "Memverifikasi…" : "Buka"}
           </button>
         </form>
       </div>

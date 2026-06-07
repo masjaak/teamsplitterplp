@@ -27,6 +27,7 @@
 
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 
 const TARGET_LABEL_MAX = 200;
 const PAYLOAD_MAX = 500;
@@ -39,6 +40,7 @@ function clip(s: string | undefined, max: number): string | undefined {
 
 export const createAuditLog = mutation({
   args: {
+    adminToken: v.string(),
     roomId: v.id("rooms"),
     action: v.string(),
     actorLabel: v.string(),
@@ -49,6 +51,7 @@ export const createAuditLog = mutation({
     after: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     return await ctx.db.insert("auditLogs", {
       roomId: args.roomId,
       action: args.action,

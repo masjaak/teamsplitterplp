@@ -12,6 +12,11 @@ import { geocodeCity } from "@/services/geocodingService";
 import { computeQuality, type QualityReport } from "@/services/dataQuality";
 import { getAdminLabel } from "@/lib/admin-session";
 import {
+  loginAdmin,
+  getAdminToken,
+  describeAdminAuthError,
+} from "@/lib/admin-auth";
+import {
   publishSnapshot,
   archiveSnapshot,
   activateSnapshot,
@@ -20,8 +25,6 @@ import {
   type SnapshotRow,
 } from "@/lib/distribution-snapshots";
 
-const PIN = "paklogin21";
-const STORAGE_KEY = "pakLoginAdminUnlocked";
 const KNOWN = (p: string) => !!p && p.toLowerCase() !== "unknown";
 
 export const Route = createFileRoute("/admin_/distribution")({
@@ -30,11 +33,14 @@ export const Route = createFileRoute("/admin_/distribution")({
 });
 
 function AdminDistributionRoute() {
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem(STORAGE_KEY) === "1") {
-      setUnlocked(true);
-    }
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
   return <CommunityAnalytics />;
@@ -43,15 +49,26 @@ function AdminDistributionRoute() {
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   return (
     <main className="page-shell calm flex items-center justify-center">
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (pin === PIN) {
-            sessionStorage.setItem(STORAGE_KEY, "1");
+          if (!pin.trim()) {
+            setError("PIN belum diisi.");
+            return;
+          }
+          setSubmitting(true);
+          setError("");
+          try {
+            await loginAdmin(pin, getAdminLabel());
             onUnlock();
-          } else setError("PIN salah. Coba lagi.");
+          } catch (err) {
+            setError(describeAdminAuthError(err));
+          } finally {
+            setSubmitting(false);
+          }
         }}
         className="soft-card mx-auto w-full max-w-[420px] p-7"
       >
@@ -67,10 +84,15 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
           className="soft-input mt-5"
           placeholder="PIN"
           autoFocus
+          disabled={submitting}
         />
         {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        <button type="submit" className="soft-button-primary mt-5">
-          Masuk
+        <button
+          type="submit"
+          className="soft-button-primary mt-5"
+          disabled={submitting}
+        >
+          {submitting ? "Memverifikasi…" : "Masuk"}
         </button>
       </form>
     </main>

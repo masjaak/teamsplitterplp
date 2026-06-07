@@ -7,9 +7,14 @@ import { ArrowLeft, Trash2, Crown } from "lucide-react";
 import { BADGE_STYLE, type BadgeTier } from "@/lib/player-badges";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
+import {
+  loginAdmin,
+  getAdminToken,
+  describeAdminAuthError,
+} from "@/lib/admin-auth";
+import { useAdminMutation } from "@/lib/use-admin-mutation";
+import { getAdminLabel } from "@/lib/admin-session";
 
-const PIN = "paklogin21";
-const STORAGE_KEY = "pakLoginAdminUnlocked";
 const TIERS: BadgeTier[] = ["legendary", "champion", "mvp"];
 
 export const Route = createFileRoute("/admin_/badges")({
@@ -18,11 +23,14 @@ export const Route = createFileRoute("/admin_/badges")({
 });
 
 function AdminBadgesRoute() {
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem(STORAGE_KEY) === "1") {
-      setUnlocked(true);
-    }
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
   return <BadgeManagement />;
@@ -41,8 +49,8 @@ function BadgeManagement() {
   const rows = useQuery(anyApi.player_badges.listPlayerBadges, {}) as
     | BadgeRow[]
     | undefined;
-  const addBadge = useMutation(anyApi.player_badges.addPlayerBadge);
-  const removeBadge = useMutation(anyApi.player_badges.removePlayerBadge);
+  const addBadge = useAdminMutation(anyApi.player_badges.addPlayerBadge);
+  const removeBadge = useAdminMutation(anyApi.player_badges.removePlayerBadge);
 
   const [nickname, setNickname] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -207,13 +215,21 @@ function BadgeManagement() {
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const [value, setValue] = useState("");
-  const submit = (e: React.FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (value === PIN) {
-      sessionStorage.setItem(STORAGE_KEY, "1");
+    if (!value.trim()) {
+      toast.error("PIN belum diisi.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await loginAdmin(value, getAdminLabel());
       onUnlock();
-    } else {
-      toast.error("PIN salah.");
+    } catch (err) {
+      toast.error(describeAdminAuthError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
   return (
@@ -231,9 +247,14 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             autoFocus
+            disabled={submitting}
           />
-          <button type="submit" className="soft-button-primary w-full justify-center">
-            Buka
+          <button
+            type="submit"
+            className="soft-button-primary w-full justify-center"
+            disabled={submitting}
+          >
+            {submitting ? "Memverifikasi…" : "Buka"}
           </button>
         </form>
       </div>

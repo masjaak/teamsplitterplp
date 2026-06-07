@@ -2,6 +2,7 @@ import { getConvexClient } from "./convex";
 // `anyApi` is Convex's untyped function-reference proxy. Avoids depending
 // on `convex/_generated/api` (which only exists after `npx convex dev`).
 import { anyApi } from "convex/server";
+import { adminMutation } from "./admin-auth";
 const api = anyApi;
 
 export const FORM_STATUSES = ["Open", "Closed"] as const;
@@ -124,7 +125,7 @@ export async function updateMabarSettings(
 
   if (Object.keys(next).length === 0) return;
 
-  await client().mutation(api.settings.saveSettings, { id, patch: next });
+  await adminMutation(api.settings.saveSettings, { id, patch: next });
 }
 
 export async function countValidPlayers(): Promise<number> {

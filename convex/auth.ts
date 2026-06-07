@@ -1,6 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation } from "./_generated/server";
+import { action, mutation, query } from "./_generated/server";
 import { api } from "./_generated/api";
+import {
+  evaluatePinAttemptRateLimit,
+  PIN_RATE_LIMIT_WINDOW_MS,
+} from "./pin_rate_limit";
 
 // Convex action runtime exposes Web Crypto and process.env, but the
 // `convex/tsconfig.json` doesn't pull in node/dom typings — declare
@@ -79,7 +83,27 @@ export const verifyAdminPin = action({
         "ADMIN_PIN belum di-set di Convex env. Hubungi maintainer.",
       );
     }
-    if (!constantTimeEqual(pin, expected)) {
+
+    // Step 1 — rate limit BEFORE comparing PIN. Pulls recent attempts
+    // and asks the pure helper if we should accept this attempt.
+    const recent = (await ctx.runQuery(api.auth._listRecentPinAttempts, {})) as Array<{
+      success: boolean;
+      attemptedAt: number;
+    }>;
+    const decision = evaluatePinAttemptRateLimit(recent, Date.now());
+    if (!decision.allowed) {
+      const minutes = Math.max(1, Math.ceil(decision.retryAfterMs / 60_000));
+      throw new ConvexError(
+        `Terlalu banyak percobaan PIN. Coba lagi dalam ~${minutes} menit.`,
+      );
+    }
+
+    const ok = constantTimeEqual(pin, expected);
+    // Step 2 — log the attempt regardless of outcome. Used for the
+    // next call's rate-limit decision and for ad-hoc audits.
+    await ctx.runMutation(api.auth._logPinAttempt, { success: ok });
+
+    if (!ok) {
       // Generic message — never confirm "PIN benar" or "PIN salah" with
       // different wording, so attackers can't probe length / structure.
       throw new ConvexError("PIN salah.");
@@ -130,6 +154,39 @@ export const revokeAdminSession = mutation({
       .withIndex("by_token", (q) => q.eq("token", token))
       .unique();
     if (row) await ctx.db.delete(row._id);
+    return null;
+  },
+});
+
+/**
+ * Internal — query recent PIN attempts for the rate limiter. Bounded
+ * by the rate-limit window plus a safety margin (just take the last
+ * 100 entries — far more than the limiter ever needs).
+ */
+export const _listRecentPinAttempts = query({
+  args: {},
+  handler: async (ctx) => {
+    const cutoff = Date.now() - PIN_RATE_LIMIT_WINDOW_MS - 5_000;
+    const rows = await ctx.db
+      .query("pinAttempts")
+      .withIndex("by_attemptedAt", (q) => q.gt("attemptedAt", cutoff))
+      .order("desc")
+      .take(100);
+    return rows.map((r) => ({ success: r.success, attemptedAt: r.attemptedAt }));
+  },
+});
+
+/**
+ * Internal — log a single PIN attempt. Called by `verifyAdminPin`
+ * after the constant-time compare, regardless of success.
+ */
+export const _logPinAttempt = mutation({
+  args: { success: v.boolean() },
+  handler: async (ctx, { success }) => {
+    await ctx.db.insert("pinAttempts", {
+      success,
+      attemptedAt: Date.now(),
+    });
     return null;
   },
 });

@@ -5,6 +5,7 @@
 
 import { anyApi } from "convex/server";
 import { getConvexClient } from "./convex";
+import { adminMutation } from "./admin-auth";
 
 const api = anyApi;
 
@@ -130,10 +131,10 @@ export type CreateRoomInput = {
 export async function createRoom(
   input: CreateRoomInput,
 ): Promise<{ id: string; roomCode: string }> {
-  return (await client().mutation(api.rooms.createRoom, input)) as {
-    id: string;
-    roomCode: string;
-  };
+  return await adminMutation<typeof input, { id: string; roomCode: string }>(
+    api.rooms.createRoom,
+    input,
+  );
 }
 
 export async function updateRoom(
@@ -153,27 +154,27 @@ export async function updateRoom(
     >
   >,
 ): Promise<void> {
-  await client().mutation(api.rooms.updateRoom, { id, patch });
+  await adminMutation(api.rooms.updateRoom, { id, patch });
 }
 
 export async function openRoom(id: string): Promise<void> {
-  await client().mutation(api.rooms.openRoom, { id });
+  await adminMutation(api.rooms.openRoom, { id });
 }
 
 export async function closeRoom(id: string): Promise<void> {
-  await client().mutation(api.rooms.closeRoom, { id });
+  await adminMutation(api.rooms.closeRoom, { id });
 }
 
 export async function archiveRoom(id: string): Promise<void> {
-  await client().mutation(api.rooms.archiveRoom, { id });
+  await adminMutation(api.rooms.archiveRoom, { id });
 }
 
 export async function finishRoom(id: string): Promise<void> {
-  await client().mutation(api.rooms.finishRoom, { id });
+  await adminMutation(api.rooms.finishRoom, { id });
 }
 
 export async function deleteRoom(id: string): Promise<void> {
-  await client().mutation(api.rooms.deleteRoom, { id });
+  await adminMutation(api.rooms.deleteRoom, { id });
 }
 
 /**
@@ -190,14 +191,12 @@ export async function deleteRoomWithCascade(id: string): Promise<{
   bracketsDeleted: number;
   playersDeleted: number;
 }> {
-  return (await client().mutation(api.rooms.deleteRoomWithCascade, {
-    id,
-  })) as {
+  return await adminMutation<{ id: string }, {
     auditLogsDeleted: number;
     bracketMatchesDeleted: number;
     bracketsDeleted: number;
     playersDeleted: number;
-  };
+  }>(api.rooms.deleteRoomWithCascade, { id });
 }
 
 // ---------------------------------------------------------------------------

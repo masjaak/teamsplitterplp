@@ -375,9 +375,11 @@ export const updateRoom = mutation({
 
 export const openRoom = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("rooms"),
   },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -396,9 +398,11 @@ export const openRoom = mutation({
 
 export const closeRoom = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("rooms"),
   },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -472,8 +476,9 @@ export const finishRoom = mutation({
  * Intended for cleaning up test rooms that admin created and never used.
  */
 export const deleteRoom = mutation({
-  args: { id: v.id("rooms") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("rooms") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
     if (!room) {
       throw new ConvexError("Room tidak ditemukan.");
@@ -632,8 +637,9 @@ export const deleteRoomWithCascade = mutation({
  * the file with the right `Content-Type` header.
  */
 export const generateRoomOgUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -646,10 +652,12 @@ export const generateRoomOgUploadUrl = mutation({
  */
 export const setRoomOgImage = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     storageId: v.id("_storage"),
   },
-  handler: async (ctx, { roomCode, storageId }) => {
+  handler: async (ctx, { adminToken, roomCode, storageId }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -682,9 +690,11 @@ export const setRoomOgImage = mutation({
  */
 export const clearRoomOgImage = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
   },
-  handler: async (ctx, { roomCode }) => {
+  handler: async (ctx, { adminToken, roomCode }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -712,11 +722,13 @@ export const clearRoomOgImage = mutation({
 
 export const setRoomWinnerPhoto = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     slot: v.union(v.literal("landscape"), v.literal("portrait")),
     storageId: v.id("_storage"),
   },
-  handler: async (ctx, { roomCode, slot, storageId }) => {
+  handler: async (ctx, { adminToken, roomCode, slot, storageId }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -745,10 +757,12 @@ export const setRoomWinnerPhoto = mutation({
 
 export const clearRoomWinnerPhoto = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     slot: v.union(v.literal("landscape"), v.literal("portrait")),
   },
-  handler: async (ctx, { roomCode, slot }) => {
+  handler: async (ctx, { adminToken, roomCode, slot }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))

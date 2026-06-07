@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
 import {
@@ -140,6 +141,7 @@ async function deleteAllBracketsForRoom(
  */
 export const createBracketFromGeneratedTeams = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     title: v.string(),
     teamNames: v.array(v.string()),
@@ -147,7 +149,8 @@ export const createBracketFromGeneratedTeams = mutation({
     bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
     creationMode: v.optional(v.string()), // "random" | "manual"
   },
-  handler: async (ctx, { roomCode, title, teamNames, bracketMode, creationMode }) => {
+  handler: async (ctx, { adminToken, roomCode, title, teamNames, bracketMode, creationMode }) => {
+    await requireAdmin(ctx, adminToken);
     if (teamNames.length < 2) {
       throw new ConvexError("Butuh minimal 2 team untuk generate bracket.");
     }
@@ -231,8 +234,9 @@ export const createBracketFromGeneratedTeams = mutation({
 });
 
 export const resetBracket = mutation({
-  args: { roomCode: v.string() },
-  handler: async (ctx, { roomCode }) => {
+  args: { adminToken: v.string(), roomCode: v.string() },
+  handler: async (ctx, { adminToken, roomCode }) => {
+    await requireAdmin(ctx, adminToken);
     await deleteAllBracketsForRoom(ctx, roomCode);
     return null;
   },
@@ -245,12 +249,14 @@ export const resetBracket = mutation({
  */
 export const updateMatchResult = mutation({
   args: {
+    adminToken: v.string(),
     matchId: v.id("bracketMatches"),
     teamAScore: v.number(),
     teamBScore: v.number(),
     winnerTeamName: v.string(),
   },
-  handler: async (ctx, { matchId, teamAScore, teamBScore, winnerTeamName }) => {
+  handler: async (ctx, { adminToken, matchId, teamAScore, teamBScore, winnerTeamName }) => {
+    await requireAdmin(ctx, adminToken);
     const match = await ctx.db.get(matchId);
     if (!match) throw new ConvexError("Match tidak ditemukan.");
     if (match.status === MATCH_STATUS.Bye) {
@@ -278,8 +284,9 @@ export const updateMatchResult = mutation({
 });
 
 export const resetMatchResult = mutation({
-  args: { matchId: v.id("bracketMatches") },
-  handler: async (ctx, { matchId }) => {
+  args: { adminToken: v.string(), matchId: v.id("bracketMatches") },
+  handler: async (ctx, { adminToken, matchId }) => {
+    await requireAdmin(ctx, adminToken);
     const match = await ctx.db.get(matchId);
     if (!match) throw new ConvexError("Match tidak ditemukan.");
     if (match.status === MATCH_STATUS.Bye) {
@@ -337,12 +344,37 @@ export const resetMatchResult = mutation({
  * is recorded, change the MVP, or clear it without touching the
  * match status / round progression.
  */
+/**
+ * Set (or clear) a match's scheduled time label. Free text so organizers can
+ * use "21:00", "21.30 WIB", "setelah QF", etc. Empty string clears it.
+ */
+export const setMatchTime = mutation({
+  args: {
+    adminToken: v.string(),
+    matchId: v.id("bracketMatches"),
+    matchTime: v.optional(v.string()),
+  },
+  handler: async (ctx, { adminToken, matchId, matchTime }) => {
+    await requireAdmin(ctx, adminToken);
+    const match = await ctx.db.get(matchId);
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
+    const t = (matchTime ?? "").trim();
+    await ctx.db.patch(matchId, {
+      matchTime: t || undefined,
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
 export const setMatchMvp = mutation({
   args: {
+    adminToken: v.string(),
     matchId: v.id("bracketMatches"),
     mvpPlayerId: v.optional(v.id("players")),
   },
-  handler: async (ctx, { matchId, mvpPlayerId }) => {
+  handler: async (ctx, { adminToken, matchId, mvpPlayerId }) => {
+    await requireAdmin(ctx, adminToken);
     const match = await ctx.db.get(matchId);
     if (!match) throw new ConvexError("Match tidak ditemukan.");
     if (match.status === MATCH_STATUS.Bye) {
@@ -640,11 +672,13 @@ async function cascadeClearDownstream(
  */
 export const swapMatchTeam = mutation({
   args: {
+    adminToken: v.string(),
     matchId: v.id("bracketMatches"),
     slot: v.string(), // "A" | "B"
     newTeamName: v.string(),
   },
-  handler: async (ctx, { matchId, slot, newTeamName }) => {
+  handler: async (ctx, { adminToken, matchId, slot, newTeamName }) => {
+    await requireAdmin(ctx, adminToken);
     if (slot !== "A" && slot !== "B") {
       throw new ConvexError("Slot harus 'A' atau 'B'.");
     }
@@ -771,13 +805,15 @@ const isFirstRound = (m: { round: number; bracketSection?: string }) =>
 
 export const createTournamentStructure = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     title: v.string(),
     teamCount: v.number(),
     bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
     creationMode: v.optional(v.string()), // "random" | "manual" | "seeded"
   },
-  handler: async (ctx, { roomCode, title, teamCount, bracketMode, creationMode }) => {
+  handler: async (ctx, { adminToken, roomCode, title, teamCount, bracketMode, creationMode }) => {
+    await requireAdmin(ctx, adminToken);
     if (teamCount < 2) throw new ConvexError("Butuh minimal 2 team.");
     const isDouble = bracketMode === "double_elimination";
     if (isDouble && !isPowerOfTwo(teamCount)) {
@@ -866,11 +902,13 @@ async function firstRoundMatches(ctx: { db: any }, bracketId: unknown) {
 
 export const assignTeamToSlot = mutation({
   args: {
+    adminToken: v.string(),
     matchId: v.id("bracketMatches"),
     slot: v.string(), // "A" | "B"
     teamName: v.optional(v.string()),
   },
-  handler: async (ctx, { matchId, slot, teamName }) => {
+  handler: async (ctx, { adminToken, matchId, slot, teamName }) => {
+    await requireAdmin(ctx, adminToken);
     const match = await ctx.db.get(matchId);
     if (!match) throw new ConvexError("Match tidak ditemukan.");
     const bracket = await ctx.db
@@ -926,11 +964,13 @@ export const assignTeamToSlot = mutation({
 
 export const autoAssignTeams = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     teamNames: v.array(v.string()),
     mode: v.optional(v.string()), // "random" | "seeded"
   },
-  handler: async (ctx, { roomCode, teamNames, mode }) => {
+  handler: async (ctx, { adminToken, roomCode, teamNames, mode }) => {
+    await requireAdmin(ctx, adminToken);
     const bracket = await ctx.db
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -999,8 +1039,9 @@ export const autoAssignTeams = mutation({
 });
 
 export const startTournament = mutation({
-  args: { roomCode: v.string() },
-  handler: async (ctx, { roomCode }) => {
+  args: { adminToken: v.string(), roomCode: v.string() },
+  handler: async (ctx, { adminToken, roomCode }) => {
+    await requireAdmin(ctx, adminToken);
     const bracket = await ctx.db
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))

@@ -1,5 +1,6 @@
 import { getConvexClient } from "./convex";
 import { anyApi } from "convex/server";
+import { adminMutation } from "./admin-auth";
 
 const api = anyApi;
 
@@ -14,7 +15,7 @@ export async function setTeamDisabled(
   code: string,
   disabled: boolean,
 ): Promise<{ disabledCodes: string[] }> {
-  return (await client().mutation(api.teams.setTeamDisabled, {
+  return (await adminMutation(api.teams.setTeamDisabled, {
     code,
     disabled,
   })) as { disabledCodes: string[] };

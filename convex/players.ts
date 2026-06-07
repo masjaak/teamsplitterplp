@@ -299,6 +299,7 @@ export const submitPlayerToRoom = mutation({
 
 export const updatePlayer = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("players"),
     patch: v.object({
       name: v.optional(v.string()),
@@ -311,7 +312,8 @@ export const updatePlayer = mutation({
       mood: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, { id, patch }) => {
+  handler: async (ctx, { adminToken, id, patch }) => {
+    await requireAdmin(ctx, adminToken);
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError("Player tidak ditemukan.");
     if (patch.mood !== undefined && !isValidMood(patch.mood)) {
@@ -428,12 +430,14 @@ export const deletePlayer = mutation({
  */
 export const promotePlayerToTeam = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     playerId: v.id("players"),
     teamName: v.string(),
     assignedRole: v.optional(v.string()),
   },
-  handler: async (ctx, { roomCode, playerId, teamName, assignedRole }) => {
+  handler: async (ctx, { adminToken, roomCode, playerId, teamName, assignedRole }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -493,8 +497,9 @@ export const promotePlayerToTeam = mutation({
 });
 
 export const markPlayerValid = mutation({
-  args: { id: v.id("players"), isValid: v.boolean() },
-  handler: async (ctx, { id, isValid }) => {
+  args: { adminToken: v.string(), id: v.id("players"), isValid: v.boolean() },
+  handler: async (ctx, { adminToken, id, isValid }) => {
+    await requireAdmin(ctx, adminToken);
     await ctx.db.patch(id, { isValid, updatedAt: Date.now() });
     return null;
   },
@@ -516,11 +521,13 @@ export const markPlayerValid = mutation({
  */
 export const substitutePlayer = mutation({
   args: {
+    adminToken: v.string(),
     outgoingPlayerId: v.id("players"),
     incomingPlayerId: v.id("players"),
     outgoingStatus: v.string(), // "Batal" | "No-show"
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     const outgoing = await ctx.db.get(args.outgoingPlayerId);
     const incoming = await ctx.db.get(args.incomingPlayerId);
     if (!outgoing) throw new ConvexError("Pemain lama tidak ditemukan.");
@@ -706,8 +713,9 @@ export const assignTeamsToPlayers = mutation({
  * no longer in any team. Same room-scope safety as assignTeamsToPlayers.
  */
 export const clearTeamAssignmentsForRoom = mutation({
-  args: { roomCode: v.string() },
-  handler: async (ctx, { roomCode }) => {
+  args: { adminToken: v.string(), roomCode: v.string() },
+  handler: async (ctx, { adminToken, roomCode }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -748,11 +756,13 @@ export const clearTeamAssignmentsForRoom = mutation({
  */
 export const movePlayerToTeam = mutation({
   args: {
+    adminToken: v.string(),
     playerId: v.id("players"),
     targetTeamName: v.string(),
     assignedRole: v.optional(v.string()),
   },
-  handler: async (ctx, { playerId, targetTeamName, assignedRole }) => {
+  handler: async (ctx, { adminToken, playerId, targetTeamName, assignedRole }) => {
+    await requireAdmin(ctx, adminToken);
     const player = await ctx.db.get(playerId);
     if (!player) throw new ConvexError("Player tidak ditemukan.");
     const p = player as {
@@ -980,11 +990,13 @@ export const submitTeamToRoom = mutation({
 // "Bubarkan" action on a Team Card. Logged as team.removed.
 export const removeTeamFromRoom = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     teamName: v.string(),
     actorLabel: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
@@ -1020,12 +1032,14 @@ export const removeTeamFromRoom = mutation({
 // already be claimed in the room; the previous identity is freed automatically.
 export const renameRegisteredTeam = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     fromName: v.string(),
     toName: v.string(),
     actorLabel: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))

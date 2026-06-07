@@ -1,6 +1,7 @@
 // Frontend wrapper for Convex `brackets` module.
 import { anyApi } from "convex/server";
 import { getConvexClient } from "./convex";
+import { adminMutation } from "./admin-auth";
 
 const api = anyApi;
 
@@ -56,6 +57,8 @@ export type BracketMatchRow = {
   /** Phase 8.1 — R1 seat marked BYE (auto-advances opponent at start). */
   slotABye?: boolean;
   slotBBye?: boolean;
+  /** Optional admin-set scheduled time label (e.g. "21:00"). */
+  matchTime?: string;
   createdAt: number;
   updatedAt: number;
 };
@@ -84,14 +87,14 @@ export async function createBracketFromGeneratedTeams(input: {
   /** "random" | "manual" — `teamNames` order IS the seeding for manual. */
   creationMode?: "random" | "manual";
 }): Promise<{ bracketId: string }> {
-  return (await client().mutation(
+  return (await adminMutation(
     api.brackets.createBracketFromGeneratedTeams,
     input,
   )) as { bracketId: string };
 }
 
 export async function resetBracket(roomCode: string): Promise<void> {
-  await client().mutation(api.brackets.resetBracket, { roomCode });
+  await adminMutation(api.brackets.resetBracket, { roomCode });
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +108,7 @@ export async function createTournamentStructure(input: {
   bracketMode?: "single_elimination" | "double_elimination";
   creationMode?: "random" | "manual" | "seeded";
 }): Promise<{ bracketId: string; slotCount: number; byeCount: number }> {
-  return (await client().mutation(api.brackets.createTournamentStructure, input)) as {
+  return (await adminMutation(api.brackets.createTournamentStructure, input)) as {
     bracketId: string;
     slotCount: number;
     byeCount: number;
@@ -117,7 +120,7 @@ export async function assignTeamToSlot(input: {
   slot: "A" | "B";
   teamName?: string | null;
 }): Promise<void> {
-  await client().mutation(api.brackets.assignTeamToSlot, {
+  await adminMutation(api.brackets.assignTeamToSlot, {
     matchId: input.matchId,
     slot: input.slot,
     teamName: input.teamName ?? undefined,
@@ -129,11 +132,11 @@ export async function autoAssignTeams(input: {
   teamNames: string[];
   mode?: "random" | "seeded";
 }): Promise<{ assigned: number }> {
-  return (await client().mutation(api.brackets.autoAssignTeams, input)) as { assigned: number };
+  return (await adminMutation(api.brackets.autoAssignTeams, input)) as { assigned: number };
 }
 
 export async function startTournament(roomCode: string): Promise<void> {
-  await client().mutation(api.brackets.startTournament, { roomCode });
+  await adminMutation(api.brackets.startTournament, { roomCode });
 }
 
 export async function updateMatchResult(input: {
@@ -142,11 +145,19 @@ export async function updateMatchResult(input: {
   teamBScore: number;
   winnerTeamName: string;
 }): Promise<void> {
-  await client().mutation(api.brackets.updateMatchResult, input);
+  await adminMutation(api.brackets.updateMatchResult, input);
+}
+
+/** Admin: set (or clear with "") a match's scheduled time label. */
+export async function setMatchTime(
+  matchId: string,
+  matchTime: string,
+): Promise<void> {
+  await adminMutation(api.brackets.setMatchTime, { matchId, matchTime });
 }
 
 export async function resetMatchResult(matchId: string): Promise<void> {
-  await client().mutation(api.brackets.resetMatchResult, { matchId });
+  await adminMutation(api.brackets.resetMatchResult, { matchId });
 }
 
 /**
@@ -158,7 +169,7 @@ export async function setMatchMvp(
   matchId: string,
   mvpPlayerId: string | null,
 ): Promise<void> {
-  await client().mutation(api.brackets.setMatchMvp, {
+  await adminMutation(api.brackets.setMatchMvp, {
     matchId,
     mvpPlayerId: mvpPlayerId ?? undefined,
   });
@@ -253,5 +264,5 @@ export async function swapMatchTeam(opts: {
   slot: "A" | "B";
   newTeamName: string;
 }): Promise<void> {
-  await client().mutation(api.brackets.swapMatchTeam, opts);
+  await adminMutation(api.brackets.swapMatchTeam, opts);
 }

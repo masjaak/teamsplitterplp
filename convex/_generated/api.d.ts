@@ -18,6 +18,7 @@ import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
+import type * as pin_rate_limit from "../pin_rate_limit.js";
 import type * as player_badges from "../player_badges.js";
 import type * as players from "../players.js";
 import type * as roomSlug from "../roomSlug.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   double_elim_builder: typeof double_elim_builder;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
+  pin_rate_limit: typeof pin_rate_limit;
   player_badges: typeof player_badges;
   players: typeof players;
   roomSlug: typeof roomSlug;

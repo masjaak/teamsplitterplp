@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { ConvexError } from "convex/values";
+import { requireAdmin } from "./admin_auth";
 
 function normalizeNick(s: string): string {
   return s.trim().toLowerCase();
@@ -18,6 +19,7 @@ export const listPlayerBadges = query({
 
 export const addPlayerBadge = mutation({
   args: {
+    adminToken: v.string(),
     nickname: v.string(),
     displayName: v.optional(v.string()),
     label: v.string(),
@@ -25,6 +27,7 @@ export const addPlayerBadge = mutation({
     season: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     const nicknameNorm = normalizeNick(args.nickname);
     if (!nicknameNorm) throw new ConvexError("Nickname belum diisi.");
     if (!args.label.trim()) throw new ConvexError("Label badge belum diisi.");
@@ -42,8 +45,9 @@ export const addPlayerBadge = mutation({
 });
 
 export const removePlayerBadge = mutation({
-  args: { id: v.id("playerBadges") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("playerBadges") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     await ctx.db.delete(id);
     return null;
   },

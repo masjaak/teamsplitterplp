@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 
 // Singleton settings for the global team catalog. The 20 branded teams live
 // in code (src/lib/branded-teams.ts); this only records which CODES are
@@ -13,8 +14,9 @@ export const getTeamCatalogSettings = query({
 });
 
 export const setTeamDisabled = mutation({
-  args: { code: v.string(), disabled: v.boolean() },
-  handler: async (ctx, { code, disabled }) => {
+  args: { adminToken: v.string(), code: v.string(), disabled: v.boolean() },
+  handler: async (ctx, { adminToken, code, disabled }) => {
+    await requireAdmin(ctx, adminToken);
     const c = code.trim().toUpperCase();
     if (!c) return { disabledCodes: [] };
     const doc = await ctx.db.query("teamCatalogSettings").first();

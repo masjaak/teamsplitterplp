@@ -1,6 +1,7 @@
 // Frontend wrappers around the Convex `distributionSnapshots` module.
 import { anyApi } from "convex/server";
 import { getConvexClient } from "./convex";
+import { adminMutation } from "./admin-auth";
 import type { CityData } from "@/services/locationAggregator";
 import type { ProvinceData } from "@/services/provinceAggregator";
 
@@ -97,21 +98,24 @@ export interface PublishInput {
 
 export async function publishSnapshot(input: PublishInput): Promise<string> {
   const { data, members, ...rest } = input;
-  return (await client().mutation(api.distributionSnapshots.publish, {
-    ...rest,
-    data: JSON.stringify(data),
-    ...(members ? { members: JSON.stringify(members) } : {}),
-  })) as string;
+  return await adminMutation<Record<string, unknown>, string>(
+    api.distributionSnapshots.publish,
+    {
+      ...rest,
+      data: JSON.stringify(data),
+      ...(members ? { members: JSON.stringify(members) } : {}),
+    },
+  );
 }
 
 export async function archiveSnapshot(id: string): Promise<void> {
-  await client().mutation(api.distributionSnapshots.archive, { id });
+  await adminMutation(api.distributionSnapshots.archive, { id });
 }
 
 export async function activateSnapshot(id: string): Promise<void> {
-  await client().mutation(api.distributionSnapshots.setActive, { id });
+  await adminMutation(api.distributionSnapshots.setActive, { id });
 }
 
 export async function deleteSnapshot(id: string): Promise<void> {
-  await client().mutation(api.distributionSnapshots.remove, { id });
+  await adminMutation(api.distributionSnapshots.remove, { id });
 }

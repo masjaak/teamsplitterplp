@@ -23,6 +23,21 @@ import { getConvexClient } from "./convex";
 import { anyApi } from "convex/server";
 import { extractErrorMessage } from "./errors";
 
+// Browser-only file. The convex deploy pipeline pulls this in
+// transitively when tsc walks the import graph from a backend file
+// that uses one of our shared validators — Convex's tsconfig doesn't
+// ship DOM types, so reference the narrow surface we use here
+// without bringing in the full DOM lib.
+declare const window:
+  | (typeof globalThis & {
+      sessionStorage: {
+        getItem(key: string): string | null;
+        setItem(key: string, value: string): void;
+        removeItem(key: string): void;
+      };
+    })
+  | undefined;
+
 const ADMIN_SESSION_KEY = "plp-admin-session-v1";
 const LEGACY_KEY = "pakLoginAdminUnlocked";
 

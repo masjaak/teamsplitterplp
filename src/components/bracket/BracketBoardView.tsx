@@ -59,6 +59,9 @@ export type BracketBoardViewProps = {
    *  section so a 6-round DE-16 lower fits more rounds on screen.
    *  Defaults to false (full density). */
   compact?: boolean;
+  /** Admin-only: save a match's scheduled time. When provided + mode admin,
+   *  each node shows an inline time input; otherwise the time is read-only. */
+  onSetMatchTime?: (matchId: string, time: string) => void;
 };
 
 export function BracketBoardView({
@@ -69,6 +72,7 @@ export function BracketBoardView({
   labelForRound,
   suppressLegacyNotice,
   compact = false,
+  onSetMatchTime,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -171,6 +175,7 @@ export function BracketBoardView({
                       feederMap={feederMap}
                       showEdit={mode === "admin"}
                       compact={compact}
+                      onSetMatchTime={mode === "admin" ? onSetMatchTime : undefined}
                     />
                   ))}
                 </div>
@@ -191,6 +196,7 @@ function BracketBoardPair({
   feederMap,
   showEdit,
   compact,
+  onSetMatchTime,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
@@ -199,6 +205,7 @@ function BracketBoardPair({
   feederMap: Map<string, { A?: number; B?: number }>;
   showEdit: boolean;
   compact?: boolean;
+  onSetMatchTime?: (matchId: string, time: string) => void;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -215,6 +222,7 @@ function BracketBoardPair({
               showEdit={showEdit}
               round={m.round}
               compact={compact}
+              onSetMatchTime={onSetMatchTime}
             />
             {!isFinalColumn && (
               <span
@@ -278,6 +286,7 @@ function BracketBoardNode({
   showEdit,
   round,
   compact,
+  onSetMatchTime,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
@@ -292,6 +301,8 @@ function BracketBoardNode({
    *  row). Lower bracket of DE-16 uses this so 6 rounds fit on
    *  screen. */
   compact?: boolean;
+  /** Admin-only: save this match's scheduled time. */
+  onSetMatchTime?: (matchId: string, time: string) => void;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -352,6 +363,33 @@ function BracketBoardNode({
           </button>
         )}
       </div>
+      {showEdit && onSetMatchTime ? (
+        <div
+          className={
+            "flex items-center gap-1.5 border-b border-[color:var(--line)] " +
+            (compact ? "px-2 py-0.5" : "px-2.5 py-1")
+          }
+        >
+          <ClockIcon />
+          <input
+            key={view.matchTime ?? ""}
+            defaultValue={view.matchTime ?? ""}
+            onBlur={(e) => onSetMatchTime(view.matchId, e.target.value)}
+            placeholder="Set jam (cth 21:00)"
+            className="w-full bg-transparent text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+          />
+        </div>
+      ) : view.matchTime ? (
+        <div
+          className={
+            "flex items-center gap-1.5 border-b border-[color:var(--line)] text-[11px] font-semibold text-[var(--ink-secondary)] " +
+            (compact ? "px-2 py-0.5" : "px-2.5 py-1")
+          }
+        >
+          <ClockIcon />
+          {view.matchTime}
+        </div>
+      ) : null}
       {isBye ? (
         <div className={"flex items-center gap-2 " + (compact ? "px-2 py-1" : "px-2.5 py-2")}>
           {brandedBye && <TeamLogo team={brandedBye} size="sm" />}
@@ -402,6 +440,24 @@ function BracketBoardNode({
         </div>
       )}
     </div>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="h-3 w-3 shrink-0 text-[var(--ink-muted)]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
   );
 }
 
