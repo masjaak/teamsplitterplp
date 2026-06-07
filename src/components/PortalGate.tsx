@@ -140,9 +140,13 @@ function CoffeeSteaming() {
  * sequential loading-ellipsis pulse. Non-dot text renders normally.
  */
 function AnimatedTitle({ text }: { text: string }) {
-  const match = text.match(/^([\s\S]*?)(\.+)\s*$/);
+  // Match a trailing run of dots OR the ellipsis char "…" (U+2026,
+  // which is what PORTAL_DEFAULT_TITLE actually uses).
+  const match = text.match(/^([\s\S]*?)([.\u2026]+)\s*$/);
   if (!match) return <>{text}</>;
-  const [, head, dots] = match;
+  const [, head, trailing] = match;
+  // Normalize "…" into three dots so it animates like literal "...".
+  const dots = trailing.replace(/\u2026/g, "...");
   return (
     <>
       {head}
