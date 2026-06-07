@@ -1244,6 +1244,8 @@ function PortalToggleCard() {
 }
 
 // ============================================================================
+// Room Section: create / select / share / control
+// ============================================================================
 
 function RoomSection({
   rooms,
