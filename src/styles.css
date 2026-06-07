@@ -689,3 +689,53 @@ select.dialog-input option {
   display: none !important;
   content: none !important;
 }
+
+/* ── PortalGate (maintenance screen) decorative animations ──────────── */
+
+/* Dotted backdrop slowly drifts + breathes so the screen feels alive. */
+@keyframes plp-dots-drift {
+  0% {
+    background-position: 0 0, 0 0;
+    opacity: 0.04;
+  }
+  50% {
+    opacity: 0.07;
+  }
+  100% {
+    background-position: 40px 40px, -60px 60px;
+    opacity: 0.04;
+  }
+}
+.plp-dots-anim {
+  animation: plp-dots-drift 16s linear infinite;
+}
+
+/* Coffee steam wisps — rise, waver, fade. Staggered via inline delay. */
+@keyframes plp-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scaleY(0.6) translateX(0);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  55% {
+    opacity: 0.5;
+    transform: translateY(-5px) scaleY(1) translateX(1px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scaleY(1.2) translateX(-1px);
+  }
+}
+.plp-steam {
+  transform-origin: bottom center;
+  animation: plp-steam 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plp-dots-anim,
+  .plp-steam {
+    animation: none;
+  }
+}
