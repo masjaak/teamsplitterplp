@@ -181,6 +181,12 @@ const CITY_PROVINCE: Record<string, string> = {
   "pematang siantar": "Sumatera Utara",
   siantar: "Sumatera Utara",
   duri: "Riau",
+  // Region one-offs — kept in sync with locationAggregator CITY_ALIASES
+  // so the prefilled province matches the map's city bucket.
+  jawsel: "Jawa Timur", // admin: "Jawsel" = Kediri area (Jawa Timur)
+  "parung panjang": "Jawa Barat", // Kab. Bogor
+  "kotawaringin barat": "Kalimantan Tengah",
+  jepang: "Luar Negeri", // overseas
 };
 
 /**

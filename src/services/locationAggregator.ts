@@ -28,6 +28,7 @@ const CITY_COORDS: Record<string, [number, number]> = {
   bogor: [-6.597, 106.806],
   malang: [-7.9666, 112.6326],
   solo: [-7.5755, 110.8243],
+  surakarta: [-7.5755, 110.8243],
   balikpapan: [-1.2379, 116.8529],
   pontianak: [-0.0263, 109.3425],
   banjarmasin: [-3.3186, 114.5944],
@@ -103,6 +104,13 @@ const CITY_COORDS: Record<string, [number, number]> = {
   // miss DI Yogya neighbouring members.
   sleman: [-7.7166, 110.3554],
   bantul: [-7.8881, 110.328],
+  jombang: [-7.5469, 112.2336],
+  "pangkalan bun": [-2.6833, 111.6167],
+  // Overseas — plotted on their real country; grouped under the
+  // "Luar Negeri" province in the stats.
+  jepang: [35.6895, 139.6917],
+  singapura: [1.3521, 103.8198],
+  malaysia: [3.139, 101.6869],
 };
 // Re-exported so tests can introspect the data set without coupling
 // to private state. Same shape as the const above.
@@ -128,6 +136,7 @@ const CITY_PROVINCE: Record<string, string> = {
   bogor: "Jawa Barat",
   malang: "Jawa Timur",
   solo: "Jawa Tengah",
+  surakarta: "Jawa Tengah",
   balikpapan: "Kalimantan Timur",
   pontianak: "Kalimantan Barat",
   banjarmasin: "Kalimantan Selatan",
@@ -194,6 +203,14 @@ const CITY_PROVINCE: Record<string, string> = {
   binjai: "Sumatera Utara",
   sleman: "DI Yogyakarta",
   bantul: "DI Yogyakarta",
+  jombang: "Jawa Timur",
+  "pangkalan bun": "Kalimantan Tengah",
+  // Overseas members — grouped under "Luar Negeri", plotted on their
+  // real country (coords above).
+  jepang: "Luar Negeri",
+  singapura: "Luar Negeri",
+  malaysia: "Luar Negeri",
+  "luar negeri": "Luar Negeri",
 };
 
 /** Normalise a city string into the lookup key shape: trim, lowercase,
@@ -206,13 +223,63 @@ const CITY_PROVINCE: Record<string, string> = {
  *  shorthand-merging contract consistent end-to-end. */
 export function cityLookupKey(city: unknown): string {
   if (typeof city !== "string") return "";
-  const cleaned = city
-    .toLowerCase()
+  const lower = city.toLowerCase();
+  const cleaned = lower
     .replace(/^kota\s+/i, "")
     .replace(/^kab(?:upaten)?\.?\s+/i, "")
     .trim();
   if (!cleaned) return "";
-  return CITY_ALIASES[cleaned] ?? cleaned;
+  // Fast path: a direct alias, or a key already in the reference tables.
+  const alias = CITY_ALIASES[cleaned];
+  if (alias) return alias;
+  if (CITY_COORDS[cleaned] || CITY_PROVINCE[cleaned]) return cleaned;
+  // Smart path: "/"-joined lists, comma lists, and chatty free-text
+  // ("kerja di kalteng, tinggal di jambi") — scan for a known city
+  // token, preferring one introduced by a residence keyword.
+  const scanned = scanCityKey(lower);
+  if (scanned) return scanned;
+  // Fallback: the cleaned raw string (unchanged legacy behaviour).
+  return cleaned;
+}
+
+// Words that signal RESIDENCE — a city right after one of these wins
+// when a chatty answer lists several places ("kerja di X, tinggal di Y").
+const RESIDE_WORDS = new Set([
+  "tinggal",
+  "domisili",
+  "domisil",
+  "menetap",
+  "asal",
+  "tempat",
+  "rumah",
+  "kampung",
+]);
+
+/** Scan free text for the best known-city token. Returns the canonical
+ *  lookup key, preferring a residence-introduced match, else the first. */
+function scanCityKey(text: string): string | null {
+  const words = text.split(/[^a-z]+/).filter(Boolean);
+  const hits: { key: string; idx: number }[] = [];
+  for (let i = 0; i < words.length; i++) {
+    for (let len = 3; len >= 1; len--) {
+      if (i + len > words.length) continue;
+      const phrase = words.slice(i, i + len).join(" ");
+      const key = CITY_ALIASES[phrase] ?? phrase;
+      if (CITY_COORDS[key] || CITY_PROVINCE[key]) {
+        hits.push({ key, idx: i });
+        i += len - 1;
+        break;
+      }
+    }
+  }
+  if (hits.length === 0) return null;
+  if (hits.length === 1) return hits[0].key;
+  for (const h of hits) {
+    if (RESIDE_WORDS.has(words[h.idx - 1]) || RESIDE_WORDS.has(words[h.idx - 2])) {
+      return h.key;
+    }
+  }
+  return hits[0].key;
 }
 
 // City / province shorthands → canonical key in CITY_COORDS or
@@ -227,7 +294,12 @@ const CITY_ALIASES: Record<string, string> = {
   jogjakarta: "yogyakarta",
   yogya: "yogyakarta",
   jogyakarta: "yogyakarta",
-  surakarta: "solo",
+  // Solo == Surakarta (same city). Canonical bucket = "surakarta" so
+  // the dot reads "Surakarta" (admin's preference), and "Solo" / the
+  // "surakart" typo all merge into it.
+  solo: "surakarta",
+  surakart: "surakarta",
+  surakrta: "surakarta",
   dki: "jakarta",
   "dki jakarta": "jakarta",
   bdg: "bandung",
@@ -306,6 +378,20 @@ const CITY_ALIASES: Record<string, string> = {
   pky: "palangkaraya",
   pny: "pontianak",
   yia: "yogyakarta",
+  // Region-specific one-offs surfaced from real uploads.
+  jawsel: "kediri", // admin: treat "Jawsel" as Kediri (Jawa Timur)
+  "parung panjang": "bogor", // kecamatan in Kab. Bogor, Jawa Barat
+  "kotawaringin barat": "pangkalan bun", // capital of the regency (Kalteng)
+  "kobar": "pangkalan bun",
+  // Overseas — each plotted on its own country, grouped under the
+  // "Luar Negeri" province in the stats.
+  jepang: "jepang",
+  japan: "jepang",
+  singapura: "singapura",
+  singapore: "singapura",
+  malaysia: "malaysia",
+  "kuala lumpur": "malaysia",
+  "luar negeri": "luar negeri",
 };
 
 /**
