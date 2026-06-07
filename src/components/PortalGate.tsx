@@ -14,7 +14,7 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { motion, useReducedMotion } from "framer-motion";
-import { Wrench, Coffee } from "lucide-react";
+import { Wrench } from "lucide-react";
 import {
   derivePortalGateState,
   type PortalRoute,
@@ -49,7 +49,9 @@ export function PortalGate({ route, children }: PortalGateProps) {
           <div className="relative">
             <MaintenanceIcon />
             <p className="eyebrow mb-2">Pak Login Pak · Maintenance</p>
-            <h1 className="hero-display-md leading-tight">{decision.title}</h1>
+            <h1 className="hero-display-md leading-tight">
+              <AnimatedTitle text={decision.title} />
+            </h1>
             <div className="mx-auto mt-4 max-w-md space-y-1 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
               {splitIntoSentences(decision.subtitle).map((s, i) => (
                 <p key={i}>{s}</p>
@@ -57,7 +59,7 @@ export function PortalGate({ route, children }: PortalGateProps) {
             </div>
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2 text-xs text-[var(--ink-muted)]">
-              <CoffeeWithSteam />
+              <CoffeeSteaming />
               <span>Auto-refresh tiap detik · gak perlu reload</span>
             </div>
 
@@ -104,21 +106,56 @@ function MaintenanceIcon() {
   );
 }
 
-/** Tiny coffee cup with three rising steam wisps (CSS-animated). */
-function CoffeeWithSteam() {
+/**
+ * Coffee icon (lucide "coffee" geometry) where ONLY the built-in steam
+ * strokes are animated — a thin, staggered flicker so the existing
+ * squiggles look like they're gently steaming.
+ */
+function CoffeeSteaming() {
   return (
-    <span className="relative inline-flex h-4 w-4 items-end justify-center">
-      <span className="pointer-events-none absolute -top-1.5 flex gap-[2px]">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="plp-steam block h-2 w-[2px] rounded-full bg-amber-700/50"
-            style={{ animationDelay: `${i * 0.5}s` }}
-          />
-        ))}
-      </span>
-      <Coffee className="h-3.5 w-3.5" aria-hidden />
-    </span>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0"
+    >
+      {/* Cup — static. */}
+      <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+      {/* Steam — the only animated part. */}
+      <path className="plp-steam-svg" style={{ animationDelay: "0s" }} d="M6 2v2" />
+      <path className="plp-steam-svg" style={{ animationDelay: "0.5s" }} d="M10 2v2" />
+      <path className="plp-steam-svg" style={{ animationDelay: "1s" }} d="M14 2v2" />
+    </svg>
+  );
+}
+
+/**
+ * Renders a title, animating any trailing run of dots ("...") as a
+ * sequential loading-ellipsis pulse. Non-dot text renders normally.
+ */
+function AnimatedTitle({ text }: { text: string }) {
+  const match = text.match(/^([\s\S]*?)(\.+)\s*$/);
+  if (!match) return <>{text}</>;
+  const [, head, dots] = match;
+  return (
+    <>
+      {head}
+      {dots.split("").map((d, i) => (
+        <span
+          key={i}
+          className="plp-dot"
+          style={{ animationDelay: `${i * 0.18}s` }}
+        >
+          {d}
+        </span>
+      ))}
+    </>
   );
 }
 

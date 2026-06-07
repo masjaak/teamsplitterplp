@@ -1223,7 +1223,7 @@ function PortalToggleCard() {
     <section className="mb-6">
       <div
         className={`soft-card overflow-hidden p-5 sm:p-6 ${
-          isMaintenance ? "ring-1 ring-amber-500/40" : ""
+          isMaintenance ? "ring-1 ring-red-500/40" : ""
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1231,7 +1231,7 @@ function PortalToggleCard() {
             <div
               className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isMaintenance
-                  ? "bg-amber-500/15 text-amber-700"
+                  ? "bg-red-500/15 text-red-700"
                   : "bg-emerald-500/15 text-emerald-700"
               }`}
             >
@@ -1256,13 +1256,13 @@ function PortalToggleCard() {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
               isMaintenance
-                ? "bg-amber-500/15 text-amber-700"
+                ? "bg-red-500/15 text-red-700"
                 : "bg-emerald-500/15 text-emerald-700"
             }`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                isMaintenance ? "bg-amber-500" : "bg-emerald-500"
+                isMaintenance ? "bg-red-500" : "bg-emerald-500"
               }`}
             />
             {isMaintenance ? "Maintenance" : "Open"}
@@ -1313,7 +1313,7 @@ function PortalToggleCard() {
               type="button"
               onClick={() => void applyStatus("maintenance")}
               disabled={busy !== null}
-              className="soft-button-primary inline-flex items-center gap-2 !bg-amber-600 hover:!bg-amber-700"
+              className="soft-button-primary inline-flex items-center gap-2 !bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700"
             >
               <Lock className="h-4 w-4" aria-hidden />
               {busy === "maintenance" ? "Menutup…" : "Tutup Portal"}
@@ -1323,7 +1323,7 @@ function PortalToggleCard() {
               type="button"
               onClick={() => void applyStatus("open")}
               disabled={busy !== null}
-              className="soft-button-primary inline-flex items-center gap-2"
+              className="soft-button-primary inline-flex items-center gap-2 !bg-emerald-600 !border-emerald-600 hover:!bg-emerald-700 hover:!border-emerald-700"
             >
               <Unlock className="h-4 w-4" aria-hidden />
               {busy === "open" ? "Membuka…" : "Buka Portal"}

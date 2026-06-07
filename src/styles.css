@@ -710,32 +710,46 @@ select.dialog-input option {
   animation: plp-dots-drift 16s linear infinite;
 }
 
-/* Coffee steam wisps — rise, waver, fade. Staggered via inline delay. */
-@keyframes plp-steam {
-  0% {
-    opacity: 0;
-    transform: translateY(2px) scaleY(0.6) translateX(0);
-  }
-  20% {
-    opacity: 0.75;
-  }
-  55% {
-    opacity: 0.5;
-    transform: translateY(-5px) scaleY(1) translateX(1px);
-  }
+/* Coffee icon's built-in steam strokes — thin opacity flicker + tiny
+   rise so the existing squiggles feel alive. Staggered per stroke. */
+@keyframes plp-steam-rise {
+  0%,
   100% {
-    opacity: 0;
-    transform: translateY(-10px) scaleY(1.2) translateX(-1px);
+    opacity: 0.3;
+    transform: translateY(0.6px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1px);
   }
 }
-.plp-steam {
-  transform-origin: bottom center;
-  animation: plp-steam 2.4s ease-in-out infinite;
+.plp-steam-svg {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: plp-steam-rise 2.6s ease-in-out infinite;
+}
+
+/* Trailing "..." in the maintenance title — sequential pulse like a
+   "loading" ellipsis. */
+@keyframes plp-dot-pulse {
+  0%,
+  70%,
+  100% {
+    opacity: 0.2;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+.plp-dot {
+  animation: plp-dot-pulse 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .plp-dots-anim,
-  .plp-steam {
+  .plp-steam-svg,
+  .plp-dot {
     animation: none;
+    opacity: 1;
   }
 }
