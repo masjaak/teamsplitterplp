@@ -64,6 +64,7 @@ import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
+import { forecastMatchTimes } from "@/lib/match-forecast";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   derivePlayerMatchResult,
@@ -718,6 +719,8 @@ function RoomForm() {
                 roomCode={roomCode}
                 winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
                 winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
+                roomMatchAt={room.matchAt}
+                roomTz={room.timezoneLabel}
               />
             )}
             {players && (
@@ -1536,6 +1539,8 @@ function PublicBracketSectionImpl({
   roomCode,
   winnerPhotoLandscapeUrl,
   winnerPhotoPortraitUrl,
+  roomMatchAt,
+  roomTz,
 }: {
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
@@ -1544,8 +1549,16 @@ function PublicBracketSectionImpl({
   roomCode: string;
   winnerPhotoLandscapeUrl?: string | null;
   winnerPhotoPortraitUrl?: string | null;
+  roomMatchAt?: string;
+  roomTz?: string;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
+  // Estimated per-match clock times (auto schedule from the room's start
+  // time). A manual override on a match wins at the display layer.
+  const forecast = useMemo(
+    () => forecastMatchTimes(matches, roomMatchAt, roomTz),
+    [matches, roomMatchAt, roomTz],
+  );
   // Public Board / List toggle. Board for true tournament brackets
   // (column layout + connectors); List for casual single-round data
   // (legacy fallback) and for users who prefer the linear schedule.
@@ -1738,18 +1751,19 @@ function PublicBracketSectionImpl({
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
-            <DoubleElimBoard matches={matches} players={players} mode="public" />
+            <DoubleElimBoard matches={matches} players={players} mode="public" forecast={forecast} />
           ) : (
             <BracketBoardView
               matches={matches}
               players={players}
               mode="public"
+              forecast={forecast}
             />
           )}
         </div>
       ) : isDE ? (
         <div className="mt-3">
-          <DoubleElimBoard matches={matches} players={players} mode="public" />
+          <DoubleElimBoard matches={matches} players={players} mode="public" forecast={forecast} />
         </div>
       ) : (
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">

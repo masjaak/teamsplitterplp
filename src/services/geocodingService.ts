@@ -1,20 +1,58 @@
-const CACHE_KEY = "tsplp-geocode-cache-v1";
+import {
+  isGeocodeEntryFresh,
+  pruneGeocodeCache,
+  type GeocodeCacheV2,
+  type GeocodeEntry,
+} from "./geocodeCache";
 
-type Cache = Record<string, [number, number]>;
+// V1 cache (legacy): Record<string, [lat, lon]> — coords only, no metadata.
+// V2 cache: Record<string, { coord: [lat, lon] | null, cachedAt: number }>.
+// Reads silently migrate v1 entries on the fly (treated as fresh-on-read);
+// writes always upgrade to v2.
+const CACHE_KEY_V1 = "tsplp-geocode-cache-v1";
+const CACHE_KEY_V2 = "tsplp-geocode-cache-v2";
 
-function loadCache(): Cache {
+function loadCache(): GeocodeCacheV2 {
   if (typeof localStorage === "undefined") return {};
+  // V2 first.
   try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
+    const v2Raw = localStorage.getItem(CACHE_KEY_V2);
+    if (v2Raw) {
+      const parsed = JSON.parse(v2Raw) as unknown;
+      if (parsed && typeof parsed === "object") {
+        return pruneGeocodeCache(parsed as GeocodeCacheV2, Date.now());
+      }
+    }
   } catch {
-    return {};
+    /* fall through to v1 */
   }
+  // V1 fallback — auto-migrate.
+  try {
+    const v1Raw = localStorage.getItem(CACHE_KEY_V1);
+    if (v1Raw) {
+      const v1 = JSON.parse(v1Raw) as Record<string, [number, number]>;
+      const v2: GeocodeCacheV2 = {};
+      const now = Date.now();
+      for (const key of Object.keys(v1)) {
+        const tuple = v1[key];
+        if (Array.isArray(tuple) && tuple.length === 2) {
+          v2[key] = { coord: [tuple[0], tuple[1]], cachedAt: now };
+        }
+      }
+      return v2;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
 }
 
-function saveCache(cache: Cache) {
+function saveCache(cache: GeocodeCacheV2) {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    localStorage.setItem(CACHE_KEY_V2, JSON.stringify(cache));
+    // Best-effort: clear v1 once v2 is established.
+    localStorage.removeItem(CACHE_KEY_V1);
   } catch {
     /* quota exceeded — ignore */
   }
@@ -23,6 +61,11 @@ function saveCache(cache: Cache) {
 /**
  * Resolve a city to coordinates using a cached OpenStreetMap Nominatim lookup.
  * Returns null on failure so callers can keep their fallback position.
+ *
+ * Cache layers:
+ *   1. fresh hit  → return coord without network call
+ *   2. fresh miss → return null without network call
+ *   3. stale/no   → call Nominatim, cache outcome (hit or miss), return
  */
 export async function geocodeCity(
   city: string,
@@ -30,7 +73,11 @@ export async function geocodeCity(
 ): Promise<[number, number] | null> {
   const key = `${city},${province}`.toLowerCase().trim();
   const cache = loadCache();
-  if (cache[key]) return cache[key];
+  const existing = cache[key];
+  const now = Date.now();
+  if (existing && isGeocodeEntryFresh(existing, now)) {
+    return existing.coord ? [...existing.coord] : null;
+  }
 
   try {
     const region = province && province.toLowerCase() !== "unknown" ? province : "";
@@ -39,7 +86,10 @@ export async function geocodeCity(
       `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`,
       { headers: { Accept: "application/json" } },
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // Don't poison the cache on transient HTTP errors — let next call retry.
+      return null;
+    }
     const json = (await res.json()) as Array<{ lat: string; lon: string }>;
     if (json[0]) {
       const lat = parseFloat(json[0].lat);
@@ -53,14 +103,23 @@ export async function geocodeCity(
         lat <= 6.5 &&
         lon >= 94 &&
         lon <= 141.5;
-      if (!inIndonesia) return null;
-      const coord: [number, number] = [lat, lon];
-      cache[key] = coord;
-      saveCache(cache);
-      return coord;
+      if (inIndonesia) {
+        const entry: GeocodeEntry = {
+          coord: [lat, lon] as [number, number],
+          cachedAt: now,
+        };
+        cache[key] = entry;
+        saveCache(cache);
+        return [...entry.coord!];
+      }
     }
+    // Negative result — cache as a miss so we don't hammer Nominatim
+    // for the same un-resolvable input. Short TTL via miss-TTL.
+    cache[key] = { coord: null, cachedAt: now };
+    saveCache(cache);
+    return null;
   } catch {
-    /* network/parse error — fall back */
+    /* network/parse error — don't cache (transient) */
   }
   return null;
 }

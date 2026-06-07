@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { ArrowLeft, Upload, Loader2, CheckCircle2, Trash2, Archive, RotateCcw } from "lucide-react";
-import { parseExcelFile } from "@/services/excelParser";
+// parseExcelFile is dynamically imported in handleFile() to keep
+// xlsx out of the initial route chunk (~300KB savings).
 import { aggregateByCity, type CityData } from "@/services/locationAggregator";
 import { aggregateByProvince, type ProvinceData } from "@/services/provinceAggregator";
 import { resolveProvince } from "@/services/provinceResolver";
@@ -128,6 +129,10 @@ function CommunityAnalytics() {
     if (!file) return;
     setLoading(true);
     try {
+      // Lazy-load the xlsx parser only when an admin actually uploads a
+      // file. Saves ~300KB on the first paint of /admin/distribution
+      // (most visits view existing snapshots without uploading).
+      const { parseExcelFile } = await import("@/services/excelParser");
       const raw = await parseExcelFile(file);
       const members = raw.map((m) => ({ ...m, province: resolveProvince(m.city, m.province) }));
       const cities = aggregateByCity(members);

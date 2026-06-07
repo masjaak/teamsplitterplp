@@ -62,6 +62,8 @@ export type BracketBoardViewProps = {
   /** Admin-only: save a match's scheduled time. When provided + mode admin,
    *  each node shows an inline time input; otherwise the time is read-only. */
   onSetMatchTime?: (matchId: string, time: string) => void;
+  /** matchId → forecasted estimated time label (auto schedule). */
+  forecast?: Map<string, string>;
 };
 
 export function BracketBoardView({
@@ -73,6 +75,7 @@ export function BracketBoardView({
   suppressLegacyNotice,
   compact = false,
   onSetMatchTime,
+  forecast,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -176,6 +179,7 @@ export function BracketBoardView({
                       showEdit={mode === "admin"}
                       compact={compact}
                       onSetMatchTime={mode === "admin" ? onSetMatchTime : undefined}
+                      forecast={forecast}
                     />
                   ))}
                 </div>
@@ -197,6 +201,7 @@ function BracketBoardPair({
   showEdit,
   compact,
   onSetMatchTime,
+  forecast,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
@@ -206,6 +211,7 @@ function BracketBoardPair({
   showEdit: boolean;
   compact?: boolean;
   onSetMatchTime?: (matchId: string, time: string) => void;
+  forecast?: Map<string, string>;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -223,6 +229,7 @@ function BracketBoardPair({
               round={m.round}
               compact={compact}
               onSetMatchTime={onSetMatchTime}
+              forecastTime={forecast?.get(m._id)}
             />
             {!isFinalColumn && (
               <span
@@ -287,6 +294,7 @@ function BracketBoardNode({
   round,
   compact,
   onSetMatchTime,
+  forecastTime,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
@@ -303,6 +311,8 @@ function BracketBoardNode({
   compact?: boolean;
   /** Admin-only: save this match's scheduled time. */
   onSetMatchTime?: (matchId: string, time: string) => void;
+  /** Forecasted estimated time label for this match (auto schedule). */
+  forecastTime?: string;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -363,33 +373,6 @@ function BracketBoardNode({
           </button>
         )}
       </div>
-      {showEdit && onSetMatchTime ? (
-        <div
-          className={
-            "flex items-center gap-1.5 border-b border-[color:var(--line)] " +
-            (compact ? "px-2 py-0.5" : "px-2.5 py-1")
-          }
-        >
-          <ClockIcon />
-          <input
-            key={view.matchTime ?? ""}
-            defaultValue={view.matchTime ?? ""}
-            onBlur={(e) => onSetMatchTime(view.matchId, e.target.value)}
-            placeholder="Set jam (cth 21:00)"
-            className="w-full bg-transparent text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-          />
-        </div>
-      ) : view.matchTime ? (
-        <div
-          className={
-            "flex items-center gap-1.5 border-b border-[color:var(--line)] text-[11px] font-semibold text-[var(--ink-secondary)] " +
-            (compact ? "px-2 py-0.5" : "px-2.5 py-1")
-          }
-        >
-          <ClockIcon />
-          {view.matchTime}
-        </div>
-      ) : null}
       {isBye ? (
         <div className={"flex items-center gap-2 " + (compact ? "px-2 py-1" : "px-2.5 py-2")}>
           {brandedBye && <TeamLogo team={brandedBye} size="sm" />}
@@ -439,6 +422,38 @@ function BracketBoardNode({
           </span>
         </div>
       )}
+      {!isBye && showEdit && onSetMatchTime ? (
+        <div
+          className={
+            "flex items-center gap-1.5 border-t border-[color:var(--line)] " +
+            (compact ? "px-2 py-0.5" : "px-2.5 py-1")
+          }
+        >
+          <ClockIcon />
+          <input
+            key={view.matchTime ?? ""}
+            defaultValue={view.matchTime ?? ""}
+            onBlur={(e) => onSetMatchTime(view.matchId, e.target.value)}
+            placeholder={forecastTime ? `auto ≈ ${forecastTime}` : "set jam"}
+            className="w-full bg-transparent text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+          />
+        </div>
+      ) : !isBye && (view.matchTime || forecastTime) ? (
+        <div
+          className={
+            "flex items-center gap-1.5 border-t border-[color:var(--line)] " +
+            (compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]")
+          }
+        >
+          <ClockIcon />
+          <span className="font-semibold text-[var(--ink-secondary)]">
+            {view.matchTime || forecastTime}
+          </span>
+          {!view.matchTime && (
+            <span className="text-[10px] text-[var(--ink-muted)]">· estimasi</span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

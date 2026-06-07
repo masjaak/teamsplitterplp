@@ -18,6 +18,7 @@ interface DoubleElimBoardProps {
   mode?: BracketBoardViewMode;
   onEditMatch?: (matchId: string) => void;
   onSetMatchTime?: (matchId: string, time: string) => void;
+  forecast?: Map<string, string>;
 }
 
 const SECTIONS: { key: string; label: string }[] = [
@@ -32,6 +33,7 @@ export function DoubleElimBoard({
   mode = "public",
   onEditMatch,
   onSetMatchTime,
+  forecast,
 }: DoubleElimBoardProps) {
   const sections = useMemo(
     () =>
@@ -55,6 +57,7 @@ export function DoubleElimBoard({
             mode={mode}
             onEditMatch={onEditMatch}
             onSetMatchTime={onSetMatchTime}
+            forecast={forecast}
             suppressLegacyNotice
             compact={s.key === "loser"}
             labelForRound={

@@ -106,6 +106,7 @@ import {
   type BracketRow,
   type BracketMatchRow,
 } from "@/lib/brackets";
+import { forecastMatchTimes } from "@/lib/match-forecast";
 
 // PIN constant intentionally removed — credentials are now compared
 // server-side via the `auth.verifyAdminPin` Convex action against the
@@ -921,6 +922,8 @@ function Dashboard() {
               roomCode={selectedRoom.roomCode}
               roomId={selectedRoom.id}
               roomTitle={selectedRoom.title}
+              roomMatchAt={selectedRoom.matchAt}
+              roomTz={selectedRoom.timezoneLabel}
               splitResult={result}
               brandedSelection={brandedSelection}
               players={players}
@@ -3112,6 +3115,8 @@ function BracketSection({
   brandedSelection,
   players,
   actorLabel,
+  roomMatchAt,
+  roomTz,
 }: {
   roomCode: string;
   roomId: string;
@@ -3122,6 +3127,8 @@ function BracketSection({
   players: Player[];
   /** Admin session label for audit-log stamps. */
   actorLabel: string;
+  roomMatchAt?: string;
+  roomTz?: string;
 }) {
   // Reactive: bracket + matches via useQuery. Convex pushes updates
   // the moment any admin mutation lands (updateMatchResult,
@@ -3136,6 +3143,10 @@ function BracketSection({
     | undefined;
   const bracket = board?.bracket ?? null;
   const matches = board?.matches ?? [];
+  const matchForecast = useMemo(
+    () => forecastMatchTimes(matches, roomMatchAt, roomTz),
+    [matches, roomMatchAt, roomTz],
+  );
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
   // Phase 8 — bracket creation controls.
@@ -3389,6 +3400,7 @@ function BracketSection({
                 matches={matches}
                 players={players}
                 mode="admin"
+                forecast={matchForecast}
                 onSetMatchTime={(matchId, time) =>
                   setMatchTime(matchId, time)
                     .then(() => reload())
@@ -3438,6 +3450,7 @@ function BracketSection({
               matches={matches}
               players={players}
               mode="admin"
+              forecast={matchForecast}
               onSetMatchTime={(matchId, time) =>
                 setMatchTime(matchId, time)
                   .then(() => reload())
