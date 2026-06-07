@@ -18,6 +18,19 @@ export const ADMIN_LABEL_DEFAULT = "Admin";
 export const ADMIN_LABEL_MAX_LENGTH = 32;
 export const ADMIN_LABEL_STORAGE_KEY = "pakLoginAdminLabel";
 
+// `window` is a browser-only global. Convex's tsc doesn't include the
+// DOM lib, but this file is now transitively pulled in via
+// admin-auth.ts → portal-gate.ts which Convex backend imports. Declare
+// the narrow surface we use so Convex deploy typechecks pass without
+// pulling the full DOM lib (which would balloon the Convex bundle).
+declare const window: {
+  localStorage: {
+    getItem(k: string): string | null;
+    setItem(k: string, v: string): void;
+    removeItem(k: string): void;
+  };
+} & object;
+
 export function sanitizeAdminLabel(input: string): string {
   const trimmed = (input ?? "").trim();
   if (!trimmed) return ADMIN_LABEL_DEFAULT;

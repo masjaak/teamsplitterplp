@@ -238,6 +238,13 @@ export default defineSchema({
     createdAt: v.number(),
     lastUsedAt: v.optional(v.number()),
     label: v.optional(v.string()), // matches `getAdminLabel()` for audit
+    // Optional link to the admins table — present only for sessions
+    // minted via `loginAdmin` (username + password). Sessions from
+    // PIN-only `verifyAdminPin` won't have it. When present, the
+    // dashboard can resolve the current admin's live label
+    // reactively so renames in /admin/admins flow through to the
+    // "Admin aktif" chip without a re-login.
+    adminId: v.optional(v.id("admins")),
   }).index("by_token", ["token"]),
 
   // Admin accounts — username + self-chosen password (PBKDF2-SHA256 hash).

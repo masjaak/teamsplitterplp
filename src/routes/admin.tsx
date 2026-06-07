@@ -391,6 +391,22 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [adminLabel, setAdminLabelState] = useState<string>(() =>
     getAdminLabel(),
   );
+  // Reactive: when the session is linked to an admin record (password
+  // login), keep `adminLabel` in lockstep with the admin's `label`
+  // field. A rename via /admin/admins flows through Convex's websocket
+  // and updates the chip + audit-stamps without a re-login. Falls back
+  // to the local label when there's no link (PIN-only sessions).
+  const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
+  const currentAdmin = useQuery(
+    anyApi.auth.getCurrentAdmin,
+    sessionToken ? { adminToken: sessionToken } : "skip",
+  ) as { _id: string; username: string; label: string } | null | undefined;
+  useEffect(() => {
+    if (currentAdmin && currentAdmin.label && currentAdmin.label !== adminLabel) {
+      persistAdminLabel(currentAdmin.label);
+      setAdminLabelState(currentAdmin.label);
+    }
+  }, [currentAdmin, adminLabel]);
   const isMountedRef = useRef(true);
 
   const selectedRoom = useMemo(
@@ -876,9 +892,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <Link to="/admin/badges" className="soft-button-secondary gap-1.5">
               Player Badges
             </Link>
-            <Link to="/admin/admins" className="soft-button-secondary gap-1.5">
-              Kelola Admin
-            </Link>
             {selectedRoom && (
               <Link
                 to="/admin/bracket/$roomCode"
@@ -890,6 +903,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 Bracket Match
               </Link>
             )}
+            <Link
+              to="/admin/admins"
+              className="soft-button-secondary ml-auto gap-1.5"
+            >
+              Kelola Admin
+            </Link>
           </nav>
         </header>
 
@@ -1052,11 +1071,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </>
               )}
             </section>
-
-            {/* Bracket Match — moved to its own /admin/bracket/$roomCode
-                page so /admin doesn't scroll forever. The detail page
-                hosts the same BracketSection with full data wiring. */}
-            <BracketMatchCta roomCode={selectedRoom.roomCode} />
 
             {/* Player management */}
             <section>
@@ -1359,90 +1373,6 @@ function PortalToggleCard() {
         </div>
       </div>
     </section>
-  );
-}
-
-// ============================================================================
-// Bracket Match CTA: room-scoped link card. Renders inside the selected
-// room view in place of the old inline BracketSection. Keeps /admin
-// scroll length manageable; the full BracketSection lives on the
-// dedicated /admin/bracket/$roomCode page.
-// ============================================================================
-
-function BracketMatchCta({ roomCode }: { roomCode: string }) {
-  const board = useQuery(anyApi.brackets.getBracketBoard, { roomCode }) as
-    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
-    | undefined;
-
-  const status = (() => {
-    if (board === undefined) return { label: "Memuat…", tone: "muted" as const };
-    if (!board.bracket) {
-      return { label: "Belum ada bracket", tone: "muted" as const };
-    }
-    if (board.bracket.status === "Finished") {
-      const champ = board.bracket.championTeamName;
-      return {
-        label: champ ? `Selesai · Juara ${champ}` : "Selesai",
-        tone: "success" as const,
-      };
-    }
-    if (board.bracket.status === "Active") {
-      const total = board.matches.length;
-      const finished = board.matches.filter((m) => m.status === "Finished").length;
-      return {
-        label: `Aktif · ${finished}/${total} match selesai`,
-        tone: "active" as const,
-      };
-    }
-    // Draft — show team count.
-    const teamCount = new Set(
-      board.matches.flatMap((m) => [m.teamAName, m.teamBName].filter(Boolean)),
-    ).size;
-    return {
-      label: `Draft · ${teamCount} tim siap`,
-      tone: "draft" as const,
-    };
-  })();
-
-  const toneClasses = {
-    muted: "bg-[var(--surface-frame)] text-[var(--ink-muted)]",
-    active: "bg-emerald-500/15 text-emerald-700",
-    success: "bg-amber-500/15 text-amber-800",
-    draft: "bg-blue-500/15 text-blue-700",
-  };
-
-  return (
-    <Link
-      to="/admin/bracket/$roomCode"
-      params={{ roomCode }}
-      className="group block"
-    >
-      <section className="soft-card flex items-center gap-4 p-5 transition-colors hover:bg-[var(--surface-frame)] sm:p-6">
-        <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-700">
-          <Trophy className="h-6 w-6" aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="eyebrow">Tournament</p>
-          <h2 className="text-lg font-semibold text-[var(--ink)]">
-            Bracket Match
-          </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[var(--ink-secondary)]">
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${toneClasses[status.tone]}`}
-            >
-              {status.label}
-            </span>
-            <span className="text-[var(--ink-muted)]">
-              · Buka di halaman penuh
-            </span>
-          </div>
-        </div>
-        <ChevronRight
-          className="h-5 w-5 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-1"
-          aria-hidden
-        />
-      </section>
-    </Link>
   );
 }
 
@@ -3548,6 +3478,12 @@ export function BracketSection({
   const [schedStart, setSchedStart] = useState("");
   const [schedParallel, setSchedParallel] = useState(2);
   const [schedBusy, setSchedBusy] = useState(false);
+  // Schedule mode toggle. "auto" runs the formula across every match in
+  // one click; "manual" hides the auto controls so admin focuses on
+  // setting time per match via each card's calendar input — useful
+  // when the tournament spans uneven days, custom breaks, or
+  // reschedules after a result is in.
+  const [scheduleMode, setScheduleMode] = useState<"auto" | "manual">("auto");
   useEffect(() => {
     setSchedStart((s) => s || isoToLocalInput(roomMatchAt, roomTz));
   }, [roomMatchAt, roomTz]);
@@ -3733,7 +3669,7 @@ export function BracketSection({
             type="button"
             onClick={handleGenerate}
             disabled={busy || teamNames.length < 2}
-            className="btn-primary"
+            className="soft-button-primary"
             title="Buat ulang bracket dari hasil split team (overwrite bracket lama)"
           >
             Buat Ulang Bracket
@@ -3743,7 +3679,7 @@ export function BracketSection({
           type="button"
           onClick={handleCopy}
           disabled={busy || !bracket}
-          className="btn-secondary"
+          className="soft-button-secondary"
         >
           Copy Jadwal Match
         </button>
@@ -3751,7 +3687,7 @@ export function BracketSection({
           type="button"
           onClick={handleReset}
           disabled={busy || !bracket}
-          className="btn-secondary"
+          className="soft-button-secondary"
         >
           Reset Bracket
         </button>
@@ -3810,39 +3746,88 @@ export function BracketSection({
       ) : bracket.status === "Draft" ? null : (
         <div className="space-y-4">
           {matches.length > 0 && (
-            <div className="soft-card flex flex-wrap items-end gap-3 !p-3">
-              <div>
-                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                  Mulai (hari 1)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={schedStart}
-                  onChange={(e) => setSchedStart(e.target.value)}
-                  className="soft-input !py-1.5 text-sm"
-                />
+            <div className="soft-card !p-3 space-y-3">
+              {/* Mode toggle: Auto fills the whole bracket from a formula;
+               *  Manual hides the auto controls so admin sets time per
+               *  match via each card's calendar input. */}
+              <div
+                role="tablist"
+                aria-label="Mode penjadwalan"
+                className="inline-flex rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5 text-xs font-semibold"
+              >
+                <button
+                  role="tab"
+                  type="button"
+                  aria-selected={scheduleMode === "auto"}
+                  onClick={() => setScheduleMode("auto")}
+                  className={
+                    "rounded-full px-3 py-1 transition-colors " +
+                    (scheduleMode === "auto"
+                      ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+                  }
+                >
+                  Auto Jadwal
+                </button>
+                <button
+                  role="tab"
+                  type="button"
+                  aria-selected={scheduleMode === "manual"}
+                  onClick={() => setScheduleMode("manual")}
+                  className={
+                    "rounded-full px-3 py-1 transition-colors " +
+                    (scheduleMode === "manual"
+                      ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+                  }
+                >
+                  Set Manual
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                  Paralel/slot
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={schedParallel}
-                  onChange={(e) => setSchedParallel(Number(e.target.value) || 1)}
-                  className="soft-input !py-1.5 w-20 text-sm"
-                />
-              </div>
-              <button onClick={autoSchedule} disabled={schedBusy} className="btn-primary">
-                {schedBusy ? "Mengisi…" : "Auto Jadwal"}
-              </button>
-              <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                Tiap ronde = 1 hari, mulai jam yang sama (match paralel barengan,
-                slot berikutnya +30 menit). Winner Bracket dulu, lalu tiap ronde
-                Lower Bracket di hari sendiri jam sama, terus Grand Final. BYE
-                di-skip. Bisa diubah per match di kartunya.
-              </p>
+
+              {scheduleMode === "auto" ? (
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                      Mulai (hari 1)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={schedStart}
+                      onChange={(e) => setSchedStart(e.target.value)}
+                      className="soft-input !py-1.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                      Paralel/slot
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={schedParallel}
+                      onChange={(e) => setSchedParallel(Number(e.target.value) || 1)}
+                      className="soft-input !py-1.5 w-20 text-sm"
+                    />
+                  </div>
+                  <button onClick={autoSchedule} disabled={schedBusy} className="soft-button-primary">
+                    {schedBusy ? "Mengisi…" : "Isi Otomatis"}
+                  </button>
+                  <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                    Tiap ronde = 1 hari, mulai jam yang sama (match paralel barengan,
+                    slot berikutnya +30 menit). Winner Bracket dulu, lalu tiap ronde
+                    Lower Bracket di hari sendiri jam sama, terus Grand Final. BYE
+                    di-skip. Bisa diubah per match di kartunya.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                  Mode manual aktif — set tanggal &amp; jam tiap match langsung di
+                  kartu match-nya (klik kalender di tiap kartu). Berguna kalau
+                  jadwal turnamen lu ada hari kosong, jam break, atau reschedule
+                  pas hasil match udah masuk.
+                </p>
+              )}
             </div>
           )}
           {bracket.status === "Finished" && bracket.championTeamName && (

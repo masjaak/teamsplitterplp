@@ -22,6 +22,7 @@
 import { getConvexClient } from "./convex";
 import { anyApi } from "convex/server";
 import { extractErrorMessage } from "./errors";
+import { setAdminLabel } from "./admin-session";
 
 // Browser-only file. The convex deploy pipeline pulls this in
 // transitively when tsc walks the import graph from a backend file
@@ -155,6 +156,12 @@ export async function loginAdminWithPassword(
     password,
   })) as { token: string; expiresAt: number; label: string };
   writeSession({ token: res.token, expiresAt: res.expiresAt });
+  // Sync local "Admin aktif" label with the admin record's label so
+  // audit-log stamps + the dashboard chip both reflect the actual
+  // logged-in admin (not whatever the previous session left in
+  // localStorage). Admin can still rename via the input control —
+  // next login resyncs again.
+  if (res.label) setAdminLabel(res.label);
   clearLegacyKey();
   return res;
 }

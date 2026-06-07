@@ -150,8 +150,9 @@ export const _insertAdminSession = mutation({
     token: v.string(),
     expiresAt: v.number(),
     label: v.optional(v.string()),
+    adminId: v.optional(v.id("admins")),
   },
-  handler: async (ctx, { token, expiresAt, label }) => {
+  handler: async (ctx, { token, expiresAt, label, adminId }) => {
     const now = Date.now();
     await ctx.db.insert("adminSessions", {
       token,
@@ -159,6 +160,7 @@ export const _insertAdminSession = mutation({
       createdAt: now,
       lastUsedAt: now,
       label,
+      adminId,
     });
     return null;
   },
@@ -344,6 +346,7 @@ export const loginAdmin = action({
       token,
       expiresAt,
       label: admin.label,
+      adminId: admin._id,
     });
     await ctx.runMutation(api.auth._touchAdminLogin, { adminId: admin._id });
     return { token, expiresAt, label: admin.label };
@@ -382,6 +385,37 @@ export const _touchAdminLogin = mutation({
   },
 });
 
+
+/**
+ * Resolve the admin account associated with the current session token.
+ * Returns null when:
+ *   - the token is missing/invalid/expired
+ *   - the session was minted via PIN-only (no `adminId` link)
+ *   - the linked admin row was since deleted
+ *
+ * The dashboard subscribes via useQuery so a rename in /admin/admins
+ * flows through to the "Admin aktif" chip without a re-login.
+ */
+export const getCurrentAdmin = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    if (!adminToken || adminToken.length < 16) return null;
+    const session = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_token", (q) => q.eq("token", adminToken))
+      .unique();
+    if (!session) return null;
+    if (session.expiresAt <= Date.now()) return null;
+    if (!session.adminId) return null;
+    const admin = await ctx.db.get(session.adminId);
+    if (!admin) return null;
+    return {
+      _id: admin._id,
+      username: admin.username,
+      label: admin.label,
+    };
+  },
+});
 
 /** List admin accounts (no hashes). Requires a valid admin session. */
 export const listAdmins = query({
