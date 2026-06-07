@@ -52,10 +52,24 @@ export const createAuditLog = mutation({
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
+    // Authoritative actor: if the session is linked to a registered
+    // admin account (username+password login), use that account's
+    // live label/username so the Riwayat reflects the real identity
+    // and can't be spoofed via the client-supplied actorLabel. PIN-only
+    // sessions (no adminId) fall back to the passed label.
+    let actorLabel = args.actorLabel || "Admin";
+    const session = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_token", (q) => q.eq("token", args.adminToken))
+      .unique();
+    if (session?.adminId) {
+      const admin = await ctx.db.get(session.adminId);
+      if (admin) actorLabel = admin.label || admin.username;
+    }
     return await ctx.db.insert("auditLogs", {
       roomId: args.roomId,
       action: args.action,
-      actorLabel: args.actorLabel || "Admin",
+      actorLabel,
       targetType: args.targetType,
       targetId: args.targetId,
       targetLabel: clip(args.targetLabel, TARGET_LABEL_MAX),

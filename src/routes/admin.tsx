@@ -40,7 +40,6 @@ import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import { TournamentBuilderPanel } from "@/components/bracket/TournamentBuilderPanel";
 import {
   ADMIN_LABEL_DEFAULT,
-  ADMIN_LABEL_MAX_LENGTH,
   getAdminLabel,
   setAdminLabel as persistAdminLabel,
 } from "@/lib/admin-session";
@@ -862,13 +861,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <AdminSessionLabelControl
-                value={adminLabel}
-                onChange={(next) => {
-                  persistAdminLabel(next);
-                  setAdminLabelState(getAdminLabel());
-                }}
-              />
+              <AdminSessionLabelControl value={adminLabel} />
               <button
                 type="button"
                 onClick={() => {
@@ -3160,69 +3153,18 @@ function SettingField({
 // All localStorage / mutation logic lives in src/lib/admin-session.ts
 // + src/lib/audit-log.ts; this module is just the UI layer.
 
-function AdminSessionLabelControl({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-
-  // Reset the local draft when the parent's value flips (e.g. another
-  // tab updated localStorage and the page reloaded the label).
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="shrink-0 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
-        title="Ubah label admin yang muncul di Riwayat Admin."
-      >
-        Admin aktif: <span className="text-[var(--ink)]">{value}</span>
-      </button>
-    );
-  }
-
+function AdminSessionLabelControl({ value }: { value: string }) {
+  // Read-only indicator. Identity is driven by the logged-in admin
+  // account (synced from the `admins` record via getCurrentAdmin), so
+  // it can't be hand-edited here — that keeps Riwayat Admin honest.
   return (
-    <form
-      className="flex shrink-0 items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onChange(draft);
-        setEditing(false);
-      }}
+    <div
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)]"
+      title="Identitas admin yang sedang login — tercatat di Riwayat Admin."
     >
-      <input
-        autoFocus
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        maxLength={ADMIN_LABEL_MAX_LENGTH}
-        className="soft-input h-8 w-32 px-3 py-1 text-xs"
-        placeholder="Mis: Reza"
-      />
-      <button
-        type="submit"
-        className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-frame)]"
-      >
-        Simpan
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(value);
-          setEditing(false);
-        }}
-        className="text-xs text-[var(--ink-muted)]"
-      >
-        Batal
-      </button>
-    </form>
+      <Lock className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden />
+      Admin aktif: <span className="text-[var(--ink)]">{value}</span>
+    </div>
   );
 }
 
@@ -3515,6 +3457,35 @@ export function BracketSection({
     } finally {
       setSchedBusy(false);
     }
+  };
+  /**
+   * Triggered after a match RESULT is saved or reset. When the admin
+   * is in Auto Jadwal mode, downstream matches should reflect the
+   * latest topology (winner advanced into next slot) on the same
+   * formula, so we silently re-run autoSchedule. No-ops in Manual
+   * mode or when start time isn't set yet.
+   */
+  const autoRescheduleIfNeeded = () => {
+    if (scheduleMode !== "auto") return;
+    if (!schedStart) return;
+    if (matches.length === 0) return;
+    const items = computeAutoSchedule(
+      matches,
+      {
+        startLocal: schedStart,
+        parallelPerSlot: schedParallel,
+        slotGapMinutes: 30,
+      },
+      roomTz,
+    );
+    if (items.length === 0) return;
+    setMatchTimesBulk(items)
+      .then(() => reload())
+      .catch((e) =>
+        toast.error(
+          extractErrorMessage(e, "Gagal sinkron jadwal otomatis."),
+        ),
+      );
   };
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
@@ -3846,6 +3817,7 @@ export function BracketSection({
                 matches={matches}
                 players={players}
                 onChanged={reload}
+                onResultChanged={autoRescheduleIfNeeded}
                 roomId={roomId}
                 actorLabel={actorLabel}
               />
@@ -3855,12 +3827,17 @@ export function BracketSection({
                 players={players}
                 mode="admin"
                 scheduleTz={roomTz}
-                onSetMatchTime={(matchId, time) =>
-                  setMatchTime(matchId, time)
-                    .then(() => reload())
-                    .catch((e) =>
-                      toast.error(extractErrorMessage(e, "Gagal set jam match.")),
-                    )
+                onSetMatchTime={
+                  scheduleMode === "auto"
+                    ? undefined
+                    : (matchId, time) =>
+                        setMatchTime(matchId, time)
+                          .then(() => reload())
+                          .catch((e) =>
+                            toast.error(
+                              extractErrorMessage(e, "Gagal set jam match."),
+                            ),
+                          )
                 }
                 onEditMatch={(matchId) => {
                   setBracketView("list");
@@ -3892,6 +3869,7 @@ export function BracketSection({
                         match={m}
                         players={players}
                         onChanged={reload}
+                        onResultChanged={autoRescheduleIfNeeded}
                         roomId={roomId}
                         actorLabel={actorLabel}
                       />
@@ -3905,12 +3883,17 @@ export function BracketSection({
               players={players}
               mode="admin"
               scheduleTz={roomTz}
-              onSetMatchTime={(matchId, time) =>
-                setMatchTime(matchId, time)
-                  .then(() => reload())
-                  .catch((e) =>
-                    toast.error(extractErrorMessage(e, "Gagal set jam match.")),
-                  )
+              onSetMatchTime={
+                scheduleMode === "auto"
+                  ? undefined
+                  : (matchId, time) =>
+                      setMatchTime(matchId, time)
+                        .then(() => reload())
+                        .catch((e) =>
+                          toast.error(
+                            extractErrorMessage(e, "Gagal set jam match."),
+                          ),
+                        )
               }
               onEditMatch={(matchId) => {
                 setBracketView("list");
@@ -3942,12 +3925,14 @@ function DoubleElimEditor({
   matches,
   players,
   onChanged,
+  onResultChanged,
   roomId,
   actorLabel,
 }: {
   matches: BracketMatchRow[];
   players: Player[];
   onChanged: () => void;
+  onResultChanged?: () => void;
   roomId: string;
   actorLabel: string;
 }) {
@@ -3973,6 +3958,7 @@ function DoubleElimEditor({
                   match={m}
                   players={players}
                   onChanged={onChanged}
+                  onResultChanged={onResultChanged}
                   roomId={roomId}
                   actorLabel={actorLabel}
                 />
@@ -3989,12 +3975,17 @@ function BracketMatchCard({
   match,
   players,
   onChanged,
+  onResultChanged,
   roomId,
   actorLabel,
 }: {
   match: BracketMatchRow;
   players: Player[];
   onChanged: () => void;
+  /** Fires after a match RESULT changes (Save / Reset). Used by the
+   *  parent to re-run autoSchedule when scheduleMode === "auto" so
+   *  downstream matches' times stay in sync as winners advance. */
+  onResultChanged?: () => void;
   roomId: string;
   actorLabel: string;
 }) {
@@ -4067,6 +4058,7 @@ function BracketMatchCard({
       });
       toast.success("Hasil disimpan.");
       onChanged();
+      onResultChanged?.();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan."));
     } finally {
@@ -4088,6 +4080,7 @@ function BracketMatchCard({
       });
       toast.success("Hasil di-reset.");
       onChanged();
+      onResultChanged?.();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal reset."));
     } finally {
