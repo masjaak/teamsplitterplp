@@ -52,15 +52,17 @@ export function PortalGate({ route, children }: PortalGateProps) {
             <h1 className="hero-display-md leading-tight">
               <AnimatedTitle text={decision.title} />
             </h1>
-            <div className="mx-auto mt-4 max-w-md space-y-1 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+            <div className="mx-auto mt-4 max-w-md space-y-1.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
               {splitIntoSentences(decision.subtitle).map((s, i) => (
-                <p key={i}>{s}</p>
+                <p key={i} className="text-balance">
+                  {s}
+                </p>
               ))}
             </div>
 
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2 text-xs text-[var(--ink-muted)]">
+            <div className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2 text-xs text-[var(--ink-muted)]">
               <CoffeeSteaming />
-              <span>Auto-refresh tiap detik · gak perlu reload</span>
+              <span className="text-balance">Auto-refresh tiap detik, gak perlu reload</span>
             </div>
 
             <p className="mt-8 text-xs text-[var(--ink-muted)]">
