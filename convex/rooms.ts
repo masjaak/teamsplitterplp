@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 import {
   normalizeRoomSlug,
   validateRoomSlug,
@@ -166,6 +167,7 @@ export const getRoomByCode = query({
 
 export const createRoom = mutation({
   args: {
+    adminToken: v.string(),
     title: v.optional(v.string()),
     matchTime: v.optional(v.string()),
     registrationDeadline: v.optional(v.string()),
@@ -180,6 +182,7 @@ export const createRoom = mutation({
     timezoneLabel: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     let roomCode = "";
 
     // -------- Custom slug path --------
@@ -260,6 +263,7 @@ export const createRoom = mutation({
 
 export const updateRoom = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("rooms"),
     patch: v.object({
       title: v.optional(v.string()),
@@ -273,7 +277,8 @@ export const updateRoom = mutation({
       timezoneLabel: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, { id, patch }) => {
+  handler: async (ctx, { adminToken, id, patch }) => {
+    await requireAdmin(ctx, adminToken);
     const existing = await ctx.db.get(id);
 
     if (!existing) {
@@ -411,9 +416,11 @@ export const closeRoom = mutation({
 
 export const archiveRoom = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("rooms"),
   },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -434,9 +441,11 @@ export const archiveRoom = mutation({
 
 export const finishRoom = mutation({
   args: {
+    adminToken: v.string(),
     id: v.id("rooms"),
   },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -522,8 +531,9 @@ export const deleteRoom = mutation({
  * already gated by typed-roomCode confirmation client-side.
  */
 export const deleteRoomWithCascade = mutation({
-  args: { id: v.id("rooms") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("rooms") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(id);
     if (!room) {
       throw new ConvexError("Room tidak ditemukan.");

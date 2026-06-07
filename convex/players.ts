@@ -9,6 +9,7 @@ import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
+import { requireAdmin } from "./admin_auth";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -397,8 +398,9 @@ export const updatePlayer = mutation({
 });
 
 export const deletePlayer = mutation({
-  args: { id: v.id("players") },
-  handler: async (ctx, { id }) => {
+  args: { adminToken: v.string(), id: v.id("players") },
+  handler: async (ctx, { adminToken, id }) => {
+    await requireAdmin(ctx, adminToken);
     await ctx.db.delete(id);
     return null;
   },
@@ -653,6 +655,7 @@ export const substitutePlayer = mutation({
  */
 export const assignTeamsToPlayers = mutation({
   args: {
+    adminToken: v.string(),
     roomCode: v.string(),
     assignments: v.array(
       v.object({
@@ -666,7 +669,8 @@ export const assignTeamsToPlayers = mutation({
       }),
     ),
   },
-  handler: async (ctx, { roomCode, assignments }) => {
+  handler: async (ctx, { adminToken, roomCode, assignments }) => {
+    await requireAdmin(ctx, adminToken);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))

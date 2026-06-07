@@ -25,7 +25,14 @@ import {
 import { getDummyTeamNames } from "@/lib/dummy-team-names";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 
-const COUNTS = [4, 8, 16, 32, 64];
+// Common tournament sizes. Single Elimination accepts ANY value here
+// (BYE seats auto-resolve at Start Tournament). Double Elimination
+// requires a power of 2 — the validator under the format radio
+// surfaces a "butuh pow2" warning if the selected count isn't 4 / 8
+// / 16 / 32 / 64. Math reference (5v5 mabar):
+//   5 × 16 = 80 player  ·  5 × 18 = 90 player  ·  5 × 20 = 100
+//   5 × 24 = 120         ·  5 × 32 = 160        ·  5 × 64 = 320
+const COUNTS = [4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 64];
 
 const isR1 = (m: BracketMatchRow) =>
   m.bracketSection ? m.bracketSection === "winner" && m.round === 1 : m.round === 1;

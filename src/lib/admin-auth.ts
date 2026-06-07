@@ -169,3 +169,42 @@ export async function logoutAdmin(): Promise<void> {
 export function describeAdminAuthError(err: unknown): string {
   return extractErrorMessage(err, "Gagal verifikasi PIN admin.");
 }
+
+/**
+ * Error thrown by `adminMutation` / the `useAdminMutation` hook when
+ * the local session is missing/expired BEFORE the mutation can be
+ * sent. Frontend should catch + show a "PIN expired, login again"
+ * toast and route the user back to PinGate.
+ */
+export class AdminSessionExpiredError extends Error {
+  constructor() {
+    super("Sesi admin sudah kadaluarsa. Silakan login ulang.");
+    this.name = "AdminSessionExpiredError";
+  }
+}
+
+/**
+ * Ad-hoc admin mutation caller for code that runs OUTSIDE React (lib
+ * functions, services). Auto-injects `adminToken` into args. Throws
+ * `AdminSessionExpiredError` if local session is missing — caller
+ * should surface to user via toast or redirect.
+ *
+ * For React components, prefer `useAdminMutation` from
+ * `./use-admin-mutation` — same auto-injection but follows the
+ * `convex/react` reactive hook pattern.
+ */
+export async function adminMutation<TArgs extends object, TResult>(
+  name: unknown,
+  args: TArgs,
+): Promise<TResult> {
+  const token = getAdminToken();
+  if (!token) throw new AdminSessionExpiredError();
+  const client = getConvexClient();
+  if (!client) {
+    throw new Error("Convex client unavailable.");
+  }
+  return (await client.mutation(name as never, {
+    ...args,
+    adminToken: token,
+  } as never)) as TResult;
+}

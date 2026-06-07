@@ -63,8 +63,9 @@ export function isAdminSessionValid(input: {
  * `submitTeamToRoom`) MUST NOT call this — they're anonymous by
  * design.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function requireAdmin(
-  ctx: { db: { query: (table: string) => any } },
+  ctx: any,
   adminToken: string | undefined,
 ): Promise<{ _id: unknown; expiresAt: number; label?: string }> {
   if (!adminToken || typeof adminToken !== "string" || adminToken.length < 16) {
