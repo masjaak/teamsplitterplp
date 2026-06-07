@@ -94,49 +94,18 @@ export const verifyAdminPin = action({
     pin: v.string(),
     label: v.optional(v.string()),
   },
-  handler: async (ctx, { pin, label }): Promise<{
+  handler: async (_ctx, _args): Promise<{
     token: string;
     expiresAt: number;
   }> => {
-    const expected = process.env.ADMIN_PIN;
-    if (!expected || expected.length === 0) {
-      throw new ConvexError(
-        "ADMIN_PIN belum di-set di Convex env. Hubungi maintainer.",
-      );
-    }
-
-    // Step 1 — rate limit BEFORE comparing PIN. Pulls recent attempts
-    // and asks the pure helper if we should accept this attempt.
-    const recent = (await ctx.runQuery(api.auth._listRecentPinAttempts, {})) as Array<{
-      success: boolean;
-      attemptedAt: number;
-    }>;
-    const decision = evaluatePinAttemptRateLimit(recent, Date.now());
-    if (!decision.allowed) {
-      const minutes = Math.max(1, Math.ceil(decision.retryAfterMs / 60_000));
-      throw new ConvexError(
-        `Terlalu banyak percobaan PIN. Coba lagi dalam ~${minutes} menit.`,
-      );
-    }
-
-    const ok = constantTimeEqual(pin, expected);
-    // Step 2 — log the attempt regardless of outcome. Used for the
-    // next call's rate-limit decision and for ad-hoc audits.
-    await ctx.runMutation(api.auth._logPinAttempt, { success: ok });
-
-    if (!ok) {
-      // Generic message — never confirm "PIN benar" or "PIN salah" with
-      // different wording, so attackers can't probe length / structure.
-      throw new ConvexError("PIN salah.");
-    }
-    const token = randomToken(TOKEN_BYTES);
-    const expiresAt = Date.now() + SESSION_TTL_MS;
-    await ctx.runMutation(api.auth._insertAdminSession, {
-      token,
-      expiresAt,
-      label,
-    });
-    return { token, expiresAt };
+    // PIN-only login was disabled by design — the master PIN is now
+    // exclusively a setup key for `registerAdmin`. The action stays
+    // exported (callsites + types still reference it) but always
+    // rejects so an attacker who knows the PIN can't curl their way
+    // past the new password gate.
+    throw new ConvexError(
+      "Login PIN dinonaktifkan. Pakai username + password di /admin.",
+    );
   },
 });
 

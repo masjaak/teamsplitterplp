@@ -14,12 +14,9 @@ import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
 import {
   type BrandedTeam,
 } from "@/lib/branded-teams";
-import {
-  loginAdmin,
-  getAdminToken,
-  describeAdminAuthError,
-} from "@/lib/admin-auth";
+import { getAdminToken } from "@/lib/admin-auth";
 import { getAdminLabel } from "@/lib/admin-session";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { BracketSection } from "./admin";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({
@@ -37,7 +34,13 @@ function AdminBracketRoute() {
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
-  if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+  if (!unlocked)
+    return (
+      <AdminLoginGate
+        pageTitle="Bracket Match"
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
   return <BracketRoomShell />;
 }
 
@@ -141,56 +144,3 @@ function BracketRoomShell() {
   );
 }
 
-function PinGate({ onUnlock }: { onUnlock: () => void }) {
-  const [value, setValue] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!value.trim()) {
-      toast.error("PIN belum diisi.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await loginAdmin(value, getAdminLabel());
-      onUnlock();
-    } catch (err) {
-      toast.error(describeAdminAuthError(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-  return (
-    <div className="page-shell">
-      <div className="page-frame flex min-h-[60vh] items-center justify-center">
-        <form
-          onSubmit={submit}
-          className="soft-card w-full max-w-sm space-y-4 p-6"
-        >
-          <div>
-            <p className="eyebrow">Admin</p>
-            <h1 className="text-xl font-semibold text-[var(--ink)]">
-              Bracket Match
-            </h1>
-          </div>
-          <input
-            type="password"
-            className="soft-input"
-            placeholder="PIN admin"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            autoFocus
-            disabled={submitting}
-          />
-          <button
-            type="submit"
-            className="soft-button-primary w-full justify-center"
-            disabled={submitting}
-          >
-            {submitting ? "Memverifikasi…" : "Buka"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}

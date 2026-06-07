@@ -12,11 +12,8 @@ import { resolveProvince } from "@/services/provinceResolver";
 import { geocodeCity } from "@/services/geocodingService";
 import { computeQuality, type QualityReport } from "@/services/dataQuality";
 import { getAdminLabel } from "@/lib/admin-session";
-import {
-  loginAdmin,
-  getAdminToken,
-  describeAdminAuthError,
-} from "@/lib/admin-auth";
+import { getAdminToken } from "@/lib/admin-auth";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import {
   publishSnapshot,
   archiveSnapshot,
@@ -43,62 +40,16 @@ function AdminDistributionRoute() {
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
-  if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+  if (!unlocked)
+    return (
+      <AdminLoginGate
+        pageTitle="Community Analytics"
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
   return <CommunityAnalytics />;
 }
 
-function PinGate({ onUnlock }: { onUnlock: () => void }) {
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  return (
-    <main className="page-shell calm flex items-center justify-center">
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!pin.trim()) {
-            setError("PIN belum diisi.");
-            return;
-          }
-          setSubmitting(true);
-          setError("");
-          try {
-            await loginAdmin(pin, getAdminLabel());
-            onUnlock();
-          } catch (err) {
-            setError(describeAdminAuthError(err));
-          } finally {
-            setSubmitting(false);
-          }
-        }}
-        className="soft-card mx-auto w-full max-w-[420px] p-7"
-      >
-        <h1 className="hero-display-md">Community Analytics</h1>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">Masukkan PIN admin.</p>
-        <input
-          type="password"
-          value={pin}
-          onChange={(e) => {
-            setPin(e.target.value);
-            setError("");
-          }}
-          className="soft-input mt-5"
-          placeholder="PIN"
-          autoFocus
-          disabled={submitting}
-        />
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        <button
-          type="submit"
-          className="soft-button-primary mt-5"
-          disabled={submitting}
-        >
-          {submitting ? "Memverifikasi…" : "Masuk"}
-        </button>
-      </form>
-    </main>
-  );
-}
 
 interface Preview {
   name: string;

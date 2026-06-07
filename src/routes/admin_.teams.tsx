@@ -8,12 +8,8 @@ import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { setTeamDisabled } from "@/lib/teams";
 import { extractErrorMessage } from "@/lib/errors";
-import {
-  loginAdmin,
-  getAdminToken,
-  describeAdminAuthError,
-} from "@/lib/admin-auth";
-import { getAdminLabel } from "@/lib/admin-session";
+import { getAdminToken } from "@/lib/admin-auth";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 
 export const Route = createFileRoute("/admin_/teams")({
   head: () => ({ meta: [{ title: "Team Management — Admin" }] }),
@@ -30,7 +26,13 @@ function AdminTeamsRoute() {
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
-  if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+  if (!unlocked)
+    return (
+      <AdminLoginGate
+        pageTitle="Team Management"
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
   return <TeamManagement />;
 }
 
@@ -132,54 +134,6 @@ function TeamManagement() {
           UI — katalog 20 tim dikurasi di kode (<code>src/lib/branded-teams.ts</code>)
           biar rendering logo di seluruh app tetap stabil.
         </p>
-      </div>
-    </div>
-  );
-}
-
-function PinGate({ onUnlock }: { onUnlock: () => void }) {
-  const [value, setValue] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!value.trim()) {
-      toast.error("PIN belum diisi.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await loginAdmin(value, getAdminLabel());
-      onUnlock();
-    } catch (err) {
-      toast.error(describeAdminAuthError(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-  return (
-    <div className="page-shell">
-      <div className="page-frame flex min-h-[60vh] items-center justify-center">
-        <form onSubmit={submit} className="soft-card w-full max-w-sm space-y-4 p-6">
-          <div>
-            <p className="eyebrow">Admin</p>
-            <h1 className="text-xl font-semibold text-[var(--ink)]">Team Management</h1>
-          </div>
-          <input
-            type="password"
-            className="soft-input"
-            placeholder="PIN admin"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            autoFocus
-          />
-          <button
-            type="submit"
-            className="soft-button-primary w-full justify-center"
-            disabled={submitting}
-          >
-            {submitting ? "Memverifikasi…" : "Buka"}
-          </button>
-        </form>
       </div>
     </div>
   );
