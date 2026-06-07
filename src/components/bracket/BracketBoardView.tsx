@@ -29,6 +29,7 @@
 // at 25%/75% of the pair height — the anchors for the vertical join
 // + horizontal stubs.
 
+import { memo } from "react";
 import { groupByRound, roundLabel } from "@/lib/brackets";
 import type { BracketMatchRow } from "@/lib/brackets";
 import { getMatchNodeView, type MatchNodeView } from "@/lib/bracket-node-view";
@@ -71,7 +72,7 @@ export type BracketBoardViewProps = {
   scheduleTz?: string;
 };
 
-export function BracketBoardView({
+export const BracketBoardView = memo(function BracketBoardView({
   matches,
   players,
   mode,
@@ -195,7 +196,7 @@ export function BracketBoardView({
       </div>
     </div>
   );
-}
+});
 
 function BracketBoardPair({
   pair,

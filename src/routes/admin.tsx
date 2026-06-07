@@ -3464,6 +3464,12 @@ export function BracketSection({
    * latest topology (winner advanced into next slot) on the same
    * formula, so we silently re-run autoSchedule. No-ops in Manual
    * mode or when start time isn't set yet.
+   *
+   * Also short-circuits when the recomputed schedule matches what's
+   * already persisted — avoids redundant `setMatchTimesBulk` round
+   * trips after every Save Result that didn't actually shift any
+   * downstream times. Big perf win when admin enters scores
+   * back-to-back (each save would otherwise rewrite ~all matches).
    */
   const autoRescheduleIfNeeded = () => {
     if (scheduleMode !== "auto") return;
@@ -3479,13 +3485,20 @@ export function BracketSection({
       roomTz,
     );
     if (items.length === 0) return;
-    setMatchTimesBulk(items)
-      .then(() => reload())
-      .catch((e) =>
-        toast.error(
-          extractErrorMessage(e, "Gagal sinkron jadwal otomatis."),
-        ),
-      );
+
+    // Diff: only commit items whose matchTime would actually change.
+    // Big perf win — admins entering scores back-to-back trigger this
+    // helper after every save; without the diff each save would
+    // rewrite all ~15 matches even when nothing shifted.
+    const byId = new Map(matches.map((m) => [m._id as string, m.matchTime]));
+    const changed = items.filter(
+      (it) => byId.get(it.matchId) !== it.matchTime,
+    );
+    if (changed.length === 0) return;
+
+    setMatchTimesBulk(changed).catch((e) =>
+      toast.error(extractErrorMessage(e, "Gagal sinkron jadwal otomatis.")),
+    );
   };
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
@@ -3640,7 +3653,7 @@ export function BracketSection({
             type="button"
             onClick={handleGenerate}
             disabled={busy || teamNames.length < 2}
-            className="soft-button-primary"
+            className="soft-button-secondary !border-amber-500/40 !bg-amber-500/10 !text-amber-800 hover:!bg-amber-500/20"
             title="Buat ulang bracket dari hasil split team (overwrite bracket lama)"
           >
             Buat Ulang Bracket
@@ -3781,7 +3794,7 @@ export function BracketSection({
                       className="soft-input !py-1.5 w-20 text-sm"
                     />
                   </div>
-                  <button onClick={autoSchedule} disabled={schedBusy} className="soft-button-primary">
+                  <button onClick={autoSchedule} disabled={schedBusy} className="soft-button-secondary !bg-[var(--ink)] !text-white !border-[var(--ink)] hover:!bg-[var(--ink-secondary)] hover:!border-[var(--ink-secondary)]">
                     {schedBusy ? "Mengisi…" : "Isi Otomatis"}
                   </button>
                   <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
