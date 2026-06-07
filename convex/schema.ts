@@ -270,5 +270,8 @@ export default defineSchema({
   pinAttempts: defineTable({
     success: v.boolean(),
     attemptedAt: v.number(),
+    // Optional scope key (normalized username) so the limiter is
+    // per-account, not global — one attacker can't lock out everyone.
+    key: v.optional(v.string()),
   }).index("by_attemptedAt", ["attemptedAt"]),
 });

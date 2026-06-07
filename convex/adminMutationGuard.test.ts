@@ -18,11 +18,9 @@ import { describe, expect, it } from "vitest";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 const PUBLIC_BY_DESIGN: Record<string, string> = {
-  // Auth flow itself — pre-auth or self-revoke, not gated by token.
-  "auth.ts:_insertAdminSession": "Internal-only, called by verifyAdminPin action.",
-  "auth.ts:_logPinAttempt": "Internal-only, called by verifyAdminPin to record rate-limit attempts.",
-  "auth.ts:_insertAdmin": "Internal-only, called by registerAdmin action.",
-  "auth.ts:_touchAdminLogin": "Internal-only, called by loginAdminWithPassword action to stamp lastLoginAt.",
+  // Auth flow — self-revoke logout (caller proves token possession).
+  // The _insert*/_log*/_touch* helpers are now internalMutation /
+  // internalQuery (NOT client-callable), so they no longer belong here.
   "auth.ts:revokeAdminSession": "Logout — caller already proves possession of token.",
 
   // Public registration forms — anonymous players self-register from the

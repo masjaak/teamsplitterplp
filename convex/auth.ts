@@ -1,7 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation, query } from "./_generated/server";
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import { action, mutation, query, internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import {
   evaluatePinAttemptRateLimit,
@@ -114,7 +113,7 @@ export const verifyAdminPin = action({
  * Underscore prefix is convention for "don't call from frontend".
  * Convex doesn't enforce that, but we're consistent.
  */
-export const _insertAdminSession = mutation({
+export const _insertAdminSession = internalMutation({
   args: {
     token: v.string(),
     expiresAt: v.number(),
@@ -155,16 +154,20 @@ export const revokeAdminSession = mutation({
  * by the rate-limit window plus a safety margin (just take the last
  * 100 entries — far more than the limiter ever needs).
  */
-export const _listRecentPinAttempts = query({
-  args: {},
-  handler: async (ctx) => {
+export const _listRecentPinAttempts = internalQuery({
+  args: { key: v.optional(v.string()) },
+  handler: async (ctx, { key }) => {
     const cutoff = Date.now() - PIN_RATE_LIMIT_WINDOW_MS - 5_000;
     const rows = await ctx.db
       .query("pinAttempts")
       .withIndex("by_attemptedAt", (q) => q.gt("attemptedAt", cutoff))
       .order("desc")
-      .take(100);
-    return rows.map((r) => ({ success: r.success, attemptedAt: r.attemptedAt }));
+      .take(200);
+    // Per-account scoping: when a key (normalized username) is given,
+    // only that account's attempts count toward its limit — so flooding
+    // one username can't lock everyone else out.
+    const scoped = key === undefined ? rows : rows.filter((r) => r.key === key);
+    return scoped.map((r) => ({ success: r.success, attemptedAt: r.attemptedAt }));
   },
 });
 
@@ -172,12 +175,13 @@ export const _listRecentPinAttempts = query({
  * Internal — log a single PIN attempt. Called by `verifyAdminPin`
  * after the constant-time compare, regardless of success.
  */
-export const _logPinAttempt = mutation({
-  args: { success: v.boolean() },
-  handler: async (ctx, { success }) => {
+export const _logPinAttempt = internalMutation({
+  args: { success: v.boolean(), key: v.optional(v.string()) },
+  handler: async (ctx, { success, key }) => {
     await ctx.db.insert("pinAttempts", {
       success,
       attemptedAt: Date.now(),
+      key,
     });
     return null;
   },
@@ -193,7 +197,7 @@ export const _logPinAttempt = mutation({
 // `requireAdmin` keeps working unchanged.
 // ---------------------------------------------------------------------------
 
-const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 600_000; // OWASP 2023 min for PBKDF2-HMAC-SHA256
 
 function hexToBytes(hex: string): Uint8Array {
   const out = new Uint8Array(hex.length / 2);
@@ -251,14 +255,14 @@ export const registerAdmin = action({
     if (u.length < 3) throw new ConvexError("Username minimal 3 karakter.");
     if (password.length < 8) throw new ConvexError("Password minimal 8 karakter.");
 
-    const existing = (await ctx.runQuery(api.auth._getAdminByUsername, {
+    const existing = (await ctx.runQuery(internal.auth._getAdminByUsername, {
       username: u,
     })) as { _id: unknown } | null;
     if (existing) throw new ConvexError("Username sudah dipakai.");
 
     const salt = randomToken(16);
     const passwordHash = await pbkdf2Hex(password, salt, PBKDF2_ITERATIONS);
-    await ctx.runMutation(api.auth._insertAdmin, {
+    await ctx.runMutation(internal.auth._insertAdmin, {
       username: u,
       passwordHash,
       salt,
@@ -279,7 +283,10 @@ export const loginAdmin = action({
     ctx,
     { username, password },
   ): Promise<{ token: string; expiresAt: number; label: string }> => {
-    const recent = (await ctx.runQuery(api.auth._listRecentPinAttempts, {})) as Array<{
+    const u = normUsername(username);
+    const recent = (await ctx.runQuery(internal.auth._listRecentPinAttempts, {
+      key: u,
+    })) as Array<{
       success: boolean;
       attemptedAt: number;
     }>;
@@ -291,8 +298,7 @@ export const loginAdmin = action({
       );
     }
 
-    const u = normUsername(username);
-    const admin = (await ctx.runQuery(api.auth._getAdminByUsername, {
+    const admin = (await ctx.runQuery(internal.auth._getAdminByUsername, {
       username: u,
     })) as
       | { _id: Id<"admins">; passwordHash: string; salt: string; iterations: number; label: string }
@@ -306,23 +312,23 @@ export const loginAdmin = action({
       admin ? admin.iterations : PBKDF2_ITERATIONS,
     );
     const ok = admin ? constantTimeEqual(candidate, admin.passwordHash) : false;
-    await ctx.runMutation(api.auth._logPinAttempt, { success: ok });
+    await ctx.runMutation(internal.auth._logPinAttempt, { success: ok, key: u });
     if (!ok || !admin) throw new ConvexError("Username atau password salah.");
 
     const token = randomToken(TOKEN_BYTES);
     const expiresAt = Date.now() + SESSION_TTL_MS;
-    await ctx.runMutation(api.auth._insertAdminSession, {
+    await ctx.runMutation(internal.auth._insertAdminSession, {
       token,
       expiresAt,
       label: admin.label,
       adminId: admin._id,
     });
-    await ctx.runMutation(api.auth._touchAdminLogin, { adminId: admin._id });
+    await ctx.runMutation(internal.auth._touchAdminLogin, { adminId: admin._id });
     return { token, expiresAt, label: admin.label };
   },
 });
 
-export const _getAdminByUsername = query({
+export const _getAdminByUsername = internalQuery({
   args: { username: v.string() },
   handler: async (ctx, { username }) => {
     return await ctx.db
@@ -332,7 +338,7 @@ export const _getAdminByUsername = query({
   },
 });
 
-export const _insertAdmin = mutation({
+export const _insertAdmin = internalMutation({
   args: {
     username: v.string(),
     passwordHash: v.string(),
@@ -346,7 +352,7 @@ export const _insertAdmin = mutation({
   },
 });
 
-export const _touchAdminLogin = mutation({
+export const _touchAdminLogin = internalMutation({
   args: { adminId: v.id("admins") },
   handler: async (ctx, { adminId }) => {
     await ctx.db.patch(adminId, { lastLoginAt: Date.now() });
