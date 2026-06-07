@@ -136,6 +136,29 @@ export async function countValidPlayers(): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
+// Portal maintenance toggle (Hybrid C scope).
+// Pairs with `<PortalGate>` on public routes — when status flips to
+// "maintenance", homepage + room registration show the bapak-bapak
+// overlay. Bracket / map / team detail stay open.
+// ---------------------------------------------------------------------------
+
+export type PortalStatusInput = "open" | "maintenance";
+
+export async function setPortalStatus(input: {
+  id: string;
+  status: PortalStatusInput;
+  message?: string;
+  subtext?: string;
+}): Promise<void> {
+  await adminMutation(api.settings.setPortalStatus, {
+    id: input.id,
+    status: input.status,
+    message: input.message,
+    subtext: input.subtext,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Registration state helpers (unchanged)
 // ---------------------------------------------------------------------------
 

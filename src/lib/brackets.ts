@@ -156,6 +156,13 @@ export async function setMatchTime(
   await adminMutation(api.brackets.setMatchTime, { matchId, matchTime });
 }
 
+/** Admin: bulk-set match schedule labels (auto-schedule). */
+export async function setMatchTimesBulk(
+  items: Array<{ matchId: string; matchTime: string }>,
+): Promise<void> {
+  await adminMutation(api.brackets.setMatchTimesBulk, { items });
+}
+
 export async function resetMatchResult(matchId: string): Promise<void> {
   await adminMutation(api.brackets.resetMatchResult, { matchId });
 }

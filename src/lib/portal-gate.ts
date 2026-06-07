@@ -1,0 +1,88 @@
+// Pure helper backing the PortalGate. Lives in `src/lib/` so both the
+// frontend (PortalGate component) and the Convex backend defense-in-
+// depth (`submitPlayerToRoom` / `submitTeamToRoom` guard) can import
+// the same logic.
+//
+// State machine:
+//   portal_status:
+//     ┌─────────┐  admin toggles    ┌──────────────┐
+//     │  open   │ ────────────────► │ maintenance  │
+//     │ (default)│                   │              │
+//     └─────────┘ ◄──────────────── └──────────────┘
+//                    admin toggles
+//
+// Hybrid C scope (per design decision):
+//   homepage, room-register      → GATED in maintenance
+//   bracket-public, distribution-map, team-detail → ALWAYS open (read-only)
+//   admin, admin-sub             → ALWAYS open (admin must keep working)
+
+export type PortalStatus = "open" | "maintenance";
+
+export type PortalSettingsLike = {
+  portalStatus?: string | undefined;
+  portalMessage?: string | undefined;
+  portalSubtext?: string | undefined;
+};
+
+export type PortalRoute =
+  | "homepage"
+  | "room-register"
+  | "bracket-public"
+  | "distribution-map"
+  | "team-detail"
+  | "admin"
+  | "admin-sub";
+
+export type PortalGateDecision =
+  | { gated: false }
+  | { gated: true; title: string; subtitle: string };
+
+/**
+ * Default copy — bapak-bapak voice, brand-flavored. Used when the admin
+ * hasn't customized the maintenance message or left the inputs blank.
+ */
+export const PORTAL_DEFAULT_TITLE = "Bentar Pak, Lagi Setup…";
+export const PORTAL_DEFAULT_SUBTITLE =
+  "Admin lagi olah data, sambil ngopi dulu ya. Bentar lagi buka, jangan kemana-mana.";
+
+const GATED_ROUTES: ReadonlySet<PortalRoute> = new Set<PortalRoute>([
+  "homepage",
+  "room-register",
+]);
+
+function nonEmptyTrimmed(s: string | undefined): string | null {
+  if (typeof s !== "string") return null;
+  const t = s.trim();
+  return t.length === 0 ? null : t;
+}
+
+export function derivePortalGateState(
+  settings: PortalSettingsLike | null,
+  route: PortalRoute,
+): PortalGateDecision {
+  // Admin + read-only public routes are never gated.
+  if (!GATED_ROUTES.has(route)) return { gated: false };
+
+  // Defensive defaults: null settings (legacy installs, first boot) or
+  // missing/unknown portalStatus → treat as open.
+  if (settings === null) return { gated: false };
+  const status = settings.portalStatus;
+  if (status !== "maintenance") return { gated: false };
+
+  const title = nonEmptyTrimmed(settings.portalMessage) ?? PORTAL_DEFAULT_TITLE;
+  const subtitle =
+    nonEmptyTrimmed(settings.portalSubtext) ?? PORTAL_DEFAULT_SUBTITLE;
+  return { gated: true, title, subtitle };
+}
+
+/**
+ * Server-side check for `submitPlayerToRoom` / `submitTeamToRoom` —
+ * defense in depth so an attacker who edits the client can't bypass
+ * the maintenance state by skipping the React component.
+ */
+export function isPortalMaintenance(
+  settings: PortalSettingsLike | null,
+): boolean {
+  if (settings === null) return false;
+  return settings.portalStatus === "maintenance";
+}

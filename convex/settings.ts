@@ -119,3 +119,57 @@ export const closeRegistration = mutation({
     return null;
   },
 });
+
+
+// ---------------------------------------------------------------------------
+// Portal maintenance toggle — Hybrid C scope.
+// Public homepage + room registration are gated by the PortalGate when
+// status === "maintenance"; bracket / distribution-map / team-detail
+// routes stay open. Admin always passes. The frontend PortalGate
+// component reads `getSettings` reactively, this mutation flips the
+// flag.
+// ---------------------------------------------------------------------------
+
+const PORTAL_STATUSES = ["open", "maintenance"] as const;
+const PORTAL_MESSAGE_MAX = 120;
+const PORTAL_SUBTEXT_MAX = 240;
+
+export const setPortalStatus = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("mabarSettings"),
+    status: v.string(), // "open" | "maintenance"
+    message: v.optional(v.string()),
+    subtext: v.optional(v.string()),
+  },
+  handler: async (ctx, { adminToken, id, status, message, subtext }) => {
+    await requireAdmin(ctx, adminToken);
+
+    const normalized = status.trim().toLowerCase();
+    if (!PORTAL_STATUSES.includes(normalized as (typeof PORTAL_STATUSES)[number])) {
+      throw new ConvexError("Status portal harus 'open' atau 'maintenance'.");
+    }
+    if (message !== undefined && message.length > PORTAL_MESSAGE_MAX) {
+      throw new ConvexError(
+        `Pesan portal terlalu panjang (max ${PORTAL_MESSAGE_MAX} karakter).`,
+      );
+    }
+    if (subtext !== undefined && subtext.length > PORTAL_SUBTEXT_MAX) {
+      throw new ConvexError(
+        `Detail portal terlalu panjang (max ${PORTAL_SUBTEXT_MAX} karakter).`,
+      );
+    }
+
+    const existing = await ctx.db.get(id);
+    if (!existing) throw new ConvexError("Settings tidak ditemukan.");
+
+    await ctx.db.patch(id, {
+      portalStatus: normalized,
+      portalMessage: message?.trim() || undefined,
+      portalSubtext: subtext?.trim() || undefined,
+      portalUpdatedAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});

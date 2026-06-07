@@ -52,6 +52,12 @@ import {
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
+import { setPortalStatus } from "@/lib/mabar-settings";
+import {
+  PORTAL_DEFAULT_TITLE,
+  PORTAL_DEFAULT_SUBTITLE,
+  type PortalSettingsLike,
+} from "@/lib/portal-gate";
 import { MOODS, type Mood } from "@/lib/mood";
 import {
   splitTeams,
@@ -77,7 +83,7 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { compressImageToOgSize } from "@/lib/compress-image";
-import { Upload, Trash2, X } from "lucide-react";
+import { Upload, Trash2, X, Lock, Unlock, Wrench } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, BRANDED_TEAMS, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
@@ -98,6 +104,7 @@ import {
   resetBracket,
   updateMatchResult,
   setMatchTime,
+  setMatchTimesBulk,
   resetMatchResult,
   setMatchMvp,
   groupByRound,
@@ -106,7 +113,7 @@ import {
   type BracketRow,
   type BracketMatchRow,
 } from "@/lib/brackets";
-import { forecastMatchTimes } from "@/lib/match-forecast";
+import { computeAutoSchedule, isoToLocalInput } from "@/lib/match-schedule";
 
 // PIN constant intentionally removed — credentials are now compared
 // server-side via the `auth.verifyAdminPin` Convex action against the
@@ -759,6 +766,8 @@ function Dashboard() {
           </nav>
         </header>
 
+        <PortalToggleCard />
+
         {/* Room section: create / select / share */}
         <RoomSection
           rooms={rooms}
@@ -1047,7 +1056,193 @@ function Dashboard() {
 }
 
 // ============================================================================
-// Room Section: create / select / share / control
+// Portal Toggle: maintenance gate for public homepage + room registration.
+// Bracket public view, distribution map, and team detail share routes
+// stay open. Admin always has access. Server-side defense-in-depth on
+// `submitPlayerToRoom` / `submitTeamToRoom` mirrors the same flag.
+// ============================================================================
+
+function PortalToggleCard() {
+  const settings = useQuery(anyApi.settings.getSettings, {}) as
+    | (PortalSettingsLike & { _id?: string })
+    | null
+    | undefined;
+  const [draftMessage, setDraftMessage] = useState<string>("");
+  const [draftSubtext, setDraftSubtext] = useState<string>("");
+  const [busy, setBusy] = useState<"open" | "maintenance" | null>(null);
+  const [touched, setTouched] = useState(false);
+
+  // Hydrate draft fields from settings on first arrival, but DON'T
+  // overwrite user input mid-typing (admin might be editing the message
+  // while a Convex update arrives).
+  useEffect(() => {
+    if (touched || !settings) return;
+    setDraftMessage(settings.portalMessage ?? "");
+    setDraftSubtext(settings.portalSubtext ?? "");
+  }, [settings, touched]);
+
+  if (settings === undefined) {
+    return (
+      <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-muted)]">
+        Memuat status portal…
+      </div>
+    );
+  }
+  if (settings === null) {
+    return null; // settings row not yet bootstrapped — homepage will trigger it
+  }
+
+  const isMaintenance = settings.portalStatus === "maintenance";
+
+  async function applyStatus(status: "open" | "maintenance") {
+    if (!settings || !settings._id) return;
+    setBusy(status);
+    try {
+      await setPortalStatus({
+        id: settings._id,
+        status,
+        message: status === "maintenance" ? draftMessage : undefined,
+        subtext: status === "maintenance" ? draftSubtext : undefined,
+      });
+      toast.success(
+        status === "maintenance"
+          ? "Portal ditutup. Member liat layar maintenance."
+          : "Portal dibuka. Member bisa registrasi lagi.",
+      );
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal ubah status portal."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="mb-6">
+      <div
+        className={`soft-card overflow-hidden p-5 sm:p-6 ${
+          isMaintenance ? "ring-1 ring-amber-500/40" : ""
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                isMaintenance
+                  ? "bg-amber-500/15 text-amber-700"
+                  : "bg-emerald-500/15 text-emerald-700"
+              }`}
+            >
+              {isMaintenance ? (
+                <Wrench className="h-5 w-5" aria-hidden />
+              ) : (
+                <Unlock className="h-5 w-5" aria-hidden />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="eyebrow">Portal · Public Access</p>
+              <h2 className="text-lg font-semibold text-[var(--ink)]">
+                {isMaintenance ? "Lagi Maintenance" : "Portal Open"}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                {isMaintenance
+                  ? "Homepage & form room nge-block. Bracket / map / team detail tetap kebuka."
+                  : "Member bisa akses semua route public."}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
+              isMaintenance
+                ? "bg-amber-500/15 text-amber-700"
+                : "bg-emerald-500/15 text-emerald-700"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isMaintenance ? "bg-amber-500" : "bg-emerald-500"
+              }`}
+            />
+            {isMaintenance ? "Maintenance" : "Open"}
+          </span>
+        </div>
+
+        {/* Message editor — visible always so admin can prepare copy
+            before flipping. Saved together with the toggle. */}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Judul (max 120)
+            </span>
+            <input
+              className="soft-input"
+              placeholder={PORTAL_DEFAULT_TITLE}
+              maxLength={120}
+              value={draftMessage}
+              onChange={(e) => {
+                setDraftMessage(e.target.value);
+                setTouched(true);
+              }}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Subtitle (max 240)
+            </span>
+            <input
+              className="soft-input"
+              placeholder={PORTAL_DEFAULT_SUBTITLE}
+              maxLength={240}
+              value={draftSubtext}
+              onChange={(e) => {
+                setDraftSubtext(e.target.value);
+                setTouched(true);
+              }}
+            />
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-[var(--ink-muted)]">
+          Kosongin = pakai pesan default ala bapak-bapak.
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {!isMaintenance ? (
+            <button
+              type="button"
+              onClick={() => void applyStatus("maintenance")}
+              disabled={busy !== null}
+              className="soft-button-primary inline-flex items-center gap-2 !bg-amber-600 hover:!bg-amber-700"
+            >
+              <Lock className="h-4 w-4" aria-hidden />
+              {busy === "maintenance" ? "Menutup…" : "Tutup Portal"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void applyStatus("open")}
+              disabled={busy !== null}
+              className="soft-button-primary inline-flex items-center gap-2"
+            >
+              <Unlock className="h-4 w-4" aria-hidden />
+              {busy === "open" ? "Membuka…" : "Buka Portal"}
+            </button>
+          )}
+          {isMaintenance && touched && (
+            <button
+              type="button"
+              onClick={() => void applyStatus("maintenance")}
+              disabled={busy !== null}
+              className="soft-button-secondary inline-flex items-center gap-2"
+              title="Re-apply with the edited message"
+            >
+              {busy === "maintenance" ? "Update…" : "Update Pesan"}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ============================================================================
 
 function RoomSection({
@@ -3143,10 +3338,45 @@ function BracketSection({
     | undefined;
   const bracket = board?.bracket ?? null;
   const matches = board?.matches ?? [];
-  const matchForecast = useMemo(
-    () => forecastMatchTimes(matches, roomMatchAt, roomTz),
-    [matches, roomMatchAt, roomTz],
-  );
+  // Auto-schedule controls (admin): bulk-fill date+time for every match,
+  // then fine-tune any match manually on its card.
+  const [schedStart, setSchedStart] = useState("");
+  const [schedPerDay, setSchedPerDay] = useState(4);
+  const [schedParallel, setSchedParallel] = useState(2);
+  const [schedBusy, setSchedBusy] = useState(false);
+  useEffect(() => {
+    setSchedStart((s) => s || isoToLocalInput(roomMatchAt, roomTz));
+  }, [roomMatchAt, roomTz]);
+  const autoSchedule = async () => {
+    if (!schedStart) {
+      toast.error("Isi tanggal & jam mulai dulu.");
+      return;
+    }
+    const items = computeAutoSchedule(
+      matches,
+      {
+        startLocal: schedStart,
+        matchesPerDay: schedPerDay,
+        parallelPerSlot: schedParallel,
+        slotGapMinutes: 30,
+      },
+      roomTz,
+    );
+    if (items.length === 0) {
+      toast.error("Belum ada match buat dijadwalin.");
+      return;
+    }
+    setSchedBusy(true);
+    try {
+      await setMatchTimesBulk(items);
+      toast.success(`Jadwal ${items.length} match diisi otomatis.`);
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal auto-jadwal."));
+    } finally {
+      setSchedBusy(false);
+    }
+  };
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
   // Phase 8 — bracket creation controls.
@@ -3376,6 +3606,53 @@ function BracketSection({
         </EmptyCard>
       ) : bracket.status === "Draft" ? null : (
         <div className="space-y-4">
+          {matches.length > 0 && (
+            <div className="soft-card flex flex-wrap items-end gap-3 !p-3">
+              <div>
+                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                  Mulai (hari 1)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={schedStart}
+                  onChange={(e) => setSchedStart(e.target.value)}
+                  className="soft-input !py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                  Match/hari
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={schedPerDay}
+                  onChange={(e) => setSchedPerDay(Number(e.target.value) || 1)}
+                  className="soft-input !py-1.5 w-20 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                  Paralel/slot
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={schedParallel}
+                  onChange={(e) => setSchedParallel(Number(e.target.value) || 1)}
+                  className="soft-input !py-1.5 w-20 text-sm"
+                />
+              </div>
+              <button onClick={autoSchedule} disabled={schedBusy} className="btn-primary">
+                {schedBusy ? "Mengisi…" : "Auto Jadwal"}
+              </button>
+              <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                Isi jadwal semua match otomatis: match paralel dapet jam sama,
+                slot berikutnya +30 menit, ganti hari tiap {schedPerDay} match
+                (BYE di-skip). Bisa diedit/ubah per match langsung di kartunya.
+              </p>
+            </div>
+          )}
           {bracket.status === "Finished" && bracket.championTeamName && (
             <div className="soft-card bg-secondary/40 p-4">
               <div className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -3400,7 +3677,7 @@ function BracketSection({
                 matches={matches}
                 players={players}
                 mode="admin"
-                forecast={matchForecast}
+                scheduleTz={roomTz}
                 onSetMatchTime={(matchId, time) =>
                   setMatchTime(matchId, time)
                     .then(() => reload())
@@ -3450,7 +3727,7 @@ function BracketSection({
               matches={matches}
               players={players}
               mode="admin"
-              forecast={matchForecast}
+              scheduleTz={roomTz}
               onSetMatchTime={(matchId, time) =>
                 setMatchTime(matchId, time)
                   .then(() => reload())

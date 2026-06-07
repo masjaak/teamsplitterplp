@@ -64,7 +64,6 @@ import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
-import { forecastMatchTimes } from "@/lib/match-forecast";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   derivePlayerMatchResult,
@@ -96,6 +95,7 @@ import { nextExpandedId } from "@/lib/single-accordion";
 import { getDisplayName, getDisplayRole, getDisplaySecondary } from "@/lib/player-display";
 import { clampActiveRoster } from "@/lib/roster-clamp";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
+import { PortalGate } from "@/components/PortalGate";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -155,6 +155,14 @@ const EMPTY_PLAYERS: Player[] = [];
 const NOW_TICK_MS = 60_000;
 
 function RoomForm() {
+  return (
+    <PortalGate route="room-register">
+      <RoomFormInner />
+    </PortalGate>
+  );
+}
+
+function RoomFormInner() {
   const { roomCode } = Route.useParams();
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<
@@ -1553,12 +1561,6 @@ function PublicBracketSectionImpl({
   roomTz?: string;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
-  // Estimated per-match clock times (auto schedule from the room's start
-  // time). A manual override on a match wins at the display layer.
-  const forecast = useMemo(
-    () => forecastMatchTimes(matches, roomMatchAt, roomTz),
-    [matches, roomMatchAt, roomTz],
-  );
   // Public Board / List toggle. Board for true tournament brackets
   // (column layout + connectors); List for casual single-round data
   // (legacy fallback) and for users who prefer the linear schedule.
@@ -1751,19 +1753,19 @@ function PublicBracketSectionImpl({
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
-            <DoubleElimBoard matches={matches} players={players} mode="public" forecast={forecast} />
+            <DoubleElimBoard matches={matches} players={players} mode="public" scheduleTz={roomTz} />
           ) : (
             <BracketBoardView
               matches={matches}
               players={players}
               mode="public"
-              forecast={forecast}
+              scheduleTz={roomTz}
             />
           )}
         </div>
       ) : isDE ? (
         <div className="mt-3">
-          <DoubleElimBoard matches={matches} players={players} mode="public" forecast={forecast} />
+          <DoubleElimBoard matches={matches} players={players} mode="public" scheduleTz={roomTz} />
         </div>
       ) : (
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">

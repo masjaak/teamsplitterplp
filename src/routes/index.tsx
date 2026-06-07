@@ -15,6 +15,7 @@ import {
   pickInitialTab,
   type RoomFilterTab,
 } from "@/lib/room-filter";
+import { PortalGate } from "@/components/PortalGate";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -54,6 +55,14 @@ type RoomCardData = {
 };
 
 function Landing() {
+  return (
+    <PortalGate route="homepage">
+      <LandingInner />
+    </PortalGate>
+  );
+}
+
+function LandingInner() {
   const [rooms, setRooms] = useState<RoomCardData[] | null>(null);
   const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
   // Once the rooms list lands, smart-pick the first non-empty tab so

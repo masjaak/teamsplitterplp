@@ -89,6 +89,15 @@ export default defineSchema({
     closedMessage: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
+    // Portal maintenance toggle. When admin flips this to "maintenance",
+    // the public gates (`/`, `/room/:code` registration) render the
+    // PortalGate maintenance screen. Bracket public view, distribution
+    // map, and admin routes remain accessible. All optional + additive
+    // so existing rows in prod keep validating.
+    portalStatus: v.optional(v.string()), // "open" | "maintenance"
+    portalMessage: v.optional(v.string()), // custom title shown to members
+    portalSubtext: v.optional(v.string()), // custom subtitle / detail
+    portalUpdatedAt: v.optional(v.number()),
   }),
 
   // ---------------------------------------------------------------------------

@@ -36,6 +36,11 @@ import { pairMatchesByNext } from "@/lib/bracket-pairs";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import { getEmptySlotLabel } from "@/lib/bracket-slot-label";
 import {
+  formatMatchSchedule,
+  isoToLocalInput,
+  localInputToIso,
+} from "@/lib/match-schedule";
+import {
   findBrandedTeamByName,
   type BrandedTeam,
 } from "@/lib/branded-teams";
@@ -62,8 +67,8 @@ export type BracketBoardViewProps = {
   /** Admin-only: save a match's scheduled time. When provided + mode admin,
    *  each node shows an inline time input; otherwise the time is read-only. */
   onSetMatchTime?: (matchId: string, time: string) => void;
-  /** matchId → forecasted estimated time label (auto schedule). */
-  forecast?: Map<string, string>;
+  /** Room timezone label for formatting per-match schedules. */
+  scheduleTz?: string;
 };
 
 export function BracketBoardView({
@@ -75,7 +80,7 @@ export function BracketBoardView({
   suppressLegacyNotice,
   compact = false,
   onSetMatchTime,
-  forecast,
+  scheduleTz,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -179,7 +184,7 @@ export function BracketBoardView({
                       showEdit={mode === "admin"}
                       compact={compact}
                       onSetMatchTime={mode === "admin" ? onSetMatchTime : undefined}
-                      forecast={forecast}
+                      scheduleTz={scheduleTz}
                     />
                   ))}
                 </div>
@@ -201,7 +206,7 @@ function BracketBoardPair({
   showEdit,
   compact,
   onSetMatchTime,
-  forecast,
+  scheduleTz,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
@@ -211,7 +216,7 @@ function BracketBoardPair({
   showEdit: boolean;
   compact?: boolean;
   onSetMatchTime?: (matchId: string, time: string) => void;
-  forecast?: Map<string, string>;
+  scheduleTz?: string;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -229,7 +234,7 @@ function BracketBoardPair({
               round={m.round}
               compact={compact}
               onSetMatchTime={onSetMatchTime}
-              forecastTime={forecast?.get(m._id)}
+              scheduleTz={scheduleTz}
             />
             {!isFinalColumn && (
               <span
@@ -294,7 +299,7 @@ function BracketBoardNode({
   round,
   compact,
   onSetMatchTime,
-  forecastTime,
+  scheduleTz,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
@@ -311,8 +316,8 @@ function BracketBoardNode({
   compact?: boolean;
   /** Admin-only: save this match's scheduled time. */
   onSetMatchTime?: (matchId: string, time: string) => void;
-  /** Forecasted estimated time label for this match (auto schedule). */
-  forecastTime?: string;
+  /** Room timezone label (WIB/WITA/WIT) for formatting the schedule. */
+  scheduleTz?: string;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -431,14 +436,16 @@ function BracketBoardNode({
         >
           <ClockIcon />
           <input
+            type="datetime-local"
             key={view.matchTime ?? ""}
-            defaultValue={view.matchTime ?? ""}
-            onBlur={(e) => onSetMatchTime(view.matchId, e.target.value)}
-            placeholder={forecastTime ? `auto ≈ ${forecastTime}` : "set jam"}
-            className="w-full bg-transparent text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            defaultValue={isoToLocalInput(view.matchTime, scheduleTz)}
+            onChange={(e) =>
+              onSetMatchTime(view.matchId, localInputToIso(e.target.value, scheduleTz))
+            }
+            className="w-full bg-transparent text-[11px] text-[var(--ink)] focus:outline-none"
           />
         </div>
-      ) : !isBye && (view.matchTime || forecastTime) ? (
+      ) : !isBye && view.matchTime ? (
         <div
           className={
             "flex items-center gap-1.5 border-t border-[color:var(--line)] " +
@@ -447,11 +454,8 @@ function BracketBoardNode({
         >
           <ClockIcon />
           <span className="font-semibold text-[var(--ink-secondary)]">
-            {view.matchTime || forecastTime}
+            {formatMatchSchedule(view.matchTime, scheduleTz)}
           </span>
-          {!view.matchTime && (
-            <span className="text-[10px] text-[var(--ink-muted)]">· estimasi</span>
-          )}
         </div>
       ) : null}
     </div>

@@ -345,8 +345,34 @@ export const resetMatchResult = mutation({
  * match status / round progression.
  */
 /**
+ * Bulk-set match schedule labels (ISO datetime strings) in one call. Used by
+ * the admin "Auto Jadwal" button. Each item: { matchId, matchTime }.
+ */
+export const setMatchTimesBulk = mutation({
+  args: {
+    adminToken: v.string(),
+    items: v.array(
+      v.object({ matchId: v.id("bracketMatches"), matchTime: v.string() }),
+    ),
+  },
+  handler: async (ctx, { adminToken, items }) => {
+    await requireAdmin(ctx, adminToken);
+    const now = Date.now();
+    for (const it of items) {
+      const m = await ctx.db.get(it.matchId);
+      if (!m) continue;
+      await ctx.db.patch(it.matchId, {
+        matchTime: it.matchTime.trim() || undefined,
+        updatedAt: now,
+      });
+    }
+    return { updated: items.length };
+  },
+});
+
+/**
  * Set (or clear) a match's scheduled time label. Free text so organizers can
- * use "21:00", "21.30 WIB", "setelah QF", etc. Empty string clears it.
+ * use "21:00", an ISO datetime, etc. Empty string clears it.
  */
 export const setMatchTime = mutation({
   args: {

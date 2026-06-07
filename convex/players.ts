@@ -9,7 +9,30 @@ import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
+import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { requireAdmin } from "./admin_auth";
+
+// ---------------------------------------------------------------------------
+// Portal maintenance guard — defense in depth.
+// `submitPlayerToRoom` and `submitTeamToRoom` are public-by-design (no
+// adminToken). When admin flips the global portal to "maintenance",
+// any in-flight or scripted submissions must also bounce, otherwise an
+// attacker who edits the React client could bypass the lockout.
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function rejectIfPortalMaintenance(ctx: any): Promise<void> {
+  const rows = (await ctx.db.query("mabarSettings").collect()) as Array<{
+    portalStatus?: string;
+  }>;
+  if (rows.length === 0) return;
+  const settings = rows[0];
+  if (isPortalMaintenance(settings)) {
+    throw new ConvexError(
+      "Portal lagi maintenance. Admin lagi setup, balik lagi sebentar ya 🛠️",
+    );
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -256,6 +279,7 @@ export const submitPlayerToRoom = mutation({
     ...PLAYER_FIELDS,
   },
   handler: async (ctx, args) => {
+    await rejectIfPortalMaintenance(ctx);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
@@ -869,6 +893,7 @@ export const submitTeamToRoom = mutation({
     reserves: v.array(v.object(TEAM_MEMBER)),
   },
   handler: async (ctx, args) => {
+    await rejectIfPortalMaintenance(ctx);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
