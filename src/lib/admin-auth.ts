@@ -124,6 +124,66 @@ export async function loginAdmin(
 }
 
 /**
+ * Register a new admin account (gated server-side by the master ADMIN_PIN
+ * passed as `setupKey`). Does NOT log in — call `loginAdminWithPassword` after.
+ */
+export async function registerAdminAccount(
+  setupKey: string,
+  username: string,
+  password: string,
+  label?: string,
+): Promise<{ username: string }> {
+  const client = getConvexClient();
+  if (!client) throw new Error("Convex client unavailable.");
+  return (await client.action(anyApi.auth.registerAdmin, {
+    setupKey,
+    username,
+    password,
+    label,
+  })) as { username: string };
+}
+
+/** Log in with username + password. Persists the session like the PIN flow. */
+export async function loginAdminWithPassword(
+  username: string,
+  password: string,
+): Promise<{ token: string; expiresAt: number; label: string }> {
+  const client = getConvexClient();
+  if (!client) throw new Error("Convex client unavailable.");
+  const res = (await client.action(anyApi.auth.loginAdmin, {
+    username,
+    password,
+  })) as { token: string; expiresAt: number; label: string };
+  writeSession({ token: res.token, expiresAt: res.expiresAt });
+  clearLegacyKey();
+  return res;
+}
+
+/** List admin accounts (for an admin-management UI). */
+export async function listAdmins(): Promise<
+  Array<{ _id: string; username: string; label: string; createdAt: number; lastLoginAt?: number }>
+> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) return [];
+  return (await client.query(anyApi.auth.listAdmins, { adminToken: token })) as Array<{
+    _id: string;
+    username: string;
+    label: string;
+    createdAt: number;
+    lastLoginAt?: number;
+  }>;
+}
+
+/** Remove an admin account. */
+export async function removeAdmin(id: string): Promise<void> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  await client.mutation(anyApi.auth.deleteAdmin, { adminToken: token, id });
+}
+
+/**
  * Returns the current admin token if the session exists AND hasn't
  * expired. Otherwise returns null and clears the stale row so the
  * UI can re-prompt PIN.

@@ -51,7 +51,7 @@ export function PortalGate({ route, children }: PortalGateProps) {
             </div>
             <p className="eyebrow mb-2">Pak Login Pak · Maintenance</p>
             <h1 className="hero-display-md leading-tight">{decision.title}</h1>
-            <div className="mx-auto mt-4 max-w-md space-y-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+            <div className="mx-auto mt-4 max-w-md space-y-1 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
               {splitIntoSentences(decision.subtitle).map((s, i) => (
                 <p key={i}>{s}</p>
               ))}

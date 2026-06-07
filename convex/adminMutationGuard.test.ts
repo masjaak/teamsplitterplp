@@ -21,6 +21,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // Auth flow itself — pre-auth or self-revoke, not gated by token.
   "auth.ts:_insertAdminSession": "Internal-only, called by verifyAdminPin action.",
   "auth.ts:_logPinAttempt": "Internal-only, called by verifyAdminPin to record rate-limit attempts.",
+  "auth.ts:_insertAdmin": "Internal-only, called by registerAdmin action.",
+  "auth.ts:_touchAdminLogin": "Internal-only, called by loginAdminWithPassword action to stamp lastLoginAt.",
   "auth.ts:revokeAdminSession": "Logout — caller already proves possession of token.",
 
   // Public registration forms — anonymous players self-register from the

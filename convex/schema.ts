@@ -240,6 +240,19 @@ export default defineSchema({
     label: v.optional(v.string()), // matches `getAdminLabel()` for audit
   }).index("by_token", ["token"]),
 
+  // Admin accounts — username + self-chosen password (PBKDF2-SHA256 hash).
+  // Registration is gated by the master ADMIN_PIN (see auth.registerAdmin),
+  // so only the organizer can mint accounts. Login mints an adminSessions row.
+  admins: defineTable({
+    username: v.string(), // normalized: trim + lowercase
+    passwordHash: v.string(), // hex
+    salt: v.string(), // hex
+    iterations: v.number(),
+    label: v.string(), // display name (for audit stamps)
+    createdAt: v.number(),
+    lastLoginAt: v.optional(v.number()),
+  }).index("by_username", ["username"]),
+
   // ---------------------------------------------------------------------------
   // PIN attempt log — backs the rate limiter on `verifyAdminPin`.
   // Convex actions don't expose request IPs, so this is a global rolling

@@ -46,7 +46,10 @@ import {
 } from "@/lib/admin-session";
 import {
   loginAdmin,
+  loginAdminWithPassword,
+  registerAdminAccount,
   getAdminToken,
+  logoutAdmin,
   describeAdminAuthError,
 } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
@@ -83,7 +86,7 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { compressImageToOgSize } from "@/lib/compress-image";
-import { Upload, Trash2, X, Lock, Unlock, Wrench } from "lucide-react";
+import { Upload, Trash2, X, Lock, Unlock, Wrench, LogOut, Trophy, ChevronRight } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, BRANDED_TEAMS, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
@@ -186,71 +189,168 @@ function AdminRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
-  return <Dashboard />;
+  return <Dashboard onLogout={() => setUnlocked(false)} />;
 }
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
+  const [mode, setMode] = useState<"login" | "pin" | "register">("login");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
+  const [label, setLabel] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  function reset() {
+    setError("");
+    setPassword("");
+    setPin("");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!pin.trim()) {
-      setError("PIN belum diisi.");
-      return;
-    }
-    setSubmitting(true);
     setError("");
+    setSubmitting(true);
     try {
-      // Server-side PIN check via Convex action. The PIN is compared
-      // against `process.env.ADMIN_PIN` on the server in constant
-      // time — no credential ever lands in the JS bundle.
-      await loginAdmin(pin, getAdminLabel());
-      onUnlock();
+      if (mode === "login") {
+        if (!username.trim() || !password) {
+          setError("Username & password wajib diisi.");
+          return;
+        }
+        await loginAdminWithPassword(username, password);
+        onUnlock();
+      } else if (mode === "pin") {
+        if (!pin.trim()) {
+          setError("PIN belum diisi.");
+          return;
+        }
+        await loginAdmin(pin, getAdminLabel());
+        onUnlock();
+      } else {
+        // register — gated by master PIN as setupKey
+        if (!username.trim() || password.length < 8 || !pin.trim()) {
+          setError("Lengkapi: username, password (min 8 karakter), PIN master.");
+          return;
+        }
+        await registerAdminAccount(pin, username, password, label);
+        await loginAdminWithPassword(username, password);
+        onUnlock();
+      }
     } catch (err) {
       setError(describeAdminAuthError(err));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const Tab = ({ m, children }: { m: typeof mode; children: React.ReactNode }) => (
+    <button
+      type="button"
+      onClick={() => {
+        setMode(m);
+        reset();
+      }}
+      className={
+        "flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+        (mode === m
+          ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+          : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
+      }
+    >
+      {children}
+    </button>
+  );
+
   return (
     <main className="page-shell calm flex items-center justify-center">
-      <form
-        onSubmit={submit}
-        className="soft-card mx-auto w-full max-w-[420px] p-7"
-      >
-        <h1
-          className="hero-display-md"
-          style={{ color: "var(--card-text)" }}
-        >
+      <form onSubmit={submit} className="soft-card mx-auto w-full max-w-[420px] p-7">
+        <h1 className="hero-display-md" style={{ color: "var(--card-text)" }}>
           Admin Dashboard
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--card-muted)" }}>
-          Masukkan PIN untuk masuk ke admin Pak Login Pak.
+          {mode === "register"
+            ? "Daftarkan akun admin baru (butuh PIN master)."
+            : "Masuk ke admin Pak Login Pak."}
         </p>
-        <input
-          type="password"
-          value={pin}
-          onChange={(e) => {
-            setPin(e.target.value);
-            setError("");
-          }}
-          className="soft-input mt-5"
-          placeholder="PIN"
-          autoComplete="current-password"
-          autoFocus
-          disabled={submitting}
-        />
-        {error && (
-          <p className="mt-2 text-xs text-destructive">{error}</p>
+
+        <div className="mt-4 inline-flex w-full rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5">
+          <Tab m="login">Login</Tab>
+          <Tab m="pin">PIN Master</Tab>
+          <Tab m="register">Daftar</Tab>
+        </div>
+
+        {mode === "pin" ? (
+          <input
+            type="password"
+            value={pin}
+            onChange={(e) => {
+              setPin(e.target.value);
+              setError("");
+            }}
+            className="soft-input mt-4"
+            placeholder="PIN master"
+            autoComplete="current-password"
+            autoFocus
+            disabled={submitting}
+          />
+        ) : (
+          <>
+            <input
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setError("");
+              }}
+              className="soft-input mt-4"
+              placeholder="Username"
+              autoComplete="username"
+              autoFocus
+              disabled={submitting}
+            />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
+              className="soft-input mt-2"
+              placeholder={mode === "register" ? "Password baru (min 8)" : "Password"}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              disabled={submitting}
+            />
+            {mode === "register" && (
+              <>
+                <input
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  className="soft-input mt-2"
+                  placeholder="Nama tampilan (opsional)"
+                  disabled={submitting}
+                />
+                <input
+                  type="password"
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    setError("");
+                  }}
+                  className="soft-input mt-2"
+                  placeholder="PIN master (untuk otorisasi)"
+                  disabled={submitting}
+                />
+              </>
+            )}
+          </>
         )}
-        <button
-          type="submit"
-          className="soft-button-primary mt-5"
-          disabled={submitting}
-        >
-          {submitting ? "Memverifikasi..." : "Masuk Dashboard"}
+
+        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+        <button type="submit" className="soft-button-primary mt-5" disabled={submitting}>
+          {submitting
+            ? "Memproses..."
+            : mode === "register"
+              ? "Daftar & Masuk"
+              : "Masuk Dashboard"}
         </button>
       </form>
     </main>
@@ -259,7 +359,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 
 type FilterTab = "all" | Status | "Invalid";
 
-function Dashboard() {
+function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   // Reactive: rooms, players, validCount come from useQuery (websocket
   // push). No more 30s polling, no more stale-response races against
@@ -745,13 +845,26 @@ function Dashboard() {
                 Buat room mabar, share form link, kurasi player, lalu split team.
               </p>
             </div>
-            <AdminSessionLabelControl
-              value={adminLabel}
-              onChange={(next) => {
-                persistAdminLabel(next);
-                setAdminLabelState(getAdminLabel());
-              }}
-            />
+            <div className="flex items-center gap-2">
+              <AdminSessionLabelControl
+                value={adminLabel}
+                onChange={(next) => {
+                  persistAdminLabel(next);
+                  setAdminLabelState(getAdminLabel());
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void logoutAdmin();
+                  onLogout();
+                }}
+                className="soft-button-secondary inline-flex items-center gap-1.5"
+                title="Keluar dari sesi admin"
+              >
+                <LogOut className="h-4 w-4" /> Logout
+              </button>
+            </div>
           </div>
           <nav className="mt-4 flex flex-wrap gap-2">
             <Link to="/admin/distribution" className="soft-button-secondary gap-1.5">
@@ -762,6 +875,9 @@ function Dashboard() {
             </Link>
             <Link to="/admin/badges" className="soft-button-secondary gap-1.5">
               Player Badges
+            </Link>
+            <Link to="/admin/admins" className="soft-button-secondary gap-1.5">
+              Kelola Admin
             </Link>
           </nav>
         </header>
@@ -926,18 +1042,10 @@ function Dashboard() {
               )}
             </section>
 
-            {/* Bracket Match */}
-            <BracketSection
-              roomCode={selectedRoom.roomCode}
-              roomId={selectedRoom.id}
-              roomTitle={selectedRoom.title}
-              roomMatchAt={selectedRoom.matchAt}
-              roomTz={selectedRoom.timezoneLabel}
-              splitResult={result}
-              brandedSelection={brandedSelection}
-              players={players}
-              actorLabel={adminLabel}
-            />
+            {/* Bracket Match — moved to its own /admin/bracket/$roomCode
+                page so /admin doesn't scroll forever. The detail page
+                hosts the same BracketSection with full data wiring. */}
+            <BracketMatchCta roomCode={selectedRoom.roomCode} />
 
             {/* Player management */}
             <section>
@@ -1240,6 +1348,90 @@ function PortalToggleCard() {
         </div>
       </div>
     </section>
+  );
+}
+
+// ============================================================================
+// Bracket Match CTA: room-scoped link card. Renders inside the selected
+// room view in place of the old inline BracketSection. Keeps /admin
+// scroll length manageable; the full BracketSection lives on the
+// dedicated /admin/bracket/$roomCode page.
+// ============================================================================
+
+function BracketMatchCta({ roomCode }: { roomCode: string }) {
+  const board = useQuery(anyApi.brackets.getBracketBoard, { roomCode }) as
+    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | undefined;
+
+  const status = (() => {
+    if (board === undefined) return { label: "Memuat…", tone: "muted" as const };
+    if (!board.bracket) {
+      return { label: "Belum ada bracket", tone: "muted" as const };
+    }
+    if (board.bracket.status === "Finished") {
+      const champ = board.bracket.championTeamName;
+      return {
+        label: champ ? `Selesai · Juara ${champ}` : "Selesai",
+        tone: "success" as const,
+      };
+    }
+    if (board.bracket.status === "Active") {
+      const total = board.matches.length;
+      const finished = board.matches.filter((m) => m.status === "Finished").length;
+      return {
+        label: `Aktif · ${finished}/${total} match selesai`,
+        tone: "active" as const,
+      };
+    }
+    // Draft — show team count.
+    const teamCount = new Set(
+      board.matches.flatMap((m) => [m.teamAName, m.teamBName].filter(Boolean)),
+    ).size;
+    return {
+      label: `Draft · ${teamCount} tim siap`,
+      tone: "draft" as const,
+    };
+  })();
+
+  const toneClasses = {
+    muted: "bg-[var(--surface-frame)] text-[var(--ink-muted)]",
+    active: "bg-emerald-500/15 text-emerald-700",
+    success: "bg-amber-500/15 text-amber-800",
+    draft: "bg-blue-500/15 text-blue-700",
+  };
+
+  return (
+    <Link
+      to="/admin/bracket/$roomCode"
+      params={{ roomCode }}
+      className="group block"
+    >
+      <section className="soft-card flex items-center gap-4 p-5 transition-colors hover:bg-[var(--surface-frame)] sm:p-6">
+        <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-700">
+          <Trophy className="h-6 w-6" aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">Tournament</p>
+          <h2 className="text-lg font-semibold text-[var(--ink)]">
+            Bracket Match
+          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[var(--ink-secondary)]">
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${toneClasses[status.tone]}`}
+            >
+              {status.label}
+            </span>
+            <span className="text-[var(--ink-muted)]">
+              · Buka di halaman penuh
+            </span>
+          </div>
+        </div>
+        <ChevronRight
+          className="h-5 w-5 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-1"
+          aria-hidden
+        />
+      </section>
+    </Link>
   );
 }
 
@@ -3304,7 +3496,7 @@ function HealthCheckRow({ check }: { check: HealthCheck }) {
 // Bracket Match section
 // ============================================================================
 
-function BracketSection({
+export function BracketSection({
   roomCode,
   roomId,
   roomTitle,
