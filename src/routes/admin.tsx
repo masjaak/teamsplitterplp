@@ -38,6 +38,7 @@ import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import { TournamentBuilderPanel } from "@/components/bracket/TournamentBuilderPanel";
+import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
 import {
   ADMIN_LABEL_DEFAULT,
   getAdminLabel,
@@ -3403,6 +3404,10 @@ export function BracketSection({
   // when the tournament spans uneven days, custom breaks, or
   // reschedules after a result is in.
   const [scheduleMode, setScheduleMode] = useState<"auto" | "manual">("auto");
+  // Selected team for the bottom-sheet roster preview. Tap a team row
+  // in the Bracket Board → opens TeamLineupSheet with that team's
+  // mains + reserves. Mobile-first; gracefully scales to desktop.
+  const [lineupTeam, setLineupTeam] = useState<string | null>(null);
   useEffect(() => {
     setSchedStart((s) => s || isoToLocalInput(roomMatchAt, roomTz));
   }, [roomMatchAt, roomTz]);
@@ -3842,6 +3847,7 @@ export function BracketSection({
                     });
                   });
                 }}
+                onTeamClick={setLineupTeam}
               />
             )
           ) : bracketView === "list" ? (
@@ -3903,10 +3909,16 @@ export function BracketSection({
                   });
                 });
               }}
+              onTeamClick={setLineupTeam}
             />
           )}
         </div>
       )}
+      <TeamLineupSheet
+        teamName={lineupTeam}
+        players={players}
+        onClose={() => setLineupTeam(null)}
+      />
     </section>
   );
 }

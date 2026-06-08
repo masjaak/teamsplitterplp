@@ -70,6 +70,10 @@ export type BracketBoardViewProps = {
   onSetMatchTime?: (matchId: string, time: string) => void;
   /** Room timezone label for formatting per-match schedules. */
   scheduleTz?: string;
+  /** When provided, every team row becomes tappable — opens the
+   *  TeamLineupSheet with that team's roster. Works on both admin and
+   *  public modes; the parent decides whether to surface the feature. */
+  onTeamClick?: (teamName: string) => void;
 };
 
 export const BracketBoardView = memo(function BracketBoardView({
@@ -82,6 +86,7 @@ export const BracketBoardView = memo(function BracketBoardView({
   compact = false,
   onSetMatchTime,
   scheduleTz,
+  onTeamClick,
 }: BracketBoardViewProps) {
   const grouped = groupByRound(matches);
   const rounds = [...grouped.keys()].sort((a, b) => a - b);
@@ -186,6 +191,7 @@ export const BracketBoardView = memo(function BracketBoardView({
                       compact={compact}
                       onSetMatchTime={mode === "admin" ? onSetMatchTime : undefined}
                       scheduleTz={scheduleTz}
+                      onTeamClick={onTeamClick}
                     />
                   ))}
                 </div>
@@ -208,6 +214,7 @@ function BracketBoardPair({
   compact,
   onSetMatchTime,
   scheduleTz,
+  onTeamClick,
 }: {
   pair: BracketMatchRow[];
   players: Player[];
@@ -218,6 +225,7 @@ function BracketBoardPair({
   compact?: boolean;
   onSetMatchTime?: (matchId: string, time: string) => void;
   scheduleTz?: string;
+  onTeamClick?: (teamName: string) => void;
 }) {
   const isPair = pair.length === 2;
   return (
@@ -236,6 +244,7 @@ function BracketBoardPair({
               compact={compact}
               onSetMatchTime={onSetMatchTime}
               scheduleTz={scheduleTz}
+              onTeamClick={onTeamClick}
             />
             {!isFinalColumn && (
               <span
@@ -301,6 +310,7 @@ function BracketBoardNode({
   compact,
   onSetMatchTime,
   scheduleTz,
+  onTeamClick,
 }: {
   view: MatchNodeView;
   onEdit?: () => void;
@@ -319,6 +329,7 @@ function BracketBoardNode({
   onSetMatchTime?: (matchId: string, time: string) => void;
   /** Room timezone label (WIB/WITA/WIT) for formatting the schedule. */
   scheduleTz?: string;
+  onTeamClick?: (teamName: string) => void;
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
@@ -407,6 +418,11 @@ function BracketBoardNode({
             feederMatchNumber={feederA}
             round={round}
             compact={compact}
+            onClick={
+              view.teamAName && onTeamClick
+                ? () => onTeamClick(view.teamAName)
+                : undefined
+            }
           />
           <BracketTeamRow
             code={brandedB?.code ?? null}
@@ -417,6 +433,11 @@ function BracketBoardNode({
             feederMatchNumber={feederB}
             round={round}
             compact={compact}
+            onClick={
+              view.teamBName && onTeamClick
+                ? () => onTeamClick(view.teamBName)
+                : undefined
+            }
           />
         </div>
       )}
@@ -515,6 +536,7 @@ function BracketTeamRow({
   feederMatchNumber,
   round,
   compact,
+  onClick,
 }: {
   code: string | null;
   name: string;
@@ -528,14 +550,24 @@ function BracketTeamRow({
   /** Compact density (smaller logo placeholder, tighter padding,
    *  hide secondary team name line). */
   compact?: boolean;
+  /** When provided, the row becomes a button that opens the
+   *  team's lineup sheet. Disabled for empty/placeholder rows. */
+  onClick?: () => void;
 }) {
   const empty = !name;
+  const clickable = !!onClick && !empty;
+  const Tag = clickable ? "button" : "div";
   return (
-    <div
+    <Tag
+      type={clickable ? "button" : undefined}
+      onClick={clickable ? onClick : undefined}
       className={
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 " +
+        "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-left " +
         (compact ? "px-2 py-1 " : "px-2.5 py-2 ") +
-        (isWinner ? "bg-emerald-50/60" : "")
+        (isWinner ? "bg-emerald-50/60 " : "") +
+        (clickable
+          ? "cursor-pointer transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+          : "")
       }
     >
       {logo ? (
@@ -586,6 +618,6 @@ function BracketTeamRow({
       >
         {score ?? "—"}
       </span>
-    </div>
+    </Tag>
   );
 }
