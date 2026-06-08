@@ -64,6 +64,7 @@ import { getPlayerCardQuote } from "@/lib/share-quote-bank";
 import { getSpecialPlayerFlavor } from "@/lib/special-player-flavor";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
+import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import {
   derivePlayerMatchResult,
@@ -1561,6 +1562,11 @@ function PublicBracketSectionImpl({
   roomTz?: string;
 }) {
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
+  // Selected team for the lineup sheet — same UX as /admin/bracket
+  // and /room/:code/bracket. Tap any team name in the bracket
+  // (regardless of view mode) to open the bottom sheet with the
+  // mains + reserves roster.
+  const [lineupTeam, setLineupTeam] = useState<string | null>(null);
   // Public Board / List toggle. Board for true tournament brackets
   // (column layout + connectors); List for casual single-round data
   // (legacy fallback) and for users who prefer the linear schedule.
@@ -1738,7 +1744,16 @@ function PublicBracketSectionImpl({
               <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
                 Juara
               </span>
-              <TeamBadge team={bracket.championTeamName} size="sm" />
+              <button
+                type="button"
+                onClick={() =>
+                  setLineupTeam(bracket.championTeamName ?? null)
+                }
+                className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                title="Lihat lineup juara"
+              >
+                <TeamBadge team={bracket.championTeamName} size="sm" />
+              </button>
             </figcaption>
           </figure>
         ) : (
@@ -1746,26 +1761,48 @@ function PublicBracketSectionImpl({
             <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
               Juara
             </span>
-            <TeamBadge team={bracket.championTeamName} size="md" />
+            <button
+              type="button"
+              onClick={() =>
+                setLineupTeam(bracket.championTeamName ?? null)
+              }
+              className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+              title="Lihat lineup juara"
+            >
+              <TeamBadge team={bracket.championTeamName} size="md" />
+            </button>
           </div>
         )
       )}
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
-            <DoubleElimBoard matches={matches} players={players} mode="public" scheduleTz={roomTz} />
+            <DoubleElimBoard
+              matches={matches}
+              players={players}
+              mode="public"
+              scheduleTz={roomTz}
+              onTeamClick={setLineupTeam}
+            />
           ) : (
             <BracketBoardView
               matches={matches}
               players={players}
               mode="public"
               scheduleTz={roomTz}
+              onTeamClick={setLineupTeam}
             />
           )}
         </div>
       ) : isDE ? (
         <div className="mt-3">
-          <DoubleElimBoard matches={matches} players={players} mode="public" scheduleTz={roomTz} />
+          <DoubleElimBoard
+            matches={matches}
+            players={players}
+            mode="public"
+            scheduleTz={roomTz}
+            onTeamClick={setLineupTeam}
+          />
         </div>
       ) : (
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -1791,7 +1828,14 @@ function PublicBracketSectionImpl({
                           Match {m.matchNumber}:
                         </span>{" "}
                         {m.byeTeamName && (
-                          <TeamBadge team={m.byeTeamName} size="sm" />
+                          <button
+                            type="button"
+                            onClick={() => setLineupTeam(m.byeTeamName!)}
+                            className="inline-flex rounded-md p-0.5 align-middle transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                            title="Lihat lineup tim"
+                          >
+                            <TeamBadge team={m.byeTeamName} size="sm" />
+                          </button>
                         )}{" "}
                         <span className="text-xs text-[var(--ink-muted)]">
                           mendapat BYE
@@ -1951,6 +1995,11 @@ function PublicBracketSectionImpl({
           ))}
       </div>
       )}
+      <TeamLineupSheet
+        teamName={lineupTeam}
+        players={players}
+        onClose={() => setLineupTeam(null)}
+      />
     </section>
   );
 }
