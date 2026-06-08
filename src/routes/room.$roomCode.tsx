@@ -1860,11 +1860,18 @@ function PublicBracketSectionImpl({
                       : "vs";
                   return (
                     <li key={m._id} className="py-3 first:pt-0 last:pb-0">
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() =>
                           setOpenMatchId(expanded ? null : m._id)
                         }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setOpenMatchId(expanded ? null : m._id);
+                          }
+                        }}
                         className={
                           // Compact match-row, not a card. Tap target
                           // ~44px on mobile via px-4 py-3. Active
@@ -1872,7 +1879,11 @@ function PublicBracketSectionImpl({
                           // border rail competing with team codes.
                           // Radius 16px sits between the parent
                           // soft-card (26px) and the inner row.
-                          "block w-full rounded-2xl px-4 py-3 text-left transition-colors " +
+                          // role=button instead of <button> so each
+                          // team logo+code can be its own nested
+                          // <button> for the lineup-tap UX (HTML
+                          // forbids button-in-button).
+                          "block w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40 " +
                           (expanded
                             ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/35"
                             : "hover:bg-[var(--surface-frame)]")
@@ -1895,33 +1906,49 @@ function PublicBracketSectionImpl({
                          * cells guarantee the center "vs" can never be
                          * pushed off-axis. */}
                         <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                          <span className="flex min-w-0 items-center gap-2">
-                            {brandedA ? (
-                              <>
-                                <TeamLogo team={brandedA} size="sm" />
-                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
-                                  {brandedA.code}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-[var(--ink-muted)]">—</span>
-                            )}
-                          </span>
+                          {brandedA && m.teamAName ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLineupTeam(m.teamAName!);
+                              }}
+                              className="flex min-w-0 items-center gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                              title="Lihat lineup tim"
+                            >
+                              <TeamLogo team={brandedA} size="sm" />
+                              <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
+                                {brandedA.code}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="flex min-w-0 items-center gap-2 text-[var(--ink-muted)]">
+                              —
+                            </span>
+                          )}
                           <span className="px-1 text-xs uppercase tracking-wider text-[var(--ink-muted)]">
                             {center}
                           </span>
-                          <span className="flex min-w-0 items-center justify-end gap-2">
-                            {brandedB ? (
-                              <>
-                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
-                                  {brandedB.code}
-                                </span>
-                                <TeamLogo team={brandedB} size="sm" />
-                              </>
-                            ) : (
-                              <span className="text-[var(--ink-muted)]">—</span>
-                            )}
-                          </span>
+                          {brandedB && m.teamBName ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLineupTeam(m.teamBName!);
+                              }}
+                              className="flex min-w-0 items-center justify-end gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                              title="Lihat lineup tim"
+                            >
+                              <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
+                                {brandedB.code}
+                              </span>
+                              <TeamLogo team={brandedB} size="sm" />
+                            </button>
+                          ) : (
+                            <span className="flex min-w-0 items-center justify-end gap-2 text-[var(--ink-muted)]">
+                              —
+                            </span>
+                          )}
                         </div>
                         {/* Row 3: secondary full team names. Same
                          * 3-col grid so left/right names never cross
@@ -1964,7 +1991,7 @@ function PublicBracketSectionImpl({
                             {expanded ? "Tutup" : "Lihat roster"}
                           </span>
                         </div>
-                      </button>
+                      </div>
                       {/* Roster DOM is rendered ONLY for the currently
                        * expanded match. Closed matches stay light.
                        * The roster panel sits flush under the
