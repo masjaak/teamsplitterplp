@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
+import {
+  rowToPlayer,
+  type ConvexPlayerRow,
+  type Player,
+} from "@/lib/players";
 import {
   groupByRound,
   roundLabel,
@@ -10,6 +15,7 @@ import {
   type BracketMatchRow,
 } from "@/lib/brackets";
 import { computeBracketPublicDisplay } from "@/lib/bracket-public-display";
+import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
 
 export const Route = createFileRoute("/room/$roomCode/bracket")({
   head: () => ({
@@ -38,6 +44,19 @@ function PublicBracket() {
   ) as
     | { bracket: BracketRow | null; matches: BracketMatchRow[] }
     | undefined;
+  // Players list — needed so the public TeamLineupSheet can render
+  // each team's roster on tap. Same reactive subscription pattern as
+  // the rest of this page; updates live when admin shifts rosters.
+  const playerRows = useQuery(
+    anyApi.players.listPlayersByRoom,
+    queryArgs as { roomCode: string },
+  ) as ConvexPlayerRow[] | null | undefined;
+  const players: Player[] = useMemo(
+    () => (playerRows ? playerRows.map(rowToPlayer) : []),
+    [playerRows],
+  );
+
+  const [lineupTeam, setLineupTeam] = useState<string | null>(null);
 
   const room: Room | null = roomRow ? rowToRoom(roomRow) : null;
   const missing = roomRow === null;
@@ -98,9 +117,16 @@ function PublicBracket() {
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
                       Juara
                     </div>
-                    <div className="mt-1 text-lg font-semibold">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLineupTeam(bracket.championTeamName ?? null)
+                      }
+                      className="mt-1 inline-block text-lg font-semibold underline-offset-4 hover:underline"
+                      title="Lihat lineup juara"
+                    >
                       {bracket.championTeamName}
-                    </div>
+                    </button>
                   </div>
                 )}
 
@@ -125,9 +151,11 @@ function PublicBracket() {
                                 <span className="text-xs text-muted-foreground">
                                   Match {m.matchNumber}:
                                 </span>{" "}
-                                <span className="font-medium">
-                                  {m.byeTeamName}
-                                </span>{" "}
+                                <TeamNameButton
+                                  name={m.byeTeamName}
+                                  onClick={setLineupTeam}
+                                  bold
+                                />{" "}
                                 <span className="text-xs text-muted-foreground">
                                   mendapat BYE
                                 </span>
@@ -135,34 +163,42 @@ function PublicBracket() {
                             ) : m.status === "Finished" && m.winnerTeamName ? (
                               <>
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <span className="truncate">
-                                    {m.teamAName}
-                                  </span>
+                                  <TeamNameButton
+                                    name={m.teamAName}
+                                    onClick={setLineupTeam}
+                                  />
                                   <span className="text-xs text-muted-foreground">
                                     {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
                                   </span>
-                                  <span className="truncate text-right">
-                                    {m.teamBName}
-                                  </span>
+                                  <TeamNameButton
+                                    name={m.teamBName}
+                                    onClick={setLineupTeam}
+                                    align="right"
+                                  />
                                 </div>
                                 <div className="text-xs text-muted-foreground">
                                   Pemenang:{" "}
-                                  <span className="text-foreground font-medium">
-                                    {m.winnerTeamName}
-                                  </span>
+                                  <TeamNameButton
+                                    name={m.winnerTeamName}
+                                    onClick={setLineupTeam}
+                                    bold
+                                  />
                                 </div>
                               </>
                             ) : (
                               <div className="flex items-baseline justify-between gap-2">
-                                <span className="truncate">
-                                  {m.teamAName ?? "—"}
-                                </span>
+                                <TeamNameButton
+                                  name={m.teamAName}
+                                  onClick={setLineupTeam}
+                                />
                                 <span className="text-xs text-muted-foreground">
                                   vs
                                 </span>
-                                <span className="truncate text-right">
-                                  {m.teamBName ?? "—"}
-                                </span>
+                                <TeamNameButton
+                                  name={m.teamBName}
+                                  onClick={setLineupTeam}
+                                  align="right"
+                                />
                               </div>
                             )}
                           </li>
@@ -176,9 +212,52 @@ function PublicBracket() {
             <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
               Pak Login Pak — komunitas mabar Mobile Legends.
             </p>
+            <TeamLineupSheet
+              teamName={lineupTeam}
+              players={players}
+              onClose={() => setLineupTeam(null)}
+            />
           </>
         )}
       </div>
     </main>
+  );
+}
+
+/**
+ * Tap-to-open team name. Renders as a plain <span> when the team is
+ * unknown ("—" placeholder) so members don't get an accidental empty
+ * tap target. Otherwise it's a button that opens the lineup sheet.
+ */
+function TeamNameButton({
+  name,
+  onClick,
+  bold,
+  align,
+}: {
+  name?: string | null;
+  onClick: (teamName: string) => void;
+  bold?: boolean;
+  align?: "right";
+}) {
+  const cls =
+    "truncate" +
+    (align === "right" ? " text-right" : "") +
+    (bold ? " font-medium text-foreground" : "");
+  if (!name) {
+    return <span className={cls}>—</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(name)}
+      className={
+        cls +
+        " cursor-pointer underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40 rounded"
+      }
+      title="Lihat lineup tim"
+    >
+      {name}
+    </button>
   );
 }
