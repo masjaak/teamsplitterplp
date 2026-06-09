@@ -2570,6 +2570,13 @@ function PlayerList({
    *  rows show a "Promote ke <Team>" select. */
   incompleteTeams: string[];
 }) {
+  // Cap the list so a 100-player room doesn't force endless scrolling.
+  // Search/filter (applied by the parent) usually narrows below the cap;
+  // when there's still more, a toggle reveals the rest.
+  const [showAll, setShowAll] = useState(false);
+  const LIMIT = 10;
+  const visible = showAll ? players : players.slice(0, LIMIT);
+  const hiddenCount = players.length - visible.length;
   return (
     <>
       <div className="hidden overflow-hidden soft-card md:block">
@@ -2587,7 +2594,7 @@ function PlayerList({
             </tr>
           </thead>
           <tbody>
-            {players.map((p) => {
+            {visible.map((p) => {
               const excluded = isExcludedFromActive(p.status);
               const showPromote =
                 p.status === "Cadangan" && incompleteTeams.length > 0;
@@ -2696,7 +2703,7 @@ function PlayerList({
           // (rows inside a single rounded surface). Logic / actions
           // unchanged.
           <ul className="soft-card-flat divide-y divide-[var(--line)]">
-            {players.map((p) => {
+            {visible.map((p) => {
               const excluded = isExcludedFromActive(p.status);
               const showPromote =
                 p.status === "Cadangan" && incompleteTeams.length > 0;
@@ -2805,6 +2812,24 @@ function PlayerList({
           </ul>
         )}
       </div>
+
+      {players.length > LIMIT && (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary"
+          >
+            {showAll
+              ? "Tampilkan lebih sedikit"
+              : `Tampilkan semua (${players.length}) · ${hiddenCount} lainnya`}
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${showAll ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+        </div>
+      )}
     </>
   );
 }
