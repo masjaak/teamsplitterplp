@@ -67,6 +67,7 @@ import {
   formatWhatsApp,
   exportCsv,
   type SplitResult,
+  type Team,
 } from "@/lib/team-splitter";
 import {
   listRooms,
@@ -85,7 +86,7 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { compressImageToOgSize } from "@/lib/compress-image";
-import { Upload, Trash2, X, Lock, Unlock, Wrench, LogOut, Trophy, ChevronRight } from "lucide-react";
+import { Upload, Trash2, X, Lock, Unlock, Wrench, LogOut, Trophy, ChevronRight, ChevronDown } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type BrandedTeam, BRANDED_TEAMS, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
@@ -335,6 +336,59 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 }
 
 type FilterTab = "all" | Status | "Invalid";
+
+/** One team's lineup as a collapsible card. Collapsed shows just the
+ *  badge + player count so 20 teams don't force endless scrolling; click
+ *  the header to reveal the full roster. */
+function CollapsibleTeamCard({
+  team,
+  branded,
+}: {
+  team: Team;
+  branded: BrandedTeam;
+}) {
+  const [open, setOpen] = useState(false);
+  const filled = team.slots.filter((s) => s.player).length;
+  return (
+    <div className="soft-card overflow-hidden self-start">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 p-4 text-left transition-colors hover:bg-[var(--surface-frame)]"
+        aria-expanded={open}
+      >
+        <TeamBadge team={branded} size="md" />
+        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {open ? team.note : `${filled} pemain`}
+          <ChevronDown
+            className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </span>
+      </button>
+      {open && (
+        <ul className="space-y-1.5 border-t border-[var(--line)] px-4 pb-4 pt-3 text-sm">
+          {team.slots.map((slot, i) => (
+            <li key={i} className="flex justify-between gap-2">
+              <span className="font-medium text-muted-foreground">{slot.role}</span>
+              <span className="truncate text-right">
+                {slot.player ? (
+                  <>
+                    {slot.player.name}{" "}
+                    <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
+                    <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -985,37 +1039,16 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               ) : (
                 <>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {result.teams.map((team) => {
-                      const branded =
-                        brandedSelection[team.index - 1] ??
-                        getBrandedTeam(team.index);
-                      return (
-                        <div key={team.index} className="soft-card p-4">
-                          <div className="mb-2 flex items-baseline justify-between gap-2">
-                            <TeamBadge team={branded} size="md" />
-                            <span className="text-xs text-muted-foreground">{team.note}</span>
-                          </div>
-                          <ul className="space-y-1.5 text-sm">
-                            {team.slots.map((slot, i) => (
-                              <li key={i} className="flex justify-between gap-2">
-                                <span className="font-medium text-muted-foreground">{slot.role}</span>
-                                <span className="truncate text-right">
-                                  {slot.player ? (
-                                    <>
-                                      {slot.player.name}{" "}
-                                      <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
-                                      <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
-                                    </>
-                                  ) : (
-                                    <span className="text-muted-foreground">—</span>
-                                  )}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      );
-                    })}
+                    {result.teams.map((team) => (
+                      <CollapsibleTeamCard
+                        key={team.index}
+                        team={team}
+                        branded={
+                          brandedSelection[team.index - 1] ??
+                          getBrandedTeam(team.index)
+                        }
+                      />
+                    ))}
                   </div>
                   <div className="mt-6">
                     <h3 className="mb-2 text-base font-semibold text-[var(--ink)]">Waiting List</h3>
