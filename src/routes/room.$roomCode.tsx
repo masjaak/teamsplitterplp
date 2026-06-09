@@ -1867,6 +1867,13 @@ function PublicBracketSectionImpl({
                           setOpenMatchId(expanded ? null : m._id)
                         }
                         onKeyDown={(e) => {
+                          // Only the outer row should toggle the
+                          // accordion. When focus is on a nested
+                          // team button (lineup tap-target),
+                          // Enter/Space must hit that button only —
+                          // the bubbled event would otherwise also
+                          // expand/collapse the row.
+                          if (e.currentTarget !== e.target) return;
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             setOpenMatchId(expanded ? null : m._id);

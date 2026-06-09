@@ -8,7 +8,7 @@
 // so the lineup reads in MLBB convention (EXP → Mid → Jungle → Gold →
 // Roam) which matches WhatsApp share output the admin already uses.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import {
   ROLES,
@@ -89,10 +89,17 @@ export function TeamLineupSheet({
   onClose: () => void;
 }) {
   // Lock body scroll while sheet is open. Plus close on Esc.
+  // `onClose` is captured via ref so callers can pass an inline arrow
+  // without re-running this effect on every parent re-render (which
+  // would mount/unmount the keydown listener + thrash body.overflow).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
   useEffect(() => {
     if (teamName === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -101,7 +108,7 @@ export function TeamLineupSheet({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [teamName, onClose]);
+  }, [teamName]);
 
   if (teamName === null) return null;
 
