@@ -3399,11 +3399,38 @@ export function BracketSection({
   const [schedParallel, setSchedParallel] = useState(2);
   const [schedBusy, setSchedBusy] = useState(false);
   // Schedule mode toggle. "auto" runs the formula across every match in
-  // one click; "manual" hides the auto controls so admin focuses on
-  // setting time per match via each card's calendar input — useful
-  // when the tournament spans uneven days, custom breaks, or
-  // reschedules after a result is in.
-  const [scheduleMode, setScheduleMode] = useState<"auto" | "manual">("auto");
+  // one click + cascades downstream times after each result save;
+  // "manual" hides the auto controls so admin sets times per match via
+  // each card's calendar input — useful when the tournament spans
+  // uneven days, custom breaks, or reschedules after a result is in.
+  //
+  // Persisted in localStorage per-room so once admin picks "manual",
+  // those manually-set times don't get clobbered by an autoSchedule
+  // run on the next session/tab. Default = "manual" so brand-new
+  // brackets don't auto-overwrite times the moment admin saves a
+  // result before they've explicitly opted into Auto mode.
+  const scheduleModeStorageKey = `plp-schedule-mode-${roomCode}`;
+  const [scheduleMode, setScheduleModeState] = useState<"auto" | "manual">(
+    () => {
+      if (typeof window === "undefined") return "manual";
+      try {
+        const v = window.localStorage.getItem(scheduleModeStorageKey);
+        return v === "auto" || v === "manual" ? v : "manual";
+      } catch {
+        return "manual";
+      }
+    },
+  );
+  const setScheduleMode = (next: "auto" | "manual") => {
+    setScheduleModeState(next);
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(scheduleModeStorageKey, next);
+    } catch {
+      // localStorage disabled / quota — non-blocking, mode just won't
+      // survive reload but in-memory still works.
+    }
+  };
   // Selected team for the bottom-sheet roster preview. Tap a team row
   // in the Bracket Board → opens TeamLineupSheet with that team's
   // mains + reserves. Mobile-first; gracefully scales to desktop.
