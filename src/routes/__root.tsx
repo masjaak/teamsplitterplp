@@ -1,5 +1,6 @@
 import { ClerkProvider, Show, SignIn, SignUp, UserButton } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
   Outlet,
   Link,
@@ -11,6 +12,8 @@ import {
 import { ConvexProvider } from "convex/react";
 
 import { Toaster } from "sonner";
+
+import { PlpLoadingScreen } from "../components/PlpLoadingScreen";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
@@ -143,6 +146,32 @@ function RootComponent() {
   const router = useRouter();
   const isSignUpPath = router.state.location.pathname.startsWith("/sign-up");
 
+  // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
+  // "/#/sso-callback") so we can paint our PLP-branded overlay instead
+  // of Clerk's empty white card while the handshake completes. The
+  // hash isn't reactive in TanStack Router (it lives outside the
+  // router's location), so we listen to `hashchange` directly.
+  const [hash, setHash] = useState<string>(() =>
+    typeof window === "undefined" ? "" : window.location.hash,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    // Hash can also change without a hashchange event (Clerk pushes
+    // history state directly during the OAuth flow). Poll a tiny bit
+    // to catch those transitions — one tick per 200ms while the hash
+    // is in the sso-callback state, otherwise idle.
+    const t = setInterval(() => {
+      if (window.location.hash !== hash) setHash(window.location.hash);
+    }, 200);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      clearInterval(t);
+    };
+  }, [hash]);
+  const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
+
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -171,7 +200,13 @@ function RootComponent() {
           <Outlet />
         </Show>
         <Show when="signed-out">
-          {/* No login = no app. Render Clerk's sign-in/sign-up card. */}
+          {/* Clerk's OAuth callback step shows an empty card with a tiny
+              spinner — overlay our branded loading screen so the user
+              sees "Pak Login Pak" instead. The Clerk component still
+              mounts behind it so OAuth handshake completes. */}
+          {isSsoCallback && (
+            <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />
+          )}
           <main className="page-shell calm flex min-h-screen items-center justify-center">
             <div className="w-full max-w-md">
               <div className="mb-6 text-center">
