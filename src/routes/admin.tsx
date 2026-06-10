@@ -3525,54 +3525,13 @@ export function BracketSection({
       setSchedBusy(false);
     }
   };
-  /**
-   * Triggered after a match RESULT is saved or reset. When the admin
-   * is in Auto Jadwal mode, downstream matches should reflect the
-   * latest topology (winner advanced into next slot) on the same
-   * formula, so we silently re-run autoSchedule. No-ops in Manual
-   * mode or when start time isn't set yet.
-   *
-   * Also short-circuits when the recomputed schedule matches what's
-   * already persisted — avoids redundant `setMatchTimesBulk` round
-   * trips after every Save Result that didn't actually shift any
-   * downstream times. Big perf win when admin enters scores
-   * back-to-back (each save would otherwise rewrite ~all matches).
-   */
+  // Schedule LOCK: finishing or resetting a match must NEVER change any
+  // match's date/time — not the finished match, not the "next" match,
+  // nothing. The schedule is owned entirely by the explicit "Auto
+  // Jadwal" button (bulk compute over every match incl. placeholders)
+  // and per-match manual edits. Match results never touch it.
   const autoRescheduleIfNeeded = () => {
-    if (scheduleMode !== "auto") return;
-    if (!schedStart) return;
-    if (matches.length === 0) return;
-    const items = computeAutoSchedule(
-      matches,
-      {
-        startLocal: schedStart,
-        parallelPerSlot: schedParallel,
-        slotGapMinutes: 30,
-      },
-      roomTz,
-    );
-    if (items.length === 0) return;
-
-    // Diff: only commit items whose matchTime would actually change.
-    // Big perf win — admins entering scores back-to-back trigger this
-    // helper after every save; without the diff each save would
-    // rewrite all ~15 matches even when nothing shifted.
-    const byId = new Map(matches.map((m) => [m._id as string, m.matchTime]));
-    // FILL-ONLY: assign a time only to matches that don't have one yet
-    // (e.g. a downstream match that just got its teams after a result).
-    // NEVER overwrite a time that's already set — so saving/resetting a
-    // result never shifts the calendar of matches already scheduled,
-    // including finished ones. To re-baseline everything, the admin
-    // clicks the "Auto Jadwal" button explicitly.
-    const changed = items.filter((it) => {
-      const existing = (byId.get(it.matchId) ?? "").trim();
-      return !existing && Boolean(it.matchTime);
-    });
-    if (changed.length === 0) return;
-
-    setMatchTimesBulk(changed).catch((e) =>
-      toast.error(extractErrorMessage(e, "Gagal sinkron jadwal otomatis.")),
-    );
+    // intentionally no-op — schedule is locked against match results.
   };
   const loading = board === undefined;
   const [busy, setBusy] = useState(false);
