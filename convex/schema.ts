@@ -274,4 +274,44 @@ export default defineSchema({
     // per-account, not global — one attacker can't lock out everyone.
     key: v.optional(v.string()),
   }).index("by_attemptedAt", ["attemptedAt"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 2 — Player Profile System (staging branch only — staging Convex
+  // doesn't share data with prod). Each Clerk user owns exactly one
+  // profile. Identity is the Clerk userId (string). Schema is additive +
+  // backward-compatible: prod tournament-S2 flow doesn't query profiles
+  // so existing data is untouched.
+  // ---------------------------------------------------------------------------
+  profiles: defineTable({
+    // Foreign key to Clerk's user.id (e.g. "user_2abc...")
+    clerkUserId: v.string(),
+    // Display name in the WhatsApp group, what other admins see
+    whatsappName: v.string(),
+    // Mobile Legends in-game nickname
+    ingameNickname: v.string(),
+    // ML ID (numeric, e.g. "12345678") — string for leading zeros + length
+    mobileLegendId: v.string(),
+    // Role enum — "EXP" | "Mid" | "Jungle" | "Gold" | "Roam"
+    mainRole: v.string(),
+    // Optional secondary role; same enum
+    secondaryRole: v.optional(v.string()),
+    // Rank enum — Warrior / Elite / Master / Grandmaster / Epic /
+    // Legend / Mythic / Honor / Glory / Immortal (subset of MLBB ladder)
+    currentRank: v.string(),
+    // "active" | "paused" — paused = opt out of tournament invites
+    participationStatus: v.string(),
+    // Phase 5 — opt in to push notification triggers
+    allowNotifications: v.boolean(),
+    // Phase 4 — Google Calendar OAuth granted
+    calendarConnected: v.boolean(),
+    // "solo" | "team" — solo = admin assigns team; team = user creates/joins
+    registrationMode: v.string(),
+    // Optional avatar URL (Clerk gives us the OAuth provider's avatar by
+    // default; user can override via Convex storage upload)
+    avatar: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_ingameNickname", ["ingameNickname"]),
 });
