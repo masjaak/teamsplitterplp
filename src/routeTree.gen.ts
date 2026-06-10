@@ -13,8 +13,6 @@ import { Route as TRouteImport } from './routes/t'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
-import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
@@ -42,16 +40,6 @@ const AdminRoute = AdminRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignUpSplatRoute = SignUpSplatRouteImport.update({
-  id: '/sign-up/$',
-  path: '/sign-up/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignInSplatRoute = SignInSplatRouteImport.update({
-  id: '/sign-in/$',
-  path: '/sign-in/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
@@ -105,8 +93,6 @@ export interface FileRoutesByFullPath {
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/sign-in/$': typeof SignInSplatRoute
-  '/sign-up/$': typeof SignUpSplatRoute
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -121,8 +107,6 @@ export interface FileRoutesByTo {
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/sign-in/$': typeof SignInSplatRoute
-  '/sign-up/$': typeof SignUpSplatRoute
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -138,8 +122,6 @@ export interface FileRoutesById {
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/sign-in/$': typeof SignInSplatRoute
-  '/sign-up/$': typeof SignUpSplatRoute
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
@@ -156,8 +138,6 @@ export interface FileRouteTypes {
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
-    | '/sign-in/$'
-    | '/sign-up/$'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -172,8 +152,6 @@ export interface FileRouteTypes {
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
-    | '/sign-in/$'
-    | '/sign-up/$'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -188,8 +166,6 @@ export interface FileRouteTypes {
     | '/admin_/distribution'
     | '/admin_/teams'
     | '/room/$roomCode'
-    | '/sign-in/$'
-    | '/sign-up/$'
     | '/admin_/bracket/$roomCode'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
@@ -205,8 +181,6 @@ export interface RootRouteChildren {
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
-  SignInSplatRoute: typeof SignInSplatRoute
-  SignUpSplatRoute: typeof SignUpSplatRoute
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
 }
@@ -239,20 +213,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-up/$': {
-      id: '/sign-up/$'
-      path: '/sign-up/$'
-      fullPath: '/sign-up/$'
-      preLoaderRoute: typeof SignUpSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-in/$': {
-      id: '/sign-in/$'
-      path: '/sign-in/$'
-      fullPath: '/sign-in/$'
-      preLoaderRoute: typeof SignInSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/room/$roomCode': {
@@ -336,8 +296,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDistributionRoute: AdminDistributionRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
-  SignInSplatRoute: SignInSplatRoute,
-  SignUpSplatRoute: SignUpSplatRoute,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,
 }

@@ -1,4 +1,4 @@
-import { ClerkProvider } from "@clerk/tanstack-react-start";
+import { ClerkProvider, Show, SignIn, UserButton } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -158,7 +158,28 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ConvexProvider client={convex}>
-        <Outlet />
+        <Show when="signed-in">
+          {/* User is logged in — show the app + UserButton in corner */}
+          <div className="fixed top-3 right-3 z-50">
+            <UserButton />
+          </div>
+          <Outlet />
+        </Show>
+        <Show when="signed-out">
+          {/* No login = no app. Render Clerk's sign-in card center-screen. */}
+          <main className="page-shell calm flex min-h-screen items-center justify-center">
+            <div className="w-full max-w-md">
+              <div className="mb-6 text-center">
+                <p className="eyebrow">Pak Login Pak</p>
+                <h1 className="hero-display-md mt-1">Team Splitter</h1>
+                <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                  Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis.
+                </p>
+              </div>
+              <SignIn routing="hash" />
+            </div>
+          </main>
+        </Show>
         <Toaster position="top-center" richColors />
       </ConvexProvider>
     </QueryClientProvider>
