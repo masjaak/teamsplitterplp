@@ -3558,9 +3558,16 @@ export function BracketSection({
     // helper after every save; without the diff each save would
     // rewrite all ~15 matches even when nothing shifted.
     const byId = new Map(matches.map((m) => [m._id as string, m.matchTime]));
-    const changed = items.filter(
-      (it) => byId.get(it.matchId) !== it.matchTime,
-    );
+    // FILL-ONLY: assign a time only to matches that don't have one yet
+    // (e.g. a downstream match that just got its teams after a result).
+    // NEVER overwrite a time that's already set — so saving/resetting a
+    // result never shifts the calendar of matches already scheduled,
+    // including finished ones. To re-baseline everything, the admin
+    // clicks the "Auto Jadwal" button explicitly.
+    const changed = items.filter((it) => {
+      const existing = (byId.get(it.matchId) ?? "").trim();
+      return !existing && Boolean(it.matchTime);
+    });
     if (changed.length === 0) return;
 
     setMatchTimesBulk(changed).catch((e) =>
