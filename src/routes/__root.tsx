@@ -1,4 +1,4 @@
-import { ClerkProvider, Show, SignIn, UserButton } from "@clerk/tanstack-react-start";
+import { ClerkProvider, Show, SignIn, SignUp, UserButton } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -137,6 +137,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const convex = getConvexClient();
+  // Detect path so the sign-up URL renders <SignUp /> instead of
+  // <SignIn />. Both components run in the same auth-gated container
+  // — only the visible Clerk card differs.
+  const router = useRouter();
+  const isSignUpPath = router.state.location.pathname.startsWith("/sign-up");
 
   if (!convex) {
     return (
@@ -166,17 +171,23 @@ function RootComponent() {
           <Outlet />
         </Show>
         <Show when="signed-out">
-          {/* No login = no app. Render Clerk's sign-in card center-screen. */}
+          {/* No login = no app. Render Clerk's sign-in/sign-up card. */}
           <main className="page-shell calm flex min-h-screen items-center justify-center">
             <div className="w-full max-w-md">
               <div className="mb-6 text-center">
                 <p className="eyebrow">Pak Login Pak</p>
                 <h1 className="hero-display-md mt-1">Team Splitter</h1>
                 <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                  Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis.
+                  {isSignUpPath
+                    ? "Daftar akun baru Pak. Pakai Google atau email."
+                    : "Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis."}
                 </p>
               </div>
-              <SignIn routing="hash" />
+              {isSignUpPath ? (
+                <SignUp routing="hash" signInUrl="/" />
+              ) : (
+                <SignIn routing="hash" signUpUrl="/sign-up" />
+              )}
             </div>
           </main>
         </Show>
