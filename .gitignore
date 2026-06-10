@@ -39,3 +39,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Clerk CLI agent skills (local AI helper files, not source code)
+.agents/
+skills-lock.json

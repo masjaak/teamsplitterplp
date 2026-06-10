@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -124,8 +125,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
-        <Scripts />
+        <ClerkProvider>
+          {children}
+          <Scripts />
+        </ClerkProvider>
       </body>
     </html>
   );
@@ -142,12 +145,10 @@ function RootComponent() {
           <h1 className="text-lg font-semibold text-foreground">
             App belum terhubung ke database.
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {MISSING_CONVEX_URL_MESSAGE}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{MISSING_CONVEX_URL_MESSAGE}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code>{" "}
-            di environment variables, lalu redeploy.
+            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code> di
+            environment variables, lalu redeploy.
           </p>
         </div>
       </main>
