@@ -21,6 +21,7 @@ import type * as move_player_guard from "../move_player_guard.js";
 import type * as pin_rate_limit from "../pin_rate_limit.js";
 import type * as player_badges from "../player_badges.js";
 import type * as players from "../players.js";
+import type * as profiles from "../profiles.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   pin_rate_limit: typeof pin_rate_limit;
   player_badges: typeof player_badges;
   players: typeof players;
+  profiles: typeof profiles;
   roomSlug: typeof roomSlug;
   roomTime: typeof roomTime;
   rooms: typeof rooms;

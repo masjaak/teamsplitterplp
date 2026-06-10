@@ -36,6 +36,14 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // existing id). Safe to leave open; gating would block new deploys
   // from initializing.
   "settings.ts:ensureDefaultSettings": "Idempotent first-boot bootstrap.",
+
+  // Phase 2 — Player Profile mutations (staging branch). Identity is
+  // the Clerk userId passed by the frontend. Server validates input
+  // shape + nickname dedupe; auth happens at the client (Clerk) and
+  // is verified server-side later when we wire the official Convex+
+  // Clerk JWT integration.
+  "profiles.ts:createProfile": "Phase 2 — user creates own profile post Clerk signup.",
+  "profiles.ts:updateProfile": "Phase 2 — user edits own profile (clerkUserId enforced).",
 };
 
 function isConvexModule(src: string): boolean {

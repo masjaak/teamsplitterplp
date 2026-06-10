@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TRouteImport } from './routes/t'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
+import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
@@ -30,6 +31,11 @@ const TRoute = TRouteImport.update({
 const DistributionMapRoute = DistributionMapRouteImport.update({
   id: '/distribution-map',
   path: '/distribution-map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompleteProfileRoute = CompleteProfileRouteImport.update({
+  id: '/complete-profile',
+  path: '/complete-profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -86,6 +92,7 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
   '/t': typeof TRoute
   '/admin_/admins': typeof AdminAdminsRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/complete-profile'
     | '/distribution-map'
     | '/t'
     | '/admin/admins'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/complete-profile'
     | '/distribution-map'
     | '/t'
     | '/admin/admins'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/complete-profile'
     | '/distribution-map'
     | '/t'
     | '/admin_/admins'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
   TRoute: typeof TRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
@@ -199,6 +212,13 @@ declare module '@tanstack/react-router' {
       path: '/distribution-map'
       fullPath: '/distribution-map'
       preLoaderRoute: typeof DistributionMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/complete-profile': {
+      id: '/complete-profile'
+      path: '/complete-profile'
+      fullPath: '/complete-profile'
+      preLoaderRoute: typeof CompleteProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -289,6 +309,7 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,
   TRoute: TRoute,
   AdminAdminsRoute: AdminAdminsRoute,

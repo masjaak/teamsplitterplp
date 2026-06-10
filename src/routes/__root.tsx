@@ -1,6 +1,8 @@
-import { ClerkProvider, Show, SignIn, SignUp, UserButton } from "@clerk/tanstack-react-start";
+import { ClerkProvider, Show, SignIn, SignUp, UserButton, useUser } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
 import {
   Outlet,
   Link,
@@ -193,11 +195,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ConvexProvider client={convex}>
         <Show when="signed-in">
-          {/* User is logged in — show the app + UserButton in corner */}
-          <div className="fixed top-3 right-3 z-50">
-            <UserButton />
-          </div>
-          <Outlet />
+          {/* User is logged in — gate by profile completion. */}
+          <SignedInWithProfileGate />
         </Show>
         <Show when="signed-out">
           {/* Clerk's OAuth callback step shows an empty card with a tiny
@@ -229,5 +228,64 @@ function RootComponent() {
         <Toaster position="top-center" richColors />
       </ConvexProvider>
     </QueryClientProvider>
+  );
+}
+
+
+/**
+ * Renders the signed-in app, but first checks if the Clerk user has
+ * completed their profile. Routes:
+ *   - profile loading       → PlpLoadingScreen overlay
+ *   - profile === null      → force /complete-profile (block app)
+ *   - profile exists        → normal app + UserButton
+ *
+ * `/complete-profile` itself is allowed even when profile is null so
+ * the form can render. After successful submit, profile becomes
+ * non-null and this component re-renders into the app.
+ */
+function SignedInWithProfileGate() {
+  const { user, isLoaded: userLoaded } = useUser();
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const onCompleteProfilePath = pathname === "/complete-profile";
+
+  // Convex query — pass clerkUserId, returns null if no profile yet.
+  const profile = useQuery(
+    anyApi.profiles.getMyProfile,
+    userLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as
+    | {
+        _id: string;
+        clerkUserId: string;
+        whatsappName: string;
+        ingameNickname: string;
+        registrationMode: string;
+      }
+    | null
+    | undefined;
+
+  // Loading state — Clerk user still resolving OR profile query still
+  // in flight.
+  if (!userLoaded || profile === undefined) {
+    return <PlpLoadingScreen message="Loading profil lu Pak..." />;
+  }
+
+  // Profile not yet created — force onboarding.
+  if (profile === null && !onCompleteProfilePath) {
+    if (typeof window !== "undefined") {
+      // Hard redirect since TanStack Router navigation here might
+      // bounce due to render order. Hard nav is reliable + fast.
+      window.location.replace("/complete-profile");
+    }
+    return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
+  }
+
+  return (
+    <>
+      <div className="fixed top-3 right-3 z-50">
+        <UserButton />
+      </div>
+      <Outlet />
+    </>
   );
 }
