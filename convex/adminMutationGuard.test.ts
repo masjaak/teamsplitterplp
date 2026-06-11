@@ -48,6 +48,7 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "tournamentResponses.ts:clearMyResponse": "Phase 3 — member clears own RSVP (clerkUserId enforced).",
   "push.ts:subscribePush": "Phase 5 — member opts in to push notifications (clerkUserId enforced).",
   "push.ts:unsubscribePush": "Phase 5 — member opts out of push notifications (clerkUserId enforced).",
+  "attendance.ts:selfCheckIn": "Phase 8 — member self-check-in (clerkUserId enforced).",
 };
 
 function isConvexModule(src: string): boolean {

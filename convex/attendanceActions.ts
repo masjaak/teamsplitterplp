@@ -1,0 +1,98 @@
+"use node";
+
+// Phase 8 — Match attendance reminder push (Node action runtime).
+//
+// Cron-driven: every 15 minutes, find rooms whose `matchAt` is within
+// the (now+45min, now+75min) window AND haven't had their reminder
+// sent yet. For each such room, fan-out push notifications to every
+// member who RSVP'd "yes". Marks `reminderSentAt` on the room so we
+// never double-send.
+
+import webpush from "web-push";
+import { ConvexError } from "convex/values";
+import { internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
+
+function configureVapid() {
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const subject =
+    process.env.VAPID_SUBJECT ?? "mailto:admin@pakloginpak.com";
+  if (!publicKey || !privateKey) {
+    throw new ConvexError(
+      "VAPID env not set — match reminder cron disabled.",
+    );
+  }
+  webpush.setVapidDetails(subject, publicKey, privateKey);
+}
+
+export const sendMatchReminders = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    configureVapid();
+
+    const upcoming = await ctx.runQuery(
+      internal.attendance._internalFindUpcomingRoomsNeedingReminder,
+      {},
+    );
+
+    let totalRooms = 0;
+    let totalSubs = 0;
+    let totalSuccess = 0;
+    let totalFailed = 0;
+
+    for (const room of upcoming) {
+      const subs = await ctx.runQuery(
+        internal.attendance._internalGetRsvpYesSubscribers,
+        { roomId: room._id },
+      );
+      totalRooms += 1;
+      totalSubs += subs.length;
+
+      if (subs.length === 0) {
+        // No one RSVP'd yes — still mark sent so we don't keep
+        // checking this room every 15 min.
+        await ctx.runMutation(internal.attendance._internalMarkReminderSent, {
+          roomId: room._id,
+        });
+        continue;
+      }
+
+      const payload = JSON.stringify({
+        title: `${room.title} — 1 jam lagi`,
+        body: "Mabar dimulai sebentar lagi. Siap-siap pak, jangan lupa check-in.",
+        link: `/room/${room.roomCode}`,
+        icon: "/icon-192.png",
+      });
+
+      for (const s of subs) {
+        try {
+          await webpush.sendNotification(
+            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            payload,
+            { TTL: 60 * 60 },
+          );
+          totalSuccess += 1;
+        } catch (err: unknown) {
+          totalFailed += 1;
+          const error = err as { statusCode?: number };
+          if (error.statusCode === 404 || error.statusCode === 410) {
+            // Dead subscription — let admin push action clean these up
+            // on next broadcast; cron stays read-only for subs.
+          }
+        }
+      }
+
+      await ctx.runMutation(internal.attendance._internalMarkReminderSent, {
+        roomId: room._id,
+      });
+    }
+
+    return {
+      roomsProcessed: totalRooms,
+      subscribersTargeted: totalSubs,
+      pushSuccess: totalSuccess,
+      pushFailed: totalFailed,
+    };
+  },
+});

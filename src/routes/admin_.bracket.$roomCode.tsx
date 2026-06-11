@@ -18,6 +18,8 @@ import { getAdminToken } from "@/lib/admin-auth";
 import { getAdminLabel } from "@/lib/admin-session";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
+import { AttendanceRosterAdmin } from "@/components/admin/AttendanceRosterAdmin";
+import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { BracketSection } from "./admin";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({
@@ -58,6 +60,10 @@ function BracketRoomShell() {
     | ConvexPlayerRow[]
     | null
     | undefined;
+  // Phase 7 — bracket status for the roster-lock badge in the header.
+  const bracketRow = useQuery(anyApi.brackets.getBracketByRoom, {
+    roomCode,
+  }) as { status: string } | null | undefined;
 
   const room: Room | null = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : null),
@@ -126,10 +132,18 @@ function BracketRoomShell() {
               Room <code>{room.roomCode}</code> · {players.length} player
               terdaftar
             </p>
+            <div className="mt-3">
+              <RosterLockBadge
+                roomStatus={room.status}
+                bracketStatus={bracketRow?.status ?? null}
+              />
+            </div>
           </div>
         </div>
 
         <RsvpSummaryAdmin roomId={room.id} />
+
+        <AttendanceRosterAdmin roomId={room.id} />
 
         <BracketSection
           roomCode={room.roomCode}

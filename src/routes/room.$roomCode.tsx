@@ -99,6 +99,7 @@ import { findBrandedTeamByName } from "@/lib/branded-teams";
 import { PortalGate } from "@/components/PortalGate";
 import { RsvpCard } from "@/components/RsvpCard";
 import { AddToCalendarButton } from "@/components/AddToCalendarButton";
+import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -570,6 +571,16 @@ function RoomFormInner() {
               </div>
             ) : (
               <div className="mx-auto w-full max-w-[520px] space-y-4">
+                {/* Phase 8 — attendance check-in. Hidden when member
+                    not eligible (no RSVP). Shows expected/missing/
+                    present/late/absent/no_show variants. */}
+                <AttendanceCheckInCard
+                  roomId={room.id}
+                  matchAtMs={
+                    room.matchAt ? new Date(room.matchAt).getTime() : null
+                  }
+                />
+
                 {/* RSVP card — members can signal availability before
                     committing via the registration form. Hidden for
                     guests (component returns null when !user). */}

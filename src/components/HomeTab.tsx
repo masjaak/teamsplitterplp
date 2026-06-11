@@ -113,11 +113,32 @@ type CommunitySettings = {
   championCaption: string | null;
 };
 
+type LiveStats = {
+  totalMembers: number;
+  totalProvinces: number;
+  totalCities: number;
+  totalRooms: number;
+  openRooms: number;
+  closedRooms: number;
+  finishedTournaments: number;
+  latestActiveRoom: {
+    _id: string;
+    roomCode: string;
+    title: string;
+    status: string;
+    matchTime: string;
+    maxPlayers: number;
+  } | null;
+};
+
 export function HomeTab() {
   const { user } = useUser();
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     | CommunitySettings
     | null
+    | undefined;
+  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as
+    | LiveStats
     | undefined;
 
   const intro = settings?.introText || DEFAULT_INTRO;
@@ -199,37 +220,116 @@ export function HomeTab() {
             {intro}
           </p>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            <StatCard label="Provinsi" value="21+" icon={Users} />
-            <StatCard label="Kota" value="62+" icon={Users} />
-            <StatCard label="Member" value="168+" icon={Users} />
+            <StatCard
+              label="Provinsi"
+              value={
+                stats?.totalProvinces && stats.totalProvinces > 0
+                  ? String(stats.totalProvinces)
+                  : "—"
+              }
+              icon={Users}
+            />
+            <StatCard
+              label="Kota"
+              value={
+                stats?.totalCities && stats.totalCities > 0
+                  ? String(stats.totalCities)
+                  : "—"
+              }
+              icon={Users}
+            />
+            <StatCard
+              label="Member"
+              value={
+                stats?.totalMembers && stats.totalMembers > 0
+                  ? String(stats.totalMembers)
+                  : "—"
+              }
+              icon={Users}
+            />
           </div>
         </section>
 
-        {/* ===== C. Tournament terkini ===== */}
-        <section className="soft-card p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
-              <Calendar className="h-5 w-5" aria-hidden />
+        {/* ===== C. Tournament terkini =====
+            Live data — render the latest active room as a featured
+            CTA when one exists. Falls back to a generic "buka jadwal"
+            card when no rooms are active. */}
+        {stats?.latestActiveRoom ? (
+          <section className="soft-card overflow-hidden p-0">
+            <div className="bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 px-5 py-3">
+              <p className="eyebrow text-emerald-700">Tournament Aktif</p>
             </div>
-            <div className="flex-1">
-              <p className="eyebrow">Tournament</p>
-              <h2 className="mt-0.5 text-base font-bold text-[var(--ink)]">
-                Cek jadwal turney
-              </h2>
-              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                Lihat tournament aktif, daftar yang lagi dibuka, atau pantau
-                bracket yang lagi jalan.
-              </p>
+            <div className="px-5 py-4 sm:px-6 sm:py-5">
+              <div className="flex items-start gap-3">
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
+                  <Trophy className="h-5 w-5" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-bold text-[var(--ink)]">
+                    {stats.latestActiveRoom.title}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                    Match {stats.latestActiveRoom.matchTime} WIB · max{" "}
+                    {stats.latestActiveRoom.maxPlayers} player
+                  </p>
+                  <span
+                    className={
+                      "mt-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
+                      (stats.latestActiveRoom.status === "Open"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-700")
+                    }
+                  >
+                    {stats.latestActiveRoom.status}
+                  </span>
+                </div>
+              </div>
+              <Link
+                to="/room/$roomCode"
+                params={{ roomCode: stats.latestActiveRoom.roomCode }}
+                className="soft-button-primary mt-4 inline-flex w-full items-center justify-between !py-2.5"
+              >
+                <span>
+                  {stats.latestActiveRoom.status === "Open"
+                    ? "Daftar Sekarang"
+                    : "Lihat Detail"}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link
+                to="/jadwal"
+                className="mt-2 block text-center text-xs font-semibold text-[var(--ink-muted)] underline-offset-2 hover:underline"
+              >
+                Lihat semua turney →
+              </Link>
             </div>
-          </div>
-          <Link
-            to="/jadwal"
-            className="soft-button-secondary mt-4 inline-flex w-full items-center justify-between !py-2.5"
-          >
-            <span>Buka Jadwal</span>
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        </section>
+          </section>
+        ) : (
+          <section className="soft-card p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)]/8 text-[var(--ink)]">
+                <Calendar className="h-5 w-5" aria-hidden />
+              </div>
+              <div className="flex-1">
+                <p className="eyebrow">Tournament</p>
+                <h2 className="mt-0.5 text-base font-bold text-[var(--ink)]">
+                  Belum ada turney aktif
+                </h2>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                  Admin lagi nyiapin sesi berikutnya. Cek arsip turney
+                  selesai di halaman jadwal.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/jadwal"
+              className="soft-button-secondary mt-4 inline-flex w-full items-center justify-between !py-2.5"
+            >
+              <span>Buka Jadwal</span>
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </section>
+        )}
 
         {/* ===== D. Sosmed cards ===== */}
         <section>

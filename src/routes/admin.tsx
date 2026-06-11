@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
+import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
+import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation } from "convex/react";
@@ -943,6 +945,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           </nav>
         </header>
 
+        {/* Phase 6 — Live ops widgets (member growth, RSVP today,
+            push subscribers, bracket pipeline). Reactive via Convex. */}
+        <AdminDashboardWidgets />
+
         <PortalToggleCard />
 
         {/* Room section: create / select / share */}
@@ -1541,6 +1547,16 @@ function RoomSection({
               <div className="mt-0.5 text-xs text-muted-foreground">
                 Match {selectedRoom.matchTime} WIB · Form tutup {selectedRoom.registrationDeadline} WIB · Kuota{" "}
                 {selectedRoom.maxPlayers}
+              </div>
+              <div className="mt-2">
+                {/* Phase 7 — roster lock badge. Bracket status not
+                    in scope here; the dedicated /admin/bracket page
+                    shows the bracket-aware variant. */}
+                <RosterLockBadge
+                  roomStatus={selectedRoom.status}
+                  bracketStatus={null}
+                  compact
+                />
               </div>
             </div>
             <span

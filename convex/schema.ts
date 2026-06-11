@@ -33,6 +33,10 @@ export default defineSchema({
     // desktop. Additive/optional; resolved to public URLs by getRoomByCode.
     winnerPhotoLandscapeStorageId: v.optional(v.id("_storage")),
     winnerPhotoPortraitStorageId: v.optional(v.id("_storage")),
+    // Phase 8 — match reminder push notification idempotency. Cron
+    // sets this to ms-epoch the first time it fires the T-1hr
+    // reminder so subsequent runs in the same window don't double-send.
+    reminderSentAt: v.optional(v.number()),
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])
@@ -404,4 +408,35 @@ export default defineSchema({
     sentAt: v.number(),
   })
     .index("by_sentAt", ["sentAt"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 8 — Match attendance.
+  // One row per (clerkUserId, roomId). Tracks who actually showed up
+  // for a tournament. Self-check-in by member or admin-marked.
+  // Status state machine:
+  //   - present  → checked in (self or admin)
+  //   - late     → checked in after match start time
+  //   - no_show  → admin marked after match (RSVP yes but didn't come)
+  //   - absent   → admin marked before match (excused)
+  // ---------------------------------------------------------------------------
+  matchAttendance: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    status: v.union(
+      v.literal("present"),
+      v.literal("late"),
+      v.literal("no_show"),
+      v.literal("absent"),
+    ),
+    checkInAt: v.optional(v.number()),
+    checkInMethod: v.optional(
+      v.union(v.literal("self"), v.literal("admin"), v.literal("auto")),
+    ),
+    notedBy: v.optional(v.string()), // admin clerkUserId or label
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
+    .index("by_roomId", ["roomId"]),
 });

@@ -10,6 +10,10 @@ import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
+import {
+  deriveRosterLockState,
+  checkRosterOperation,
+} from "../src/lib/roster-lock-state";
 import { requireAdmin } from "./admin_auth";
 
 // ---------------------------------------------------------------------------
@@ -708,6 +712,21 @@ export const assignTeamsToPlayers = mutation({
       .unique();
     if (!room) throw new ConvexError("Room tidak ditemukan.");
 
+    // Phase 7 — roster lock guard. Reject split if bracket has
+    // already started or is finished. Pure helper consults a
+    // discriminated-union state machine (`roster-lock-state.ts`)
+    // shared with the admin UI so we can never disagree.
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .first();
+    const lockState = deriveRosterLockState({
+      roomStatus: room.status,
+      bracketStatus: bracket?.status ?? null,
+    });
+    const rejection = checkRosterOperation(lockState, "split");
+    if (rejection) throw new ConvexError(rejection);
+
     const now = Date.now();
     let assigned = 0;
     for (const a of assignments) {
@@ -745,6 +764,20 @@ export const clearTeamAssignmentsForRoom = mutation({
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
       .unique();
     if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    // Phase 7 — roster lock guard. Reject reset if bracket is
+    // active/finished or room is archived.
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .first();
+    const lockState = deriveRosterLockState({
+      roomStatus: room.status,
+      bracketStatus: bracket?.status ?? null,
+    });
+    const rejection = checkRosterOperation(lockState, "reset");
+    if (rejection) throw new ConvexError(rejection);
+
     const players = await ctx.db
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
