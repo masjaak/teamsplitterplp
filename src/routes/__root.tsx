@@ -152,6 +152,32 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const convex = getConvexClient();
+
+  // Register service worker on app boot. SW is a network-first
+  // strategy that keeps installed PWA in sync with prod — push a
+  // new build → users get it on next page load (or close+reopen
+  // PWA from home screen).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!("serviceWorker" in navigator)) return;
+    if (import.meta.env.DEV) return;
+    const onLoad = () => {
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then((reg) => {
+          // Force update check — non-blocking, fire & forget.
+          reg.update().catch(() => {});
+        })
+        .catch(() => {
+          // Registration failure is non-fatal; app still works
+          // online without offline cache.
+        });
+    };
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
+    return () => window.removeEventListener("load", onLoad);
+  }, []);
+
   // Detect path so the sign-up URL renders <SignUp /> instead of
   // <SignIn />. Both components run in the same auth-gated container
   // — only the visible Clerk card differs.

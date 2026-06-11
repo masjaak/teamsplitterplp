@@ -1,16 +1,16 @@
-// Branded loading state shown during Clerk's OAuth SSO callback so users
-// see "Pak Login Pak" instead of an empty white card with a tiny spinner.
+// Branded loading + splash for the PLP app.
 //
-// Two variants:
-//   <PlpLoadingScreen>          — full card with eyebrow, title, subtitle
-//   <PlpSplash variant="boot">  — minimal: just the coin spinning, used
-//                                 as initial app boot splash
-//
-// Visual: round PLP logo spinning like a coin (3D rotateY) — animation
-// is pure CSS so no extra deps + smooth on mobile.
+// TWO different visuals:
+//   <PlpSplash>          — APP BOOT: static logo with fade-in + pop
+//                          animation. Used once when the SDK is
+//                          loading. Looks like a native app launch.
+//   <PlpLoadingScreen>   — IN-FLIGHT: coin spinning continuously,
+//                          for indeterminate waits like OAuth
+//                          callback. The motion signals "still
+//                          working" vs splash's one-shot reveal.
 //
 // Logo asset: tries `/plp-logo.png` first; falls back to
-// `/apple-touch-icon.png`.
+// `/apple-touch-icon.png` if missing.
 
 import { useState } from "react";
 
@@ -18,8 +18,7 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]">
       <div className="flex flex-col items-center gap-8 px-6 text-center">
-        <PlpCoin size={80} />
-
+        <SpinningCoin size={80} />
         <div>
           <p className="eyebrow">Pak Login Pak</p>
           <h1 className="hero-display-md mt-1">Team Splitter</h1>
@@ -28,25 +27,25 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
           </p>
         </div>
       </div>
-      <PlpCoinKeyframes />
+      <SpinningCoinKeyframes />
     </div>
   );
 }
 
 /**
- * Minimal splash — only the coin, no chrome. Used as PWA launch
- * splash so the first-paint feel is fast + recognizable.
+ * App boot splash — static logo with fade-in + scale-up pop. Plays
+ * ONCE on mount, then holds. Hides when ClerkLoaded fires.
  */
 export function PlpSplash() {
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--surface-frame)]">
-      <PlpCoin size={120} />
-      <PlpCoinKeyframes />
+      <RevealLogo size={140} />
+      <SplashKeyframes />
     </div>
   );
 }
 
-function PlpCoin({ size }: { size: number }) {
+function SpinningCoin({ size }: { size: number }) {
   const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
   return (
     <div
@@ -66,9 +65,7 @@ function PlpCoin({ size }: { size: number }) {
   );
 }
 
-function PlpCoinKeyframes() {
-  // Single keyframe block; safe to render multiple times — browser
-  // de-dupes identical rules.
+function SpinningCoinKeyframes() {
   return (
     <style>{`
       .plp-coin-wrap {
@@ -83,6 +80,50 @@ function PlpCoinKeyframes() {
         transform-style: preserve-3d;
         backface-visibility: visible;
         will-change: transform;
+      }
+    `}</style>
+  );
+}
+
+function RevealLogo({ size }: { size: number }) {
+  const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
+  return (
+    <img
+      src={logoSrc}
+      alt="Pak Login Pak"
+      onError={() => setLogoSrc("/apple-touch-icon.png")}
+      className="plp-splash-logo block rounded-full object-cover shadow-2xl"
+      style={{ width: size, height: size }}
+      draggable={false}
+    />
+  );
+}
+
+function SplashKeyframes() {
+  return (
+    <style>{`
+      @keyframes plp-splash-pop {
+        0% {
+          opacity: 0;
+          transform: scale(0.6);
+          filter: blur(6px);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.08);
+          filter: blur(0);
+        }
+        70% {
+          transform: scale(0.98);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1);
+          filter: blur(0);
+        }
+      }
+      .plp-splash-logo {
+        animation: plp-splash-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
       }
     `}</style>
   );
