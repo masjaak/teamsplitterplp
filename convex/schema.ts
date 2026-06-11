@@ -314,4 +314,37 @@ export default defineSchema({
   })
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_ingameNickname", ["ingameNickname"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 2 supporting — Community Settings (singleton row).
+  // Hero banner, intro copy, sosmed links, admin contact number, and
+  // Season 1 champion photo. Admin edits via /admin → Community
+  // Settings panel.
+  // ---------------------------------------------------------------------------
+  communitySettings: defineTable({
+    // Hero banner shown on the Home tab — admin uploads via Convex
+    // storage, frontend resolves storageId → public URL.
+    heroImageStorageId: v.optional(v.id("_storage")),
+    // Short intro paragraph about Pak Login Pak.
+    introText: v.optional(v.string()),
+    // List of sosmed accounts. Frontend renders one card per entry.
+    sosmedLinks: v.optional(
+      v.array(
+        v.object({
+          platform: v.string(), // "discord" | "instagram" | "threads" | "youtube" | "tiktok"
+          username: v.string(), // e.g. "pakloginpak"
+          url: v.string(), // full URL
+        }),
+      ),
+    ),
+    // WhatsApp number (with +62 prefix) for the "Lapor Admin" button
+    // on the Home tab. Stored as string to keep leading digits.
+    adminWhatsappNumber: v.optional(v.string()),
+    // Season 1 champion showcase — photo + caption. Set by admin
+    // after each tournament finalizes.
+    championPhotoStorageId: v.optional(v.id("_storage")),
+    championTeamName: v.optional(v.string()),
+    championCaption: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
+  }),
 });

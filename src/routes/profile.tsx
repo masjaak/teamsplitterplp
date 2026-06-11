@@ -1,9 +1,22 @@
+// /profile — member's profile page (view + edit).
+//
+// Layout: centered avatar with "edit" pencil overlay at the bottom-right
+// of the frame. Tapping the avatar opens Clerk's account modal (manage
+// email, photo, password, sign-out). Pencil icon is visual cue that the
+// avatar is interactive.
+//
+// Sections below the avatar:
+//   1. Display name + email
+//   2. Stats grid (rank, role, member since)
+//   3. Profile detail card (full row breakdown)
+//   4. Edit button → swaps card for ProfileForm
+
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, UserButton } from "@clerk/tanstack-react-start";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Crown, Shield, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
@@ -55,9 +68,15 @@ function ProfilePage() {
     );
   }
 
+  // Member-since friendly format ("Juni 2025").
+  const memberSince = new Date(profile.createdAt).toLocaleDateString("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
+
   return (
     <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-xl space-y-6 py-8">
+      <div className="page-frame mx-auto max-w-xl space-y-6 py-6">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -65,27 +84,71 @@ function ProfilePage() {
           <ArrowLeft className="h-4 w-4" /> Kembali
         </Link>
 
-        <header className="flex items-start gap-4">
-          {/* Clerk's avatar + account dropdown lives here now (used to
-              be a floating button in the corner). Tap → manage email,
-              avatar, sign out. */}
-          <div className="shrink-0 pt-1">
-            <UserButton />
+        {/* ===== Centered avatar + identity ===== */}
+        <header className="flex flex-col items-center text-center">
+          <div className="relative inline-flex">
+            {/* Clerk's UserButton renders the avatar + opens the
+                account modal on click. We wrap it so we can size it
+                (via Clerk's appearance API) and overlay a pencil
+                badge to signal it's editable. */}
+            <div className="rounded-full ring-4 ring-[var(--surface)] shadow-lg shadow-black/5">
+              <UserButton
+                appearance={{
+                  elements: {
+                    avatarBox:
+                      "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
+                    userButtonAvatarBox:
+                      "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
+                  },
+                }}
+              />
+            </div>
+            <span
+              className="absolute -bottom-1 -right-1 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md"
+              aria-hidden
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="eyebrow">Akun</p>
-            <h1 className="hero-display-md mt-1">Profil Lu</h1>
-            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-              Sign-in via{" "}
-              <span className="font-semibold text-[var(--ink)]">
-                {user.primaryEmailAddress?.emailAddress ?? user.id}
-              </span>
-              . Tap avatar lu di kiri buat ganti foto, ubah email, atau
-              sign-out.
-            </p>
-          </div>
+
+          <h1 className="hero-display-md mt-4">{profile.ingameNickname}</h1>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            {profile.whatsappName} ·{" "}
+            <span className="text-[var(--ink-muted)]">
+              {user.primaryEmailAddress?.emailAddress ?? user.id}
+            </span>
+          </p>
+          <p className="mt-2 text-xs text-[var(--ink-muted)]">
+            Tap avatar buat ganti foto, ubah email, atau sign-out.
+          </p>
         </header>
 
+        {/* ===== Stats grid ===== */}
+        <section className="grid grid-cols-3 gap-2">
+          <StatCard
+            icon={Crown}
+            label="Rank"
+            value={profile.currentRank}
+            colorClass="text-amber-600"
+            bgClass="bg-amber-500/10"
+          />
+          <StatCard
+            icon={Shield}
+            label="Main Role"
+            value={profile.mainRole}
+            colorClass="text-emerald-700"
+            bgClass="bg-emerald-500/10"
+          />
+          <StatCard
+            icon={Calendar}
+            label="Member"
+            value={memberSince}
+            colorClass="text-[var(--ink)]"
+            bgClass="bg-[var(--ink)]/8"
+          />
+        </section>
+
+        {/* ===== Detail card / Edit form ===== */}
         {editing ? (
           <ProfileForm
             initial={{
@@ -161,7 +224,7 @@ function ProfilePage() {
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="soft-button-secondary inline-flex items-center gap-2"
+              className="soft-button-secondary mt-2 inline-flex w-full items-center justify-center gap-2"
             >
               <Pencil className="h-4 w-4" /> Edit profil
             </button>
@@ -181,6 +244,44 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-sm font-semibold text-[var(--ink)] sm:text-right">
         {value}
       </span>
+    </div>
+  );
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  colorClass,
+  bgClass,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  label: string;
+  value: string;
+  colorClass: string;
+  bgClass: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 text-center">
+      <div
+        className={
+          "mx-auto mb-1.5 inline-flex h-9 w-9 items-center justify-center rounded-xl " +
+          bgClass +
+          " " +
+          colorClass
+        }
+      >
+        <Icon className="h-4 w-4" aria-hidden />
+      </div>
+      <p
+        className="truncate text-sm font-bold text-[var(--ink)]"
+        title={value}
+      >
+        {value}
+      </p>
+      <p className="mt-0.5 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+        {label}
+      </p>
     </div>
   );
 }

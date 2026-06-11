@@ -21,6 +21,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
+import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
@@ -87,6 +88,11 @@ const AdminDistributionRoute = AdminDistributionRouteImport.update({
   path: '/admin/distribution',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminCommunityRoute = AdminCommunityRouteImport.update({
+  id: '/admin_/community',
+  path: '/admin/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminBadgesRoute = AdminBadgesRouteImport.update({
   id: '/admin_/badges',
   path: '/admin/badges',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/community': typeof AdminCommunityRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/community': typeof AdminCommunityRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/t': typeof TRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/badges': typeof AdminBadgesRoute
+  '/admin_/community': typeof AdminCommunityRoute
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/admin/admins'
     | '/admin/badges'
+    | '/admin/community'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/admin/admins'
     | '/admin/badges'
+    | '/admin/community'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/admin_/admins'
     | '/admin_/badges'
+    | '/admin_/community'
     | '/admin_/distribution'
     | '/admin_/teams'
     | '/room/$roomCode'
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   TRoute: typeof TRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
+  AdminCommunityRoute: typeof AdminCommunityRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDistributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/community': {
+      id: '/admin_/community'
+      path: '/admin/community'
+      fullPath: '/admin/community'
+      preLoaderRoute: typeof AdminCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/badges': {
       id: '/admin_/badges'
       path: '/admin/badges'
@@ -398,6 +418,7 @@ const rootRouteChildren: RootRouteChildren = {
   TRoute: TRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminBadgesRoute: AdminBadgesRoute,
+  AdminCommunityRoute: AdminCommunityRoute,
   AdminDistributionRoute: AdminDistributionRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,

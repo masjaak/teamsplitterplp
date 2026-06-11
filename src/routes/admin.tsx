@@ -917,6 +917,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <Link to="/admin/badges" className="soft-button-secondary gap-1.5">
               Player Badges
             </Link>
+            <Link to="/admin/community" className="soft-button-secondary gap-1.5">
+              Community Settings
+            </Link>
             {selectedRoom && (
               <Link
                 to="/admin/bracket/$roomCode"
