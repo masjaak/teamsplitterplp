@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TRouteImport } from './routes/t'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as HistoryRouteImport } from './routes/history'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -32,6 +35,21 @@ const TRoute = TRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JadwalRoute = JadwalRouteImport.update({
+  id: '/jadwal',
+  path: '/jadwal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DistributionMapRoute = DistributionMapRouteImport.update({
@@ -100,6 +118,9 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
@@ -116,6 +137,9 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
@@ -133,6 +157,9 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin_/admins': typeof AdminAdminsRoute
@@ -151,6 +178,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/history'
+    | '/jadwal'
+    | '/map'
     | '/profile'
     | '/t'
     | '/admin/admins'
@@ -167,6 +197,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/history'
+    | '/jadwal'
+    | '/map'
     | '/profile'
     | '/t'
     | '/admin/admins'
@@ -183,6 +216,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/history'
+    | '/jadwal'
+    | '/map'
     | '/profile'
     | '/t'
     | '/admin_/admins'
@@ -200,6 +236,9 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
+  HistoryRoute: typeof HistoryRoute
+  JadwalRoute: typeof JadwalRoute
+  MapRoute: typeof MapRoute
   ProfileRoute: typeof ProfileRoute
   TRoute: typeof TRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
@@ -225,6 +264,27 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jadwal': {
+      id: '/jadwal'
+      path: '/jadwal'
+      fullPath: '/jadwal'
+      preLoaderRoute: typeof JadwalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/distribution-map': {
@@ -331,6 +391,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,
+  HistoryRoute: HistoryRoute,
+  JadwalRoute: JadwalRoute,
+  MapRoute: MapRoute,
   ProfileRoute: ProfileRoute,
   TRoute: TRoute,
   AdminAdminsRoute: AdminAdminsRoute,

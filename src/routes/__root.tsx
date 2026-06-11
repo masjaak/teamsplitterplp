@@ -16,6 +16,7 @@ import { ConvexProvider } from "convex/react";
 import { Toaster } from "sonner";
 
 import { PlpLoadingScreen } from "../components/PlpLoadingScreen";
+import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
@@ -113,6 +114,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icon-512.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
@@ -280,12 +283,25 @@ function SignedInWithProfileGate() {
     return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
   }
 
+  // Member routes get the PWA shell (5-tab bottom nav). Admin routes
+  // stay desktop-only — bracket editor etc. need wider screens.
+  const memberShellRoutes = ["/", "/jadwal", "/map", "/history", "/profile"];
+  const showMobileShell = memberShellRoutes.some(
+    (r) => pathname === r || pathname.startsWith(r + "/"),
+  ) && !pathname.startsWith("/admin");
+
   return (
     <>
       <div className="fixed top-3 right-3 z-50">
         <UserButton />
       </div>
-      <Outlet />
+      {showMobileShell ? (
+        <MobileShell>
+          <Outlet />
+        </MobileShell>
+      ) : (
+        <Outlet />
+      )}
     </>
   );
 }

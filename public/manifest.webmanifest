@@ -1,12 +1,15 @@
 {
-  "name": "Pak Login Pak Team Splitter",
-  "short_name": "PLP Splitter",
-  "description": "Split team mabar, atur mini league, input hasil match, dan share hasil ke WhatsApp.",
+  "name": "Pak Login Pak",
+  "short_name": "PLP",
+  "description": "Komunitas mabar Mobile Legends — split team, jadwal turney, history match.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#F8F7F4",
-  "theme_color": "#F8F7F4",
+  "theme_color": "#1F3A5F",
+  "categories": ["games", "social", "sports"],
+  "lang": "id",
   "icons": [
     {
       "src": "/favicon-32.png",
@@ -14,8 +17,32 @@
       "type": "image/png"
     },
     {
-      "src": "/apple-touch-icon.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
       "type": "image/png"
     },
     {
