@@ -347,4 +347,25 @@ export default defineSchema({
     championCaption: v.optional(v.string()),
     updatedAt: v.optional(v.number()),
   }),
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 — Tournament RSVP / Availability.
+  // Members signal availability per room ("yes" / "no" / "maybe") so
+  // admin can plan team counts before opening registration. One row
+  // per (clerkUserId, roomId); upsert-on-set.
+  // ---------------------------------------------------------------------------
+  tournamentResponses: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    response: v.union(
+      v.literal("yes"),
+      v.literal("no"),
+      v.literal("maybe"),
+    ),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
+    .index("by_roomId", ["roomId"]),
 });

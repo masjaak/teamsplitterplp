@@ -25,6 +25,7 @@ import {
   type RoomFilterTab,
 } from "@/lib/room-filter";
 import { PortalGate } from "@/components/PortalGate";
+import { AddToCalendarButton } from "@/components/AddToCalendarButton";
 
 export const Route = createFileRoute("/jadwal")({
   head: () => ({
@@ -239,35 +240,55 @@ function RoomRow({ card }: { card: RoomCardData }) {
   const { room, count, status } = card;
   const slot = `${count}/${room.maxPlayers}`;
   return (
-    <Link
-      to="/room/$roomCode"
-      params={{ roomCode: room.roomCode }}
-      className="flex flex-col gap-2 px-4 py-4 transition-colors hover:bg-[var(--surface-frame)] sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-    >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span
-            className={
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
-              statusBadgeClasses(status.kind)
-            }
-          >
-            {status.kind}
-          </span>
+    <div className="flex items-center gap-2 px-4 py-4 transition-colors hover:bg-[var(--surface-frame)]">
+      <Link
+        to="/room/$roomCode"
+        params={{ roomCode: room.roomCode }}
+        className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={
+                "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
+                statusBadgeClasses(status.kind)
+              }
+            >
+              {status.kind}
+            </span>
+          </div>
+          <div className="mt-1 truncate text-sm font-semibold text-[var(--ink)]">
+            {room.title}
+          </div>
+          <div className="mt-1 text-xs text-[var(--ink-muted)]">
+            Match {room.matchTime} WIB · Form tutup{" "}
+            {room.registrationDeadline} WIB
+            {" · "}
+            {slot} terdaftar
+          </div>
         </div>
-        <div className="mt-1 truncate text-sm font-semibold text-[var(--ink)]">
-          {room.title}
+        <span className="shrink-0 self-end text-xs font-semibold text-[var(--ink-secondary)] sm:self-auto">
+          {status.cta} →
+        </span>
+      </Link>
+      {room.matchAt && (
+        // Wrapper stops click bubbling so popping the calendar dropdown
+        // doesn't accidentally navigate to the room detail.
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="shrink-0"
+        >
+          <AddToCalendarButton
+            variant="icon"
+            event={{
+              title: `PLP — ${room.title}`,
+              startAt: new Date(room.matchAt).getTime(),
+              description: "Tournament Pak Login Pak.",
+              location: "Discord PLP",
+            }}
+          />
         </div>
-        <div className="mt-1 text-xs text-[var(--ink-muted)]">
-          Match {room.matchTime} WIB · Form tutup {room.registrationDeadline}{" "}
-          WIB
-          {" · "}
-          {slot} terdaftar
-        </div>
-      </div>
-      <span className="shrink-0 self-end text-xs font-semibold text-[var(--ink-secondary)] sm:self-auto">
-        {status.cta} →
-      </span>
-    </Link>
+      )}
+    </div>
   );
 }

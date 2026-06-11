@@ -91,23 +91,23 @@ function ProfilePage() {
                 account modal on click. We wrap it so we can size it
                 (via Clerk's appearance API) and overlay a pencil
                 badge to signal it's editable. */}
-            <div className="rounded-full ring-4 ring-[var(--surface)] shadow-lg shadow-black/5">
+            <div className="rounded-full ring-4 ring-[var(--surface)] shadow-xl shadow-black/10">
               <UserButton
                 appearance={{
                   elements: {
                     avatarBox:
-                      "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
+                      "h-36 w-36 sm:h-40 sm:w-40 rounded-full",
                     userButtonAvatarBox:
-                      "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
+                      "h-36 w-36 sm:h-40 sm:w-40 rounded-full",
                   },
                 }}
               />
             </div>
             <span
-              className="absolute -bottom-1 -right-1 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md"
+              className="absolute bottom-1 right-1 inline-flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md sm:h-12 sm:w-12"
               aria-hidden
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <Pencil className="h-5 w-5" />
             </span>
           </div>
 

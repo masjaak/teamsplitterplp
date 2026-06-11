@@ -17,6 +17,7 @@ import {
 import { getAdminToken } from "@/lib/admin-auth";
 import { getAdminLabel } from "@/lib/admin-session";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
 import { BracketSection } from "./admin";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({
@@ -127,6 +128,8 @@ function BracketRoomShell() {
             </p>
           </div>
         </div>
+
+        <RsvpSummaryAdmin roomId={room.id} />
 
         <BracketSection
           roomCode={room.roomCode}

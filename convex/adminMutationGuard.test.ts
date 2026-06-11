@@ -44,6 +44,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // Clerk JWT integration.
   "profiles.ts:createProfile": "Phase 2 — user creates own profile post Clerk signup.",
   "profiles.ts:updateProfile": "Phase 2 — user edits own profile (clerkUserId enforced).",
+  "tournamentResponses.ts:setMyResponse": "Phase 3 — member RSVPs own availability (clerkUserId enforced).",
+  "tournamentResponses.ts:clearMyResponse": "Phase 3 — member clears own RSVP (clerkUserId enforced).",
 };
 
 function isConvexModule(src: string): boolean {

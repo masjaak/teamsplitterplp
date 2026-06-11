@@ -97,6 +97,8 @@ import { getDisplayName, getDisplayRole, getDisplaySecondary } from "@/lib/playe
 import { clampActiveRoster } from "@/lib/roster-clamp";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 import { PortalGate } from "@/components/PortalGate";
+import { RsvpCard } from "@/components/RsvpCard";
+import { AddToCalendarButton } from "@/components/AddToCalendarButton";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -568,6 +570,27 @@ function RoomFormInner() {
               </div>
             ) : (
               <div className="mx-auto w-full max-w-[520px] space-y-4">
+                {/* RSVP card — members can signal availability before
+                    committing via the registration form. Hidden for
+                    guests (component returns null when !user). */}
+                <RsvpCard roomId={room.id} />
+
+                {/* Add to Calendar — pre-fills Google Calendar or
+                    downloads .ics. Hidden silently when room has no
+                    matchAt timestamp (legacy rooms). */}
+                {room.matchAt && (
+                  <div className="flex justify-end">
+                    <AddToCalendarButton
+                      event={{
+                        title: `PLP — ${room.title}`,
+                        startAt: new Date(room.matchAt).getTime(),
+                        description: `Tournament Pak Login Pak. Form pendaftaran: ${typeof window !== "undefined" ? window.location.href : ""}`,
+                        location: "Discord PLP",
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* Registration mode selector. Solo = current flow (default). */}
                 <div className="inline-flex rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] p-1">
                   {(["solo", "team"] as const).map((m) => (
