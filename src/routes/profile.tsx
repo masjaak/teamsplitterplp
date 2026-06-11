@@ -15,7 +15,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { useUser, UserButton } from "@clerk/tanstack-react-start";
+import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import { ArrowLeft, Pencil, Crown, Shield, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -46,6 +46,7 @@ type ProfileRow = {
 
 function ProfilePage() {
   const { user, isLoaded } = useUser();
+  const clerk = useClerk();
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
@@ -85,36 +86,49 @@ function ProfilePage() {
         </Link>
 
         {/* ===== Profile card with avatar overlapping top border =====
-            Avatar circle is absolutely positioned so its top half pokes
-            above the card's top edge — gives the "ID badge" silhouette
-            common in profile UIs. Card content has top padding equal
-            to ~half avatar height so name + details sit cleanly below. */}
-        <section className="relative mt-12 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-16 pb-6 shadow-sm sm:px-7 sm:pt-20 sm:pb-7">
-          <div className="absolute -top-12 left-1/2 -translate-x-1/2">
-            <div className="relative inline-flex">
-              {/* Clerk's UserButton renders the avatar + opens the
-                  account modal on click. Sized so it overlaps the
-                  card's top edge with ~50% breaking out. */}
+            Avatar is rendered as a raw <img> (NOT Clerk's UserButton)
+            so we can fully control size — UserButton's appearance API
+            ignored our overrides on mobile in some Clerk SDK versions
+            and rendered at the default ~36px regardless. Click on the
+            avatar opens Clerk's account modal via clerk.openUserProfile()
+            for the same UX (manage email, change avatar, sign-out).
+
+            Layout maths:
+              avatar = 128px (h-32 w-32), 50% above card top edge
+              card has pt-20 so name has room below avatar
+              pencil = 40px (h-10 w-10), 31% of avatar — visible but proportional */}
+        <section className="relative mt-16 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-20 pb-6 shadow-sm sm:px-7 sm:pt-22 sm:pb-7">
+          <button
+            type="button"
+            onClick={() => clerk.openUserProfile()}
+            className="group absolute -top-16 left-1/2 -translate-x-1/2 rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/20"
+            aria-label="Edit foto profil & akun"
+          >
+            <div className="relative">
+              {/* White ring around avatar so it pops above the card */}
               <div className="rounded-full bg-[var(--surface)] p-1.5 shadow-md ring-1 ring-[var(--line)]">
-                <UserButton
-                  appearance={{
-                    elements: {
-                      avatarBox:
-                        "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
-                      userButtonAvatarBox:
-                        "h-24 w-24 sm:h-28 sm:w-28 rounded-full",
-                    },
-                  }}
-                />
+                {user.imageUrl ? (
+                  <img
+                    src={user.imageUrl}
+                    alt={user.fullName ?? profile.ingameNickname}
+                    className="h-32 w-32 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  // Fallback: initials on neutral bg.
+                  <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]">
+                    {(profile.ingameNickname || user.fullName || "?")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                )}
               </div>
-              <span
-                className="pointer-events-none absolute right-0 bottom-1 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow"
-                aria-hidden
-              >
-                <Pencil className="h-3 w-3" />
+              {/* Pencil edit badge — sized to be visible but not overpowering. */}
+              <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
+                <Pencil className="h-4 w-4" />
               </span>
             </div>
-          </div>
+          </button>
 
           <header className="text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">

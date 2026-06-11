@@ -1,8 +1,9 @@
 # Pak Login Pak — Team Splitter
 
-> Tool mabar Mobile Legends 5v5 buat komunitas Indonesia. Daftar mabar, split team auto-balance, lihat bracket tournament, share ke WhatsApp — semua di satu link.
+> Tool mabar Mobile Legends 5v5 buat komunitas Indonesia. Daftar mabar, split team auto-balance, lihat bracket tournament, share ke WhatsApp — semua di satu link. Sekarang juga: **member profile**, **mobile PWA shell**, **tournament RSVP**, dan **add to calendar**.
 
 🌐 **Live:** [teamsplitterplp.vercel.app](https://teamsplitterplp.vercel.app)
+🧪 **Staging:** [staging-teamsplitterplp.vercel.app](https://staging-teamsplitterplp.vercel.app)
 🏆 **Tournament aktif:** [Pak Login Pak Season 2](https://teamsplitterplp.vercel.app/room/pakloginpakseason2)
 📊 **Distribution map:** [komunitas di seluruh Indonesia](https://teamsplitterplp.vercel.app/distribution-map)
 
@@ -10,23 +11,26 @@
 
 ## 🧭 What this is
 
-Public-form mabar coordinator untuk komunitas **Pak Login Pak** (Father Father Game Brotherhood). Gantiin chaos koordinasi WhatsApp dengan satu link yang:
+Public-form mabar coordinator + member portal untuk komunitas **Pak Login Pak** (Father Father Game Brotherhood). Gantiin chaos koordinasi WhatsApp dengan satu PWA yang:
 
-- **Open form pendaftaran** (solo player atau registrasi tim 4 pemain)
+- **Member portal** — sign-in via Google (Clerk), profil dengan rank/role, RSVP tournament, mobile shell + bottom nav
+- **Open form pendaftaran** (solo player atau registrasi tim 4 pemain, public guests OK)
 - **Auto-close** ketika kuota penuh / deadline lewat / jam main mulai
 - **Auto-split tim 5v5** dengan rank balancing + role matching (4-tier fallback)
 - **Generate bracket tournament** (Single Elim atau Double Elim, sampai 64 team)
+- **Add to Calendar** — Google Calendar + Apple/Outlook (.ics) export
 - **Share preview WhatsApp / Discord** dengan banner OG per-room (admin upload)
 - **Distribution map** komunitas se-Indonesia berbasis upload Excel
 - **Realtime** — semua admin action push ke public viewer instan via Convex websocket
+- **Installable PWA** — add to home screen di iOS/Android dengan splash screen, offline cache, native-feel
 
 ## 📈 Komunitas saat ini
 
 | Metric | Value |
 |---|---|
-| Total member terdaftar | **168** |
-| Kota tercover | **62** |
-| Provinsi tercover | **21** |
+| Total member terdaftar | **168+** |
+| Kota tercover | **62+** |
+| Provinsi tercover | **21+** |
 | Coverage | **100%** |
 | Tournament selesai | 1 (Champion: **Push Rank RT**) |
 | Branded team identity siap pakai | **20** |
@@ -37,10 +41,31 @@ Stats live dari Convex `distributionSnapshots` + `rooms` + `brackets` — diupda
 
 ## ✨ Fitur Utama
 
+### 👤 Member Portal & Mobile Shell (Phase 2)
+- **Sign-in via Google atau email** (Clerk auth)
+- **Profile** — WhatsApp name, in-game nickname, MLBB ID, main + secondary role, rank ladder, registration mode (solo / team), notification preferences
+- **Mobile bottom nav** 5-tab: Home / Jadwal / Map / History / Profil
+- **Avatar overlap-card style** dengan small pencil edit overlay (tap → Clerk account modal: ganti foto, ubah email, sign-out)
+- **Home tab community landing** — admin-uploaded hero banner, "Apa itu PLP" intro, sosmed cards (Discord, Instagram, Threads, YouTube, TikTok), champion showcase, quick actions (Update Profil, Lapor Admin via WhatsApp)
+- **Installable PWA** — add to home screen, branded splash with logo pop animation + tagline, network-first / cache-first hybrid service worker for offline
+
+### 🗳️ Tournament RSVP (Phase 3)
+- **Per-room availability signal**: Iya / Mungkin / Engga (3 buttons + optional 200-char note)
+- **Live summary** visible to all members — "X iya · Y mungkin · Z engga"
+- **Admin RSVP detail panel** at `/admin/bracket/$roomCode` — list nickname/role/rank/note, expandable
+- Stored independently from registration form (members can signal interest before committing)
+
+### 📅 Add to Calendar (Phase 4a)
+- **Google Calendar** — pre-filled URL, opens in new tab → tap Save
+- **Apple Calendar / Outlook / Samsung / Thunderbird** — `.ics` file download
+- **No OAuth setup needed** — works for all calendar apps, zero user friction
+- Phase 4b (auto-sync via Google Calendar API) on hold pending Cloud Console setup
+
 ### 🎮 Public Room (`/room/<roomCode>`)
 - Form pendaftaran solo atau tim (4 pemain, 1 kapten + 3)
 - Status pill realtime: Open / Penuh / Berjalan / Tutup / Arsip
 - Hero banner per-room (admin upload OG image)
+- RSVP card (Phase 3) + Add to Calendar button (Phase 4a)
 - Daftar player live + Jadwal Match accordion
 - Auto-rebuild dari persisted `team_name` + `assigned_role` saat refresh
 
@@ -52,6 +77,15 @@ Stats live dari Convex `distributionSnapshots` + `rooms` + `brackets` — diupda
 - Single Elimination + Double Elimination dengan winner/loser/grand_final brackets
 - BYE auto-resolve di Start Tournament
 - Match result + MVP per match
+
+### 🛠️ Admin Dashboard
+- **Community Settings** (`/admin/community`) — edit hero banner, intro text, sosmed links, admin WhatsApp number, champion showcase
+- **Community Analytics** — distribution map admin
+- **Team Management** — branded identity assignment + lock-out
+- **Player Badges** — legendary / champion / mvp tier per player
+- **Bracket Match** dedicated route per room
+- **Kelola Admin** — admin user management
+- **PIN-protected** sub-routes via shared `<AdminLoginGate>` (Phase 1 hardening — no PIN in bundle)
 
 ### ⚖️ Team Splitter
 - Status priority: Ready > Tentative > Cadangan
@@ -281,6 +315,32 @@ npx convex deploy --yes
 Detail di `AGENTS.md` rule 3.
 
 ---
+
+## 🗺 Roadmap
+
+| Phase | Feature | Status | Notes |
+|---|---|---|---|
+| 1 | Clerk authentication + Staging environment | ✅ | Google + email sign-in, hardy-panther-832 staging Convex |
+| 2 | Profile system + Mobile shell + PWA + Home tab + Sosmed | ✅ | Member portal complete |
+| 3 | Tournament Availability / RSVP | ✅ | yes/no/maybe per room with notes |
+| 4a | Add to Calendar (URL + ICS) | ✅ | No OAuth, works on Apple/Outlook/Google/Samsung |
+| 4b | Google Calendar OAuth auto-sync | 🟡 ON HOLD | Needs Google Cloud Console setup (1-2hr user prep) + Convex+Clerk JWT integration |
+| 5 | Push Notifications | ⬜ | Needs OneSignal account |
+| 6 | Dashboard widgets integration | ⬜ | Internal-only |
+| 7 | Roster lock extend | ⬜ | Additive |
+| 8 | Match attendance | ⬜ | Needs Phase 5 |
+| 9 | Achievement badges improvement | ⬜ |  |
+| 10 | DB expansion (teams, attendance, calendarEvents) | 🟡 PARTIAL | profiles done; rest queued |
+
+**Phase 4b (Google Calendar OAuth) is paused, not cancelled.** Phase 4a covers 95% of the community value (cross-platform, zero setup). Resume Phase 4b when:
+- Admin needs auto-update of calendar events when tournament time changes
+- User has set up Google Cloud Console (Project + Calendar API + OAuth Client ID + redirect URIs)
+- Convex+Clerk JWT integration is in place for production-grade backend OAuth token access
+
+Estimated when resumed: ~1-2hr user prep + 4-6hr implementation (token storage encrypted, refresh logic, sync engine, opt-in flow, fan-out cron).
+
+---
+
 
 ## 🤝 Contributing
 
