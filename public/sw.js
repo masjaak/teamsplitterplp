@@ -1,14 +1,25 @@
 // Pak Login Pak — service worker.
-// Strategy: NETWORK-FIRST for HTML/JS/CSS so installed PWAs always
-// pick up the latest deployed bundle. Falls back to cache only when
-// offline.
+//
+// Strategy mix optimised for perceived load speed:
+//
+//   1. **Hashed assets** (`/assets/*-{hash}.{js,css,png,...}`) →
+//      cache-first. Files have content-addressed names, so a hit is
+//      always valid forever; no need to revalidate. Saves a network
+//      RTT on every navigation.
+//
+//   2. **Brand icons + manifest** (precached) → cache-first.
+//
+//   3. **HTML navigations** (`Accept: text/html` or req.mode ===
+//      "navigate") → network-first with cache fallback. Ensures the
+//      installed PWA always tries to pick up the latest deployed
+//      bundle reference, while still working offline.
+//
+//   4. **Everything else GET on same origin** → stale-while-revalidate.
+//      Serve cached immediately if present, refresh in background.
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
-// The service worker itself is HTTP-cached for 0 seconds (set by the
-// `Service-Worker: script` header default), so updating just this
-// file is enough to push a refresh to all installed clients.
 
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v5";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const PRECACHE_URLS = [
   "/",
@@ -17,23 +28,28 @@ const PRECACHE_URLS = [
   "/favicon-32.png",
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-maskable-192.png",
+  "/icon-maskable-512.png",
   "/apple-touch-icon.png",
   "/plp-logo.png",
 ];
 
 self.addEventListener("install", (event) => {
-  // Activate this SW immediately on install — don't wait for old
-  // tabs to close. Installed PWA picks up new code on next open.
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(CACHE_NAME).then((cache) =>
+      // best-effort: don't fail the entire SW install if one URL is
+      // missing on the deployed bundle (e.g. icon size dropped).
+      Promise.all(
+        PRECACHE_URLS.map((u) =>
+          cache.add(u).catch(() => undefined),
+        ),
+      ),
+    ),
   );
 });
 
 self.addEventListener("activate", (event) => {
-  // Clean up older cache versions to avoid disk bloat. We DON'T
-  // claim() here so existing pages keep their old controller until
-  // they navigate or refresh — avoids racey first-load reloads.
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
@@ -46,49 +62,94 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function isHashedAsset(pathname) {
+  // Vite emits hashed filenames like /assets/index-A1b2C3d4.js
+  // — 8+ hex chars between `-` and the extension.
+  return /\/assets\/[^/]+-[A-Za-z0-9_]{8,}\.[a-z0-9]+$/.test(pathname);
+}
+
+function isNavigationRequest(req) {
+  return (
+    req.mode === "navigate" ||
+    (req.method === "GET" &&
+      (req.headers.get("accept") || "").includes("text/html"))
+  );
+}
+
+async function cacheFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  const fresh = await fetch(req);
+  if (fresh && fresh.status === 200 && fresh.type === "basic") {
+    cache.put(req, fresh.clone());
+  }
+  return fresh;
+}
+
+async function networkFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const fresh = await fetch(req);
+    if (fresh && fresh.status === 200 && fresh.type === "basic") {
+      cache.put(req, fresh.clone());
+    }
+    return fresh;
+  } catch (err) {
+    const cached = await cache.match(req);
+    if (cached) return cached;
+    if (req.mode === "navigate") {
+      const indexCached = await cache.match("/");
+      if (indexCached) return indexCached;
+    }
+    throw err;
+  }
+}
+
+async function staleWhileRevalidate(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(req);
+  const fetchPromise = fetch(req)
+    .then((fresh) => {
+      if (fresh && fresh.status === 200 && fresh.type === "basic") {
+        cache.put(req, fresh.clone());
+      }
+      return fresh;
+    })
+    .catch(() => undefined);
+  // Return cached immediately if present; otherwise wait for network.
+  return cached || (await fetchPromise) || (await fetch(req));
+}
+
+// ---------------------------------------------------------------------------
+// Fetch handler
+// ---------------------------------------------------------------------------
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-
-  // Only handle GET. Mutations / POSTs go straight to network.
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-
-  // Skip cross-origin requests (Convex, Clerk APIs, etc).
+  // Skip cross-origin (Convex, Clerk, fonts, etc).
   if (url.origin !== self.location.origin) return;
-
-  // Skip Convex websocket / streaming endpoints just in case.
+  // Skip Convex internals just in case.
   if (url.pathname.startsWith("/_convex")) return;
 
-  // Network-first: fetch fresh, fall back to cache only on offline.
-  event.respondWith(
-    (async () => {
-      try {
-        const fresh = await fetch(req);
-        // Cache successful navigations + static assets for offline.
-        if (fresh && fresh.status === 200 && fresh.type === "basic") {
-          const clone = fresh.clone();
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(req, clone);
-        }
-        return fresh;
-      } catch (err) {
-        // Offline — serve cached copy if any.
-        const cached = await caches.match(req);
-        if (cached) return cached;
-        // For navigations, fall back to cached index.html.
-        if (req.mode === "navigate") {
-          const indexCached = await caches.match("/");
-          if (indexCached) return indexCached;
-        }
-        throw err;
-      }
-    })(),
-  );
+  if (isHashedAsset(url.pathname)) {
+    event.respondWith(cacheFirst(req));
+    return;
+  }
+  if (isNavigationRequest(req)) {
+    event.respondWith(networkFirst(req));
+    return;
+  }
+  event.respondWith(staleWhileRevalidate(req));
 });
 
-// Allow the page to ping the SW to skip waiting (used by app-side
-// "update available, reload?" UI if we add one later).
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });

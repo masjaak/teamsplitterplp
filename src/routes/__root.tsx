@@ -1,4 +1,4 @@
-import { ClerkProvider, ClerkLoaded, ClerkLoading, Show, SignIn, SignUp, useUser } from "@clerk/tanstack-react-start";
+import { ClerkProvider, ClerkLoaded, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
@@ -125,6 +125,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "512x512", href: "/icon-512.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
+      // Resource hints — open TCP / TLS to third-party origins early
+      // so first request from React+Clerk doesn't pay full handshake.
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://clerk.pakloginpak.com" },
+      { rel: "dns-prefetch", href: "https://hardy-panther-832.convex.cloud" },
+      { rel: "dns-prefetch", href: "https://mellow-ermine-742.convex.cloud" },
     ],
   }),
   shellComponent: RootShell,
@@ -193,13 +200,22 @@ function RootComponent() {
     typeof window === "undefined" ? "" : window.location.hash,
   );
   // Minimum splash duration so the pop animation has time to finish
-  // even when Clerk SDK loads instantly (cached / fast network). The
-  // splash auto-hides after this timer elapses AND ClerkLoaded fires.
+  // even when Clerk SDK loads instantly (cached / fast network).
+  // Reduced to 800ms — gives the pop animation enough time without
+  // dragging boot perceived latency.
   const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setBootHoldElapsed(true), 1800);
+    const t = setTimeout(() => setBootHoldElapsed(true), 800);
     return () => clearTimeout(t);
   }, []);
+  // Combined splash condition — single render path so the pop
+  // animation only plays once. Was bug: ClerkLoading <PlpSplash/>
+  // and the bootHoldElapsed gate used to render two SEPARATE
+  // splash instances; when ClerkLoaded fired before bootHold
+  // elapsed, the inner unmounted+remounted causing the pop to
+  // restart, looking like "two splashes".
+  const { isLoaded: clerkLoaded } = useAuth();
+  const showBootSplash = !clerkLoaded || !bootHoldElapsed;
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => setHash(window.location.hash);
@@ -238,14 +254,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ConvexProvider client={convex}>
-        {/* App boot splash — shown until Clerk SDK is ready AND a
-            minimum hold time has elapsed. The hold prevents a jarring
-            flash when Clerk loads instantly (cached) — the pop
-            animation always has time to play through. */}
-        <ClerkLoading>
-          <PlpSplash />
-        </ClerkLoading>
-        {!bootHoldElapsed && <PlpSplash />}
+        {/* App boot splash — single render path. Visible while
+            Clerk SDK is still loading OR the minimum hold timer
+            hasn't elapsed yet. Once both clear, splash unmounts in
+            one step (no animation re-trigger). */}
+        {showBootSplash && <PlpSplash />}
         <ClerkLoaded>
           <Show when="signed-in">
             {/* User is logged in — gate by profile completion. */}
