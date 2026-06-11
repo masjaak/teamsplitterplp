@@ -19,8 +19,9 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v8";
+const CACHE_VERSION = "v9";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
+const NAVIGATION_TIMEOUT_MS = 2500;
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
@@ -58,6 +59,7 @@ self.addEventListener("activate", (event) => {
           .filter((k) => k.startsWith("plp-") && k !== CACHE_NAME)
           .map((k) => caches.delete(k)),
       );
+      await self.clients.claim();
     })(),
   );
 });
@@ -110,6 +112,34 @@ async function networkFirst(req) {
   }
 }
 
+async function navigationNetworkFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const network = fetch(req)
+    .then((fresh) => {
+      if (fresh && fresh.status === 200 && fresh.type === "basic") {
+        cache.put(req, fresh.clone());
+      }
+      return fresh;
+    })
+    .catch(() => undefined);
+
+  const timeout = new Promise((resolve) => {
+    setTimeout(() => resolve(undefined), NAVIGATION_TIMEOUT_MS);
+  });
+
+  const fresh = await Promise.race([network, timeout]);
+  if (fresh) return fresh;
+
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  const indexCached = await cache.match("/");
+  if (indexCached) return indexCached;
+
+  const eventualFresh = await network;
+  if (eventualFresh) return eventualFresh;
+  return fetch(req);
+}
+
 async function staleWhileRevalidate(req) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(req);
@@ -144,7 +174,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isNavigationRequest(req)) {
-    event.respondWith(networkFirst(req));
+    event.respondWith(navigationNetworkFirst(req));
     return;
   }
   event.respondWith(staleWhileRevalidate(req));

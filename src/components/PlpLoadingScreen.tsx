@@ -14,7 +14,13 @@
 
 import { useState } from "react";
 
-export function PlpLoadingScreen({ message }: { message?: string }) {
+export function PlpLoadingScreen({
+  message,
+  action,
+}: {
+  message?: string;
+  action?: { label: string; onClick: () => void };
+}) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]">
       <div className="flex flex-col items-center gap-8 px-6 text-center">
@@ -25,6 +31,15 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
           </p>
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="mt-5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--surface-frame)]"
+            >
+              {action.label}
+            </button>
+          )}
         </div>
       </div>
       <SpinningCoinKeyframes />

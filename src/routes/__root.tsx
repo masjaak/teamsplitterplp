@@ -204,6 +204,8 @@ function RootComponent() {
   // Reduced to 800ms — gives the pop animation enough time without
   // dragging boot perceived latency.
   const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
+  const [bootSlow, setBootSlow] = useState(false);
+  const [bootTimedOut, setBootTimedOut] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setBootHoldElapsed(true), 800);
     return () => clearTimeout(t);
@@ -216,6 +218,15 @@ function RootComponent() {
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
   const showBootSplash = !clerkLoaded || !bootHoldElapsed;
+  useEffect(() => {
+    if (clerkLoaded) return;
+    const slow = window.setTimeout(() => setBootSlow(true), 2200);
+    const timeout = window.setTimeout(() => setBootTimedOut(true), 8000);
+    return () => {
+      window.clearTimeout(slow);
+      window.clearTimeout(timeout);
+    };
+  }, [clerkLoaded]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => setHash(window.location.hash);
@@ -268,7 +279,26 @@ function RootComponent() {
             Clerk SDK is still loading OR the minimum hold timer
             hasn't elapsed yet. Once both clear, splash unmounts in
             one step (no animation re-trigger). */}
-        {showBootSplash && <PlpSplash />}
+        {showBootSplash &&
+          (bootSlow ? (
+            <PlpLoadingScreen
+              message={
+                bootTimedOut
+                  ? "Koneksi auth lagi lambat. Coba refresh kalau masih mentok."
+                  : "Lagi nyambungin sesi lu Pak..."
+              }
+              action={
+                bootTimedOut
+                  ? {
+                      label: "Refresh ulang",
+                      onClick: () => window.location.reload(),
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <PlpSplash />
+          ))}
         <ClerkLoaded>
           <Show when="signed-in">
             {/* User is logged in — gate by profile completion. */}
