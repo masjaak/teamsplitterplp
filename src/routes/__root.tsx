@@ -147,7 +147,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <ClerkProvider>
+        <ClerkProvider telemetry={false}>
           {children}
           <Scripts />
         </ClerkProvider>
@@ -220,18 +220,28 @@ function RootComponent() {
     if (typeof window === "undefined") return;
     const update = () => setHash(window.location.hash);
     window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
     // Hash can also change without a hashchange event (Clerk pushes
-    // history state directly during the OAuth flow). Poll a tiny bit
-    // to catch those transitions — one tick per 200ms while the hash
-    // is in the sso-callback state, otherwise idle.
-    const t = setInterval(() => {
-      if (window.location.hash !== hash) setHash(window.location.hash);
-    }, 200);
-    return () => {
-      window.removeEventListener("hashchange", update);
-      clearInterval(t);
+    // history state directly during the OAuth flow). Poll quickly only
+    // during callback verification, then back off while the app is idle.
+    let cancelled = false;
+    let t: number | undefined;
+    const poll = () => {
+      if (cancelled) return;
+      update();
+      const activeAuthHash =
+        window.location.hash.includes("sso-callback") ||
+        window.location.hash.includes("verify");
+      t = window.setTimeout(poll, activeAuthHash ? 200 : 1000);
     };
-  }, [hash]);
+    t = window.setTimeout(poll, 200);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+      if (t !== undefined) window.clearTimeout(t);
+    };
+  }, []);
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
 
   if (!convex) {
