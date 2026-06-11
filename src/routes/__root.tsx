@@ -192,6 +192,14 @@ function RootComponent() {
   const [hash, setHash] = useState<string>(() =>
     typeof window === "undefined" ? "" : window.location.hash,
   );
+  // Minimum splash duration so the pop animation has time to finish
+  // even when Clerk SDK loads instantly (cached / fast network). The
+  // splash auto-hides after this timer elapses AND ClerkLoaded fires.
+  const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setBootHoldElapsed(true), 1800);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => setHash(window.location.hash);
@@ -230,11 +238,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ConvexProvider client={convex}>
-        {/* App boot splash — shown until Clerk SDK is ready. Pure
-            coin spin overlay, looks native on PWA standalone. */}
+        {/* App boot splash — shown until Clerk SDK is ready AND a
+            minimum hold time has elapsed. The hold prevents a jarring
+            flash when Clerk loads instantly (cached) — the pop
+            animation always has time to play through. */}
         <ClerkLoading>
           <PlpSplash />
         </ClerkLoading>
+        {!bootHoldElapsed && <PlpSplash />}
         <ClerkLoaded>
           <Show when="signed-in">
             {/* User is logged in — gate by profile completion. */}
