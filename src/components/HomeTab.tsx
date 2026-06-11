@@ -29,6 +29,7 @@ import {
   Users,
 } from "lucide-react";
 import { PushOptInBanner } from "./PushOptInBanner";
+import { InstallAppPrompt } from "./InstallAppPrompt";
 
 // ---------------------------------------------------------------------------
 // Defaults — used when admin hasn't curated communitySettings yet.
@@ -166,6 +167,11 @@ export function HomeTab() {
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-2xl space-y-6 py-6">
+        {/* Install PWA prompt — shows on Android/iOS Safari/Desktop
+            Chrome until user dismisses (30 days) or installs. Hidden
+            silently for unsupported browsers + already-installed. */}
+        <InstallAppPrompt />
+
         {/* Push opt-in banner — auto-renders only when permission is
             "default" and user hasn't dismissed in the last 7 days. */}
         <PushOptInBanner />
