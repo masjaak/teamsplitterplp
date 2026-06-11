@@ -1,4 +1,4 @@
-import { ClerkProvider, ClerkLoaded, ClerkLoading, Show, SignIn, SignUp, UserButton, useUser } from "@clerk/tanstack-react-start";
+import { ClerkProvider, ClerkLoaded, ClerkLoading, Show, SignIn, SignUp, useUser } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
@@ -343,9 +343,6 @@ function SignedInWithProfileGate() {
 
   return (
     <>
-      <div className="fixed top-3 right-3 z-50">
-        <UserButton />
-      </div>
       {showMobileShell ? (
         <MobileShell>
           <Outlet />

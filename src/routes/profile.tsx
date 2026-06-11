@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useUser, UserButton } from "@clerk/tanstack-react-start";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -65,16 +65,25 @@ function ProfilePage() {
           <ArrowLeft className="h-4 w-4" /> Kembali
         </Link>
 
-        <header>
-          <p className="eyebrow">Akun</p>
-          <h1 className="hero-display-md mt-1">Profil Lu</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Sign-in via{" "}
-            <span className="font-semibold text-[var(--ink)]">
-              {user.primaryEmailAddress?.emailAddress ?? user.id}
-            </span>
-            . Avatar + email di-manage Clerk lewat tombol di pojok kanan atas.
-          </p>
+        <header className="flex items-start gap-4">
+          {/* Clerk's avatar + account dropdown lives here now (used to
+              be a floating button in the corner). Tap → manage email,
+              avatar, sign out. */}
+          <div className="shrink-0 pt-1">
+            <UserButton />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">Akun</p>
+            <h1 className="hero-display-md mt-1">Profil Lu</h1>
+            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+              Sign-in via{" "}
+              <span className="font-semibold text-[var(--ink)]">
+                {user.primaryEmailAddress?.emailAddress ?? user.id}
+              </span>
+              . Tap avatar lu di kiri buat ganti foto, ubah email, atau
+              sign-out.
+            </p>
+          </div>
         </header>
 
         {editing ? (

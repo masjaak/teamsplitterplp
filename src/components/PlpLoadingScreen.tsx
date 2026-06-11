@@ -38,14 +38,17 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
  */
 export function PlpSplash() {
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-[var(--surface-frame)] px-6 text-center">
-      <RevealLogo size={140} />
-      <div className="plp-splash-text">
-        <p className="text-[11px] font-semibold tracking-[0.22em] text-[var(--ink-muted)] uppercase">
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-[var(--surface-frame)] px-6 text-center">
+      <RevealLogo size={128} />
+      <div className="plp-splash-text flex flex-col items-center gap-1.5">
+        <h1
+          className="text-2xl font-black tracking-[-0.02em] uppercase text-[var(--ink)] sm:text-[28px]"
+          style={{ lineHeight: 0.95 }}
+        >
           Pak Login Pak
-        </p>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-          Mabar dulu, urusan kantor mah nanti.
+        </h1>
+        <p className="max-w-[260px] text-[13px] font-medium leading-snug text-[var(--ink-secondary)]">
+          Mabar dulu, kantor mah urusan nanti.
         </p>
       </div>
       <SplashKeyframes />
