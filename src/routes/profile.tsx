@@ -12,7 +12,7 @@
 //   4. Edit button → swaps card for ProfileForm
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
@@ -53,6 +53,24 @@ function ProfilePage() {
   ) as ProfileRow | null | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const [editing, setEditing] = useState(false);
+  const [loadInsights, setLoadInsights] = useState(false);
+
+  useEffect(() => {
+    if (!user || !profile) return;
+    if (typeof window === "undefined") return;
+    const w = window as typeof window & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setLoadInsights(true), {
+        timeout: 1200,
+      });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => setLoadInsights(true), 250);
+    return () => window.clearTimeout(id);
+  }, [profile, user]);
 
   if (!isLoaded || profile === undefined) {
     return (
@@ -166,10 +184,10 @@ function ProfilePage() {
         </section>
 
         {/* ===== Phase 9 — Badge showcase (member's collection) ===== */}
-        <ProfileBadgesSection clerkUserId={user.id} />
+        {loadInsights && <ProfileBadgesSection clerkUserId={user.id} />}
 
         {/* ===== Phase 10 — History stats ===== */}
-        <ProfileHistorySection clerkUserId={user.id} />
+        {loadInsights && <ProfileHistorySection clerkUserId={user.id} />}
 
         {/* ===== Detail card / Edit form ===== */}
         <div className="mt-5">

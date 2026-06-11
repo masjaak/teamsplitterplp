@@ -9,8 +9,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { listRooms, type Room } from "@/lib/rooms";
-import { countValidPlayersByRoom } from "@/lib/players";
+import { listRoomsWithCounts, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
 import {
   deriveCardStatus,
@@ -81,15 +80,13 @@ function JadwalInner() {
     let cancelled = false;
     (async () => {
       try {
-        const all = await listRooms();
-        const counts = await Promise.all(
-          all.map((r) => countValidPlayersByRoom(r.roomCode).catch(() => 0)),
-        );
+        const all = await listRoomsWithCounts();
         if (cancelled) return;
-        const cards: RoomCardData[] = all.map((room, i) => {
-          const eff = getRoomEffectiveStatus(room, counts[i], now);
+        const cards: RoomCardData[] = all.map((room) => {
+          const count = room.validPlayerCount;
+          const eff = getRoomEffectiveStatus(room, count, now);
           const status = deriveCardStatus(eff, room.status === "Archived");
-          return { room, count: counts[i], status, effective: eff };
+          return { room, count, status, effective: eff };
         });
         setRooms(cards);
         if (!tabAutoPicked) {

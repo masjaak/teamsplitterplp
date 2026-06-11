@@ -90,35 +90,34 @@ export const getPlayerHistory = query({
 
     const nicknameNorm = profile.ingameNickname.trim().toLowerCase();
 
-    // Players with this nickname (case-insensitive across rooms).
-    const allPlayers = await ctx.db.query("players").collect();
-    const myPlayerRows = allPlayers.filter(
-      (p) =>
-        ((p as { nickname?: string }).nickname ?? "")
-          .trim()
-          .toLowerCase() === nicknameNorm,
-    );
+    // Profiles store ingameNickname normalized to lower-case. Room
+    // registrations created from that profile preserve the same value, so this
+    // indexed lookup avoids scanning every player row on each /profile visit.
+    const myPlayerRows = await ctx.db
+      .query("players")
+      .withIndex("by_nickname", (q) => q.eq("nickname", nicknameNorm))
+      .collect();
 
     const distinctRoomIds = new Set(
       myPlayerRows.map((p) => (p as { roomId?: string }).roomId).filter(Boolean),
     );
     const tournamentsParticipated = distinctRoomIds.size;
 
-    // Wins: any of my player rows where teamName matches a Finished
-    // bracket's championTeamName.
-    const allBrackets = await ctx.db.query("brackets").collect();
+    // Wins: only inspect brackets for rooms this player actually joined.
+    const roomCodeById = new Map<string, string>();
+    for (const p of myPlayerRows) {
+      const roomId = (p as { roomId?: string }).roomId;
+      const roomCode = (p as { roomCode?: string }).roomCode;
+      if (roomId && roomCode) roomCodeById.set(roomId, roomCode);
+    }
     const championByRoom = new Map<string, string>();
-    for (const b of allBrackets) {
-      if (b.status === "Finished" && b.championTeamName) {
-        // brackets has roomCode, not roomId — map via room lookup.
-        // Cheap loop OK at our scale (<50 rooms).
-        const room = await ctx.db
-          .query("rooms")
-          .withIndex("by_roomCode", (q) => q.eq("roomCode", b.roomCode))
-          .first();
-        if (room) {
-          championByRoom.set(room._id, b.championTeamName);
-        }
+    for (const [roomId, roomCode] of roomCodeById) {
+      const bracket = await ctx.db
+        .query("brackets")
+        .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+        .first();
+      if (bracket?.status === "Finished" && bracket.championTeamName) {
+        championByRoom.set(roomId, bracket.championTeamName);
       }
     }
     let tournamentsWon = 0;

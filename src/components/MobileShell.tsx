@@ -59,6 +59,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
               <li key={tab.to} className="flex-1">
                 <Link
                   to={tab.to as never}
+                  preload={false}
                   aria-current={active ? "page" : undefined}
                   className={
                     "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
