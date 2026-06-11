@@ -23,6 +23,11 @@ export const PROFILE_RANKS = [
   "Mythical Immortal",
 ] as const;
 
+// Sentinel value for "no selection" inside Radix Select — empty string
+// is reserved by Radix for "show placeholder" so we substitute this and
+// strip it back to "" when storing in component state.
+const NONE_VALUE = "__none__";
+
 export type ProfileFormValues = {
   whatsappName: string;
   ingameNickname: string;
@@ -147,11 +152,13 @@ export function ProfileForm({
 
         <Field label="Secondary role (opsional)">
           <SoftSelect
-            value={secondaryRole}
-            onValueChange={setSecondaryRole}
+            value={secondaryRole || NONE_VALUE}
+            onValueChange={(v) =>
+              setSecondaryRole(v === NONE_VALUE ? "" : v)
+            }
             placeholder="— Tidak ada —"
           >
-            <SoftSelectItem value="">— Tidak ada —</SoftSelectItem>
+            <SoftSelectItem value={NONE_VALUE}>— Tidak ada —</SoftSelectItem>
             {PROFILE_ROLES.filter((r) => r !== mainRole).map((r) => (
               <SoftSelectItem key={r} value={r}>
                 {r}
