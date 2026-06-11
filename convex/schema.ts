@@ -439,4 +439,21 @@ export default defineSchema({
   })
     .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
     .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 10 — Calendar engagement tracking.
+  // Logs each time a member taps "Tambah ke Kalender" on a room. Used
+  // for analytics (which formats members prefer, adoption rate).
+  // Lightweight; no PII beyond clerkUserId. Admin can aggregate via
+  // queries to inform whether Phase 4b (full OAuth sync) is worth
+  // building.
+  // ---------------------------------------------------------------------------
+  calendarEngagement: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    format: v.union(v.literal("google"), v.literal("ics")),
+    addedAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_roomId", ["roomId"]),
 });

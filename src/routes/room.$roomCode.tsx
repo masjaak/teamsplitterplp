@@ -98,7 +98,7 @@ import { clampActiveRoster } from "@/lib/roster-clamp";
 import { findBrandedTeamByName } from "@/lib/branded-teams";
 import { PortalGate } from "@/components/PortalGate";
 import { RsvpCard } from "@/components/RsvpCard";
-import { AddToCalendarButton } from "@/components/AddToCalendarButton";
+import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 
 export const Route = createFileRoute("/room/$roomCode")({
@@ -591,7 +591,8 @@ function RoomFormInner() {
                     matchAt timestamp (legacy rooms). */}
                 {room.matchAt && (
                   <div className="flex justify-end">
-                    <AddToCalendarButton
+                    <RoomAddToCalendarButton
+                      roomId={room.id}
                       event={{
                         title: `PLP — ${room.title}`,
                         startAt: new Date(room.matchAt).getTime(),

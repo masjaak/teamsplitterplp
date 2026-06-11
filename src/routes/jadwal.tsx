@@ -25,7 +25,7 @@ import {
   type RoomFilterTab,
 } from "@/lib/room-filter";
 import { PortalGate } from "@/components/PortalGate";
-import { AddToCalendarButton } from "@/components/AddToCalendarButton";
+import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 
 export const Route = createFileRoute("/jadwal")({
   head: () => ({
@@ -278,7 +278,8 @@ function RoomRow({ card }: { card: RoomCardData }) {
           onClick={(e) => e.stopPropagation()}
           className="shrink-0"
         >
-          <AddToCalendarButton
+          <RoomAddToCalendarButton
+            roomId={room.id}
             variant="icon"
             event={{
               title: `PLP — ${room.title}`,

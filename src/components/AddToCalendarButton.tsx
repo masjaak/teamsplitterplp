@@ -21,10 +21,14 @@ export function AddToCalendarButton({
   event,
   variant = "ghost",
   className,
+  onLogged,
 }: {
   event: CalendarEvent | null;
   variant?: Variant;
   className?: string;
+  /** Optional callback fired when the user picks a format. Used to
+   *  log engagement to Convex (Phase 10). */
+  onLogged?: (format: "google" | "ics") => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -61,6 +65,11 @@ export function AddToCalendarButton({
     const content = buildIcsContent(event);
     const safeName = event.title.replace(/[^\w]+/g, "-").toLowerCase();
     downloadIcs(`plp-${safeName}.ics`, content);
+    onLogged?.("ics");
+    setOpen(false);
+  };
+  const handleGoogle = () => {
+    onLogged?.("google");
     setOpen(false);
   };
 
@@ -101,7 +110,7 @@ export function AddToCalendarButton({
             href={googleUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
+            onClick={handleGoogle}
             role="menuitem"
             className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
           >

@@ -165,6 +165,12 @@ function ProfilePage() {
           </div>
         </section>
 
+        {/* ===== Phase 9 — Badge showcase (member's collection) ===== */}
+        <ProfileBadgesSection clerkUserId={user.id} />
+
+        {/* ===== Phase 10 — History stats ===== */}
+        <ProfileHistorySection clerkUserId={user.id} />
+
         {/* ===== Detail card / Edit form ===== */}
         <div className="mt-5">
           {editing ? (
@@ -302,6 +308,160 @@ function StatPill({
         {value}
       </p>
       <p className="mt-0.5 text-[9px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Phase 9 — Badge showcase (member's own collection)
+// ---------------------------------------------------------------------------
+
+function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
+  const badges = useQuery(anyApi.player_badges.getMyBadges, {
+    clerkUserId,
+  }) as Array<{
+    _id: string;
+    label: string;
+    tier: string;
+    season: number | null;
+    createdAt: number;
+  }> | undefined;
+
+  if (!badges) return null;
+  if (badges.length === 0) return null;
+
+  return (
+    <section className="soft-card p-6 sm:p-7">
+      <div className="flex items-center gap-2">
+        <span className="text-base">🏆</span>
+        <h2 className="text-base font-bold text-[var(--ink)]">Badges</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+        Achievement yang lu raih dari turney komunitas.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {badges.map((b) => {
+          const tier = b.tier as "legendary" | "champion" | "mvp";
+          const chipClass = (() => {
+            switch (tier) {
+              case "legendary":
+                return "bg-amber-100 text-amber-900 border-amber-300";
+              case "champion":
+                return "bg-violet-100 text-violet-900 border-violet-300";
+              case "mvp":
+                return "bg-emerald-100 text-emerald-900 border-emerald-300";
+              default:
+                return "bg-[var(--surface-frame)] text-[var(--ink)] border-[var(--line)]";
+            }
+          })();
+          return (
+            <span
+              key={b._id}
+              className={
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold " +
+                chipClass
+              }
+              title={`${b.label}${b.season ? ` (S${b.season})` : ""}`}
+            >
+              <span className="text-[10px] font-bold tracking-wider uppercase opacity-70">
+                {tier}
+              </span>
+              <span>{b.label}</span>
+            </span>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 10 — History stats
+// ---------------------------------------------------------------------------
+
+function ProfileHistorySection({ clerkUserId }: { clerkUserId: string }) {
+  const history = useQuery(anyApi.playerHistory.getPlayerHistory, {
+    clerkUserId,
+  }) as
+    | {
+        tournamentsParticipated: number;
+        tournamentsWon: number;
+        rsvpYesCount: number;
+        attendancePresentCount: number;
+        mostPlayedRole: string | null;
+      }
+    | undefined;
+
+  if (!history) return null;
+  // Hide entire section if member has no history yet — empty state
+  // would be more noise than info.
+  if (
+    history.tournamentsParticipated === 0 &&
+    history.rsvpYesCount === 0 &&
+    history.attendancePresentCount === 0
+  ) {
+    return null;
+  }
+
+  return (
+    <section className="soft-card p-6 sm:p-7">
+      <h2 className="text-base font-bold text-[var(--ink)]">
+        Riwayat Mabar
+      </h2>
+      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+        Statistik turney + attendance lu di komunitas.
+      </p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <HistoryPill
+          label="Turney"
+          value={history.tournamentsParticipated}
+        />
+        <HistoryPill label="Juara" value={history.tournamentsWon} accent />
+        <HistoryPill label="RSVP" value={history.rsvpYesCount} />
+        <HistoryPill label="Hadir" value={history.attendancePresentCount} />
+      </div>
+      {history.mostPlayedRole && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          Role paling sering:{" "}
+          <span className="font-bold text-[var(--ink)]">
+            {history.mostPlayedRole}
+          </span>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function HistoryPill({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: number;
+  accent?: boolean;
+}) {
+  return (
+    <div
+      className={
+        "rounded-xl border p-3 text-center " +
+        (accent
+          ? "border-amber-500/40 bg-amber-50"
+          : "border-[var(--line)] bg-[var(--surface-frame)]")
+      }
+    >
+      <p
+        className={
+          "text-xl font-bold leading-none " +
+          (accent ? "text-amber-700" : "text-[var(--ink)]")
+        }
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
         {label}
       </p>
     </div>
