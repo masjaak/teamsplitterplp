@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TRouteImport } from './routes/t'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -26,6 +27,11 @@ import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracke
 const TRoute = TRouteImport.update({
   id: '/t',
   path: '/t',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DistributionMapRoute = DistributionMapRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/badges': typeof AdminBadgesRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/badges': typeof AdminBadgesRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/badges': typeof AdminBadgesRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/profile'
     | '/t'
     | '/admin/admins'
     | '/admin/badges'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/profile'
     | '/t'
     | '/admin/admins'
     | '/admin/badges'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/profile'
     | '/t'
     | '/admin_/admins'
     | '/admin_/badges'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
+  ProfileRoute: typeof ProfileRoute
   TRoute: typeof TRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       path: '/t'
       fullPath: '/t'
       preLoaderRoute: typeof TRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/distribution-map': {
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,
+  ProfileRoute: ProfileRoute,
   TRoute: TRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminBadgesRoute: AdminBadgesRoute,
