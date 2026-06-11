@@ -1,38 +1,24 @@
 // Branded loading state shown during Clerk's OAuth SSO callback so users
 // see "Pak Login Pak" instead of an empty white card with a tiny spinner.
 //
+// Two variants:
+//   <PlpLoadingScreen>          — full card with eyebrow, title, subtitle
+//   <PlpSplash variant="boot">  — minimal: just the coin spinning, used
+//                                 as initial app boot splash
+//
 // Visual: round PLP logo spinning like a coin (3D rotateY) — animation
 // is pure CSS so no extra deps + smooth on mobile.
 //
-// Logo asset: tries `/plp-logo.png` first (drop your round-cropped logo
-// there to override) and falls back to the existing
-// `/apple-touch-icon.png` (PLP monogram square — also rounded via
-// border-radius so it still looks like a coin).
-//
-// The Clerk <SignIn /> / <SignUp /> still mounts behind this overlay —
-// it's the component that actually processes the OAuth response. We
-// just paint our own UI on top so the user-perceived loading feels on-
-// brand and predictable. Once Clerk completes the handshake, the auth
-// gate flips to "signed-in" and the overlay disappears.
+// Logo asset: tries `/plp-logo.png` first; falls back to
+// `/apple-touch-icon.png`.
 
 import { useState } from "react";
 
 export function PlpLoadingScreen({ message }: { message?: string }) {
-  // Try /plp-logo.png; fall back to apple-touch-icon if 404.
-  const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]">
       <div className="flex flex-col items-center gap-8 px-6 text-center">
-        {/* Spinning coin */}
-        <div className="plp-coin-wrap" aria-hidden>
-          <img
-            src={logoSrc}
-            alt=""
-            onError={() => setLogoSrc("/apple-touch-icon.png")}
-            className="plp-coin block h-20 w-20 rounded-full object-cover shadow-lg"
-            draggable={false}
-          />
-        </div>
+        <PlpCoin size={80} />
 
         <div>
           <p className="eyebrow">Pak Login Pak</p>
@@ -42,27 +28,62 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
           </p>
         </div>
       </div>
-
-      {/* Inline keyframes — single-use, no need for global stylesheet */}
-      <style>{`
-        .plp-coin-wrap {
-          perspective: 600px;
-        }
-        @keyframes plp-coin-flip {
-          0% {
-            transform: rotateY(0deg);
-          }
-          100% {
-            transform: rotateY(360deg);
-          }
-        }
-        .plp-coin {
-          animation: plp-coin-flip 1.6s linear infinite;
-          transform-style: preserve-3d;
-          backface-visibility: visible;
-          will-change: transform;
-        }
-      `}</style>
+      <PlpCoinKeyframes />
     </div>
+  );
+}
+
+/**
+ * Minimal splash — only the coin, no chrome. Used as PWA launch
+ * splash so the first-paint feel is fast + recognizable.
+ */
+export function PlpSplash() {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--surface-frame)]">
+      <PlpCoin size={120} />
+      <PlpCoinKeyframes />
+    </div>
+  );
+}
+
+function PlpCoin({ size }: { size: number }) {
+  const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
+  return (
+    <div
+      className="plp-coin-wrap"
+      style={{ width: size, height: size }}
+      aria-hidden
+    >
+      <img
+        src={logoSrc}
+        alt=""
+        onError={() => setLogoSrc("/apple-touch-icon.png")}
+        className="plp-coin block rounded-full object-cover shadow-lg"
+        style={{ width: size, height: size }}
+        draggable={false}
+      />
+    </div>
+  );
+}
+
+function PlpCoinKeyframes() {
+  // Single keyframe block; safe to render multiple times — browser
+  // de-dupes identical rules.
+  return (
+    <style>{`
+      .plp-coin-wrap {
+        perspective: 600px;
+      }
+      @keyframes plp-coin-flip {
+        0% { transform: rotateY(0deg); }
+        100% { transform: rotateY(360deg); }
+      }
+      .plp-coin {
+        animation: plp-coin-flip 1.6s linear infinite;
+        transform-style: preserve-3d;
+        backface-visibility: visible;
+        will-change: transform;
+      }
+    `}</style>
   );
 }

@@ -1,4 +1,4 @@
-import { ClerkProvider, Show, SignIn, SignUp, UserButton, useUser } from "@clerk/tanstack-react-start";
+import { ClerkProvider, ClerkLoaded, ClerkLoading, Show, SignIn, SignUp, UserButton, useUser } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
@@ -15,7 +15,7 @@ import { ConvexProvider } from "convex/react";
 
 import { Toaster } from "sonner";
 
-import { PlpLoadingScreen } from "../components/PlpLoadingScreen";
+import { PlpLoadingScreen, PlpSplash } from "../components/PlpLoadingScreen";
 import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
@@ -82,8 +82,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      // Theme color matches the splash background — iOS uses this
+      // for the status bar area when standalone (PWA installed).
       { name: "theme-color", content: "#F8F7F4" },
+      // iOS PWA flags — make installed app feel native.
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "PLP" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { title: "Pak Login Pak Team Splitter" },
       {
         name: "description",
@@ -197,11 +204,17 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ConvexProvider client={convex}>
-        <Show when="signed-in">
-          {/* User is logged in — gate by profile completion. */}
-          <SignedInWithProfileGate />
-        </Show>
-        <Show when="signed-out">
+        {/* App boot splash — shown until Clerk SDK is ready. Pure
+            coin spin overlay, looks native on PWA standalone. */}
+        <ClerkLoading>
+          <PlpSplash />
+        </ClerkLoading>
+        <ClerkLoaded>
+          <Show when="signed-in">
+            {/* User is logged in — gate by profile completion. */}
+            <SignedInWithProfileGate />
+          </Show>
+          <Show when="signed-out">
           {/* Clerk's OAuth callback step shows an empty card with a tiny
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
@@ -228,6 +241,7 @@ function RootComponent() {
             </div>
           </main>
         </Show>
+        </ClerkLoaded>
         <Toaster position="top-center" richColors />
       </ConvexProvider>
     </QueryClientProvider>
