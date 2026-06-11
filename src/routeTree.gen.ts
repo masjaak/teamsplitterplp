@@ -23,6 +23,7 @@ import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
@@ -98,6 +99,11 @@ const AdminBadgesRoute = AdminBadgesRouteImport.update({
   path: '/admin/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/admin_/announcements',
+  path: '/admin/announcements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAdminsRoute = AdminAdminsRouteImport.update({
   id: '/admin_/admins',
   path: '/admin/admins',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
   '/admin/distribution': typeof AdminDistributionRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
   '/admin/distribution': typeof AdminDistributionRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/t': typeof TRoute
   '/admin_/admins': typeof AdminAdminsRoute
+  '/admin_/announcements': typeof AdminAnnouncementsRoute
   '/admin_/badges': typeof AdminBadgesRoute
   '/admin_/community': typeof AdminCommunityRoute
   '/admin_/distribution': typeof AdminDistributionRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/t'
     | '/admin/admins'
+    | '/admin/announcements'
     | '/admin/badges'
     | '/admin/community'
     | '/admin/distribution'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/t'
     | '/admin/admins'
+    | '/admin/announcements'
     | '/admin/badges'
     | '/admin/community'
     | '/admin/distribution'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/t'
     | '/admin_/admins'
+    | '/admin_/announcements'
     | '/admin_/badges'
     | '/admin_/community'
     | '/admin_/distribution'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   TRoute: typeof TRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
   AdminCommunityRoute: typeof AdminCommunityRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
@@ -363,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/announcements': {
+      id: '/admin_/announcements'
+      path: '/admin/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/admins': {
       id: '/admin_/admins'
       path: '/admin/admins'
@@ -417,6 +437,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   TRoute: TRoute,
   AdminAdminsRoute: AdminAdminsRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBadgesRoute: AdminBadgesRoute,
   AdminCommunityRoute: AdminCommunityRoute,
   AdminDistributionRoute: AdminDistributionRoute,

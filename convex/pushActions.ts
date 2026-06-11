@@ -1,0 +1,166 @@
+"use node";
+
+// Phase 5 — Native Web Push (Node action layer).
+//
+// Uses the `web-push` npm package to send actual notifications via
+// VAPID-authenticated POST to each subscriber's push service URL.
+// Convex isolates Node-only modules into action runtime — that's why
+// this lives in a separate file with the "use node" directive.
+//
+// Failure handling:
+//   - 404 / 410 → subscription is dead, delete from DB
+//   - other errors → counted as failure but kept (transient network)
+
+import { ConvexError, v } from "convex/values";
+import webpush from "web-push";
+import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+
+// Ensure VAPID is configured before sending.
+function configureVapid() {
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const subject =
+    process.env.VAPID_SUBJECT ?? "mailto:admin@pakloginpak.com";
+  if (!publicKey || !privateKey) {
+    throw new ConvexError(
+      "VAPID keys belum di-set di Convex env. Cek VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.",
+    );
+  }
+  webpush.setVapidDetails(subject, publicKey, privateKey);
+}
+
+type PushPayload = {
+  title: string;
+  body: string;
+  link?: string;
+  icon?: string;
+};
+
+async function sendOne(
+  endpoint: string,
+  p256dh: string,
+  auth: string,
+  payload: PushPayload,
+): Promise<{ ok: boolean; gone: boolean; error?: string }> {
+  try {
+    await webpush.sendNotification(
+      { endpoint, keys: { p256dh, auth } },
+      JSON.stringify(payload),
+      { TTL: 60 * 60 * 24 },
+    );
+    return { ok: true, gone: false };
+  } catch (err: unknown) {
+    const error = err as { statusCode?: number; message?: string };
+    const code = error.statusCode ?? 0;
+    const gone = code === 404 || code === 410;
+    return {
+      ok: false,
+      gone,
+      error: `${code} ${error.message ?? "send-failed"}`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Member sends a test push to themselves
+// ---------------------------------------------------------------------------
+
+export const sendPushToSelf = action({
+  args: {
+    clerkUserId: v.string(),
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+  },
+  handler: async (ctx, { clerkUserId, title, body, link }) => {
+    configureVapid();
+
+    const subs = await ctx.runQuery(
+      internal.push._internalGetMySubscriptions,
+      { clerkUserId },
+    );
+
+    let success = 0;
+    let failure = 0;
+    for (const sub of subs) {
+      const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
+        title,
+        body,
+        link,
+      });
+      if (result.ok) success += 1;
+      else failure += 1;
+      if (result.gone) {
+        await ctx.runMutation(
+          internal.push._internalDeleteSubscription,
+          { endpoint: sub.endpoint },
+        );
+      }
+    }
+    return { recipients: subs.length, success, failure };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Admin broadcast
+// ---------------------------------------------------------------------------
+
+export const sendPushToAllMembers = action({
+  args: {
+    adminToken: v.string(),
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+  },
+  handler: async (ctx, { adminToken, title, body, link }) => {
+    // Validate admin via internal query (actions can't call requireAdmin
+    // directly because requireAdmin needs ctx.db).
+    await ctx.runQuery(internal.push._internalValidateAdminToken, {
+      adminToken,
+    });
+
+    if (!title.trim()) throw new ConvexError("Judul kosong.");
+    if (!body.trim()) throw new ConvexError("Pesan kosong.");
+    if (title.length > 100)
+      throw new ConvexError("Judul max 100 karakter.");
+    if (body.length > 300) throw new ConvexError("Pesan max 300 karakter.");
+
+    configureVapid();
+
+    const allSubs = await ctx.runQuery(
+      internal.push._internalListAllSubscriptions,
+      {},
+    );
+
+    let success = 0;
+    let failure = 0;
+    for (const sub of allSubs) {
+      const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
+        title,
+        body,
+        link,
+      });
+      if (result.ok) success += 1;
+      else failure += 1;
+      if (result.gone) {
+        await ctx.runMutation(
+          internal.push._internalDeleteSubscription,
+          { endpoint: sub.endpoint },
+        );
+      }
+    }
+
+    await ctx.runMutation(internal.push._internalLogAnnouncement, {
+      title,
+      body,
+      link,
+      sentBy: undefined,
+      recipientCount: allSubs.length,
+      successCount: success,
+      failureCount: failure,
+    });
+
+    return { recipients: allSubs.length, success, failure };
+  },
+});

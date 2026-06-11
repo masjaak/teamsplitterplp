@@ -368,4 +368,40 @@ export default defineSchema({
   })
     .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
     .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 5 — Native Web Push subscriptions.
+  // One row per (clerkUserId, endpoint). Endpoint is the browser push
+  // service URL which uniquely identifies a device's subscription.
+  // Upserted on opt-in, deleted on opt-out OR if web-push returns 410
+  // (subscription expired/revoked). Admin fan-out reads all rows + sends.
+  // ---------------------------------------------------------------------------
+  pushSubscriptions: defineTable({
+    clerkUserId: v.string(),
+    endpoint: v.string(),
+    p256dh: v.string(), // base64url-encoded ECDH public key
+    auth: v.string(), // base64url-encoded auth secret
+    deviceLabel: v.optional(v.string()), // e.g. "iPhone 15 Safari"
+    subscribedAt: v.number(),
+    lastSeenAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_endpoint", ["endpoint"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 5 — Admin announcement history.
+  // Light log of broadcast pushes sent so admin can see send history +
+  // delivery counts. NOT used for re-sending; just for audit.
+  // ---------------------------------------------------------------------------
+  pushAnnouncements: defineTable({
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+    sentBy: v.optional(v.string()), // admin clerkUserId or session label
+    recipientCount: v.number(),
+    successCount: v.number(),
+    failureCount: v.number(),
+    sentAt: v.number(),
+  })
+    .index("by_sentAt", ["sentAt"]),
 });

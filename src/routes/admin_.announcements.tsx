@@ -1,0 +1,304 @@
+// /admin/announcements — Push notification broadcast panel.
+//
+// Admin composes a notif (title + body + optional link), tests with a
+// "send to me only" first, then broadcasts to all subscribers. Side
+// panel shows recent send history (last 50) + total subscriber count.
+
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAction, useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import { useUser } from "@clerk/tanstack-react-start";
+import { ArrowLeft, Bell, Send, Users } from "lucide-react";
+import { toast } from "sonner";
+import { extractErrorMessage } from "@/lib/errors";
+import { getAdminToken } from "@/lib/admin-auth";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+
+export const Route = createFileRoute("/admin_/announcements")({
+  head: () => ({ meta: [{ title: "Announcements — Admin" }] }),
+  component: AdminAnnouncementsRoute,
+});
+
+function AdminAnnouncementsRoute() {
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
+  useEffect(() => {
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
+  if (!unlocked)
+    return (
+      <AdminLoginGate
+        pageTitle="Announcements"
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
+  return <AnnouncementsPanel />;
+}
+
+type Announcement = {
+  _id: string;
+  title: string;
+  body: string;
+  link?: string;
+  recipientCount: number;
+  successCount: number;
+  failureCount: number;
+  sentAt: number;
+};
+
+function AnnouncementsPanel() {
+  const { user } = useUser();
+  const adminToken = getAdminToken();
+
+  const subs = useQuery(
+    anyApi.push.listAllSubscriptions,
+    adminToken ? { adminToken } : "skip",
+  ) as Array<{ clerkUserId: string; deviceLabel: string | null }> | undefined;
+
+  const history = useQuery(
+    anyApi.push.listAnnouncementHistory,
+    adminToken ? { adminToken, limit: 50 } : "skip",
+  ) as Announcement[] | undefined;
+
+  const sendToAll = useAction(anyApi.pushActions.sendPushToAllMembers);
+  const sendToSelf = useAction(anyApi.pushActions.sendPushToSelf);
+
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const reset = () => {
+    setTitle("");
+    setBody("");
+    setLink("");
+  };
+
+  const handleTest = async () => {
+    if (!user) {
+      toast.error("Lu belum sign-in dengan Clerk.");
+      return;
+    }
+    if (!title.trim() || !body.trim()) {
+      toast.error("Judul + pesan wajib diisi.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await sendToSelf({
+        clerkUserId: user.id,
+        title: title.trim(),
+        body: body.trim(),
+        link: link.trim() || undefined,
+      });
+      if (result.recipients === 0) {
+        toast.warning(
+          "Lu belum aktifin notifikasi di device manapun. Buka /profile dulu, opt-in, baru test.",
+        );
+      } else {
+        toast.success(
+          `Test sent. ${result.success}/${result.recipients} berhasil.`,
+        );
+      }
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal test notifikasi."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBroadcast = async () => {
+    if (!adminToken) return;
+    if (!title.trim() || !body.trim()) {
+      toast.error("Judul + pesan wajib diisi.");
+      return;
+    }
+    if (
+      !confirm(
+        `Kirim notif ke ${subs?.length ?? 0} subscriber? Tidak bisa di-undo.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const result = await sendToAll({
+        adminToken,
+        title: title.trim(),
+        body: body.trim(),
+        link: link.trim() || undefined,
+      });
+      toast.success(
+        `Broadcast: ${result.success}/${result.recipients} berhasil${result.failureCount > 0 ? `, ${result.failureCount} gagal` : ""}.`,
+      );
+      reset();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Broadcast gagal."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="page-shell calm">
+      <div className="page-frame mx-auto max-w-3xl space-y-6 py-6">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
+        >
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
+        </Link>
+
+        <header>
+          <p className="eyebrow">Admin Panel</p>
+          <h1 className="hero-display-md mt-1">Push Announcements</h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Kirim notif ke semua member yang udah opt-in.
+            {subs !== undefined && (
+              <>
+                {" "}
+                <span className="font-semibold text-[var(--ink)]">
+                  {subs.length} subscriber aktif
+                </span>{" "}
+                <Users className="inline h-3.5 w-3.5" aria-hidden />
+              </>
+            )}
+          </p>
+        </header>
+
+        {/* ===== Compose form ===== */}
+        <section className="soft-card space-y-4 p-5 sm:p-6">
+          <h2 className="text-base font-bold text-[var(--ink)]">Compose</h2>
+
+          <label className="block">
+            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Judul (max 100)
+            </p>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Mabar Sabtu Malam — Yuk Daftar"
+              maxLength={100}
+              className="soft-input mt-1.5 w-full"
+            />
+            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">
+              {title.length}/100
+            </p>
+          </label>
+
+          <label className="block">
+            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Pesan (max 300)
+            </p>
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={3}
+              maxLength={300}
+              placeholder="Contoh: Tournament S3 dibuka jam 8 malam. Slot terbatas, daftar sekarang."
+              className="soft-input mt-1.5 w-full resize-none"
+            />
+            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">
+              {body.length}/300
+            </p>
+          </label>
+
+          <label className="block">
+            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Link (opsional)
+            </p>
+            <input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="/room/pakloginpakseason3 atau https://..."
+              className="soft-input mt-1.5 w-full"
+            />
+            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+              Member tap notif → buka link ini.
+            </p>
+          </label>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={busy}
+              className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Bell className="h-4 w-4" />
+              {busy ? "…" : "Test ke Gue Doang"}
+            </button>
+            <button
+              type="button"
+              onClick={handleBroadcast}
+              disabled={busy || !subs || subs.length === 0}
+              className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              {busy
+                ? "Lagi kirim…"
+                : `Kirim ke Semua (${subs?.length ?? 0})`}
+            </button>
+          </div>
+        </section>
+
+        {/* ===== History ===== */}
+        <section className="soft-card p-5 sm:p-6">
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            History (50 terakhir)
+          </h2>
+          {!history || history.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">
+              Belum ada announcement.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)]">
+              {history.map((a) => (
+                <li key={a._id} className="p-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-sm font-bold text-[var(--ink)]">
+                      {a.title}
+                    </p>
+                    <p className="shrink-0 text-[10px] text-[var(--ink-muted)]">
+                      {new Date(a.sentAt).toLocaleString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">
+                    {a.body}
+                  </p>
+                  {a.link && (
+                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">
+                      → {a.link}
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-[11px]">
+                    <span className="text-emerald-700">
+                      ✓ {a.successCount}
+                    </span>
+                    {a.failureCount > 0 && (
+                      <span className="ml-2 text-red-700">
+                        ✗ {a.failureCount}
+                      </span>
+                    )}
+                    <span className="ml-2 text-[var(--ink-muted)]">
+                      / {a.recipientCount} subscriber
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

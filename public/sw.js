@@ -19,7 +19,7 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const PRECACHE_URLS = [
   "/",
@@ -152,4 +152,66 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
+});
+
+// ---------------------------------------------------------------------------
+// Phase 5 — Native Web Push handler
+// ---------------------------------------------------------------------------
+//
+// Browser delivers `push` event when the push service forwards a
+// notification. We parse the JSON payload sent by the Convex action
+// and render a system notification with PLP branding.
+//
+// Payload shape: { title: string, body: string, link?: string, icon?: string }
+
+self.addEventListener("push", (event) => {
+  let payload = { title: "Pak Login Pak", body: "Notifikasi baru.", link: "/" };
+  try {
+    if (event.data) {
+      payload = { ...payload, ...event.data.json() };
+    }
+  } catch {
+    // Best-effort — if payload isn't JSON, fall back to default copy.
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon ?? "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url: payload.link ?? "/" },
+      // Vibrate pattern for Android — silent on iOS PWA.
+      vibrate: [100, 50, 100],
+      // Tag groups updates: same tag replaces existing notification
+      // so admin re-broadcasts don't pile up. Use timestamp to make
+      // notifs unique by default.
+      tag: `plp-${Date.now()}`,
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data?.url ?? "/";
+  // If a PLP tab is already open, focus + navigate it. Otherwise open
+  // a new tab. Keeps the install-PWA experience tight.
+  event.waitUntil(
+    (async () => {
+      const allClients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of allClients) {
+        const url = new URL(client.url);
+        if (url.origin === self.location.origin) {
+          await client.focus();
+          // Navigate the focused window to the target if it isn't already.
+          if (url.pathname + url.search + url.hash !== target) {
+            client.navigate?.(target);
+          }
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
 });

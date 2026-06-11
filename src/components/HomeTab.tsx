@@ -28,6 +28,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import { PushOptInBanner } from "./PushOptInBanner";
 
 // ---------------------------------------------------------------------------
 // Defaults — used when admin hasn't curated communitySettings yet.
@@ -144,6 +145,10 @@ export function HomeTab() {
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-2xl space-y-6 py-6">
+        {/* Push opt-in banner — auto-renders only when permission is
+            "default" and user hasn't dismissed in the last 7 days. */}
+        <PushOptInBanner />
+
         {/* ===== A. Hero greeting + banner ===== */}
         <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
           {heroUrl ? (
