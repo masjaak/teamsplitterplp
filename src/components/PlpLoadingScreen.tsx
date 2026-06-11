@@ -38,8 +38,16 @@ export function PlpLoadingScreen({ message }: { message?: string }) {
  */
 export function PlpSplash() {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--surface-frame)]">
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-[var(--surface-frame)] px-6 text-center">
       <RevealLogo size={140} />
+      <div className="plp-splash-text">
+        <p className="text-[11px] font-semibold tracking-[0.22em] text-[var(--ink-muted)] uppercase">
+          Pak Login Pak
+        </p>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Mabar dulu, urusan kantor mah nanti.
+        </p>
+      </div>
       <SplashKeyframes />
     </div>
   );
@@ -124,6 +132,13 @@ function SplashKeyframes() {
       }
       .plp-splash-logo {
         animation: plp-splash-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      @keyframes plp-splash-fade {
+        from { opacity: 0; transform: translateY(6px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      .plp-splash-text {
+        animation: plp-splash-fade 600ms ease-out 350ms both;
       }
     `}</style>
   );
