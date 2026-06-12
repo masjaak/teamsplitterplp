@@ -1917,6 +1917,7 @@ function RoomCreateForm({
     customRoomCode: "",
   });
   const [saving, setSaving] = useState(false);
+  const CREATE_ROOM_TIMEOUT_MS = 20_000;
 
   // Live preview for the slug field.
   const normalizedSlug = normalizeRoomSlug(form.customRoomCode);
@@ -1959,7 +1960,10 @@ function RoomCreateForm({
     }
     setSaving(true);
     try {
-      const { id, roomCode } = await createRoom({
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new Error("Koneksi internet sedang offline.");
+      }
+      const createPromise = createRoom({
         title: form.title,
         maxPlayers: form.maxPlayers,
         closedMessage: form.closedMessage,
@@ -1973,6 +1977,16 @@ function RoomCreateForm({
         matchTime: localTimeOnly(form.matchAtLocal),
         registrationDeadline: localTimeOnly(form.deadlineAtLocal),
       });
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        window.setTimeout(() => {
+          reject(
+            new Error(
+              "Create room terlalu lama. Cek koneksi internet atau status Convex staging, lalu coba lagi.",
+            ),
+          );
+        }, CREATE_ROOM_TIMEOUT_MS);
+      });
+      const { id, roomCode } = await Promise.race([createPromise, timeoutPromise]);
       toast.success(`Room ${roomCode} dibuat.`);
       onCreated(id);
     } catch (e) {
