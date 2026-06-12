@@ -2,7 +2,7 @@
 // We keep the existing snake_case `Player` shape so the team-splitter and
 // existing route code don't need to change beyond the call signatures.
 
-import { getConvexClient } from "./convex";
+import { getConvexClient, getConvexHttpClient } from "./convex";
 import { adminMutation } from "./admin-auth";
 // `anyApi` is Convex's untyped function-reference proxy. We use it instead of
 // importing from `convex/_generated/api` so the build is decoupled from
@@ -174,6 +174,14 @@ function client() {
   return c;
 }
 
+function httpClient() {
+  const c = getConvexHttpClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  }
+  return c;
+}
+
 // ---------------------------------------------------------------------------
 // Public API (same shape as before so routes keep working)
 // ---------------------------------------------------------------------------
@@ -187,6 +195,13 @@ export async function fetchPlayers(): Promise<Player[]> {
 
 export async function fetchPlayersByRoom(roomCode: string): Promise<Player[]> {
   const rows = (await client().query(api.players.listPlayersByRoom, {
+    roomCode,
+  })) as ConvexPlayerRow[] | null;
+  return (rows ?? []).map(rowToPlayer);
+}
+
+export async function fetchPlayersByRoomHttp(roomCode: string): Promise<Player[]> {
+  const rows = (await httpClient().query(api.players.listPlayersByRoom, {
     roomCode,
   })) as ConvexPlayerRow[] | null;
   return (rows ?? []).map(rowToPlayer);
@@ -238,6 +253,15 @@ export async function countValidPlayersByRoom(
   roomCode: string,
 ): Promise<number> {
   const n = (await client().query(api.players.getValidPlayerCountByRoom, {
+    roomCode,
+  })) as number | null;
+  return n ?? 0;
+}
+
+export async function countValidPlayersByRoomHttp(
+  roomCode: string,
+): Promise<number> {
+  const n = (await httpClient().query(api.players.getValidPlayerCountByRoom, {
     roomCode,
   })) as number | null;
   return n ?? 0;

@@ -1,4 +1,4 @@
-import { getConvexClient } from "./convex";
+import { getConvexClient, getConvexHttpClient } from "./convex";
 // `anyApi` is Convex's untyped function-reference proxy. Avoids depending
 // on `convex/_generated/api` (which only exists after `npx convex dev`).
 import { anyApi } from "convex/server";
@@ -87,6 +87,14 @@ function client() {
   return c;
 }
 
+function httpClient() {
+  const c = getConvexHttpClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  }
+  return c;
+}
+
 // ---------------------------------------------------------------------------
 // Public API (same shape as before so routes keep working)
 // ---------------------------------------------------------------------------
@@ -98,6 +106,21 @@ export async function fetchMabarSettings(): Promise<MabarSettings> {
     | null;
   if (!row) {
     // Auto-create the default row on first call.
+    await c.mutation(api.settings.ensureDefaultSettings, {});
+    row = (await c.query(api.settings.getSettings, {})) as
+      | ConvexSettingsRow
+      | null;
+    if (!row) throw new Error("Gagal init mabar settings.");
+  }
+  return rowToSettings(row);
+}
+
+export async function fetchMabarSettingsHttp(): Promise<MabarSettings> {
+  const c = httpClient();
+  let row = (await c.query(api.settings.getSettings, {})) as
+    | ConvexSettingsRow
+    | null;
+  if (!row) {
     await c.mutation(api.settings.ensureDefaultSettings, {});
     row = (await c.query(api.settings.getSettings, {})) as
       | ConvexSettingsRow

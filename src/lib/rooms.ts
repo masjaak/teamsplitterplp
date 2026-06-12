@@ -4,7 +4,7 @@
 // to keep compatible).
 
 import { anyApi } from "convex/server";
-import { getConvexClient } from "./convex";
+import { getConvexClient, getConvexHttpClient } from "./convex";
 import { adminMutation } from "./admin-auth";
 
 const api = anyApi;
@@ -95,12 +95,27 @@ function client() {
   return c;
 }
 
+function httpClient() {
+  const c = getConvexHttpClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  }
+  return c;
+}
+
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
 
 export async function listRooms(): Promise<Room[]> {
   const rows = (await client().query(api.rooms.listRooms, {})) as
+    | ConvexRoomRow[]
+    | null;
+  return (rows ?? []).map(rowToRoom);
+}
+
+export async function listRoomsHttp(): Promise<Room[]> {
+  const rows = (await httpClient().query(api.rooms.listRooms, {})) as
     | ConvexRoomRow[]
     | null;
   return (rows ?? []).map(rowToRoom);

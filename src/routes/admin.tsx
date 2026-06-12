@@ -15,8 +15,8 @@ import {
   promotePlayerToTeam,
   substitutePlayer,
   listEligibleSubstitutes,
-  fetchPlayersByRoom,
-  countValidPlayersByRoom,
+  fetchPlayersByRoomHttp,
+  countValidPlayersByRoomHttp,
   ROLES,
   RANKS,
   STATUSES,
@@ -59,7 +59,7 @@ import {
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
-import { setPortalStatus } from "@/lib/mabar-settings";
+import { setPortalStatus, fetchMabarSettingsHttp } from "@/lib/mabar-settings";
 import {
   PORTAL_DEFAULT_TITLE,
   PORTAL_DEFAULT_SUBTITLE,
@@ -75,7 +75,7 @@ import {
   type Team,
 } from "@/lib/team-splitter";
 import {
-  listRooms,
+  listRoomsHttp,
   createRoom,
   updateRoom,
   closeRoom,
@@ -499,7 +499,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
     let cancelled = false;
     const t = window.setTimeout(() => {
-      listRooms()
+      listRoomsHttp()
         .then((fallbackRooms) => {
           if (!cancelled) {
             setManualRooms(fallbackRooms);
@@ -555,8 +555,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     const roomCode = selectedRoom.roomCode;
     const t = window.setTimeout(() => {
       Promise.all([
-        fetchPlayersByRoom(roomCode),
-        countValidPlayersByRoom(roomCode).catch(() => 0),
+        fetchPlayersByRoomHttp(roomCode),
+        countValidPlayersByRoomHttp(roomCode).catch(() => 0),
       ])
         .then(([fallbackPlayers, fallbackCount]) => {
           if (!cancelled) {
@@ -1091,7 +1091,13 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             {roomsLoadError} Refresh halaman atau login ulang kalau sesi admin sudah kedaluwarsa.
           </EmptyCard>
         ) : loading && !selectedRoom ? (
-          <EmptyCard>Memuat data admin staging...</EmptyCard>
+          <div className="mt-4 soft-card p-4">
+            <div className="space-y-3">
+              <div className="h-3 w-44 rounded bg-[var(--surface-frame)] animate-pulse" />
+              <div className="h-3 w-72 rounded bg-[var(--surface-frame)] animate-pulse" />
+              <div className="h-3 w-52 rounded bg-[var(--surface-frame)] animate-pulse" />
+            </div>
+          </div>
         ) : !selectedRoom ? (
           <EmptyCard>
             Belum ada room aktif. Buat room mabar dulu untuk mulai mengumpulkan player.
@@ -1259,7 +1265,13 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   {playersLoadError} Coba refresh halaman kalau koneksi staging lagi lambat.
                 </EmptyCard>
               ) : loading ? (
-                <EmptyCard>Memuat data...</EmptyCard>
+                <div className="soft-card p-4">
+                  <div className="space-y-3">
+                    <div className="h-3 w-36 rounded bg-[var(--surface-frame)] animate-pulse" />
+                    <div className="h-3 w-64 rounded bg-[var(--surface-frame)] animate-pulse" />
+                    <div className="h-3 w-52 rounded bg-[var(--surface-frame)] animate-pulse" />
+                  </div>
+                </div>
               ) : filtered.length === 0 ? (
                 <EmptyCard>
                   {players.length === 0
@@ -1340,18 +1352,27 @@ function PortalToggleCard() {
     | (PortalSettingsLike & { _id?: string })
     | null
     | undefined;
+  const [manualSettings, setManualSettings] = useState<
+    (PortalSettingsLike & { _id?: string }) | null | undefined
+  >();
   const [draftMessage, setDraftMessage] = useState<string>("");
   const [draftSubtext, setDraftSubtext] = useState<string>("");
   const [busy, setBusy] = useState<"open" | "maintenance" | null>(null);
   const [touched, setTouched] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const displayedSettings = settings ?? manualSettings;
 
   useEffect(() => {
     if (settings !== undefined) {
-      setSlow(false);
+      setManualSettings(undefined);
       return;
     }
-    const t = window.setTimeout(() => setSlow(true), 3000);
+    const t = window.setTimeout(() => {
+      fetchMabarSettingsHttp()
+        .then((s) => setManualSettings(s as PortalSettingsLike & { _id?: string }))
+        .catch(() => {
+          setManualSettings(null);
+        });
+    }, 150);
     return () => window.clearTimeout(t);
   }, [settings]);
 
@@ -1359,32 +1380,20 @@ function PortalToggleCard() {
   // overwrite user input mid-typing (admin might be editing the message
   // while a Convex update arrives).
   useEffect(() => {
-    if (touched || !settings) return;
-    setDraftMessage(settings.portalMessage ?? "");
-    setDraftSubtext(settings.portalSubtext ?? "");
-  }, [settings, touched]);
+    if (touched || !displayedSettings) return;
+    setDraftMessage(displayedSettings.portalMessage ?? "");
+    setDraftSubtext(displayedSettings.portalSubtext ?? "");
+  }, [displayedSettings, touched]);
 
-  if (settings === undefined) {
-    return (
-      <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-muted)]">
-        {slow
-          ? "Status portal belum kebaca dari staging. Dashboard tetap bisa dipakai; refresh kalau mau ubah mode portal."
-          : "Memuat status portal…"}
-      </div>
-    );
-  }
-  if (settings === null) {
-    return null; // settings row not yet bootstrapped — homepage will trigger it
-  }
-
-  const isMaintenance = settings.portalStatus === "maintenance";
+  const isMaintenance = displayedSettings?.portalStatus === "maintenance";
+  const canEdit = displayedSettings !== undefined && displayedSettings !== null;
 
   async function applyStatus(status: "open" | "maintenance") {
-    if (!settings || !settings._id) return;
+    if (!displayedSettings || !displayedSettings._id) return;
     setBusy(status);
     try {
       await setPortalStatus({
-        id: settings._id,
+        id: displayedSettings._id,
         status,
         message: status === "maintenance" ? draftMessage : undefined,
         subtext: status === "maintenance" ? draftSubtext : undefined,
@@ -1494,7 +1503,7 @@ function PortalToggleCard() {
             <button
               type="button"
               onClick={() => void applyStatus("maintenance")}
-              disabled={busy !== null}
+              disabled={busy !== null || !canEdit}
               className="soft-button-primary inline-flex items-center gap-2 !bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700"
             >
               <Lock className="h-4 w-4" aria-hidden />
@@ -1504,7 +1513,7 @@ function PortalToggleCard() {
             <button
               type="button"
               onClick={() => void applyStatus("open")}
-              disabled={busy !== null}
+              disabled={busy !== null || !canEdit}
               className="soft-button-primary inline-flex items-center gap-2 !bg-emerald-600 !border-emerald-600 hover:!bg-emerald-700 hover:!border-emerald-700"
             >
               <Unlock className="h-4 w-4" aria-hidden />
@@ -1515,7 +1524,7 @@ function PortalToggleCard() {
             <button
               type="button"
               onClick={() => void applyStatus("maintenance")}
-              disabled={busy !== null}
+              disabled={busy !== null || !canEdit}
               className="soft-button-secondary inline-flex items-center gap-2"
               title="Re-apply with the edited message"
             >

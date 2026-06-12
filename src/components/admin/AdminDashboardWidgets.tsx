@@ -17,7 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
-import { getConvexClient } from "@/lib/convex";
+import { getConvexHttpClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
 
 type DashboardStats = {
@@ -46,18 +46,16 @@ export function AdminDashboardWidgets() {
     adminToken ? { adminToken } : "skip",
   ) as DashboardStats | undefined;
   const [manualStats, setManualStats] = useState<DashboardStats | undefined>();
-  const [slow, setSlow] = useState(false);
   const displayedStats = stats ?? manualStats;
 
   useEffect(() => {
     if (stats) {
       setManualStats(undefined);
-      setSlow(false);
       return;
     }
     if (!adminToken) return;
     const t = window.setTimeout(() => {
-      const client = getConvexClient();
+      const client = getConvexHttpClient();
       if (!client) return;
       client
         .query(anyApi.communityStats.getAdminDashboardStats, {
@@ -66,10 +64,8 @@ export function AdminDashboardWidgets() {
         .then((fetched) => setManualStats(fetched as DashboardStats))
         .catch(() => {});
     }, 150);
-    const slowTimer = window.setTimeout(() => setSlow(true), 2500);
     return () => {
       window.clearTimeout(t);
-      window.clearTimeout(slowTimer);
     };
   }, [stats, adminToken]);
 
@@ -77,13 +73,6 @@ export function AdminDashboardWidgets() {
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
   if (!displayedStats) {
-    if (slow) {
-      return (
-        <div className="soft-card mb-6 p-4 text-sm text-[var(--ink-muted)]">
-          Widget dashboard belum kebaca dari staging. Panel room tetap bisa dipakai.
-        </div>
-      );
-    }
     return (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (

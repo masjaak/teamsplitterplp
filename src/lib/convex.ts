@@ -6,8 +6,10 @@
 //  - The Convex provider can render a clean error UI for users instead of
 //    blowing up the whole React tree.
 import { ConvexReactClient } from "convex/react";
+import { ConvexHttpClient } from "convex/browser";
 
 let _client: ConvexReactClient | null | undefined;
+let _httpClient: ConvexHttpClient | null | undefined;
 
 export function getConvexUrl(): string | undefined {
   return import.meta.env.VITE_CONVEX_URL as string | undefined;
@@ -26,6 +28,22 @@ export function getConvexClient(): ConvexReactClient | null {
   }
   _client = new ConvexReactClient(url);
   return _client;
+}
+
+/**
+ * Lazily create or return a plain HTTP Convex client.
+ * Useful for fallback fetches when the realtime subscription path is
+ * slow or stuck, because it bypasses the websocket layer entirely.
+ */
+export function getConvexHttpClient(): ConvexHttpClient | null {
+  if (_httpClient !== undefined) return _httpClient;
+  const url = getConvexUrl();
+  if (!url) {
+    _httpClient = null;
+    return null;
+  }
+  _httpClient = new ConvexHttpClient(url);
+  return _httpClient;
 }
 
 export const MISSING_CONVEX_URL_MESSAGE =
