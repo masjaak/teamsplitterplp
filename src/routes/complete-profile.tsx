@@ -5,6 +5,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/complete-profile")({
   head: () => ({
@@ -16,9 +17,25 @@ export const Route = createFileRoute("/complete-profile")({
 function CompleteProfile() {
   const { user, isLoaded } = useUser();
   const createProfile = useMutation(anyApi.profiles.createProfile);
+  const slowLoading = useSlowLoading(!isLoaded || !user);
 
   if (!isLoaded || !user) {
-    return (
+    return slowLoading ? (
+      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+        <div className="soft-card w-full max-w-md p-6 text-center">
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Profil belum kebaca dari staging.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 soft-button-primary"
+          >
+            Refresh halaman
+          </button>
+        </div>
+      </main>
+    ) : (
       <main className="page-shell calm flex min-h-screen items-center justify-center">
         <p className="text-sm text-[var(--ink-muted)]">Loading...</p>
       </main>

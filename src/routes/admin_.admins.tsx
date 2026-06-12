@@ -9,6 +9,7 @@ import {
   removeAdmin,
 } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/admin_/admins")({
   head: () => ({ meta: [{ title: "Kelola Admin — Admin" }] }),
@@ -54,6 +55,7 @@ function AdminAccounts() {
   const [label, setLabel] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
+  const slowLoading = useSlowLoading(rows === null);
 
   const reload = useCallback(() => {
     listAdmins()
@@ -152,7 +154,20 @@ function AdminAccounts() {
             Akun Terdaftar ({rows?.length ?? 0})
           </div>
           {rows === null ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+            slowLoading ? (
+              <div className="p-4 text-sm text-[var(--ink-muted)]">
+                <p>Akun admin belum kebaca dari staging.</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+                >
+                  Refresh halaman
+                </button>
+              </div>
+            ) : (
+              <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+            )
           ) : rows.length === 0 ? (
             <div className="p-4 text-sm text-[var(--ink-muted)]">
               Belum ada akun. Bikin akun pertama di atas (pakai PIN master).

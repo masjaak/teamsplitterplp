@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/admin_/announcements")({
   head: () => ({ meta: [{ title: "Announcements — Admin" }] }),
@@ -67,6 +68,8 @@ function AnnouncementsPanel() {
 
   const sendToAll = useAction(anyApi.pushActions.sendPushToAllMembers);
   const sendToSelf = useAction(anyApi.pushActions.sendPushToSelf);
+  const loading = subs === undefined || history === undefined;
+  const slowLoading = useSlowLoading(loading);
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -168,6 +171,22 @@ function AnnouncementsPanel() {
               </>
             )}
           </p>
+          {loading && (
+            <p className="mt-2 text-xs text-[var(--ink-muted)]">
+              {slowLoading
+                ? "Data subscriber atau history belum kebaca dari staging."
+                : "Memuat subscriber dan history..."}
+            </p>
+          )}
+          {slowLoading && loading && (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+            >
+              Refresh halaman
+            </button>
+          )}
         </header>
 
         {/* ===== Compose form ===== */}
@@ -251,7 +270,13 @@ function AnnouncementsPanel() {
           <h2 className="text-base font-bold text-[var(--ink)]">
             History (50 terakhir)
           </h2>
-          {!history || history.length === 0 ? (
+          {history === undefined ? (
+            <div className="mt-2 text-sm text-[var(--ink-muted)]">
+              {slowLoading
+                ? "History announcement belum kebaca dari staging."
+                : "Memuat history..."}
+            </div>
+          ) : history.length === 0 ? (
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Belum ada announcement.
             </p>
