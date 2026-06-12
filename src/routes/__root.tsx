@@ -421,9 +421,9 @@ function RootComponent() {
                 </p>
               </div>
               {isSignUpPath ? (
-                <SignUp routing="hash" signInUrl="/" />
+                <SignUp signInUrl="/" />
               ) : (
-                <SignIn routing="hash" signUpUrl="/sign-up" />
+                <SignIn signUpUrl="/sign-up" />
               )}
             </div>
           </main>
