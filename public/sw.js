@@ -10,20 +10,18 @@
 //   2. **Brand icons + manifest** (precached) → cache-first.
 //
 //   3. **HTML navigations** (`Accept: text/html` or req.mode ===
-//      "navigate") → network-first with cache fallback. Ensures the
-//      installed PWA always tries to pick up the latest deployed
-//      bundle reference, while still working offline.
+//      "navigate") → network-only. HTML references hashed JS chunks;
+//      serving a stale HTML document after deploy can point the browser
+//      at deleted chunks, leaving users stuck on the SSR splash.
 //
 //   4. **Everything else GET on same origin** → stale-while-revalidate.
 //      Serve cached immediately if present, refresh in background.
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v9";
+const CACHE_VERSION = "v10";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
-const NAVIGATION_TIMEOUT_MS = 2500;
 const PRECACHE_URLS = [
-  "/",
   "/manifest.webmanifest",
   "/favicon.svg",
   "/favicon-32.png",
@@ -93,51 +91,18 @@ async function cacheFirst(req) {
   return fresh;
 }
 
-async function networkFirst(req) {
-  const cache = await caches.open(CACHE_NAME);
+async function navigationNetworkOnly(req) {
   try {
-    const fresh = await fetch(req);
-    if (fresh && fresh.status === 200 && fresh.type === "basic") {
-      cache.put(req, fresh.clone());
-    }
-    return fresh;
-  } catch (err) {
-    const cached = await cache.match(req);
-    if (cached) return cached;
-    if (req.mode === "navigate") {
-      const indexCached = await cache.match("/");
-      if (indexCached) return indexCached;
-    }
-    throw err;
+    return await fetch(req);
+  } catch {
+    return new Response(
+      "<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Offline</title><body style=\"font-family:system-ui;padding:24px\"><h1>Offline</h1><p>Koneksi lagi putus. Refresh lagi pas internet sudah balik.</p></body>",
+      {
+        status: 503,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      },
+    );
   }
-}
-
-async function navigationNetworkFirst(req) {
-  const cache = await caches.open(CACHE_NAME);
-  const network = fetch(req)
-    .then((fresh) => {
-      if (fresh && fresh.status === 200 && fresh.type === "basic") {
-        cache.put(req, fresh.clone());
-      }
-      return fresh;
-    })
-    .catch(() => undefined);
-
-  const timeout = new Promise((resolve) => {
-    setTimeout(() => resolve(undefined), NAVIGATION_TIMEOUT_MS);
-  });
-
-  const fresh = await Promise.race([network, timeout]);
-  if (fresh) return fresh;
-
-  const cached = await cache.match(req);
-  if (cached) return cached;
-  const indexCached = await cache.match("/");
-  if (indexCached) return indexCached;
-
-  const eventualFresh = await network;
-  if (eventualFresh) return eventualFresh;
-  return fetch(req);
 }
 
 async function staleWhileRevalidate(req) {
@@ -174,7 +139,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isNavigationRequest(req)) {
-    event.respondWith(navigationNetworkFirst(req));
+    event.respondWith(navigationNetworkOnly(req));
     return;
   }
   event.respondWith(staleWhileRevalidate(req));

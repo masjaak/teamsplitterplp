@@ -147,6 +147,38 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function () {
+                if (typeof window === "undefined") return;
+                window.setTimeout(function () {
+                  var root = document.documentElement;
+                  if (root && root.dataset && root.dataset.plpHydrated === "true") return;
+                  if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
+                  if (sessionStorage.getItem("plp-sw-recovered") === "1") return;
+                  sessionStorage.setItem("plp-sw-recovered", "1");
+                  Promise.all([
+                    navigator.serviceWorker.getRegistrations().then(function (regs) {
+                      return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+                    }),
+                    "caches" in window
+                      ? caches.keys().then(function (keys) {
+                          return Promise.all(keys.filter(function (key) {
+                            return key.indexOf("plp-") === 0;
+                          }).map(function (key) { return caches.delete(key); }));
+                        })
+                      : Promise.resolve()
+                  ]).finally(function () {
+                    var url = new URL(window.location.href);
+                    url.searchParams.set("plp_sw_reset", String(Date.now()));
+                    window.location.replace(url.toString());
+                  });
+                }, 10000);
+              })();
+            `,
+          }}
+        />
         <ClerkProvider telemetry={false}>
           {children}
           <Scripts />
@@ -159,6 +191,16 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const convex = getConvexClient();
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.plpHydrated = "true";
+    try {
+      window.sessionStorage.removeItem("plp-sw-recovered");
+    } catch {
+      // Non-fatal: recovery only needs best-effort session storage.
+    }
+  }, []);
 
   // Register service worker on app boot. SW is a network-first
   // strategy that keeps installed PWA in sync with prod — push a
