@@ -15,6 +15,8 @@ import {
   promotePlayerToTeam,
   substitutePlayer,
   listEligibleSubstitutes,
+  fetchPlayersByRoom,
+  countValidPlayersByRoom,
   ROLES,
   RANKS,
   STATUSES,
@@ -394,6 +396,8 @@ function CollapsibleTeamCard({
 
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [manualRooms, setManualRooms] = useState<Room[] | null>(null);
+  const [roomsLoadError, setRoomsLoadError] = useState<string | null>(null);
   // Reactive: rooms, players, validCount come from useQuery (websocket
   // push). No more 30s polling, no more stale-response races against
   // save mutations. See the realtime fix that landed for public route.
@@ -402,8 +406,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     | null
     | undefined;
   const rooms = useMemo<Room[]>(
-    () => (roomRows ? roomRows.map(rowToRoom) : []),
-    [roomRows],
+    () => (roomRows ? roomRows.map(rowToRoom) : manualRooms ?? []),
+    [manualRooms, roomRows],
   );
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
@@ -447,6 +451,33 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     [rooms, selectedRoomId],
   );
 
+  useEffect(() => {
+    if (roomRows !== undefined) {
+      setManualRooms(null);
+      setRoomsLoadError(null);
+      return;
+    }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      listRooms()
+        .then((fallbackRooms) => {
+          if (!cancelled) {
+            setManualRooms(fallbackRooms);
+            setRoomsLoadError(null);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setRoomsLoadError(extractErrorMessage(err, "Gagal memuat room staging."));
+          }
+        });
+    }, 3000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [roomRows]);
+
   // Reactive players + valid count for the selected room. Skip both
   // queries when no room is selected.
   const playerQueryArgs = selectedRoom ? { roomCode: selectedRoom.roomCode } : "skip";
@@ -458,14 +489,54 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     anyApi.players.getValidPlayerCountByRoom,
     playerQueryArgs as { roomCode: string },
   ) as number | undefined;
+  const [manualPlayers, setManualPlayers] = useState<Player[] | null>(null);
+  const [manualValidCount, setManualValidCount] = useState<number | null>(null);
+  const [playersLoadError, setPlayersLoadError] = useState<string | null>(null);
   const players = useMemo<Player[]>(
-    () => (playerRows ? playerRows.map(rowToPlayer) : []),
-    [playerRows],
+    () => (playerRows ? playerRows.map(rowToPlayer) : manualPlayers ?? []),
+    [manualPlayers, playerRows],
   );
-  const validCount = validCountRaw ?? 0;
+  const validCount = validCountRaw ?? manualValidCount ?? 0;
 
-  // Loading: rooms haven't been fetched yet.
-  const loading = roomRows === undefined;
+  // Loading: room/player subscriptions have not returned yet and the
+  // manual fallback has not taken over.
+  const roomsLoading = roomRows === undefined && manualRooms === null;
+  const playersLoading =
+    Boolean(selectedRoom) && playerRows === undefined && manualPlayers === null;
+  const loading = roomsLoading || playersLoading;
+
+  useEffect(() => {
+    setManualPlayers(null);
+    setManualValidCount(null);
+    setPlayersLoadError(null);
+    if (!selectedRoom || playerRows !== undefined) return;
+    let cancelled = false;
+    const roomCode = selectedRoom.roomCode;
+    const t = window.setTimeout(() => {
+      Promise.all([
+        fetchPlayersByRoom(roomCode),
+        countValidPlayersByRoom(roomCode).catch(() => 0),
+      ])
+        .then(([fallbackPlayers, fallbackCount]) => {
+          if (!cancelled) {
+            setManualPlayers(fallbackPlayers);
+            setManualValidCount(fallbackCount);
+            setPlayersLoadError(null);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setPlayersLoadError(
+              extractErrorMessage(err, "Gagal memuat player room staging."),
+            );
+          }
+        });
+    }, 3000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [playerRows, selectedRoom]);
 
   // Persist selected room ID across sessions for the same browser.
   useEffect(() => {
@@ -955,7 +1026,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <RoomSection
           rooms={rooms}
           selectedRoom={selectedRoom}
-          loading={loading}
+          loading={roomsLoading}
           onSelect={setSelectedRoomId}
           onCreated={(id) => {
             void logAdminAction({
@@ -972,7 +1043,13 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         />
 
         {/* Below sections only render when a room is selected */}
-        {!selectedRoom ? (
+        {roomsLoadError ? (
+          <EmptyCard>
+            {roomsLoadError} Refresh halaman atau login ulang kalau sesi admin sudah kedaluwarsa.
+          </EmptyCard>
+        ) : loading && !selectedRoom ? (
+          <EmptyCard>Memuat data admin staging...</EmptyCard>
+        ) : !selectedRoom ? (
           <EmptyCard>
             Belum ada room aktif. Buat room mabar dulu untuk mulai mengumpulkan player.
           </EmptyCard>
@@ -1134,7 +1211,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
 
-              {loading ? (
+              {playersLoadError ? (
+                <EmptyCard>
+                  {playersLoadError} Coba refresh halaman kalau koneksi staging lagi lambat.
+                </EmptyCard>
+              ) : loading ? (
                 <EmptyCard>Memuat data...</EmptyCard>
               ) : filtered.length === 0 ? (
                 <EmptyCard>
