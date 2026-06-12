@@ -16,6 +16,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/admin_/community")({
   head: () => ({ meta: [{ title: "Community Settings — Admin" }] }),
@@ -67,6 +68,7 @@ function CommunityForm() {
     | SettingsResponse
     | null
     | undefined;
+  const slowLoading = useSlowLoading(settings === undefined);
 
   const upsertSettings = useAdminMutation(
     anyApi.community.upsertCommunitySettings,
@@ -211,6 +213,12 @@ function CommunityForm() {
             Edit konten Home tab — banner, intro, sosmed, champion.
           </p>
         </header>
+
+        {settings === undefined && slowLoading && (
+          <div className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+            Settings staging belum kebaca. Form tetap tampil, tapi data awal mungkin belum sinkron.
+          </div>
+        )}
 
         {/* ===== Hero banner ===== */}
         <section className="soft-card p-5 sm:p-6">

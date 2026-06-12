@@ -31,6 +31,7 @@ import { RegionComparison } from "@/components/distribution-map/RegionComparison
 import { LegendTable } from "@/components/distribution-map/LegendTable";
 import { ProvinceDetailPanel } from "@/components/distribution-map/ProvinceDetailPanel";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 const DistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
@@ -159,6 +160,7 @@ function DashboardPage() {
   };
 
   const loading = row === undefined;
+  const slowLoading = useSlowLoading(loading);
   const hasData = !!snapshot && cities.length > 0;
 
   return (
@@ -173,9 +175,25 @@ function DashboardPage() {
         </header>
 
         {loading ? (
-          <div className="mt-8 flex min-h-[40vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
-          </div>
+          slowLoading ? (
+            <div className="soft-card-empty mt-8 flex min-h-[40vh] flex-col items-center justify-center px-6 py-10 text-center">
+              <MapPinned className="h-9 w-9 text-[var(--ink-muted)]" />
+              <p className="mt-4 text-sm text-[var(--ink-secondary)]">
+                Dataset peta belum kebaca dari staging.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <div className="mt-8 flex min-h-[40vh] items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
+            </div>
+          )
         ) : !hasData ? (
           <div className="soft-card-empty mt-8 flex min-h-[50vh] flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-[24px] border border-[var(--line)] bg-[var(--surface)]">

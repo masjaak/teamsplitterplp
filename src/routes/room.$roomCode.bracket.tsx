@@ -16,6 +16,7 @@ import {
 } from "@/lib/brackets";
 import { computeBracketPublicDisplay } from "@/lib/bracket-public-display";
 import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/room/$roomCode/bracket")({
   head: () => ({
@@ -61,6 +62,7 @@ function PublicBracket() {
   const room: Room | null = roomRow ? rowToRoom(roomRow) : null;
   const missing = roomRow === null;
   const loading = roomRow === undefined || board === undefined;
+  const slowLoading = useSlowLoading(loading);
   const bracket = board?.bracket ?? null;
   const matches = board?.matches ?? [];
 
@@ -77,9 +79,22 @@ function PublicBracket() {
     <main className="page-shell">
       <div className="page-frame mx-auto w-full max-w-2xl md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
         {loading ? (
-          <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
-            Memuat bracket...
-          </div>
+          slowLoading ? (
+            <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
+              <p>Bracket belum kebaca dari staging.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
+              Memuat bracket...
+            </div>
+          )
         ) : missing || !room ? (
           <div className="soft-card p-5 text-sm">
             Room mabar tidak ditemukan.

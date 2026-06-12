@@ -21,6 +21,7 @@ import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
 import { AttendanceRosterAdmin } from "@/components/admin/AttendanceRosterAdmin";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { BracketSection } from "./admin";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({
   head: () => ({ meta: [{ title: "Bracket Match — Admin" }] }),
@@ -64,6 +65,9 @@ function BracketRoomShell() {
   const bracketRow = useQuery(anyApi.brackets.getBracketByRoom, {
     roomCode,
   }) as { status: string } | null | undefined;
+  const slowLoading = useSlowLoading(
+    roomRow === undefined || playerRows === undefined,
+  );
 
   const room: Room | null = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : null),
@@ -92,7 +96,20 @@ function BracketRoomShell() {
     return (
       <div className="page-shell calm">
         <div className="page-frame mx-auto max-w-6xl py-10">
-          <p className="text-sm text-[var(--ink-muted)]">Memuat data room…</p>
+          {slowLoading ? (
+            <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">
+              <p>Data bracket belum kebaca dari staging.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--ink-muted)]">Memuat data room…</p>
+          )}
         </div>
       </div>
     );
@@ -160,4 +177,3 @@ function BracketRoomShell() {
     </div>
   );
 }
-

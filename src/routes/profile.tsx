@@ -20,6 +20,7 @@ import { ArrowLeft, Pencil, Crown, Shield, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profil — Pak Login Pak" }] }),
@@ -54,6 +55,7 @@ function ProfilePage() {
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const [editing, setEditing] = useState(false);
   const [loadInsights, setLoadInsights] = useState(false);
+  const slowLoading = useSlowLoading(!isLoaded || profile === undefined);
 
   useEffect(() => {
     if (!user || !profile) return;
@@ -73,6 +75,24 @@ function ProfilePage() {
   }, [profile, user]);
 
   if (!isLoaded || profile === undefined) {
+    if (slowLoading) {
+      return (
+        <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+          <div className="soft-card w-full max-w-md p-6 text-center">
+            <p className="text-sm text-[var(--ink-secondary)]">
+              Profil belum kebaca dari staging.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 soft-button-primary"
+            >
+              Refresh halaman
+            </button>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="page-shell calm flex min-h-screen items-center justify-center">
         <p className="text-sm text-[var(--ink-muted)]">Loading profil...</p>

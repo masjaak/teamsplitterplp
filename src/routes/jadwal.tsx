@@ -25,6 +25,7 @@ import {
 } from "@/lib/room-filter";
 import { PortalGate } from "@/components/PortalGate";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/jadwal")({
   head: () => ({
@@ -70,6 +71,8 @@ function JadwalInner() {
   const [tabAutoPicked, setTabAutoPicked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const loading = rooms === null && !error;
+  const slowLoading = useSlowLoading(loading);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -183,8 +186,21 @@ function JadwalInner() {
             </div>
           )}
 
-          {sorted === null && !error && (
-            <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
+          {loading && (
+            slowLoading ? (
+              <div className="soft-card-empty mt-5 text-sm">
+                <p>Daftar room belum kebaca dari staging.</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+                >
+                  Refresh halaman
+                </button>
+              </div>
+            ) : (
+              <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
+            )
           )}
           {error && (
             <div className="soft-card-empty mt-5 text-sm">{error}</div>

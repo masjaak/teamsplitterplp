@@ -100,6 +100,7 @@ import { PortalGate } from "@/components/PortalGate";
 import { RsvpCard } from "@/components/RsvpCard";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -259,6 +260,7 @@ function RoomFormInner() {
   // Loading = the room query hasn't responded yet. Other data
   // streams in independently and renders as soon as available.
   const loading = roomRow === undefined;
+  const slowLoading = useSlowLoading(loading);
 
   // Wall-clock tick for time-based UI (status open/closed). One
   // setNow per minute. Decoupled from data fetch.
@@ -405,9 +407,22 @@ function RoomFormInner() {
        *  - Header / bracket / roster span the wider container. */}
       <div className="page-frame w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
         {loading ? (
-          <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
-            Memuat room...
-          </div>
+          slowLoading ? (
+            <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
+              <p>Room belum kebaca dari staging.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
+              Memuat room...
+            </div>
+          )
         ) : roomMissing || !room ? (
           <div className="soft-card p-6 text-sm sm:p-7">
             Room mabar tidak ditemukan.
