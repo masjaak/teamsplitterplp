@@ -508,6 +508,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         })
         .catch((err) => {
           if (!cancelled) {
+            setManualRooms([]);
             setRoomsLoadError(extractErrorMessage(err, "Gagal memuat room staging."));
           }
         });
@@ -566,6 +567,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         })
         .catch((err) => {
           if (!cancelled) {
+            setManualPlayers([]);
+            setManualValidCount(0);
             setPlayersLoadError(
               extractErrorMessage(err, "Gagal memuat player room staging."),
             );
@@ -1341,6 +1344,16 @@ function PortalToggleCard() {
   const [draftSubtext, setDraftSubtext] = useState<string>("");
   const [busy, setBusy] = useState<"open" | "maintenance" | null>(null);
   const [touched, setTouched] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (settings !== undefined) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [settings]);
 
   // Hydrate draft fields from settings on first arrival, but DON'T
   // overwrite user input mid-typing (admin might be editing the message
@@ -1354,7 +1367,9 @@ function PortalToggleCard() {
   if (settings === undefined) {
     return (
       <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-muted)]">
-        Memuat status portal…
+        {slow
+          ? "Status portal belum kebaca dari staging. Dashboard tetap bisa dipakai; refresh kalau mau ubah mode portal."
+          : "Memuat status portal…"}
       </div>
     );
   }

@@ -152,11 +152,45 @@ function RootShell({ children }: { children: React.ReactNode }) {
             __html: `
               (function () {
                 if (typeof window === "undefined") return;
-                window.setTimeout(function () {
+                var RECOVERY_KEY = "plp-sw-recovered";
+                var RECOVERY_MAX = 3;
+                function readAttempts() {
+                  try {
+                    var raw = sessionStorage.getItem(RECOVERY_KEY);
+                    return raw ? JSON.parse(raw) : { count: 0, startedAt: Date.now() };
+                  } catch (_) {
+                    return { count: 0, startedAt: Date.now() };
+                  }
+                }
+                function showManualReload() {
+                  if (document.getElementById("plp-reload-fallback")) return;
+                  var wrap = document.createElement("div");
+                  wrap.id = "plp-reload-fallback";
+                  wrap.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;display:flex;justify-content:center;font-family:system-ui";
+                  var button = document.createElement("button");
+                  button.type = "button";
+                  button.textContent = "Reload app";
+                  button.style.cssText = "border:0;border-radius:999px;background:#111827;color:#fff;padding:10px 16px;font:700 13px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.18)";
+                  button.onclick = function () {
+                    try { sessionStorage.removeItem(RECOVERY_KEY); } catch (_) {}
+                    window.location.reload();
+                  };
+                  wrap.appendChild(button);
+                  document.body && document.body.appendChild(wrap);
+                }
+                function recover(reason) {
                   var root = document.documentElement;
                   if (root && root.dataset && root.dataset.plpHydrated === "true") return;
-                  if (sessionStorage.getItem("plp-sw-recovered") === "1") return;
-                  sessionStorage.setItem("plp-sw-recovered", "1");
+                  var attempts = readAttempts();
+                  if (Date.now() - attempts.startedAt > 60000) {
+                    attempts = { count: 0, startedAt: Date.now() };
+                  }
+                  if (attempts.count >= RECOVERY_MAX) {
+                    showManualReload();
+                    return;
+                  }
+                  attempts.count += 1;
+                  try { sessionStorage.setItem(RECOVERY_KEY, JSON.stringify(attempts)); } catch (_) {}
                   var note = document.createElement("p");
                   note.textContent = "Reloading app...";
                   note.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;text-align:center;font:600 13px system-ui;color:#6b6b6b";
@@ -177,9 +211,25 @@ function RootShell({ children }: { children: React.ReactNode }) {
                   ]).finally(function () {
                     var url = new URL(window.location.href);
                     url.searchParams.set("plp_sw_reset", String(Date.now()));
+                    if (reason) url.searchParams.set("plp_recovery", reason);
                     window.location.replace(url.toString());
                   });
-                }, 10000);
+                }
+                window.addEventListener("error", function (event) {
+                  var target = event && event.target;
+                  var src = target && (target.src || target.href);
+                  if (typeof src === "string" && src.indexOf("/assets/") !== -1) {
+                    window.setTimeout(function () { recover("asset-error"); }, 50);
+                  }
+                }, true);
+                window.addEventListener("unhandledrejection", function (event) {
+                  var reason = event && event.reason;
+                  var text = String((reason && (reason.message || reason.name)) || reason || "");
+                  if (text.indexOf("Failed to fetch dynamically imported module") !== -1 || text.indexOf("/assets/") !== -1) {
+                    window.setTimeout(function () { recover("chunk-error"); }, 50);
+                  }
+                });
+                window.setTimeout(function () { recover("hydration-timeout"); }, 6000);
               })();
             `,
           }}

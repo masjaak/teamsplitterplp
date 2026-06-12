@@ -6,6 +6,7 @@
 
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useEffect, useState } from "react";
 import {
   Bell,
   Calendar,
@@ -43,11 +44,28 @@ export function AdminDashboardWidgets() {
     anyApi.communityStats.getAdminDashboardStats,
     adminToken ? { adminToken } : "skip",
   ) as DashboardStats | undefined;
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (stats) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [stats]);
 
   if (!adminToken) return null;
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
   if (!stats) {
+    if (slow) {
+      return (
+        <div className="soft-card mb-6 p-4 text-sm text-[var(--ink-muted)]">
+          Widget dashboard belum kebaca dari staging. Panel room tetap bisa dipakai.
+        </div>
+      );
+    }
     return (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (

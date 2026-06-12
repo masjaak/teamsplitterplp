@@ -62,6 +62,16 @@ function BadgeManagement() {
   const [tier, setTier] = useState<BadgeTier>("legendary");
   const [season, setSeason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (rows !== undefined) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [rows]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,7 +183,11 @@ function BadgeManagement() {
             Badge Terdaftar ({rows?.length ?? 0})
           </div>
           {rows === undefined ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+            <div className="p-4 text-sm text-[var(--ink-muted)]">
+              {slow
+                ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
+                : "Memuat…"}
+            </div>
           ) : rows.length === 0 ? (
             <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada badge.</div>
           ) : (

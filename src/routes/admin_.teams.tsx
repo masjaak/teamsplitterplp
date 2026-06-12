@@ -40,6 +40,15 @@ function TeamManagement() {
   const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (settings !== undefined) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [settings]);
   const disabled = new Set((settings?.disabledCodes ?? []).map((c) => c.toUpperCase()));
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -77,6 +86,7 @@ function TeamManagement() {
           </p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             {activeCount} aktif · {disabled.size} nonaktif
+            {slow ? " · setting staging belum kebaca, default semua aktif" : ""}
           </p>
         </header>
 
@@ -119,7 +129,7 @@ function TeamManagement() {
                 </span>
                 <button
                   onClick={() => toggle(t.code, !isOff)}
-                  disabled={busy === t.code || settings === undefined}
+                  disabled={busy === t.code || (settings === undefined && !slow)}
                   className="soft-button-secondary justify-self-end !px-3 !py-1.5 text-xs"
                 >
                   {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
