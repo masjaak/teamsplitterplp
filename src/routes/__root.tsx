@@ -155,13 +155,18 @@ function RootShell({ children }: { children: React.ReactNode }) {
                 window.setTimeout(function () {
                   var root = document.documentElement;
                   if (root && root.dataset && root.dataset.plpHydrated === "true") return;
-                  if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
                   if (sessionStorage.getItem("plp-sw-recovered") === "1") return;
                   sessionStorage.setItem("plp-sw-recovered", "1");
+                  var note = document.createElement("p");
+                  note.textContent = "Reloading app...";
+                  note.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;text-align:center;font:600 13px system-ui;color:#6b6b6b";
+                  document.body && document.body.appendChild(note);
                   Promise.all([
-                    navigator.serviceWorker.getRegistrations().then(function (regs) {
-                      return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
-                    }),
+                    "serviceWorker" in navigator
+                      ? navigator.serviceWorker.getRegistrations().then(function (regs) {
+                          return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+                        })
+                      : Promise.resolve(),
                     "caches" in window
                       ? caches.keys().then(function (keys) {
                           return Promise.all(keys.filter(function (key) {
