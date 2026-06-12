@@ -1,8 +1,8 @@
 // /admin/announcements — Push notification broadcast panel.
 //
 // Admin composes a notif (title + body + optional link), tests with a
-// "send to me only" first, then broadcasts to all subscribers. Side
-// panel shows recent send history (last 50) + total subscriber count.
+// "send to me only" first, then broadcasts to registered members. Web
+// push delivery still fans out only to devices that have opted in.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -52,14 +52,23 @@ type Announcement = {
   sentAt: number;
 };
 
+type AudienceStats = {
+  totalProfiles: number;
+  activeMembers: number;
+  notificationMembers: number;
+  pushSubscribers: number;
+  pushUsers: number;
+  targetMembers: number;
+};
+
 function AnnouncementsPanel() {
   const { user } = useUser();
   const adminToken = getAdminToken();
 
-  const subs = useQuery(
-    anyApi.push.listAllSubscriptions,
+  const audience = useQuery(
+    anyApi.push.getAnnouncementAudienceStats,
     adminToken ? { adminToken } : "skip",
-  ) as Array<{ clerkUserId: string; deviceLabel: string | null }> | undefined;
+  ) as AudienceStats | undefined;
 
   const history = useQuery(
     anyApi.push.listAnnouncementHistory,
@@ -68,7 +77,7 @@ function AnnouncementsPanel() {
 
   const sendToAll = useAction(anyApi.pushActions.sendPushToAllMembers);
   const sendToSelf = useAction(anyApi.pushActions.sendPushToSelf);
-  const loading = subs === undefined || history === undefined;
+  const loading = audience === undefined || history === undefined;
   const slowLoading = useSlowLoading(loading);
 
   const [title, setTitle] = useState("");
@@ -123,7 +132,7 @@ function AnnouncementsPanel() {
     }
     if (
       !confirm(
-        `Kirim notif ke ${subs?.length ?? 0} subscriber? Tidak bisa di-undo.`,
+        "Kirim announcement ke semua member terdaftar sesuai data terbaru? Tidak bisa di-undo.",
       )
     )
       return;
@@ -136,7 +145,7 @@ function AnnouncementsPanel() {
         link: link.trim() || undefined,
       });
       toast.success(
-        `Broadcast: ${result.success}/${result.recipients} berhasil${result.failureCount > 0 ? `, ${result.failureCount} gagal` : ""}.`,
+        `Broadcast diproses. Push device terkirim: ${result.success}/${result.pushRecipients}${result.failure > 0 ? `, ${result.failure} gagal` : ""}.`,
       );
       reset();
     } catch (e) {
@@ -160,22 +169,26 @@ function AnnouncementsPanel() {
           <p className="eyebrow">Admin Panel</p>
           <h1 className="hero-display-md mt-1">Push Announcements</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Kirim notif ke semua member yang udah opt-in.
-            {subs !== undefined && (
+            Kirim announcement berdasarkan data member terdaftar yang selalu
+            realtime.
+            {audience !== undefined && (
               <>
                 {" "}
                 <span className="font-semibold text-[var(--ink)]">
-                  {subs.length} subscriber aktif
+                  {audience.totalProfiles} total member
                 </span>{" "}
                 <Users className="inline h-3.5 w-3.5" aria-hidden />
+                <span className="ml-1 text-[var(--ink-muted)]">
+                  ({audience.pushSubscribers} device push aktif)
+                </span>
               </>
             )}
           </p>
           {loading && (
             <p className="mt-2 text-xs text-[var(--ink-muted)]">
               {slowLoading
-                ? "Data subscriber atau history belum kebaca dari staging."
-                : "Memuat subscriber dan history..."}
+                ? "Data audience atau history belum kebaca dari staging."
+                : "Memuat audience dan history..."}
             </p>
           )}
           {slowLoading && loading && (
@@ -254,13 +267,11 @@ function AnnouncementsPanel() {
             <button
               type="button"
               onClick={handleBroadcast}
-              disabled={busy || !subs || subs.length === 0}
+              disabled={busy || !audience || audience.targetMembers === 0}
               className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {busy
-                ? "Lagi kirim…"
-                : `Kirim ke Semua (${subs?.length ?? 0})`}
+              {busy ? "Lagi kirim…" : "Kirim ke Semua Member"}
             </button>
           </div>
         </section>
@@ -315,7 +326,7 @@ function AnnouncementsPanel() {
                       </span>
                     )}
                     <span className="ml-2 text-[var(--ink-muted)]">
-                      / {a.recipientCount} subscriber
+                      / {a.recipientCount} member target
                     </span>
                   </p>
                 </li>

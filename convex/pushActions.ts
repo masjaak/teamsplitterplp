@@ -37,6 +37,26 @@ type PushPayload = {
   icon?: string;
 };
 
+type RawPushSubscription = {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+};
+
+type PushSelfResult = {
+  recipients: number;
+  success: number;
+  failure: number;
+};
+
+type BroadcastResult = PushSelfResult & {
+  pushRecipients: number;
+};
+
+type AnnouncementAudienceStats = {
+  targetMembers: number;
+};
+
 async function sendOne(
   endpoint: string,
   p256dh: string,
@@ -73,13 +93,16 @@ export const sendPushToSelf = action({
     body: v.string(),
     link: v.optional(v.string()),
   },
-  handler: async (ctx, { clerkUserId, title, body, link }) => {
+  handler: async (
+    ctx,
+    { clerkUserId, title, body, link },
+  ): Promise<PushSelfResult> => {
     configureVapid();
 
-    const subs = await ctx.runQuery(
+    const subs = (await ctx.runQuery(
       internal.push._internalGetMySubscriptions,
       { clerkUserId },
-    );
+    )) as RawPushSubscription[];
 
     let success = 0;
     let failure = 0;
@@ -113,7 +136,10 @@ export const sendPushToAllMembers = action({
     body: v.string(),
     link: v.optional(v.string()),
   },
-  handler: async (ctx, { adminToken, title, body, link }) => {
+  handler: async (
+    ctx,
+    { adminToken, title, body, link },
+  ): Promise<BroadcastResult> => {
     // Validate admin via internal query (actions can't call requireAdmin
     // directly because requireAdmin needs ctx.db).
     await ctx.runQuery(internal.push._internalValidateAdminToken, {
@@ -126,28 +152,33 @@ export const sendPushToAllMembers = action({
       throw new ConvexError("Judul max 100 karakter.");
     if (body.length > 300) throw new ConvexError("Pesan max 300 karakter.");
 
-    configureVapid();
-
-    const allSubs = await ctx.runQuery(
+    const allSubs = (await ctx.runQuery(
       internal.push._internalListAllSubscriptions,
       {},
-    );
+    )) as RawPushSubscription[];
+    const audience = (await ctx.runQuery(
+      internal.push._internalGetAnnouncementAudienceStats,
+      {},
+    )) as AnnouncementAudienceStats;
 
     let success = 0;
     let failure = 0;
-    for (const sub of allSubs) {
-      const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
-        title,
-        body,
-        link,
-      });
-      if (result.ok) success += 1;
-      else failure += 1;
-      if (result.gone) {
-        await ctx.runMutation(
-          internal.push._internalDeleteSubscription,
-          { endpoint: sub.endpoint },
-        );
+    if (allSubs.length > 0) {
+      configureVapid();
+      for (const sub of allSubs) {
+        const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
+          title,
+          body,
+          link,
+        });
+        if (result.ok) success += 1;
+        else failure += 1;
+        if (result.gone) {
+          await ctx.runMutation(
+            internal.push._internalDeleteSubscription,
+            { endpoint: sub.endpoint },
+          );
+        }
       }
     }
 
@@ -156,11 +187,16 @@ export const sendPushToAllMembers = action({
       body,
       link,
       sentBy: undefined,
-      recipientCount: allSubs.length,
+      recipientCount: audience.targetMembers,
       successCount: success,
       failureCount: failure,
     });
 
-    return { recipients: allSubs.length, success, failure };
+    return {
+      recipients: audience.targetMembers,
+      pushRecipients: allSubs.length,
+      success,
+      failure,
+    };
   },
 });

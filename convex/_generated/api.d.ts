@@ -10,18 +10,26 @@
 
 import type * as active_team_guard from "../active_team_guard.js";
 import type * as admin_auth from "../admin_auth.js";
+import type * as attendance from "../attendance.js";
+import type * as attendanceActions from "../attendanceActions.js";
 import type * as auditLogs from "../auditLogs.js";
 import type * as auth from "../auth.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
+import type * as community from "../community.js";
+import type * as communityStats from "../communityStats.js";
+import type * as crons from "../crons.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
 import type * as pin_rate_limit from "../pin_rate_limit.js";
+import type * as playerHistory from "../playerHistory.js";
 import type * as player_badges from "../player_badges.js";
 import type * as players from "../players.js";
 import type * as profiles from "../profiles.js";
+import type * as push from "../push.js";
+import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
@@ -31,6 +39,7 @@ import type * as single_elim_builder from "../single_elim_builder.js";
 import type * as substitute_guard from "../substitute_guard.js";
 import type * as swap_match_team_guard from "../swap_match_team_guard.js";
 import type * as teams from "../teams.js";
+import type * as tournamentResponses from "../tournamentResponses.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
 
 import type {
@@ -42,18 +51,26 @@ import type {
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
   admin_auth: typeof admin_auth;
+  attendance: typeof attendance;
+  attendanceActions: typeof attendanceActions;
   auditLogs: typeof auditLogs;
   auth: typeof auth;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
+  community: typeof community;
+  communityStats: typeof communityStats;
+  crons: typeof crons;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
   pin_rate_limit: typeof pin_rate_limit;
+  playerHistory: typeof playerHistory;
   player_badges: typeof player_badges;
   players: typeof players;
   profiles: typeof profiles;
+  push: typeof push;
+  pushActions: typeof pushActions;
   roomSlug: typeof roomSlug;
   roomTime: typeof roomTime;
   rooms: typeof rooms;
@@ -63,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   substitute_guard: typeof substitute_guard;
   swap_match_team_guard: typeof swap_match_team_guard;
   teams: typeof teams;
+  tournamentResponses: typeof tournamentResponses;
   tournament_builder_guards: typeof tournament_builder_guards;
 }>;
 

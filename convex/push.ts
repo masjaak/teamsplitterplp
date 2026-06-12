@@ -18,6 +18,15 @@ import {
 } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 
+type ProfileAudienceRow = {
+  participationStatus?: string;
+  allowNotifications?: boolean;
+};
+
+type PushSubscriptionAudienceRow = {
+  clerkUserId: string;
+};
+
 // ---------------------------------------------------------------------------
 // Public read — frontend needs this for subscribe()
 // ---------------------------------------------------------------------------
@@ -141,6 +150,39 @@ export const listAllSubscriptions = query({
   },
 });
 
+async function getAudienceStats(ctx: Parameters<typeof requireAdmin>[0]) {
+  const [profiles, subscriptions] = (await Promise.all([
+    ctx.db.query("profiles").collect(),
+    ctx.db.query("pushSubscriptions").collect(),
+  ])) as [ProfileAudienceRow[], PushSubscriptionAudienceRow[]];
+  const activeProfiles = profiles.filter(
+    (profile) => profile.participationStatus !== "paused",
+  );
+  const notificationProfiles = activeProfiles.filter(
+    (profile) => profile.allowNotifications,
+  );
+  const uniquePushUsers = new Set(
+    subscriptions.map((subscription) => subscription.clerkUserId),
+  );
+
+  return {
+    totalProfiles: profiles.length,
+    activeMembers: activeProfiles.length,
+    notificationMembers: notificationProfiles.length,
+    pushSubscribers: subscriptions.length,
+    pushUsers: uniquePushUsers.size,
+    targetMembers: profiles.length,
+  };
+}
+
+export const getAnnouncementAudienceStats = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    return getAudienceStats(ctx);
+  },
+});
+
 export const listAnnouncementHistory = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { adminToken, limit }) => {
@@ -186,6 +228,13 @@ export const _internalListAllSubscriptions = internalQuery({
       p256dh: r.p256dh,
       auth: r.auth,
     }));
+  },
+});
+
+export const _internalGetAnnouncementAudienceStats = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    return getAudienceStats(ctx);
   },
 });
 
