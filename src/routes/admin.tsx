@@ -512,7 +512,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             setRoomsLoadError(extractErrorMessage(err, "Gagal memuat room staging."));
           }
         });
-    }, 3000);
+    }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
@@ -574,7 +574,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             );
           }
         });
-    }, 3000);
+    }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(t);

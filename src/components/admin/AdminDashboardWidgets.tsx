@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
+import { getConvexClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
 
 type DashboardStats = {
@@ -44,21 +45,38 @@ export function AdminDashboardWidgets() {
     anyApi.communityStats.getAdminDashboardStats,
     adminToken ? { adminToken } : "skip",
   ) as DashboardStats | undefined;
+  const [manualStats, setManualStats] = useState<DashboardStats | undefined>();
   const [slow, setSlow] = useState(false);
+  const displayedStats = stats ?? manualStats;
 
   useEffect(() => {
     if (stats) {
+      setManualStats(undefined);
       setSlow(false);
       return;
     }
-    const t = window.setTimeout(() => setSlow(true), 3000);
-    return () => window.clearTimeout(t);
-  }, [stats]);
+    if (!adminToken) return;
+    const t = window.setTimeout(() => {
+      const client = getConvexClient();
+      if (!client) return;
+      client
+        .query(anyApi.communityStats.getAdminDashboardStats, {
+          adminToken,
+        })
+        .then((fetched) => setManualStats(fetched as DashboardStats))
+        .catch(() => {});
+    }, 150);
+    const slowTimer = window.setTimeout(() => setSlow(true), 2500);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(slowTimer);
+    };
+  }, [stats, adminToken]);
 
   if (!adminToken) return null;
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
-  if (!stats) {
+  if (!displayedStats) {
     if (slow) {
       return (
         <div className="soft-card mb-6 p-4 text-sm text-[var(--ink-muted)]">
@@ -82,8 +100,8 @@ export function AdminDashboardWidgets() {
     );
   }
 
-  const lastSentRel = stats.lastAnnouncement
-    ? formatRelativeTime(stats.lastAnnouncement.sentAt)
+  const lastSentRel = displayedStats.lastAnnouncement
+    ? formatRelativeTime(displayedStats.lastAnnouncement.sentAt)
     : null;
 
   return (
@@ -91,10 +109,10 @@ export function AdminDashboardWidgets() {
       <Widget
         icon={Users}
         label="Members"
-        value={stats.members.total}
+        value={displayedStats.members.total}
         sub={
-          stats.members.newLast30d > 0
-            ? `+${stats.members.newLast30d} dalam 30 hari`
+          displayedStats.members.newLast30d > 0
+            ? `+${displayedStats.members.newLast30d} dalam 30 hari`
             : "Belum ada member baru"
         }
         tone="ink"
@@ -102,17 +120,17 @@ export function AdminDashboardWidgets() {
       <Widget
         icon={Trophy}
         label="Rooms"
-        value={stats.rooms.total}
-        sub={`${stats.rooms.open} open · ${stats.rooms.closed} closed · ${stats.rooms.archived} arsip`}
+        value={displayedStats.rooms.total}
+        sub={`${displayedStats.rooms.open} open · ${displayedStats.rooms.closed} closed · ${displayedStats.rooms.archived} arsip`}
         tone="emerald"
       />
       <Widget
         icon={CheckCircle2}
         label="RSVP Hari Ini"
-        value={stats.todayRsvp.total}
+        value={displayedStats.todayRsvp.total}
         sub={
-          stats.todayRsvp.total > 0
-            ? `${stats.todayRsvp.yes} iya · ${stats.todayRsvp.maybe} mungkin · ${stats.todayRsvp.no} engga`
+          displayedStats.todayRsvp.total > 0
+            ? `${displayedStats.todayRsvp.yes} iya · ${displayedStats.todayRsvp.maybe} mungkin · ${displayedStats.todayRsvp.no} engga`
             : "Belum ada respons hari ini"
         }
         tone="amber"
@@ -120,7 +138,7 @@ export function AdminDashboardWidgets() {
       <Widget
         icon={Bell}
         label="Push Subscribers"
-        value={stats.pushSubscribers}
+        value={displayedStats.pushSubscribers}
         sub={
           lastSentRel
             ? `Last broadcast ${lastSentRel}`
@@ -139,15 +157,15 @@ export function AdminDashboardWidgets() {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Pill
-            label={`${stats.brackets.draft} Draft`}
+            label={`${displayedStats.brackets.draft} Draft`}
             tone="ink"
           />
           <Pill
-            label={`${stats.brackets.active} Aktif`}
+            label={`${displayedStats.brackets.active} Aktif`}
             tone="emerald"
           />
           <Pill
-            label={`${stats.brackets.finished} Selesai`}
+            label={`${displayedStats.brackets.finished} Selesai`}
             tone="amber"
           />
         </div>
@@ -164,16 +182,16 @@ export function AdminDashboardWidgets() {
             Last Announcement
           </p>
         </div>
-        {stats.lastAnnouncement ? (
+        {displayedStats.lastAnnouncement ? (
           <>
             <p className="mt-2 truncate text-sm font-bold text-[var(--ink)]">
-              {stats.lastAnnouncement.title}
+              {displayedStats.lastAnnouncement.title}
             </p>
             <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
               {lastSentRel} ·{" "}
               <span className="font-semibold text-emerald-700">
-                {stats.lastAnnouncement.successCount}/
-                {stats.lastAnnouncement.recipientCount} delivered
+                {displayedStats.lastAnnouncement.successCount}/
+                {displayedStats.lastAnnouncement.recipientCount} delivered
               </span>
             </p>
           </>
