@@ -23,6 +23,7 @@ import {
   Calendar,
   ChevronRight,
   Crown,
+  Megaphone,
   MessageCircle,
   Pencil,
   Trophy,
@@ -132,6 +133,14 @@ type LiveStats = {
   } | null;
 };
 
+type MemberAnnouncement = {
+  _id: string;
+  title: string;
+  body: string;
+  link?: string;
+  sentAt: number;
+};
+
 export function HomeTab() {
   const { user } = useUser();
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
@@ -141,6 +150,9 @@ export function HomeTab() {
   const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as
     | LiveStats
     | undefined;
+  const announcements = useQuery(anyApi.push.listLatestAnnouncements, {
+    limit: 3,
+  }) as MemberAnnouncement[] | undefined;
 
   const intro = settings?.introText || DEFAULT_INTRO;
   const sosmedLinks =
@@ -175,6 +187,61 @@ export function HomeTab() {
         {/* Push opt-in banner — auto-renders only when permission is
             "default" and user hasn't dismissed in the last 7 days. */}
         <PushOptInBanner />
+
+        {announcements && announcements.length > 0 && (
+          <section className="soft-card p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
+                <Megaphone className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="eyebrow">Announcement</p>
+                <h2 className="text-lg font-bold text-[var(--ink)]">
+                  Info terbaru admin
+                </h2>
+              </div>
+            </div>
+            <div className="mt-4 space-y-3">
+              {announcements.map((announcement) => {
+                const content = (
+                  <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-sm font-bold text-[var(--ink)]">
+                        {announcement.title}
+                      </h3>
+                      <span className="shrink-0 text-[10px] font-semibold text-[var(--ink-muted)]">
+                        {new Date(announcement.sentAt).toLocaleDateString(
+                          "id-ID",
+                          { day: "numeric", month: "short" },
+                        )}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-3 text-sm text-[var(--ink-secondary)]">
+                      {announcement.body}
+                    </p>
+                    {announcement.link && (
+                      <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1F3A5F]">
+                        Buka link <ChevronRight className="h-3.5 w-3.5" />
+                      </p>
+                    )}
+                  </div>
+                );
+
+                return announcement.link ? (
+                  <a
+                    key={announcement._id}
+                    href={announcement.link}
+                    className="block"
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <div key={announcement._id}>{content}</div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* ===== A. Hero greeting + banner ===== */}
         <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">

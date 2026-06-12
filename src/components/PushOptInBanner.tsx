@@ -51,6 +51,7 @@ export function PushOptInBanner() {
   const { user, isLoaded } = useUser();
   const vapidKey = useQuery(anyApi.push.getVapidPublicKey, {}) as
     | string
+    | null
     | undefined;
   const subscribePush = useMutation(anyApi.push.subscribePush);
 

@@ -35,11 +35,7 @@ export const getVapidPublicKey = query({
   args: {},
   handler: async () => {
     const key = process.env.VAPID_PUBLIC_KEY;
-    if (!key)
-      throw new ConvexError(
-        "VAPID_PUBLIC_KEY tidak di-set di Convex env. Push notif belum aktif.",
-      );
-    return key;
+    return key || null;
   },
 });
 
@@ -194,6 +190,25 @@ export const listAnnouncementHistory = query({
       .order("desc")
       .take(max);
     return rows;
+  },
+});
+
+export const listLatestAnnouncements = query({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, { limit }) => {
+    const max = Math.min(Math.max(limit ?? 3, 1), 10);
+    const rows = await ctx.db
+      .query("pushAnnouncements")
+      .withIndex("by_sentAt")
+      .order("desc")
+      .take(max);
+    return rows.map((row) => ({
+      _id: row._id,
+      title: row.title,
+      body: row.body,
+      link: row.link,
+      sentAt: row.sentAt,
+    }));
   },
 });
 

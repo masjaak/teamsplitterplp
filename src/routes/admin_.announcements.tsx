@@ -144,9 +144,15 @@ function AnnouncementsPanel() {
         body: body.trim(),
         link: link.trim() || undefined,
       });
-      toast.success(
-        `Broadcast diproses. Push device terkirim: ${result.success}/${result.pushRecipients}${result.failure > 0 ? `, ${result.failure} gagal` : ""}.`,
-      );
+      if (result.pushRecipients > 0) {
+        toast.success(
+          `Announcement terkirim. Push device berhasil diproses${result.failure > 0 ? `, ${result.failure} gagal` : ""}.`,
+        );
+      } else {
+        toast.success(
+          "Announcement tersimpan dan tampil di app member. Belum ada device push aktif.",
+        );
+      }
       reset();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Broadcast gagal."));
