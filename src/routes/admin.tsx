@@ -614,18 +614,15 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     setBrandedSelection(derived.brandedSelection);
   }, [players, result]);
 
-  // Reactive useQuery handles all data refresh. `reload()` is kept
-  // as a no-op stub so existing onSaved/onChanged call sites still
-  // compile — they no longer need to trigger a manual refetch.
-  // `setRefreshing` toggles a brief spinner for the manual Refresh
-  // button (still useful UX).
   async function reload(_showSpinner = false) {
     void _showSpinner;
     setRefreshing(true);
     try {
-      // Minimal yield so a re-render commits and Convex receives any
-      // pending mutation before the spinner clears.
-      await Promise.resolve();
+      const freshRooms = await listRoomsHttp();
+      setManualRooms(freshRooms);
+      setRoomsLoadError(null);
+    } catch (err) {
+      setRoomsLoadError(extractErrorMessage(err, "Gagal memuat ulang room staging."));
     } finally {
       setRefreshing(false);
     }
