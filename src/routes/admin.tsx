@@ -50,6 +50,7 @@ import {
 } from "@/lib/admin-session";
 import {
   loginAdminWithPassword,
+  loginAdmin,
   registerAdminAccount,
   getAdminToken,
   logoutAdmin,
@@ -201,7 +202,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
   // setup key for registering new admin accounts. Day-to-day access
   // requires a personal username + password so an attacker who learns
   // the PIN still hits a wall.
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "pin" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
@@ -226,6 +227,13 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
           return;
         }
         await loginAdminWithPassword(username, password);
+        onUnlock();
+      } else if (mode === "pin") {
+        if (!pin.trim()) {
+          setError("PIN master wajib diisi.");
+          return;
+        }
+        await loginAdmin(pin, label.trim() || undefined);
         onUnlock();
       } else {
         // register — gated by master PIN as setupKey
@@ -271,45 +279,25 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         <p className="mt-2 text-sm" style={{ color: "var(--card-muted)" }}>
           {mode === "register"
             ? "Daftarkan akun admin baru (butuh PIN master)."
+            : mode === "pin"
+              ? "Masuk cepat pakai PIN master staging."
             : "Masuk ke admin Pak Login Pak."}
         </p>
 
         <div className="mt-4 inline-flex w-full rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5">
           <Tab m="login">Login</Tab>
+          <Tab m="pin">PIN</Tab>
           <Tab m="register">Daftar</Tab>
         </div>
 
-        <input
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            setError("");
-          }}
-          className="soft-input mt-4"
-          placeholder="Username"
-          autoComplete="username"
-          autoFocus
-          disabled={submitting}
-        />
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setError("");
-          }}
-          className="soft-input mt-2"
-          placeholder={mode === "register" ? "Password baru (min 8)" : "Password"}
-          autoComplete={mode === "register" ? "new-password" : "current-password"}
-          disabled={submitting}
-        />
-        {mode === "register" && (
+        {mode === "pin" ? (
           <>
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className="soft-input mt-2"
-              placeholder="Nama tampilan (opsional)"
+              className="soft-input mt-4"
+              placeholder="Nama admin (opsional)"
+              autoFocus
               disabled={submitting}
             />
             <input
@@ -320,9 +308,59 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
                 setError("");
               }}
               className="soft-input mt-2"
-              placeholder="PIN master (untuk otorisasi)"
+              placeholder="PIN master"
+              autoComplete="off"
               disabled={submitting}
             />
+          </>
+        ) : (
+          <>
+            <input
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setError("");
+              }}
+              className="soft-input mt-4"
+              placeholder="Username"
+              autoComplete="username"
+              autoFocus
+              disabled={submitting}
+            />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
+              className="soft-input mt-2"
+              placeholder={mode === "register" ? "Password baru (min 8)" : "Password"}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              disabled={submitting}
+            />
+            {mode === "register" && (
+              <>
+                <input
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  className="soft-input mt-2"
+                  placeholder="Nama tampilan (opsional)"
+                  disabled={submitting}
+                />
+                <input
+                  type="password"
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    setError("");
+                  }}
+                  className="soft-input mt-2"
+                  placeholder="PIN master (untuk otorisasi)"
+                  disabled={submitting}
+                />
+              </>
+            )}
           </>
         )}
 
@@ -330,7 +368,9 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         <button type="submit" className="soft-button-primary mt-5" disabled={submitting}>
           {submitting
             ? "Memproses..."
-            : mode === "register"
+            : mode === "pin"
+              ? "Masuk dengan PIN"
+              : mode === "register"
               ? "Daftar & Masuk"
               : "Masuk Dashboard"}
         </button>
