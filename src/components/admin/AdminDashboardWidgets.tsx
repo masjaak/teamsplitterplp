@@ -39,6 +39,15 @@ type DashboardStats = {
   } | null;
 };
 
+const EMPTY_STATS: DashboardStats = {
+  members: { total: 0, newLast30d: 0 },
+  rooms: { total: 0, open: 0, closed: 0, archived: 0 },
+  brackets: { total: 0, draft: 0, active: 0, finished: 0 },
+  todayRsvp: { yes: 0, maybe: 0, no: 0, total: 0 },
+  pushSubscribers: 0,
+  lastAnnouncement: null,
+};
+
 export function AdminDashboardWidgets() {
   const adminToken = getAdminToken();
   const stats = useQuery(
@@ -46,7 +55,7 @@ export function AdminDashboardWidgets() {
     adminToken ? { adminToken } : "skip",
   ) as DashboardStats | undefined;
   const [manualStats, setManualStats] = useState<DashboardStats | undefined>();
-  const displayedStats = stats ?? manualStats;
+  const displayedStats = stats ?? manualStats ?? EMPTY_STATS;
 
   useEffect(() => {
     if (stats) {
@@ -72,23 +81,6 @@ export function AdminDashboardWidgets() {
   if (!adminToken) return null;
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
-  if (!displayedStats) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="soft-card animate-pulse p-4"
-            style={{ minHeight: "92px" }}
-          >
-            <div className="h-3 w-16 rounded bg-[var(--surface-frame)]" />
-            <div className="mt-2 h-6 w-20 rounded bg-[var(--surface-frame)]" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   const lastSentRel = displayedStats.lastAnnouncement
     ? formatRelativeTime(displayedStats.lastAnnouncement.sentAt)
     : null;
