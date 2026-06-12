@@ -1972,6 +1972,7 @@ function RoomCreateForm({
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("Koneksi internet sedang offline.");
       }
+      let settled = false;
       const createPromise = createRoom({
         title: form.title,
         maxPlayers: form.maxPlayers,
@@ -1986,18 +1987,31 @@ function RoomCreateForm({
         matchTime: localTimeOnly(form.matchAtLocal),
         registrationDeadline: localTimeOnly(form.deadlineAtLocal),
       });
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        window.setTimeout(() => {
-          reject(
-            new Error(
-              "Create room terlalu lama. Cek koneksi internet atau status Convex staging, lalu coba lagi.",
-            ),
-          );
-        }, CREATE_ROOM_TIMEOUT_MS);
-      });
-      const { id, roomCode } = await Promise.race([createPromise, timeoutPromise]);
-      toast.success(`Room ${roomCode} dibuat.`);
-      onCreated(id);
+      const timeoutId = window.setTimeout(() => {
+        if (settled) return;
+        setSaving(false);
+        toast.info(
+          "Create room masih diproses di staging. Tunggu sebentar, room akan muncul begitu selesai.",
+        );
+      }, CREATE_ROOM_TIMEOUT_MS);
+      const settle = createPromise
+        .then(({ id, roomCode }) => {
+          settled = true;
+          window.clearTimeout(timeoutId);
+          toast.success(`Room ${roomCode} dibuat.`);
+          onCreated(id);
+        })
+        .catch((e) => {
+          settled = true;
+          window.clearTimeout(timeoutId);
+          toast.error(extractErrorMessage(e, "Gagal buat room."));
+        });
+      await Promise.race([
+        settle,
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, CREATE_ROOM_TIMEOUT_MS + 50);
+        }),
+      ]);
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal buat room."));
     } finally {
