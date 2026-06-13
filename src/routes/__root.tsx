@@ -28,6 +28,7 @@ import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
+import { isAuthPath, resolveAuthView } from "../lib/auth-view";
 
 function NotFoundComponent() {
   return (
@@ -290,7 +291,7 @@ function RootComponent() {
   // — only the visible Clerk card differs.
   const router = useRouter();
   const pathname = router.state.location.pathname;
-  const isSignUpPath = pathname.startsWith("/sign-up");
+  const authView = resolveAuthView(pathname);
   const isPublicRoomRoute = pathname.startsWith("/room/");
   const signUpFallbackRedirectUrl = getSignUpFallbackRedirectUrl();
 

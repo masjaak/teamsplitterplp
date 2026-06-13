@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
-import { ArrowLeft, Pencil, Crown, Shield, Calendar } from "lucide-react";
+import { ArrowLeft, Pencil, Crown, Shield, Calendar, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
@@ -54,6 +54,31 @@ function ProfilePage() {
   ) as ProfileRow | null | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const [editing, setEditing] = useState(false);
+  // Phase: logout — disabled-state for the "Keluar dari Akun" button.
+  // Once signOut() resolves we hard-reload to /sign-up so the auth
+  // gate in __root.tsx re-evaluates from scratch — no risk of stale
+  // signed-in render. Errors flip the flag back so the button
+  // doesn't lock up forever.
+  const [signingOut, setSigningOut] = useState(false);
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await clerk.signOut();
+      // Hard redirect — TanStack Router state caching could otherwise
+      // briefly show signed-in content. window.location is the
+      // simplest guarantee for a clean transition.
+      if (typeof window !== "undefined") {
+        window.location.replace("/sign-up");
+      }
+    } catch (err) {
+      // Best-effort recovery: re-enable the button so user can retry.
+      setSigningOut(false);
+      toast.error(
+        extractErrorMessage(err, "Gagal keluar pak. Coba lagi sebentar."),
+      );
+    }
+  };
   const [loadInsights, setLoadInsights] = useState(false);
   const slowLoading = useSlowLoading(!isLoaded || profile === undefined);
 
@@ -280,6 +305,31 @@ function ProfilePage() {
             </div>
           )}
         </div>
+
+        {/* ===== Akun (logout) =====
+            Separated from the edit-profile card so it's reachable
+            without mode-switching, but visually subdued — secondary
+            tone, soft-card-empty background — so it doesn't compete
+            with primary CTAs. Hidden during the in-form Edit mode
+            since logging out mid-edit would discard unsaved input. */}
+        {!editing && (
+          <section className="soft-card mt-5 p-6 sm:p-7">
+            <p className="eyebrow">Akun</p>
+            <p className="mt-2 text-xs text-[var(--ink-secondary)]">
+              Nanti kalau mau masuk lagi bisa pakai email atau username.
+            </p>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="soft-button-secondary mt-4 inline-flex w-full items-center justify-center gap-2 disabled:opacity-60"
+              aria-busy={signingOut}
+            >
+              <LogOut className="h-4 w-4" />
+              {signingOut ? "Lagi keluar pak..." : "Keluar dari Akun"}
+            </button>
+          </section>
+        )}
       </div>
     </main>
   );
