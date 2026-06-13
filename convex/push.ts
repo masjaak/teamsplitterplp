@@ -359,9 +359,23 @@ export const _internalLogAnnouncement = internalMutation({
     failureCount: v.number(),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("pushAnnouncements", {
+    return await ctx.db.insert("pushAnnouncements", {
       ...args,
       sentAt: Date.now(),
+    });
+  },
+});
+
+export const _internalUpdateAnnouncementDelivery = internalMutation({
+  args: {
+    announcementId: v.id("pushAnnouncements"),
+    successCount: v.number(),
+    failureCount: v.number(),
+  },
+  handler: async (ctx, { announcementId, successCount, failureCount }) => {
+    await ctx.db.patch(announcementId, {
+      successCount,
+      failureCount,
     });
     return null;
   },

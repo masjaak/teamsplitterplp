@@ -29,6 +29,8 @@ const PRECACHE_URLS = [
   "/icon-512.png",
   "/icon-maskable-192.png",
   "/icon-maskable-512.png",
+  "/icons/plp-icon-192.png",
+  "/icons/plp-badge-72.png",
   "/apple-touch-icon.png",
   "/plp-logo.png",
 ];
@@ -158,54 +160,177 @@ self.addEventListener("message", (event) => {
 // and render a system notification with PLP branding.
 //
 // Payload shape:
-// { title, body, link?: string, url?: string, targetUrl?: string, icon?, badge?, tag? }
+// {
+//   title, body, link?, url?, targetUrl?, icon?, badge?, image?, tag?,
+//   renotify?, requireInteraction?, vibrate?, actions?, data?: { url?, targetUrl? }
+// }
+
+const DEFAULT_NOTIFICATION_PAYLOAD = {
+  title: "Pak Login Pak",
+  body: "Ada update baru dari PLP.",
+  icon: "/icons/plp-icon-192.png",
+  badge: "/icons/plp-badge-72.png",
+  tag: "plp-announcement",
+  renotify: true,
+  requireInteraction: true,
+  vibrate: [200, 100, 200, 100, 300],
+  data: {
+    url: "/",
+  },
+};
+
+const NOTIFICATION_ACTION_TARGETS = {
+  open_schedule: "/jadwal",
+  open_home: "/",
+};
+
+function normalizeLegacyAppPath(pathname) {
+  if (pathname === "/member/home") return "/";
+  if (pathname === "/member/schedule") return "/jadwal";
+  return pathname;
+}
+
+function resolveClientUrl(target) {
+  try {
+    const url = new URL(target || "/", self.location.origin);
+    if (url.origin !== self.location.origin) return new URL("/", self.location.origin);
+    url.pathname = normalizeLegacyAppPath(url.pathname);
+    return url;
+  } catch {
+    return new URL("/", self.location.origin);
+  }
+}
+
+function normalizeNotificationPayload(input) {
+  const payload =
+    input && typeof input === "object"
+      ? {
+          ...DEFAULT_NOTIFICATION_PAYLOAD,
+          ...input,
+          data: {
+            ...DEFAULT_NOTIFICATION_PAYLOAD.data,
+            ...(input.data && typeof input.data === "object" ? input.data : {}),
+          },
+        }
+      : DEFAULT_NOTIFICATION_PAYLOAD;
+  const targetUrl =
+    payload.data.targetUrl ??
+    payload.data.url ??
+    payload.targetUrl ??
+    payload.url ??
+    payload.link ??
+    "/";
+
+  payload.data = {
+    ...payload.data,
+    url: targetUrl,
+    targetUrl,
+  };
+
+  if (!Array.isArray(payload.actions)) {
+    payload.actions = [];
+  } else {
+    payload.actions = payload.actions
+      .filter(
+        (action) =>
+          action &&
+          typeof action.action === "string" &&
+          typeof action.title === "string",
+      )
+      .slice(0, 2);
+  }
+
+  if (!Array.isArray(payload.vibrate)) {
+    payload.vibrate = DEFAULT_NOTIFICATION_PAYLOAD.vibrate;
+  }
+
+  return payload;
+}
+
+async function setWorkerBadge(count) {
+  try {
+    if ("setAppBadge" in self.registration) {
+      await self.registration.setAppBadge(count);
+    }
+  } catch {
+    // Badging support is platform-specific.
+  }
+}
+
+async function clearWorkerBadge() {
+  try {
+    if ("clearAppBadge" in self.registration) {
+      await self.registration.clearAppBadge();
+    }
+  } catch {
+    // Badging support is platform-specific.
+  }
+}
 
 self.addEventListener("push", (event) => {
-  let payload = { title: "Pak Login Pak", body: "Notifikasi baru.", link: "/" };
+  let rawPayload = null;
   try {
     if (event.data) {
-      payload = { ...payload, ...event.data.json() };
+      rawPayload = event.data.json();
     }
   } catch {
     // Best-effort — if payload isn't JSON, fall back to default copy.
   }
+  const payload = normalizeNotificationPayload(rawPayload);
+  const options = {
+    body: payload.body,
+    icon: payload.icon,
+    badge: payload.badge,
+    tag: payload.tag,
+    renotify: Boolean(payload.renotify),
+    requireInteraction: Boolean(payload.requireInteraction),
+    vibrate: payload.vibrate,
+    actions: payload.actions,
+    data: payload.data,
+  };
+  if (payload.image) options.image = payload.image;
+
   event.waitUntil(
-    const targetUrl = payload.targetUrl ?? payload.url ?? payload.link ?? "/";
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: payload.icon ?? "/icon-192.png",
-      badge: payload.badge ?? "/icon-192.png",
-      data: { url: targetUrl },
-      // Vibrate pattern for Android — silent on iOS PWA.
-      vibrate: [100, 50, 100],
-      // Tag groups updates: same tag replaces existing notification
-      // so admin re-broadcasts don't pile up. Use timestamp to make
-      // notifs unique by default.
-      tag: payload.tag ?? `plp-${Date.now()}`,
-    }),
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      setWorkerBadge(1),
+    ]),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data?.url ?? "/";
-  // If a PLP tab is already open, focus + navigate it. Otherwise open
-  // a new tab. Keeps the install-PWA experience tight.
+  const data = event.notification.data || {};
+  const actionTarget =
+    event.action === "open_schedule"
+      ? NOTIFICATION_ACTION_TARGETS.open_schedule
+      : event.action === "open_home"
+        ? NOTIFICATION_ACTION_TARGETS.open_home
+        : event.action === "open_announcement"
+          ? data.url ?? data.targetUrl ?? "/"
+          : null;
+  const target = actionTarget ?? data.url ?? data.targetUrl ?? "/";
+
   event.waitUntil(
     (async () => {
+      await clearWorkerBadge();
+      const targetUrl = resolveClientUrl(target);
       const allClients = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,
       });
-      const targetUrl = new URL(target, self.location.origin);
+      for (const client of allClients) {
+        const url = new URL(client.url);
+        if (url.href === targetUrl.href) {
+          await client.focus();
+          return;
+        }
+      }
       for (const client of allClients) {
         const url = new URL(client.url);
         if (url.origin === self.location.origin) {
           await client.focus();
-          // Navigate the focused window to the target if it isn't already.
-          if (url.href !== targetUrl.href) {
-            client.navigate?.(targetUrl.href);
-          }
+          client.navigate?.(targetUrl.href);
           return;
         }
       }

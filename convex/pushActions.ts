@@ -15,6 +15,7 @@ import { ConvexError, v } from "convex/values";
 import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 
 type PushConfig =
   | {
@@ -43,7 +44,20 @@ type PushPayload = {
   title: string;
   body: string;
   link?: string;
+  url?: string;
+  targetUrl?: string;
   icon?: string;
+  badge?: string;
+  image?: string;
+  tag?: string;
+  renotify?: boolean;
+  requireInteraction?: boolean;
+  vibrate?: number[];
+  actions?: Array<{ action: string; title: string }>;
+  data?: {
+    url?: string;
+    targetUrl?: string;
+  };
 };
 
 type RawPushSubscription = {
@@ -74,6 +88,66 @@ type BroadcastResult = PushSelfResult & {
 type AnnouncementAudienceStats = {
   targetMembers: number;
 };
+
+const PLP_NOTIFICATION_DEFAULTS = {
+  title: "Pak Login Pak",
+  body: "Ada update baru dari PLP.",
+  icon: "/icons/plp-icon-192.png",
+  badge: "/icons/plp-badge-72.png",
+  tag: "plp-announcement",
+  renotify: true,
+  requireInteraction: true,
+  vibrate: [200, 100, 200, 100, 300],
+  data: {
+    url: "/",
+  },
+} satisfies PushPayload;
+
+function trimForNotification(value: string, max: number): string {
+  const clean = value.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, Math.max(0, max - 1)).trim()}…`;
+}
+
+function withPlpDefaults(payload: PushPayload): PushPayload {
+  const targetUrl =
+    payload.data?.targetUrl ??
+    payload.data?.url ??
+    payload.targetUrl ??
+    payload.url ??
+    payload.link ??
+    PLP_NOTIFICATION_DEFAULTS.data.url;
+  return {
+    ...PLP_NOTIFICATION_DEFAULTS,
+    ...payload,
+    data: {
+      ...PLP_NOTIFICATION_DEFAULTS.data,
+      ...payload.data,
+      url: targetUrl,
+      targetUrl,
+    },
+  };
+}
+
+function buildAnnouncementPayload(args: {
+  announcementId: string;
+  title: string;
+  body: string;
+  link?: string;
+}): PushPayload {
+  const targetUrl = args.link || "/";
+  return withPlpDefaults({
+    title: "Info Baru dari PakLoginPak",
+    body: trimForNotification(args.title || args.body, 120),
+    link: targetUrl,
+    tag: `plp-announcement-${args.announcementId}`,
+    data: {
+      url: targetUrl,
+      targetUrl,
+    },
+    actions: [{ action: "open_announcement", title: "Baca Info" }],
+  });
+}
 
 async function sendOne(
   endpoint: string,
@@ -141,10 +215,14 @@ export const sendPushToSelf = action({
     let removedOrInactive = 0;
     for (const sub of subs) {
       const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
-        title,
-        body,
-        link,
-        icon: "/icon-192.png",
+        ...withPlpDefaults({
+          title,
+          body,
+          link: link || "/",
+          tag: "plp-test-notification",
+          data: { url: link || "/", targetUrl: link || "/" },
+          actions: [{ action: "open_home", title: "Buka PLP" }],
+        }),
       });
       if (result.ok) success += 1;
       else {
@@ -208,18 +286,32 @@ export const sendPushToAllMembers = action({
     )) as AnnouncementAudienceStats;
     const config = getPushConfig();
 
+    const announcementId = (await ctx.runMutation(
+      internal.push._internalLogAnnouncement,
+      {
+        title,
+        body,
+        link,
+        sentBy: undefined,
+        recipientCount: audience.targetMembers,
+        successCount: 0,
+        failureCount: 0,
+      },
+    )) as Id<"pushAnnouncements">;
+
     let success = 0;
     let failure = 0;
     let removedOrInactive = 0;
     if (config.configured && allSubs.length > 0) {
       configureVapid(config);
+      const payload = buildAnnouncementPayload({
+        announcementId,
+        title,
+        body,
+        link,
+      });
       for (const sub of allSubs) {
-        const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
-          title,
-          body,
-          link,
-          icon: "/icon-192.png",
-        });
+        const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
         if (result.ok) success += 1;
         else {
           failure += 1;
@@ -234,12 +326,8 @@ export const sendPushToAllMembers = action({
       }
     }
 
-    await ctx.runMutation(internal.push._internalLogAnnouncement, {
-      title,
-      body,
-      link,
-      sentBy: undefined,
-      recipientCount: audience.targetMembers,
+    await ctx.runMutation(internal.push._internalUpdateAnnouncementDelivery, {
+      announcementId,
       successCount: success,
       failureCount: failure,
     });

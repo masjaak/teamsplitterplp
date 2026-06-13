@@ -23,6 +23,32 @@ function configureVapid() {
   return true;
 }
 
+function buildMatchReminderPayload(room: {
+  _id: string;
+  roomCode: string;
+  title: string;
+}) {
+  const targetUrl = `/room/${room.roomCode}`;
+  return JSON.stringify({
+    title: "Pak, 1 Jam Lagi Match",
+    body: "Siapin draft, sinyal, dan mental. Jangan AFK dulu.",
+    icon: "/icons/plp-icon-192.png",
+    badge: "/icons/plp-badge-72.png",
+    tag: `plp-match-reminder-${room._id}`,
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [200, 100, 200, 100, 300],
+    data: {
+      url: targetUrl,
+      targetUrl,
+    },
+    actions: [
+      { action: "open_schedule", title: "Cek Jadwal" },
+      { action: "open_home", title: "Buka PLP" },
+    ],
+  });
+}
+
 export const sendMatchReminders = internalAction({
   args: {},
   handler: async (ctx) => {
@@ -54,12 +80,7 @@ export const sendMatchReminders = internalAction({
         continue;
       }
 
-      const payload = JSON.stringify({
-        title: `${room.title} — 1 jam lagi`,
-        body: "Mabar dimulai sebentar lagi. Siap-siap pak, jangan lupa check-in.",
-        link: `/room/${room.roomCode}`,
-        icon: "/icon-192.png",
-      });
+      const payload = buildMatchReminderPayload(room);
 
       for (const s of subs) {
         try {

@@ -31,6 +31,10 @@ import {
 } from "lucide-react";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
+import {
+  clearPlpAppBadge,
+  markInAppNotificationSeen,
+} from "@/lib/in-app-notifications";
 
 // ---------------------------------------------------------------------------
 // Defaults — used when admin hasn't curated communitySettings yet.
@@ -232,6 +236,12 @@ export function HomeTab() {
                     key={announcement._id}
                     href={announcement.link}
                     className="block"
+                    onClick={() => {
+                      markInAppNotificationSeen(
+                        `announcement:${announcement._id}`,
+                      );
+                      void clearPlpAppBadge();
+                    }}
                   >
                     {content}
                   </a>

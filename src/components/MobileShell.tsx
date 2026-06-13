@@ -14,7 +14,17 @@
 // active tab gets aria-current="page".
 
 import { Link, useRouter } from "@tanstack/react-router";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Calendar, History, Home, MapPin, User } from "lucide-react";
+import { InAppNotificationPopup } from "./InAppNotificationPopup";
+import {
+  clearPlpAppBadge,
+  hasSeenInAppNotification,
+  markInAppNotificationSeen,
+  setPlpAppBadge,
+} from "@/lib/in-app-notifications";
 
 type TabSpec = {
   to: string;
@@ -37,12 +47,14 @@ function isActive(currentPath: string, match: string): boolean {
   return currentPath === match || currentPath.startsWith(match + "/");
 }
 
-export function MobileShell({ children }: { children: React.ReactNode }) {
+export function MobileShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = router.state.location.pathname;
 
   return (
     <>
+      <LiveAnnouncementPopup />
+
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
       <div className="min-h-screen pb-[5.5rem] sm:pb-24">{children}</div>
 
@@ -90,5 +102,64 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
         </ul>
       </nav>
     </>
+  );
+}
+
+type LatestAnnouncement = {
+  _id: string;
+  title: string;
+  body: string;
+  link?: string;
+  sentAt: number;
+};
+
+function LiveAnnouncementPopup() {
+  const latest = useQuery(anyApi.push.listLatestAnnouncements, {
+    limit: 1,
+  }) as LatestAnnouncement[] | undefined;
+  const baselineIdRef = useRef<string | null>(null);
+  const [activeAnnouncement, setActiveAnnouncement] =
+    useState<LatestAnnouncement | null>(null);
+
+  useEffect(() => {
+    const newest = latest?.[0];
+    if (!newest) return;
+
+    if (baselineIdRef.current === null) {
+      baselineIdRef.current = newest._id;
+      return;
+    }
+    if (baselineIdRef.current === newest._id) return;
+
+    baselineIdRef.current = newest._id;
+    const seenId = `announcement:${newest._id}`;
+    void setPlpAppBadge(1);
+    if (document.visibilityState !== "visible") return;
+    if (hasSeenInAppNotification(seenId)) return;
+    setActiveAnnouncement(newest);
+  }, [latest]);
+
+  if (!activeAnnouncement) return null;
+
+  const seenId = `announcement:${activeAnnouncement._id}`;
+  const markSeen = () => {
+    markInAppNotificationSeen(seenId);
+    void clearPlpAppBadge();
+    setActiveAnnouncement(null);
+  };
+
+  return (
+    <InAppNotificationPopup
+      type="announcement"
+      title="Pak! Ada info baru"
+      body={
+        activeAnnouncement.title ||
+        "Cek announcement terbaru biar nggak kelewat update turnamen."
+      }
+      ctaLabel="Baca Info"
+      ctaHref={activeAnnouncement.link || "/"}
+      onDismiss={markSeen}
+      onCtaClick={markSeen}
+    />
   );
 }
