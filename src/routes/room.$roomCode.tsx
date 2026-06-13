@@ -760,12 +760,12 @@ function TournamentParticipationCard({
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Cukup isi data member PLP sekali aja. Habis itu ikut turney tinggal pilih cara masuk.
         </p>
-        <Link
-          to="/complete-profile"
+        <a
+          href={`/complete-profile?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
           className="soft-button-primary mt-5 inline-flex justify-center"
         >
           Lengkapi Profil
-        </Link>
+        </a>
       </section>
     );
   }

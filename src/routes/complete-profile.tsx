@@ -18,14 +18,13 @@ function CompleteProfile() {
   const { user, isLoaded } = useUser();
   const createProfile = useMutation(anyApi.profiles.createProfile);
   const slowLoading = useSlowLoading(!isLoaded || !user);
+  const redirectTo = getSafeRedirectTo();
 
   if (!isLoaded || !user) {
     return slowLoading ? (
       <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
         <div className="soft-card w-full max-w-md p-6 text-center">
-          <p className="text-sm text-[var(--ink-secondary)]">
-            Profil belum kebaca dari staging.
-          </p>
+          <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca dari staging.</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -77,7 +76,7 @@ function CompleteProfile() {
               });
               toast.success("Profil saved! Welcome aboard 🎉");
               if (typeof window !== "undefined") {
-                window.location.replace("/");
+                window.location.replace(redirectTo);
               }
             } catch (err) {
               toast.error(extractErrorMessage(err, "Gagal save profil."));
@@ -89,4 +88,11 @@ function CompleteProfile() {
       </div>
     </main>
   );
+}
+
+function getSafeRedirectTo() {
+  if (typeof window === "undefined") return "/";
+  const value = new URLSearchParams(window.location.search).get("redirectTo");
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
+  return value;
 }

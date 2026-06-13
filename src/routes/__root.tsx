@@ -431,7 +431,11 @@ function RootComponent() {
                           : "Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis."}
                       </p>
                     </div>
-                    {isSignUpPath ? <SignUp signInUrl="/" /> : <SignIn signUpUrl="/sign-up" />}
+                    {isSignUpPath ? (
+                      <SignUp signInUrl="/" fallbackRedirectUrl="/complete-profile" />
+                    ) : (
+                      <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/" />
+                    )}
                   </div>
                 </main>
               </>
@@ -460,6 +464,7 @@ function SignedInWithProfileGate() {
   const router = useRouter();
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
+  const onPublicRoomPath = pathname.startsWith("/room/");
 
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(
@@ -483,7 +488,7 @@ function SignedInWithProfileGate() {
   }
 
   // Profile not yet created — force onboarding.
-  if (profile === null && !onCompleteProfilePath) {
+  if (profile === null && !onCompleteProfilePath && !onPublicRoomPath) {
     if (typeof window !== "undefined") {
       // Hard redirect since TanStack Router navigation here might
       // bounce due to render order. Hard nav is reliable + fast.
