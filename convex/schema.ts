@@ -411,6 +411,7 @@ export default defineSchema({
     title: v.string(),
     body: v.string(),
     link: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
     sentBy: v.optional(v.string()), // admin clerkUserId or session label
     recipientCount: v.number(),
     successCount: v.number(),

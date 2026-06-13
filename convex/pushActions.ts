@@ -16,6 +16,15 @@ import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import {
+  PLP_ANDROID_NOTIFICATION_DEFAULTS,
+  buildAndroidNotificationPayload,
+  buildIosNotificationPayload,
+  isIosLike,
+  isValidNotificationImageUrl,
+  pickNotificationImageUrl,
+  type PlpNotificationPayload,
+} from "../src/lib/plp-notifications";
 
 type PushConfig =
   | {
@@ -40,30 +49,14 @@ function configureVapid(config: Extract<PushConfig, { configured: true }>) {
   webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
 }
 
-type PushPayload = {
-  title: string;
-  body: string;
-  link?: string;
-  url?: string;
-  targetUrl?: string;
-  icon?: string;
-  badge?: string;
-  image?: string;
-  tag?: string;
-  renotify?: boolean;
-  requireInteraction?: boolean;
-  vibrate?: number[];
-  actions?: Array<{ action: string; title: string }>;
-  data?: {
-    url?: string;
-    targetUrl?: string;
-  };
-};
+type PushPayload = PlpNotificationPayload;
 
 type RawPushSubscription = {
   endpoint: string;
   p256dh: string;
   auth: string;
+  userAgent?: string;
+  platform?: string;
 };
 
 type PushDeliverySummary = {
@@ -89,46 +82,32 @@ type AnnouncementAudienceStats = {
   targetMembers: number;
 };
 
-const PLP_NOTIFICATION_DEFAULTS = {
-  title: "Pak Login Pak",
-  body: "Ada update baru dari PLP.",
-  icon: "/icons/plp-icon-192.png",
-  badge: "/icons/plp-badge-96.png",
-  tag: "plp-announcement",
-  renotify: true,
-  requireInteraction: true,
-  vibrate: [200, 100, 200, 100, 300],
-  data: {
-    url: "/",
-  },
-} satisfies PushPayload;
-
-function trimForNotification(value: string, max: number): string {
-  const clean = value.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  return `${clean.slice(0, Math.max(0, max - 1)).trim()}…`;
-}
-
-function withPlpDefaults(payload: PushPayload): PushPayload {
+function withPlpDefaults(payload: PushPayload, target?: RawPushSubscription): PushPayload {
   const targetUrl =
     payload.data?.targetUrl ??
     payload.data?.url ??
     payload.targetUrl ??
     payload.url ??
     payload.link ??
-    PLP_NOTIFICATION_DEFAULTS.data.url;
-  return {
-    ...PLP_NOTIFICATION_DEFAULTS,
+    PLP_ANDROID_NOTIFICATION_DEFAULTS.data.url;
+  const ios = isIosLike(target?.userAgent, target?.platform);
+  const androidPayload = {
+    ...PLP_ANDROID_NOTIFICATION_DEFAULTS,
     ...payload,
-    icon: payload.icon || PLP_NOTIFICATION_DEFAULTS.icon,
-    badge: payload.badge || PLP_NOTIFICATION_DEFAULTS.badge,
+    icon: payload.icon || PLP_ANDROID_NOTIFICATION_DEFAULTS.icon,
+    badge: payload.badge || PLP_ANDROID_NOTIFICATION_DEFAULTS.badge,
+    image: pickNotificationImageUrl(payload.image),
     data: {
-      ...PLP_NOTIFICATION_DEFAULTS.data,
+      ...PLP_ANDROID_NOTIFICATION_DEFAULTS.data,
       ...payload.data,
       url: targetUrl,
       targetUrl,
     },
   };
+  if (ios) {
+    return buildIosNotificationPayload(androidPayload);
+  }
+  return androidPayload;
 }
 
 function buildAnnouncementPayload(args: {
@@ -136,19 +115,21 @@ function buildAnnouncementPayload(args: {
   title: string;
   body: string;
   link?: string;
+  imageUrl?: string;
+  target?: RawPushSubscription;
 }): PushPayload {
   const targetUrl = args.link || "/member/home";
-  return withPlpDefaults({
-    title: "Info Baru dari PakLoginPak",
-    body: trimForNotification(args.title || args.body, 120),
-    link: targetUrl,
-    tag: `plp-announcement-${args.announcementId}`,
-    data: {
-      url: targetUrl,
+  return withPlpDefaults(
+    buildAndroidNotificationPayload({
+      type: "announcement",
+      title: args.title,
+      body: args.body,
       targetUrl,
-    },
-    actions: [{ action: "open_announcement", title: "Baca Info" }],
-  });
+      imageUrl: args.imageUrl,
+      tagId: args.announcementId,
+    }),
+    args.target,
+  );
 }
 
 async function sendOne(
@@ -211,17 +192,20 @@ export const sendPushToSelf = action({
     let removedOrInactive = 0;
     for (const sub of subs) {
       const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
-        ...withPlpDefaults({
-          title: title || "Test Notif PakLoginPak",
-          body: body || "Kalau icon kiri udah muncul, berarti bapak-bapak aman buat push.",
-          link: link || "/member/home",
-          tag: "plp-test-notification",
-          data: {
-            url: link || "/member/home",
-            targetUrl: link || "/member/home",
+        ...withPlpDefaults(
+          {
+            title: title || "Pak, Ada Info Baru Buat Mabar",
+            body: body || "Kalau notif ini rapi tanpa frame putih kosong, berarti iOS aman.",
+            link: link || "/member/home",
+            tag: "plp-test-notification",
+            data: {
+              url: link || "/member/home",
+              targetUrl: link || "/member/home",
+            },
+            actions: [{ action: "open_home", title: "Buka PLP" }],
           },
-          actions: [{ action: "open_home", title: "Buka PLP" }],
-        }),
+          sub,
+        ),
       });
       if (result.ok) success += 1;
       else {
@@ -278,9 +262,9 @@ export const sendAdminTestPushToSelf = action({
 
     configureVapid(config);
 
-    const payload = withPlpDefaults({
-      title: "Test Notif PakLoginPak",
-      body: "Kalau icon kiri udah muncul, berarti bapak-bapak aman buat push.",
+    const basePayload = {
+      title: "Pak, Ada Info Baru Buat Mabar",
+      body: "Kalau notif ini rapi tanpa frame putih kosong, berarti iOS aman.",
       icon: "/icons/plp-icon-192.png",
       badge: "/icons/plp-badge-96.png",
       tag: "plp-test-notification",
@@ -291,12 +275,13 @@ export const sendAdminTestPushToSelf = action({
         url: "/member/home",
         targetUrl: "/member/home",
       },
-    });
+    } satisfies PushPayload;
 
     let success = 0;
     let failure = 0;
     let removedOrInactive = 0;
     for (const sub of subs) {
+      const payload = withPlpDefaults(basePayload, sub);
       const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
       if (result.ok) success += 1;
       else {
@@ -333,8 +318,9 @@ export const sendPushToAllMembers = action({
     title: v.string(),
     body: v.string(),
     link: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
   },
-  handler: async (ctx, { adminToken, title, body, link }): Promise<BroadcastResult> => {
+  handler: async (ctx, { adminToken, title, body, link, imageUrl }): Promise<BroadcastResult> => {
     // Validate admin via internal query (actions can't call requireAdmin
     // directly because requireAdmin needs ctx.db).
     await ctx.runQuery(internal.push._internalValidateAdminToken, {
@@ -345,6 +331,10 @@ export const sendPushToAllMembers = action({
     if (!body.trim()) throw new ConvexError("Pesan kosong.");
     if (title.length > 100) throw new ConvexError("Judul max 100 karakter.");
     if (body.length > 300) throw new ConvexError("Pesan max 300 karakter.");
+    const cleanImageUrl = imageUrl?.trim();
+    if (cleanImageUrl && !isValidNotificationImageUrl(cleanImageUrl)) {
+      throw new ConvexError("URL gambar harus berupa https://... atau path publik /images/...");
+    }
 
     const allSubs = (await ctx.runQuery(
       internal.push._internalListAllSubscriptions,
@@ -360,6 +350,7 @@ export const sendPushToAllMembers = action({
       title,
       body,
       link,
+      imageUrl: cleanImageUrl || undefined,
       sentBy: undefined,
       recipientCount: audience.targetMembers,
       successCount: 0,
@@ -371,13 +362,15 @@ export const sendPushToAllMembers = action({
     let removedOrInactive = 0;
     if (config.configured && allSubs.length > 0) {
       configureVapid(config);
-      const payload = buildAnnouncementPayload({
-        announcementId,
-        title,
-        body,
-        link,
-      });
       for (const sub of allSubs) {
+        const payload = buildAnnouncementPayload({
+          announcementId,
+          title,
+          body,
+          link,
+          imageUrl: cleanImageUrl,
+          target: sub,
+        });
         const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
         if (result.ok) success += 1;
         else {

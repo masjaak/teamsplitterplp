@@ -11,6 +11,11 @@
 import webpush from "web-push";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
+import {
+  buildAndroidNotificationPayload,
+  buildIosNotificationPayload,
+  isIosLike,
+} from "../src/lib/plp-notifications";
 
 function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -23,25 +28,28 @@ function configureVapid() {
   return true;
 }
 
-function buildMatchReminderPayload(room: { _id: string; roomCode: string; title: string }) {
-  return JSON.stringify({
-    title: "Pak, 30 Menit Lagi Match",
-    body: "Siapin draft, sinyal, dan mental. Jangan AFK dulu.",
-    icon: "/icons/plp-icon-192.png",
-    badge: "/icons/plp-badge-96.png",
-    tag: `plp-match-reminder-${room._id}`,
-    renotify: true,
-    requireInteraction: true,
-    vibrate: [200, 100, 200, 100, 300],
-    data: {
-      url: "/member/schedule",
-      targetUrl: "/member/schedule",
-    },
-    actions: [
-      { action: "open_schedule", title: "Cek Jadwal" },
-      { action: "open_home", title: "Buka PLP" },
-    ],
+type PushTarget = {
+  userAgent?: string;
+  platform?: string;
+};
+
+function buildMatchReminderPayload(
+  room: { _id: string; roomCode: string; title: string; ogImageUrl?: string | null },
+  target?: PushTarget,
+) {
+  const targetUrl = `/room/${room.roomCode}`;
+  const basePayload = buildAndroidNotificationPayload({
+    type: "match_reminder",
+    targetUrl,
+    imageUrl: room.ogImageUrl,
+    tagId: room._id,
+    roomName: room.title,
+    reminderLeadMinutes: 30,
   });
+  if (isIosLike(target?.userAgent, target?.platform)) {
+    return JSON.stringify(buildIosNotificationPayload(basePayload));
+  }
+  return JSON.stringify(basePayload);
 }
 
 export const sendMatchReminders = internalAction({
@@ -74,10 +82,9 @@ export const sendMatchReminders = internalAction({
         continue;
       }
 
-      const payload = buildMatchReminderPayload(room);
-
       for (const s of subs) {
         try {
+          const payload = buildMatchReminderPayload(room, s);
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             payload,

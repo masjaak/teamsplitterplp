@@ -10,12 +10,7 @@
 // all rows; per-failure 410 cleanup happens server-side in actions.
 
 import { ConvexError, v } from "convex/values";
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 
 type ProfileAudienceRow = {
@@ -200,12 +195,8 @@ async function getAudienceStats(ctx: Parameters<typeof requireAdmin>[0]) {
     ctx.db.query("profiles").collect(),
     ctx.db.query("pushSubscriptions").collect(),
   ])) as [ProfileAudienceRow[], PushSubscriptionAudienceRow[]];
-  const activeProfiles = profiles.filter(
-    (profile) => profile.participationStatus !== "paused",
-  );
-  const notificationProfiles = activeProfiles.filter(
-    (profile) => profile.allowNotifications,
-  );
+  const activeProfiles = profiles.filter((profile) => profile.participationStatus !== "paused");
+  const notificationProfiles = activeProfiles.filter((profile) => profile.allowNotifications);
   const activeSubscriptions = subscriptions.filter(isActiveSubscription);
   const uniquePushUsers = new Set(
     activeSubscriptions.map((subscription) => subscription.clerkUserId),
@@ -257,6 +248,7 @@ export const listLatestAnnouncements = query({
       title: row.title,
       body: row.body,
       link: row.link,
+      imageUrl: row.imageUrl,
       sentAt: row.sentAt,
     }));
   },
@@ -280,6 +272,8 @@ export const _internalGetMySubscriptions = internalQuery({
       endpoint: r.endpoint,
       p256dh: r.p256dh,
       auth: r.auth,
+      userAgent: r.userAgent,
+      platform: r.platform,
     }));
   },
 });
@@ -292,6 +286,8 @@ export const _internalListAllSubscriptions = internalQuery({
       endpoint: r.endpoint,
       p256dh: r.p256dh,
       auth: r.auth,
+      userAgent: r.userAgent,
+      platform: r.platform,
     }));
   },
 });
@@ -353,6 +349,7 @@ export const _internalLogAnnouncement = internalMutation({
     title: v.string(),
     body: v.string(),
     link: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
     sentBy: v.optional(v.string()),
     recipientCount: v.number(),
     successCount: v.number(),

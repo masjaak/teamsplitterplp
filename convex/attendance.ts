@@ -243,6 +243,7 @@ export const _internalFindUpcomingRoomsNeedingReminder = internalQuery({
       roomCode: string;
       title: string;
       matchAt: string;
+      ogImageUrl: string | null;
     }> = [];
     for (const r of allRooms) {
       if (!r.matchAt) continue;
@@ -259,6 +260,7 @@ export const _internalFindUpcomingRoomsNeedingReminder = internalQuery({
         roomCode: r.roomCode,
         title: r.title,
         matchAt: r.matchAt,
+        ogImageUrl: r.ogImageStorageId ? await ctx.storage.getUrl(r.ogImageStorageId) : null,
       });
     }
     return upcoming;
@@ -283,6 +285,8 @@ export const _internalGetRsvpYesSubscribers = internalQuery({
       endpoint: string;
       p256dh: string;
       auth: string;
+      userAgent?: string;
+      platform?: string;
     }> = [];
     for (const userId of yesUsers) {
       const userSubs = await ctx.db
@@ -296,6 +300,8 @@ export const _internalGetRsvpYesSubscribers = internalQuery({
           endpoint: s.endpoint,
           p256dh: s.p256dh,
           auth: s.auth,
+          userAgent: s.userAgent,
+          platform: s.platform,
         });
       }
     }

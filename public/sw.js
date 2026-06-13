@@ -19,7 +19,7 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v11";
+const CACHE_VERSION = "v12";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
@@ -164,11 +164,12 @@ self.addEventListener("message", (event) => {
 // Payload shape:
 // {
 //   title, body, link?, url?, targetUrl?, icon?, badge?, image?, tag?,
-//   renotify?, requireInteraction?, vibrate?, actions?, data?: { url?, targetUrl? }
+//   platform?, allowIosIcon?, renotify?, requireInteraction?, vibrate?,
+//   actions?, data?: { url?, targetUrl?, platform? }
 // }
 
 const DEFAULT_NOTIFICATION_PAYLOAD = {
-  title: "Pak Login Pak",
+  title: "Pak, Ada Info Baru Buat Mabar",
   body: "Ada update baru dari PLP.",
   icon: DEFAULT_NOTIFICATION_ICON,
   badge: DEFAULT_NOTIFICATION_BADGE,
@@ -183,7 +184,7 @@ const DEFAULT_NOTIFICATION_PAYLOAD = {
 };
 
 const NOTIFICATION_ACTION_TARGETS = {
-  open_schedule: "/jadwal",
+  open_schedule: "/member/schedule",
   open_home: "/",
 };
 
@@ -201,6 +202,15 @@ function resolveClientUrl(target) {
     return url;
   } catch {
     return new URL("/", self.location.origin);
+  }
+}
+
+function toAbsoluteUrl(value) {
+  if (!value || typeof value !== "string") return undefined;
+  try {
+    return new URL(value, self.location.origin).toString();
+  } catch {
+    return undefined;
   }
 }
 
@@ -272,6 +282,46 @@ function normalizeNotificationPayload(input) {
   return payload;
 }
 
+function isIosLike(userAgent, platform) {
+  return /iphone|ipad|ipod|ios/.test(`${userAgent || ""} ${platform || ""}`.toLowerCase());
+}
+
+function isIosNotificationPayload(payload) {
+  const runtimeUserAgent =
+    typeof self.navigator?.userAgent === "string" ? self.navigator.userAgent : "";
+  const runtimePlatform =
+    typeof self.navigator?.platform === "string" ? self.navigator.platform : "";
+  return (
+    payload?.platform === "ios" ||
+    payload?.data?.platform === "ios" ||
+    isIosLike(runtimeUserAgent, runtimePlatform)
+  );
+}
+
+function buildNotificationOptions(payload) {
+  const options = {
+    body: payload.body,
+    tag: payload.tag,
+    data: payload.data,
+  };
+
+  if (isIosNotificationPayload(payload)) {
+    if (payload.icon && payload.allowIosIcon === true) {
+      options.icon = payload.icon;
+    }
+    return options;
+  }
+
+  options.icon = toAbsoluteUrl(payload.icon) || toAbsoluteUrl(DEFAULT_NOTIFICATION_ICON);
+  options.badge = toAbsoluteUrl(payload.badge) || toAbsoluteUrl(DEFAULT_NOTIFICATION_BADGE);
+  options.renotify = Boolean(payload.renotify);
+  options.requireInteraction = Boolean(payload.requireInteraction);
+  options.vibrate = payload.vibrate;
+  if (payload.actions.length > 0) options.actions = payload.actions;
+  options.image = toAbsoluteUrl(payload.image) || toAbsoluteUrl(DEFAULT_NOTIFICATION_IMAGE);
+  return options;
+}
+
 async function setWorkerBadge(count) {
   try {
     if ("setAppBadge" in self.registration) {
@@ -302,18 +352,7 @@ self.addEventListener("push", (event) => {
     // Best-effort — if payload isn't JSON, fall back to default copy.
   }
   const payload = normalizeNotificationPayload(rawPayload);
-  const options = {
-    body: payload.body,
-    icon: payload.icon,
-    badge: payload.badge,
-    tag: payload.tag,
-    renotify: Boolean(payload.renotify),
-    requireInteraction: Boolean(payload.requireInteraction),
-    vibrate: payload.vibrate,
-    actions: payload.actions,
-    data: payload.data,
-  };
-  if (payload.image) options.image = payload.image;
+  const options = buildNotificationOptions(payload);
 
   event.waitUntil(
     Promise.all([self.registration.showNotification(payload.title, options), setWorkerBadge(1)]),
@@ -323,15 +362,19 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  const actionTarget =
-    event.action === "open_schedule"
-      ? NOTIFICATION_ACTION_TARGETS.open_schedule
-      : event.action === "open_home"
-        ? NOTIFICATION_ACTION_TARGETS.open_home
-        : event.action === "open_announcement"
-          ? (data.url ?? data.targetUrl ?? "/")
-          : null;
-  const target = actionTarget ?? data.url ?? data.targetUrl ?? "/";
+  const payloadTarget = data.url ?? data.targetUrl ?? "/";
+  let target = payloadTarget;
+  if (event.action === "open_home") {
+    target = NOTIFICATION_ACTION_TARGETS.open_home;
+  } else if (event.action === "open_schedule") {
+    target = NOTIFICATION_ACTION_TARGETS.open_schedule;
+  } else if (
+    event.action === "open_announcement" ||
+    event.action === "open_room" ||
+    event.action === "open_match"
+  ) {
+    target = payloadTarget;
+  }
 
   event.waitUntil(
     (async () => {

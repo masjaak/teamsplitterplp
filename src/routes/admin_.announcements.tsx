@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
-import { ArrowLeft, Bell, Send, Users } from "lucide-react";
+import { ArrowLeft, Bell, ImageIcon, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -41,6 +41,7 @@ type Announcement = {
   title: string;
   body: string;
   link?: string;
+  imageUrl?: string;
   recipientCount: number;
   successCount: number;
   failureCount: number;
@@ -91,12 +92,14 @@ function AnnouncementsPanel() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [busy, setBusy] = useState(false);
 
   const reset = () => {
     setTitle("");
     setBody("");
     setLink("");
+    setImageUrl("");
   };
 
   const handleTest = async () => {
@@ -146,6 +149,7 @@ function AnnouncementsPanel() {
         title: title.trim(),
         body: body.trim(),
         link: link.trim() || undefined,
+        imageUrl: imageUrl.trim() || undefined,
       })) as PushActionResult;
       if (!result.configured) {
         toast.success(
@@ -262,6 +266,22 @@ function AnnouncementsPanel() {
             </p>
           </label>
 
+          <label className="block">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              <ImageIcon className="h-3.5 w-3.5" aria-hidden />
+              Gambar Android (opsional)
+            </p>
+            <input
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="/images/plp-notification-banner.png atau https://..."
+              className="soft-input mt-1.5 w-full"
+            />
+            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+              Dipakai sebagai banner rich notification Android. iOS tetap payload bersih.
+            </p>
+          </label>
+
           <div className="grid gap-2 sm:grid-cols-2">
             <button
               type="button"
@@ -313,6 +333,11 @@ function AnnouncementsPanel() {
                   <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
                   {a.link && (
                     <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>
+                  )}
+                  {a.imageUrl && (
+                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">
+                      Image: {a.imageUrl}
+                    </p>
                   )}
                   <p className="mt-1.5 text-[11px]">
                     <span className="text-emerald-700">✓ {a.successCount}</span>
