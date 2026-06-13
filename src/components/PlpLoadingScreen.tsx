@@ -10,7 +10,7 @@
 //                          working" vs splash's one-shot reveal.
 //
 // Logo asset: tries `/plp-logo.png` first; falls back to
-// `/apple-touch-icon.png` if missing.
+// `/apple-touch-icon-v3.png` if missing.
 
 import { useState } from "react";
 
@@ -74,7 +74,7 @@ function SpinningCoin({ size }: { size: number }) {
       <img
         src={logoSrc}
         alt=""
-        onError={() => setLogoSrc("/apple-touch-icon.png")}
+        onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
         className="plp-coin block rounded-full object-cover shadow-lg"
         style={{ width: size, height: size }}
         draggable={false}
@@ -109,7 +109,7 @@ function RevealLogo({ size }: { size: number }) {
     <img
       src={logoSrc}
       alt="Pak Login Pak"
-      onError={() => setLogoSrc("/apple-touch-icon.png")}
+      onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
       className="plp-splash-logo block rounded-full object-cover shadow-2xl"
       style={{ width: size, height: size }}
       draggable={false}

@@ -6,17 +6,37 @@ const root = path.join(process.cwd(), "public");
 const iconsDir = path.join(root, "icons");
 const imagesDir = path.join(root, "images");
 const logoPath = path.join(root, "plp-logo.png");
+const appIconBg = { r: 247, g: 243, b: 234, alpha: 1 };
 
 fs.mkdirSync(iconsDir, { recursive: true });
 fs.mkdirSync(imagesDir, { recursive: true });
 
 for (const size of [192, 512]) {
-  await sharp(logoPath)
-    .resize(size, size, { fit: "contain" })
+  const iconLogoSize = Math.round(size * 0.78);
+  const iconLogo = await sharp(logoPath)
+    .resize(iconLogoSize, iconLogoSize, { fit: "contain" })
     .png()
-    .toFile(path.join(iconsDir, `plp-icon-${size}.png`));
+    .toBuffer();
 
-  const logoSize = Math.round(size * 0.76);
+  await sharp({
+    create: {
+      width: size,
+      height: size,
+      channels: 4,
+      background: appIconBg,
+    },
+  })
+    .composite([
+      {
+        input: iconLogo,
+        left: Math.round((size - iconLogoSize) / 2),
+        top: Math.round((size - iconLogoSize) / 2),
+      },
+    ])
+    .png()
+    .toFile(path.join(iconsDir, `plp-icon-${size}-v3.png`));
+
+  const logoSize = Math.round(size * 0.62);
   const logo = await sharp(logoPath)
     .resize(logoSize, logoSize, { fit: "contain" })
     .png()
@@ -27,7 +47,7 @@ for (const size of [192, 512]) {
       width: size,
       height: size,
       channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
+      background: appIconBg,
     },
   })
     .composite([
@@ -38,7 +58,39 @@ for (const size of [192, 512]) {
       },
     ])
     .png()
-    .toFile(path.join(iconsDir, `plp-maskable-${size}.png`));
+    .toFile(path.join(iconsDir, `plp-maskable-${size}-v3.png`));
+}
+
+const appleIconSize = 180;
+const appleLogoSize = Math.round(appleIconSize * 0.78);
+const appleLogo = await sharp(logoPath)
+  .resize(appleLogoSize, appleLogoSize, { fit: "contain" })
+  .png()
+  .toBuffer();
+
+await sharp({
+  create: {
+    width: appleIconSize,
+    height: appleIconSize,
+    channels: 4,
+    background: appIconBg,
+  },
+})
+  .composite([
+    {
+      input: appleLogo,
+      left: Math.round((appleIconSize - appleLogoSize) / 2),
+      top: Math.round((appleIconSize - appleLogoSize) / 2),
+    },
+  ])
+  .png()
+  .toFile(path.join(root, "apple-touch-icon-v3.png"));
+
+for (const size of [16, 32]) {
+  await sharp(logoPath)
+    .resize(size, size, { fit: "contain" })
+    .png()
+    .toFile(path.join(root, `favicon-${size}x${size}-v3.png`));
 }
 
 const badgeSvg = `

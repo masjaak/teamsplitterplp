@@ -36,7 +36,7 @@ export type PlpNotificationPayload = {
 };
 
 export const PLP_NOTIFICATION_ASSETS = {
-  icon: "/icons/plp-icon-192.png",
+  icon: "/icons/plp-icon-192-v3.png",
   badge: "/icons/plp-badge-96.png",
   image: "/images/plp-notification-banner.png",
 } as const;

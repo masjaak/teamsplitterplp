@@ -6,7 +6,7 @@
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
     {
-      "source": "/:path((?!assets/|team-logos/|sw\\.js$|manifest\\.webmanifest$|favicon|icon-|apple-touch-icon\\.png$|plp-logo\\.png$|og-|background).*)",
+      "source": "/:path((?!assets/|icons/|team-logos/|sw\\.js$|manifest\\.webmanifest$|favicon|icon-|apple-touch-icon.*\\.png$|plp-logo\\.png$|og-|background).*)",
       "destination": "/index.html"
     }
   ],

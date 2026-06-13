@@ -87,11 +87,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       // Theme color matches the splash background — iOS uses this
       // for the status bar area when standalone (PWA installed).
-      { name: "theme-color", content: "#F8F7F4" },
+      { name: "theme-color", content: "#F7F3EA" },
       // iOS PWA flags — make installed app feel native.
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "PLP" },
+      { name: "apple-mobile-web-app-title", content: "Pak Login Pak" },
       { name: "mobile-web-app-capable", content: "yes" },
       { title: "Pak Login Pak Team Splitter" },
       {
@@ -122,11 +122,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192.png" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512.png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=3" },
       // Resource hints — open TCP / TLS to third-party origins early
       // so first request from React+Clerk doesn't pay full handshake.
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

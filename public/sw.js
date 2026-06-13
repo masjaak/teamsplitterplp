@@ -19,28 +19,25 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v12";
+const CACHE_VERSION = "v13";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
-const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192.png";
+const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192-v3.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
 const DEFAULT_NOTIFICATION_IMAGE = "/images/plp-notification-banner.png";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.svg",
-  "/favicon-32.png",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/icon-maskable-192.png",
-  "/icon-maskable-512.png",
+  "/favicon-16x16-v3.png",
+  "/favicon-32x32-v3.png",
   DEFAULT_NOTIFICATION_ICON,
-  "/icons/plp-icon-512.png",
-  "/icons/plp-maskable-192.png",
-  "/icons/plp-maskable-512.png",
+  "/icons/plp-icon-512-v3.png",
+  "/icons/plp-maskable-192-v3.png",
+  "/icons/plp-maskable-512-v3.png",
   "/icons/plp-badge-72.png",
   DEFAULT_NOTIFICATION_BADGE,
   "/icons/plp-badge-128.png",
   DEFAULT_NOTIFICATION_IMAGE,
-  "/apple-touch-icon.png",
+  "/apple-touch-icon-v3.png",
   "/plp-logo.png",
 ];
 

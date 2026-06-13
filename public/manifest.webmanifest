@@ -1,34 +1,34 @@
 {
   "name": "Pak Login Pak",
   "short_name": "PLP",
-  "description": "Komunitas mabar Mobile Legends — split team, jadwal turney, history match.",
+  "description": "Komunitas mabar Mobile Legends bapak-bapak.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F8F7F4",
-  "theme_color": "#F8F7F4",
+  "background_color": "#F7F3EA",
+  "theme_color": "#F7F3EA",
   "categories": ["games", "social", "sports"],
   "lang": "id",
   "icons": [
     {
-      "src": "/icons/plp-icon-192.png",
+      "src": "/icons/plp-icon-192-v3.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/icons/plp-icon-512.png",
+      "src": "/icons/plp-icon-512-v3.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/icons/plp-maskable-192.png",
+      "src": "/icons/plp-maskable-192-v3.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/plp-maskable-512.png",
+      "src": "/icons/plp-maskable-512-v3.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
