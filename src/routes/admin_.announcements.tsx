@@ -32,12 +32,7 @@ function AdminAnnouncementsRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked)
-    return (
-      <AdminLoginGate
-        pageTitle="Announcements"
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
+    return <AdminLoginGate pageTitle="Announcements" onUnlock={() => setUnlocked(true)} />;
   return <AnnouncementsPanel />;
 }
 
@@ -89,7 +84,7 @@ function AnnouncementsPanel() {
   ) as Announcement[] | undefined;
 
   const sendToAll = useAction(anyApi.pushActions.sendPushToAllMembers);
-  const sendToSelf = useAction(anyApi.pushActions.sendPushToSelf);
+  const sendAdminTestToSelf = useAction(anyApi.pushActions.sendAdminTestPushToSelf);
   const loading = audience === undefined || history === undefined;
   const slowLoading = useSlowLoading(loading);
 
@@ -109,17 +104,12 @@ function AnnouncementsPanel() {
       toast.error("Lu belum sign-in dengan Clerk.");
       return;
     }
-    if (!title.trim() || !body.trim()) {
-      toast.error("Judul + pesan wajib diisi.");
-      return;
-    }
+    if (!adminToken) return;
     setBusy(true);
     try {
-      const result = (await sendToSelf({
+      const result = (await sendAdminTestToSelf({
+        adminToken,
         clerkUserId: user.id,
-        title: title.trim(),
-        body: body.trim(),
-        link: link.trim() || undefined,
       })) as Omit<PushActionResult, "pushRecipients">;
       if (!result.configured) {
         toast.warning("Push native belum aktif karena VAPID belum diset.");
@@ -128,9 +118,7 @@ function AnnouncementsPanel() {
           "Lu belum aktifin notifikasi di device manapun. Buka /profile dulu, opt-in, baru test.",
         );
       } else {
-        toast.success(
-          `Test sent. ${result.sent}/${result.attempted} device berhasil.`,
-        );
+        toast.success(`Test sent. ${result.sent}/${result.attempted} device berhasil.`);
       }
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal test notifikasi."));
@@ -164,9 +152,7 @@ function AnnouncementsPanel() {
           "Announcement tersimpan dan muncul di Home member. Push native belum aktif karena VAPID belum diset.",
         );
       } else if (result.pushRecipients === 0) {
-        toast.success(
-          "Announcement tersimpan. Belum ada device yang opt-in notifikasi.",
-        );
+        toast.success("Announcement tersimpan. Belum ada device yang opt-in notifikasi.");
       } else {
         toast.success(
           `Announcement tersimpan. Push terkirim ke ${result.sent} device, gagal ${result.failed}.`,
@@ -194,8 +180,7 @@ function AnnouncementsPanel() {
           <p className="eyebrow">Admin Panel</p>
           <h1 className="hero-display-md mt-1">Push Announcements</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Kirim announcement berdasarkan data member terdaftar yang selalu
-            realtime.
+            Kirim announcement berdasarkan data member terdaftar yang selalu realtime.
             {audience !== undefined && (
               <>
                 {" "}
@@ -259,9 +244,7 @@ function AnnouncementsPanel() {
               placeholder="Contoh: Tournament S3 dibuka jam 8 malam. Slot terbatas, daftar sekarang."
               className="soft-input mt-1.5 w-full resize-none"
             />
-            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">
-              {body.length}/300
-            </p>
+            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">{body.length}/300</p>
           </label>
 
           <label className="block">
@@ -303,9 +286,7 @@ function AnnouncementsPanel() {
 
         {/* ===== History ===== */}
         <section className="soft-card p-5 sm:p-6">
-          <h2 className="text-base font-bold text-[var(--ink)]">
-            History (50 terakhir)
-          </h2>
+          <h2 className="text-base font-bold text-[var(--ink)]">History (50 terakhir)</h2>
           {history === undefined ? (
             <div className="mt-2 text-sm text-[var(--ink-muted)]">
               {slowLoading
@@ -313,17 +294,13 @@ function AnnouncementsPanel() {
                 : "Memuat history..."}
             </div>
           ) : history.length === 0 ? (
-            <p className="mt-2 text-sm text-[var(--ink-muted)]">
-              Belum ada announcement.
-            </p>
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement.</p>
           ) : (
             <ul className="mt-3 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)]">
               {history.map((a) => (
                 <li key={a._id} className="p-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-sm font-bold text-[var(--ink)]">
-                      {a.title}
-                    </p>
+                    <p className="truncate text-sm font-bold text-[var(--ink)]">{a.title}</p>
                     <p className="shrink-0 text-[10px] text-[var(--ink-muted)]">
                       {new Date(a.sentAt).toLocaleString("id-ID", {
                         day: "numeric",
@@ -333,22 +310,14 @@ function AnnouncementsPanel() {
                       })}
                     </p>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">
-                    {a.body}
-                  </p>
+                  <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
                   {a.link && (
-                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">
-                      → {a.link}
-                    </p>
+                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>
                   )}
                   <p className="mt-1.5 text-[11px]">
-                    <span className="text-emerald-700">
-                      ✓ {a.successCount}
-                    </span>
+                    <span className="text-emerald-700">✓ {a.successCount}</span>
                     {a.failureCount > 0 && (
-                      <span className="ml-2 text-red-700">
-                        ✗ {a.failureCount}
-                      </span>
+                      <span className="ml-2 text-red-700">✗ {a.failureCount}</span>
                     )}
                     <span className="ml-2 text-[var(--ink-muted)]">
                       / {a.recipientCount} member target

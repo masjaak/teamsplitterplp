@@ -8,12 +8,7 @@
 // Cron-driven actions live in `attendanceActions.ts` ("use node").
 
 import { ConvexError, v } from "convex/values";
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
 
@@ -55,9 +50,7 @@ export const getRoomAttendance = query({
       rows.map(async (row) => {
         const profile = await ctx.db
           .query("profiles")
-          .withIndex("by_clerkUserId", (q) =>
-            q.eq("clerkUserId", row.clerkUserId),
-          )
+          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
           .first();
         return {
           _id: row._id,
@@ -111,9 +104,7 @@ export const selfCheckIn = mutation({
     // Currently we allow self-check-in regardless of RSVP — tournament
     // ops sometimes welcome ad-hoc joiners. Admin can adjust later.
 
-    const matchAtMs = room.matchAt
-      ? new Date(room.matchAt).getTime()
-      : null;
+    const matchAtMs = room.matchAt ? new Date(room.matchAt).getTime() : null;
     const now = Date.now();
     const status = deriveCheckInStatus(matchAtMs, now);
 
@@ -128,9 +119,7 @@ export const selfCheckIn = mutation({
     // already-present). Only allow self-check-in to write the first
     // status OR upgrade missing → present/late.
     if (existing && existing.checkInMethod === "admin") {
-      throw new ConvexError(
-        "Status hadir lu udah di-set admin. Hubungi admin kalau salah.",
-      );
+      throw new ConvexError("Status hadir lu udah di-set admin. Hubungi admin kalau salah.");
     }
 
     if (existing) {
@@ -174,10 +163,7 @@ export const adminMarkAttendance = mutation({
     notes: v.optional(v.string()),
     notedBy: v.optional(v.string()),
   },
-  handler: async (
-    ctx,
-    { adminToken, clerkUserId, roomId, status, notes, notedBy },
-  ) => {
+  handler: async (ctx, { adminToken, clerkUserId, roomId, status, notes, notedBy }) => {
     await requireAdmin(ctx, adminToken);
 
     const room = await ctx.db.get(roomId);
@@ -243,14 +229,14 @@ export const clearAttendance = mutation({
 // ---------------------------------------------------------------------------
 
 /**
- * Find rooms whose matchAt is in the next ~75 minutes and that haven't
+ * Find rooms whose matchAt is in the next ~45 minutes and that haven't
  * had their reminder fired yet. Cron uses this to fan-out push notifs.
  */
 export const _internalFindUpcomingRoomsNeedingReminder = internalQuery({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
-    const windowEnd = now + 75 * 60 * 1000;
+    const windowEnd = now + 45 * 60 * 1000;
     const allRooms = await ctx.db.query("rooms").collect();
     const upcoming: Array<{
       _id: import("./_generated/dataModel").Id<"rooms">;
@@ -263,11 +249,11 @@ export const _internalFindUpcomingRoomsNeedingReminder = internalQuery({
       if (r.reminderSentAt) continue;
       if (r.status === "Archived") continue;
       const matchMs = new Date(r.matchAt).getTime();
-      // Within (now+45min, now+75min) — gives the cron some slack so a
-      // room scheduled at exactly T-60min isn't missed by a 15-min
+      // Within (now+15min, now+45min) — gives the cron some slack so a
+      // room scheduled at exactly T-30min isn't missed by a 15-min
       // tick that fires just before.
       if (matchMs > windowEnd) continue;
-      if (matchMs < now + 45 * 60 * 1000) continue;
+      if (matchMs < now + 15 * 60 * 1000) continue;
       upcoming.push({
         _id: r._id,
         roomCode: r.roomCode,
@@ -287,9 +273,7 @@ export const _internalGetRsvpYesSubscribers = internalQuery({
       .query("tournamentResponses")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
       .collect();
-    const yesUsers = responses
-      .filter((r) => r.response === "yes")
-      .map((r) => r.clerkUserId);
+    const yesUsers = responses.filter((r) => r.response === "yes").map((r) => r.clerkUserId);
 
     if (yesUsers.length === 0) return [];
 

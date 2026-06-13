@@ -19,8 +19,11 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v10";
+const CACHE_VERSION = "v11";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
+const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192.png";
+const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
+const DEFAULT_NOTIFICATION_IMAGE = "/images/plp-notification-banner.png";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.svg",
@@ -29,8 +32,14 @@ const PRECACHE_URLS = [
   "/icon-512.png",
   "/icon-maskable-192.png",
   "/icon-maskable-512.png",
-  "/icons/plp-icon-192.png",
+  DEFAULT_NOTIFICATION_ICON,
+  "/icons/plp-icon-512.png",
+  "/icons/plp-maskable-192.png",
+  "/icons/plp-maskable-512.png",
   "/icons/plp-badge-72.png",
+  DEFAULT_NOTIFICATION_BADGE,
+  "/icons/plp-badge-128.png",
+  DEFAULT_NOTIFICATION_IMAGE,
   "/apple-touch-icon.png",
   "/plp-logo.png",
 ];
@@ -41,11 +50,7 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       // best-effort: don't fail the entire SW install if one URL is
       // missing on the deployed bundle (e.g. icon size dropped).
-      Promise.all(
-        PRECACHE_URLS.map((u) =>
-          cache.add(u).catch(() => undefined),
-        ),
-      ),
+      Promise.all(PRECACHE_URLS.map((u) => cache.add(u).catch(() => undefined))),
     ),
   );
 });
@@ -55,9 +60,7 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys
-          .filter((k) => k.startsWith("plp-") && k !== CACHE_NAME)
-          .map((k) => caches.delete(k)),
+        keys.filter((k) => k.startsWith("plp-") && k !== CACHE_NAME).map((k) => caches.delete(k)),
       );
       await self.clients.claim();
     })(),
@@ -77,8 +80,7 @@ function isHashedAsset(pathname) {
 function isNavigationRequest(req) {
   return (
     req.mode === "navigate" ||
-    (req.method === "GET" &&
-      (req.headers.get("accept") || "").includes("text/html"))
+    (req.method === "GET" && (req.headers.get("accept") || "").includes("text/html"))
   );
 }
 
@@ -98,7 +100,7 @@ async function navigationNetworkOnly(req) {
     return await fetch(req);
   } catch {
     return new Response(
-      "<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Offline</title><body style=\"font-family:system-ui;padding:24px\"><h1>Offline</h1><p>Koneksi lagi putus. Refresh lagi pas internet sudah balik.</p></body>",
+      '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><body style="font-family:system-ui;padding:24px"><h1>Offline</h1><p>Koneksi lagi putus. Refresh lagi pas internet sudah balik.</p></body>',
       {
         status: 503,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -168,8 +170,9 @@ self.addEventListener("message", (event) => {
 const DEFAULT_NOTIFICATION_PAYLOAD = {
   title: "Pak Login Pak",
   body: "Ada update baru dari PLP.",
-  icon: "/icons/plp-icon-192.png",
-  badge: "/icons/plp-badge-72.png",
+  icon: DEFAULT_NOTIFICATION_ICON,
+  badge: DEFAULT_NOTIFICATION_BADGE,
+  image: DEFAULT_NOTIFICATION_IMAGE,
   tag: "plp-announcement",
   renotify: true,
   requireInteraction: true,
@@ -227,15 +230,37 @@ function normalizeNotificationPayload(input) {
     targetUrl,
   };
 
+  payload.title =
+    typeof payload.title === "string" && payload.title.trim()
+      ? payload.title
+      : DEFAULT_NOTIFICATION_PAYLOAD.title;
+  payload.body =
+    typeof payload.body === "string" && payload.body.trim()
+      ? payload.body
+      : DEFAULT_NOTIFICATION_PAYLOAD.body;
+  payload.icon =
+    typeof payload.icon === "string" && payload.icon.trim()
+      ? payload.icon
+      : DEFAULT_NOTIFICATION_ICON;
+  payload.badge =
+    typeof payload.badge === "string" && payload.badge.trim()
+      ? payload.badge
+      : DEFAULT_NOTIFICATION_BADGE;
+  payload.image =
+    typeof payload.image === "string" && payload.image.trim()
+      ? payload.image
+      : DEFAULT_NOTIFICATION_IMAGE;
+  payload.tag =
+    typeof payload.tag === "string" && payload.tag.trim()
+      ? payload.tag
+      : DEFAULT_NOTIFICATION_PAYLOAD.tag;
+
   if (!Array.isArray(payload.actions)) {
     payload.actions = [];
   } else {
     payload.actions = payload.actions
       .filter(
-        (action) =>
-          action &&
-          typeof action.action === "string" &&
-          typeof action.title === "string",
+        (action) => action && typeof action.action === "string" && typeof action.title === "string",
       )
       .slice(0, 2);
   }
@@ -291,10 +316,7 @@ self.addEventListener("push", (event) => {
   if (payload.image) options.image = payload.image;
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title, options),
-      setWorkerBadge(1),
-    ]),
+    Promise.all([self.registration.showNotification(payload.title, options), setWorkerBadge(1)]),
   );
 });
 
@@ -307,7 +329,7 @@ self.addEventListener("notificationclick", (event) => {
       : event.action === "open_home"
         ? NOTIFICATION_ACTION_TARGETS.open_home
         : event.action === "open_announcement"
-          ? data.url ?? data.targetUrl ?? "/"
+          ? (data.url ?? data.targetUrl ?? "/")
           : null;
   const target = actionTarget ?? data.url ?? data.targetUrl ?? "/";
 

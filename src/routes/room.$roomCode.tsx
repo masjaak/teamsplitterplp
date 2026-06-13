@@ -1,15 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import {
   ROLES,
   RANKS,
@@ -24,24 +18,10 @@ import {
   type Status,
 } from "@/lib/players";
 import { MOODS, type Mood } from "@/lib/mood";
-import {
-  getRoomByCode,
-  rowToRoom,
-  type ConvexRoomRow,
-  type Room,
-} from "@/lib/rooms";
-import {
-  formatRoomSchedule,
-  formatTimeInTz,
-  getRoomEffectiveStatus,
-} from "@/lib/roomTime";
+import { getRoomByCode, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
+import { formatRoomSchedule, formatTimeInTz, getRoomEffectiveStatus } from "@/lib/roomTime";
 import { detectViewerTz } from "@/lib/viewer-tz";
-import {
-  groupByRound,
-  roundLabel,
-  type BracketRow,
-  type BracketMatchRow,
-} from "@/lib/brackets";
+import { groupByRound, roundLabel, type BracketRow, type BracketMatchRow } from "@/lib/brackets";
 import {
   computeBracketPublicDisplay,
   type BracketPublicDisplay,
@@ -66,10 +46,7 @@ import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
-import {
-  derivePlayerMatchResult,
-  type PlayerMatchResult,
-} from "@/lib/player-match-result";
+import { derivePlayerMatchResult, type PlayerMatchResult } from "@/lib/player-match-result";
 import { isExcludedFromActive } from "@/lib/player-status";
 import { TeamRegisterForm } from "@/components/room/TeamRegisterForm";
 import { BADGE_STYLE, topBadgeOf } from "@/lib/player-badges";
@@ -81,14 +58,8 @@ import {
   resolveBadges,
 } from "@/components/ui/player-badges-provider";
 import { buildShareCardFilename } from "@/lib/share-card-filename";
-import {
-  PlayerShareCard,
-  type PlayerShareCardData,
-} from "@/components/share/PlayerShareCard";
-import {
-  deriveCardStatus,
-  statusBadgeClasses,
-} from "@/lib/room-card-status";
+import { PlayerShareCard, type PlayerShareCardData } from "@/components/share/PlayerShareCard";
+import { deriveCardStatus, statusBadgeClasses } from "@/lib/room-card-status";
 import { extractErrorMessage } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
@@ -170,13 +141,9 @@ function RoomForm() {
 function RoomFormInner() {
   const { roomCode } = Route.useParams();
   const [form, setForm] = useState<FormState>(initial);
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof FormState, string>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(
-    null,
-  );
+  const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(null);
   const [regMode, setRegMode] = useState<"solo" | "team">("solo");
   // ---------------------------------------------------------------
   // Reactive room/players/bracket data via Convex websocket.
@@ -189,10 +156,10 @@ function RoomFormInner() {
   // Empty roomCode skips the query (Convex `"skip"` sentinel).
   // ---------------------------------------------------------------
   const queryArgs = roomCode ? { roomCode } : "skip";
-  const roomRow = useQuery(
-    anyApi.rooms.getRoomByCode,
-    queryArgs as { roomCode: string },
-  ) as ConvexRoomRow | null | undefined;
+  const roomRow = useQuery(anyApi.rooms.getRoomByCode, queryArgs as { roomCode: string }) as
+    | ConvexRoomRow
+    | null
+    | undefined;
   const playerCountRaw = useQuery(
     anyApi.players.getValidPlayerCountByRoom,
     queryArgs as { roomCode: string },
@@ -204,9 +171,7 @@ function RoomFormInner() {
   const bracketRaw = useQuery(
     anyApi.brackets.getBracketBoard,
     queryArgs as { roomCode: string },
-  ) as
-    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
-    | undefined;
+  ) as { bracket: BracketRow | null; matches: BracketMatchRow[] } | undefined;
   const teamSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
@@ -226,11 +191,7 @@ function RoomFormInner() {
   const claimedTeamNames = useMemo(
     () =>
       Array.from(
-        new Set(
-          (players ?? [])
-            .map((p) => (p.registered_team_name ?? "").trim())
-            .filter(Boolean),
-        ),
+        new Set((players ?? []).map((p) => (p.registered_team_name ?? "").trim()).filter(Boolean)),
       ),
     [players],
   );
@@ -284,11 +245,7 @@ function RoomFormInner() {
     if (typeof window === "undefined") return;
     if (!room) return;
     clearLegacySubmissionLock(roomCode, window.localStorage);
-    const existing = readSubmissionLock(
-      roomCode,
-      room.id,
-      window.localStorage,
-    );
+    const existing = readSubmissionLock(roomCode, room.id, window.localStorage);
     setSubmittedLock(existing);
   }, [roomCode, room]);
 
@@ -300,9 +257,7 @@ function RoomFormInner() {
     if (typeof window === "undefined") return;
     if (!submittedLock || !room || players === null) return;
     const target = submittedLock.nickname.trim().toLowerCase();
-    const stillRegistered = players.some(
-      (p) => (p.nickname ?? "").trim().toLowerCase() === target,
-    );
+    const stillRegistered = players.some((p) => (p.nickname ?? "").trim().toLowerCase() === target);
     if (!stillRegistered) {
       clearSubmissionLock(roomCode, room.id, window.localStorage);
       setSubmittedLock(null);
@@ -397,109 +352,100 @@ function RoomFormInner() {
 
   return (
     <PlayerBadgesProvider>
-    <main className="page-shell flex items-start justify-center sm:items-center">
-      {/* Outer container: mobile-narrow card, scales up on tablet
-       *  and desktop so the bracket + roster sections have real
-       *  breathing room (vs the previous 480px lock that made every
-       *  desktop view look like a phone screenshot).
-       *  - Form / submitted card stay capped to ~520px below (more
-       *    readable line-length for inputs).
-       *  - Header / bracket / roster span the wider container. */}
-      <div className="page-frame w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
-        {loading ? (
-          slowLoading ? (
-            <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
-              <p>Room belum kebaca dari staging.</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+      <main className="page-shell flex items-start justify-center sm:items-center">
+        {/* Outer container: mobile-narrow card, scales up on tablet
+         *  and desktop so the bracket + roster sections have real
+         *  breathing room (vs the previous 480px lock that made every
+         *  desktop view look like a phone screenshot).
+         *  - Form / submitted card stay capped to ~520px below (more
+         *    readable line-length for inputs).
+         *  - Header / bracket / roster span the wider container. */}
+        <div className="page-frame w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
+          {loading ? (
+            slowLoading ? (
+              <div
+                className="soft-card border-dashed p-6 text-center text-sm"
+                style={{ color: "var(--ink-muted)" }}
               >
-                Refresh halaman
-              </button>
-            </div>
-          ) : (
-            <div className="soft-card border-dashed p-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
-              Memuat room...
-            </div>
-          )
-        ) : roomMissing || !room ? (
-          <div className="soft-card p-6 text-sm sm:p-7">
-            Room mabar tidak ditemukan.
-          </div>
-        ) : (
-          <>
-            {/* Back link to the room list. Lets users browse multiple
-             * mabar sessions without typing URLs. */}
-            <Link
-              to="/"
-              className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-            >
-              ← Kembali ke daftar room
-            </Link>
-            {room.ogImageUrl && (
-              <div className="relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
-                <img
-                  src={room.ogImageUrl}
-                  alt={`Banner ${room.title}`}
-                  loading="eager"
-                  className="block aspect-[1200/630] w-full object-cover"
-                />
-                {state && (
-                  <span
-                    className={
-                      "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
-                      statusBadgeClasses(
-                        deriveCardStatus(
-                          state,
-                          room.status === "Archived",
-                        ).kind,
-                      )
-                    }
-                  >
-                    {deriveCardStatus(state, room.status === "Archived").kind}
-                  </span>
-                )}
-              </div>
-            )}
-            <header className="mb-6">
-              <div className="flex items-center justify-between gap-2">
-                <p
-                  className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]"
+                <p>Room belum kebaca dari staging.</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
                 >
-                  ROOM {room.roomCode.toUpperCase()}
-                </p>
-                {state && !room.ogImageUrl && (
-                  <span
-                    className={
-                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
-                      statusBadgeClasses(
-                        deriveCardStatus(state, room.status === "Archived").kind,
-                      )
-                    }
-                  >
-                    {deriveCardStatus(state, room.status === "Archived").kind}
-                  </span>
-                )}
+                  Refresh halaman
+                </button>
               </div>
-              <h1 className="hero-display-md mt-3">
-                {room.title}
-              </h1>
-              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Jadwal mabar:{" "}
-                <span className="font-medium" style={{ color: "var(--ink)" }}>
-                  {room.matchAt
-                    ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
-                    : `${room.matchTime} WIB`}
-                </span>
-                .
-                {/* Secondary: viewer-local time when their TZ differs
-                 *  from the organizer's. Skipped silently for legacy
-                 *  rooms that only have the text matchTime field
-                 *  (no absolute datetime to convert). */}
-                {viewerTz &&
-                  room.matchAt &&
-                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
+            ) : (
+              <div
+                className="soft-card border-dashed p-6 text-center text-sm"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                Memuat room...
+              </div>
+            )
+          ) : roomMissing || !room ? (
+            <div className="soft-card p-6 text-sm sm:p-7">Room mabar tidak ditemukan.</div>
+          ) : (
+            <>
+              {/* Back link to the room list. Lets users browse multiple
+               * mabar sessions without typing URLs. */}
+              <Link
+                to="/"
+                className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+              >
+                ← Kembali ke daftar room
+              </Link>
+              {room.ogImageUrl && (
+                <div className="relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
+                  <img
+                    src={room.ogImageUrl}
+                    alt={`Banner ${room.title}`}
+                    loading="eager"
+                    className="block aspect-[1200/630] w-full object-cover"
+                  />
+                  {state && (
+                    <span
+                      className={
+                        "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
+                        statusBadgeClasses(deriveCardStatus(state, room.status === "Archived").kind)
+                      }
+                    >
+                      {deriveCardStatus(state, room.status === "Archived").kind}
+                    </span>
+                  )}
+                </div>
+              )}
+              <header className="mb-6">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]">
+                    ROOM {room.roomCode.toUpperCase()}
+                  </p>
+                  {state && !room.ogImageUrl && (
+                    <span
+                      className={
+                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
+                        statusBadgeClasses(deriveCardStatus(state, room.status === "Archived").kind)
+                      }
+                    >
+                      {deriveCardStatus(state, room.status === "Archived").kind}
+                    </span>
+                  )}
+                </div>
+                <h1 className="hero-display-md mt-3">{room.title}</h1>
+                <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                  Jadwal mabar:{" "}
+                  <span className="font-medium" style={{ color: "var(--ink)" }}>
+                    {room.matchAt
+                      ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+                      : `${room.matchTime} WIB`}
+                  </span>
+                  .
+                  {/* Secondary: viewer-local time when their TZ differs
+                   *  from the organizer's. Skipped silently for legacy
+                   *  rooms that only have the text matchTime field
+                   *  (no absolute datetime to convert). */}
+                  {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
                     <>
                       <br />
                       <span className="text-xs text-[var(--ink-muted)]">
@@ -510,297 +456,512 @@ function RoomFormInner() {
                       </span>
                     </>
                   )}
-                <br />
-                Form tutup:{" "}
-                <span className="font-medium" style={{ color: "var(--ink)" }}>
-                  {room.registrationDeadlineAt
-                    ? formatRoomSchedule(
-                        room.registrationDeadlineAt,
-                        room.timezoneLabel,
-                      )
-                    : `${room.registrationDeadline} WIB`}
-                </span>
-                .
-                {viewerTz &&
-                  room.registrationDeadlineAt &&
-                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                    <>
-                      <br />
-                      <span className="text-xs text-[var(--ink-muted)]">
-                        Waktu kamu:{" "}
-                        <span className="font-medium text-[var(--ink-secondary)]">
-                          {formatTimeInTz(
-                            room.registrationDeadlineAt,
-                            viewerTz,
-                          )}
+                  <br />
+                  Form tutup:{" "}
+                  <span className="font-medium" style={{ color: "var(--ink)" }}>
+                    {room.registrationDeadlineAt
+                      ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+                      : `${room.registrationDeadline} WIB`}
+                  </span>
+                  .
+                  {viewerTz &&
+                    room.registrationDeadlineAt &&
+                    viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                      <>
+                        <br />
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          Waktu kamu:{" "}
+                          <span className="font-medium text-[var(--ink-secondary)]">
+                            {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}
+                          </span>
                         </span>
-                      </span>
-                    </>
-                  )}
-              </p>
-              {!loading && (
-                <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                  Slot terisi: {playerCount} / {room.maxPlayers}
-                  {bracket?.matches.length
-                    ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
-                    : ""}
+                      </>
+                    )}
                 </p>
-              )}
-            </header>
-
-            {/* Form / submitted-card / closed-state column — capped
-             *  to ~520px even on desktop so input lines stay
-             *  readable (long form rows look weird at 1120px). The
-             *  bracket + roster sections below span the wider
-             *  outer container for real screen-real-estate use. */}
-            {submittedLock ? (
-              <div className="mx-auto w-full max-w-[520px]">
-                <SubmittedConfirmationCard
-                  lock={submittedLock}
-                  players={players}
-                  bracketReady={
-                    !!bracket?.bracket && bracket.matches.length > 0
-                  }
-                  matches={bracket?.matches ?? []}
-                  roomCode={roomCode}
-                  roomTitle={room.title}
-                />
-              </div>
-            ) : !formOpen ? (
-              // Full-width banner-style notice on desktop. Avoids a
-              // tiny "floating card" centered on a wide page-frame
-              // when the room is closed/full — admin's main message
-              // is informational, not a form.
-              <div className="soft-card p-6 text-sm sm:p-7">
-                <p style={{ color: "var(--ink-secondary)" }}>
-                  {state?.message}
-                </p>
-                {bracket?.matches.length ? (
-                  <p
-                    className="mt-2 text-xs"
-                    style={{ color: "var(--ink-muted)" }}
-                  >
-                    Cek Jadwal Match dan Daftar Player di bawah.
+                {!loading && (
+                  <p className="mt-3 text-xs text-[var(--ink-muted)]">
+                    Slot terisi: {playerCount} / {room.maxPlayers}
+                    {bracket?.matches.length
+                      ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
+                      : ""}
                   </p>
-                ) : null}
-              </div>
-            ) : (
-              <div className="mx-auto w-full max-w-[520px] space-y-4">
-                {/* Phase 8 — attendance check-in. Hidden when member
+                )}
+              </header>
+
+              {/* Form / submitted-card / closed-state column — capped
+               *  to ~520px even on desktop so input lines stay
+               *  readable (long form rows look weird at 1120px). The
+               *  bracket + roster sections below span the wider
+               *  outer container for real screen-real-estate use. */}
+              {submittedLock ? (
+                <div className="mx-auto w-full max-w-[520px]">
+                  <SubmittedConfirmationCard
+                    lock={submittedLock}
+                    players={players}
+                    bracketReady={!!bracket?.bracket && bracket.matches.length > 0}
+                    matches={bracket?.matches ?? []}
+                    roomCode={roomCode}
+                    roomTitle={room.title}
+                  />
+                </div>
+              ) : !formOpen ? (
+                // Full-width banner-style notice on desktop. Avoids a
+                // tiny "floating card" centered on a wide page-frame
+                // when the room is closed/full — admin's main message
+                // is informational, not a form.
+                <div className="soft-card p-6 text-sm sm:p-7">
+                  <p style={{ color: "var(--ink-secondary)" }}>{state?.message}</p>
+                  {bracket?.matches.length ? (
+                    <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+                      Cek Jadwal Match dan Daftar Player di bawah.
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mx-auto w-full max-w-[520px] space-y-4">
+                  {/* Phase 8 — attendance check-in. Hidden when member
                     not eligible (no RSVP). Shows expected/missing/
                     present/late/absent/no_show variants. */}
-                <AttendanceCheckInCard
-                  roomId={room.id}
-                  matchAtMs={
-                    room.matchAt ? new Date(room.matchAt).getTime() : null
-                  }
-                />
+                  <AttendanceCheckInCard
+                    roomId={room.id}
+                    matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
+                  />
 
-                {/* RSVP card — members can signal availability before
-                    committing via the registration form. Hidden for
-                    guests (component returns null when !user). */}
-                <RsvpCard roomId={room.id} />
-
-                {/* Add to Calendar — pre-fills Google Calendar or
+                  {/* Add to Calendar — pre-fills Google Calendar or
                     downloads .ics. Hidden silently when room has no
                     matchAt timestamp (legacy rooms). */}
-                {room.matchAt && (
-                  <div className="flex justify-end">
-                    <RoomAddToCalendarButton
-                      roomId={room.id}
-                      event={{
-                        title: `PLP — ${room.title}`,
-                        startAt: new Date(room.matchAt).getTime(),
-                        description: `Tournament Pak Login Pak. Form pendaftaran: ${typeof window !== "undefined" ? window.location.href : ""}`,
-                        location: "Discord PLP",
-                      }}
-                    />
-                  </div>
-                )}
+                  {room.matchAt && (
+                    <div className="flex justify-end">
+                      <RoomAddToCalendarButton
+                        roomId={room.id}
+                        event={{
+                          title: `PLP — ${room.title}`,
+                          startAt: new Date(room.matchAt).getTime(),
+                          description: `Tournament Pak Login Pak. Form pendaftaran: ${typeof window !== "undefined" ? window.location.href : ""}`,
+                          location: "Discord PLP",
+                        }}
+                      />
+                    </div>
+                  )}
 
-                {/* Registration mode selector. Solo = current flow (default). */}
-                <div className="inline-flex rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] p-1">
-                  {(["solo", "team"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setRegMode(m)}
-                      className={
-                        "rounded-[9px] px-4 py-1.5 text-sm font-medium transition-colors " +
-                        (regMode === m
-                          ? "bg-[var(--action)] text-white"
-                          : "text-[var(--ink-secondary)] hover:text-[var(--ink)]")
-                      }
-                    >
-                      {m === "solo" ? "Solo Player" : "Daftar Tim"}
-                    </button>
-                  ))}
-                </div>
-
-                {regMode === "team" ? (
-                  <TeamRegisterForm
-                    roomCode={roomCode}
+                  <TournamentParticipationCard
                     room={room}
-                    onRegistered={(lock) => setSubmittedLock(lock)}
-                    claimedTeamNames={claimedTeamNames}
-                    currentTeamCount={claimedTeamNames.length}
-                    disabledCodes={teamSettings?.disabledCodes ?? []}
-                    soloCandidates={soloCandidates}
+                    roomCode={roomCode}
+                    matches={bracket?.matches ?? EMPTY_MATCHES}
                   />
-                ) : (
-                  <form
-                    onSubmit={onSubmit}
-                    className="soft-card p-6 space-y-4 sm:p-7"
-                  >
-                <Field label="Nama" error={errors.name}>
-                  <input
-                    type="text"
-                    className="soft-input"
-                    value={form.name}
-                    onChange={(e) => update("name", e.target.value)}
-                    placeholder="Nama kamu"
-                    autoComplete="off"
-                  />
-                </Field>
+                </div>
+              )}
 
-                <Field label="Nickname ML" error={errors.nickname}>
-                  <input
-                    type="text"
-                    className="soft-input"
-                    value={form.nickname}
-                    onChange={(e) => update("nickname", e.target.value)}
-                    placeholder="Nickname in-game"
-                    autoComplete="off"
-                  />
-                </Field>
+              {/* Public sections — visible to everyone (browse mode), per
+               * the Google-Form-style spec. Schedule first (most urgent),
+               * then the participant list (compact + collapsible so it
+               * doesn't dominate mobile). */}
+              {bracket && players && (
+                <PublicBracketSection
+                  bracket={bracket.bracket}
+                  matches={bracket.matches}
+                  players={players}
+                  roomTitle={room.title}
+                  roomCode={roomCode}
+                  winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
+                  winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
+                  roomMatchAt={room.matchAt}
+                  roomTz={room.timezoneLabel}
+                />
+              )}
+              {players && (
+                <PublicParticipantList
+                  players={players}
+                  roomTitle={room.title}
+                  roomCode={roomCode}
+                  matches={bracket?.matches ?? EMPTY_MATCHES}
+                />
+              )}
 
-                <Field label="Main Role" error={errors.main_role}>
-                  <SoftSelect
-                    value={form.main_role}
-                    onValueChange={(v) => update("main_role", v as Role)}
-                    placeholder="Pilih role utama"
-                  >
-                    {ROLES.map((r) => (
-                      <SoftSelectItem key={r} value={r}>
-                        {r}
-                      </SoftSelectItem>
-                    ))}
-                  </SoftSelect>
-                </Field>
+              <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
+                Pak Login Pak — komunitas mabar Mobile Legends.
+              </p>
+            </>
+          )}
+        </div>
+      </main>
+    </PlayerBadgesProvider>
+  );
+}
 
-                <Field label="Secondary Role (opsional)">
-                  <SoftSelect
-                    value={form.secondary_role}
-                    onValueChange={(v) => update("secondary_role", v as Role)}
-                    placeholder="Pilih role kedua"
-                  >
-                    {ROLES.map((r) => (
-                      <SoftSelectItem key={r} value={r}>
-                        {r}
-                      </SoftSelectItem>
-                    ))}
-                  </SoftSelect>
-                </Field>
+type ParticipationView = {
+  isLoggedIn: boolean;
+  memberProfile: {
+    _id: string;
+    whatsappName: string;
+    ingameNickname: string;
+    mainRole: string;
+    currentRank: string;
+  } | null;
+  participant: ConvexPlayerRow | null;
+  preferredTeammates: MemberPickerOption[];
+  assignedTeam: string | null;
+  participationMode: "solo" | "party" | null;
+  status: "guest" | "missing_profile" | "not_joined" | "joined" | "assigned" | "cancelled";
+  canEdit: boolean;
+  canLeave: boolean;
+};
 
-                <Field label="Rank" error={errors.rank}>
-                  <SoftSelect
-                    value={form.rank}
-                    onValueChange={(v) => update("rank", v as Rank)}
-                    placeholder="Pilih rank"
-                  >
-                    {RANKS.map((r) => (
-                      <SoftSelectItem key={r} value={r}>
-                        {r}
-                      </SoftSelectItem>
-                    ))}
-                  </SoftSelect>
-                </Field>
+type MemberPickerOption = {
+  _id: string;
+  clerkUserId: string;
+  whatsappName: string;
+  ingameNickname: string;
+  avatar: string | null;
+  mainRole: string;
+  currentRank: string;
+  joinedThisTournament?: boolean;
+};
 
-                <Field label="Status" error={errors.status}>
-                  <SoftSelect
-                    value={form.status}
-                    onValueChange={(v) => update("status", v as Status)}
-                    placeholder="Pilih status"
-                  >
-                    {STATUSES.map((s) => (
-                      <SoftSelectItem key={s} value={s}>
-                        {s}
-                      </SoftSelectItem>
-                    ))}
-                  </SoftSelect>
-                </Field>
+function TournamentParticipationCard({
+  room,
+  roomCode,
+  matches,
+}: {
+  room: Room;
+  roomCode: string;
+  matches: BracketMatchRow[];
+}) {
+  const { user, isLoaded } = useUser();
+  const { openSignIn } = useClerk();
+  const joinSolo = useMutation(anyApi.tournamentParticipation.joinTournamentSolo);
+  const joinParty = useMutation(anyApi.tournamentParticipation.joinTournamentWithParty);
+  const leaveTournament = useMutation(anyApi.tournamentParticipation.leaveTournament);
 
-                {/* Mood is purely fun — never affects split / balance.
-                  * Empty string sentinel maps to "no mood selected" via
-                  * the "__none__" item below (Radix Select disallows
-                  * value=""). */}
-                <Field label="Mood malam ini (opsional)">
-                  <SoftSelect
-                    value={form.mood || undefined}
-                    onValueChange={(v) =>
-                      update("mood", (v === "__none__" ? "" : v) as Mood | "")
-                    }
-                    placeholder="Pilih mood (opsional)"
-                  >
-                    <SoftSelectItem value="__none__">
-                      — Tidak pilih —
-                    </SoftSelectItem>
-                    {MOODS.map((m) => (
-                      <SoftSelectItem key={m} value={m}>
-                        {m}
-                      </SoftSelectItem>
-                    ))}
-                  </SoftSelect>
-                </Field>
+  const participation = useQuery(
+    anyApi.tournamentParticipation.getMyTournamentParticipation,
+    isLoaded
+      ? {
+          clerkUserId: user?.id,
+          roomId: room.id as never,
+        }
+      : "skip",
+  ) as ParticipationView | undefined;
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="soft-button-primary mt-2"
-                >
-                  {submitting ? "Mengirim..." : "Masuk List Mabar"}
-                </button>
-              </form>
-                )}
-              </div>
-            )}
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState<"solo" | "party" | "leave" | null>(null);
 
-            {/* Public sections — visible to everyone (browse mode), per
-             * the Google-Form-style spec. Schedule first (most urgent),
-             * then the participant list (compact + collapsible so it
-             * doesn't dominate mobile). */}
-            {bracket && players && (
-              <PublicBracketSection
-                bracket={bracket.bracket}
-                matches={bracket.matches}
-                players={players}
-                roomTitle={room.title}
-                roomCode={roomCode}
-                winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
-                winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
-                roomMatchAt={room.matchAt}
-                roomTz={room.timezoneLabel}
-              />
-            )}
-            {players && (
-              <PublicParticipantList
-                players={players}
-                roomTitle={room.title}
-                roomCode={roomCode}
-                matches={bracket?.matches ?? EMPTY_MATCHES}
-              />
-            )}
+  useEffect(() => {
+    if (!participation || participation.participationMode !== "party") return;
+    setSelected(participation.preferredTeammates.map((m) => m._id));
+  }, [participation]);
 
-            <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
-              Pak Login Pak — komunitas mabar Mobile Legends.
-            </p>
-          </>
-        )}
+  const options = useQuery(
+    anyApi.tournamentParticipation.listMemberPickerOptions,
+    isLoaded && user && partyOpen
+      ? {
+          clerkUserId: user.id,
+          roomId: room.id as never,
+          search: memberSearch.trim() || undefined,
+        }
+      : "skip",
+  ) as MemberPickerOption[] | undefined;
+
+  const teamLocked = participation?.status === "assigned";
+  const maxFriends = 4;
+
+  const submitSolo = async () => {
+    if (!user) return;
+    setBusy("solo");
+    try {
+      await joinSolo({ clerkUserId: user.id, roomId: room.id as never });
+      setPartyOpen(false);
+      toast.success("Siap pak, lu masuk pool solo. Nanti tinggal tunggu pembagian team.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal masuk pool solo."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const submitParty = async () => {
+    if (!user) return;
+    setBusy("party");
+    try {
+      await joinParty({
+        clerkUserId: user.id,
+        roomId: room.id as never,
+        selectedMemberIds: selected as never,
+      });
+      setPartyOpen(false);
+      toast.success("Pilihan temen mabar disimpan. Admin/system bakal coba masukin satu team.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal simpan pilihan temen."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const leave = async () => {
+    if (!user || !confirm("Keluar dari turney ini pak? Data lu keluar dari pool aktif.")) return;
+    setBusy("leave");
+    try {
+      await leaveTournament({ clerkUserId: user.id, roomId: room.id as never });
+      setPartyOpen(false);
+      setSelected([]);
+      toast.success("Lu sudah keluar dari turney ini.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal keluar dari turney."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleMember = (id: string) => {
+    setSelected((current) => {
+      if (current.includes(id)) return current.filter((x) => x !== id);
+      if (current.length >= maxFriends) {
+        toast.warning(`Maksimal pilih ${maxFriends} temen mabar.`);
+        return current;
+      }
+      return [...current, id];
+    });
+  };
+
+  if (!isLoaded || participation === undefined) {
+    return (
+      <section className="soft-card p-6 text-sm text-[var(--ink-muted)] sm:p-7">
+        Memuat status turney...
+      </section>
+    );
+  }
+
+  if (!user || !participation.isLoggedIn) {
+    return (
+      <section className="soft-card p-6 sm:p-7">
+        <p className="eyebrow">Masuk Turney</p>
+        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Login dulu pak</h2>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Biar bisa ikut turney, cek jadwal, dan dapet notif match.
+        </p>
+        <button
+          type="button"
+          onClick={() => openSignIn({ fallbackRedirectUrl: `/room/${roomCode}` })}
+          className="soft-button-primary mt-5"
+        >
+          Login dengan Gmail
+        </button>
+      </section>
+    );
+  }
+
+  if (participation.status === "missing_profile") {
+    return (
+      <section className="soft-card p-6 sm:p-7">
+        <p className="eyebrow">Profil Member</p>
+        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Lengkapi profil dulu pak</h2>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Cukup isi data member PLP sekali aja. Habis itu ikut turney tinggal pilih cara masuk.
+        </p>
+        <Link
+          to="/complete-profile"
+          className="soft-button-primary mt-5 inline-flex justify-center"
+        >
+          Lengkapi Profil
+        </Link>
+      </section>
+    );
+  }
+
+  if (teamLocked) {
+    return (
+      <section className="soft-card p-6 sm:p-7">
+        <p className="eyebrow">Masuk Turney</p>
+        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Team Lu Sudah Dibentuk</h2>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Tinggal siap-siap match pak. Kalau mau ubah, hubungi admin.
+        </p>
+        <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+          <div className="flex items-center gap-3">
+            <TeamLogo team={participation.assignedTeam ?? "Team"} size="md" />
+            <div>
+              <p className="text-xs text-[var(--ink-muted)]">Team</p>
+              <p className="font-bold text-[var(--ink)]">{participation.assignedTeam}</p>
+            </div>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <a href="#daftar-player" className="soft-button-secondary inline-flex justify-center">
+            Lihat Team
+          </a>
+          <Link to="/jadwal" className="soft-button-primary inline-flex justify-center">
+            Cek Jadwal
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const joined = participation.status === "joined";
+  const partyMode = joined && participation.participationMode === "party";
+  const cancelled = participation.status === "cancelled";
+
+  return (
+    <section className="soft-card p-6 sm:p-7">
+      <p className="eyebrow">Masuk Turney</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">
+        {partyMode
+          ? "Lu Ikut Bareng Temen"
+          : joined
+            ? "Lu Sudah Masuk Pool Solo"
+            : "Pilih Cara Ikut Turney"}
+      </h2>
+      <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+        {partyMode
+          ? "Admin/system bakal coba masukin lu bareng pilihan temen di bawah."
+          : joined
+            ? "Nanti admin/system bakal assign team. Pantau jadwal dan notif turney ya pak."
+            : cancelled
+              ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"
+              : "Mau masuk pool solo atau bareng temen mabar?"}
+      </p>
+
+      {participation.memberProfile && (
+        <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm">
+          <p className="font-bold text-[var(--ink)]">
+            {participation.memberProfile.ingameNickname}
+          </p>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            {participation.memberProfile.mainRole} · {participation.memberProfile.currentRank}
+          </p>
+        </div>
+      )}
+
+      {partyMode && participation.preferredTeammates.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Temen pilihan
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {participation.preferredTeammates.map((m) => (
+              <span
+                key={m._id}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)]"
+              >
+                {m.ingameNickname}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={submitSolo}
+          disabled={busy !== null}
+          className={joined && !partyMode ? "soft-button-secondary" : "soft-button-primary"}
+        >
+          {busy === "solo" ? "Nyimpen..." : partyMode ? "Ubah Jadi Solo" : "Ikut Solo"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPartyOpen((v) => !v)}
+          disabled={busy !== null}
+          className="soft-button-secondary"
+        >
+          {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
+        </button>
       </div>
 
-      
-    </main>
-    </PlayerBadgesProvider>
+      {partyOpen && (
+        <div className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+          <h3 className="font-bold text-[var(--ink)]">Pilih Temen Mabar</h3>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            Maksimal pilih 4 orang. Nanti admin/system bakal coba masukin satu team.
+          </p>
+          <input
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            placeholder="Cari nickname atau nama..."
+            className="soft-input mt-3 w-full"
+          />
+          <div className="mt-3 max-h-72 space-y-2 overflow-auto pr-1">
+            {options === undefined ? (
+              <p className="py-4 text-center text-sm text-[var(--ink-muted)]">Memuat member...</p>
+            ) : options.length === 0 ? (
+              <p className="py-4 text-center text-sm text-[var(--ink-muted)]">
+                Belum ada member lain yang bisa dipilih.
+              </p>
+            ) : (
+              options.map((m) => {
+                const active = selected.includes(m._id);
+                return (
+                  <button
+                    key={m._id}
+                    type="button"
+                    onClick={() => toggleMember(m._id)}
+                    className={
+                      "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors " +
+                      (active
+                        ? "border-[var(--action)] bg-[var(--action)]/10"
+                        : "border-[var(--line)] bg-white/60 hover:bg-white")
+                    }
+                  >
+                    <span>
+                      <span className="block text-sm font-bold text-[var(--ink)]">
+                        {m.ingameNickname}
+                      </span>
+                      <span className="block text-xs text-[var(--ink-muted)]">
+                        {m.mainRole} · {m.currentRank}
+                        {m.joinedThisTournament ? " · sudah ikut" : " · prefer"}
+                      </span>
+                    </span>
+                    <span
+                      className={
+                        "grid h-5 w-5 place-items-center rounded-full border text-[11px] font-bold " +
+                        (active
+                          ? "border-[var(--action)] bg-[var(--action)] text-white"
+                          : "border-[var(--line-strong)] text-transparent")
+                      }
+                    >
+                      ✓
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={submitParty}
+            disabled={busy !== null || selected.length === 0}
+            className="soft-button-primary mt-4 w-full disabled:opacity-50"
+          >
+            {busy === "party" ? "Nyimpen..." : "Simpan Pilihan"}
+          </button>
+        </div>
+      )}
+
+      {joined && (
+        <button
+          type="button"
+          onClick={leave}
+          disabled={busy !== null}
+          className="mt-4 text-sm font-semibold text-red-700 underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          {busy === "leave" ? "Keluar..." : "Keluar dari Turney"}
+        </button>
+      )}
+
+      {!joined && !cancelled && (
+        <p className="mt-4 text-xs text-[var(--ink-muted)]">
+          Pilihan ini buat bantu admin/system bagi team. Masih bisa diubah sebelum team dikunci.
+        </p>
+      )}
+      {matches.length > 0 && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          Jadwal match sudah tersedia di bawah.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -819,9 +980,7 @@ function Field({
         {label}
       </span>
       {children}
-      {error && (
-        <span className="mt-1 block text-xs text-destructive">{error}</span>
-      )}
+      {error && <span className="mt-1 block text-xs text-destructive">{error}</span>}
     </label>
   );
 }
@@ -866,31 +1025,20 @@ function SubmittedConfirmationCard({
   // (case-insensitive). Lock + Convex are independent sources of truth;
   // we prefer the Convex row when present so post-split state (team +
   // assigned role) is visible.
-  const me =
-    players?.find(
-      (p) => p.nickname.toLowerCase() === lock.nickname.toLowerCase(),
-    ) ?? null;
-  const vm: ConfirmationViewModel = derivePersonalConfirmation(
-    me,
-    players ?? [],
-    lock.nickname,
-  );
+  const me = players?.find((p) => p.nickname.toLowerCase() === lock.nickname.toLowerCase()) ?? null;
+  const vm: ConfirmationViewModel = derivePersonalConfirmation(me, players ?? [], lock.nickname);
 
   // Tail message — what the user should do next. Derived from the
   // confirmation state and from whether a bracket exists yet.
   let tail: string;
   if (vm.kind === "HasTeam") {
-    tail = bracketReady
-      ? "Cek Jadwal Match di bawah."
-      : "Menunggu admin generate match schedule.";
+    tail = bracketReady ? "Cek Jadwal Match di bawah." : "Menunggu admin generate match schedule.";
   } else if (vm.kind === "Cadangan") {
     tail = "Tunggu info admin kalau ada slot tambahan.";
   } else if (vm.kind === "Waiting") {
     tail = "Cek lagi setelah admin generate team.";
   } else {
-    tail = bracketReady
-      ? "Cek Jadwal Match di bawah."
-      : "Menunggu admin melakukan split team.";
+    tail = bracketReady ? "Cek Jadwal Match di bawah." : "Menunggu admin melakukan split team.";
   }
 
   return (
@@ -911,9 +1059,7 @@ function SubmittedConfirmationCard({
             : "mt-4"
         }
       >
-        {vm.kind === "HasTeam" && (
-          <TeamLogo team={vm.teamName} size="xl" />
-        )}
+        {vm.kind === "HasTeam" && <TeamLogo team={vm.teamName} size="xl" />}
         <div className="min-w-0">
           <p
             className="text-base font-semibold"
@@ -937,9 +1083,7 @@ function SubmittedConfirmationCard({
               </div>
               <div className="flex flex-wrap gap-x-2">
                 <dt className="text-[var(--ink-muted)]">Role final:</dt>
-                <dd className="font-semibold text-[var(--ink)]">
-                  {vm.finalRole}
-                </dd>
+                <dd className="font-semibold text-[var(--ink)]">{vm.finalRole}</dd>
               </div>
             </dl>
           )}
@@ -952,9 +1096,7 @@ function SubmittedConfirmationCard({
               {vm.preferRoles && (
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
-                  <dd className="font-medium text-[var(--ink)]">
-                    {vm.preferRoles}
-                  </dd>
+                  <dd className="font-medium text-[var(--ink)]">{vm.preferRoles}</dd>
                 </div>
               )}
             </dl>
@@ -963,16 +1105,12 @@ function SubmittedConfirmationCard({
             <dl className="mt-2 space-y-1 text-sm">
               <div className="flex flex-wrap gap-x-2">
                 <dt className="text-[var(--ink-muted)]">Status:</dt>
-                <dd className="font-semibold text-[var(--ink)]">
-                  Menunggu admin split team
-                </dd>
+                <dd className="font-semibold text-[var(--ink)]">Menunggu admin split team</dd>
               </div>
               {vm.preferRoles && (
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
-                  <dd className="font-medium text-[var(--ink)]">
-                    {vm.preferRoles}
-                  </dd>
+                  <dd className="font-medium text-[var(--ink)]">{vm.preferRoles}</dd>
                 </div>
               )}
             </dl>
@@ -982,10 +1120,7 @@ function SubmittedConfirmationCard({
       </div>
 
       {/* Bottom: helper / what's next. */}
-      <p
-        className="mt-4 text-xs"
-        style={{ color: "var(--ink-muted)" }}
-      >
+      <p className="mt-4 text-xs" style={{ color: "var(--ink-muted)" }}>
         {tail}
       </p>
 
@@ -1022,8 +1157,7 @@ function SubmittedConfirmationCard({
             playerTeamName: vm.teamName,
             playerStatus: me?.status ?? "Ready",
             matches,
-            resolveCode: (n) =>
-              n ? findBrandedTeamByName(n).code : "",
+            resolveCode: (n) => (n ? findBrandedTeamByName(n).code : ""),
           })}
         />
       )}
@@ -1071,9 +1205,7 @@ function ShareMyTeamButton({
   async function onCopy() {
     const me = findBrandedTeamByName(teamName);
     const opponentName = findOpponentTeamName(teamName, matches);
-    const opponentCode = opponentName
-      ? findBrandedTeamByName(opponentName).code
-      : null;
+    const opponentCode = opponentName ? findBrandedTeamByName(opponentName).code : null;
     const text = buildShareText({
       nickname,
       teamName,
@@ -1104,9 +1236,7 @@ function ShareMyTeamButton({
     try {
       const branded = findBrandedTeamByName(teamName);
       const opponentName = findOpponentTeamName(teamName, matches);
-      const opponentBranded = opponentName
-        ? findBrandedTeamByName(opponentName)
-        : null;
+      const opponentBranded = opponentName ? findBrandedTeamByName(opponentName) : null;
       const opponentCode = opponentBranded ? opponentBranded.code : null;
       const role = (finalRole || "").trim() || "Flex";
       setCardData({
@@ -1144,10 +1274,7 @@ function ShareMyTeamButton({
           img.addEventListener("load", done);
           img.addEventListener("error", done);
         });
-      await Promise.all([
-        waitForImg(logoRef.current),
-        waitForImg(opponentLogoRef.current),
-      ]);
+      await Promise.all([waitForImg(logoRef.current), waitForImg(opponentLogoRef.current)]);
       if (!cardRef.current) throw new Error("card not mounted");
       // Dynamic import — keeps html-to-image out of the initial
       // bundle for users who never click Download.
@@ -1221,10 +1348,7 @@ function ShareMyTeamButton({
  * no scheduled match yet (e.g. bracket not generated, or team is
  * waiting for a previous round to finish).
  */
-function findOpponentTeamName(
-  myTeamName: string,
-  matches: BracketMatchRow[],
-): string | null {
+function findOpponentTeamName(myTeamName: string, matches: BracketMatchRow[]): string | null {
   for (const m of matches) {
     if (m.status === "Bye") continue;
     if (m.teamAName === myTeamName && m.teamBName) return m.teamBName;
@@ -1280,24 +1404,16 @@ function PublicParticipantListImpl({
   }, [players]);
 
   if (players.length === 0) {
-    return (
-      <div className="soft-card-empty mt-6">
-        Belum ada player yang masuk list.
-      </div>
-    );
+    return <div className="soft-card-empty mt-6">Belum ada player yang masuk list.</div>;
   }
 
   const hasTeams = groups.teamGroups.length > 0;
 
   return (
-    <section className="mt-6">
+    <section id="daftar-player" className="mt-6">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">
-          Daftar Player
-        </h2>
-        <span className="text-xs text-[var(--ink-muted)]">
-          {players.length} player
-        </span>
+        <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
+        <span className="text-xs text-[var(--ink-muted)]">{players.length} player</span>
       </div>
 
       {hasTeams ? (
@@ -1402,9 +1518,7 @@ async function copyTeamLineup({
 }) {
   const me = findBrandedTeamByName(teamName);
   const opponentName = findOpponentTeamName(teamName, matches);
-  const opponentCode = opponentName
-    ? findBrandedTeamByName(opponentName).code
-    : null;
+  const opponentCode = opponentName ? findBrandedTeamByName(opponentName).code : null;
   const text = buildTeamLineupShareText({
     roomTitle,
     teamName,
@@ -1451,8 +1565,7 @@ function PublicTeamGroupCard({
   // Copy-lineup pill is shown only on real teams (not 'Belum Dibagi
   // Team'), only when the team has at least one player. Hidden for
   // Cadangan / unassigned per spec.
-  const showCopyLineup =
-    !unassigned && onCopyLineup !== undefined && players.length > 0;
+  const showCopyLineup = !unassigned && onCopyLineup !== undefined && players.length > 0;
   return (
     <div>
       {/* Header row: toggle button + meta + (optional) copy pill,
@@ -1472,9 +1585,7 @@ function PublicTeamGroupCard({
         >
           <span className="flex min-w-0 items-center gap-3">
             {unassigned ? (
-              <span className="text-sm font-semibold text-[var(--ink)]">
-                {teamName}
-              </span>
+              <span className="text-sm font-semibold text-[var(--ink)]">{teamName}</span>
             ) : (
               <TeamBadge team={teamName} size="md" />
             )}
@@ -1563,7 +1674,9 @@ function PlayerCompactRow({ player }: { player: Player }) {
       className={
         "rounded-lg border bg-[var(--surface-frame)] px-3 py-2 " +
         (topBadge
-          ? BADGE_STYLE[topBadge.tier].ring + " border-transparent " + BADGE_STYLE[topBadge.tier].glow
+          ? BADGE_STYLE[topBadge.tier].ring +
+            " border-transparent " +
+            BADGE_STYLE[topBadge.tier].glow
           : "border-[var(--line)]")
       }
     >
@@ -1573,17 +1686,11 @@ function PlayerCompactRow({ player }: { player: Player }) {
             <span className="truncate">{primary}</span>
             <PlayerBadgeChip nickname={player.nickname} size="xs" />
           </div>
-          {secondary && (
-            <div className="truncate text-xs text-[var(--ink-muted)]">
-              {secondary}
-            </div>
-          )}
+          {secondary && <div className="truncate text-xs text-[var(--ink-muted)]">{secondary}</div>}
         </div>
         <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
           {player.rank}
-          {!player.is_valid && (
-            <span className="ml-1 text-destructive">· Invalid</span>
-          )}
+          {!player.is_valid && <span className="ml-1 text-destructive">· Invalid</span>}
         </span>
       </div>
     </li>
@@ -1698,8 +1805,7 @@ function PublicBracketSectionImpl({
           ? `${window.location.origin}/room/${roomCode}`
           : `/room/${roomCode}`,
       matches,
-      resolveCode: (name) =>
-        name ? findBrandedTeamByName(name).code : "",
+      resolveCode: (name) => (name ? findBrandedTeamByName(name).code : ""),
     });
     try {
       if (navigator?.clipboard?.writeText) {
@@ -1776,8 +1882,9 @@ function PublicBracketSectionImpl({
           </button>
         </div>
       )}
-      {bracket.status === "Finished" && bracket.championTeamName && (
-        winnerPhotoLandscapeUrl || winnerPhotoPortraitUrl ? (
+      {bracket.status === "Finished" &&
+        bracket.championTeamName &&
+        (winnerPhotoLandscapeUrl || winnerPhotoPortraitUrl ? (
           <figure className="mt-3 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
             <picture>
               {winnerPhotoPortraitUrl && (
@@ -1791,14 +1898,10 @@ function PublicBracketSectionImpl({
               />
             </picture>
             <figcaption className="flex items-center justify-between gap-2 border-t border-[var(--line)] px-3 py-2">
-              <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
-                Juara
-              </span>
+              <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">Juara</span>
               <button
                 type="button"
-                onClick={() =>
-                  setLineupTeam(bracket.championTeamName ?? null)
-                }
+                onClick={() => setLineupTeam(bracket.championTeamName ?? null)}
                 className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
                 title="Lihat lineup juara"
               >
@@ -1808,22 +1911,17 @@ function PublicBracketSectionImpl({
           </figure>
         ) : (
           <div className="soft-card mt-3 flex items-baseline justify-between">
-            <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
-              Juara
-            </span>
+            <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">Juara</span>
             <button
               type="button"
-              onClick={() =>
-                setLineupTeam(bracket.championTeamName ?? null)
-              }
+              onClick={() => setLineupTeam(bracket.championTeamName ?? null)}
               className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
               title="Lihat lineup juara"
             >
               <TeamBadge team={bracket.championTeamName} size="md" />
             </button>
           </div>
-        )
-      )}
+        ))}
       {viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
@@ -1855,229 +1953,212 @@ function PublicBracketSectionImpl({
           />
         </div>
       ) : (
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...grouped.keys()]
-          .sort((a, b) => a - b)
-          .map((round) => (
-            <div key={round} className="soft-card">
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
-                {roundLabel(round, totalRounds)}
-              </h3>
-              {/* One outer card per round, divided rows inside.
-               * Removes the "card-inside-card" feel without
-               * sacrificing match separation. */}
-              <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
-                {(grouped.get(round) ?? []).map((m) => {
-                  if (m.status === "Bye") {
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {[...grouped.keys()]
+            .sort((a, b) => a - b)
+            .map((round) => (
+              <div key={round} className="soft-card">
+                <h3 className="text-sm font-semibold text-[var(--ink)]">
+                  {roundLabel(round, totalRounds)}
+                </h3>
+                {/* One outer card per round, divided rows inside.
+                 * Removes the "card-inside-card" feel without
+                 * sacrificing match separation. */}
+                <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
+                  {(grouped.get(round) ?? []).map((m) => {
+                    if (m.status === "Bye") {
+                      return (
+                        <li key={m._id} className="py-3 first:pt-0 last:pb-0">
+                          <span className="text-xs text-[var(--ink-muted)]">
+                            Match {m.matchNumber}:
+                          </span>{" "}
+                          {m.byeTeamName && (
+                            <button
+                              type="button"
+                              onClick={() => setLineupTeam(m.byeTeamName!)}
+                              className="inline-flex rounded-md p-0.5 align-middle transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                              title="Lihat lineup tim"
+                            >
+                              <TeamBadge team={m.byeTeamName} size="sm" />
+                            </button>
+                          )}{" "}
+                          <span className="text-xs text-[var(--ink-muted)]">mendapat BYE</span>
+                        </li>
+                      );
+                    }
+                    const expanded = openMatchId === m._id;
+                    // Resolve branded identities once so the layout below
+                    // can render code (primary) and full name (secondary)
+                    // on separate rows without crossing into the "vs"
+                    // center cell.
+                    const brandedA = m.teamAName ? findBrandedTeamByName(m.teamAName) : null;
+                    const brandedB = m.teamBName ? findBrandedTeamByName(m.teamBName) : null;
+                    const center =
+                      m.status === "Finished" && m.winnerTeamName
+                        ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
+                        : "vs";
                     return (
-                      <li
-                        key={m._id}
-                        className="py-3 first:pt-0 last:pb-0"
-                      >
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          Match {m.matchNumber}:
-                        </span>{" "}
-                        {m.byeTeamName && (
-                          <button
-                            type="button"
-                            onClick={() => setLineupTeam(m.byeTeamName!)}
-                            className="inline-flex rounded-md p-0.5 align-middle transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
-                            title="Lihat lineup tim"
-                          >
-                            <TeamBadge team={m.byeTeamName} size="sm" />
-                          </button>
-                        )}{" "}
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          mendapat BYE
-                        </span>
-                      </li>
-                    );
-                  }
-                  const expanded = openMatchId === m._id;
-                  // Resolve branded identities once so the layout below
-                  // can render code (primary) and full name (secondary)
-                  // on separate rows without crossing into the "vs"
-                  // center cell.
-                  const brandedA = m.teamAName
-                    ? findBrandedTeamByName(m.teamAName)
-                    : null;
-                  const brandedB = m.teamBName
-                    ? findBrandedTeamByName(m.teamBName)
-                    : null;
-                  const center =
-                    m.status === "Finished" && m.winnerTeamName
-                      ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
-                      : "vs";
-                  return (
-                    <li key={m._id} className="py-3 first:pt-0 last:pb-0">
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() =>
-                          setOpenMatchId(expanded ? null : m._id)
-                        }
-                        onKeyDown={(e) => {
-                          // Only the outer row should toggle the
-                          // accordion. When focus is on a nested
-                          // team button (lineup tap-target),
-                          // Enter/Space must hit that button only —
-                          // the bubbled event would otherwise also
-                          // expand/collapse the row.
-                          if (e.currentTarget !== e.target) return;
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setOpenMatchId(expanded ? null : m._id);
+                      <li key={m._id} className="py-3 first:pt-0 last:pb-0">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setOpenMatchId(expanded ? null : m._id)}
+                          onKeyDown={(e) => {
+                            // Only the outer row should toggle the
+                            // accordion. When focus is on a nested
+                            // team button (lineup tap-target),
+                            // Enter/Space must hit that button only —
+                            // the bubbled event would otherwise also
+                            // expand/collapse the row.
+                            if (e.currentTarget !== e.target) return;
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setOpenMatchId(expanded ? null : m._id);
+                            }
+                          }}
+                          className={
+                            // Compact match-row, not a card. Tap target
+                            // ~44px on mobile via px-4 py-3. Active
+                            // state: subtle ring + soft bg only — no
+                            // border rail competing with team codes.
+                            // Radius 16px sits between the parent
+                            // soft-card (26px) and the inner row.
+                            // role=button instead of <button> so each
+                            // team logo+code can be its own nested
+                            // <button> for the lineup-tap UX (HTML
+                            // forbids button-in-button).
+                            "block w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40 " +
+                            (expanded
+                              ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/35"
+                              : "hover:bg-[var(--surface-frame)]")
                           }
-                        }}
-                        className={
-                          // Compact match-row, not a card. Tap target
-                          // ~44px on mobile via px-4 py-3. Active
-                          // state: subtle ring + soft bg only — no
-                          // border rail competing with team codes.
-                          // Radius 16px sits between the parent
-                          // soft-card (26px) and the inner row.
-                          // role=button instead of <button> so each
-                          // team logo+code can be its own nested
-                          // <button> for the lineup-tap UX (HTML
-                          // forbids button-in-button).
-                          "block w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40 " +
-                          (expanded
-                            ? "bg-[var(--surface-frame)] ring-1 ring-[var(--ink-muted)]/35"
-                            : "hover:bg-[var(--surface-frame)]")
-                        }
-                        aria-expanded={expanded}
-                      >
-                        {/* Row 1: match number + status */}
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                            Match {m.matchNumber}
-                          </span>
-                          {m.status === "Finished" && m.winnerTeamName && (
-                            <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                              Selesai
+                          aria-expanded={expanded}
+                        >
+                          {/* Row 1: match number + status */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                              Match {m.matchNumber}
                             </span>
-                          )}
-                        </div>
-                        {/* Row 2: matchup row — logo + CODE | vs |
-                         * CODE + logo. The 1fr/auto/1fr grid + min-w-0
-                         * cells guarantee the center "vs" can never be
-                         * pushed off-axis. */}
-                        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                          {brandedA && m.teamAName ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLineupTeam(m.teamAName!);
-                              }}
-                              className="flex min-w-0 items-center gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
-                              title="Lihat lineup tim"
-                            >
-                              <TeamLogo team={brandedA} size="sm" />
-                              <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
-                                {brandedA.code}
+                            {m.status === "Finished" && m.winnerTeamName && (
+                              <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                                Selesai
                               </span>
-                            </button>
-                          ) : (
-                            <span className="flex min-w-0 items-center gap-2 text-[var(--ink-muted)]">
-                              —
-                            </span>
-                          )}
-                          <span className="px-1 text-xs uppercase tracking-wider text-[var(--ink-muted)]">
-                            {center}
-                          </span>
-                          {brandedB && m.teamBName ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLineupTeam(m.teamBName!);
-                              }}
-                              className="flex min-w-0 items-center justify-end gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
-                              title="Lihat lineup tim"
-                            >
-                              <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
-                                {brandedB.code}
+                            )}
+                          </div>
+                          {/* Row 2: matchup row — logo + CODE | vs |
+                           * CODE + logo. The 1fr/auto/1fr grid + min-w-0
+                           * cells guarantee the center "vs" can never be
+                           * pushed off-axis. */}
+                          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                            {brandedA && m.teamAName ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLineupTeam(m.teamAName!);
+                                }}
+                                className="flex min-w-0 items-center gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                                title="Lihat lineup tim"
+                              >
+                                <TeamLogo team={brandedA} size="sm" />
+                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
+                                  {brandedA.code}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="flex min-w-0 items-center gap-2 text-[var(--ink-muted)]">
+                                —
                               </span>
-                              <TeamLogo team={brandedB} size="sm" />
-                            </button>
-                          ) : (
-                            <span className="flex min-w-0 items-center justify-end gap-2 text-[var(--ink-muted)]">
-                              —
-                            </span>
-                          )}
-                        </div>
-                        {/* Row 3: secondary full team names. Same
-                         * 3-col grid so left/right names never cross
-                         * the center column. */}
-                        {(brandedA || brandedB) && (
-                          <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                            <span className="truncate">
-                              {brandedA?.name ?? ""}
-                            </span>
-                            <span aria-hidden className="invisible select-none px-1 text-xs">
+                            )}
+                            <span className="px-1 text-xs uppercase tracking-wider text-[var(--ink-muted)]">
                               {center}
                             </span>
-                            <span className="truncate text-right">
-                              {brandedB?.name ?? ""}
+                            {brandedB && m.teamBName ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLineupTeam(m.teamBName!);
+                                }}
+                                className="flex min-w-0 items-center justify-end gap-2 rounded-md p-1 -m-1 transition-colors hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                                title="Lihat lineup tim"
+                              >
+                                <span className="truncate text-lg font-bold tracking-tight text-[var(--ink)]">
+                                  {brandedB.code}
+                                </span>
+                                <TeamLogo team={brandedB} size="sm" />
+                              </button>
+                            ) : (
+                              <span className="flex min-w-0 items-center justify-end gap-2 text-[var(--ink-muted)]">
+                                —
+                              </span>
+                            )}
+                          </div>
+                          {/* Row 3: secondary full team names. Same
+                           * 3-col grid so left/right names never cross
+                           * the center column. */}
+                          {(brandedA || brandedB) && (
+                            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                              <span className="truncate">{brandedA?.name ?? ""}</span>
+                              <span aria-hidden className="invisible select-none px-1 text-xs">
+                                {center}
+                              </span>
+                              <span className="truncate text-right">{brandedB?.name ?? ""}</span>
+                            </div>
+                          )}
+                          {m.status === "Finished" && m.winnerTeamName && (
+                            <div className="mt-1.5 text-xs text-[var(--ink-muted)]">
+                              Pemenang:{" "}
+                              <span className="font-medium text-[var(--ink)]">
+                                {m.winnerTeamName}
+                              </span>
+                            </div>
+                          )}
+                          {/* Footer: small outlined pill — visible and
+                           * tappable but not competing with team codes.
+                           * Whole row is the tap target; this is the
+                           * affordance label. */}
+                          <div className="mt-2 flex justify-end">
+                            <span
+                              className={
+                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] " +
+                                (expanded
+                                  ? "border-[var(--line-strong)] font-semibold text-[var(--ink)]"
+                                  : "border-[var(--line)] font-medium text-[var(--ink-secondary)]")
+                              }
+                              aria-hidden
+                            >
+                              {expanded ? "Tutup" : "Lihat roster"}
                             </span>
                           </div>
-                        )}
-                        {m.status === "Finished" && m.winnerTeamName && (
-                          <div className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                            Pemenang:{" "}
-                            <span className="font-medium text-[var(--ink)]">
-                              {m.winnerTeamName}
-                            </span>
+                        </div>
+                        {/* Roster DOM is rendered ONLY for the currently
+                         * expanded match. Closed matches stay light.
+                         * The roster panel sits flush under the
+                         * highlighted match button so it reads as a
+                         * continuation, not a separate card. */}
+                        {expanded && (
+                          <div className="mt-2 px-1 pb-1 pt-3 sm:px-2 sm:pt-4">
+                            <MatchRosterPanel
+                              teamAName={m.teamAName}
+                              teamBName={m.teamBName}
+                              rosterFor={rosterFor}
+                              mvpDisplayName={(() => {
+                                if (!m.mvpPlayerId) return undefined;
+                                const mvp = players.find((p) => p.id === m.mvpPlayerId);
+                                if (!mvp) return undefined;
+                                return (mvp.nickname || mvp.name).trim() || undefined;
+                              })()}
+                            />
                           </div>
                         )}
-                        {/* Footer: small outlined pill — visible and
-                         * tappable but not competing with team codes.
-                         * Whole row is the tap target; this is the
-                         * affordance label. */}
-                        <div className="mt-2 flex justify-end">
-                          <span
-                            className={
-                              "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] " +
-                              (expanded
-                                ? "border-[var(--line-strong)] font-semibold text-[var(--ink)]"
-                                : "border-[var(--line)] font-medium text-[var(--ink-secondary)]")
-                            }
-                            aria-hidden
-                          >
-                            {expanded ? "Tutup" : "Lihat roster"}
-                          </span>
-                        </div>
-                      </div>
-                      {/* Roster DOM is rendered ONLY for the currently
-                       * expanded match. Closed matches stay light.
-                       * The roster panel sits flush under the
-                       * highlighted match button so it reads as a
-                       * continuation, not a separate card. */}
-                      {expanded && (
-                        <div className="mt-2 px-1 pb-1 pt-3 sm:px-2 sm:pt-4">
-                          <MatchRosterPanel
-                            teamAName={m.teamAName}
-                            teamBName={m.teamBName}
-                            rosterFor={rosterFor}
-                            mvpDisplayName={(() => {
-                              if (!m.mvpPlayerId) return undefined;
-                              const mvp = players.find(
-                                (p) => p.id === m.mvpPlayerId,
-                              );
-                              if (!mvp) return undefined;
-                              return (mvp.nickname || mvp.name).trim() || undefined;
-                            })()}
-                          />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-      </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+        </div>
       )}
       <TeamLineupSheet
         teamName={lineupTeam}
@@ -2136,13 +2217,7 @@ function MatchRosterPanel({
   );
 }
 
-function RosterColumn({
-  name,
-  players,
-}: {
-  name?: string;
-  players: Player[];
-}) {
+function RosterColumn({ name, players }: { name?: string; players: Player[] }) {
   const badgeMap = usePlayerBadgeMap();
   if (!name) return null;
   return (
@@ -2158,9 +2233,7 @@ function RosterColumn({
         {name}
       </h4>
       {players.length === 0 ? (
-        <p className="mt-3 text-xs text-[var(--ink-muted)]">
-          Roster belum tersedia.
-        </p>
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">Roster belum tersedia.</p>
       ) : (
         // One soft surface per team. Players inside are separated by
         // a hairline divider — premium feel without a per-player
@@ -2176,7 +2249,10 @@ function RosterColumn({
             return (
               <li
                 key={p.id}
-                className={"px-3.5 py-3 " + (topBadgeOf(resolveBadges(badgeMap, p.nickname)) ? "bg-amber-50/60" : "")}
+                className={
+                  "px-3.5 py-3 " +
+                  (topBadgeOf(resolveBadges(badgeMap, p.nickname)) ? "bg-amber-50/60" : "")
+                }
               >
                 <div
                   className="flex items-center gap-1.5 text-[15px] font-semibold leading-tight text-[var(--ink)]"
@@ -2191,13 +2267,9 @@ function RosterColumn({
                     style={{ overflowWrap: "anywhere" }}
                   >
                     {showName && <span>{nameTrim}</span>}
-                    {showName && role && (
-                      <span className="mx-1.5 text-[var(--ink-muted)]">·</span>
-                    )}
+                    {showName && role && <span className="mx-1.5 text-[var(--ink-muted)]">·</span>}
                     {role && (
-                      <span className="font-medium text-[var(--ink-secondary)]">
-                        {role}
-                      </span>
+                      <span className="font-medium text-[var(--ink-secondary)]">{role}</span>
                     )}
                   </div>
                 )}
@@ -2209,7 +2281,6 @@ function RosterColumn({
     </section>
   );
 }
-
 
 // PERF: Wrap the public sections in React.memo so typing in the
 // RoomForm doesn't re-render the (large) bracket + Daftar Player

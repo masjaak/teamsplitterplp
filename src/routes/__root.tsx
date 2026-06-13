@@ -1,4 +1,12 @@
-import { ClerkProvider, ClerkLoaded, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/tanstack-react-start";
+import {
+  ClerkProvider,
+  ClerkLoaded,
+  Show,
+  SignIn,
+  SignUp,
+  useAuth,
+  useUser,
+} from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
@@ -121,8 +129,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icon-512.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192.png" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       // Resource hints — open TCP / TLS to third-party origins early
@@ -286,7 +294,9 @@ function RootComponent() {
   // <SignIn />. Both components run in the same auth-gated container
   // — only the visible Clerk card differs.
   const router = useRouter();
-  const isSignUpPath = router.state.location.pathname.startsWith("/sign-up");
+  const pathname = router.state.location.pathname;
+  const isSignUpPath = pathname.startsWith("/sign-up");
+  const isPublicRoomRoute = pathname.startsWith("/room/");
 
   // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
   // "/#/sso-callback") so we can paint our PLP-branded overlay instead
@@ -338,8 +348,7 @@ function RootComponent() {
       if (cancelled) return;
       update();
       const activeAuthHash =
-        window.location.hash.includes("sso-callback") ||
-        window.location.hash.includes("verify");
+        window.location.hash.includes("sso-callback") || window.location.hash.includes("verify");
       t = window.setTimeout(poll, activeAuthHash ? 200 : 1000);
     };
     t = window.setTimeout(poll, 200);
@@ -402,39 +411,38 @@ function RootComponent() {
             <SignedInWithProfileGate />
           </Show>
           <Show when="signed-out">
-          {/* Clerk's OAuth callback step shows an empty card with a tiny
+            {/* Clerk's OAuth callback step shows an empty card with a tiny
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-          {isSsoCallback && (
-            <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />
-          )}
-          <main className="page-shell calm flex min-h-screen items-center justify-center">
-            <div className="w-full max-w-md">
-              <div className="mb-6 text-center">
-                <p className="eyebrow">Pak Login Pak</p>
-                <h1 className="hero-display-md mt-1">Team Splitter</h1>
-                <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                  {isSignUpPath
-                    ? "Daftar akun baru Pak. Pakai Google atau email."
-                    : "Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis."}
-                </p>
-              </div>
-              {isSignUpPath ? (
-                <SignUp signInUrl="/" />
-              ) : (
-                <SignIn signUpUrl="/sign-up" />
-              )}
-            </div>
-          </main>
-        </Show>
+            {isPublicRoomRoute ? (
+              <Outlet />
+            ) : (
+              <>
+                {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
+                <main className="page-shell calm flex min-h-screen items-center justify-center">
+                  <div className="w-full max-w-md">
+                    <div className="mb-6 text-center">
+                      <p className="eyebrow">Pak Login Pak</p>
+                      <h1 className="hero-display-md mt-1">Team Splitter</h1>
+                      <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                        {isSignUpPath
+                          ? "Daftar akun baru Pak. Pakai Google atau email."
+                          : "Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis."}
+                      </p>
+                    </div>
+                    {isSignUpPath ? <SignUp signInUrl="/" /> : <SignIn signUpUrl="/sign-up" />}
+                  </div>
+                </main>
+              </>
+            )}
+          </Show>
         </ClerkLoaded>
         <Toaster position="top-center" richColors />
       </ConvexProvider>
     </QueryClientProvider>
   );
 }
-
 
 /**
  * Renders the signed-in app, but first checks if the Clerk user has
@@ -487,9 +495,9 @@ function SignedInWithProfileGate() {
   // Member routes get the PWA shell (5-tab bottom nav). Admin routes
   // stay desktop-only — bracket editor etc. need wider screens.
   const memberShellRoutes = ["/", "/jadwal", "/map", "/history", "/profile"];
-  const showMobileShell = memberShellRoutes.some(
-    (r) => pathname === r || pathname.startsWith(r + "/"),
-  ) && !pathname.startsWith("/admin");
+  const showMobileShell =
+    memberShellRoutes.some((r) => pathname === r || pathname.startsWith(r + "/")) &&
+    !pathname.startsWith("/admin");
 
   return (
     <>

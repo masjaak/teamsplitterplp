@@ -3,7 +3,7 @@
 // Phase 8 — Match attendance reminder push (Node action runtime).
 //
 // Cron-driven: every 15 minutes, find rooms whose `matchAt` is within
-// the (now+45min, now+75min) window AND haven't had their reminder
+// the (now+15min, now+45min) window AND haven't had their reminder
 // sent yet. For each such room, fan-out push notifications to every
 // member who RSVP'd "yes". Marks `reminderSentAt` on the room so we
 // never double-send.
@@ -23,24 +23,19 @@ function configureVapid() {
   return true;
 }
 
-function buildMatchReminderPayload(room: {
-  _id: string;
-  roomCode: string;
-  title: string;
-}) {
-  const targetUrl = `/room/${room.roomCode}`;
+function buildMatchReminderPayload(room: { _id: string; roomCode: string; title: string }) {
   return JSON.stringify({
-    title: "Pak, 1 Jam Lagi Match",
+    title: "Pak, 30 Menit Lagi Match",
     body: "Siapin draft, sinyal, dan mental. Jangan AFK dulu.",
     icon: "/icons/plp-icon-192.png",
-    badge: "/icons/plp-badge-72.png",
+    badge: "/icons/plp-badge-96.png",
     tag: `plp-match-reminder-${room._id}`,
     renotify: true,
     requireInteraction: true,
     vibrate: [200, 100, 200, 100, 300],
     data: {
-      url: targetUrl,
-      targetUrl,
+      url: "/member/schedule",
+      targetUrl: "/member/schedule",
     },
     actions: [
       { action: "open_schedule", title: "Cek Jadwal" },
@@ -64,10 +59,9 @@ export const sendMatchReminders = internalAction({
     let totalFailed = 0;
 
     for (const room of upcoming) {
-      const subs = await ctx.runQuery(
-        internal.attendance._internalGetRsvpYesSubscribers,
-        { roomId: room._id },
-      );
+      const subs = await ctx.runQuery(internal.attendance._internalGetRsvpYesSubscribers, {
+        roomId: room._id,
+      });
       totalRooms += 1;
       totalSubs += subs.length;
 
@@ -90,26 +84,20 @@ export const sendMatchReminders = internalAction({
             { TTL: 60 * 60 },
           );
           totalSuccess += 1;
-          await ctx.runMutation(
-            internal.push._internalMarkSubscriptionDelivery,
-            {
-              endpoint: s.endpoint,
-              ok: true,
-            },
-          );
+          await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
+            endpoint: s.endpoint,
+            ok: true,
+          });
         } catch (err: unknown) {
           totalFailed += 1;
           const error = err as { statusCode?: number; message?: string };
           if (error.statusCode === 404 || error.statusCode === 410) {
-            await ctx.runMutation(
-              internal.push._internalMarkSubscriptionDelivery,
-              {
-                endpoint: s.endpoint,
-                ok: false,
-                gone: true,
-                failureReason: `${error.statusCode} ${error.message ?? "send-failed"}`,
-              },
-            );
+            await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
+              endpoint: s.endpoint,
+              ok: false,
+              gone: true,
+              failureReason: `${error.statusCode} ${error.message ?? "send-failed"}`,
+            });
           }
         }
       }

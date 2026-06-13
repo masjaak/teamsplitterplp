@@ -75,12 +75,18 @@ export default defineSchema({
     // Captain flag within a registered squad. Optional; only the captain
     // row is true. Solo players leave it undefined.
     isCaptain: v.optional(v.boolean()),
+    // Clerk/profile identity for logged-in member tournament participation.
+    // Optional so legacy anonymous room registrations remain valid.
+    clerkUserId: v.optional(v.string()),
+    participationMode: v.optional(v.string()), // "solo" | "party"
+    preferredTeammateProfileIds: v.optional(v.array(v.id("profiles"))),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
     .index("by_isValid", ["isValid"])
     .index("by_roomId", ["roomId"])
     .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_clerkUserId", ["roomId", "clerkUserId"])
     .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
 
   // Legacy global settings table. Kept in the schema for backward compat with
@@ -180,8 +186,7 @@ export default defineSchema({
     before: v.optional(v.string()),
     after: v.optional(v.string()),
     createdAt: v.number(),
-  })
-    .index("by_roomId_createdAt", ["roomId", "createdAt"]),
+  }).index("by_roomId_createdAt", ["roomId", "createdAt"]),
 
   // ---------------------------------------------------------------------------
   // Distribution snapshots — the single source of truth for the public
@@ -361,11 +366,7 @@ export default defineSchema({
   tournamentResponses: defineTable({
     clerkUserId: v.string(),
     roomId: v.id("rooms"),
-    response: v.union(
-      v.literal("yes"),
-      v.literal("no"),
-      v.literal("maybe"),
-    ),
+    response: v.union(v.literal("yes"), v.literal("no"), v.literal("maybe")),
     note: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -415,8 +416,7 @@ export default defineSchema({
     successCount: v.number(),
     failureCount: v.number(),
     sentAt: v.number(),
-  })
-    .index("by_sentAt", ["sentAt"]),
+  }).index("by_sentAt", ["sentAt"]),
 
   // ---------------------------------------------------------------------------
   // Phase 8 — Match attendance.
@@ -438,9 +438,7 @@ export default defineSchema({
       v.literal("absent"),
     ),
     checkInAt: v.optional(v.number()),
-    checkInMethod: v.optional(
-      v.union(v.literal("self"), v.literal("admin"), v.literal("auto")),
-    ),
+    checkInMethod: v.optional(v.union(v.literal("self"), v.literal("admin"), v.literal("auto"))),
     notedBy: v.optional(v.string()), // admin clerkUserId or label
     notes: v.optional(v.string()),
     createdAt: v.number(),

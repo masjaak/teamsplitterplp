@@ -10,21 +10,8 @@ import { adminMutation } from "./admin-auth";
 import { anyApi } from "convex/server";
 const api = anyApi;
 
-export const ROLES = [
-  "Roamer",
-  "Jungler",
-  "Midlaner",
-  "Goldlaner",
-  "Explaner",
-  "Flex",
-] as const;
-export const CORE_ROLES = [
-  "Roamer",
-  "Jungler",
-  "Midlaner",
-  "Goldlaner",
-  "Explaner",
-] as const;
+export const ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"] as const;
+export const CORE_ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"] as const;
 // Mobile Legends rank ladder. Ordered LOWEST → HIGHEST so the
 // splitter's `rankWeight = RANKS.indexOf(r)` reads naturally:
 // index 0 is the weakest, last index is the strongest. Adding new
@@ -71,13 +58,7 @@ export const STATUSES = ["Ready", "Tentative", "Cadangan"] as const;
 //
 // Schema column is v.string() so adding statuses is non-breaking —
 // existing rows still validate, no migration needed.
-export const ADMIN_STATUS_OPTIONS = [
-  "Ready",
-  "Tentative",
-  "Cadangan",
-  "Batal",
-  "No-show",
-] as const;
+export const ADMIN_STATUS_OPTIONS = ["Ready", "Tentative", "Cadangan", "Batal", "No-show"] as const;
 
 export type Role = (typeof ROLES)[number];
 export type CoreRole = (typeof CORE_ROLES)[number];
@@ -140,6 +121,9 @@ export type ConvexPlayerRow = {
   mood?: string;
   registeredTeamName?: string;
   isCaptain?: boolean;
+  clerkUserId?: string;
+  participationMode?: string;
+  preferredTeammateProfileIds?: string[];
 };
 
 export function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -187,9 +171,7 @@ function httpClient() {
 // ---------------------------------------------------------------------------
 
 export async function fetchPlayers(): Promise<Player[]> {
-  const rows = (await client().query(api.players.listPlayers, {})) as
-    | ConvexPlayerRow[]
-    | null;
+  const rows = (await client().query(api.players.listPlayers, {})) as ConvexPlayerRow[] | null;
   return (rows ?? []).map(rowToPlayer);
 }
 
@@ -213,9 +195,7 @@ export async function fetchPlayersByRoomHttp(roomCode: string): Promise<Player[]
  * bracket-fetch dependency and ensures the dropdown reflects exactly
  * what `substitutePlayer` will accept.
  */
-export async function listEligibleSubstitutes(
-  outgoingPlayerId: string,
-): Promise<Player[]> {
+export async function listEligibleSubstitutes(outgoingPlayerId: string): Promise<Player[]> {
   const rows = (await client().query(api.players.listEligibleSubstitutes, {
     outgoingPlayerId,
   })) as ConvexPlayerRow[] | null;
@@ -233,10 +213,7 @@ export async function insertPlayer(p: NewPlayer): Promise<void> {
   });
 }
 
-export async function insertPlayerToRoom(
-  roomCode: string,
-  p: NewPlayer,
-): Promise<void> {
+export async function insertPlayerToRoom(roomCode: string, p: NewPlayer): Promise<void> {
   await client().mutation(api.players.submitPlayerToRoom, {
     roomCode,
     name: p.name,
@@ -249,45 +226,34 @@ export async function insertPlayerToRoom(
   });
 }
 
-export async function countValidPlayersByRoom(
-  roomCode: string,
-): Promise<number> {
+export async function countValidPlayersByRoom(roomCode: string): Promise<number> {
   const n = (await client().query(api.players.getValidPlayerCountByRoom, {
     roomCode,
   })) as number | null;
   return n ?? 0;
 }
 
-export async function countValidPlayersByRoomHttp(
-  roomCode: string,
-): Promise<number> {
+export async function countValidPlayersByRoomHttp(roomCode: string): Promise<number> {
   const n = (await httpClient().query(api.players.getValidPlayerCountByRoom, {
     roomCode,
   })) as number | null;
   return n ?? 0;
 }
 
-export async function updatePlayer(
-  id: string,
-  patch: Partial<Player>,
-): Promise<void> {
+export async function updatePlayer(id: string, patch: Partial<Player>): Promise<void> {
   // Map snake_case → camelCase, drop anything not whitelisted server-side.
   const next: Record<string, unknown> = {};
   if (patch.name !== undefined) next.name = patch.name;
   if (patch.nickname !== undefined) next.nickname = patch.nickname;
   if (patch.main_role !== undefined) next.mainRole = patch.main_role;
-  if (patch.secondary_role !== undefined)
-    next.secondaryRole = patch.secondary_role ?? "";
+  if (patch.secondary_role !== undefined) next.secondaryRole = patch.secondary_role ?? "";
   if (patch.rank !== undefined) next.rank = patch.rank;
   if (patch.status !== undefined) next.status = patch.status;
   if (patch.is_valid !== undefined) next.isValid = patch.is_valid;
   if (patch.mood !== undefined) next.mood = patch.mood;
 
   // is_valid uses a dedicated mutation for clarity (no other fields).
-  if (
-    Object.keys(next).length === 1 &&
-    Object.prototype.hasOwnProperty.call(next, "isValid")
-  ) {
+  if (Object.keys(next).length === 1 && Object.prototype.hasOwnProperty.call(next, "isValid")) {
     await adminMutation(api.players.markPlayerValid, {
       id,
       isValid: next.isValid as boolean,
@@ -310,9 +276,7 @@ export async function nicknameExists(nickname: string): Promise<boolean> {
   // also enforces uniqueness server-side.
   const target = nickname.trim().toLowerCase();
   if (!target) return false;
-  const rows = (await client().query(api.players.listPlayers, {})) as
-    | ConvexPlayerRow[]
-    | null;
+  const rows = (await client().query(api.players.listPlayers, {})) as ConvexPlayerRow[] | null;
   return (rows ?? []).some((r) => r.nickname.trim().toLowerCase() === target);
 }
 
@@ -332,10 +296,10 @@ export async function assignTeamsToPlayers(
   }>,
 ): Promise<{ assigned: number }> {
   if (assignments.length === 0) return { assigned: 0 };
-  return await adminMutation<{ roomCode: string; assignments: typeof assignments }, { assigned: number }>(
-    api.players.assignTeamsToPlayers,
-    { roomCode, assignments },
-  );
+  return await adminMutation<
+    { roomCode: string; assignments: typeof assignments },
+    { assigned: number }
+  >(api.players.assignTeamsToPlayers, { roomCode, assignments });
 }
 
 /**
@@ -343,9 +307,7 @@ export async function assignTeamsToPlayers(
  * subsequent split doesn't show stale assignments on players who were
  * dropped from the new lineup.
  */
-export async function clearTeamAssignmentsForRoom(
-  roomCode: string,
-): Promise<{ cleared: number }> {
+export async function clearTeamAssignmentsForRoom(roomCode: string): Promise<{ cleared: number }> {
   return (await adminMutation(api.players.clearTeamAssignmentsForRoom, {
     roomCode,
   })) as { cleared: number };

@@ -93,7 +93,7 @@ const PLP_NOTIFICATION_DEFAULTS = {
   title: "Pak Login Pak",
   body: "Ada update baru dari PLP.",
   icon: "/icons/plp-icon-192.png",
-  badge: "/icons/plp-badge-72.png",
+  badge: "/icons/plp-badge-96.png",
   tag: "plp-announcement",
   renotify: true,
   requireInteraction: true,
@@ -120,6 +120,8 @@ function withPlpDefaults(payload: PushPayload): PushPayload {
   return {
     ...PLP_NOTIFICATION_DEFAULTS,
     ...payload,
+    icon: payload.icon || PLP_NOTIFICATION_DEFAULTS.icon,
+    badge: payload.badge || PLP_NOTIFICATION_DEFAULTS.badge,
     data: {
       ...PLP_NOTIFICATION_DEFAULTS.data,
       ...payload.data,
@@ -135,7 +137,7 @@ function buildAnnouncementPayload(args: {
   body: string;
   link?: string;
 }): PushPayload {
-  const targetUrl = args.link || "/";
+  const targetUrl = args.link || "/member/home";
   return withPlpDefaults({
     title: "Info Baru dari PakLoginPak",
     body: trimForNotification(args.title || args.body, 120),
@@ -156,11 +158,9 @@ async function sendOne(
   payload: PushPayload,
 ): Promise<{ ok: boolean; gone: boolean; error?: string }> {
   try {
-    await webpush.sendNotification(
-      { endpoint, keys: { p256dh, auth } },
-      JSON.stringify(payload),
-      { TTL: 60 * 60 * 24 },
-    );
+    await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
+      TTL: 60 * 60 * 24,
+    });
     return { ok: true, gone: false };
   } catch (err: unknown) {
     const error = err as { statusCode?: number; message?: string };
@@ -185,14 +185,10 @@ export const sendPushToSelf = action({
     body: v.string(),
     link: v.optional(v.string()),
   },
-  handler: async (
-    ctx,
-    { clerkUserId, title, body, link },
-  ): Promise<PushSelfResult> => {
-    const subs = (await ctx.runQuery(
-      internal.push._internalGetMySubscriptions,
-      { clerkUserId },
-    )) as RawPushSubscription[];
+  handler: async (ctx, { clerkUserId, title, body, link }): Promise<PushSelfResult> => {
+    const subs = (await ctx.runQuery(internal.push._internalGetMySubscriptions, {
+      clerkUserId,
+    })) as RawPushSubscription[];
     const config = getPushConfig();
     if (!config.configured) {
       return {
@@ -216,14 +212,92 @@ export const sendPushToSelf = action({
     for (const sub of subs) {
       const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
         ...withPlpDefaults({
-          title,
-          body,
-          link: link || "/",
+          title: title || "Test Notif PakLoginPak",
+          body: body || "Kalau icon kiri udah muncul, berarti bapak-bapak aman buat push.",
+          link: link || "/member/home",
           tag: "plp-test-notification",
-          data: { url: link || "/", targetUrl: link || "/" },
+          data: {
+            url: link || "/member/home",
+            targetUrl: link || "/member/home",
+          },
           actions: [{ action: "open_home", title: "Buka PLP" }],
         }),
       });
+      if (result.ok) success += 1;
+      else {
+        failure += 1;
+        if (result.gone) removedOrInactive += 1;
+      }
+      await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
+        endpoint: sub.endpoint,
+        ok: result.ok,
+        gone: result.gone,
+        failureReason: result.error,
+      });
+    }
+    return {
+      configured: true,
+      recipients: subs.length,
+      attempted: subs.length,
+      sent: success,
+      failed: failure,
+      removedOrInactive,
+      success,
+      failure,
+    };
+  },
+});
+
+export const sendAdminTestPushToSelf = action({
+  args: {
+    adminToken: v.string(),
+    clerkUserId: v.string(),
+  },
+  handler: async (ctx, { adminToken, clerkUserId }): Promise<PushSelfResult> => {
+    await ctx.runQuery(internal.push._internalValidateAdminToken, {
+      adminToken,
+    });
+
+    const subs = (await ctx.runQuery(internal.push._internalGetMySubscriptions, {
+      clerkUserId,
+    })) as RawPushSubscription[];
+    const config = getPushConfig();
+    if (!config.configured) {
+      return {
+        configured: false,
+        reason: config.reason,
+        recipients: subs.length,
+        attempted: 0,
+        sent: 0,
+        failed: 0,
+        removedOrInactive: 0,
+        success: 0,
+        failure: 0,
+      };
+    }
+
+    configureVapid(config);
+
+    const payload = withPlpDefaults({
+      title: "Test Notif PakLoginPak",
+      body: "Kalau icon kiri udah muncul, berarti bapak-bapak aman buat push.",
+      icon: "/icons/plp-icon-192.png",
+      badge: "/icons/plp-badge-96.png",
+      tag: "plp-test-notification",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
+      data: {
+        url: "/member/home",
+        targetUrl: "/member/home",
+      },
+    });
+
+    let success = 0;
+    let failure = 0;
+    let removedOrInactive = 0;
+    for (const sub of subs) {
+      const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
       if (result.ok) success += 1;
       else {
         failure += 1;
@@ -260,10 +334,7 @@ export const sendPushToAllMembers = action({
     body: v.string(),
     link: v.optional(v.string()),
   },
-  handler: async (
-    ctx,
-    { adminToken, title, body, link },
-  ): Promise<BroadcastResult> => {
+  handler: async (ctx, { adminToken, title, body, link }): Promise<BroadcastResult> => {
     // Validate admin via internal query (actions can't call requireAdmin
     // directly because requireAdmin needs ctx.db).
     await ctx.runQuery(internal.push._internalValidateAdminToken, {
@@ -272,8 +343,7 @@ export const sendPushToAllMembers = action({
 
     if (!title.trim()) throw new ConvexError("Judul kosong.");
     if (!body.trim()) throw new ConvexError("Pesan kosong.");
-    if (title.length > 100)
-      throw new ConvexError("Judul max 100 karakter.");
+    if (title.length > 100) throw new ConvexError("Judul max 100 karakter.");
     if (body.length > 300) throw new ConvexError("Pesan max 300 karakter.");
 
     const allSubs = (await ctx.runQuery(
@@ -286,18 +356,15 @@ export const sendPushToAllMembers = action({
     )) as AnnouncementAudienceStats;
     const config = getPushConfig();
 
-    const announcementId = (await ctx.runMutation(
-      internal.push._internalLogAnnouncement,
-      {
-        title,
-        body,
-        link,
-        sentBy: undefined,
-        recipientCount: audience.targetMembers,
-        successCount: 0,
-        failureCount: 0,
-      },
-    )) as Id<"pushAnnouncements">;
+    const announcementId = (await ctx.runMutation(internal.push._internalLogAnnouncement, {
+      title,
+      body,
+      link,
+      sentBy: undefined,
+      recipientCount: audience.targetMembers,
+      successCount: 0,
+      failureCount: 0,
+    })) as Id<"pushAnnouncements">;
 
     let success = 0;
     let failure = 0;
