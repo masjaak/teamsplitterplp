@@ -26,3 +26,38 @@ export function isAuthPath(pathname: string): boolean {
     pathname.startsWith("/sign-in/")
   );
 }
+
+/** Only allow same-origin internal paths — blocks open-redirect abuse. */
+function sanitizeInternalPath(value: string | null): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
+
+/**
+ * Where to send the user back AFTER auth + onboarding.
+ *
+ * Priority:
+ *   1. An explicit safe `?redirectTo=` (carried by auth-page links).
+ *   2. The real protected page the signed-out visitor sat on
+ *      (pathname + query) — so deep links return there post-login.
+ *   3. `null` for home / auth pages / onboarding (nothing to preserve).
+ */
+export function captureRedirectTarget(pathname: string, search = ""): string | null {
+  const params = new URLSearchParams(search);
+  if (params.has("redirectTo")) {
+    // Explicitly provided — honor only if same-origin safe, else give up
+    // (don't silently fall through to an off-origin target).
+    return sanitizeInternalPath(params.get("redirectTo"));
+  }
+  if (pathname === "/" || pathname === "/complete-profile" || isAuthPath(pathname)) {
+    return null;
+  }
+  return sanitizeInternalPath(pathname + search);
+}
+
+/** Onboarding URL, carrying the post-onboarding return target if any. */
+export function buildOnboardingPath(target: string | null): string {
+  return target
+    ? `/complete-profile?redirectTo=${encodeURIComponent(target)}`
+    : "/complete-profile";
+}

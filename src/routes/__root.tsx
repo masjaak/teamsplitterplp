@@ -28,7 +28,7 @@ import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
-import { isAuthPath, resolveAuthView } from "../lib/auth-view";
+import { isAuthPath, resolveAuthView, captureRedirectTarget, buildOnboardingPath } from "../lib/auth-view";
 
 function NotFoundComponent() {
   return (
@@ -293,7 +293,14 @@ function RootComponent() {
   const pathname = router.state.location.pathname;
   const authView = resolveAuthView(pathname);
   const isPublicRoomRoute = pathname.startsWith("/room/");
-  const signUpFallbackRedirectUrl = getSignUpFallbackRedirectUrl();
+  // Preserve where a signed-out visitor wanted to go: after sign-up →
+  // onboarding (carrying the target), after sign-in → straight there.
+  const authRedirectTarget = captureRedirectTarget(
+    pathname,
+    typeof window !== "undefined" ? window.location.search : "",
+  );
+  const signUpFallbackRedirectUrl = buildOnboardingPath(authRedirectTarget);
+  const signInFallbackRedirectUrl = authRedirectTarget ?? "/";
 
   // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
   // "/#/sso-callback") so we can paint our PLP-branded overlay instead
@@ -432,7 +439,7 @@ function RootComponent() {
                       </p>
                     </div>
                     {authView === "sign-in" ? (
-                      <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/" />
+                      <SignIn signUpUrl="/sign-up" fallbackRedirectUrl={signInFallbackRedirectUrl} />
                     ) : (
                       <SignUp
                         signInUrl="/sign-in"
@@ -449,15 +456,6 @@ function RootComponent() {
       </ConvexProvider>
     </QueryClientProvider>
   );
-}
-
-function getSignUpFallbackRedirectUrl() {
-  if (typeof window === "undefined") return "/complete-profile";
-  const redirectTo = new URLSearchParams(window.location.search).get("redirectTo");
-  if (!redirectTo || !redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
-    return "/complete-profile";
-  }
-  return `/complete-profile?redirectTo=${encodeURIComponent(redirectTo)}`;
 }
 
 /**
@@ -504,7 +502,9 @@ function SignedInWithProfileGate() {
     if (typeof window !== "undefined") {
       // Hard redirect since TanStack Router navigation here might
       // bounce due to render order. Hard nav is reliable + fast.
-      window.location.replace("/complete-profile");
+      // Carry where they wanted to go so onboarding returns them there.
+      const target = captureRedirectTarget(pathname, window.location.search);
+      window.location.replace(buildOnboardingPath(target));
     }
     return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
   }
