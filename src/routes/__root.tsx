@@ -420,17 +420,24 @@ function RootComponent() {
                   <div className="w-full max-w-md">
                     <div className="mb-6 text-center">
                       <p className="eyebrow">Pak Login Pak</p>
-                      <h1 className="hero-display-md mt-1">Team Splitter</h1>
+                      <h1 className="hero-display-md mt-1">
+                        {authView === "sign-in"
+                          ? "Masuk PakLoginPak"
+                          : "Daftar dulu Pak"}
+                      </h1>
                       <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                        {isSignUpPath
-                          ? "Daftar akun baru Pak. Pakai Google atau email."
-                          : "Login dulu Pak buat akses tools. Belum punya akun? Daftar gratis."}
+                        {authView === "sign-in"
+                          ? "Pakai email atau username yang udah lu daftarin."
+                          : "Biar data mabar, jadwal match, & notif turney lu aman."}
                       </p>
                     </div>
-                    {isSignUpPath ? (
-                      <SignUp signInUrl="/" fallbackRedirectUrl={signUpFallbackRedirectUrl} />
-                    ) : (
+                    {authView === "sign-in" ? (
                       <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/" />
+                    ) : (
+                      <SignUp
+                        signInUrl="/sign-in"
+                        fallbackRedirectUrl={signUpFallbackRedirectUrl}
+                      />
                     )}
                   </div>
                 </main>
@@ -500,6 +507,17 @@ function SignedInWithProfileGate() {
       window.location.replace("/complete-profile");
     }
     return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
+  }
+
+  // Signed-in members must never sit on the auth pages (/sign-up,
+  // /sign-in). Profile-null was already bounced to onboarding above;
+  // a complete profile goes home. Hard nav for the same render-order
+  // reliability as the onboarding bounce.
+  if (profile !== null && isAuthPath(pathname)) {
+    if (typeof window !== "undefined") {
+      window.location.replace("/");
+    }
+    return <PlpLoadingScreen message="Mengarahkan..." />;
   }
 
   // Member routes get the PWA shell (5-tab bottom nav). Admin routes
