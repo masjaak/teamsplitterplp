@@ -32,11 +32,7 @@ export function PlpLoadingScreen({
             {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
           </p>
           {action && (
-            <button
-              type="button"
-              onClick={action.onClick}
-              className="mt-5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--surface-frame)]"
-            >
+            <button type="button" onClick={action.onClick} className="soft-button-secondary mt-5">
               {action.label}
             </button>
           )}
@@ -74,11 +70,7 @@ export function PlpSplash() {
 function SpinningCoin({ size }: { size: number }) {
   const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
   return (
-    <div
-      className="plp-coin-wrap"
-      style={{ width: size, height: size }}
-      aria-hidden
-    >
+    <div className="plp-coin-wrap" style={{ width: size, height: size }} aria-hidden>
       <img
         src={logoSrc}
         alt=""

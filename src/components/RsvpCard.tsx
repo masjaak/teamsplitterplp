@@ -60,17 +60,13 @@ export function RsvpCard({ roomId }: { roomId: string }) {
   const { user, isLoaded } = useUser();
   const my = useQuery(
     anyApi.tournamentResponses.getMyResponse,
-    isLoaded && user
-      ? { clerkUserId: user.id, roomId: roomId as never }
-      : "skip",
+    isLoaded && user ? { clerkUserId: user.id, roomId: roomId as never } : "skip",
   ) as MyResponse | undefined;
   const summary = useQuery(anyApi.tournamentResponses.summarizeResponses, {
     roomId: roomId as never,
   }) as Summary | undefined;
   const setMyResponse = useMutation(anyApi.tournamentResponses.setMyResponse);
-  const clearMyResponse = useMutation(
-    anyApi.tournamentResponses.clearMyResponse,
-  );
+  const clearMyResponse = useMutation(anyApi.tournamentResponses.clearMyResponse);
 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -133,31 +129,24 @@ export function RsvpCard({ roomId }: { roomId: string }) {
       <div className="flex items-baseline justify-between gap-3">
         <div>
           <p className="eyebrow">RSVP</p>
-          <h3 className="mt-0.5 text-base font-bold text-[var(--ink)]">
-            Available, Pak?
-          </h3>
+          <h3 className="mt-0.5 text-base font-bold text-[var(--ink)]">Available, Pak?</h3>
         </div>
         {summary && summary.total > 0 && (
           <p className="text-[11px] text-[var(--ink-muted)]">
-            <span className="font-semibold text-emerald-700">
-              {summary.yes} iya
-            </span>
+            <span className="font-semibold text-emerald-700">{summary.yes} iya</span>
             {" · "}
-            <span className="font-semibold text-amber-700">
-              {summary.maybe} mungkin
-            </span>
+            <span className="font-semibold text-amber-700">{summary.maybe} mungkin</span>
             {" · "}
             <span className="font-semibold text-red-700">{summary.no} engga</span>
           </p>
         )}
       </div>
       <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-        Sinyal dulu ke admin biar bisa siapin slot. Bisa di-update
-        kapan aja.
+        Sinyal dulu ke admin biar bisa siapin slot. Bisa di-update kapan aja.
       </p>
 
       {/* 3 response buttons */}
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
         {(["yes", "maybe", "no"] as const).map((r) => {
           const meta = RESPONSE_META[r];
           const active = my?.response === r;
@@ -169,10 +158,8 @@ export function RsvpCard({ roomId }: { roomId: string }) {
               onClick={() => submit(r)}
               disabled={busy}
               className={
-                "inline-flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-xs font-bold transition-colors disabled:opacity-50 " +
-                (active
-                  ? meta.bgActive
-                  : "border-[var(--line)] " + meta.bg)
+                "inline-flex min-h-12 flex-row items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition-colors disabled:opacity-50 min-[380px]:flex-col min-[380px]:gap-1.5 min-[380px]:px-2 min-[380px]:text-xs " +
+                (active ? meta.bgActive : "border-[var(--line)] " + meta.bg)
               }
             >
               <Icon className="h-4 w-4" />
@@ -197,9 +184,7 @@ export function RsvpCard({ roomId }: { roomId: string }) {
           disabled={busy}
         />
         <div className="mt-1 flex items-center justify-between">
-          <p className="text-[10px] text-[var(--ink-muted)]">
-            {note.length}/200
-          </p>
+          <p className="text-[10px] text-[var(--ink-muted)]">{note.length}/200</p>
           {my && (
             <button
               type="button"
@@ -219,7 +204,7 @@ export function RsvpCard({ roomId }: { roomId: string }) {
           type="button"
           onClick={() => submit(my.response)}
           disabled={busy}
-          className="soft-button-secondary mt-3 inline-flex w-full items-center justify-center !py-2"
+          className="soft-button-secondary mt-3 inline-flex w-full items-center justify-center"
         >
           {busy ? "Nyimpen…" : "Simpan catatan"}
         </button>

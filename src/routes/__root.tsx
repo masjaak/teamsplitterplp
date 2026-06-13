@@ -39,10 +39,7 @@ function NotFoundComponent() {
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
+          <Link to="/" className="soft-button-primary inline-flex justify-center">
             Go home
           </Link>
         </div>
@@ -70,14 +67,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="soft-button-primary inline-flex justify-center"
           >
             Try again
           </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
+          <a href="/" className="soft-button-secondary inline-flex justify-center">
             Go home
           </a>
         </div>
@@ -297,6 +291,7 @@ function RootComponent() {
   const pathname = router.state.location.pathname;
   const isSignUpPath = pathname.startsWith("/sign-up");
   const isPublicRoomRoute = pathname.startsWith("/room/");
+  const signUpFallbackRedirectUrl = getSignUpFallbackRedirectUrl();
 
   // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
   // "/#/sso-callback") so we can paint our PLP-branded overlay instead
@@ -324,7 +319,8 @@ function RootComponent() {
   // elapsed, the inner unmounted+remounted causing the pop to
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
-  const showBootSplash = !clerkLoaded || !bootHoldElapsed;
+  const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
+  const showBootSplash = !isSsoCallback && (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
     if (clerkLoaded) return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
@@ -359,8 +355,6 @@ function RootComponent() {
       if (t !== undefined) window.clearTimeout(t);
     };
   }, []);
-  const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
-
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -432,7 +426,7 @@ function RootComponent() {
                       </p>
                     </div>
                     {isSignUpPath ? (
-                      <SignUp signInUrl="/" fallbackRedirectUrl="/complete-profile" />
+                      <SignUp signInUrl="/" fallbackRedirectUrl={signUpFallbackRedirectUrl} />
                     ) : (
                       <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/" />
                     )}
@@ -446,6 +440,15 @@ function RootComponent() {
       </ConvexProvider>
     </QueryClientProvider>
   );
+}
+
+function getSignUpFallbackRedirectUrl() {
+  if (typeof window === "undefined") return "/complete-profile";
+  const redirectTo = new URLSearchParams(window.location.search).get("redirectTo");
+  if (!redirectTo || !redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
+    return "/complete-profile";
+  }
+  return `/complete-profile?redirectTo=${encodeURIComponent(redirectTo)}`;
 }
 
 /**

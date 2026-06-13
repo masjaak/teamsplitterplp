@@ -1,11 +1,4 @@
-import {
-  Bell,
-  CalendarClock,
-  Megaphone,
-  Sparkles,
-  Trophy,
-  X,
-} from "lucide-react";
+import { Bell, CalendarClock, Megaphone, Sparkles, Trophy, X } from "lucide-react";
 import type React from "react";
 import type { PlpNotificationType } from "@/lib/in-app-notifications";
 
@@ -92,21 +85,19 @@ export function InAppNotificationPopup({
             <h2 className="mt-0.5 text-sm font-extrabold leading-snug text-[var(--ink)]">
               {title}
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              {body}
-            </p>
-            <div className="mt-3 flex items-center gap-2">
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{body}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <a
                 href={ctaHref}
                 onClick={onCtaClick}
-                className="soft-button-primary inline-flex min-h-0 items-center justify-center !rounded-xl !px-3 !py-2 text-xs"
+                className="soft-button-primary inline-flex items-center justify-center"
               >
                 {ctaLabel}
               </a>
               <button
                 type="button"
                 onClick={onDismiss}
-                className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 text-xs font-bold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink)]"
+                className="soft-button-secondary inline-flex items-center justify-center"
               >
                 Nanti dulu
               </button>

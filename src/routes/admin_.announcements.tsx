@@ -262,16 +262,7 @@ function AnnouncementsPanel() {
             </p>
           </label>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-            <button
-              type="button"
-              onClick={handleTest}
-              disabled={busy}
-              className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <Bell className="h-4 w-4" />
-              {busy ? "…" : "Test ke Gue Doang"}
-            </button>
+          <div className="grid gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={handleBroadcast}
@@ -280,6 +271,15 @@ function AnnouncementsPanel() {
             >
               <Send className="h-4 w-4" />
               {busy ? "Lagi kirim…" : "Kirim ke Semua Member"}
+            </button>
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={busy}
+              className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Bell className="h-4 w-4" />
+              {busy ? "…" : "Test ke Gue Doang"}
             </button>
           </div>
         </section>

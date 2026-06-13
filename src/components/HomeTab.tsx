@@ -31,10 +31,7 @@ import {
 } from "lucide-react";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
-import {
-  clearPlpAppBadge,
-  markInAppNotificationSeen,
-} from "@/lib/in-app-notifications";
+import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
 
 // ---------------------------------------------------------------------------
 // Defaults — used when admin hasn't curated communitySettings yet.
@@ -71,41 +68,39 @@ const DEFAULT_SOSMED = [
   },
 ];
 
-const SOSMED_META: Record<
-  string,
-  { label: string; bg: string; ring: string; iconColor: string }
-> = {
-  discord: {
-    label: "Discord",
-    bg: "bg-[#5865F2]/10",
-    ring: "ring-[#5865F2]/30",
-    iconColor: "text-[#5865F2]",
-  },
-  instagram: {
-    label: "Instagram",
-    bg: "bg-[#E1306C]/10",
-    ring: "ring-[#E1306C]/30",
-    iconColor: "text-[#E1306C]",
-  },
-  threads: {
-    label: "Threads",
-    bg: "bg-[var(--ink)]/8",
-    ring: "ring-[var(--ink)]/20",
-    iconColor: "text-[var(--ink)]",
-  },
-  youtube: {
-    label: "YouTube",
-    bg: "bg-[#FF0000]/10",
-    ring: "ring-[#FF0000]/30",
-    iconColor: "text-[#FF0000]",
-  },
-  tiktok: {
-    label: "TikTok",
-    bg: "bg-[var(--ink)]/8",
-    ring: "ring-[var(--ink)]/20",
-    iconColor: "text-[var(--ink)]",
-  },
-};
+const SOSMED_META: Record<string, { label: string; bg: string; ring: string; iconColor: string }> =
+  {
+    discord: {
+      label: "Discord",
+      bg: "bg-[#5865F2]/10",
+      ring: "ring-[#5865F2]/30",
+      iconColor: "text-[#5865F2]",
+    },
+    instagram: {
+      label: "Instagram",
+      bg: "bg-[#E1306C]/10",
+      ring: "ring-[#E1306C]/30",
+      iconColor: "text-[#E1306C]",
+    },
+    threads: {
+      label: "Threads",
+      bg: "bg-[var(--ink)]/8",
+      ring: "ring-[var(--ink)]/20",
+      iconColor: "text-[var(--ink)]",
+    },
+    youtube: {
+      label: "YouTube",
+      bg: "bg-[#FF0000]/10",
+      ring: "ring-[#FF0000]/30",
+      iconColor: "text-[#FF0000]",
+    },
+    tiktok: {
+      label: "TikTok",
+      bg: "bg-[var(--ink)]/8",
+      ring: "ring-[var(--ink)]/20",
+      iconColor: "text-[var(--ink)]",
+    },
+  };
 
 // ---------------------------------------------------------------------------
 
@@ -151,9 +146,7 @@ export function HomeTab() {
     | CommunitySettings
     | null
     | undefined;
-  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as
-    | LiveStats
-    | undefined;
+  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as LiveStats | undefined;
   const announcements = useQuery(anyApi.push.listLatestAnnouncements, {
     limit: 3,
   }) as MemberAnnouncement[] | undefined;
@@ -167,8 +160,7 @@ export function HomeTab() {
   const heroUrl = settings?.heroImageUrl ?? null;
   const champPhoto = settings?.championPhotoUrl ?? null;
   const champTeam = settings?.championTeamName ?? "Push Rank RT";
-  const champCaption =
-    settings?.championCaption ?? "Juara Season 1 — set ulang via Admin Panel.";
+  const champCaption = settings?.championCaption ?? "Juara Season 1 — set ulang via Admin Panel.";
 
   const greeting = (() => {
     const hour = new Date().getHours();
@@ -177,8 +169,7 @@ export function HomeTab() {
     if (hour < 19) return "Selamat sore";
     return "Selamat malam";
   })();
-  const firstName =
-    user?.firstName?.trim() || user?.fullName?.trim().split(" ")[0] || "Bapak";
+  const firstName = user?.firstName?.trim() || user?.fullName?.trim().split(" ")[0] || "Bapak";
 
   return (
     <main className="page-shell calm">
@@ -200,9 +191,7 @@ export function HomeTab() {
               </div>
               <div>
                 <p className="eyebrow">Announcement</p>
-                <h2 className="text-lg font-bold text-[var(--ink)]">
-                  Info terbaru admin
-                </h2>
+                <h2 className="text-lg font-bold text-[var(--ink)]">Info terbaru admin</h2>
               </div>
             </div>
             <div className="mt-4 space-y-3">
@@ -210,14 +199,12 @@ export function HomeTab() {
                 const content = (
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-sm font-bold text-[var(--ink)]">
-                        {announcement.title}
-                      </h3>
+                      <h3 className="text-sm font-bold text-[var(--ink)]">{announcement.title}</h3>
                       <span className="shrink-0 text-[10px] font-semibold text-[var(--ink-muted)]">
-                        {new Date(announcement.sentAt).toLocaleDateString(
-                          "id-ID",
-                          { day: "numeric", month: "short" },
-                        )}
+                        {new Date(announcement.sentAt).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                        })}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-3 text-sm text-[var(--ink-secondary)]">
@@ -237,9 +224,7 @@ export function HomeTab() {
                     href={announcement.link}
                     className="block"
                     onClick={() => {
-                      markInAppNotificationSeen(
-                        `announcement:${announcement._id}`,
-                      );
+                      markInAppNotificationSeen(`announcement:${announcement._id}`);
                       void clearPlpAppBadge();
                     }}
                   >
@@ -268,9 +253,7 @@ export function HomeTab() {
                 <p className="text-xs font-semibold tracking-wider opacity-90 uppercase">
                   {greeting}, Pak
                 </p>
-                <p className="text-xl font-bold leading-tight sm:text-2xl">
-                  {firstName} 👋
-                </p>
+                <p className="text-xl font-bold leading-tight sm:text-2xl">{firstName} 👋</p>
               </div>
             </div>
           ) : (
@@ -296,12 +279,8 @@ export function HomeTab() {
         {/* ===== B. Apa itu PLP — intro ===== */}
         <section className="soft-card p-5 sm:p-6">
           <p className="eyebrow">Tentang</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-            Apa itu Pak Login Pak?
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            {intro}
-          </p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Apa itu Pak Login Pak?</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{intro}</p>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
             <StatCard
               label="Provinsi"
@@ -314,19 +293,13 @@ export function HomeTab() {
             />
             <StatCard
               label="Kota"
-              value={
-                stats?.totalCities && stats.totalCities > 0
-                  ? String(stats.totalCities)
-                  : "—"
-              }
+              value={stats?.totalCities && stats.totalCities > 0 ? String(stats.totalCities) : "—"}
               icon={Users}
             />
             <StatCard
               label="Member"
               value={
-                stats?.totalMembers && stats.totalMembers > 0
-                  ? String(stats.totalMembers)
-                  : "—"
+                stats?.totalMembers && stats.totalMembers > 0 ? String(stats.totalMembers) : "—"
               }
               icon={Users}
             />
@@ -370,12 +343,10 @@ export function HomeTab() {
               <Link
                 to="/room/$roomCode"
                 params={{ roomCode: stats.latestActiveRoom.roomCode }}
-                className="soft-button-primary mt-4 inline-flex w-full items-center justify-between !py-2.5"
+                className="soft-button-primary mt-4 inline-flex w-full items-center justify-between"
               >
                 <span>
-                  {stats.latestActiveRoom.status === "Open"
-                    ? "Daftar Sekarang"
-                    : "Lihat Detail"}
+                  {stats.latestActiveRoom.status === "Open" ? "Daftar Sekarang" : "Lihat Detail"}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
@@ -399,14 +370,13 @@ export function HomeTab() {
                   Belum ada turney aktif
                 </h2>
                 <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Admin lagi nyiapin sesi berikutnya. Cek arsip turney
-                  selesai di halaman jadwal.
+                  Admin lagi nyiapin sesi berikutnya. Cek arsip turney selesai di halaman jadwal.
                 </p>
               </div>
             </div>
             <Link
               to="/jadwal"
-              className="soft-button-secondary mt-4 inline-flex w-full items-center justify-between !py-2.5"
+              className="soft-button-secondary mt-4 inline-flex w-full items-center justify-between"
             >
               <span>Buka Jadwal</span>
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -420,9 +390,7 @@ export function HomeTab() {
             <h2 className="text-sm font-bold tracking-wider text-[var(--ink-muted)] uppercase">
               Ikuti PLP
             </h2>
-            <span className="text-[11px] text-[var(--ink-muted)]">
-              @pakloginpak
-            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">@pakloginpak</span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {sosmedLinks.map((s) => {
@@ -444,18 +412,11 @@ export function HomeTab() {
                       meta.bg
                     }
                   >
-                    <SosmedIcon
-                      platform={s.platform}
-                      className={"h-5 w-5 " + meta.iconColor}
-                    />
+                    <SosmedIcon platform={s.platform} className={"h-5 w-5 " + meta.iconColor} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[var(--ink-muted)]">
-                      {meta.label}
-                    </p>
-                    <p className="truncate text-sm font-bold text-[var(--ink)]">
-                      @{s.username}
-                    </p>
+                    <p className="text-xs font-semibold text-[var(--ink-muted)]">{meta.label}</p>
+                    <p className="truncate text-sm font-bold text-[var(--ink)]">@{s.username}</p>
                   </div>
                 </a>
               );
@@ -481,12 +442,8 @@ export function HomeTab() {
                     Juara Komunitas
                   </p>
                 </div>
-                <p className="mt-1 text-lg font-bold leading-tight">
-                  {champTeam}
-                </p>
-                {champCaption && (
-                  <p className="mt-1 text-xs text-white/80">{champCaption}</p>
-                )}
+                <p className="mt-1 text-lg font-bold leading-tight">{champTeam}</p>
+                {champCaption && <p className="mt-1 text-xs text-white/80">{champCaption}</p>}
               </div>
             </div>
           ) : (
@@ -497,36 +454,28 @@ export function HomeTab() {
                 </div>
                 <div>
                   <p className="eyebrow">Hall of Fame</p>
-                  <h2 className="text-base font-bold text-[var(--ink)]">
-                    {champTeam}
-                  </h2>
+                  <h2 className="text-base font-bold text-[var(--ink)]">{champTeam}</h2>
                 </div>
               </div>
-              <p className="text-sm text-[var(--ink-secondary)]">
-                {champCaption}
-              </p>
+              <p className="text-sm text-[var(--ink-secondary)]">{champCaption}</p>
             </div>
           )}
         </section>
 
         {/* ===== F. Quick actions ===== */}
         <section className="grid gap-3 sm:grid-cols-2">
-          <Link to="/profile" className="soft-card flex items-center gap-3 p-4 transition-colors hover:bg-[var(--surface-frame)]">
+          <Link
+            to="/profile"
+            className="soft-card flex items-center gap-3 p-4 transition-colors hover:bg-[var(--surface-frame)]"
+          >
             <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ink)]/8 text-[var(--ink)]">
               <Pencil className="h-5 w-5" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[var(--ink)]">
-                Update Profil
-              </p>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Ganti role, rank, foto avatar.
-              </p>
+              <p className="text-sm font-semibold text-[var(--ink)]">Update Profil</p>
+              <p className="text-xs text-[var(--ink-muted)]">Ganti role, rank, foto avatar.</p>
             </div>
-            <ChevronRight
-              className="h-4 w-4 text-[var(--ink-muted)]"
-              aria-hidden
-            />
+            <ChevronRight className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
           </Link>
 
           {adminWA ? (
@@ -540,17 +489,10 @@ export function HomeTab() {
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[var(--ink)]">
-                  Lapor Admin
-                </p>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Chat WhatsApp admin {adminWA}.
-                </p>
+                <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
+                <p className="text-xs text-[var(--ink-muted)]">Chat WhatsApp admin {adminWA}.</p>
               </div>
-              <ChevronRight
-                className="h-4 w-4 text-[var(--ink-muted)]"
-                aria-hidden
-              />
+              <ChevronRight className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             </a>
           ) : (
             <div className="soft-card flex items-center gap-3 p-4 opacity-60">
@@ -558,12 +500,8 @@ export function HomeTab() {
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[var(--ink)]">
-                  Lapor Admin
-                </p>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Admin belum set nomor.
-                </p>
+                <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
+                <p className="text-xs text-[var(--ink-muted)]">Admin belum set nomor.</p>
               </div>
             </div>
           )}
@@ -591,9 +529,7 @@ function StatCard({
       <div className="mx-auto mb-1 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-muted)]">
         <Icon className="h-3.5 w-3.5" aria-hidden />
       </div>
-      <p className="text-base font-bold leading-none text-[var(--ink)]">
-        {value}
-      </p>
+      <p className="text-base font-bold leading-none text-[var(--ink)]">{value}</p>
       <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
         {label}
       </p>
@@ -601,13 +537,7 @@ function StatCard({
   );
 }
 
-function SosmedIcon({
-  platform,
-  className,
-}: {
-  platform: string;
-  className?: string;
-}) {
+function SosmedIcon({ platform, className }: { platform: string; className?: string }) {
   // Inline SVG glyphs — keeps brand colours + avoids extra icon-pack
   // dependencies. Each is a 24x24 viewbox.
   switch (platform) {

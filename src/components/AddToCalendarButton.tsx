@@ -37,10 +37,7 @@ export function AddToCalendarButton({
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
-      if (
-        wrapRef.current &&
-        !wrapRef.current.contains(e.target as Node)
-      ) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
@@ -78,7 +75,7 @@ export function AddToCalendarButton({
       case "primary":
         return "soft-button-primary inline-flex items-center gap-2";
       case "icon":
-        return "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]";
+        return "inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]";
       case "ghost":
       default:
         return "soft-button-secondary inline-flex items-center gap-2";
@@ -95,10 +92,7 @@ export function AddToCalendarButton({
         aria-expanded={open}
         title="Tambah ke kalender"
       >
-        <Calendar
-          className={variant === "icon" ? "h-4 w-4" : "h-4 w-4"}
-          aria-hidden
-        />
+        <Calendar className={variant === "icon" ? "h-4 w-4" : "h-4 w-4"} aria-hidden />
         {variant !== "icon" && <span>Tambah ke Kalender</span>}
       </button>
       {open && (

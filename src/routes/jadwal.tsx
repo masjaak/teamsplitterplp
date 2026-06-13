@@ -11,11 +11,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { listRoomsWithCounts, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
-import {
-  deriveCardStatus,
-  statusBadgeClasses,
-  type RoomCardStatus,
-} from "@/lib/room-card-status";
+import { deriveCardStatus, statusBadgeClasses, type RoomCardStatus } from "@/lib/room-card-status";
 import {
   filterRoomsByTab,
   ROOM_FILTER_TABS,
@@ -112,10 +108,7 @@ function JadwalInner() {
       prev
         ? prev.map((c) => {
             const eff = getRoomEffectiveStatus(c.room, c.count, now);
-            const status = deriveCardStatus(
-              eff,
-              c.room.status === "Archived",
-            );
+            const status = deriveCardStatus(eff, c.room.status === "Archived");
             return { ...c, status, effective: eff };
           })
         : prev,
@@ -143,20 +136,16 @@ function JadwalInner() {
           <p className="eyebrow">Tournament</p>
           <h1 className="hero-display-md mt-1">Jadwal Turney</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Pilih room mabar di bawah. Tiap mabar punya room sendiri biar
-            data peserta gak bercampur antar sesi.
+            Pilih room mabar di bawah. Tiap mabar punya room sendiri biar data peserta gak bercampur
+            antar sesi.
           </p>
         </header>
 
         <section>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--ink)]">
-              Room Mabar
-            </h2>
+            <h2 className="text-base font-semibold text-[var(--ink)]">Room Mabar</h2>
             {visible && (
-              <span className="text-xs text-[var(--ink-muted)]">
-                {visible.length} room
-              </span>
+              <span className="text-xs text-[var(--ink-muted)]">{visible.length} room</span>
             )}
           </div>
 
@@ -174,7 +163,7 @@ function JadwalInner() {
                   aria-selected={tab === t}
                   onClick={() => setTab(t)}
                   className={
-                    "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
+                    "inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 py-2 text-xs font-semibold transition-colors " +
                     (tab === t
                       ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
                       : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]")
@@ -186,8 +175,8 @@ function JadwalInner() {
             </div>
           )}
 
-          {loading && (
-            slowLoading ? (
+          {loading &&
+            (slowLoading ? (
               <div className="soft-card-empty mt-5 text-sm">
                 <p>Daftar room belum kebaca dari staging.</p>
                 <button
@@ -200,11 +189,8 @@ function JadwalInner() {
               </div>
             ) : (
               <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
-            )
-          )}
-          {error && (
-            <div className="soft-card-empty mt-5 text-sm">{error}</div>
-          )}
+            ))}
+          {error && <div className="soft-card-empty mt-5 text-sm">{error}</div>}
           {sorted && sorted.length === 0 && (
             <div className="soft-card-empty mt-5 text-sm">
               Belum ada room mabar. Tunggu admin bikin sesi baru.
@@ -270,12 +256,9 @@ function RoomRow({ card }: { card: RoomCardData }) {
               {status.kind}
             </span>
           </div>
-          <div className="mt-1 truncate text-sm font-semibold text-[var(--ink)]">
-            {room.title}
-          </div>
+          <div className="mt-1 truncate text-sm font-semibold text-[var(--ink)]">{room.title}</div>
           <div className="mt-1 text-xs text-[var(--ink-muted)]">
-            Match {room.matchTime} WIB · Form tutup{" "}
-            {room.registrationDeadline} WIB
+            Match {room.matchTime} WIB · Form tutup {room.registrationDeadline} WIB
             {" · "}
             {slot} terdaftar
           </div>
@@ -287,10 +270,7 @@ function RoomRow({ card }: { card: RoomCardData }) {
       {room.matchAt && (
         // Wrapper stops click bubbling so popping the calendar dropdown
         // doesn't accidentally navigate to the room detail.
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="shrink-0"
-        >
+        <div onClick={(e) => e.stopPropagation()} className="shrink-0">
           <RoomAddToCalendarButton
             roomId={room.id}
             variant="icon"

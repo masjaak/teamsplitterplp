@@ -55,23 +55,15 @@ export function ProfileForm({
   submittingLabel = "Saving...",
 }: ProfileFormProps) {
   const [whatsappName, setWhatsappName] = useState(initial?.whatsappName ?? "");
-  const [ingameNickname, setIngameNickname] = useState(
-    initial?.ingameNickname ?? "",
-  );
-  const [mobileLegendId, setMobileLegendId] = useState(
-    initial?.mobileLegendId ?? "",
-  );
+  const [ingameNickname, setIngameNickname] = useState(initial?.ingameNickname ?? "");
+  const [mobileLegendId, setMobileLegendId] = useState(initial?.mobileLegendId ?? "");
   const [mainRole, setMainRole] = useState(initial?.mainRole ?? "");
-  const [secondaryRole, setSecondaryRole] = useState(
-    initial?.secondaryRole ?? "",
-  );
+  const [secondaryRole, setSecondaryRole] = useState(initial?.secondaryRole ?? "");
   const [currentRank, setCurrentRank] = useState(initial?.currentRank ?? "");
   const [registrationMode, setRegistrationMode] = useState<"solo" | "team">(
     (initial?.registrationMode as "solo" | "team") ?? "solo",
   );
-  const [allowNotifications, setAllowNotifications] = useState(
-    initial?.allowNotifications ?? true,
-  );
+  const [allowNotifications, setAllowNotifications] = useState(initial?.allowNotifications ?? true);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -153,9 +145,7 @@ export function ProfileForm({
         <Field label="Secondary role (opsional)">
           <SoftSelect
             value={secondaryRole || NONE_VALUE}
-            onValueChange={(v) =>
-              setSecondaryRole(v === NONE_VALUE ? "" : v)
-            }
+            onValueChange={(v) => setSecondaryRole(v === NONE_VALUE ? "" : v)}
             placeholder="— Tidak ada —"
           >
             <SoftSelectItem value={NONE_VALUE}>— Tidak ada —</SoftSelectItem>
@@ -203,16 +193,12 @@ export function ProfileForm({
           className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)]"
         />
         <span className="text-sm text-[var(--ink-secondary)]">
-          Kirim push notification kalau ada tournament baru atau reminder match.
-          Bisa diubah nanti di settings.
+          Kirim push notification kalau ada tournament baru atau reminder match. Bisa diubah nanti
+          di settings.
         </span>
       </label>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="soft-button-primary !h-12"
-      >
+      <button type="submit" disabled={submitting} className="soft-button-primary">
         {submitting ? submittingLabel : submitLabel}
       </button>
     </form>
@@ -273,9 +259,7 @@ function RadioCard({
         />
         <div>
           <p className="text-sm font-semibold text-[var(--ink)]">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            {desc}
-          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-secondary)]">{desc}</p>
         </div>
       </div>
     </button>

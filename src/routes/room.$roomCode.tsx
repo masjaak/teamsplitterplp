@@ -140,6 +140,7 @@ function RoomForm() {
 
 function RoomFormInner() {
   const { roomCode } = Route.useParams();
+  const { user } = useUser();
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -282,6 +283,7 @@ function RoomFormInner() {
 
   const state = room ? getRoomEffectiveStatus(room, playerCount, now) : null;
   const formOpen = state?.effectiveStatus === "Open";
+  const submittedLockForGuest = user ? null : submittedLock;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -493,10 +495,10 @@ function RoomFormInner() {
                *  readable (long form rows look weird at 1120px). The
                *  bracket + roster sections below span the wider
                *  outer container for real screen-real-estate use. */}
-              {submittedLock ? (
+              {submittedLockForGuest ? (
                 <div className="mx-auto w-full max-w-[520px]">
                   <SubmittedConfirmationCard
-                    lock={submittedLock}
+                    lock={submittedLockForGuest}
                     players={players}
                     bracketReady={!!bracket?.bracket && bracket.matches.length > 0}
                     matches={bracket?.matches ?? []}
@@ -748,6 +750,12 @@ function TournamentParticipationCard({
         >
           Login dengan Gmail
         </button>
+        <a
+          href={`/sign-up?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
+          className="soft-button-secondary mt-2 inline-flex w-full justify-center"
+        >
+          Daftar pakai email
+        </a>
       </section>
     );
   }
@@ -945,7 +953,7 @@ function TournamentParticipationCard({
           type="button"
           onClick={leave}
           disabled={busy !== null}
-          className="mt-4 text-sm font-semibold text-red-700 underline-offset-2 hover:underline disabled:opacity-50"
+          className="soft-button-destructive mt-4"
         >
           {busy === "leave" ? "Keluar..." : "Keluar dari Turney"}
         </button>
@@ -1304,7 +1312,7 @@ function ShareMyTeamButton({
       <button
         type="button"
         onClick={onCopy}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
       >
         Share team gue
       </button>
@@ -1312,7 +1320,7 @@ function ShareMyTeamButton({
         type="button"
         onClick={onDownload}
         disabled={downloading}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {downloading ? "Membuat card..." : "Download card"}
       </button>

@@ -79,9 +79,7 @@ function ProfilePage() {
       return (
         <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
           <div className="soft-card w-full max-w-md p-6 text-center">
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Profil belum kebaca dari staging.
-            </p>
+            <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca dari staging.</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -155,9 +153,7 @@ function ProfilePage() {
                 ) : (
                   // Fallback: initials on neutral bg.
                   <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]">
-                    {(profile.ingameNickname || user.fullName || "?")
-                      .slice(0, 2)
-                      .toUpperCase()}
+                    {(profile.ingameNickname || user.fullName || "?").slice(0, 2).toUpperCase()}
                   </div>
                 )}
               </div>
@@ -182,24 +178,9 @@ function ProfilePage() {
 
           {/* Stat row inside the card — compact pills */}
           <div className="mt-5 grid grid-cols-3 gap-2">
-            <StatPill
-              icon={Crown}
-              label="Rank"
-              value={profile.currentRank}
-              tone="amber"
-            />
-            <StatPill
-              icon={Shield}
-              label="Role"
-              value={profile.mainRole}
-              tone="emerald"
-            />
-            <StatPill
-              icon={Calendar}
-              label="Join"
-              value={memberSince}
-              tone="ink"
-            />
+            <StatPill icon={Crown} label="Rank" value={profile.currentRank} tone="amber" />
+            <StatPill icon={Shield} label="Role" value={profile.mainRole} tone="emerald" />
+            <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
           </div>
         </section>
 
@@ -212,42 +193,51 @@ function ProfilePage() {
         {/* ===== Detail card / Edit form ===== */}
         <div className="mt-5">
           {editing ? (
-            <ProfileForm
-              initial={{
-                whatsappName: profile.whatsappName,
-                ingameNickname: profile.ingameNickname,
-                mobileLegendId: profile.mobileLegendId,
-                mainRole: profile.mainRole,
-                secondaryRole: profile.secondaryRole ?? "",
-                currentRank: profile.currentRank,
-                registrationMode: profile.registrationMode as "solo" | "team",
-                allowNotifications: profile.allowNotifications,
-              }}
-              onSubmit={async (values) => {
-                try {
-                  await updateProfile({
-                    clerkUserId: user.id,
-                    patch: {
-                      whatsappName: values.whatsappName,
-                      ingameNickname: values.ingameNickname,
-                      mobileLegendId: values.mobileLegendId,
-                      mainRole: values.mainRole,
-                      secondaryRole: values.secondaryRole,
-                      currentRank: values.currentRank,
-                      registrationMode: values.registrationMode,
-                      allowNotifications: values.allowNotifications,
-                    },
-                  });
-                  toast.success("Profil di-update.");
-                  setEditing(false);
-                } catch (err) {
-                  toast.error(extractErrorMessage(err, "Gagal update profil."));
-                  throw err;
-                }
-              }}
-              submitLabel="Simpan perubahan"
-              submittingLabel="Menyimpan..."
-            />
+            <div className="space-y-3">
+              <ProfileForm
+                initial={{
+                  whatsappName: profile.whatsappName,
+                  ingameNickname: profile.ingameNickname,
+                  mobileLegendId: profile.mobileLegendId,
+                  mainRole: profile.mainRole,
+                  secondaryRole: profile.secondaryRole ?? "",
+                  currentRank: profile.currentRank,
+                  registrationMode: profile.registrationMode as "solo" | "team",
+                  allowNotifications: profile.allowNotifications,
+                }}
+                onSubmit={async (values) => {
+                  try {
+                    await updateProfile({
+                      clerkUserId: user.id,
+                      patch: {
+                        whatsappName: values.whatsappName,
+                        ingameNickname: values.ingameNickname,
+                        mobileLegendId: values.mobileLegendId,
+                        mainRole: values.mainRole,
+                        secondaryRole: values.secondaryRole,
+                        currentRank: values.currentRank,
+                        registrationMode: values.registrationMode,
+                        allowNotifications: values.allowNotifications,
+                      },
+                    });
+                    toast.success("Profil di-update.");
+                    setEditing(false);
+                  } catch (err) {
+                    toast.error(extractErrorMessage(err, "Gagal update profil."));
+                    throw err;
+                  }
+                }}
+                submitLabel="Simpan perubahan"
+                submittingLabel="Menyimpan..."
+              />
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="soft-button-secondary w-full"
+              >
+                Batal edit
+              </button>
+            </div>
           ) : (
             <div className="soft-card space-y-4 p-6 sm:p-7">
               <Row label="Nama (WhatsApp grup)" value={profile.whatsappName} />
@@ -278,10 +268,7 @@ function ProfilePage() {
                     : "Pause (gak terima invite)"
                 }
               />
-              <Row
-                label="Notification"
-                value={profile.allowNotifications ? "On" : "Off"}
-              />
+              <Row label="Notification" value={profile.allowNotifications ? "On" : "Off"} />
 
               <button
                 type="button"
@@ -304,9 +291,7 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
         {label}
       </span>
-      <span className="text-sm font-semibold text-[var(--ink)] sm:text-right">
-        {value}
-      </span>
+      <span className="text-sm font-semibold text-[var(--ink)] sm:text-right">{value}</span>
     </div>
   );
 }
@@ -339,10 +324,7 @@ function StatPill({
       >
         <Icon className="h-3.5 w-3.5" aria-hidden />
       </div>
-      <p
-        className="truncate text-xs font-bold text-[var(--ink)]"
-        title={value}
-      >
+      <p className="truncate text-xs font-bold text-[var(--ink)]" title={value}>
         {value}
       </p>
       <p className="mt-0.5 text-[9px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -352,7 +334,6 @@ function StatPill({
   );
 }
 
-
 // ---------------------------------------------------------------------------
 // Phase 9 — Badge showcase (member's own collection)
 // ---------------------------------------------------------------------------
@@ -360,19 +341,21 @@ function StatPill({
 function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
   const badges = useQuery(anyApi.player_badges.getMyBadges, {
     clerkUserId,
-  }) as Array<{
-    _id: string;
-    label: string;
-    tier: string;
-    season: number | null;
-    createdAt: number;
-  }> | undefined;
+  }) as
+    | Array<{
+        _id: string;
+        label: string;
+        tier: string;
+        season: number | null;
+        createdAt: number;
+      }>
+    | undefined;
 
   if (!badges) return null;
   if (badges.length === 0) return null;
 
   return (
-    <section className="soft-card p-6 sm:p-7">
+    <section className="soft-card mt-5 p-6 sm:p-7">
       <div className="flex items-center gap-2">
         <span className="text-base">🏆</span>
         <h2 className="text-base font-bold text-[var(--ink)]">Badges</h2>
@@ -445,18 +428,13 @@ function ProfileHistorySection({ clerkUserId }: { clerkUserId: string }) {
   }
 
   return (
-    <section className="soft-card p-6 sm:p-7">
-      <h2 className="text-base font-bold text-[var(--ink)]">
-        Riwayat Mabar
-      </h2>
+    <section className="soft-card mt-5 p-6 sm:p-7">
+      <h2 className="text-base font-bold text-[var(--ink)]">Riwayat Mabar</h2>
       <p className="mt-1 text-xs text-[var(--ink-secondary)]">
         Statistik turney + attendance lu di komunitas.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <HistoryPill
-          label="Turney"
-          value={history.tournamentsParticipated}
-        />
+        <HistoryPill label="Turney" value={history.tournamentsParticipated} />
         <HistoryPill label="Juara" value={history.tournamentsWon} accent />
         <HistoryPill label="RSVP" value={history.rsvpYesCount} />
         <HistoryPill label="Hadir" value={history.attendancePresentCount} />
@@ -464,24 +442,14 @@ function ProfileHistorySection({ clerkUserId }: { clerkUserId: string }) {
       {history.mostPlayedRole && (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           Role paling sering:{" "}
-          <span className="font-bold text-[var(--ink)]">
-            {history.mostPlayedRole}
-          </span>
+          <span className="font-bold text-[var(--ink)]">{history.mostPlayedRole}</span>
         </p>
       )}
     </section>
   );
 }
 
-function HistoryPill({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: number;
-  accent?: boolean;
-}) {
+function HistoryPill({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <div
       className={
@@ -493,8 +461,7 @@ function HistoryPill({
     >
       <p
         className={
-          "text-xl font-bold leading-none " +
-          (accent ? "text-amber-700" : "text-[var(--ink)]")
+          "text-xl font-bold leading-none " + (accent ? "text-amber-700" : "text-[var(--ink)]")
         }
       >
         {value}

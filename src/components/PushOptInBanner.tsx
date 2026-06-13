@@ -17,10 +17,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Bell, CheckCircle2, Info, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getNotificationPermission,
-  subscribeToPush,
-} from "@/lib/push-subscription";
+import { getNotificationPermission, subscribeToPush } from "@/lib/push-subscription";
 import { extractErrorMessage } from "@/lib/errors";
 
 const DISMISS_KEY = "plp-push-banner-dismissed-at";
@@ -51,19 +48,16 @@ function writeDismissedAt(ms: number): void {
 export function PushOptInBanner() {
   const { user, isLoaded } = useUser();
   const userId = isLoaded && user ? user.id : null;
-  const vapidKey = useQuery(anyApi.push.getVapidPublicKey, {}) as
-    | string
-    | null
-    | undefined;
+  const vapidKey = useQuery(anyApi.push.getVapidPublicKey, {}) as string | null | undefined;
   const subscriptions = useQuery(
     anyApi.push.getMySubscriptions,
     userId ? { clerkUserId: userId } : "skip",
   ) as Array<{ _id: string; endpoint: string }> | undefined;
   const subscribePush = useMutation(anyApi.push.subscribePush);
 
-  const [permission, setPermission] = useState<
-    NotificationPermission | "unsupported" | "default"
-  >("default");
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported" | "default">(
+    "default",
+  );
   const [dismissedRecently, setDismissedRecently] = useState(true); // default-hide; flip on mount
   const [busy, setBusy] = useState(false);
   const [syncedGranted, setSyncedGranted] = useState(false);
@@ -115,9 +109,7 @@ export function PushOptInBanner() {
         platform: result.platform,
       });
       setPermission("granted");
-      toast.success(
-        "Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.",
-      );
+      toast.success("Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.");
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal aktifkan notifikasi."));
     } finally {
@@ -144,8 +136,7 @@ export function PushOptInBanner() {
     return "Final tampilan notif tetap ikut setting OS, browser, dan permission device.";
   })();
 
-  const supportLabel =
-    permission === "unsupported" ? "Browser belum dukung" : "Browser dukung";
+  const supportLabel = permission === "unsupported" ? "Browser belum dukung" : "Browser dukung";
   const permissionLabel =
     permission === "unsupported"
       ? "unsupported"
@@ -244,7 +235,7 @@ export function PushOptInBanner() {
   }
 
   return (
-    <section className="relative rounded-2xl border border-[var(--line)] bg-gradient-to-br from-amber-50 to-orange-50 p-4 shadow-sm">
+    <section className="relative rounded-2xl border border-amber-500/30 bg-[var(--surface)] p-4 shadow-sm">
       <button
         type="button"
         onClick={handleDismiss}
@@ -258,18 +249,16 @@ export function PushOptInBanner() {
           <Bell className="h-5 w-5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-[var(--ink)]">
-            Aktifkan Notif Mabar
-          </p>
+          <p className="text-sm font-bold text-[var(--ink)]">Aktifkan Notif Mabar</p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Biar nggak kelewat jadwal match, panggilan room, dan turnamen
-            baru. Kantor boleh sibuk, match jangan lupa.
+            Biar nggak kelewat jadwal match, panggilan room, dan turnamen baru. Kantor boleh sibuk,
+            match jangan lupa.
           </p>
           <button
             type="button"
             onClick={handleEnable}
             disabled={busy}
-            className="soft-button-primary mt-3 inline-flex items-center gap-2 !py-2 disabled:opacity-50"
+            className="soft-button-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Bell className="h-4 w-4" />
             {busy ? "Lagi proses…" : "Aktifkan Notif Mabar"}
@@ -305,10 +294,8 @@ function NotificationStatusCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-[var(--ink)]">{title}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            {body}
-          </p>
-          <div className="mt-3 grid grid-cols-3 gap-1.5 text-[10px]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{body}</p>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-[10px] sm:grid-cols-3">
             <StatusPill label="Support" value={supportLabel} />
             <StatusPill label="Permission" value={permissionLabel} />
             <StatusPill label="Device" value={subscriptionLabel} />
