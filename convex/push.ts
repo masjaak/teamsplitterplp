@@ -25,7 +25,26 @@ type ProfileAudienceRow = {
 
 type PushSubscriptionAudienceRow = {
   clerkUserId: string;
+  isActive?: boolean;
 };
+
+function isActiveSubscription(row: { isActive?: boolean }) {
+  return row.isActive !== false;
+}
+
+function getPushConfigStatus() {
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const subject = process.env.VAPID_SUBJECT;
+  const configured = Boolean(publicKey && privateKey && subject);
+  return {
+    configured,
+    publicKey: configured ? publicKey : null,
+    publicKeyConfigured: Boolean(publicKey),
+    privateKeyConfigured: Boolean(privateKey),
+    subjectConfigured: Boolean(subject),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Public read — frontend needs this for subscribe()
@@ -34,8 +53,7 @@ type PushSubscriptionAudienceRow = {
 export const getVapidPublicKey = query({
   args: {},
   handler: async () => {
-    const key = process.env.VAPID_PUBLIC_KEY;
-    return key || null;
+    return getPushConfigStatus().publicKey;
   },
 });
 
@@ -48,7 +66,7 @@ export const getMySubscriptions = query({
       .collect();
     // Strip the auth secret from the response — never expose it to
     // the frontend after subscribe.
-    return rows.map((r) => ({
+    return rows.filter(isActiveSubscription).map((r) => ({
       _id: r._id,
       endpoint: r.endpoint,
       deviceLabel: r.deviceLabel ?? null,
@@ -68,10 +86,12 @@ export const subscribePush = mutation({
     p256dh: v.string(),
     auth: v.string(),
     deviceLabel: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    platform: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { clerkUserId, endpoint, p256dh, auth, deviceLabel },
+    { clerkUserId, endpoint, p256dh, auth, deviceLabel, userAgent, platform },
   ) => {
     if (!endpoint || !p256dh || !auth) {
       throw new ConvexError("Subscription tidak valid.");
@@ -90,7 +110,11 @@ export const subscribePush = mutation({
         p256dh,
         auth,
         deviceLabel: deviceLabel ?? existing.deviceLabel,
+        userAgent: userAgent ?? existing.userAgent,
+        platform: platform ?? existing.platform,
+        isActive: true,
         lastSeenAt: now,
+        updatedAt: now,
       });
       return { id: existing._id, action: "updated" as const };
     }
@@ -100,8 +124,13 @@ export const subscribePush = mutation({
       p256dh,
       auth,
       deviceLabel,
+      userAgent,
+      platform,
+      isActive: true,
       subscribedAt: now,
       lastSeenAt: now,
+      createdAt: now,
+      updatedAt: now,
     });
     return { id, action: "created" as const };
   },
@@ -135,14 +164,34 @@ export const listAllSubscriptions = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
     const rows = await ctx.db.query("pushSubscriptions").collect();
-    return rows.map((r) => ({
+    return rows.filter(isActiveSubscription).map((r) => ({
       _id: r._id,
       clerkUserId: r.clerkUserId,
       endpoint: r.endpoint,
       deviceLabel: r.deviceLabel ?? null,
+      isActive: r.isActive ?? true,
       subscribedAt: r.subscribedAt,
       lastSeenAt: r.lastSeenAt,
     }));
+  },
+});
+
+export const getPushDebugStatus = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const config = getPushConfigStatus();
+    const rows = await ctx.db.query("pushSubscriptions").collect();
+    const active = rows.filter(isActiveSubscription);
+    return {
+      configured: config.configured,
+      publicKeyConfigured: config.publicKeyConfigured,
+      privateKeyConfigured: config.privateKeyConfigured,
+      subjectConfigured: config.subjectConfigured,
+      totalSubscriptions: rows.length,
+      activeSubscriptions: active.length,
+      inactiveSubscriptions: rows.length - active.length,
+    };
   },
 });
 
@@ -157,15 +206,16 @@ async function getAudienceStats(ctx: Parameters<typeof requireAdmin>[0]) {
   const notificationProfiles = activeProfiles.filter(
     (profile) => profile.allowNotifications,
   );
+  const activeSubscriptions = subscriptions.filter(isActiveSubscription);
   const uniquePushUsers = new Set(
-    subscriptions.map((subscription) => subscription.clerkUserId),
+    activeSubscriptions.map((subscription) => subscription.clerkUserId),
   );
 
   return {
     totalProfiles: profiles.length,
     activeMembers: activeProfiles.length,
     notificationMembers: notificationProfiles.length,
-    pushSubscribers: subscriptions.length,
+    pushSubscribers: activeSubscriptions.length,
     pushUsers: uniquePushUsers.size,
     targetMembers: profiles.length,
   };
@@ -226,7 +276,7 @@ export const _internalGetMySubscriptions = internalQuery({
       .query("pushSubscriptions")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
-    return rows.map((r) => ({
+    return rows.filter(isActiveSubscription).map((r) => ({
       endpoint: r.endpoint,
       p256dh: r.p256dh,
       auth: r.auth,
@@ -238,7 +288,7 @@ export const _internalListAllSubscriptions = internalQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("pushSubscriptions").collect();
-    return rows.map((r) => ({
+    return rows.filter(isActiveSubscription).map((r) => ({
       endpoint: r.endpoint,
       p256dh: r.p256dh,
       auth: r.auth,
@@ -261,6 +311,39 @@ export const _internalDeleteSubscription = internalMutation({
       .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
       .first();
     if (row) await ctx.db.delete(row._id);
+    return null;
+  },
+});
+
+export const _internalMarkSubscriptionDelivery = internalMutation({
+  args: {
+    endpoint: v.string(),
+    ok: v.boolean(),
+    gone: v.optional(v.boolean()),
+    failureReason: v.optional(v.string()),
+  },
+  handler: async (ctx, { endpoint, ok, gone, failureReason }) => {
+    const row = await ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .first();
+    if (!row) return null;
+    const now = Date.now();
+    if (ok) {
+      await ctx.db.patch(row._id, {
+        isActive: true,
+        lastSeenAt: now,
+        updatedAt: now,
+        lastSuccessAt: now,
+      });
+      return null;
+    }
+    await ctx.db.patch(row._id, {
+      isActive: gone ? false : row.isActive !== false,
+      updatedAt: now,
+      lastFailureAt: now,
+      failureReason,
+    });
     return null;
   },
 });

@@ -81,6 +81,15 @@ export function detectDeviceLabel(ua: string): string {
   return `${platform} ${browser}`;
 }
 
+export function detectPushPlatform(ua: string): string {
+  if (/iPhone|iPad|iPod/.test(ua)) return "ios";
+  if (/Android/.test(ua)) return "android";
+  if (/Macintosh/.test(ua)) return "macos";
+  if (/Windows/.test(ua)) return "windows";
+  if (/Linux/.test(ua)) return "linux";
+  return "unknown";
+}
+
 // ---------------------------------------------------------------------------
 // Side-effect-y wrappers — browser-only.
 // ---------------------------------------------------------------------------
@@ -92,7 +101,19 @@ export type SubscribeResult = {
   p256dh: string;
   auth: string;
   deviceLabel: string;
+  userAgent: string;
+  platform: string;
 };
+
+export type PushSupportStatus = "supported" | "unsupported";
+
+export function getPushSupportStatus(): PushSupportStatus {
+  if (typeof globalThis.window === "undefined") return "unsupported";
+  if (!("serviceWorker" in navigator)) return "unsupported";
+  if (!("PushManager" in window)) return "unsupported";
+  if (!("Notification" in window)) return "unsupported";
+  return "supported";
+}
 
 /**
  * Subscribe the current device to web push. Idempotent — re-subscribing
@@ -146,6 +167,8 @@ export async function subscribeToPush(
     p256dh: arrayBufferToBase64Url(sub.getKey("p256dh")),
     auth: arrayBufferToBase64Url(sub.getKey("auth")),
     deviceLabel: detectDeviceLabel(navigator.userAgent),
+    userAgent: navigator.userAgent,
+    platform: detectPushPlatform(navigator.userAgent),
   };
 }
 
@@ -167,6 +190,7 @@ export async function unsubscribeFromPush(): Promise<string | null> {
 /** Returns the current browser permission state, "default" if no API. */
 export function getNotificationPermission(): NotificationPermission | "unsupported" {
   if (typeof globalThis.window === "undefined") return "default";
+  if (getPushSupportStatus() === "unsupported") return "unsupported";
   if (!("Notification" in window)) return "unsupported";
   return Notification.permission;
 }

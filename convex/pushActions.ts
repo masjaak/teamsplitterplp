@@ -16,18 +16,27 @@ import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 
-// Ensure VAPID is configured before sending.
-function configureVapid() {
+type PushConfig =
+  | {
+      configured: true;
+      publicKey: string;
+      privateKey: string;
+      subject: string;
+    }
+  | { configured: false; reason: "not_configured" };
+
+function getPushConfig(): PushConfig {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject =
-    process.env.VAPID_SUBJECT ?? "mailto:admin@pakloginpak.com";
-  if (!publicKey || !privateKey) {
-    throw new ConvexError(
-      "VAPID keys belum di-set di Convex env. Cek VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.",
-    );
+  const subject = process.env.VAPID_SUBJECT;
+  if (!publicKey || !privateKey || !subject) {
+    return { configured: false, reason: "not_configured" };
   }
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  return { configured: true, publicKey, privateKey, subject };
+}
+
+function configureVapid(config: Extract<PushConfig, { configured: true }>) {
+  webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
 }
 
 type PushPayload = {
@@ -43,7 +52,16 @@ type RawPushSubscription = {
   auth: string;
 };
 
-type PushSelfResult = {
+type PushDeliverySummary = {
+  configured: boolean;
+  attempted: number;
+  sent: number;
+  failed: number;
+  removedOrInactive: number;
+  reason?: "not_configured";
+};
+
+type PushSelfResult = PushDeliverySummary & {
   recipients: number;
   success: number;
   failure: number;
@@ -97,31 +115,59 @@ export const sendPushToSelf = action({
     ctx,
     { clerkUserId, title, body, link },
   ): Promise<PushSelfResult> => {
-    configureVapid();
-
     const subs = (await ctx.runQuery(
       internal.push._internalGetMySubscriptions,
       { clerkUserId },
     )) as RawPushSubscription[];
+    const config = getPushConfig();
+    if (!config.configured) {
+      return {
+        configured: false,
+        reason: config.reason,
+        recipients: subs.length,
+        attempted: 0,
+        sent: 0,
+        failed: 0,
+        removedOrInactive: 0,
+        success: 0,
+        failure: 0,
+      };
+    }
+
+    configureVapid(config);
 
     let success = 0;
     let failure = 0;
+    let removedOrInactive = 0;
     for (const sub of subs) {
       const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
         title,
         body,
         link,
+        icon: "/icon-192.png",
       });
       if (result.ok) success += 1;
-      else failure += 1;
-      if (result.gone) {
-        await ctx.runMutation(
-          internal.push._internalDeleteSubscription,
-          { endpoint: sub.endpoint },
-        );
+      else {
+        failure += 1;
+        if (result.gone) removedOrInactive += 1;
       }
+      await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
+        endpoint: sub.endpoint,
+        ok: result.ok,
+        gone: result.gone,
+        failureReason: result.error,
+      });
     }
-    return { recipients: subs.length, success, failure };
+    return {
+      configured: true,
+      recipients: subs.length,
+      attempted: subs.length,
+      sent: success,
+      failed: failure,
+      removedOrInactive,
+      success,
+      failure,
+    };
   },
 });
 
@@ -160,25 +206,31 @@ export const sendPushToAllMembers = action({
       internal.push._internalGetAnnouncementAudienceStats,
       {},
     )) as AnnouncementAudienceStats;
+    const config = getPushConfig();
 
     let success = 0;
     let failure = 0;
-    if (allSubs.length > 0) {
-      configureVapid();
+    let removedOrInactive = 0;
+    if (config.configured && allSubs.length > 0) {
+      configureVapid(config);
       for (const sub of allSubs) {
         const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, {
           title,
           body,
           link,
+          icon: "/icon-192.png",
         });
         if (result.ok) success += 1;
-        else failure += 1;
-        if (result.gone) {
-          await ctx.runMutation(
-            internal.push._internalDeleteSubscription,
-            { endpoint: sub.endpoint },
-          );
+        else {
+          failure += 1;
+          if (result.gone) removedOrInactive += 1;
         }
+        await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
+          endpoint: sub.endpoint,
+          ok: result.ok,
+          gone: result.gone,
+          failureReason: result.error,
+        });
       }
     }
 
@@ -193,8 +245,14 @@ export const sendPushToAllMembers = action({
     });
 
     return {
+      configured: config.configured,
+      reason: config.configured ? undefined : config.reason,
       recipients: audience.targetMembers,
       pushRecipients: allSubs.length,
+      attempted: config.configured ? allSubs.length : 0,
+      sent: success,
+      failed: failure,
+      removedOrInactive,
       success,
       failure,
     };

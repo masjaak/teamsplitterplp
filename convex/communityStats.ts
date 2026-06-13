@@ -120,7 +120,9 @@ export const getAdminDashboardStats = query({
     const todayNo = todayResponses.filter((r) => r.response === "no").length;
 
     // Push subscribers count.
-    const subs = await ctx.db.query("pushSubscriptions").collect();
+    const subs = (await ctx.db.query("pushSubscriptions").collect()).filter(
+      (s) => s.isActive !== false,
+    );
 
     // Last announcement sent.
     const lastAnnouncement = await ctx.db

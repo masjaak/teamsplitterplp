@@ -386,11 +386,20 @@ export default defineSchema({
     p256dh: v.string(), // base64url-encoded ECDH public key
     auth: v.string(), // base64url-encoded auth secret
     deviceLabel: v.optional(v.string()), // e.g. "iPhone 15 Safari"
+    userAgent: v.optional(v.string()),
+    platform: v.optional(v.string()),
+    isActive: v.optional(v.boolean()),
     subscribedAt: v.number(),
     lastSeenAt: v.number(),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+    lastSuccessAt: v.optional(v.number()),
+    lastFailureAt: v.optional(v.number()),
+    failureReason: v.optional(v.string()),
   })
     .index("by_clerkUserId", ["clerkUserId"])
-    .index("by_endpoint", ["endpoint"]),
+    .index("by_endpoint", ["endpoint"])
+    .index("by_isActive", ["isActive"]),
 
   // ---------------------------------------------------------------------------
   // Phase 5 — Admin announcement history.

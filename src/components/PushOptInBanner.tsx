@@ -60,6 +60,7 @@ export function PushOptInBanner() {
   >("default");
   const [dismissedRecently, setDismissedRecently] = useState(true); // default-hide; flip on mount
   const [busy, setBusy] = useState(false);
+  const [syncedGranted, setSyncedGranted] = useState(false);
 
   // Initial mount — read permission + dismissal state.
   useEffect(() => {
@@ -72,12 +73,40 @@ export function PushOptInBanner() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!isLoaded || !user || !vapidKey) return;
+    if (permission !== "granted" || syncedGranted) return;
+    setSyncedGranted(true);
+    subscribeToPush(vapidKey)
+      .then((result) =>
+        subscribePush({
+          clerkUserId: user.id,
+          endpoint: result.endpoint,
+          p256dh: result.p256dh,
+          auth: result.auth,
+          deviceLabel: result.deviceLabel,
+          userAgent: result.userAgent,
+          platform: result.platform,
+        }),
+      )
+      .catch(() => {
+        setSyncedGranted(false);
+      });
+  }, [isLoaded, permission, subscribePush, syncedGranted, user, vapidKey]);
+
   if (!isLoaded || !user) return null;
+  if (!vapidKey) return null; // VAPID env not configured server-side
   if (permission === "unsupported") return null;
   if (permission === "granted") return null; // already opted in
-  if (permission === "denied") return null; // can't recover from JS
   if (dismissedRecently) return null;
-  if (!vapidKey) return null; // VAPID env not configured server-side
+  if (permission === "denied") {
+    return (
+      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-xs text-[var(--ink-secondary)]">
+        Notifikasi diblokir di browser ini. Kalau mau aktifin lagi, buka
+        Settings browser atau Site Settings, lalu izinkan notifikasi untuk PLP.
+      </section>
+    );
+  }
 
   const handleEnable = async () => {
     setBusy(true);
@@ -89,9 +118,13 @@ export function PushOptInBanner() {
         p256dh: result.p256dh,
         auth: result.auth,
         deviceLabel: result.deviceLabel,
+        userAgent: result.userAgent,
+        platform: result.platform,
       });
       setPermission("granted");
-      toast.success("Notifikasi aktif. Lu bakal dapet info turney baru.");
+      toast.success(
+        "Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.",
+      );
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal aktifkan notifikasi."));
     } finally {
@@ -120,11 +153,11 @@ export function PushOptInBanner() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-[var(--ink)]">
-            Aktifin notifikasi
+            Aktifkan Notif Mabar
           </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Dapet info turney baru, reminder mabar 1 jam sebelum mulai,
-            sama hasil match langsung di device lu.
+            Biar nggak kelewat jadwal match, panggilan room, dan turnamen
+            baru. Kantor boleh sibuk, match jangan lupa.
           </p>
           <button
             type="button"
@@ -133,7 +166,7 @@ export function PushOptInBanner() {
             className="soft-button-primary mt-3 inline-flex items-center gap-2 !py-2 disabled:opacity-50"
           >
             <Bell className="h-4 w-4" />
-            {busy ? "Lagi proses…" : "Aktifin Notifikasi"}
+            {busy ? "Lagi proses…" : "Aktifkan Notif Mabar"}
           </button>
         </div>
       </div>

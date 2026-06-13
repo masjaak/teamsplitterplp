@@ -306,6 +306,7 @@ export const _internalGetRsvpYesSubscribers = internalQuery({
         .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
         .collect();
       for (const s of userSubs) {
+        if (s.isActive === false) continue;
         subs.push({
           clerkUserId: s.clerkUserId,
           endpoint: s.endpoint,

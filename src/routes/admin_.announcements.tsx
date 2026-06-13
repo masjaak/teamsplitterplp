@@ -61,6 +61,19 @@ type AudienceStats = {
   targetMembers: number;
 };
 
+type PushActionResult = {
+  configured: boolean;
+  reason?: "not_configured";
+  recipients: number;
+  pushRecipients: number;
+  attempted: number;
+  sent: number;
+  failed: number;
+  removedOrInactive: number;
+  success: number;
+  failure: number;
+};
+
 function AnnouncementsPanel() {
   const { user } = useUser();
   const adminToken = getAdminToken();
@@ -102,19 +115,21 @@ function AnnouncementsPanel() {
     }
     setBusy(true);
     try {
-      const result = await sendToSelf({
+      const result = (await sendToSelf({
         clerkUserId: user.id,
         title: title.trim(),
         body: body.trim(),
         link: link.trim() || undefined,
-      });
-      if (result.recipients === 0) {
+      })) as Omit<PushActionResult, "pushRecipients">;
+      if (!result.configured) {
+        toast.warning("Push native belum aktif karena VAPID belum diset.");
+      } else if (result.recipients === 0) {
         toast.warning(
           "Lu belum aktifin notifikasi di device manapun. Buka /profile dulu, opt-in, baru test.",
         );
       } else {
         toast.success(
-          `Test sent. ${result.success}/${result.recipients} berhasil.`,
+          `Test sent. ${result.sent}/${result.attempted} device berhasil.`,
         );
       }
     } catch (e) {
@@ -138,19 +153,23 @@ function AnnouncementsPanel() {
       return;
     setBusy(true);
     try {
-      const result = await sendToAll({
+      const result = (await sendToAll({
         adminToken,
         title: title.trim(),
         body: body.trim(),
         link: link.trim() || undefined,
-      });
-      if (result.pushRecipients > 0) {
+      })) as PushActionResult;
+      if (!result.configured) {
         toast.success(
-          `Announcement terkirim. Push device berhasil diproses${result.failure > 0 ? `, ${result.failure} gagal` : ""}.`,
+          "Announcement tersimpan dan muncul di Home member. Push native belum aktif karena VAPID belum diset.",
+        );
+      } else if (result.pushRecipients === 0) {
+        toast.success(
+          "Announcement tersimpan. Belum ada device yang opt-in notifikasi.",
         );
       } else {
         toast.success(
-          "Announcement tersimpan dan tampil di app member. Belum ada device push aktif.",
+          `Announcement tersimpan. Push terkirim ke ${result.sent} device, gagal ${result.failed}.`,
         );
       }
       reset();

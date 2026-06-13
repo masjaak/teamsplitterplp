@@ -9,32 +9,28 @@
 // never double-send.
 
 import webpush from "web-push";
-import { ConvexError } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 
 function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject =
-    process.env.VAPID_SUBJECT ?? "mailto:admin@pakloginpak.com";
-  if (!publicKey || !privateKey) {
-    throw new ConvexError(
-      "VAPID env not set — match reminder cron disabled.",
-    );
+  const subject = process.env.VAPID_SUBJECT;
+  if (!publicKey || !privateKey || !subject) {
+    return false;
   }
   webpush.setVapidDetails(subject, publicKey, privateKey);
+  return true;
 }
 
 export const sendMatchReminders = internalAction({
   args: {},
   handler: async (ctx) => {
-    configureVapid();
-
     const upcoming = await ctx.runQuery(
       internal.attendance._internalFindUpcomingRoomsNeedingReminder,
       {},
     );
+    const pushConfigured = configureVapid();
 
     let totalRooms = 0;
     let totalSubs = 0;
@@ -49,7 +45,7 @@ export const sendMatchReminders = internalAction({
       totalRooms += 1;
       totalSubs += subs.length;
 
-      if (subs.length === 0) {
+      if (subs.length === 0 || !pushConfigured) {
         // No one RSVP'd yes — still mark sent so we don't keep
         // checking this room every 15 min.
         await ctx.runMutation(internal.attendance._internalMarkReminderSent, {
@@ -73,12 +69,26 @@ export const sendMatchReminders = internalAction({
             { TTL: 60 * 60 },
           );
           totalSuccess += 1;
+          await ctx.runMutation(
+            internal.push._internalMarkSubscriptionDelivery,
+            {
+              endpoint: s.endpoint,
+              ok: true,
+            },
+          );
         } catch (err: unknown) {
           totalFailed += 1;
-          const error = err as { statusCode?: number };
+          const error = err as { statusCode?: number; message?: string };
           if (error.statusCode === 404 || error.statusCode === 410) {
-            // Dead subscription — let admin push action clean these up
-            // on next broadcast; cron stays read-only for subs.
+            await ctx.runMutation(
+              internal.push._internalMarkSubscriptionDelivery,
+              {
+                endpoint: s.endpoint,
+                ok: false,
+                gone: true,
+                failureReason: `${error.statusCode} ${error.message ?? "send-failed"}`,
+              },
+            );
           }
         }
       }
