@@ -96,7 +96,7 @@ for (const size of [16, 32]) {
 const badgeSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
   <rect width="96" height="96" fill="none"/>
-  <path fill="#111111" d="M14 58 C21 44 35 44 48 57 C61 44 75 44 82 58 C75 73 58 76 48 64 C38 76 21 73 14 58 Z"/>
+  <path fill="#FFFFFF" d="M12 58 C20 42 35 41 48 56 C61 41 76 42 84 58 C77 74 58 78 48 64 C38 78 19 74 12 58 Z"/>
 </svg>`;
 
 for (const size of [72, 96, 128]) {
