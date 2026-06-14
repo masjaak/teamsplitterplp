@@ -16,7 +16,16 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
-import { ArrowLeft, Pencil, Crown, Shield, Calendar, LogOut } from "lucide-react";
+import {
+  ArrowLeft,
+  Pencil,
+  Crown,
+  Shield,
+  Calendar,
+  LogOut,
+  MessageCircle,
+  ChevronRight,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
@@ -45,6 +54,10 @@ type ProfileRow = {
   updatedAt: number;
 };
 
+type CommunitySettings = {
+  adminWhatsappNumber: string | null;
+};
+
 function ProfilePage() {
   const { user, isLoaded } = useUser();
   const clerk = useClerk();
@@ -52,6 +65,10 @@ function ProfilePage() {
     anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
   ) as ProfileRow | null | undefined;
+  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
+    | CommunitySettings
+    | null
+    | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const [editing, setEditing] = useState(false);
   // Phase: logout — disabled-state for the "Keluar dari Akun" button.
@@ -74,9 +91,7 @@ function ProfilePage() {
     } catch (err) {
       // Best-effort recovery: re-enable the button so user can retry.
       setSigningOut(false);
-      toast.error(
-        extractErrorMessage(err, "Gagal keluar pak. Coba lagi sebentar."),
-      );
+      toast.error(extractErrorMessage(err, "Gagal keluar pak. Coba lagi sebentar."));
     }
   };
   const [loadInsights, setLoadInsights] = useState(false);
@@ -135,6 +150,7 @@ function ProfilePage() {
     month: "long",
     year: "numeric",
   });
+  const adminWA = settings?.adminWhatsappNumber || "";
 
   return (
     <main className="page-shell calm">
@@ -265,6 +281,13 @@ function ProfilePage() {
             </div>
           ) : (
             <div className="soft-card space-y-4 p-6 sm:p-7">
+              <div>
+                <p className="eyebrow">Akun / Profil Mabar</p>
+                <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Update profil</h2>
+                <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                  Ganti role, rank, mode registrasi, dan data mabar.
+                </p>
+              </div>
               <Row label="Nama (WhatsApp grup)" value={profile.whatsappName} />
               <Row label="Nickname in-game" value={profile.ingameNickname} />
               <Row label="Mobile Legends ID" value={profile.mobileLegendId} />
@@ -305,6 +328,45 @@ function ProfilePage() {
             </div>
           )}
         </div>
+
+        {!editing && (
+          <section className="soft-card mt-5 p-6 sm:p-7">
+            <p className="eyebrow">Bantuan</p>
+            <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Butuh admin, pak?</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Hubungi admin kalau ada kendala akun, room, atau jadwal.
+            </p>
+            {adminWA ? (
+              <a
+                href={`https://wa.me/${adminWA.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]"
+              >
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
+                  <p className="truncate text-xs text-[var(--ink-muted)]">
+                    Chat WhatsApp admin {adminWA}.
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+              </a>
+            ) : (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 opacity-70">
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-muted)]">
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
+                  <p className="text-xs text-[var(--ink-muted)]">Admin belum set nomor.</p>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* ===== Akun (logout) =====
             Separated from the edit-profile card so it's reachable

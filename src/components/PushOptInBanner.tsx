@@ -189,7 +189,7 @@ export function PushOptInBanner() {
         title="Notif mabar aktif"
         body={
           subscriptionCount > 0
-            ? `Device tersimpan: ${subscriptionCount}. Room udah siap, waktunya login pak.`
+            ? `${subscriptionCount} device tersimpan. Room udah siap, waktunya login pak.`
             : "Permission sudah granted. PLP lagi sinkronin subscription device ini."
         }
         supportLabel={supportLabel}
@@ -211,11 +211,13 @@ export function PushOptInBanner() {
       <NotificationStatusCard
         icon={<Info className="h-5 w-5" aria-hidden />}
         title="Notif diblokir di browser ini"
-        body="Kalau mau aktifin lagi, buka Settings browser atau Site Settings, lalu izinkan notifikasi untuk PLP."
+        body="Buka pengaturan browser, lalu izinkan notifikasi untuk PLP."
         supportLabel={supportLabel}
         permissionLabel={permissionLabel}
         subscriptionLabel="Diblokir"
         platformHint={platformHint}
+        actionLabel="Cek Ulang Status"
+        onAction={() => setPermission(getNotificationPermission())}
       />
     );
   }
@@ -224,48 +226,33 @@ export function PushOptInBanner() {
     return (
       <NotificationStatusCard
         icon={<Bell className="h-5 w-5" aria-hidden />}
-        title="Notif mabar belum aktif"
-        body="Kantor boleh sibuk, match jangan lupa. Aktifkan nanti dari banner ini kalau siap."
+        title="Aktifkan notif mabar"
+        body="Biar nggak kelewat jadwal match, room, dan info turney."
         supportLabel={supportLabel}
         permissionLabel={permissionLabel}
         subscriptionLabel="Belum aktif"
         platformHint={platformHint}
+        actionLabel={busy ? "Lagi proses..." : "Aktifkan Notif"}
+        onAction={handleEnable}
+        actionDisabled={busy || !vapidKey || !userId}
       />
     );
   }
 
   return (
-    <section className="relative rounded-2xl border border-amber-500/30 bg-[var(--surface)] p-4 shadow-sm">
-      <button
-        type="button"
-        onClick={handleDismiss}
-        className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-black/5 hover:text-[var(--ink)]"
-        aria-label="Tutup banner notifikasi"
-      >
-        <X className="h-4 w-4" />
-      </button>
-      <div className="flex items-start gap-3 pr-6">
-        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700">
-          <Bell className="h-5 w-5" aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-[var(--ink)]">Aktifkan Notif Mabar</p>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Biar nggak kelewat jadwal match, panggilan room, dan turnamen baru. Kantor boleh sibuk,
-            match jangan lupa.
-          </p>
-          <button
-            type="button"
-            onClick={handleEnable}
-            disabled={busy}
-            className="soft-button-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50"
-          >
-            <Bell className="h-4 w-4" />
-            {busy ? "Lagi proses…" : "Aktifkan Notif Mabar"}
-          </button>
-        </div>
-      </div>
-    </section>
+    <NotificationStatusCard
+      icon={<Bell className="h-5 w-5" aria-hidden />}
+      title="Aktifkan notif mabar"
+      body="Biar nggak kelewat jadwal match, room, dan info turney."
+      supportLabel={supportLabel}
+      permissionLabel={permissionLabel}
+      subscriptionLabel="Belum aktif"
+      platformHint={platformHint}
+      actionLabel={busy ? "Lagi proses..." : "Aktifkan Notif"}
+      onAction={handleEnable}
+      actionDisabled={busy || !vapidKey || !userId}
+      onDismiss={handleDismiss}
+    />
   );
 }
 
@@ -277,6 +264,10 @@ function NotificationStatusCard({
   permissionLabel,
   subscriptionLabel,
   platformHint,
+  actionLabel,
+  onAction,
+  actionDisabled,
+  onDismiss,
 }: {
   icon: React.ReactNode;
   title: string;
@@ -285,25 +276,50 @@ function NotificationStatusCard({
   permissionLabel: string;
   subscriptionLabel: string;
   platformHint: string | null;
+  actionLabel?: string;
+  onAction?: () => void | Promise<void>;
+  actionDisabled?: boolean;
+  onDismiss?: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm">
-      <div className="flex items-start gap-3">
-        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
+    <section className="relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm">
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-black/5 hover:text-[var(--ink)]"
+          aria-label="Tutup banner notifikasi"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+      <div className="flex items-start gap-3 pr-7">
+        <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
           {icon}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-[var(--ink)]">{title}</p>
           <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{body}</p>
-          <div className="mt-3 grid grid-cols-1 gap-2 text-[10px] sm:grid-cols-3">
-            <StatusPill label="Support" value={supportLabel} />
-            <StatusPill label="Permission" value={permissionLabel} />
-            <StatusPill label="Device" value={subscriptionLabel} />
+          <div className="mt-3 flex flex-wrap gap-1.5 text-[10px]">
+            <StatusPill value={supportLabel} />
+            <StatusPill value={permissionLabel} />
+            <StatusPill value={subscriptionLabel} />
           </div>
           {platformHint && (
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
               {platformHint}
             </p>
+          )}
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              onClick={onAction}
+              disabled={actionDisabled}
+              className="soft-button-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50"
+            >
+              <Bell className="h-4 w-4" />
+              {actionLabel}
+            </button>
           )}
         </div>
       </div>
@@ -311,11 +327,10 @@ function NotificationStatusCard({
   );
 }
 
-function StatusPill({ label, value }: { label: string; value: string }) {
+function StatusPill({ value }: { value: string }) {
   return (
-    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1.5">
-      <p className="font-semibold text-[var(--ink-muted)]">{label}</p>
-      <p className="mt-0.5 truncate font-bold text-[var(--ink)]">{value}</p>
-    </div>
+    <span className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1 font-semibold text-[var(--ink-muted)]">
+      {value}
+    </span>
   );
 }
