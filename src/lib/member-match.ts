@@ -60,8 +60,7 @@ const norm = (v: string | undefined | null): string =>
   (v ?? "").normalize("NFKC").trim().toLowerCase();
 
 /** Letters+digits only — for fuzzy name comparison. */
-const alnum = (v: string | undefined | null): string =>
-  norm(v).replace(/[^a-z0-9]/g, "");
+const alnum = (v: string | undefined | null): string => norm(v).replace(/[^a-z0-9]/g, "");
 
 function levenshtein(a: string, b: string): number {
   if (a === b) return 0;

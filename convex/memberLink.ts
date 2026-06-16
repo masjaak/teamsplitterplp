@@ -374,9 +374,7 @@ export const requestMemberClaim = mutation({
         q.eq("memberDatabaseRowId", args.memberDatabaseRowId),
       )
       .collect();
-    const mine = existing.find(
-      (c) => c.clerkUserId === args.clerkUserId && c.status === "pending",
-    );
+    const mine = existing.find((c) => c.clerkUserId === args.clerkUserId && c.status === "pending");
     if (mine) return { pending: true, claimId: mine._id };
 
     const now = Date.now();
@@ -424,9 +422,7 @@ export const listPendingMemberClaims = query({
         note: claim.note ?? null,
         requestedAt: claim.requestedAt,
         // Admin context: safe preview + (admin-only) email of the row.
-        row: row
-          ? { ...safeMemberRow(row), email: row.email ?? null }
-          : null,
+        row: row ? { ...safeMemberRow(row), email: row.email ?? null } : null,
       });
     }
     return out;

@@ -60,6 +60,16 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "attendance.ts:selfCheckIn": "Phase 8 — member self-check-in (clerkUserId enforced).",
   "playerHistory.ts:logCalendarEngagement":
     "Phase 10 — member logs own calendar engagement (clerkUserId enforced, lightweight tracking).",
+
+  // Phase 2 (member↔database linking) — member-facing. clerkUserId is
+  // client-supplied (same staging trust model as profiles). Server
+  // re-verifies a STRONG exact match before auto-link and refuses rows
+  // owned by another user; ambiguous matches only create a pending
+  // claim that an admin must approve (reviewMemberClaim IS gated).
+  "memberLink.ts:linkMyMemberRow":
+    "Phase 2 — member auto-links own strong match (server re-verifies; row ownership enforced).",
+  "memberLink.ts:requestMemberClaim":
+    "Phase 2 — member requests claim for review (no link until admin approves).",
 };
 
 function isConvexModule(src: string): boolean {

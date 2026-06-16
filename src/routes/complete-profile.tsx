@@ -352,10 +352,7 @@ function OnboardingFlow({
   // Default — no match: manual profile.
   return (
     <>
-      <InfoCard
-        title="Belum ketemu data lama."
-        body="Lengkapi profil mabar dulu pak."
-      />
+      <InfoCard title="Belum ketemu data lama." body="Lengkapi profil mabar dulu pak." />
       <div className="mt-5">{manualForm}</div>
     </>
   );
@@ -383,15 +380,7 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   );
 }
 
-function InfoCard({
-  icon,
-  title,
-  body,
-}: {
-  icon?: React.ReactNode;
-  title: string;
-  body: string;
-}) {
+function InfoCard({ icon, title, body }: { icon?: React.ReactNode; title: string; body: string }) {
   return (
     <div className="soft-card p-5">
       <div className="flex items-center gap-2">

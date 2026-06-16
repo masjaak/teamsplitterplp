@@ -982,7 +982,9 @@ function PendingClaimsSection() {
                   <span>Nama: {claim.row.displayName ?? "—"}</span>
                   <span>Nickname: {claim.row.mlbbNickname ?? "—"}</span>
                   <span>ID MLBB: {claim.row.mlbbId ?? "—"}</span>
-                  <span>Role/Rank: {claim.row.role ?? "—"} / {claim.row.rank ?? "—"}</span>
+                  <span>
+                    Role/Rank: {claim.row.role ?? "—"} / {claim.row.rank ?? "—"}
+                  </span>
                   <span>Email: {claim.row.email ?? "—"}</span>
                   <span>Status: {claim.row.status}</span>
                 </div>

@@ -44,10 +44,7 @@ describe("classifyMatch", () => {
   });
 
   it("strong on exact Clerk username ↔ plpUsername", () => {
-    const r = classifyMatch(
-      { ...baseInput, email: undefined },
-      row({ plpUsername: "Budi" }),
-    );
+    const r = classifyMatch({ ...baseInput, email: undefined }, row({ plpUsername: "Budi" }));
     expect(r.confidence).toBe("strong");
     expect(r.reason).toBe("username");
   });
@@ -161,7 +158,9 @@ describe("pickAutoLink", () => {
 
   it("does not auto-link a medium-only candidate", () => {
     const rows: MatchRow[] = [row({ id: "a", mlbbNickname: "budi" })];
-    expect(pickAutoLink({ ...baseInput, email: undefined, profileNickname: "budi" }, rows)).toBeNull();
+    expect(
+      pickAutoLink({ ...baseInput, email: undefined, profileNickname: "budi" }, rows),
+    ).toBeNull();
   });
 });
 
@@ -178,15 +177,13 @@ describe("deriveLinkState", () => {
   });
 
   it("pending_claim next", () => {
-    expect(
-      deriveLinkState({ pendingClaim: true, autoLinkRow: row({}), candidates: [] }),
-    ).toBe("pending_claim");
+    expect(deriveLinkState({ pendingClaim: true, autoLinkRow: row({}), candidates: [] })).toBe(
+      "pending_claim",
+    );
   });
 
   it("auto_link_available when a strong pick exists", () => {
-    expect(deriveLinkState({ autoLinkRow: row({}), candidates: [] })).toBe(
-      "auto_link_available",
-    );
+    expect(deriveLinkState({ autoLinkRow: row({}), candidates: [] })).toBe("auto_link_available");
   });
 
   it("claim_candidates when candidates but no auto-pick", () => {
@@ -196,9 +193,7 @@ describe("deriveLinkState", () => {
   });
 
   it("claim_rejected when a rejected claim and no candidates", () => {
-    expect(deriveLinkState({ rejectedClaim: true, candidates: [] })).toBe(
-      "claim_rejected",
-    );
+    expect(deriveLinkState({ rejectedClaim: true, candidates: [] })).toBe("claim_rejected");
   });
 
   it("manual_profile when nothing matches", () => {
@@ -246,9 +241,7 @@ describe("linkTransition (state machine)", () => {
   });
 
   it("connect_failed routes to error", () => {
-    expect(linkTransition("auto_link_available", { type: "connect_failed" }).state).toBe(
-      "error",
-    );
+    expect(linkTransition("auto_link_available", { type: "connect_failed" }).state).toBe("error");
   });
 });
 
