@@ -464,4 +464,122 @@ export default defineSchema({
   })
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Database Member (Phase 1) — admin imports the community's legacy
+  // member spreadsheet (Excel/CSV) into Convex so it becomes the source
+  // of truth. ADDITIVE + isolated: nothing here touches profiles /
+  // players / rooms / tournaments. Email/phone/rawRow are admin-only and
+  // must NEVER be exposed on public routes.
+  //
+  // `memberImports` = one row per upload (history + summary counts).
+  // `memberDatabaseRows` = one normalized member row per spreadsheet row,
+  // linked back to its import. Raw row preserved for traceability.
+  // `memberClaims` = Phase 2 placeholder (schema only, no logic yet).
+  // ---------------------------------------------------------------------------
+  memberImports: defineTable({
+    fileName: v.string(),
+    fileStorageId: v.optional(v.id("_storage")),
+    uploadedBy: v.optional(v.string()), // admin session label
+    uploadedAt: v.number(),
+
+    rowCount: v.number(),
+    importedCount: v.optional(v.number()),
+    skippedCount: v.optional(v.number()),
+    duplicateCount: v.optional(v.number()),
+    needsReviewCount: v.optional(v.number()),
+    invalidCount: v.optional(v.number()),
+
+    status: v.union(
+      v.literal("preview"),
+      v.literal("imported"),
+      v.literal("failed"),
+    ),
+    source: v.union(
+      v.literal("excel"),
+      v.literal("csv"),
+      v.literal("manual"),
+    ),
+
+    // JSON string of the ColumnMapping used for this import (sourceHeader → target).
+    columnMapping: v.optional(v.string()),
+    errorMessage: v.optional(v.string()),
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_uploadedAt", ["uploadedAt"])
+    .index("by_status", ["status"]),
+
+  memberDatabaseRows: defineTable({
+    importId: v.id("memberImports"),
+    rowNumber: v.number(),
+
+    displayName: v.optional(v.string()),
+    plpUsername: v.optional(v.string()),
+    mlbbNickname: v.optional(v.string()),
+    mlbbId: v.optional(v.string()),
+    role: v.optional(v.string()),
+    rank: v.optional(v.string()),
+    city: v.optional(v.string()),
+    province: v.optional(v.string()),
+
+    // Private — admin-only. Never returned by public queries.
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+
+    status: v.union(
+      v.literal("unclaimed"),
+      v.literal("claimed"),
+      v.literal("needs_review"),
+      v.literal("duplicate"),
+      v.literal("inactive"),
+    ),
+
+    // Phase 2 prep (indexed but unused in Phase 1 logic).
+    matchedClerkUserId: v.optional(v.string()),
+    matchedProfileId: v.optional(v.id("profiles")),
+
+    duplicateKey: v.optional(v.string()),
+
+    // Raw spreadsheet row as JSON string (admin-only traceability).
+    rawRow: v.string(),
+    normalizedSearchText: v.string(),
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_importId", ["importId"])
+    .index("by_status", ["status"])
+    .index("by_email", ["email"])
+    .index("by_mlbbId", ["mlbbId"])
+    .index("by_plpUsername", ["plpUsername"])
+    .index("by_duplicateKey", ["duplicateKey"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Phase 2 placeholder ONLY — do not build claim logic in Phase 1.
+  memberClaims: defineTable({
+    memberDatabaseRowId: v.id("memberDatabaseRows"),
+    clerkUserId: v.string(),
+    profileId: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("auto_approved"),
+    ),
+    matchReason: v.union(
+      v.literal("email"),
+      v.literal("mlbbId"),
+      v.literal("username"),
+      v.literal("manual"),
+    ),
+    requestedAt: v.number(),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
+    .index("by_clerkUserId", ["clerkUserId"]),
 });

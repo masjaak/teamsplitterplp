@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildOnboardingPath,
   captureRedirectTarget,
+  isAdminPath,
   isAuthPath,
   resolveAuthView,
 } from "./auth-view";
@@ -86,5 +87,53 @@ describe("buildOnboardingPath", () => {
     expect(buildOnboardingPath("/jadwal?tab=besok")).toBe(
       "/complete-profile?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
     );
+  });
+});
+
+
+// Admin auth bypass: /admin/* runs its own AdminLoginGate (server-side
+// adminToken). The Clerk-based gate in __root.tsx must let admin paths
+// pass through without forcing Clerk sign-in or member onboarding.
+//
+// Regression guard for the staging auth bug — both bugs at the same
+// commit:
+//   1. Signed-out admin couldn't reach AdminLoginGate (was shown the
+//      Clerk SignIn/SignUp card instead of the admin auth page).
+//   2. Signed-in admin without member profile got force-bounced to
+//      /complete-profile, blocking access to admin tools.
+describe("isAdminPath", () => {
+  it("is true for /admin (the dashboard root)", () => {
+    expect(isAdminPath("/admin")).toBe(true);
+  });
+
+  it("is true for every admin sub-route", () => {
+    expect(isAdminPath("/admin/admins")).toBe(true);
+    expect(isAdminPath("/admin/announcements")).toBe(true);
+    expect(isAdminPath("/admin/badges")).toBe(true);
+    expect(isAdminPath("/admin/community")).toBe(true);
+    expect(isAdminPath("/admin/distribution")).toBe(true);
+    expect(isAdminPath("/admin/teams")).toBe(true);
+    expect(isAdminPath("/admin/bracket/pakloginpakseason2")).toBe(true);
+  });
+
+  it("tolerates a trailing slash (defensive)", () => {
+    expect(isAdminPath("/admin/")).toBe(true);
+  });
+
+  it("is false for non-admin app routes", () => {
+    expect(isAdminPath("/")).toBe(false);
+    expect(isAdminPath("/jadwal")).toBe(false);
+    expect(isAdminPath("/profile")).toBe(false);
+    expect(isAdminPath("/room/season2")).toBe(false);
+    expect(isAdminPath("/complete-profile")).toBe(false);
+  });
+
+  it("does NOT match deceptively-similar prefixes", () => {
+    // `/admins` (plural without slash) is not an admin route — must
+    // not match. Same for `/administer`, etc. Prevents a careless
+    // future route name from accidentally piercing the gate.
+    expect(isAdminPath("/admins")).toBe(false);
+    expect(isAdminPath("/administer")).toBe(false);
+    expect(isAdminPath("/admin-page")).toBe(false);
   });
 });

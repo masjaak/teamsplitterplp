@@ -27,6 +27,22 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
+/**
+ * True when `pathname` lives under the admin section.
+ *
+ * The admin section runs its own auth (server-side `adminToken` via
+ * `AdminLoginGate`), so the Clerk-based gate in `__root.tsx` must
+ * let these paths pass through without forcing Clerk sign-in or
+ * member-profile onboarding.
+ *
+ * The check is deliberately strict — `/admin` exact OR `/admin/`
+ * prefix — so deceptive names like `/admins` or `/administer`
+ * cannot accidentally pierce the Clerk gate.
+ */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 /** Only allow same-origin internal paths — blocks open-redirect abuse. */
 function sanitizeInternalPath(value: string | null): string | null {
   if (!value || !value.startsWith("/") || value.startsWith("//")) return null;

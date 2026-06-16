@@ -28,7 +28,7 @@ import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
-import { isAuthPath, resolveAuthView, captureRedirectTarget, buildOnboardingPath } from "../lib/auth-view";
+import { isAdminPath, isAuthPath, resolveAuthView, captureRedirectTarget, buildOnboardingPath } from "../lib/auth-view";
 
 function NotFoundComponent() {
   return (
@@ -293,6 +293,12 @@ function RootComponent() {
   const pathname = router.state.location.pathname;
   const authView = resolveAuthView(pathname);
   const isPublicRoomRoute = pathname.startsWith("/room/");
+  // Admin routes own their auth via AdminLoginGate (server-side
+  // adminToken). Treat them like public-room paths in this Clerk
+  // gate — admin must reach the page without being forced through
+  // Clerk first. See `auth-view.test.ts → isAdminPath` for the
+  // state machine guard.
+  const isAdminRoute = isAdminPath(pathname);
   // Preserve where a signed-out visitor wanted to go: after sign-up →
   // onboarding (carrying the target), after sign-in → straight there.
   const authRedirectTarget = captureRedirectTarget(
@@ -418,7 +424,7 @@ function RootComponent() {
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-            {isPublicRoomRoute ? (
+            {isPublicRoomRoute || isAdminRoute ? (
               <Outlet />
             ) : (
               <>
@@ -475,6 +481,11 @@ function SignedInWithProfileGate() {
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
   const onPublicRoomPath = pathname.startsWith("/room/");
+  // Admin paths run their own AdminLoginGate; they must not be
+  // diverted to /complete-profile when a Clerk user happens to
+  // visit /admin without first filling out a member profile.
+  // See `isAdminPath` in `lib/auth-view.ts` for the strict prefix.
+  const onAdminPath = isAdminPath(pathname);
 
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(
@@ -498,7 +509,7 @@ function SignedInWithProfileGate() {
   }
 
   // Profile not yet created — force onboarding.
-  if (profile === null && !onCompleteProfilePath && !onPublicRoomPath) {
+  if (profile === null && !onCompleteProfilePath && !onPublicRoomPath && !onAdminPath) {
     if (typeof window !== "undefined") {
       // Hard redirect since TanStack Router navigation here might
       // bounce due to render order. Hard nav is reliable + fast.
