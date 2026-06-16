@@ -420,6 +420,36 @@ export default defineSchema({
   }).index("by_sentAt", ["sentAt"]),
 
   // ---------------------------------------------------------------------------
+  // Phase: per-recipient delivery log.
+  // One row per (announcementId, subscription) so admin can see exactly
+  // who failed and why. Endpoint is fingerprinted (last 8 chars) so the
+  // raw push URL — which can identify a device — is never surfaced.
+  //
+  // status state machine:
+  //   - "delivered" → push service accepted (2xx)
+  //   - "failed"    → push service rejected (errorCode tells why)
+  //   - "skipped"   → audience filter matched but member opted out
+  //                   (e.g. profile.allowNotifications = false)
+  // ---------------------------------------------------------------------------
+  announcementDeliveries: defineTable({
+    announcementId: v.id("pushAnnouncements"),
+    clerkUserId: v.optional(v.string()),
+    memberName: v.optional(v.string()), // ingame nickname snapshot
+    deviceLabel: v.optional(v.string()), // "iOS Safari" etc.
+    endpointFingerprint: v.optional(v.string()), // last 8 chars of endpoint URL
+    status: v.union(
+      v.literal("delivered"),
+      v.literal("failed"),
+      v.literal("skipped"),
+    ),
+    errorCode: v.optional(v.string()), // see lib/push-error-reason
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_announcement", ["announcementId"])
+    .index("by_status", ["status"]),
+
+  // ---------------------------------------------------------------------------
   // Phase 8 — Match attendance.
   // One row per (clerkUserId, roomId). Tracks who actually showed up
   // for a tournament. Self-check-in by member or admin-marked.
@@ -555,9 +585,10 @@ export default defineSchema({
     .index("by_mlbbId", ["mlbbId"])
     .index("by_plpUsername", ["plpUsername"])
     .index("by_duplicateKey", ["duplicateKey"])
+    .index("by_matchedClerkUserId", ["matchedClerkUserId"])
     .index("by_createdAt", ["createdAt"]),
 
-  // Phase 2 placeholder ONLY — do not build claim logic in Phase 1.
+  // Phase 2 — member claim flow (ambiguous matches → admin review).
   memberClaims: defineTable({
     memberDatabaseRowId: v.id("memberDatabaseRows"),
     clerkUserId: v.string(),
@@ -572,8 +603,16 @@ export default defineSchema({
       v.literal("email"),
       v.literal("mlbbId"),
       v.literal("username"),
+      v.literal("nickname"),
       v.literal("manual"),
     ),
+    // Phase 2 additions (optional/additive).
+    confidence: v.optional(v.string()), // "strong" | "medium" | "weak"
+    note: v.optional(v.string()), // requester's note
+    adminNote: v.optional(v.string()), // reviewer's note
+    // Light snapshot of the requester for the admin review list (no secrets).
+    requesterName: v.optional(v.string()),
+    requesterEmailMasked: v.optional(v.string()),
     requestedAt: v.number(),
     reviewedAt: v.optional(v.number()),
     reviewedBy: v.optional(v.string()),
@@ -581,5 +620,6 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
-    .index("by_clerkUserId", ["clerkUserId"]),
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_status", ["status"]),
 });

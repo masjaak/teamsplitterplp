@@ -29,6 +29,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   CopyCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -423,6 +424,9 @@ function DatabaseMemberPanel() {
             </button>
           </section>
         )}
+
+        {/* ===== Pending member claims (admin review) ===== */}
+        <PendingClaimsSection />
 
         {/* ===== Member database table ===== */}
         <MemberDatabaseTable refreshKey={refreshKey} />
@@ -851,5 +855,142 @@ function InvalidBadge() {
     <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
       <Trash2 className="h-3 w-3" /> Skip
     </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pending member claims (admin review)
+// ---------------------------------------------------------------------------
+
+type ClaimRowDto = {
+  _id: string;
+  displayName: string | null;
+  plpUsername: string | null;
+  mlbbNickname: string | null;
+  mlbbId: string | null;
+  role: string | null;
+  rank: string | null;
+  status: MemberStatus;
+  emailMasked: string | null;
+  email: string | null;
+};
+
+type PendingClaim = {
+  _id: string;
+  clerkUserId: string;
+  requesterName: string | null;
+  requesterEmailMasked: string | null;
+  matchReason: string;
+  confidence: string | null;
+  note: string | null;
+  requestedAt: number;
+  row: ClaimRowDto | null;
+};
+
+function PendingClaimsSection() {
+  const adminToken = getAdminToken();
+  const claims = useQuery(
+    anyApi.memberLink.listPendingMemberClaims,
+    adminToken ? { adminToken } : "skip",
+  ) as PendingClaim[] | undefined;
+  const review = useAdminMutation(anyApi.memberLink.reviewMemberClaim);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loading = claims === undefined;
+  const slowLoading = useSlowLoading(loading);
+
+  async function decide(claimId: string, decision: "approved" | "rejected") {
+    if (decision === "rejected" && !confirm("Tolak klaim ini?")) return;
+    setBusyId(claimId);
+    try {
+      await review({ claimId, decision });
+      toast.success(
+        decision === "approved"
+          ? "Klaim disetujui. Data member sudah tersambung."
+          : "Klaim ditolak.",
+      );
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal memproses klaim."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Klaim Member</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Cek apakah akun ini benar milik member yang dipilih.
+      </p>
+
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat klaim…</p>
+      )}
+      {!loading && (claims?.length ?? 0) === 0 && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada klaim yang menunggu.</p>
+      )}
+
+      <div className="mt-4 space-y-3">
+        {(claims ?? []).map((claim) => (
+          <div
+            key={claim._id}
+            className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="text-sm">
+                <p className="font-semibold text-[var(--ink)]">
+                  {claim.requesterName ?? "Member"}{" "}
+                  <span className="text-[var(--ink-muted)]">
+                    ({claim.requesterEmailMasked ?? claim.clerkUserId.slice(0, 12)})
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  Alasan: {claim.matchReason}
+                  {claim.confidence ? ` · ${claim.confidence}` : ""} ·{" "}
+                  {new Date(claim.requestedAt).toLocaleString("id-ID")}
+                </p>
+                {claim.note && (
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">"{claim.note}"</p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === claim._id}
+                  onClick={() => decide(claim._id, "approved")}
+                  className="soft-button-primary gap-1.5 text-xs disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === claim._id}
+                  onClick={() => decide(claim._id, "rejected")}
+                  className="soft-button-secondary gap-1.5 text-xs disabled:opacity-50"
+                >
+                  <X className="h-3.5 w-3.5" /> Reject
+                </button>
+              </div>
+            </div>
+            {claim.row && (
+              <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs">
+                <p className="font-semibold text-[var(--ink)]">Data member yang diklaim:</p>
+                <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[var(--ink-secondary)]">
+                  <span>Nama: {claim.row.displayName ?? "—"}</span>
+                  <span>Nickname: {claim.row.mlbbNickname ?? "—"}</span>
+                  <span>ID MLBB: {claim.row.mlbbId ?? "—"}</span>
+                  <span>Role/Rank: {claim.row.role ?? "—"} / {claim.row.rank ?? "—"}</span>
+                  <span>Email: {claim.row.email ?? "—"}</span>
+                  <span>Status: {claim.row.status}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

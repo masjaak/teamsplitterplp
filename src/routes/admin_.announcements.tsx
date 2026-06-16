@@ -5,11 +5,22 @@
 // push delivery still fans out only to devices that have opted in.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useAction, useQuery } from "convex/react";
+import { useEffect, useRef, useState } from "react";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
-import { ArrowLeft, Bell, ImageIcon, Send, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  ChevronDown,
+  ChevronUp,
+  ImageIcon,
+  Send,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -92,14 +103,79 @@ function AnnouncementsPanel() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
+  // imageUrl is the resolved public URL after upload — that's what
+  // the push payload carries. Local-only previewUrl + uploading state
+  // gate the Send button while the file is in flight.
   const [imageUrl, setImageUrl] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const generateUploadUrl = useMutation(
+    anyApi.push.generateAnnouncementImageUploadUrl,
+  );
+  // Convex client for the imperative `query()` call inside the upload
+  // handler — useQuery is reactive and we only need the resolved URL
+  // once, right after upload commits.
+  const convex = useConvex();
 
   const reset = () => {
     setTitle("");
     setBody("");
     setLink("");
     setImageUrl("");
+    setPreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleImageFile = async (file: File) => {
+    if (!adminToken) {
+      toast.error("Sesi admin habis. Login lagi pak.");
+      return;
+    }
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
+      toast.error("Format harus PNG, JPG, atau WEBP.");
+      return;
+    }
+    const MAX_BYTES = 2 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      toast.error("Ukuran gambar maksimum 2MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!res.ok) throw new Error("Upload gagal: " + res.status);
+      const { storageId } = (await res.json()) as { storageId: string };
+      // One-shot query to resolve storageId → public URL.
+      const resolved = (await convex.query(
+        anyApi.push.getAnnouncementImageUrl,
+        { adminToken, storageId },
+      )) as string | null;
+      if (!resolved) throw new Error("Gak dapet URL image");
+      setImageUrl(resolved);
+      setPreviewUrl(resolved);
+      toast.success("Gambar siap dikirim.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Upload gambar gagal."));
+      setImageUrl("");
+      setPreviewUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleClearImage = () => {
+    setImageUrl("");
+    setPreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleTest = async () => {
@@ -266,27 +342,70 @@ function AnnouncementsPanel() {
             </p>
           </label>
 
-          <label className="block">
+          <div className="block">
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
               <ImageIcon className="h-3.5 w-3.5" aria-hidden />
               Gambar Android (opsional)
             </p>
-            <input
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="/images/plp-notification-banner.png atau https://..."
-              className="soft-input mt-1.5 w-full"
-            />
+            {previewUrl ? (
+              <div className="relative mt-1.5 overflow-hidden rounded-xl border border-[var(--line)]">
+                <img
+                  src={previewUrl}
+                  alt="Preview"
+                  className="aspect-[2/1] w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={handleClearImage}
+                  disabled={uploading || busy}
+                  className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-600/90 px-3 py-1.5 text-xs font-bold text-white shadow hover:bg-red-700 disabled:opacity-50"
+                  aria-label="Hapus gambar"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Hapus
+                </button>
+              </div>
+            ) : (
+              <label
+                className={
+                  "mt-1.5 flex aspect-[2/1] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm transition-colors " +
+                  (uploading
+                    ? "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]"
+                    : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)]")
+                }
+              >
+                {uploading ? (
+                  <span className="text-xs font-bold">Lagi upload pak…</span>
+                ) : (
+                  <>
+                    <Upload className="h-5 w-5" />
+                    <span className="text-xs font-bold">
+                      Pilih gambar (PNG / JPG / WEBP, max 2MB)
+                    </span>
+                  </>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  disabled={uploading || busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageFile(f);
+                  }}
+                />
+              </label>
+            )}
             <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
               Dipakai sebagai banner rich notification Android. iOS tetap payload bersih.
             </p>
-          </label>
+          </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={handleBroadcast}
-              disabled={busy || !audience || audience.targetMembers === 0}
+              disabled={busy || uploading || !audience || audience.targetMembers === 0}
               className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
@@ -295,7 +414,7 @@ function AnnouncementsPanel() {
             <button
               type="button"
               onClick={handleTest}
-              disabled={busy}
+              disabled={busy || uploading}
               className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Bell className="h-4 w-4" />
@@ -318,42 +437,161 @@ function AnnouncementsPanel() {
           ) : (
             <ul className="mt-3 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)]">
               {history.map((a) => (
-                <li key={a._id} className="p-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-sm font-bold text-[var(--ink)]">{a.title}</p>
-                    <p className="shrink-0 text-[10px] text-[var(--ink-muted)]">
-                      {new Date(a.sentAt).toLocaleString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
-                  {a.link && (
-                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>
-                  )}
-                  {a.imageUrl && (
-                    <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">
-                      Image: {a.imageUrl}
-                    </p>
-                  )}
-                  <p className="mt-1.5 text-[11px]">
-                    <span className="text-emerald-700">✓ {a.successCount}</span>
-                    {a.failureCount > 0 && (
-                      <span className="ml-2 text-red-700">✗ {a.failureCount}</span>
-                    )}
-                    <span className="ml-2 text-[var(--ink-muted)]">
-                      / {a.recipientCount} member target
-                    </span>
-                  </p>
-                </li>
+                <AnnouncementHistoryItem key={a._id} a={a} adminToken={adminToken} />
               ))}
             </ul>
           )}
         </section>
       </div>
     </main>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// AnnouncementHistoryItem — one row in the history list with an
+// expandable per-recipient delivery report. Failed entries surface
+// first (sorted server-side) so admin's eye lands on what needs
+// attention.
+// ---------------------------------------------------------------------------
+
+type DeliveryRow = {
+  _id: string;
+  clerkUserId: string | null;
+  memberName: string | null;
+  deviceLabel: string | null;
+  endpointFingerprint: string | null;
+  status: "delivered" | "failed" | "skipped";
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: number;
+};
+
+function AnnouncementHistoryItem({
+  a,
+  adminToken,
+}: {
+  a: Announcement;
+  adminToken: string | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Lazy-load delivery rows only when the row is expanded — keeps the
+  // history list cheap when admin scrolls without inspecting.
+  const deliveries = useQuery(
+    anyApi.push.listDeliveriesForAnnouncement,
+    expanded && adminToken
+      ? { adminToken, announcementId: a._id }
+      : "skip",
+  ) as DeliveryRow[] | undefined;
+
+  return (
+    <li className="p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="truncate text-sm font-bold text-[var(--ink)]">{a.title}</p>
+        <p className="shrink-0 text-[10px] text-[var(--ink-muted)]">
+          {new Date(a.sentAt).toLocaleString("id-ID", {
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </p>
+      </div>
+      <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
+      {a.link && (
+        <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>
+      )}
+      {a.imageUrl && (
+        <a
+          href={a.imageUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 inline-flex truncate text-[11px] text-[var(--ink-muted)] underline-offset-2 hover:underline"
+        >
+          🖼 Lihat gambar
+        </a>
+      )}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <p className="text-[11px]">
+          <span className="text-emerald-700">✓ {a.successCount}</span>
+          {a.failureCount > 0 && (
+            <span className="ml-2 text-red-700">✗ {a.failureCount}</span>
+          )}
+          <span className="ml-2 text-[var(--ink-muted)]">
+            / {a.recipientCount} member target
+          </span>
+        </p>
+        {a.failureCount > 0 ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink)] hover:bg-[var(--surface-frame)]"
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="h-3 w-3" /> Tutup
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3 w-3" /> Lihat yg gagal
+              </>
+            )}
+          </button>
+        ) : null}
+      </div>
+
+      {expanded && (
+        <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2">
+          {deliveries === undefined ? (
+            <p className="p-2 text-xs text-[var(--ink-muted)]">Memuat detail…</p>
+          ) : deliveries.length === 0 ? (
+            <p className="p-2 text-xs text-[var(--ink-muted)]">Belum ada detail per-device.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--line)]">
+              {deliveries.map((d) => (
+                <li
+                  key={d._id}
+                  className="flex items-start gap-2 px-2 py-2 text-[11px]"
+                >
+                  <span
+                    className={
+                      "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " +
+                      (d.status === "delivered"
+                        ? "bg-emerald-500/20 text-emerald-700"
+                        : d.status === "failed"
+                          ? "bg-red-500/15 text-red-700"
+                          : "bg-amber-500/15 text-amber-700")
+                    }
+                    aria-label={d.status}
+                  >
+                    {d.status === "delivered" ? "✓" : d.status === "failed" ? "✕" : "—"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-bold text-[var(--ink)]">
+                      {d.memberName ?? "Unknown member/device"}
+                      {d.deviceLabel ? (
+                        <span className="ml-1 font-normal text-[var(--ink-muted)]">
+                          · {d.deviceLabel}
+                        </span>
+                      ) : null}
+                    </p>
+                    {d.errorMessage ? (
+                      <p className="text-[var(--ink-secondary)]">{d.errorMessage}</p>
+                    ) : d.status === "delivered" ? (
+                      <p className="text-[var(--ink-muted)]">Terkirim</p>
+                    ) : null}
+                    {d.endpointFingerprint ? (
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)]">
+                        ···{d.endpointFingerprint}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

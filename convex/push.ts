@@ -282,13 +282,32 @@ export const _internalListAllSubscriptions = internalQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("pushSubscriptions").collect();
-    return rows.filter(isActiveSubscription).map((r) => ({
-      endpoint: r.endpoint,
-      p256dh: r.p256dh,
-      auth: r.auth,
-      userAgent: r.userAgent,
-      platform: r.platform,
-    }));
+    const active = rows.filter(isActiveSubscription);
+    // Join with profiles for the audit log so the admin sees a
+    // recognisable nickname rather than an opaque clerkUserId.
+    return await Promise.all(
+      active.map(async (r) => {
+        const profile = r.clerkUserId
+          ? await ctx.db
+              .query("profiles")
+              .withIndex("by_clerkUserId", (q) =>
+                q.eq("clerkUserId", r.clerkUserId as string),
+              )
+              .first()
+          : null;
+        return {
+          endpoint: r.endpoint,
+          p256dh: r.p256dh,
+          auth: r.auth,
+          userAgent: r.userAgent,
+          platform: r.platform,
+          // Identity fields (additive — existing callers ignore them).
+          clerkUserId: r.clerkUserId ?? undefined,
+          deviceLabel: r.deviceLabel ?? undefined,
+          memberName: profile?.ingameNickname ?? undefined,
+        };
+      }),
+    );
   },
 });
 
@@ -386,5 +405,113 @@ export const _internalValidateAdminToken = internalQuery({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
     return true;
+  },
+});
+
+
+// ---------------------------------------------------------------------------
+// Phase: announcement image upload (admin-gated).
+//
+// Two-step upload pattern, matching the existing room/community image
+// flows:
+//   1. Admin requests a one-shot signed URL via
+//      `generateAnnouncementImageUploadUrl`.
+//   2. Browser POSTs the file to that URL → Convex returns a storageId.
+//   3. Admin frontend resolves the storageId to a public URL via
+//      `getAnnouncementImageUrl` and saves it on the announcement.
+//
+// We don't store the storageId on the announcement row — announcements
+// are append-only audit history, and resolving the URL once at send
+// time is sufficient. (Trade-off: orphan storage entries accumulate
+// over time; volume is too low to warrant cleanup automation.)
+// ---------------------------------------------------------------------------
+
+export const generateAnnouncementImageUploadUrl = mutation({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const getAnnouncementImageUrl = query({
+  args: { adminToken: v.string(), storageId: v.id("_storage") },
+  handler: async (ctx, { adminToken, storageId }) => {
+    await requireAdmin(ctx, adminToken);
+    return await ctx.storage.getUrl(storageId);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Phase: per-recipient delivery report.
+//
+// Internal write — the Node action (`pushActions.ts`) calls this once
+// per attempt. The admin UI reads via the public-but-admin-gated
+// `listDeliveriesForAnnouncement` query.
+//
+// Endpoint URLs are fingerprinted (last 8 chars only) before storing
+// so the audit log cannot leak a device-identifying push URL.
+// ---------------------------------------------------------------------------
+
+export const _internalLogDelivery = internalMutation({
+  args: {
+    announcementId: v.id("pushAnnouncements"),
+    clerkUserId: v.optional(v.string()),
+    memberName: v.optional(v.string()),
+    deviceLabel: v.optional(v.string()),
+    endpointFingerprint: v.optional(v.string()),
+    status: v.union(
+      v.literal("delivered"),
+      v.literal("failed"),
+      v.literal("skipped"),
+    ),
+    errorCode: v.optional(v.string()),
+    errorMessage: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.insert("announcementDeliveries", {
+      ...args,
+      createdAt: Date.now(),
+    });
+    return null;
+  },
+});
+
+export const listDeliveriesForAnnouncement = query({
+  args: {
+    adminToken: v.string(),
+    announcementId: v.id("pushAnnouncements"),
+  },
+  handler: async (ctx, { adminToken, announcementId }) => {
+    await requireAdmin(ctx, adminToken);
+    const rows = await ctx.db
+      .query("announcementDeliveries")
+      .withIndex("by_announcement", (q) =>
+        q.eq("announcementId", announcementId),
+      )
+      .collect();
+    // Failed first, then skipped, then delivered — admin's eye lands
+    // on what needs attention.
+    const order: Record<string, number> = {
+      failed: 0,
+      skipped: 1,
+      delivered: 2,
+    };
+    rows.sort(
+      (a, b) =>
+        (order[a.status] ?? 9) - (order[b.status] ?? 9) ||
+        a.createdAt - b.createdAt,
+    );
+    return rows.map((r) => ({
+      _id: r._id,
+      clerkUserId: r.clerkUserId ?? null,
+      memberName: r.memberName ?? null,
+      deviceLabel: r.deviceLabel ?? null,
+      endpointFingerprint: r.endpointFingerprint ?? null,
+      status: r.status,
+      errorCode: r.errorCode ?? null,
+      errorMessage: r.errorMessage ?? null,
+      createdAt: r.createdAt,
+    }));
   },
 });

@@ -1,9 +1,24 @@
+// /complete-profile — onboarding.
+//
+// Phase 2: before showing the blank profile form, we check whether the
+// logged-in Clerk user matches an imported member record (Database
+// Member). Flow states come from src/lib/member-match.ts:
+//   - auto_link_available → offer one-tap connect (server re-verifies)
+//   - claim_candidates    → user picks a row, admin approves later
+//   - pending_claim       → waiting on admin; can still fill manually
+//   - claim_rejected / manual_profile / already_linked → manual form
+//
+// Private fields (phone/raw row) are never returned by the status query;
+// only safe preview fields + a masked email are shown.
+
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation } from "convex/react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
-import { ProfileForm } from "@/components/ProfileForm";
+import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
+import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
@@ -13,6 +28,31 @@ export const Route = createFileRoute("/complete-profile")({
   }),
   component: CompleteProfile,
 });
+
+type SafeRow = {
+  _id: string;
+  displayName: string | null;
+  plpUsername: string | null;
+  mlbbNickname: string | null;
+  mlbbId: string | null;
+  role: string | null;
+  rank: string | null;
+  emailMasked: string | null;
+  status: string;
+};
+
+type LinkStatus =
+  | { state: "manual_profile" }
+  | { state: "already_linked"; linkedRow: SafeRow }
+  | { state: "pending_claim"; claimedRow: SafeRow | null; matchReason: string }
+  | { state: "claim_rejected" }
+  | {
+      state: "auto_link_available";
+      autoLinkRow: SafeRow;
+      matchReason: string;
+      confidence: string;
+    }
+  | { state: "claim_candidates"; candidates: SafeRow[] };
 
 function CompleteProfile() {
   const { user, isLoaded } = useUser();
@@ -56,38 +96,319 @@ function CompleteProfile() {
           </p>
         </header>
 
-        <ProfileForm
-          initial={{
-            whatsappName: user.fullName ?? user.firstName ?? "",
+        <OnboardingFlow
+          clerkUserId={user.id}
+          email={user.primaryEmailAddress?.emailAddress ?? undefined}
+          username={user.username ?? undefined}
+          fullName={user.fullName ?? user.firstName ?? undefined}
+          avatar={user.imageUrl || undefined}
+          onCreateProfile={async (values) => {
+            await createProfile({
+              clerkUserId: user.id,
+              whatsappName: values.whatsappName,
+              ingameNickname: values.ingameNickname,
+              mobileLegendId: values.mobileLegendId,
+              mainRole: values.mainRole,
+              secondaryRole: values.secondaryRole || undefined,
+              currentRank: values.currentRank,
+              registrationMode: values.registrationMode,
+              allowNotifications: values.allowNotifications,
+              avatar: user.imageUrl || undefined,
+            });
           }}
-          onSubmit={async (values) => {
-            try {
-              await createProfile({
-                clerkUserId: user.id,
-                whatsappName: values.whatsappName,
-                ingameNickname: values.ingameNickname,
-                mobileLegendId: values.mobileLegendId,
-                mainRole: values.mainRole,
-                secondaryRole: values.secondaryRole || undefined,
-                currentRank: values.currentRank,
-                registrationMode: values.registrationMode,
-                allowNotifications: values.allowNotifications,
-                avatar: user.imageUrl || undefined,
-              });
-              toast.success("Profil saved! Welcome aboard 🎉");
-              if (typeof window !== "undefined") {
-                window.location.replace(redirectTo);
-              }
-            } catch (err) {
-              toast.error(extractErrorMessage(err, "Gagal save profil."));
-              throw err;
-            }
-          }}
-          submitLabel="Selesai, masuk dashboard"
+          redirectTo={redirectTo}
         />
       </div>
     </main>
   );
+}
+
+function OnboardingFlow({
+  clerkUserId,
+  email,
+  username,
+  fullName,
+  onCreateProfile,
+  redirectTo,
+}: {
+  clerkUserId: string;
+  email?: string;
+  username?: string;
+  fullName?: string;
+  avatar?: string;
+  onCreateProfile: (values: ProfileFormValues) => Promise<void>;
+  redirectTo: string;
+}) {
+  const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
+    clerkUserId,
+    email,
+    username,
+  }) as LinkStatus | undefined;
+
+  const linkRow = useMutation(anyApi.memberLink.linkMyMemberRow);
+  const requestClaim = useMutation(anyApi.memberLink.requestMemberClaim);
+
+  // Local overrides so the user can always fall through to the manual
+  // form regardless of the matched state.
+  const [forceManual, setForceManual] = useState(false);
+  const [prefill, setPrefill] = useState<Partial<ProfileFormValues>>({});
+  const [claimSent, setClaimSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const slowLoading = useSlowLoading(status === undefined);
+
+  const formInitial = useMemo<Partial<ProfileFormValues>>(
+    () => ({ whatsappName: fullName ?? "", ...prefill }),
+    [fullName, prefill],
+  );
+
+  async function handleConnect(rowId: string) {
+    setBusy(true);
+    try {
+      const res = (await linkRow({
+        clerkUserId,
+        memberDatabaseRowId: rowId,
+        email,
+        username,
+      })) as {
+        linked: boolean;
+        profileExists: boolean;
+        prefill: Partial<ProfileFormValues>;
+      };
+      if (res.profileExists) {
+        toast.success("Data member tersambung. Selamat datang kembali, pak!");
+        if (typeof window !== "undefined") window.location.replace(redirectTo);
+        return;
+      }
+      // New user: prefill the form from the matched row, let them confirm.
+      setPrefill({ ...res.prefill });
+      setForceManual(true);
+      toast.success("Data member ketemu! Cek datanya, lalu simpan profil.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal menyambungkan data member."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClaim(rowId: string, reason: string) {
+    setBusy(true);
+    try {
+      await requestClaim({
+        clerkUserId,
+        memberDatabaseRowId: rowId,
+        matchReason: normalizeClaimReason(reason),
+        requesterName: fullName,
+        requesterEmail: email,
+      });
+      setClaimSent(true);
+      toast.success("Klaim dikirim. Tunggu admin approve dulu pak.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal mengirim klaim."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Loading.
+  if (status === undefined) {
+    return slowLoading ? (
+      <div className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+        Ngecek data member lama…
+      </div>
+    ) : (
+      <p className="text-center text-sm text-[var(--ink-muted)]">Loading…</p>
+    );
+  }
+
+  const manualForm = (
+    <ProfileForm
+      initial={formInitial}
+      onSubmit={async (values) => {
+        try {
+          await onCreateProfile(values);
+          toast.success("Profil saved! Welcome aboard 🎉");
+          if (typeof window !== "undefined") window.location.replace(redirectTo);
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Gagal save profil."));
+          throw err;
+        }
+      }}
+      submitLabel="Selesai, masuk dashboard"
+    />
+  );
+
+  if (forceManual) return manualForm;
+
+  // State 5 — already linked (rare on onboarding; user has no profile yet).
+  if (status.state === "already_linked") {
+    return (
+      <>
+        <InfoCard
+          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          title="Data member sudah tersambung."
+          body="Lengkapi profil mabar lu di bawah ya, pak."
+        />
+        <div className="mt-5">{manualForm}</div>
+      </>
+    );
+  }
+
+  // State 1 — auto-link available.
+  if (status.state === "auto_link_available") {
+    const r = status.autoLinkRow;
+    return (
+      <section className="soft-card p-5 sm:p-6">
+        <div className="flex items-center gap-2">
+          <UserCheck className="h-5 w-5 text-emerald-600" />
+          <h2 className="text-base font-bold text-[var(--ink)]">Pak, data member lu ketemu.</h2>
+        </div>
+        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          Kami nemu data lama yang cocok dengan akun ini.
+        </p>
+        <RowPreview row={r} />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleConnect(r._id)}
+            className="soft-button-primary disabled:opacity-50"
+          >
+            {busy ? "Menyambungkan…" : "Sambungkan Data Member"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setForceManual(true)}
+            className="soft-button-secondary"
+          >
+            Bukan punya gue
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  // State 2 — claim candidates.
+  if (status.state === "claim_candidates" && !claimSent) {
+    return (
+      <section className="space-y-4">
+        <InfoCard
+          icon={<ShieldQuestion className="h-5 w-5 text-sky-600" />}
+          title="Kayaknya data member lu sudah ada."
+          body="Pilih data yang sesuai, nanti admin cek dulu."
+        />
+        {status.candidates.map((c) => (
+          <div key={c._id} className="soft-card p-4">
+            <RowPreview row={c} />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleClaim(c._id, "nickname")}
+              className="soft-button-primary mt-3 disabled:opacity-50"
+            >
+              Ajukan Klaim
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setForceManual(true)}
+          className="soft-button-secondary w-full"
+        >
+          Lengkapi Profil Manual
+        </button>
+      </section>
+    );
+  }
+
+  // State 3 — pending claim (or just-sent claim).
+  if (status.state === "pending_claim" || claimSent) {
+    return (
+      <>
+        <InfoCard
+          icon={<Clock className="h-5 w-5 text-amber-600" />}
+          title="Klaim data member sedang dicek admin."
+          body="Sambil nunggu, lu tetap bisa lengkapi profil manual."
+        />
+        <div className="mt-5">{manualForm}</div>
+      </>
+    );
+  }
+
+  // State 4 — claim rejected.
+  if (status.state === "claim_rejected") {
+    return (
+      <>
+        <InfoCard
+          icon={<ShieldQuestion className="h-5 w-5 text-[var(--ink-muted)]" />}
+          title="Klaim sebelumnya belum disetujui."
+          body="Gak apa-apa, lengkapi profil mabar lu manual dulu pak."
+        />
+        <div className="mt-5">{manualForm}</div>
+      </>
+    );
+  }
+
+  // Default — no match: manual profile.
+  return (
+    <>
+      <InfoCard
+        title="Belum ketemu data lama."
+        body="Lengkapi profil mabar dulu pak."
+      />
+      <div className="mt-5">{manualForm}</div>
+    </>
+  );
+}
+
+function RowPreview({ row }: { row: SafeRow }) {
+  return (
+    <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm">
+      <Field label="Nickname MLBB" value={row.mlbbNickname ?? row.plpUsername} />
+      <Field label="Role" value={row.role} />
+      <Field label="Rank" value={row.rank} />
+      <Field label="ID MLBB" value={row.mlbbId} />
+      {row.emailMasked && <Field label="Email" value={row.emailMasked} />}
+    </div>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 py-0.5">
+      <span className="text-xs text-[var(--ink-muted)]">{label}</span>
+      <span className="text-[var(--ink)]">{value}</span>
+    </div>
+  );
+}
+
+function InfoCard({
+  icon,
+  title,
+  body,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="soft-card p-5">
+      <div className="flex items-center gap-2">
+        {icon}
+        <h2 className="text-base font-bold text-[var(--ink)]">{title}</h2>
+      </div>
+      <p className="mt-1 text-sm text-[var(--ink-secondary)]">{body}</p>
+    </div>
+  );
+}
+
+function normalizeClaimReason(
+  reason: string,
+): "email" | "mlbbId" | "username" | "nickname" | "manual" {
+  if (reason === "email" || reason === "mlbbId" || reason === "username" || reason === "nickname")
+    return reason;
+  return "manual";
 }
 
 function getSafeRedirectTo() {

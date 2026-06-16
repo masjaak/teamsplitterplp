@@ -15,6 +15,7 @@ import { ConvexError, v } from "convex/values";
 import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { mapWebPushError } from "../src/lib/push-error-reason";
 import type { Id } from "./_generated/dataModel";
 import {
   PLP_ANDROID_NOTIFICATION_DEFAULTS,
@@ -57,6 +58,12 @@ type RawPushSubscription = {
   auth: string;
   userAgent?: string;
   platform?: string;
+  // Identity for delivery audit log (Phase: per-recipient report).
+  // Optional because legacy rows + `getMySubscriptions` flow don't
+  // populate them; the broadcast loop just falls back to "unknown".
+  clerkUserId?: string;
+  deviceLabel?: string;
+  memberName?: string;
 };
 
 type PushDeliverySummary = {
@@ -137,7 +144,13 @@ async function sendOne(
   p256dh: string,
   auth: string,
   payload: PushPayload,
-): Promise<{ ok: boolean; gone: boolean; error?: string }> {
+): Promise<{
+  ok: boolean;
+  gone: boolean;
+  statusCode?: number;
+  errorMessage?: string;
+  error?: string;
+}> {
   try {
     await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
       TTL: 60 * 60 * 24,
@@ -146,11 +159,16 @@ async function sendOne(
   } catch (err: unknown) {
     const error = err as { statusCode?: number; message?: string };
     const code = error.statusCode ?? 0;
+    const message = error.message ?? "send-failed";
     const gone = code === 404 || code === 410;
     return {
       ok: false,
       gone,
-      error: `${code} ${error.message ?? "send-failed"}`,
+      statusCode: code,
+      errorMessage: message,
+      // Backward-compat composite string for the existing
+      // `_internalMarkSubscriptionDelivery` failureReason field.
+      error: `${code} ${message}`,
     };
   }
 }
@@ -383,6 +401,35 @@ export const sendPushToAllMembers = action({
           gone: result.gone,
           failureReason: result.error,
         });
+        // Per-recipient audit log — admin sees who failed and why.
+        // Endpoint URL is fingerprinted (last 8 chars) so a device-
+        // identifying push URL never lands in user-visible logs.
+        const fingerprint = sub.endpoint.slice(-8);
+        if (result.ok) {
+          await ctx.runMutation(internal.push._internalLogDelivery, {
+            announcementId,
+            clerkUserId: sub.clerkUserId,
+            memberName: sub.memberName,
+            deviceLabel: sub.deviceLabel,
+            endpointFingerprint: fingerprint,
+            status: "delivered",
+          });
+        } else {
+          const verdict = mapWebPushError(
+            result.statusCode,
+            result.errorMessage ?? "",
+          );
+          await ctx.runMutation(internal.push._internalLogDelivery, {
+            announcementId,
+            clerkUserId: sub.clerkUserId,
+            memberName: sub.memberName,
+            deviceLabel: sub.deviceLabel,
+            endpointFingerprint: fingerprint,
+            status: "failed",
+            errorCode: verdict.errorCode,
+            errorMessage: verdict.reason,
+          });
+        }
       }
     }
 
