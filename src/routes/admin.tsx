@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -1020,42 +1021,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
           </div>
-          <nav className="mt-4 flex flex-wrap gap-2">
-            <Link to="/admin/distribution" className="soft-button-secondary gap-1.5">
-              Community Analytics
-            </Link>
-            <Link to="/admin/teams" className="soft-button-secondary gap-1.5">
-              Team Management
-            </Link>
-            <Link to="/admin/badges" className="soft-button-secondary gap-1.5">
-              Player Badges
-            </Link>
-            <Link to="/admin/community" className="soft-button-secondary gap-1.5">
-              Community Settings
-            </Link>
-            <Link to="/admin/database-member" className="soft-button-secondary gap-1.5">
-              Database Member
-            </Link>
-            <Link to="/admin/announcements" className="soft-button-secondary gap-1.5">
-              Announcements
-            </Link>
-            {selectedRoom && (
-              <Link
-                to="/admin/bracket/$roomCode"
-                params={{ roomCode: selectedRoom.roomCode }}
-                className="soft-button-secondary inline-flex items-center gap-1.5"
-                title={`Bracket — ${selectedRoom.title}`}
-              >
-                <Trophy className="h-3.5 w-3.5" aria-hidden />
-                Bracket Match
-              </Link>
-            )}
-            <Link
-              to="/admin/admins"
-              className="soft-button-secondary ml-auto gap-1.5"
-            >
-              Kelola Admin
-            </Link>
+          <nav className="mt-4">
+            <AdminNav
+              currentPath="/admin"
+              selectedRoomCode={selectedRoom?.roomCode}
+            />
           </nav>
         </header>
 

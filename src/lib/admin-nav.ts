@@ -1,0 +1,167 @@
+// Admin navigation — config + pure helpers.
+//
+// Lives outside the React tree so:
+//   1. The admin nav routes are unit-testable (see admin-nav.test.ts).
+//   2. Adding a future admin route is one config entry, no JSX edit.
+//   3. The active-state rule is a single shared function — the same
+//      helper drives both the desktop grouped layout and any future
+//      mobile drawer.
+//
+// State machine guards in admin-nav.test.ts cover:
+//   - dashboard root exact-only match
+//   - sub-route exact + prefix match (e.g. /admin/bracket/season2)
+//   - deceptive prefix rejection (/admin/teams-archive does NOT match
+//     /admin/teams)
+//   - dynamic-href items (Bracket Match needs roomCode) returning null
+//     when the required param is absent.
+
+export type AdminNavItem = {
+  /** Display label, kept short — readable on mobile chip buttons. */
+  label: string;
+  /** Sub-text shown on grouped detail layouts (desktop / drawer). */
+  description?: string;
+  /** Static path or template using `:roomCode` placeholder. */
+  href: string;
+  /** Lucide icon name; the rendering component imports + maps it. */
+  icon?: string;
+  /** When true, the item is hidden until a room is selected. */
+  requiresRoom?: boolean;
+};
+
+export type AdminNavGroup = {
+  /** Stable id for the group — used as React key. */
+  id: string;
+  /** Section heading shown above the items. */
+  label: string;
+  items: AdminNavItem[];
+};
+
+/**
+ * Single source of truth for admin navigation. Adding a new admin
+ * page = add one entry here. The catalog test asserts every group
+ * has items and every href stays under `/admin`.
+ */
+export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    items: [
+      {
+        label: "Dashboard",
+        description: "Ringkasan operasional komunitas.",
+        href: "/admin",
+        icon: "LayoutDashboard",
+      },
+    ],
+  },
+  {
+    id: "community",
+    label: "Komunitas",
+    items: [
+      {
+        label: "Analytics",
+        description: "Sebaran komunitas + distribusi map.",
+        href: "/admin/distribution",
+        icon: "BarChart3",
+      },
+      {
+        label: "Database Member",
+        description: "Data lengkap member PLP.",
+        href: "/admin/database-member",
+        icon: "Users",
+      },
+      {
+        label: "Player Badges",
+        description: "Achievement + champion auto-award.",
+        href: "/admin/badges",
+        icon: "Crown",
+      },
+    ],
+  },
+  {
+    id: "competition",
+    label: "Kompetisi",
+    items: [
+      {
+        label: "Team Management",
+        description: "Daftar tim + identitas branded.",
+        href: "/admin/teams",
+        icon: "Shield",
+      },
+      {
+        label: "Bracket Match",
+        description: "Editor bracket per room.",
+        href: "/admin/bracket/:roomCode",
+        icon: "Trophy",
+        requiresRoom: true,
+      },
+    ],
+  },
+  {
+    id: "communication",
+    label: "Komunikasi",
+    items: [
+      {
+        label: "Announcements",
+        description: "Push notification + announcement history.",
+        href: "/admin/announcements",
+        icon: "Megaphone",
+      },
+    ],
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    items: [
+      {
+        label: "Community Settings",
+        description: "Hero banner, sosmed, intro.",
+        href: "/admin/community",
+        icon: "Settings",
+      },
+      {
+        label: "Kelola Admin",
+        description: "Hak akses dan password admin.",
+        href: "/admin/admins",
+        icon: "ShieldCheck",
+      },
+    ],
+  },
+];
+
+/**
+ * Pure active-state derivation for an admin nav item.
+ *
+ * The dashboard root (`/admin`) is exact-only — without this carve-out
+ * it would match every page under `/admin/*` and Dashboard would
+ * always look active.
+ *
+ * Other items match exact OR `${href}/` prefix, NOT `${href}` prefix —
+ * the trailing slash blocks deceptive look-alikes like
+ * `/admin/teams-archive` from highlighting `/admin/teams`.
+ */
+export function isAdminNavItemActive(
+  itemHref: string,
+  currentPath: string,
+): boolean {
+  if (itemHref === "/admin") return currentPath === "/admin";
+  if (currentPath === itemHref) return true;
+  return currentPath.startsWith(`${itemHref}/`);
+}
+
+/**
+ * Resolve a nav item's actual href. Items with `:roomCode` in their
+ * template require a selected room; without one we return `null` so
+ * the renderer can suppress the button rather than navigate to a
+ * dead link.
+ */
+export function resolveAdminNavHref(
+  item: Pick<AdminNavItem, "href" | "requiresRoom">,
+  selectedRoomCode: string | undefined,
+): string | null {
+  if (item.requiresRoom) {
+    if (!selectedRoomCode) return null;
+    return item.href.replace(":roomCode", selectedRoomCode);
+  }
+  return item.href;
+}
