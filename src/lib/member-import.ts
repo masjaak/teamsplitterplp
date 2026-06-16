@@ -61,6 +61,51 @@ export type ColumnTarget = TargetField | "ignore";
 export type ColumnMapping = Record<string, ColumnTarget>;
 
 // ---------------------------------------------------------------------------
+// Sheet matrix → table
+// ---------------------------------------------------------------------------
+
+/** Parsed table: detected headers + data rows keyed by header. */
+export interface SheetTable {
+  headers: string[];
+  rows: RawRow[];
+}
+
+const isBlankCell = (cell: unknown): boolean =>
+  cell === undefined || cell === null || String(cell).trim() === "";
+
+/**
+ * Convert a raw sheet matrix (array-of-arrays, as produced by
+ * `XLSX.utils.sheet_to_json(sheet, { header: 1 })`) into a header list
+ * + row objects. The first non-empty row is the header; blank header
+ * cells become "Column N"; fully-empty data rows are dropped. Pure and
+ * DOM-free so it's unit-testable.
+ */
+export function sheetMatrixToTable(matrix: unknown[][]): SheetTable {
+  const headerIndex = matrix.findIndex(
+    (row) => Array.isArray(row) && row.some((cell) => !isBlankCell(cell)),
+  );
+  if (headerIndex === -1) return { headers: [], rows: [] };
+
+  const headerRow = matrix[headerIndex] ?? [];
+  const headers = headerRow.map((cell, i) =>
+    isBlankCell(cell) ? `Column ${i + 1}` : String(cell).trim(),
+  );
+
+  const rows: RawRow[] = [];
+  for (let r = headerIndex + 1; r < matrix.length; r++) {
+    const dataRow = matrix[r] ?? [];
+    if (!dataRow.some((cell) => !isBlankCell(cell))) continue; // skip empty
+    const obj: RawRow = {};
+    headers.forEach((header, i) => {
+      const cell = dataRow[i];
+      obj[header] = isBlankCell(cell) ? "" : String(cell).trim();
+    });
+    rows.push(obj);
+  }
+  return { headers, rows };
+}
+
+// ---------------------------------------------------------------------------
 // Auto-mapping
 // ---------------------------------------------------------------------------
 
@@ -153,12 +198,7 @@ export function autoMapColumns(headers: string[]): ColumnMapping {
 // Normalization
 // ---------------------------------------------------------------------------
 
-export type MemberStatus =
-  | "unclaimed"
-  | "claimed"
-  | "needs_review"
-  | "duplicate"
-  | "inactive";
+export type MemberStatus = "unclaimed" | "claimed" | "needs_review" | "duplicate" | "inactive";
 
 /** A raw spreadsheet row: header → cell value. */
 export type RawRow = Record<string, string | number | boolean | null | undefined>;
@@ -211,12 +251,7 @@ function normalizePhone(v: unknown): string {
   return digits;
 }
 
-const STRONG_ID_FIELDS: (keyof MemberFields)[] = [
-  "email",
-  "mlbbId",
-  "plpUsername",
-  "phone",
-];
+const STRONG_ID_FIELDS: (keyof MemberFields)[] = ["email", "mlbbId", "plpUsername", "phone"];
 const WEAK_ID_FIELDS: (keyof MemberFields)[] = ["displayName", "mlbbNickname"];
 
 /** Build the lowercase search blob from all human-searchable fields. */
@@ -242,10 +277,7 @@ export function buildSearchText(member: MemberFields): string {
  * row's intrinsic status (unclaimed when it has a strong id,
  * needs_review when only weak fields are present).
  */
-export function normalizeMemberRow(
-  raw: RawRow,
-  mapping: ColumnMapping,
-): NormalizedMember {
+export function normalizeMemberRow(raw: RawRow, mapping: ColumnMapping): NormalizedMember {
   const fields: MemberFields = {};
   for (const [header, target] of Object.entries(mapping)) {
     if (target === "ignore" || target === "status") continue;
@@ -353,10 +385,7 @@ export interface ClassifiedRow {
  * intrinsic status; later occurrences become "duplicate". Invalid rows
  * never participate in duplicate detection and are flagged valid=false.
  */
-export function classifyImport(
-  rawRows: RawRow[],
-  mapping: ColumnMapping,
-): ClassifiedRow[] {
+export function classifyImport(rawRows: RawRow[], mapping: ColumnMapping): ClassifiedRow[] {
   const seenKeys = new Set<string>();
   return rawRows.map((raw, index) => {
     const member = normalizeMemberRow(raw, mapping);
@@ -452,10 +481,7 @@ export type TransitionResult =
   | { ok: false; state: ImportState; reason: string };
 
 // Explicit transition table. Anything not listed here is rejected.
-const TRANSITIONS: Record<
-  ImportState,
-  Partial<Record<ImportEvent["type"], ImportState>>
-> = {
+const TRANSITIONS: Record<ImportState, Partial<Record<ImportEvent["type"], ImportState>>> = {
   idle: { select_file: "file_selected" },
   file_selected: {
     select_file: "file_selected",
@@ -477,10 +503,7 @@ const TRANSITIONS: Record<
  * Pure transition. `reset` is allowed from every state. Invalid
  * (state, event) pairs are rejected and the current state is kept.
  */
-export function importTransition(
-  state: ImportState,
-  event: ImportEvent,
-): TransitionResult {
+export function importTransition(state: ImportState, event: ImportEvent): TransitionResult {
   if (event.type === "reset") return { ok: true, state: "idle" };
 
   const next = TRANSITIONS[state]?.[event.type];

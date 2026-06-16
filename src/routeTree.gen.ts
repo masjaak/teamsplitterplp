@@ -23,6 +23,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
+import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
 import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
@@ -101,6 +102,11 @@ const AdminDistributionRoute = AdminDistributionRouteImport.update({
   path: '/admin/distribution',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDatabaseMemberRoute = AdminDatabaseMemberRouteImport.update({
+  id: '/admin_/database-member',
+  path: '/admin/database-member',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminCommunityRoute = AdminCommunityRouteImport.update({
   id: '/admin_/community',
   path: '/admin/community',
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
+  '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
+  '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/admin_/announcements': typeof AdminAnnouncementsRoute
   '/admin_/badges': typeof AdminBadgesRoute
   '/admin_/community': typeof AdminCommunityRoute
+  '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/badges'
     | '/admin/community'
+    | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/badges'
     | '/admin/community'
+    | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/admin_/announcements'
     | '/admin_/badges'
     | '/admin_/community'
+    | '/admin_/database-member'
     | '/admin_/distribution'
     | '/admin_/teams'
     | '/room/$roomCode'
@@ -295,6 +307,7 @@ export interface RootRouteChildren {
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
   AdminCommunityRoute: typeof AdminCommunityRoute
+  AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
@@ -402,6 +415,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDistributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/database-member': {
+      id: '/admin_/database-member'
+      path: '/admin/database-member'
+      fullPath: '/admin/database-member'
+      preLoaderRoute: typeof AdminDatabaseMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/community': {
       id: '/admin_/community'
       path: '/admin/community'
@@ -482,6 +502,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBadgesRoute: AdminBadgesRoute,
   AdminCommunityRoute: AdminCommunityRoute,
+  AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,

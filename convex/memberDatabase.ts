@@ -1,0 +1,327 @@
+// Database Member (Phase 1) — admin-gated Convex functions.
+//
+// Flow (matches the import UI state machine on the client):
+//   1. generateMemberImportUploadUrl  → (optional) keep the raw file in storage
+//   2. createMemberImport             → import metadata row, status "preview"
+//   3. addMemberImportRows            → insert normalized rows in chunks (≤300)
+//   4. finalizeMemberImport           → stamp summary counts + status "imported"
+//
+// Reads:
+//   listMemberImports        → upload history
+//   listMemberDatabaseRows   → admin table (INCLUDES email/phone/rawRow — admin only)
+//   getMemberDatabaseStats   → dashboard counters
+//   deleteMemberImport       → remove an import + all its rows (re-import / cleanup)
+//
+// Every function is gated by `requireAdmin`. There is intentionally NO
+// public query here — email/phone/rawRow must never reach a non-admin
+// route. Nothing in this module touches profiles / players / rooms /
+// tournaments.
+
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
+
+// Hard cap on how many rows we scan/return in one query. A community
+// spreadsheet is hundreds → low thousands of rows; this keeps a single
+// query bounded and predictable. The UI paginates client-side.
+const MAX_SCAN = 5000;
+
+const memberStatusValidator = v.union(
+  v.literal("unclaimed"),
+  v.literal("claimed"),
+  v.literal("needs_review"),
+  v.literal("duplicate"),
+  v.literal("inactive"),
+);
+
+// One normalized row as sent from the client (rawRow already stringified).
+const importRowValidator = v.object({
+  rowNumber: v.number(),
+  displayName: v.optional(v.string()),
+  plpUsername: v.optional(v.string()),
+  mlbbNickname: v.optional(v.string()),
+  mlbbId: v.optional(v.string()),
+  role: v.optional(v.string()),
+  rank: v.optional(v.string()),
+  city: v.optional(v.string()),
+  province: v.optional(v.string()),
+  email: v.optional(v.string()),
+  phone: v.optional(v.string()),
+  status: memberStatusValidator,
+  duplicateKey: v.optional(v.string()),
+  rawRow: v.string(),
+  normalizedSearchText: v.string(),
+});
+
+// ---------------------------------------------------------------------------
+// Upload (optional raw-file retention)
+// ---------------------------------------------------------------------------
+
+export const generateMemberImportUploadUrl = mutation({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Import lifecycle
+// ---------------------------------------------------------------------------
+
+export const createMemberImport = mutation({
+  args: {
+    adminToken: v.string(),
+    fileName: v.string(),
+    source: v.union(v.literal("excel"), v.literal("csv"), v.literal("manual")),
+    rowCount: v.number(),
+    columnMapping: v.optional(v.string()),
+    fileStorageId: v.optional(v.id("_storage")),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const now = Date.now();
+    const importId = await ctx.db.insert("memberImports", {
+      fileName: args.fileName.slice(0, 200),
+      fileStorageId: args.fileStorageId,
+      uploadedBy: session.label,
+      uploadedAt: now,
+      rowCount: args.rowCount,
+      status: "preview",
+      source: args.source,
+      columnMapping: args.columnMapping,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return importId;
+  },
+});
+
+export const addMemberImportRows = mutation({
+  args: {
+    adminToken: v.string(),
+    importId: v.id("memberImports"),
+    rows: v.array(importRowValidator),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+
+    const parent = await ctx.db.get(args.importId);
+    if (!parent) throw new ConvexError("Import tidak ditemukan.");
+
+    // Guardrail: keep a single mutation bounded (Convex per-call limits).
+    if (args.rows.length > 300) {
+      throw new ConvexError("Terlalu banyak baris per batch. Maks 300.");
+    }
+
+    const now = Date.now();
+    for (const row of args.rows) {
+      await ctx.db.insert("memberDatabaseRows", {
+        importId: args.importId,
+        rowNumber: row.rowNumber,
+        displayName: row.displayName,
+        plpUsername: row.plpUsername,
+        mlbbNickname: row.mlbbNickname,
+        mlbbId: row.mlbbId,
+        role: row.role,
+        rank: row.rank,
+        city: row.city,
+        province: row.province,
+        email: row.email,
+        phone: row.phone,
+        status: row.status,
+        duplicateKey: row.duplicateKey,
+        rawRow: row.rawRow,
+        normalizedSearchText: row.normalizedSearchText,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return { inserted: args.rows.length };
+  },
+});
+
+export const finalizeMemberImport = mutation({
+  args: {
+    adminToken: v.string(),
+    importId: v.id("memberImports"),
+    importedCount: v.number(),
+    duplicateCount: v.number(),
+    needsReviewCount: v.number(),
+    invalidCount: v.number(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const parent = await ctx.db.get(args.importId);
+    if (!parent) throw new ConvexError("Import tidak ditemukan.");
+
+    const skippedCount = args.invalidCount;
+    await ctx.db.patch(args.importId, {
+      status: "imported",
+      importedCount: args.importedCount,
+      duplicateCount: args.duplicateCount,
+      needsReviewCount: args.needsReviewCount,
+      invalidCount: args.invalidCount,
+      skippedCount,
+      updatedAt: Date.now(),
+    });
+    return { ok: true };
+  },
+});
+
+export const deleteMemberImport = mutation({
+  args: { adminToken: v.string(), importId: v.id("memberImports") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+
+    // Remove all member rows for this import first, then the import row.
+    const rows = await ctx.db
+      .query("memberDatabaseRows")
+      .withIndex("by_importId", (q) => q.eq("importId", args.importId))
+      .collect();
+    for (const row of rows) {
+      await ctx.db.delete(row._id);
+    }
+    await ctx.db.delete(args.importId);
+    return { deleted: rows.length };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Reads (admin-only)
+// ---------------------------------------------------------------------------
+
+export const listMemberImports = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const imports = await ctx.db
+      .query("memberImports")
+      .withIndex("by_uploadedAt")
+      .order("desc")
+      .take(100);
+    return imports.map((row) => ({
+      _id: row._id,
+      fileName: row.fileName,
+      uploadedBy: row.uploadedBy ?? null,
+      uploadedAt: row.uploadedAt,
+      rowCount: row.rowCount,
+      importedCount: row.importedCount ?? 0,
+      duplicateCount: row.duplicateCount ?? 0,
+      needsReviewCount: row.needsReviewCount ?? 0,
+      invalidCount: row.invalidCount ?? 0,
+      status: row.status,
+      source: row.source,
+    }));
+  },
+});
+
+export const getMemberDatabaseStats = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const rows = await ctx.db
+      .query("memberDatabaseRows")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(MAX_SCAN);
+
+    const byStatus: Record<string, number> = {};
+    for (const row of rows) {
+      byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+    }
+    return {
+      total: rows.length,
+      capped: rows.length >= MAX_SCAN,
+      unclaimed: byStatus["unclaimed"] ?? 0,
+      duplicate: byStatus["duplicate"] ?? 0,
+      needsReview: byStatus["needs_review"] ?? 0,
+      claimed: byStatus["claimed"] ?? 0,
+      inactive: byStatus["inactive"] ?? 0,
+    };
+  },
+});
+
+// Admin table feed. Returns FULL rows incl. email/phone/rawRow — admin
+// only. Filtering (search / status / role / rank / province / importId)
+// is applied in-memory over a bounded scan; the UI paginates the result.
+export const listMemberDatabaseRows = query({
+  args: {
+    adminToken: v.string(),
+    importId: v.optional(v.id("memberImports")),
+    status: v.optional(memberStatusValidator),
+    search: v.optional(v.string()),
+    role: v.optional(v.string()),
+    rank: v.optional(v.string()),
+    province: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+
+    // Prefer the most selective index available.
+    let rows;
+    if (args.importId) {
+      const importId = args.importId;
+      rows = await ctx.db
+        .query("memberDatabaseRows")
+        .withIndex("by_importId", (q) => q.eq("importId", importId))
+        .take(MAX_SCAN);
+    } else if (args.status) {
+      const status = args.status;
+      rows = await ctx.db
+        .query("memberDatabaseRows")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .take(MAX_SCAN);
+    } else {
+      rows = await ctx.db
+        .query("memberDatabaseRows")
+        .withIndex("by_createdAt")
+        .order("desc")
+        .take(MAX_SCAN);
+    }
+
+    const search = (args.search ?? "").trim().toLowerCase();
+    const roleFilter = (args.role ?? "").trim().toLowerCase();
+    const rankFilter = (args.rank ?? "").trim().toLowerCase();
+    const provinceFilter = (args.province ?? "").trim().toLowerCase();
+
+    const filtered = rows.filter((row) => {
+      if (args.status && row.status !== args.status) return false;
+      if (search && !row.normalizedSearchText.includes(search)) return false;
+      if (roleFilter && (row.role ?? "").toLowerCase() !== roleFilter) return false;
+      if (rankFilter && (row.rank ?? "").toLowerCase() !== rankFilter) return false;
+      if (provinceFilter && (row.province ?? "").toLowerCase() !== provinceFilter) return false;
+      return true;
+    });
+
+    const limit = Math.min(Math.max(args.limit ?? 200, 1), 1000);
+    const page = filtered.slice(0, limit);
+
+    return {
+      total: filtered.length,
+      capped: rows.length >= MAX_SCAN,
+      rows: page.map((row) => ({
+        _id: row._id,
+        importId: row.importId,
+        rowNumber: row.rowNumber,
+        displayName: row.displayName ?? null,
+        plpUsername: row.plpUsername ?? null,
+        mlbbNickname: row.mlbbNickname ?? null,
+        mlbbId: row.mlbbId ?? null,
+        role: row.role ?? null,
+        rank: row.rank ?? null,
+        city: row.city ?? null,
+        province: row.province ?? null,
+        // Admin-only private fields.
+        email: row.email ?? null,
+        phone: row.phone ?? null,
+        status: row.status,
+        duplicateKey: row.duplicateKey ?? null,
+        rawRow: row.rawRow,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      })),
+    };
+  },
+});

@@ -1,0 +1,855 @@
+// /admin/database-member — Phase 1 "Database Member".
+//
+// Admin uploads the community's legacy member spreadsheet (Excel/CSV),
+// maps its columns to PLP fields, previews validation + duplicates,
+// confirms, and the normalized rows land in new Convex tables
+// (memberImports / memberDatabaseRows). Below the importer is a
+// searchable/filterable admin table of everything imported.
+//
+// The import flow is a state machine (see src/lib/member-import.ts:
+// importTransition) so steps can't be skipped: parse → map → preview →
+// import. All Convex calls are admin-gated; email/phone/raw row are
+// shown ONLY here (admin), never on public routes.
+
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import * as XLSX from "xlsx";
+import {
+  ArrowLeft,
+  Upload,
+  FileSpreadsheet,
+  Database,
+  Search,
+  Trash2,
+  Eye,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  CopyCheck,
+} from "lucide-react";
+import { extractErrorMessage } from "@/lib/errors";
+import { getAdminToken } from "@/lib/admin-auth";
+import { useAdminMutation } from "@/lib/use-admin-mutation";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { useSlowLoading } from "@/lib/use-slow-loading";
+import {
+  autoMapColumns,
+  classifyImport,
+  summarizeImport,
+  sheetMatrixToTable,
+  importTransition,
+  TARGET_FIELDS,
+  TARGET_FIELD_LABELS,
+  type ColumnMapping,
+  type ColumnTarget,
+  type ImportState,
+  type ImportEvent,
+  type ClassifiedRow,
+  type MemberStatus,
+  type SheetTable,
+} from "@/lib/member-import";
+
+export const Route = createFileRoute("/admin_/database-member")({
+  head: () => ({ meta: [{ title: "Database Member — Admin" }] }),
+  component: DatabaseMemberRoute,
+});
+
+// Identity targets — at least one must be mapped for a useful import.
+const IDENTITY_TARGETS: ColumnTarget[] = [
+  "displayName",
+  "plpUsername",
+  "mlbbNickname",
+  "mlbbId",
+  "email",
+  "phone",
+];
+
+const IMPORT_CHUNK_SIZE = 200;
+const PREVIEW_ROWS = 12;
+
+// ---------------------------------------------------------------------------
+// Gate
+// ---------------------------------------------------------------------------
+
+function DatabaseMemberRoute() {
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getAdminToken() !== null;
+  });
+  useEffect(() => {
+    const recheck = () => setUnlocked(getAdminToken() !== null);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
+  if (!unlocked)
+    return <AdminLoginGate pageTitle="Database Member" onUnlock={() => setUnlocked(true)} />;
+  return <DatabaseMemberPanel />;
+}
+
+// ---------------------------------------------------------------------------
+// File parsing (client-side, first sheet)
+// ---------------------------------------------------------------------------
+
+async function parseMemberFile(file: File): Promise<{ sheetName: string; table: SheetTable }> {
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
+  const sheetName = workbook.SheetNames[0];
+  if (!sheetName) throw new Error("File belum bisa dibaca. Coba pakai .xlsx atau .csv.");
+  const sheet = workbook.Sheets[sheetName];
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    blankrows: false,
+  });
+  return { sheetName, table: sheetMatrixToTable(matrix) };
+}
+
+function sourceFromFileName(name: string): "excel" | "csv" {
+  return name.toLowerCase().endsWith(".csv") ? "csv" : "excel";
+}
+
+// ---------------------------------------------------------------------------
+// Importer panel (state machine driven)
+// ---------------------------------------------------------------------------
+
+function DatabaseMemberPanel() {
+  const [machine, setMachine] = useState<ImportState>("idle");
+  const [fileName, setFileName] = useState("");
+  const [sheetName, setSheetName] = useState("");
+  const [table, setTable] = useState<SheetTable | null>(null);
+  const [mapping, setMapping] = useState<ColumnMapping>({});
+  const [busy, setBusy] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const createImport = useAdminMutation(anyApi.memberDatabase.createMemberImport);
+  const addRows = useAdminMutation(anyApi.memberDatabase.addMemberImportRows);
+  const finalizeImport = useAdminMutation(anyApi.memberDatabase.finalizeMemberImport);
+
+  // Drive the state machine; surface rejected transitions for debugging.
+  function dispatch(event: ImportEvent): boolean {
+    const result = importTransition(machine, event);
+    if (!result.ok) return false;
+    setMachine(result.state);
+    return true;
+  }
+
+  const classified: ClassifiedRow[] = useMemo(() => {
+    if (!table) return [];
+    return classifyImport(table.rows, mapping);
+  }, [table, mapping]);
+
+  const summary = useMemo(() => summarizeImport(classified), [classified]);
+
+  const mappingValid = useMemo(
+    () => Object.values(mapping).some((t) => IDENTITY_TARGETS.includes(t)),
+    [mapping],
+  );
+
+  function resetAll() {
+    dispatch({ type: "reset" });
+    setFileName("");
+    setSheetName("");
+    setTable(null);
+    setMapping({});
+  }
+
+  async function handleFile(file: File) {
+    setFileName(file.name);
+    dispatch({ type: "select_file" });
+    setBusy(true);
+    try {
+      const { sheetName: sn, table: parsed } = await parseMemberFile(file);
+      if (parsed.headers.length === 0 || parsed.rows.length === 0) {
+        dispatch({ type: "parse_failed" });
+        toast.error("File belum bisa dibaca. Coba pakai .xlsx atau .csv.");
+        return;
+      }
+      setSheetName(sn);
+      setTable(parsed);
+      setMapping(autoMapColumns(parsed.headers));
+      // file_selected → parsed → mapping. setState batches, so set the
+      // resolved end state directly (the machine still guards the later
+      // preview → import ordering, which is what matters).
+      setMachine("mapping");
+      toast.success(`Kebaca ${parsed.rows.length} baris dari sheet "${sn}".`);
+    } catch (e) {
+      dispatch({ type: "parse_failed" });
+      toast.error(extractErrorMessage(e, "File belum bisa dibaca. Coba pakai .xlsx atau .csv."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleMappingChange(header: string, target: ColumnTarget) {
+    setMapping((prev) => ({ ...prev, [header]: target }));
+    // Stay in / move to the mapping state when the admin edits mapping.
+    if (machine === "preview") setMachine("mapping");
+  }
+
+  function goPreview() {
+    if (!mappingValid) {
+      toast.error(
+        "Belum ada kolom yang cocok. Mapping dulu minimal nama, nickname, email, atau ID MLBB.",
+      );
+      return;
+    }
+    if (summary.total === 0) {
+      toast.error("Tidak ada baris untuk diimport.");
+      return;
+    }
+    dispatch({ type: "preview_rows" });
+  }
+
+  async function handleImport() {
+    if (!table) return;
+    const validRows = classified.filter((r) => r.valid);
+    if (validRows.length === 0) {
+      toast.error("Tidak ada baris valid untuk diimport.");
+      return;
+    }
+    if (!dispatch({ type: "confirm_import" })) return;
+
+    setBusy(true);
+    try {
+      const importId = (await createImport({
+        fileName,
+        source: sourceFromFileName(fileName),
+        rowCount: table.rows.length,
+        columnMapping: JSON.stringify(mapping),
+      })) as string;
+
+      for (let i = 0; i < validRows.length; i += IMPORT_CHUNK_SIZE) {
+        const chunk = validRows.slice(i, i + IMPORT_CHUNK_SIZE);
+        await addRows({
+          importId,
+          rows: chunk.map((r) => ({
+            rowNumber: r.rowNumber,
+            displayName: r.member.displayName,
+            plpUsername: r.member.plpUsername,
+            mlbbNickname: r.member.mlbbNickname,
+            mlbbId: r.member.mlbbId,
+            role: r.member.role,
+            rank: r.member.rank,
+            city: r.member.city,
+            province: r.member.province,
+            email: r.member.email,
+            phone: r.member.phone,
+            status: r.member.status,
+            duplicateKey: r.member.duplicateKey ?? undefined,
+            rawRow: JSON.stringify(r.member.rawRow),
+            normalizedSearchText: r.member.normalizedSearchText,
+          })),
+        });
+      }
+
+      await finalizeImport({
+        importId,
+        importedCount: summary.imported,
+        duplicateCount: summary.duplicates,
+        needsReviewCount: summary.needsReview,
+        invalidCount: summary.invalid,
+      });
+
+      dispatch({ type: "import_success" });
+      setRefreshKey((k) => k + 1);
+      toast.success("Import selesai. Data member berhasil masuk database.");
+    } catch (e) {
+      dispatch({ type: "import_failed" });
+      toast.error(extractErrorMessage(e, "Gagal import. Coba lagi atau import bertahap."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const showImporter = machine === "mapping" || machine === "preview" || machine === "importing";
+
+  return (
+    <main className="page-shell calm">
+      <div className="page-frame mx-auto max-w-5xl space-y-6 py-6">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
+        >
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
+        </Link>
+
+        <header>
+          <p className="eyebrow">Admin Panel</p>
+          <h1 className="hero-display-md mt-1">Database Member</h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Upload dan kelola data member PLP dari Excel/CSV.
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Spreadsheet tetap bisa jadi backup, tapi data app disimpan di Convex.
+          </p>
+        </header>
+
+        {/* ===== Upload card ===== */}
+        {(machine === "idle" || machine === "file_selected" || machine === "error") && (
+          <UploadCard busy={busy} onFile={handleFile} />
+        )}
+
+        {/* ===== Mapping + preview ===== */}
+        {showImporter && table && (
+          <section className="soft-card p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
+                <FileSpreadsheet className="h-4 w-4" />
+                <span className="font-semibold text-[var(--ink)]">{fileName}</span>
+                <span className="text-[var(--ink-muted)]">
+                  · sheet "{sheetName}" · {table.rows.length} baris · {table.headers.length} kolom
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={resetAll}
+                className="soft-button-secondary gap-1.5 text-xs"
+              >
+                <X className="h-3.5 w-3.5" /> Ganti file
+              </button>
+            </div>
+
+            {/* Mapping */}
+            <div>
+              <h2 className="text-base font-bold text-[var(--ink)]">Mapping Kolom</h2>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                Cocokkan kolom spreadsheet dengan field database PLP. Pilih "Abaikan" untuk kolom
+                yang tidak dipakai.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {table.headers.map((header) => (
+                  <label
+                    key={header}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
+                  >
+                    <span className="truncate text-sm text-[var(--ink)]" title={header}>
+                      {header}
+                    </span>
+                    <select
+                      value={mapping[header] ?? "ignore"}
+                      onChange={(e) => handleMappingChange(header, e.target.value as ColumnTarget)}
+                      className="soft-input max-w-[55%] text-sm"
+                    >
+                      <option value="ignore">Abaikan kolom</option>
+                      {TARGET_FIELDS.map((field) => (
+                        <option key={field} value={field}>
+                          {TARGET_FIELD_LABELS[field]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {!mappingValid && (
+                <p className="mt-2 text-xs text-amber-600">
+                  Belum ada kolom yang cocok. Mapping dulu minimal nama, nickname, email, atau ID
+                  MLBB.
+                </p>
+              )}
+            </div>
+
+            {/* Validation summary */}
+            <SummaryBar summary={summary} />
+
+            {/* Preview */}
+            {machine === "preview" && (
+              <PreviewTable rows={classified.slice(0, PREVIEW_ROWS)} total={summary.total} />
+            )}
+
+            {/* Actions */}
+            <div className="flex flex-wrap gap-2">
+              {machine !== "preview" ? (
+                <button
+                  type="button"
+                  onClick={goPreview}
+                  disabled={busy || !mappingValid}
+                  className="soft-button-secondary disabled:opacity-50"
+                >
+                  Preview Data
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleImport}
+                    disabled={busy || summary.invalid === summary.total}
+                    className="soft-button-primary disabled:opacity-50"
+                  >
+                    {busy
+                      ? "Mengimport…"
+                      : `Import ke Database Member (${summary.total - summary.invalid})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMachine("mapping")}
+                    disabled={busy}
+                    className="soft-button-secondary"
+                  >
+                    Edit Mapping
+                  </button>
+                </>
+              )}
+            </div>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Cek dulu datanya sebelum import, pak. Duplicate dan data yang perlu dicek tetap
+              disimpan + ditandai.
+            </p>
+          </section>
+        )}
+
+        {/* ===== Import done summary ===== */}
+        {machine === "imported" && (
+          <section className="soft-card p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+              <div>
+                <h2 className="text-base font-bold text-[var(--ink)]">Import selesai</h2>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Data member berhasil masuk. Duplicate dan data yang perlu dicek sudah ditandai.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <Stat label="Total rows" value={summary.total} />
+              <Stat label="Berhasil" value={summary.imported} tone="emerald" />
+              <Stat label="Duplicate" value={summary.duplicates} tone="amber" />
+              <Stat label="Needs review" value={summary.needsReview} tone="sky" />
+              <Stat label="Invalid" value={summary.invalid} tone="rose" />
+            </div>
+            <button type="button" onClick={resetAll} className="soft-button-secondary mt-4">
+              Upload file lain
+            </button>
+          </section>
+        )}
+
+        {/* ===== Member database table ===== */}
+        <MemberDatabaseTable refreshKey={refreshKey} />
+      </div>
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Upload card (drag/drop + picker)
+// ---------------------------------------------------------------------------
+
+function UploadCard({ busy, onFile }: { busy: boolean; onFile: (f: File) => void }) {
+  const [dragOver, setDragOver] = useState(false);
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <h2 className="text-base font-bold text-[var(--ink)]">Upload Excel/CSV</h2>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Pilih file spreadsheet member lama. Data akan dipreview dulu sebelum masuk database.
+      </p>
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) onFile(f);
+        }}
+        className={
+          "mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors " +
+          (dragOver
+            ? "border-[var(--ink)] bg-[var(--surface-frame)]"
+            : "border-[var(--line)] bg-[var(--surface-frame)]")
+        }
+      >
+        <Upload className="h-7 w-7 text-[var(--ink-muted)]" />
+        <span className="text-sm font-semibold text-[var(--ink)]">
+          {busy ? "Membaca file…" : "Tarik file ke sini atau klik untuk pilih"}
+        </span>
+        <span className="text-xs text-[var(--ink-muted)]">Format: .xlsx, .xls, .csv</span>
+        <input
+          type="file"
+          accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+          className="hidden"
+          disabled={busy}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onFile(f);
+            e.target.value = "";
+          }}
+        />
+      </label>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Summary bar + preview
+// ---------------------------------------------------------------------------
+
+function SummaryBar({ summary }: { summary: ReturnType<typeof summarizeImport> }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <Stat label="Total rows" value={summary.total} />
+      <Stat label="Berhasil" value={summary.imported} tone="emerald" />
+      <Stat label="Duplicate" value={summary.duplicates} tone="amber" />
+      <Stat label="Needs review" value={summary.needsReview} tone="sky" />
+      <Stat label="Invalid" value={summary.invalid} tone="rose" />
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone?: "emerald" | "amber" | "sky" | "rose";
+}) {
+  const toneClass =
+    tone === "emerald"
+      ? "text-emerald-600"
+      : tone === "amber"
+        ? "text-amber-600"
+        : tone === "sky"
+          ? "text-sky-600"
+          : tone === "rose"
+            ? "text-rose-600"
+            : "text-[var(--ink)]";
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2">
+      <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">{label}</p>
+      <p className={"text-lg font-bold " + toneClass}>{value}</p>
+    </div>
+  );
+}
+
+function PreviewTable({ rows, total }: { rows: ClassifiedRow[]; total: number }) {
+  return (
+    <div>
+      <h3 className="text-sm font-bold text-[var(--ink)]">
+        Preview ({rows.length} dari {total} baris)
+      </h3>
+      <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--line)]">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[var(--surface-frame)] text-[var(--ink-muted)]">
+            <tr>
+              <th className="px-2 py-2">#</th>
+              <th className="px-2 py-2">Nama</th>
+              <th className="px-2 py-2">Nickname</th>
+              <th className="px-2 py-2">ID MLBB</th>
+              <th className="px-2 py-2">Kota</th>
+              <th className="px-2 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.rowNumber} className="border-t border-[var(--line)]">
+                <td className="px-2 py-1.5 text-[var(--ink-muted)]">{r.rowNumber}</td>
+                <td className="px-2 py-1.5 text-[var(--ink)]">{r.member.displayName ?? "—"}</td>
+                <td className="px-2 py-1.5">{r.member.mlbbNickname ?? "—"}</td>
+                <td className="px-2 py-1.5">{r.member.mlbbId ?? "—"}</td>
+                <td className="px-2 py-1.5">{r.member.city ?? "—"}</td>
+                <td className="px-2 py-1.5">
+                  {r.valid ? <StatusBadge status={r.member.status} /> : <InvalidBadge />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Member database table (search / filter / detail drawer)
+// ---------------------------------------------------------------------------
+
+type MemberRowDto = {
+  _id: string;
+  rowNumber: number;
+  displayName: string | null;
+  plpUsername: string | null;
+  mlbbNickname: string | null;
+  mlbbId: string | null;
+  role: string | null;
+  rank: string | null;
+  city: string | null;
+  province: string | null;
+  email: string | null;
+  phone: string | null;
+  status: MemberStatus;
+  duplicateKey: string | null;
+  rawRow: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type ListResult = { total: number; capped: boolean; rows: MemberRowDto[] };
+
+const STATUS_FILTERS: { value: "" | MemberStatus; label: string }[] = [
+  { value: "", label: "Semua status" },
+  { value: "unclaimed", label: "Unclaimed" },
+  { value: "duplicate", label: "Duplicate" },
+  { value: "needs_review", label: "Needs review" },
+  { value: "claimed", label: "Claimed" },
+  { value: "inactive", label: "Inactive" },
+];
+
+function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
+  const adminToken = getAdminToken();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"" | MemberStatus>("");
+  const [province, setProvince] = useState("");
+  const [role, setRole] = useState("");
+  const [limit, setLimit] = useState(50);
+  const [detail, setDetail] = useState<MemberRowDto | null>(null);
+
+  // refreshKey is part of the query args object only to force a re-read
+  // after an import; Convex queries are reactive so this is belt-and-braces.
+  const result = useQuery(
+    anyApi.memberDatabase.listMemberDatabaseRows,
+    adminToken
+      ? {
+          adminToken,
+          search: search.trim() || undefined,
+          status: status || undefined,
+          province: province.trim() || undefined,
+          role: role.trim() || undefined,
+          limit,
+          _r: refreshKey,
+        }
+      : "skip",
+  ) as ListResult | undefined;
+
+  const loading = result === undefined;
+  const slowLoading = useSlowLoading(loading);
+  const rows = result?.rows ?? [];
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <Database className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Member Database</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Data tersimpan di Convex. Email & nomor HP cuma kelihatan di sini (admin).
+      </p>
+
+      {/* Filters */}
+      <div className="mt-4 grid gap-2 sm:grid-cols-4">
+        <label className="relative sm:col-span-2">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama, nickname, ID, kota, email, HP…"
+            className="soft-input w-full pl-9"
+          />
+        </label>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as "" | MemberStatus)}
+          className="soft-input"
+        >
+          {STATUS_FILTERS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <input
+          value={province}
+          onChange={(e) => setProvince(e.target.value)}
+          placeholder="Filter provinsi"
+          className="soft-input"
+        />
+      </div>
+
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat data member…</p>
+      )}
+
+      {!loading && rows.length === 0 && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">
+          Belum ada data member. Upload spreadsheet di atas untuk mulai.
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--line)]">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[var(--surface-frame)] text-[var(--ink-muted)]">
+                <tr>
+                  <th className="px-2 py-2">Nama</th>
+                  <th className="px-2 py-2">Username</th>
+                  <th className="px-2 py-2">Nickname MLBB</th>
+                  <th className="px-2 py-2">ID MLBB</th>
+                  <th className="px-2 py-2">Role</th>
+                  <th className="px-2 py-2">Rank</th>
+                  <th className="px-2 py-2">Kota</th>
+                  <th className="px-2 py-2">Provinsi</th>
+                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row._id} className="border-t border-[var(--line)]">
+                    <td className="px-2 py-1.5 text-[var(--ink)]">{row.displayName ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.plpUsername ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.mlbbNickname ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.mlbbId ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.role ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.rank ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.city ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.province ?? "—"}</td>
+                    <td className="px-2 py-1.5">
+                      <StatusBadge status={row.status} />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDetail(row)}
+                        className="inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        title="Lihat detail (email, HP, raw)"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between text-xs text-[var(--ink-muted)]">
+            <span>
+              Menampilkan {rows.length} dari {result?.total ?? rows.length}
+              {result?.capped ? " (dibatasi)" : ""}
+            </span>
+            {result && result.total > rows.length && (
+              <button
+                type="button"
+                onClick={() => setLimit((l) => l + 50)}
+                className="soft-button-secondary text-xs"
+              >
+                Muat lebih banyak
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {detail && <DetailDrawer row={detail} onClose={() => setDetail(null)} />}
+    </section>
+  );
+}
+
+function DetailDrawer({ row, onClose }: { row: MemberRowDto; onClose: () => void }) {
+  let rawPretty = row.rawRow;
+  try {
+    rawPretty = JSON.stringify(JSON.parse(row.rawRow), null, 2);
+  } catch {
+    // keep as-is
+  }
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="soft-card max-h-[85vh] w-full max-w-lg overflow-y-auto p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-[var(--ink)]">
+            {row.displayName ?? row.mlbbNickname ?? "Member"}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="mt-3 space-y-1.5 text-sm">
+          <DetailRow label="Status" value={<StatusBadge status={row.status} />} />
+          <DetailRow label="Username PLP" value={row.plpUsername ?? "—"} />
+          <DetailRow label="Nickname MLBB" value={row.mlbbNickname ?? "—"} />
+          <DetailRow label="ID MLBB" value={row.mlbbId ?? "—"} />
+          <DetailRow label="Role / Rank" value={`${row.role ?? "—"} / ${row.rank ?? "—"}`} />
+          <DetailRow
+            label="Kota / Provinsi"
+            value={`${row.city ?? "—"} / ${row.province ?? "—"}`}
+          />
+          <DetailRow label="Email" value={row.email ?? "—"} />
+          <DetailRow label="No. HP / WA" value={row.phone ?? "—"} />
+          <DetailRow label="Duplicate key" value={row.duplicateKey ?? "—"} />
+        </div>
+        <div className="mt-3">
+          <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">Raw row</p>
+          <pre className="mt-1 max-h-48 overflow-auto rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-[11px] text-[var(--ink-secondary)]">
+            {rawPretty}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <span className="text-xs text-[var(--ink-muted)]">{label}</span>
+      <span className="text-right text-[var(--ink)]">{value}</span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Badges
+// ---------------------------------------------------------------------------
+
+function StatusBadge({ status }: { status: MemberStatus }) {
+  const map: Record<MemberStatus, { label: string; cls: string; icon?: React.ReactNode }> = {
+    unclaimed: { label: "Unclaimed", cls: "bg-emerald-500/15 text-emerald-700" },
+    duplicate: {
+      label: "Duplicate",
+      cls: "bg-amber-500/15 text-amber-700",
+      icon: <CopyCheck className="h-3 w-3" />,
+    },
+    needs_review: {
+      label: "Needs review",
+      cls: "bg-sky-500/15 text-sky-700",
+      icon: <AlertTriangle className="h-3 w-3" />,
+    },
+    claimed: { label: "Claimed", cls: "bg-indigo-500/15 text-indigo-700" },
+    inactive: { label: "Inactive", cls: "bg-zinc-500/15 text-zinc-600" },
+  };
+  const meta = map[status];
+  return (
+    <span
+      className={
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold " +
+        meta.cls
+      }
+    >
+      {meta.icon}
+      {meta.label}
+    </span>
+  );
+}
+
+function InvalidBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+      <Trash2 className="h-3 w-3" /> Skip
+    </span>
+  );
+}

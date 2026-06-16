@@ -16,8 +16,47 @@ import {
   summarizeImport,
   buildSearchText,
   importTransition,
+  sheetMatrixToTable,
   type ColumnMapping,
 } from "./member-import";
+
+describe("sheetMatrixToTable", () => {
+  it("uses the first non-empty row as headers and maps the rest to objects", () => {
+    const { headers, rows } = sheetMatrixToTable([
+      ["Nama", "Email"],
+      ["Budi", "budi@mail.com"],
+      ["Sari", "sari@mail.com"],
+    ]);
+    expect(headers).toEqual(["Nama", "Email"]);
+    expect(rows).toEqual([
+      { Nama: "Budi", Email: "budi@mail.com" },
+      { Nama: "Sari", Email: "sari@mail.com" },
+    ]);
+  });
+
+  it("skips leading fully-empty rows before the header", () => {
+    const { headers } = sheetMatrixToTable([
+      ["", ""],
+      ["Nama", "Email"],
+      ["Budi", "x@y.com"],
+    ]);
+    expect(headers).toEqual(["Nama", "Email"]);
+  });
+
+  it("names blank header cells Column N and drops fully-empty data rows", () => {
+    const { headers, rows } = sheetMatrixToTable([
+      ["Nama", ""],
+      ["Budi", "extra"],
+      ["", ""],
+    ]);
+    expect(headers).toEqual(["Nama", "Column 2"]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("returns empty headers/rows for an empty matrix", () => {
+    expect(sheetMatrixToTable([])).toEqual({ headers: [], rows: [] });
+  });
+});
 
 describe("autoMapColumns", () => {
   it("maps common Indonesian + English headers to target fields", () => {
@@ -116,10 +155,6 @@ describe("buildSearchText", () => {
       province: "Jawa Tengah",
       email: "budi@mail.com",
       phone: "62812345",
-      status: "unclaimed",
-      duplicateKey: null,
-      normalizedSearchText: "",
-      rawRow: {},
     });
     expect(text).toContain("budi santoso");
     expect(text).toContain("bedebahjr");
@@ -217,10 +252,7 @@ describe("classifyImport", () => {
   });
 
   it("assigns sequential 1-based row numbers", () => {
-    const rows = classifyImport(
-      [{ Email: "a@b.com" }, { Email: "c@d.com" }],
-      mapping,
-    );
+    const rows = classifyImport([{ Email: "a@b.com" }, { Email: "c@d.com" }], mapping);
     expect(rows[0].rowNumber).toBe(1);
     expect(rows[1].rowNumber).toBe(2);
   });
@@ -248,9 +280,9 @@ describe("summarizeImport", () => {
     expect(summary.duplicates).toBe(1);
     expect(summary.needsReview).toBe(1);
     expect(summary.invalid).toBe(1);
-    expect(
-      summary.imported + summary.duplicates + summary.needsReview + summary.invalid,
-    ).toBe(summary.total);
+    expect(summary.imported + summary.duplicates + summary.needsReview + summary.invalid).toBe(
+      summary.total,
+    );
   });
 });
 
