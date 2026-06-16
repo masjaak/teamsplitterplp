@@ -20,6 +20,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 
 // ---------------------------------------------------------------------------
@@ -110,7 +111,7 @@ function safeMemberRow(row: MemberRowDoc) {
 // ---------------------------------------------------------------------------
 
 type ProfileDoc = {
-  _id: unknown;
+  _id: Id<"profiles">;
   whatsappName?: string;
   ingameNickname?: string;
   mobileLegendId?: string;
@@ -123,7 +124,20 @@ function isEmpty(v: string | undefined): boolean {
 }
 
 async function prefillProfileFromRow(
-  ctx: { db: { patch: (id: unknown, patch: Record<string, unknown>) => Promise<unknown> } },
+  // Hand-rolled ctx kept narrow for clarity. The patch signature
+  // accepts an optional rest arg so this type is structurally
+  // compatible with Convex's real MutationCtx['db']['patch'], which
+  // is `(id, patch, options?) => Promise`. Without the rest arg, TS
+  // refuses the assignment because of arity.
+  ctx: {
+    db: {
+      patch: (
+        id: Id<"profiles">,
+        patch: Record<string, unknown>,
+        ...rest: unknown[]
+      ) => Promise<unknown>;
+    };
+  },
   profile: ProfileDoc,
   row: MemberRowDoc,
 ): Promise<void> {
