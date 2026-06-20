@@ -475,6 +475,8 @@ function AnnouncementHistoryItem({
   adminToken: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteAnnouncement = useMutation(anyApi.push.deleteAnnouncement);
   // Lazy-load delivery rows only when the row is expanded — keeps the
   // history list cheap when admin scrolls without inspecting.
   const deliveries = useQuery(
@@ -484,18 +486,49 @@ function AnnouncementHistoryItem({
       : "skip",
   ) as DeliveryRow[] | undefined;
 
+  const handleDelete = async () => {
+    if (!adminToken || deleting) return;
+    if (
+      !confirm(
+        `Hapus announcement "${a.title}" dari history? Notif yang udah terkirim ke device gak bisa ditarik balik — ini cuma hapus catatannya.`,
+      )
+    )
+      return;
+    setDeleting(true);
+    try {
+      await deleteAnnouncement({ adminToken, announcementId: a._id });
+      toast.success("Announcement dihapus dari history.");
+      // Reactive query refreshes the list automatically.
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal hapus announcement."));
+      setDeleting(false);
+    }
+  };
+
   return (
     <li className="p-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="truncate text-sm font-bold text-[var(--ink)]">{a.title}</p>
-        <p className="shrink-0 text-[10px] text-[var(--ink-muted)]">
-          {new Date(a.sentAt).toLocaleString("id-ID", {
-            day: "numeric",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <p className="text-[10px] text-[var(--ink-muted)]">
+            {new Date(a.sentAt).toLocaleString("id-ID", {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting || !adminToken}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-red-500/10 hover:text-red-700 disabled:opacity-40"
+            aria-label={`Hapus announcement ${a.title}`}
+            title="Hapus dari history"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
       <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
       {a.link && (

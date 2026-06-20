@@ -515,3 +515,44 @@ export const listDeliveriesForAnnouncement = query({
     }));
   },
 });
+
+
+// ---------------------------------------------------------------------------
+// Admin: delete a sent announcement from history.
+//
+// Cascade — removes the pushAnnouncements row AND its
+// announcementDeliveries audit rows so we don't leave orphaned
+// delivery logs pointing at a deleted announcement.
+//
+// Note: this only deletes the HISTORY record. It does NOT recall a
+// push already delivered to devices (web push can't be un-sent).
+// ---------------------------------------------------------------------------
+export const deleteAnnouncement = mutation({
+  args: {
+    adminToken: v.string(),
+    announcementId: v.id("pushAnnouncements"),
+  },
+  handler: async (ctx, { adminToken, announcementId }) => {
+    await requireAdmin(ctx, adminToken);
+
+    const announcement = await ctx.db.get(announcementId);
+    if (!announcement) {
+      // Idempotent — already gone is success, not an error.
+      return { deleted: false, deliveriesRemoved: 0 };
+    }
+
+    // Cascade: remove delivery audit rows first.
+    const deliveries = await ctx.db
+      .query("announcementDeliveries")
+      .withIndex("by_announcement", (q) =>
+        q.eq("announcementId", announcementId),
+      )
+      .collect();
+    for (const d of deliveries) {
+      await ctx.db.delete(d._id);
+    }
+
+    await ctx.db.delete(announcementId);
+    return { deleted: true, deliveriesRemoved: deliveries.length };
+  },
+});
