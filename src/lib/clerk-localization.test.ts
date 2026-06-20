@@ -15,35 +15,39 @@ import { plpClerkLocalization } from "./clerk-localization";
 // This test documents that contract so a future edit can't silently
 // set a misleading combined-label while username sign-in is off.
 describe("plpClerkLocalization", () => {
-  it("email-only label stays honest (Indonesian, no username claim)", () => {
-    expect(plpClerkLocalization.formFieldLabel__emailAddress).toBe("Email");
-    expect(
-      plpClerkLocalization.formFieldLabel__emailAddress,
-    ).not.toMatch(/username/i);
+  it("email/identifier label reads 'Email atau Username' (forced for sign-in clarity)", () => {
+    // Per product decision: the sign-in identifier field must read
+    // "Email atau Username" regardless of which key Clerk picks, since
+    // username sign-in is intended. We override the email-only key too.
+    expect(plpClerkLocalization.formFieldLabel__emailAddress).toBe(
+      "Email atau Username",
+    );
+    expect(plpClerkLocalization.formFieldLabel__identifier).toBe(
+      "Email atau Username",
+    );
   });
 
-  it("combined label reads 'Email atau Username' (shown only when username enabled)", () => {
+  it("combined label also reads 'Email atau Username'", () => {
     expect(plpClerkLocalization.formFieldLabel__emailAddress_username).toBe(
       "Email atau Username",
     );
   });
 
-  it("combined placeholder guides the user clearly", () => {
+  it("placeholders guide the user to email or username", () => {
+    expect(
+      plpClerkLocalization.formFieldInputPlaceholder__emailAddress,
+    ).toBe("Masukkan email atau username");
+    expect(
+      plpClerkLocalization.formFieldInputPlaceholder__identifier,
+    ).toBe("Masukkan email atau username");
     expect(
       plpClerkLocalization.formFieldInputPlaceholder__emailAddress_username,
     ).toBe("Masukkan email atau username");
   });
 
-  it("email-only placeholder is Indonesian + does not promise username", () => {
-    expect(
-      plpClerkLocalization.formFieldInputPlaceholder__emailAddress,
-    ).toBe("Masukkan email");
-  });
-
-  it("is a plain serialisable object (safe to pass to ClerkProvider)", () => {
+  it("is a plain serialisable object of strings (safe for ClerkProvider)", () => {
     expect(typeof plpClerkLocalization).toBe("object");
     expect(plpClerkLocalization).not.toBeNull();
-    // No functions — pure localization data.
     for (const value of Object.values(plpClerkLocalization)) {
       expect(typeof value).toBe("string");
     }
