@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "assets:pwa": "node scripts/generate-plp-notification-assets.mjs",
-    "check:env-safety": "node scripts/check-env-safety.mjs"
+    "check:env-safety": "node scripts/check-env-safety.mjs",
+    "check:routes": "node scripts/check-stable-routes.mjs"
   },
   "dependencies": {
     "@clerk/tanstack-react-start": "^1.3.3",

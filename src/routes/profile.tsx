@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
@@ -225,11 +226,23 @@ function ProfilePage() {
           </div>
         </section>
 
-        {/* ===== Phase 9 — Badge showcase (member's collection) ===== */}
-        {loadInsights && <ProfileBadgesSection clerkUserId={user.id} />}
+        {/* ===== Phase 9 — Badge showcase (member's collection) =====
+            Wrapped in a silent boundary: these add-on sections query
+            newer backend functions. If staging/backend is behind and a
+            query throws, the section renders nothing instead of taking
+            down the whole profile page — core profile stays usable. */}
+        {loadInsights && (
+          <RouteErrorBoundary fallback={null}>
+            <ProfileBadgesSection clerkUserId={user.id} />
+          </RouteErrorBoundary>
+        )}
 
         {/* ===== Phase 10 — History stats ===== */}
-        {loadInsights && <ProfileHistorySection clerkUserId={user.id} />}
+        {loadInsights && (
+          <RouteErrorBoundary fallback={null}>
+            <ProfileHistorySection clerkUserId={user.id} />
+          </RouteErrorBoundary>
+        )}
 
         {/* ===== Detail card / Edit form ===== */}
         <div className="mt-5">
@@ -330,11 +343,13 @@ function ProfilePage() {
         </div>
 
         {!editing && user && (
-          <MemberLinkCard
-            clerkUserId={user.id}
-            email={user.primaryEmailAddress?.emailAddress ?? undefined}
-            username={user.username ?? undefined}
-          />
+          <RouteErrorBoundary fallback={null}>
+            <MemberLinkCard
+              clerkUserId={user.id}
+              email={user.primaryEmailAddress?.emailAddress ?? undefined}
+              username={user.username ?? undefined}
+            />
+          </RouteErrorBoundary>
         )}
 
         {!editing && (

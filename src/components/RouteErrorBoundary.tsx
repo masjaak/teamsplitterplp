@@ -15,8 +15,15 @@ import { RefreshCw } from "lucide-react";
 
 type Props = {
   children: ReactNode;
-  /** Optional label shown in the fallback, e.g. "Halaman Map". */
+  /** Optional label shown in the default fallback, e.g. "Halaman Map". */
   label?: string;
+  /**
+   * Custom fallback rendered on error. Pass `null` for a silent
+   * section (renders nothing) — used to wrap non-critical add-on
+   * sections so one section's backend error can't take down the whole
+   * page. When omitted, the default full-card fallback is shown.
+   */
+  fallback?: ReactNode;
 };
 
 type State = { hasError: boolean };
@@ -31,7 +38,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown) {
     // Log for diagnostics; never surface raw error text to members.
     // eslint-disable-next-line no-console
-    console.error("[RouteErrorBoundary] page render failed:", error);
+    console.error("[RouteErrorBoundary] render failed:", error);
   }
 
   private handleRetry = () => {
@@ -40,6 +47,9 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.hasError) return this.props.children;
+
+    // Custom fallback (incl. `null` for silent sections) takes priority.
+    if (this.props.fallback !== undefined) return this.props.fallback;
 
     return (
       <main className="page-shell calm">
