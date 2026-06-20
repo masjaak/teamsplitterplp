@@ -14,7 +14,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "convex/react";
+import { useQuery, useConvex } from "convex/react";
 import { anyApi } from "convex/server";
 import * as XLSX from "xlsx";
 import {
@@ -30,12 +30,26 @@ import {
   CheckCircle2,
   CopyCheck,
   ShieldCheck,
+  Pencil,
+  Download,
+  History,
+  Layers,
+  ScrollText,
 } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import {
+  EXPORT_COLUMNS,
+  toCsv,
+  buildExportFilename,
+  groupDuplicateRows,
+  type ExportMode,
+  type DuplicateRow,
+  type DuplicateGroup,
+} from "@/lib/member-admin";
 import {
   autoMapColumns,
   classifyImport,
@@ -123,6 +137,9 @@ function DatabaseMemberPanel() {
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [tab, setTab] = useState<AdminTab>("data");
+  const [importFilter, setImportFilter] = useState<string | null>(null);
+  const bump = () => setRefreshKey((k) => k + 1);
 
   const createImport = useAdminMutation(anyApi.memberDatabase.createMemberImport);
   const addRows = useAdminMutation(anyApi.memberDatabase.addMemberImportRows);
@@ -266,6 +283,148 @@ function DatabaseMemberPanel() {
 
   const showImporter = machine === "mapping" || machine === "preview" || machine === "importing";
 
+  const importerSection = (
+    <>
+      {/* ===== Upload card ===== */}
+      {(machine === "idle" || machine === "file_selected" || machine === "error") && (
+        <UploadCard busy={busy} onFile={handleFile} />
+      )}
+
+      {/* ===== Mapping + preview ===== */}
+      {showImporter && table && (
+        <section className="soft-card p-5 sm:p-6 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
+              <FileSpreadsheet className="h-4 w-4" />
+              <span className="font-semibold text-[var(--ink)]">{fileName}</span>
+              <span className="text-[var(--ink-muted)]">
+                · sheet "{sheetName}" · {table.rows.length} baris · {table.headers.length} kolom
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={resetAll}
+              className="soft-button-secondary gap-1.5 text-xs"
+            >
+              <X className="h-3.5 w-3.5" /> Ganti file
+            </button>
+          </div>
+
+          {/* Mapping */}
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink)]">Mapping Kolom</h2>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              Cocokkan kolom spreadsheet dengan field database PLP. Pilih "Abaikan" untuk kolom yang
+              tidak dipakai.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {table.headers.map((header) => (
+                <label
+                  key={header}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
+                >
+                  <span className="truncate text-sm text-[var(--ink)]" title={header}>
+                    {header}
+                  </span>
+                  <select
+                    value={mapping[header] ?? "ignore"}
+                    onChange={(e) => handleMappingChange(header, e.target.value as ColumnTarget)}
+                    className="soft-input max-w-[55%] text-sm"
+                  >
+                    <option value="ignore">Abaikan kolom</option>
+                    {TARGET_FIELDS.map((field) => (
+                      <option key={field} value={field}>
+                        {TARGET_FIELD_LABELS[field]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {!mappingValid && (
+              <p className="mt-2 text-xs text-amber-600">
+                Belum ada kolom yang cocok. Mapping dulu minimal nama, nickname, email, atau ID
+                MLBB.
+              </p>
+            )}
+          </div>
+
+          {/* Validation summary */}
+          <SummaryBar summary={summary} />
+
+          {/* Preview */}
+          {machine === "preview" && (
+            <PreviewTable rows={classified.slice(0, PREVIEW_ROWS)} total={summary.total} />
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2">
+            {machine !== "preview" ? (
+              <button
+                type="button"
+                onClick={goPreview}
+                disabled={busy || !mappingValid}
+                className="soft-button-secondary disabled:opacity-50"
+              >
+                Preview Data
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleImport}
+                  disabled={busy || summary.invalid === summary.total}
+                  className="soft-button-primary disabled:opacity-50"
+                >
+                  {busy
+                    ? "Mengimport…"
+                    : `Import ke Database Member (${summary.total - summary.invalid})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMachine("mapping")}
+                  disabled={busy}
+                  className="soft-button-secondary"
+                >
+                  Edit Mapping
+                </button>
+              </>
+            )}
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Cek dulu datanya sebelum import, pak. Duplicate dan data yang perlu dicek tetap disimpan
+            + ditandai.
+          </p>
+        </section>
+      )}
+
+      {/* ===== Import done summary ===== */}
+      {machine === "imported" && (
+        <section className="soft-card p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+            <div>
+              <h2 className="text-base font-bold text-[var(--ink)]">Import selesai</h2>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Data member berhasil masuk. Duplicate dan data yang perlu dicek sudah ditandai.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <Stat label="Total rows" value={summary.total} />
+            <Stat label="Berhasil" value={summary.imported} tone="emerald" />
+            <Stat label="Duplicate" value={summary.duplicates} tone="amber" />
+            <Stat label="Needs review" value={summary.needsReview} tone="sky" />
+            <Stat label="Invalid" value={summary.invalid} tone="rose" />
+          </div>
+          <button type="button" onClick={resetAll} className="soft-button-secondary mt-4">
+            Upload file lain
+          </button>
+        </section>
+      )}
+    </>
+  );
+
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-5xl space-y-6 py-6">
@@ -280,158 +439,73 @@ function DatabaseMemberPanel() {
           <p className="eyebrow">Admin Panel</p>
           <h1 className="hero-display-md mt-1">Database Member</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Upload dan kelola data member PLP dari Excel/CSV.
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Spreadsheet tetap bisa jadi backup, tapi data app disimpan di Convex.
+            Kelola data member PLP dari hasil import spreadsheet.
           </p>
         </header>
 
-        {/* ===== Upload card ===== */}
-        {(machine === "idle" || machine === "file_selected" || machine === "error") && (
-          <UploadCard busy={busy} onFile={handleFile} />
+        <TopStats refreshKey={refreshKey} />
+
+        <TabBar tab={tab} onChange={setTab} />
+
+        {tab === "data" && (
+          <>
+            {importerSection}
+            <MemberDatabaseTable
+              refreshKey={refreshKey}
+              importFilter={importFilter}
+              onChangeImportFilter={setImportFilter}
+            />
+          </>
         )}
-
-        {/* ===== Mapping + preview ===== */}
-        {showImporter && table && (
-          <section className="soft-card p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
-                <FileSpreadsheet className="h-4 w-4" />
-                <span className="font-semibold text-[var(--ink)]">{fileName}</span>
-                <span className="text-[var(--ink-muted)]">
-                  · sheet "{sheetName}" · {table.rows.length} baris · {table.headers.length} kolom
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={resetAll}
-                className="soft-button-secondary gap-1.5 text-xs"
-              >
-                <X className="h-3.5 w-3.5" /> Ganti file
-              </button>
-            </div>
-
-            {/* Mapping */}
-            <div>
-              <h2 className="text-base font-bold text-[var(--ink)]">Mapping Kolom</h2>
-              <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                Cocokkan kolom spreadsheet dengan field database PLP. Pilih "Abaikan" untuk kolom
-                yang tidak dipakai.
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {table.headers.map((header) => (
-                  <label
-                    key={header}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
-                  >
-                    <span className="truncate text-sm text-[var(--ink)]" title={header}>
-                      {header}
-                    </span>
-                    <select
-                      value={mapping[header] ?? "ignore"}
-                      onChange={(e) => handleMappingChange(header, e.target.value as ColumnTarget)}
-                      className="soft-input max-w-[55%] text-sm"
-                    >
-                      <option value="ignore">Abaikan kolom</option>
-                      {TARGET_FIELDS.map((field) => (
-                        <option key={field} value={field}>
-                          {TARGET_FIELD_LABELS[field]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              {!mappingValid && (
-                <p className="mt-2 text-xs text-amber-600">
-                  Belum ada kolom yang cocok. Mapping dulu minimal nama, nickname, email, atau ID
-                  MLBB.
-                </p>
-              )}
-            </div>
-
-            {/* Validation summary */}
-            <SummaryBar summary={summary} />
-
-            {/* Preview */}
-            {machine === "preview" && (
-              <PreviewTable rows={classified.slice(0, PREVIEW_ROWS)} total={summary.total} />
-            )}
-
-            {/* Actions */}
-            <div className="flex flex-wrap gap-2">
-              {machine !== "preview" ? (
-                <button
-                  type="button"
-                  onClick={goPreview}
-                  disabled={busy || !mappingValid}
-                  className="soft-button-secondary disabled:opacity-50"
-                >
-                  Preview Data
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleImport}
-                    disabled={busy || summary.invalid === summary.total}
-                    className="soft-button-primary disabled:opacity-50"
-                  >
-                    {busy
-                      ? "Mengimport…"
-                      : `Import ke Database Member (${summary.total - summary.invalid})`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMachine("mapping")}
-                    disabled={busy}
-                    className="soft-button-secondary"
-                  >
-                    Edit Mapping
-                  </button>
-                </>
-              )}
-            </div>
-            <p className="text-xs text-[var(--ink-muted)]">
-              Cek dulu datanya sebelum import, pak. Duplicate dan data yang perlu dicek tetap
-              disimpan + ditandai.
-            </p>
-          </section>
+        {tab === "imports" && (
+          <ImportHistoryTab
+            onFilterByImport={(id) => {
+              setImportFilter(id);
+              setTab("data");
+            }}
+          />
         )}
-
-        {/* ===== Import done summary ===== */}
-        {machine === "imported" && (
-          <section className="soft-card p-5 sm:p-6">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-              <div>
-                <h2 className="text-base font-bold text-[var(--ink)]">Import selesai</h2>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Data member berhasil masuk. Duplicate dan data yang perlu dicek sudah ditandai.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-              <Stat label="Total rows" value={summary.total} />
-              <Stat label="Berhasil" value={summary.imported} tone="emerald" />
-              <Stat label="Duplicate" value={summary.duplicates} tone="amber" />
-              <Stat label="Needs review" value={summary.needsReview} tone="sky" />
-              <Stat label="Invalid" value={summary.invalid} tone="rose" />
-            </div>
-            <button type="button" onClick={resetAll} className="soft-button-secondary mt-4">
-              Upload file lain
-            </button>
-          </section>
-        )}
-
-        {/* ===== Pending member claims (admin review) ===== */}
-        <PendingClaimsSection />
-
-        {/* ===== Member database table ===== */}
-        <MemberDatabaseTable refreshKey={refreshKey} />
+        {tab === "duplicates" && <DuplicateResolverTab refreshKey={refreshKey} onResolved={bump} />}
+        {tab === "claims" && <PendingClaimsSection />}
+        {tab === "audit" && <AuditLogTab refreshKey={refreshKey} />}
       </div>
     </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------------------
+
+type AdminTab = "data" | "imports" | "duplicates" | "claims" | "audit";
+
+const TAB_LABELS: { id: AdminTab; label: string }[] = [
+  { id: "data", label: "Data Member" },
+  { id: "imports", label: "Import History" },
+  { id: "duplicates", label: "Duplicate Resolver" },
+  { id: "claims", label: "Klaim Member" },
+  { id: "audit", label: "Audit Log" },
+];
+
+function TabBar({ tab, onChange }: { tab: AdminTab; onChange: (t: AdminTab) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 border-b border-[var(--line)] pb-1">
+      {TAB_LABELS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => onChange(t.id)}
+          className={
+            "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+            (tab === t.id
+              ? "bg-[var(--ink)] text-[var(--surface)]"
+              : "text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
+          }
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -590,6 +664,12 @@ type MemberRowDto = {
   rawRow: string;
   createdAt: number;
   updatedAt: number;
+  // Present on the Phase 3 export feed (listMemberRowsForExport); optional
+  // because the Phase 1 listMemberDatabaseRows feed omits them.
+  matchedClerkUserId?: string | null;
+  matchedProfileId?: string | null;
+  canonicalMemberDatabaseRowId?: string | null;
+  note?: string | null;
 };
 
 type ListResult = { total: number; capped: boolean; rows: MemberRowDto[] };
@@ -603,14 +683,36 @@ const STATUS_FILTERS: { value: "" | MemberStatus; label: string }[] = [
   { value: "inactive", label: "Inactive" },
 ];
 
-function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
+function MemberDatabaseTable({
+  refreshKey,
+  importFilter,
+  onChangeImportFilter,
+}: {
+  refreshKey: number;
+  importFilter: string | null;
+  onChangeImportFilter: (id: string | null) => void;
+}) {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | MemberStatus>("");
-  const [province, setProvince] = useState("");
-  const [role, setRole] = useState("");
   const [limit, setLimit] = useState(50);
   const [detail, setDetail] = useState<MemberRowDto | null>(null);
+  const [editRow, setEditRow] = useState<MemberRowDto | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const recordExport = useAdminMutation(anyApi.memberDatabaseAdmin.recordCsvExport);
+  const convex = useConvex();
+
+  const imports = useQuery(
+    anyApi.memberDatabase.listMemberImports,
+    adminToken ? { adminToken } : "skip",
+  ) as Array<{ _id: string; fileName: string }> | undefined;
+
+  const filters = {
+    search: search.trim() || undefined,
+    status: status || undefined,
+    importId: (importFilter as never) || undefined,
+  };
 
   // refreshKey is part of the query args object only to force a re-read
   // after an import; Convex queries are reactive so this is belt-and-braces.
@@ -619,10 +721,7 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
     adminToken
       ? {
           adminToken,
-          search: search.trim() || undefined,
-          status: status || undefined,
-          province: province.trim() || undefined,
-          role: role.trim() || undefined,
+          ...filters,
           limit,
           _r: refreshKey,
         }
@@ -633,15 +732,71 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
   const slowLoading = useSlowLoading(loading);
   const rows = result?.rows ?? [];
 
+  async function handleExport() {
+    if (!adminToken) return;
+    setExporting(true);
+    try {
+      const mode: ExportMode = importFilter
+        ? "import"
+        : status === "duplicate"
+          ? "duplicates"
+          : status === "needs_review"
+            ? "needs-review"
+            : status || search.trim()
+              ? "filtered"
+              : "all";
+      const data = (await convex.query(anyApi.memberDatabaseAdmin.listMemberRowsForExport, {
+        adminToken,
+        ...filters,
+      })) as { rows: Array<Record<string, unknown>> };
+      if (data.rows.length === 0) {
+        toast.error("Tidak ada baris untuk diexport.");
+        return;
+      }
+      const csv = toCsv(data.rows as Array<Record<string, unknown>>, EXPORT_COLUMNS as never);
+      downloadCsv(buildExportFilename(mode, new Date()), csv);
+      await recordExport({ mode, rowCount: data.rows.length });
+      toast.success("CSV berhasil disiapkan.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal export CSV."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section className="soft-card p-5 sm:p-6">
-      <div className="flex items-center gap-2">
-        <Database className="h-5 w-5 text-[var(--ink)]" />
-        <h2 className="text-base font-bold text-[var(--ink)]">Member Database</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Database className="h-5 w-5 text-[var(--ink)]" />
+          <h2 className="text-base font-bold text-[var(--ink)]">Member Database</h2>
+        </div>
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={exporting || rows.length === 0}
+          className="soft-button-secondary gap-1.5 text-xs disabled:opacity-50"
+          title="Download backup data member saat ini."
+        >
+          <Download className="h-3.5 w-3.5" /> {exporting ? "Menyiapkan…" : "Export CSV"}
+        </button>
       </div>
       <p className="mt-1 text-xs text-[var(--ink-muted)]">
         Data tersimpan di Convex. Email & nomor HP cuma kelihatan di sini (admin).
       </p>
+
+      {importFilter && (
+        <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-[var(--surface-frame)] px-3 py-1 text-xs">
+          <span className="text-[var(--ink-secondary)]">Filter: import terpilih</span>
+          <button
+            type="button"
+            onClick={() => onChangeImportFilter(null)}
+            className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="mt-4 grid gap-2 sm:grid-cols-4">
@@ -665,12 +820,18 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
             </option>
           ))}
         </select>
-        <input
-          value={province}
-          onChange={(e) => setProvince(e.target.value)}
-          placeholder="Filter provinsi"
+        <select
+          value={importFilter ?? ""}
+          onChange={(e) => onChangeImportFilter(e.target.value || null)}
           className="soft-input"
-        />
+        >
+          <option value="">Semua import</option>
+          {(imports ?? []).map((imp) => (
+            <option key={imp._id} value={imp._id}>
+              {imp.fileName}
+            </option>
+          ))}
+        </select>
       </div>
 
       {loading && slowLoading && (
@@ -698,7 +859,7 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
                   <th className="px-2 py-2">Kota</th>
                   <th className="px-2 py-2">Provinsi</th>
                   <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Detail</th>
+                  <th className="px-2 py-2">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -716,14 +877,24 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
                       <StatusBadge status={row.status} />
                     </td>
                     <td className="px-2 py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setDetail(row)}
-                        className="inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                        title="Lihat detail (email, HP, raw)"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDetail(row)}
+                          className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          title="Lihat detail (email, HP, raw)"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditRow(row)}
+                          className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          title="Edit data member"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -750,6 +921,7 @@ function MemberDatabaseTable({ refreshKey }: { refreshKey: number }) {
       )}
 
       {detail && <DetailDrawer row={detail} onClose={() => setDetail(null)} />}
+      {editRow && <RowEditDrawer row={editRow} onClose={() => setEditRow(null)} />}
     </section>
   );
 }
@@ -994,5 +1166,674 @@ function PendingClaimsSection() {
         ))}
       </div>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CSV download helper (UTF-8 with BOM so Excel reads diacritics correctly)
+// ---------------------------------------------------------------------------
+
+function downloadCsv(filename: string, csv: string) {
+  if (typeof document === "undefined") return;
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ---------------------------------------------------------------------------
+// Top stats
+// ---------------------------------------------------------------------------
+
+function TopStats({ refreshKey }: { refreshKey: number }) {
+  const adminToken = getAdminToken();
+  const stats = useQuery(
+    anyApi.memberDatabase.getMemberDatabaseStats,
+    adminToken ? { adminToken, _r: refreshKey } : "skip",
+  ) as
+    | {
+        total: number;
+        unclaimed: number;
+        claimed: number;
+        duplicate: number;
+        needsReview: number;
+        inactive: number;
+      }
+    | undefined;
+  const imports = useQuery(
+    anyApi.memberDatabase.listMemberImports,
+    adminToken ? { adminToken } : "skip",
+  ) as unknown[] | undefined;
+  const claims = useQuery(
+    anyApi.memberLink.listPendingMemberClaims,
+    adminToken ? { adminToken } : "skip",
+  ) as unknown[] | undefined;
+
+  const cards: { label: string; value: number; tone?: "emerald" | "amber" | "sky" | "rose" }[] = [
+    { label: "Total rows", value: stats?.total ?? 0 },
+    { label: "Unclaimed", value: stats?.unclaimed ?? 0, tone: "emerald" },
+    { label: "Claimed", value: stats?.claimed ?? 0 },
+    { label: "Duplicate", value: stats?.duplicate ?? 0, tone: "amber" },
+    { label: "Needs review", value: stats?.needsReview ?? 0, tone: "sky" },
+    { label: "Inactive", value: stats?.inactive ?? 0 },
+    { label: "Total imports", value: imports?.length ?? 0 },
+    { label: "Pending claims", value: claims?.length ?? 0, tone: "rose" },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {cards.map((c) => (
+        <Stat key={c.label} label={c.label} value={c.value} tone={c.tone} />
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Import History tab
+// ---------------------------------------------------------------------------
+
+type ImportListItem = {
+  _id: string;
+  fileName: string;
+  uploadedBy: string | null;
+  uploadedAt: number;
+  rowCount: number;
+  importedCount: number;
+  duplicateCount: number;
+  needsReviewCount: number;
+  invalidCount: number;
+  status: string;
+  source: string;
+};
+
+type ImportDetail = ImportListItem & {
+  skippedCount: number;
+  columnMapping: string | null;
+  errorMessage: string | null;
+};
+
+function ImportHistoryTab({ onFilterByImport }: { onFilterByImport: (id: string) => void }) {
+  const adminToken = getAdminToken();
+  const convex = useConvex();
+  const recordExport = useAdminMutation(anyApi.memberDatabaseAdmin.recordCsvExport);
+  const imports = useQuery(
+    anyApi.memberDatabase.listMemberImports,
+    adminToken ? { adminToken } : "skip",
+  ) as ImportListItem[] | undefined;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ImportDetail | null>(null);
+  const [exportingId, setExportingId] = useState<string | null>(null);
+
+  const loading = imports === undefined;
+  const slowLoading = useSlowLoading(loading);
+
+  async function toggleDetail(id: string) {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    if (!adminToken) return;
+    const d = (await convex.query(anyApi.memberDatabaseAdmin.getMemberImportDetail, {
+      adminToken,
+      importId: id as never,
+    })) as ImportDetail | null;
+    setDetail(d);
+  }
+
+  async function exportImport(imp: ImportListItem) {
+    if (!adminToken) return;
+    setExportingId(imp._id);
+    try {
+      const data = (await convex.query(anyApi.memberDatabaseAdmin.listMemberRowsForExport, {
+        adminToken,
+        importId: imp._id as never,
+      })) as { rows: Array<Record<string, unknown>> };
+      if (data.rows.length === 0) {
+        toast.error("Import ini tidak punya baris.");
+        return;
+      }
+      downloadCsv(
+        buildExportFilename("import", new Date()),
+        toCsv(data.rows, EXPORT_COLUMNS as never),
+      );
+      await recordExport({ mode: "import", rowCount: data.rows.length });
+      toast.success("CSV berhasil disiapkan.");
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal export import."));
+    } finally {
+      setExportingId(null);
+    }
+  }
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <History className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Riwayat Import</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Cek file spreadsheet yang pernah masuk ke database PLP.
+      </p>
+
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat riwayat…</p>
+      )}
+      {!loading && (imports?.length ?? 0) === 0 && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada import.</p>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {(imports ?? []).map((imp) => (
+          <div
+            key={imp._id}
+            className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="text-sm">
+                <p className="font-semibold text-[var(--ink)]">{imp.fileName}</p>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  {new Date(imp.uploadedAt).toLocaleString("id-ID")} · {imp.source} ·{" "}
+                  {imp.uploadedBy ?? "—"} · status: {imp.status}
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                  Total {imp.rowCount} · Imported {imp.importedCount} · Duplicate{" "}
+                  {imp.duplicateCount} · Needs review {imp.needsReviewCount} · Invalid{" "}
+                  {imp.invalidCount}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleDetail(imp._id)}
+                  className="soft-button-secondary text-xs"
+                >
+                  {openId === imp._id ? "Tutup" : "Detail"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onFilterByImport(imp._id)}
+                  className="soft-button-secondary text-xs"
+                >
+                  Lihat di tabel
+                </button>
+                <button
+                  type="button"
+                  disabled={exportingId === imp._id}
+                  onClick={() => exportImport(imp)}
+                  className="soft-button-secondary gap-1.5 text-xs disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export
+                </button>
+              </div>
+            </div>
+            {openId === imp._id && detail && detail._id === imp._id && (
+              <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs text-[var(--ink-secondary)]">
+                <p>Skipped: {detail.skippedCount}</p>
+                {detail.errorMessage && (
+                  <p className="mt-1 text-rose-600">Error: {detail.errorMessage}</p>
+                )}
+                <p className="mt-2 font-semibold text-[var(--ink)]">Column mapping</p>
+                <pre className="mt-1 max-h-40 overflow-auto rounded bg-[var(--surface-frame)] p-2 text-[11px]">
+                  {detail.columnMapping
+                    ? JSON.stringify(safeJson(detail.columnMapping), null, 2)
+                    : "—"}
+                </pre>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function safeJson(s: string): unknown {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return s;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate Resolver tab
+// ---------------------------------------------------------------------------
+
+function DuplicateResolverTab({
+  refreshKey,
+  onResolved,
+}: {
+  refreshKey: number;
+  onResolved: () => void;
+}) {
+  const adminToken = getAdminToken();
+  const result = useQuery(
+    anyApi.memberDatabaseAdmin.listMemberRowsForExport,
+    adminToken ? { adminToken, _r: refreshKey } : "skip",
+  ) as { rows: MemberRowDto[]; total: number; capped: boolean } | undefined;
+  const resolveDuplicate = useAdminMutation(anyApi.memberDatabaseAdmin.resolveMemberDuplicate);
+  const markStatus = useAdminMutation(anyApi.memberDatabaseAdmin.markMemberRowStatus);
+  const [busy, setBusy] = useState(false);
+
+  const loading = result === undefined;
+  const slowLoading = useSlowLoading(loading);
+
+  const groups: DuplicateGroup[] = useMemo(() => {
+    const rows = (result?.rows ?? []).map(
+      (r): DuplicateRow => ({
+        id: r._id,
+        displayName: r.displayName ?? undefined,
+        plpUsername: r.plpUsername ?? undefined,
+        mlbbNickname: r.mlbbNickname ?? undefined,
+        mlbbId: r.mlbbId ?? undefined,
+        email: r.email ?? undefined,
+        phone: r.phone ?? undefined,
+        status: r.status,
+        matchedClerkUserId: undefined,
+      }),
+    );
+    return groupDuplicateRows(rows);
+  }, [result]);
+
+  async function resolveGroup(group: DuplicateGroup, canonicalId: string) {
+    setBusy(true);
+    try {
+      for (const row of group.rows) {
+        if (row.id === canonicalId) continue;
+        await resolveDuplicate({
+          canonicalRowId: canonicalId as never,
+          duplicateRowId: row.id as never,
+          mergeEmptyFields: true,
+        });
+      }
+      toast.success("Duplicate sudah ditandai. Data asli tetap aman.");
+      onResolved();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal resolve duplicate."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setRowStatus(rowId: string, status: MemberStatus) {
+    setBusy(true);
+    try {
+      await markStatus({ rowId: rowId as never, status });
+      toast.success("Status diperbarui. Data asli tetap aman.");
+      onResolved();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal ubah status."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <Layers className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Duplicate Resolver</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Beresin data dobel tanpa hapus sembarangan.
+      </p>
+
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Mencari duplicate…</p>
+      )}
+      {!loading && groups.length === 0 && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">
+          Gak ada duplicate yang kebaca. Aman, pak.
+        </p>
+      )}
+
+      <div className="mt-4 space-y-4">
+        {groups.map((group) => (
+          <DuplicateGroupCard
+            key={group.key}
+            group={group}
+            rowsById={result?.rows ?? []}
+            busy={busy}
+            onResolve={resolveGroup}
+            onSetStatus={setRowStatus}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DuplicateGroupCard({
+  group,
+  rowsById,
+  busy,
+  onResolve,
+  onSetStatus,
+}: {
+  group: DuplicateGroup;
+  rowsById: MemberRowDto[];
+  busy: boolean;
+  onResolve: (group: DuplicateGroup, canonicalId: string) => void;
+  onSetStatus: (rowId: string, status: MemberStatus) => void;
+}) {
+  const [canonicalId, setCanonicalId] = useState(group.rows[0]?.id ?? "");
+  const detailFor = (id: string) => rowsById.find((r) => r._id === id);
+  const reasonLabel: Record<DuplicateReasonLocal, string> = {
+    email: "Duplicate by email",
+    mlbbId: "Duplicate by MLBB ID",
+    plpUsername: "Duplicate by username",
+    phone: "Duplicate by phone",
+  };
+
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+      <p className="text-xs font-bold tracking-wider text-amber-700 uppercase">
+        {reasonLabel[group.reason]} · {group.rows.length} baris
+      </p>
+      <div className="mt-3 space-y-2">
+        {group.rows.map((row) => {
+          const d = detailFor(row.id);
+          return (
+            <div
+              key={row.id}
+              className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`canonical-${group.key}`}
+                    checked={canonicalId === row.id}
+                    onChange={() => setCanonicalId(row.id)}
+                  />
+                  <span className="font-semibold text-[var(--ink)]">
+                    {row.displayName ?? row.mlbbNickname ?? "—"}
+                  </span>
+                  <StatusBadge status={row.status} />
+                  {d?.matchedClerkUserId && (
+                    <span className="text-[10px] text-indigo-600">linked</span>
+                  )}
+                </label>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetStatus(row.id, "needs_review")}
+                    className="rounded-md border border-[var(--line)] px-2 py-1 hover:bg-[var(--surface-frame)] disabled:opacity-50"
+                  >
+                    Needs review
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetStatus(row.id, "inactive")}
+                    className="rounded-md border border-[var(--line)] px-2 py-1 hover:bg-[var(--surface-frame)] disabled:opacity-50"
+                  >
+                    Inactive
+                  </button>
+                </div>
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-x-4 text-[var(--ink-secondary)] sm:grid-cols-3">
+                <span>Username: {row.plpUsername ?? "—"}</span>
+                <span>ID MLBB: {row.mlbbId ?? "—"}</span>
+                <span>Role: {d?.role ?? "—"}</span>
+                <span>Rank: {d?.rank ?? "—"}</span>
+                <span>Kota: {d?.city ?? "—"}</span>
+                <span>Email: {row.email ?? "—"}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        disabled={busy || !canonicalId}
+        onClick={() => onResolve(group, canonicalId)}
+        className="soft-button-primary mt-3 text-xs disabled:opacity-50"
+      >
+        Tandai sisanya duplicate (canonical dipilih)
+      </button>
+    </div>
+  );
+}
+
+type DuplicateReasonLocal = "email" | "mlbbId" | "plpUsername" | "phone";
+
+// ---------------------------------------------------------------------------
+// Audit Log tab
+// ---------------------------------------------------------------------------
+
+type AuditLog = {
+  _id: string;
+  action: string;
+  actorLabel: string | null;
+  memberDatabaseRowId: string | null;
+  importId: string | null;
+  claimId: string | null;
+  before: string | null;
+  after: string | null;
+  metadata: string | null;
+  createdAt: number;
+};
+
+function AuditLogTab({ refreshKey }: { refreshKey: number }) {
+  const adminToken = getAdminToken();
+  const logs = useQuery(
+    anyApi.memberDatabaseAdmin.listMemberDatabaseAuditLogs,
+    adminToken ? { adminToken, limit: 150, _r: refreshKey } : "skip",
+  ) as AuditLog[] | undefined;
+  const loading = logs === undefined;
+  const slowLoading = useSlowLoading(loading);
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <ScrollText className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Audit Log</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Riwayat perubahan data member oleh admin.
+      </p>
+
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat log…</p>
+      )}
+      {!loading && (logs?.length ?? 0) === 0 && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada aktivitas.</p>
+      )}
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--line)]">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[var(--surface-frame)] text-[var(--ink-muted)]">
+            <tr>
+              <th className="px-2 py-2">Waktu</th>
+              <th className="px-2 py-2">Admin</th>
+              <th className="px-2 py-2">Aksi</th>
+              <th className="px-2 py-2">Ringkasan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(logs ?? []).map((log) => (
+              <tr key={log._id} className="border-t border-[var(--line)] align-top">
+                <td className="px-2 py-1.5 whitespace-nowrap text-[var(--ink-muted)]">
+                  {new Date(log.createdAt).toLocaleString("id-ID")}
+                </td>
+                <td className="px-2 py-1.5">{log.actorLabel ?? "—"}</td>
+                <td className="px-2 py-1.5">
+                  <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 font-semibold">
+                    {log.action}
+                  </span>
+                </td>
+                <td className="px-2 py-1.5 text-[var(--ink-secondary)]">{auditSummary(log)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function auditSummary(log: AuditLog): string {
+  const meta = log.metadata ? safeJson(log.metadata) : null;
+  if (log.action === "csv_exported" && meta && typeof meta === "object") {
+    const m = meta as { mode?: string; rowCount?: number };
+    return `Export ${m.mode ?? ""} (${m.rowCount ?? 0} baris)`;
+  }
+  if (log.action === "duplicate_resolved" && meta && typeof meta === "object") {
+    return "Ditandai duplicate dari baris canonical";
+  }
+  if (log.before && log.after) return "Perubahan data baris";
+  return log.memberDatabaseRowId ? "Baris diubah" : "—";
+}
+
+// ---------------------------------------------------------------------------
+// Row Edit drawer
+// ---------------------------------------------------------------------------
+
+const EDIT_STATUS_OPTIONS: MemberStatus[] = [
+  "unclaimed",
+  "claimed",
+  "needs_review",
+  "duplicate",
+  "inactive",
+];
+
+function RowEditDrawer({ row, onClose }: { row: MemberRowDto; onClose: () => void }) {
+  const update = useAdminMutation(anyApi.memberDatabaseAdmin.updateMemberDatabaseRow);
+  const [form, setForm] = useState({
+    displayName: row.displayName ?? "",
+    plpUsername: row.plpUsername ?? "",
+    mlbbNickname: row.mlbbNickname ?? "",
+    mlbbId: row.mlbbId ?? "",
+    role: row.role ?? "",
+    rank: row.rank ?? "",
+    city: row.city ?? "",
+    province: row.province ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    status: row.status as MemberStatus,
+  });
+  const [busy, setBusy] = useState(false);
+
+  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function save() {
+    setBusy(true);
+    try {
+      await update({
+        rowId: row._id as never,
+        patch: {
+          displayName: form.displayName,
+          plpUsername: form.plpUsername,
+          mlbbNickname: form.mlbbNickname,
+          mlbbId: form.mlbbId,
+          role: form.role,
+          rank: form.rank,
+          city: form.city,
+          province: form.province,
+          email: form.email,
+          phone: form.phone,
+          status: form.status,
+        },
+      });
+      toast.success("Data member berhasil diperbarui.");
+      onClose();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal update data member."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fields: { key: keyof typeof form; label: string }[] = [
+    { key: "displayName", label: "Nama" },
+    { key: "plpUsername", label: "Username PLP" },
+    { key: "mlbbNickname", label: "Nickname MLBB" },
+    { key: "mlbbId", label: "ID MLBB" },
+    { key: "role", label: "Role" },
+    { key: "rank", label: "Rank" },
+    { key: "city", label: "Kota" },
+    { key: "province", label: "Provinsi" },
+    { key: "email", label: "Email" },
+    { key: "phone", label: "No. HP / WA" },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="soft-card max-h-[88vh] w-full max-w-lg overflow-y-auto p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-[var(--ink)]">Edit Data Member</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {row.status === "claimed" && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Data ini sudah tersambung ke akun member. Edit dengan hati-hati, pak.</span>
+          </div>
+        )}
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {fields.map((f) => (
+            <label key={f.key} className="block">
+              <span className="text-xs font-semibold text-[var(--ink-muted)]">{f.label}</span>
+              <input
+                value={form[f.key]}
+                onChange={(e) => set(f.key, e.target.value)}
+                className="soft-input mt-1 w-full"
+              />
+            </label>
+          ))}
+          <label className="block">
+            <span className="text-xs font-semibold text-[var(--ink-muted)]">Status</span>
+            <select
+              value={form.status}
+              onChange={(e) => set("status", e.target.value)}
+              className="soft-input mt-1 w-full"
+            >
+              {EDIT_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy}
+            className="soft-button-primary disabled:opacity-50"
+          >
+            {busy ? "Menyimpan…" : "Simpan Perubahan"}
+          </button>
+          <button type="button" onClick={onClose} className="soft-button-secondary">
+            Batal
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

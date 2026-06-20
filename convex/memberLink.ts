@@ -22,6 +22,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
 
 // ---------------------------------------------------------------------------
 // Inline helpers (kept tiny + dependency-free for the Convex bundle)
@@ -471,6 +472,13 @@ export const reviewMemberClaim = mutation({
         adminNote: args.adminNote?.slice(0, 500),
         updatedAt: now,
       });
+      await logMemberDatabaseAudit(ctx, {
+        action: "claim_rejected",
+        actorLabel: reviewedBy,
+        claimId: args.claimId,
+        memberDatabaseRowId: claim.memberDatabaseRowId,
+        metadata: { clerkUserId: claim.clerkUserId, adminNote: args.adminNote ?? null },
+      });
       return { ok: true, decision: "rejected" as const };
     }
 
@@ -520,6 +528,14 @@ export const reviewMemberClaim = mutation({
         });
       }
     }
+
+    await logMemberDatabaseAudit(ctx, {
+      action: "claim_approved",
+      actorLabel: reviewedBy,
+      claimId: args.claimId,
+      memberDatabaseRowId: claim.memberDatabaseRowId,
+      metadata: { clerkUserId: claim.clerkUserId, adminNote: args.adminNote ?? null },
+    });
 
     return { ok: true, decision: "approved" as const };
   },

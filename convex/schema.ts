@@ -437,11 +437,7 @@ export default defineSchema({
     memberName: v.optional(v.string()), // ingame nickname snapshot
     deviceLabel: v.optional(v.string()), // "iOS Safari" etc.
     endpointFingerprint: v.optional(v.string()), // last 8 chars of endpoint URL
-    status: v.union(
-      v.literal("delivered"),
-      v.literal("failed"),
-      v.literal("skipped"),
-    ),
+    status: v.union(v.literal("delivered"), v.literal("failed"), v.literal("skipped")),
     errorCode: v.optional(v.string()), // see lib/push-error-reason
     errorMessage: v.optional(v.string()),
     createdAt: v.number(),
@@ -520,16 +516,8 @@ export default defineSchema({
     needsReviewCount: v.optional(v.number()),
     invalidCount: v.optional(v.number()),
 
-    status: v.union(
-      v.literal("preview"),
-      v.literal("imported"),
-      v.literal("failed"),
-    ),
-    source: v.union(
-      v.literal("excel"),
-      v.literal("csv"),
-      v.literal("manual"),
-    ),
+    status: v.union(v.literal("preview"), v.literal("imported"), v.literal("failed")),
+    source: v.union(v.literal("excel"), v.literal("csv"), v.literal("manual")),
 
     // JSON string of the ColumnMapping used for this import (sourceHeader → target).
     columnMapping: v.optional(v.string()),
@@ -575,6 +563,13 @@ export default defineSchema({
     // Raw spreadsheet row as JSON string (admin-only traceability).
     rawRow: v.string(),
     normalizedSearchText: v.string(),
+
+    // Phase 3 — duplicate resolution + lightweight admin edit (additive).
+    canonicalMemberDatabaseRowId: v.optional(v.id("memberDatabaseRows")),
+    duplicateResolvedAt: v.optional(v.number()),
+    duplicateResolvedBy: v.optional(v.string()),
+    duplicateResolutionNote: v.optional(v.string()),
+    note: v.optional(v.string()), // free-text admin note
 
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -622,4 +617,36 @@ export default defineSchema({
     .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_status", ["status"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 — Database Member admin audit trail. Records meaningful admin
+  // actions on imported member data (edits, status/duplicate changes,
+  // CSV exports, claim decisions). Admin-only. Additive; nothing else
+  // depends on it. `before`/`after`/`metadata` are small JSON strings.
+  // ---------------------------------------------------------------------------
+  memberDatabaseAuditLogs: defineTable({
+    action: v.union(
+      v.literal("import_created"),
+      v.literal("row_updated"),
+      v.literal("row_status_changed"),
+      v.literal("duplicate_marked"),
+      v.literal("duplicate_resolved"),
+      v.literal("csv_exported"),
+      v.literal("claim_approved"),
+      v.literal("claim_rejected"),
+    ),
+    actorLabel: v.optional(v.string()), // admin session label
+    actorClerkUserId: v.optional(v.string()),
+    memberDatabaseRowId: v.optional(v.id("memberDatabaseRows")),
+    importId: v.optional(v.id("memberImports")),
+    claimId: v.optional(v.id("memberClaims")),
+    before: v.optional(v.string()), // JSON snapshot (small)
+    after: v.optional(v.string()), // JSON snapshot (small)
+    metadata: v.optional(v.string()), // JSON misc (e.g. export mode + count)
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_action", ["action"])
+    .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
+    .index("by_importId", ["importId"]),
 });

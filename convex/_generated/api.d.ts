@@ -22,6 +22,7 @@ import type * as crons from "../crons.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as memberDatabase from "../memberDatabase.js";
+import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
 import type * as memberLink from "../memberLink.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
   memberDatabase: typeof memberDatabase;
+  memberDatabaseAdmin: typeof memberDatabaseAdmin;
   memberLink: typeof memberLink;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
