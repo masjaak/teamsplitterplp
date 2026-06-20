@@ -23,6 +23,7 @@ import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
+import { resolveClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Inline helpers (kept tiny + dependency-free for the Convex bundle)
@@ -291,12 +292,14 @@ export const linkMyMemberRow = mutation({
     profileMlbbId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (!args.clerkUserId) throw new ConvexError("Sesi login hilang.");
+    // Central identity chokepoint: prefers server identity (future JWT),
+    // falls back to the unverified client id today, rejects mismatch/missing.
+    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
     const row = (await ctx.db.get(args.memberDatabaseRowId)) as MemberRowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
 
     // Ownership + status guards.
-    if (row.matchedClerkUserId && row.matchedClerkUserId !== args.clerkUserId) {
+    if (row.matchedClerkUserId && row.matchedClerkUserId !== clerkUserId) {
       throw new ConvexError("Data member ini sudah diklaim akun lain.");
     }
     if (row.status === "duplicate" || row.status === "inactive") {
@@ -311,13 +314,13 @@ export const linkMyMemberRow = mutation({
 
     const profile = (await ctx.db
       .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique()) as ProfileDoc | null;
 
     const now = Date.now();
     await ctx.db.patch(args.memberDatabaseRowId, {
       status: "claimed",
-      matchedClerkUserId: args.clerkUserId,
+      matchedClerkUserId: clerkUserId,
       matchedProfileId: profile ? profile._id : undefined,
       updatedAt: now,
     });
@@ -332,7 +335,7 @@ export const linkMyMemberRow = mutation({
       )
       .collect();
     for (const c of myClaims) {
-      if (c.clerkUserId === args.clerkUserId && c.status === "pending") {
+      if (c.clerkUserId === clerkUserId && c.status === "pending") {
         await ctx.db.patch(c._id, { status: "auto_approved", reviewedAt: now, updatedAt: now });
       }
     }
@@ -375,10 +378,10 @@ export const requestMemberClaim = mutation({
     requesterEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (!args.clerkUserId) throw new ConvexError("Sesi login hilang.");
+    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
     const row = (await ctx.db.get(args.memberDatabaseRowId)) as MemberRowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
-    if (row.matchedClerkUserId && row.matchedClerkUserId !== args.clerkUserId) {
+    if (row.matchedClerkUserId && row.matchedClerkUserId !== clerkUserId) {
       throw new ConvexError("Data member ini sudah diklaim akun lain.");
     }
 
@@ -389,13 +392,13 @@ export const requestMemberClaim = mutation({
         q.eq("memberDatabaseRowId", args.memberDatabaseRowId),
       )
       .collect();
-    const mine = existing.find((c) => c.clerkUserId === args.clerkUserId && c.status === "pending");
+    const mine = existing.find((c) => c.clerkUserId === clerkUserId && c.status === "pending");
     if (mine) return { pending: true, claimId: mine._id };
 
     const now = Date.now();
     const claimId = await ctx.db.insert("memberClaims", {
       memberDatabaseRowId: args.memberDatabaseRowId,
-      clerkUserId: args.clerkUserId,
+      clerkUserId,
       status: "pending",
       matchReason: args.matchReason ?? "manual",
       confidence: args.confidence,
