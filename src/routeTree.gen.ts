@@ -13,6 +13,7 @@ import { Route as TRouteImport } from './routes/t'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as JadwalRouteImport } from './routes/jadwal'
 import { Route as HistoryRouteImport } from './routes/history'
@@ -50,6 +51,11 @@ const SignInRoute = SignInRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembersRoute = MembersRouteImport.update({
+  id: '/members',
+  path: '/members',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MapRoute = MapRouteImport.update({
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
+  '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
+  '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
+  '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/jadwal'
     | '/map'
+    | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/jadwal'
     | '/map'
+    | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/jadwal'
     | '/map'
+    | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
@@ -299,6 +311,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   JadwalRoute: typeof JadwalRoute
   MapRoute: typeof MapRoute
+  MembersRoute: typeof MembersRoute
   ProfileRoute: typeof ProfileRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/members': {
+      id: '/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof MembersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/map': {
@@ -494,6 +514,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   JadwalRoute: JadwalRoute,
   MapRoute: MapRoute,
+  MembersRoute: MembersRoute,
   ProfileRoute: ProfileRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,

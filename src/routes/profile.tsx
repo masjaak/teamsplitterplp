@@ -329,6 +329,8 @@ function ProfilePage() {
           )}
         </div>
 
+        {!editing && user && <MemberLinkCard clerkUserId={user.id} email={user.primaryEmailAddress?.emailAddress ?? undefined} username={user.username ?? undefined} />}
+
         {!editing && (
           <section className="soft-card mt-5 p-6 sm:p-7">
             <p className="eyebrow">Bantuan</p>
@@ -582,5 +584,106 @@ function HistoryPill({ label, value, accent }: { label: string; value: number; a
         {label}
       </p>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 — Database Member linked summary card. Reuses the Phase 2
+// getMyMemberLinkStatus query (safe shape: no phone/email/rawRow) to show
+// linked / not-linked / pending / rejected states. Never overwrites the
+// profile; links out to the onboarding link/claim flow.
+// ---------------------------------------------------------------------------
+
+type LinkStatus =
+  | { state: "manual_profile" }
+  | { state: "already_linked"; linkedRow: SafeRowView }
+  | { state: "pending_claim" }
+  | { state: "claim_rejected" }
+  | { state: "auto_link_available" }
+  | { state: "claim_candidates" };
+
+type SafeRowView = {
+  displayName: string | null;
+  plpUsername: string | null;
+  mlbbNickname: string | null;
+  mlbbId: string | null;
+  role: string | null;
+  rank: string | null;
+  status: string;
+};
+
+function MemberLinkCard({
+  clerkUserId,
+  email,
+  username,
+}: {
+  clerkUserId: string;
+  email?: string;
+  username?: string;
+}) {
+  const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
+    clerkUserId,
+    email,
+    username,
+  }) as LinkStatus | undefined;
+
+  if (status === undefined) return null;
+
+  // Already linked → show safe summary.
+  if (status.state === "already_linked") {
+    const r = status.linkedRow;
+    const rows: Array<[string, string]> = [
+      ["Nickname MLBB", r.mlbbNickname ?? "—"],
+      ["ID MLBB", r.mlbbId ?? "—"],
+      ["Role", r.role ?? "—"],
+      ["Rank", r.rank ?? "—"],
+    ];
+    return (
+      <section className="soft-card mt-5 p-6 sm:p-7">
+        <p className="eyebrow">Database Member</p>
+        <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data Member Tersambung</h2>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+          Data lama PLP lu sudah nyambung ke akun ini.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {rows.map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+              <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">{label}</p>
+              <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{value}</p>
+            </div>
+          ))}
+        </div>
+        <Link to="/members" className="soft-button-secondary mt-4 inline-flex">
+          Lihat Data Member
+        </Link>
+      </section>
+    );
+  }
+
+  // Pending claim.
+  if (status.state === "pending_claim") {
+    return (
+      <section className="soft-card mt-5 p-6 sm:p-7">
+        <p className="eyebrow">Database Member</p>
+        <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Klaim Sedang Dicek</h2>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+          Klaim data member sedang dicek admin.
+        </p>
+      </section>
+    );
+  }
+
+  // Not linked (manual / rejected / has candidates / auto-link available).
+  return (
+    <section className="soft-card mt-5 p-6 sm:p-7">
+      <p className="eyebrow">Database Member</p>
+      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data Member Belum Tersambung</h2>
+      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        Kalau lu sudah pernah masuk database PLP, coba sambungkan data lama.
+      </p>
+      <Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">
+        Cek Data Member
+      </Link>
+    </section>
   );
 }
