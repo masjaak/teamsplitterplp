@@ -28,6 +28,9 @@ import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifi
 // Defaults — used when admin hasn't curated communitySettings yet.
 // ---------------------------------------------------------------------------
 
+const DEFAULT_INTRO =
+  "Pak Login Pak adalah komunitas Mobile Legends buat pemain dewasa — pekerja, suami, ayah, bapak-bapak — yang masih pengen kompetitif tapi butuh tempat mabar yang lebih rapi, santai, dan gak toxic. Mabar bareng, ikut turney, cek jadwal, lihat sebaran member, dan tetap bisa login setelah urusan rumah kelar.";
+
 const DEFAULT_SOSMED = [
   {
     platform: "discord",
@@ -93,6 +96,8 @@ const SOSMED_META: Record<string, { label: string; bg: string; ring: string; ico
 // ---------------------------------------------------------------------------
 
 type CommunitySettings = {
+  heroImageUrl: string | null;
+  introText: string | null;
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
   championPhotoUrl: string | null;
   championTeamName: string | null;
@@ -151,6 +156,11 @@ export function HomeTab() {
   const champPhoto = settings?.championPhotoUrl ?? null;
   const champTeam = settings?.championTeamName ?? "Push Rank RT";
   const champCaption = settings?.championCaption ?? "Juara Season 1 komunitas PLP.";
+  // Hero banner + intro — restored after the updatehomepageUI commit
+  // dropped them. Data already lives in communitySettings; admin
+  // upload resolves to heroImageUrl. Fall back to default copy/visual.
+  const heroUrl = settings?.heroImageUrl ?? null;
+  const intro = settings?.introText?.trim() || DEFAULT_INTRO;
 
   const displayName =
     profile?.ingameNickname?.trim() ||
@@ -166,6 +176,48 @@ export function HomeTab() {
             silently for unsupported browsers + already-installed. */}
         <InstallAppPrompt />
 
+        {/* ===== Hero banner (admin-uploaded) =====
+            Renders the admin hero image from communitySettings. Falls
+            back to a branded navy block when none is set, so the
+            section never looks broken. */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--line)]">
+          {heroUrl ? (
+            <div className="relative aspect-[16/9] w-full">
+              <img
+                src={heroUrl}
+                alt="Pak Login Pak"
+                className="h-full w-full object-cover"
+                loading="eager"
+                onError={(e) => {
+                  // Broken image → hide so we don't show a torn icon.
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+              <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+                <p className="text-[11px] font-semibold tracking-[0.18em] uppercase opacity-90">
+                  Pak Login Pak
+                </p>
+                <p className="text-lg font-bold leading-tight">
+                  Basecamp mabar bapak-bapak MLBB
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 px-6 text-center text-white"
+              style={{ backgroundColor: "#1F3A5F" }}
+            >
+              <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-80">
+                Pak Login Pak
+              </p>
+              <p className="text-lg font-bold leading-tight sm:text-xl">
+                Basecamp mabar bapak-bapak MLBB
+              </p>
+            </div>
+          )}
+        </section>
+
         {/* ===== A. Greeting / welcome ===== */}
         <section className="px-1 pt-1">
           <p className="eyebrow">Home PLP</p>
@@ -175,6 +227,47 @@ export function HomeTab() {
           <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
             Siap mabar hari ini, pak? Cek info turney, jadwal, dan room terbaru di sini.
           </p>
+        </section>
+
+        {/* ===== C. Apa itu PLP + community stats =====
+            Warm intro (admin copy first, default fallback) + live
+            stats from getLiveCommunityStats. Stats degrade to "—"
+            when a value is zero/unavailable so the grid never looks
+            broken. */}
+        <section className="soft-card p-5 sm:p-6">
+          <p className="eyebrow">Tentang</p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
+            Apa itu Pak Login Pak?
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            {intro}
+          </p>
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <HomeStat
+              label="Member"
+              value={
+                stats?.totalMembers && stats.totalMembers > 0
+                  ? String(stats.totalMembers)
+                  : "—"
+              }
+            />
+            <HomeStat
+              label="Provinsi"
+              value={
+                stats?.totalProvinces && stats.totalProvinces > 0
+                  ? String(stats.totalProvinces)
+                  : "—"
+              }
+            />
+            <HomeStat
+              label="Kota"
+              value={
+                stats?.totalCities && stats.totalCities > 0
+                  ? String(stats.totalCities)
+                  : "—"
+              }
+            />
+          </div>
         </section>
 
         {/* ===== B. Today snapshot =====
@@ -404,6 +497,19 @@ export function HomeTab() {
         </footer>
       </div>
     </main>
+  );
+}
+
+function HomeStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+      <p className="text-base font-bold leading-none text-[var(--ink)]">
+        {value}
+      </p>
+      <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+        {label}
+      </p>
+    </div>
   );
 }
 

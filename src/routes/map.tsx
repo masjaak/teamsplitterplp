@@ -10,6 +10,7 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { MapPin, Users, Link2, CircleHelp } from "lucide-react";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 
 export const Route = createFileRoute("/map")({
   head: () => ({ meta: [{ title: "Penyebaran Member PLP — Pak Login Pak" }] }),
@@ -35,7 +36,7 @@ type Distribution = {
   provinces: ProvinceDist[];
 };
 
-function MapPage() {
+function MapPageInner() {
   const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
     | Distribution
     | undefined;
@@ -127,6 +128,44 @@ function MapPage() {
         )}
       </div>
     </main>
+  );
+}
+
+// Route component — wraps the data-driven inner page in a Map-specific
+// error boundary. If the distribution query throws (e.g. its backend
+// table/index isn't deployed to this env yet), Map shows a friendly
+// local fallback instead of crashing — and because this boundary is
+// inside the route, the bottom nav + other tabs are never affected.
+function MapPage() {
+  return (
+    <RouteErrorBoundary
+      fallback={
+        <main className="page-shell calm">
+          <div className="page-frame mx-auto max-w-2xl py-8">
+            <header className="mb-6">
+              <p className="eyebrow">Komunitas</p>
+              <h1 className="hero-display-md mt-1">Penyebaran Member PLP</h1>
+            </header>
+            <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
+              <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-frame)] text-[var(--ink-muted)]">
+                <MapPin className="h-7 w-7" aria-hidden />
+              </div>
+              <div>
+                <p className="text-base font-semibold text-[var(--ink)]">
+                  Peta belum bisa dimuat
+                </p>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                  Data sebaran member lagi disiapin Pak. Coba lagi sebentar,
+                  atau buka tab lain dulu di bawah.
+                </p>
+              </div>
+            </div>
+          </div>
+        </main>
+      }
+    >
+      <MapPageInner />
+    </RouteErrorBoundary>
   );
 }
 
