@@ -26,6 +26,11 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import {
+  getDeliveryDisplayName,
+  getDeliveryReason,
+  resolveDeliveryDetailState,
+} from "@/lib/announcement-delivery-display";
 
 export const Route = createFileRoute("/admin_/announcements")({
   head: () => ({ meta: [{ title: "Announcements — Admin" }] }),
@@ -575,54 +580,89 @@ function AnnouncementHistoryItem({
 
       {expanded && (
         <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2">
-          {deliveries === undefined ? (
-            <p className="p-2 text-xs text-[var(--ink-muted)]">Memuat detail…</p>
-          ) : deliveries.length === 0 ? (
-            <p className="p-2 text-xs text-[var(--ink-muted)]">Belum ada detail per-device.</p>
-          ) : (
-            <ul className="divide-y divide-[var(--line)]">
-              {deliveries.map((d) => (
-                <li
-                  key={d._id}
-                  className="flex items-start gap-2 px-2 py-2 text-[11px]"
-                >
-                  <span
-                    className={
-                      "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " +
-                      (d.status === "delivered"
-                        ? "bg-emerald-500/20 text-emerald-700"
-                        : d.status === "failed"
-                          ? "bg-red-500/15 text-red-700"
-                          : "bg-amber-500/15 text-amber-700")
-                    }
-                    aria-label={d.status}
-                  >
-                    {d.status === "delivered" ? "✓" : d.status === "failed" ? "✕" : "—"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold text-[var(--ink)]">
-                      {d.memberName ?? "Unknown member/device"}
-                      {d.deviceLabel ? (
-                        <span className="ml-1 font-normal text-[var(--ink-muted)]">
-                          · {d.deviceLabel}
-                        </span>
-                      ) : null}
-                    </p>
-                    {d.errorMessage ? (
-                      <p className="text-[var(--ink-secondary)]">{d.errorMessage}</p>
-                    ) : d.status === "delivered" ? (
-                      <p className="text-[var(--ink-muted)]">Terkirim</p>
-                    ) : null}
-                    {d.endpointFingerprint ? (
-                      <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                        ···{d.endpointFingerprint}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          {(() => {
+            const state = resolveDeliveryDetailState({
+              deliveriesLoaded: deliveries !== undefined,
+              rowCount: deliveries?.length ?? 0,
+              failureCount: a.failureCount ?? 0,
+            });
+            if (state.kind === "loading") {
+              return (
+                <p className="p-2 text-xs text-[var(--ink-muted)]">
+                  Memuat detail pengiriman…
+                </p>
+              );
+            }
+            if (state.kind === "legacy" || state.kind === "none") {
+              return (
+                <p className="p-2 text-xs text-[var(--ink-muted)]">
+                  {state.message}
+                </p>
+              );
+            }
+            // has-rows — failed first (server sorts), then the rest.
+            const rows = deliveries ?? [];
+            const failedRows = rows.filter((d) => d.status === "failed");
+            return (
+              <>
+                {failedRows.length > 0 && (
+                  <p className="px-2 pt-1 pb-2 text-[11px] font-bold tracking-wide text-red-700 uppercase">
+                    Gagal dikirim ke
+                  </p>
+                )}
+                <ul className="divide-y divide-[var(--line)]">
+                  {rows.map((d) => (
+                    <li
+                      key={d._id}
+                      className="flex items-start gap-2 px-2 py-2 text-[11px]"
+                    >
+                      <span
+                        className={
+                          "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " +
+                          (d.status === "delivered"
+                            ? "bg-emerald-500/20 text-emerald-700"
+                            : d.status === "failed"
+                              ? "bg-red-500/15 text-red-700"
+                              : "bg-amber-500/15 text-amber-700")
+                        }
+                        aria-label={d.status}
+                      >
+                        {d.status === "delivered"
+                          ? "✓"
+                          : d.status === "failed"
+                            ? "✕"
+                            : "—"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold text-[var(--ink)]">
+                          {getDeliveryDisplayName(d)}
+                          {d.deviceLabel ? (
+                            <span className="ml-1 font-normal text-[var(--ink-muted)]">
+                              · {d.deviceLabel}
+                            </span>
+                          ) : null}
+                        </p>
+                        <p
+                          className={
+                            d.status === "failed"
+                              ? "text-[var(--ink-secondary)]"
+                              : "text-[var(--ink-muted)]"
+                          }
+                        >
+                          {getDeliveryReason(d)}
+                        </p>
+                        {d.endpointFingerprint ? (
+                          <p className="font-mono text-[10px] text-[var(--ink-muted)]">
+                            Device: {d.endpointFingerprint}
+                          </p>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            );
+          })()}
         </div>
       )}
     </li>
