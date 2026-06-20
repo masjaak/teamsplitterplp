@@ -20,6 +20,8 @@ import { requireAdmin } from "./admin_auth";
 
 const MAX_SCAN = 5000;
 
+type MemberStatusLiteral = "unclaimed" | "claimed" | "needs_review" | "duplicate" | "inactive";
+
 const clean = (v: unknown): string | undefined => {
   const s = String(v ?? "").trim();
   return s ? s : undefined;
@@ -93,9 +95,12 @@ export const getMemberDistributionFromDatabase = query({
         continue;
       }
       const key = province ?? "Tanpa Provinsi";
-      const entry =
-        provinceMap.get(key) ??
-        { count: 0, claimed: 0, unclaimed: 0, cities: new Map<string, number>() };
+      const entry = provinceMap.get(key) ?? {
+        count: 0,
+        claimed: 0,
+        unclaimed: 0,
+        cities: new Map<string, number>(),
+      };
       entry.count += 1;
       if (row.status === "claimed") entry.claimed += 1;
       else entry.unclaimed += 1;
@@ -168,7 +173,7 @@ export const searchSafeMemberDatabaseRows = query({
     const limit = Math.min(Math.max(args.limit ?? 25, 1), 100);
 
     // Restrict to usable statuses up front (by_status index).
-    const statuses: string[] = args.status ? [args.status] : ["unclaimed", "claimed"];
+    const statuses: MemberStatusLiteral[] = args.status ? [args.status] : ["unclaimed", "claimed"];
     let rows: RowDoc[] = [];
     for (const s of statuses) {
       const part = (await ctx.db
@@ -210,7 +215,7 @@ export const adminSearchMemberDatabaseForAssignment = query({
     const limit = Math.min(Math.max(args.limit ?? 25, 1), 100);
 
     // Admin may search any status; default to usable ones for assignment.
-    const statuses: string[] = args.status ? [args.status] : ["unclaimed", "claimed"];
+    const statuses: MemberStatusLiteral[] = args.status ? [args.status] : ["unclaimed", "claimed"];
     let rows: RowDoc[] = [];
     for (const s of statuses) {
       const part = (await ctx.db

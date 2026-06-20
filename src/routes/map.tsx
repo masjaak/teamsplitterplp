@@ -74,8 +74,16 @@ function MapPage() {
           <>
             {/* Stats */}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <StatCard icon={<Users className="h-4 w-4" />} label="Member aktif" value={dist.totalMembers} />
-              <StatCard icon={<Link2 className="h-4 w-4" />} label="Tersambung" value={dist.totalClaimed} />
+              <StatCard
+                icon={<Users className="h-4 w-4" />}
+                label="Member aktif"
+                value={dist.totalMembers}
+              />
+              <StatCard
+                icon={<Link2 className="h-4 w-4" />}
+                label="Tersambung"
+                value={dist.totalClaimed}
+              />
               <StatCard label="Belum tersambung" value={dist.totalUnclaimed} />
               <StatCard label="Kota" value={dist.totalCities} />
               <StatCard label="Provinsi" value={dist.totalProvinces} />
@@ -91,10 +99,7 @@ function MapPage() {
             {/* Province / city breakdown (counts only) */}
             <div className="mt-6 space-y-3">
               {dist.provinces.map((p) => (
-                <details
-                  key={p.province}
-                  className="soft-card overflow-hidden p-0"
-                >
+                <details key={p.province} className="soft-card overflow-hidden p-0">
                   <summary className="flex cursor-pointer items-center justify-between gap-3 p-4">
                     <span className="font-semibold text-[var(--ink)]">{p.province}</span>
                     <span className="text-sm text-[var(--ink-muted)]">

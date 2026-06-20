@@ -101,10 +101,7 @@ export function formatMemberDisplayName(row: {
   displayName?: string | null;
 }): string {
   return (
-    clean(row.mlbbNickname) ??
-    clean(row.plpUsername) ??
-    clean(row.displayName) ??
-    "Member PLP"
+    clean(row.mlbbNickname) ?? clean(row.plpUsername) ?? clean(row.displayName) ?? "Member PLP"
   );
 }
 
@@ -214,9 +211,12 @@ export function aggregateMemberDistribution(rows: DistRow[]): MemberDistribution
       continue;
     }
     const provinceKey = province ?? "Tanpa Provinsi";
-    const entry =
-      provinceMap.get(provinceKey) ??
-      { count: 0, claimed: 0, unclaimed: 0, cities: new Map<string, number>() };
+    const entry = provinceMap.get(provinceKey) ?? {
+      count: 0,
+      claimed: 0,
+      unclaimed: 0,
+      cities: new Map<string, number>(),
+    };
     entry.count += 1;
     if (row.status === "claimed") entry.claimed += 1;
     else entry.unclaimed += 1;

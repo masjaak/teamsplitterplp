@@ -130,9 +130,7 @@ function MemberCard({ row }: { row: SafeMemberDatabaseRow & { displayName: strin
         </p>
         <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">{location}</p>
       </div>
-      <span
-        className={"shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold " + toneClass}
-      >
+      <span className={"shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold " + toneClass}>
         {badge.label}
       </span>
     </div>

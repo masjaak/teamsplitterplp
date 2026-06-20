@@ -329,7 +329,13 @@ function ProfilePage() {
           )}
         </div>
 
-        {!editing && user && <MemberLinkCard clerkUserId={user.id} email={user.primaryEmailAddress?.emailAddress ?? undefined} username={user.username ?? undefined} />}
+        {!editing && user && (
+          <MemberLinkCard
+            clerkUserId={user.id}
+            email={user.primaryEmailAddress?.emailAddress ?? undefined}
+            username={user.username ?? undefined}
+          />
+        )}
 
         {!editing && (
           <section className="soft-card mt-5 p-6 sm:p-7">
@@ -647,8 +653,13 @@ function MemberLinkCard({
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {rows.map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-              <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">{label}</p>
+            <div
+              key={label}
+              className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+            >
+              <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">
+                {label}
+              </p>
               <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{value}</p>
             </div>
           ))}
