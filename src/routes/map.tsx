@@ -151,12 +151,10 @@ function MapPage() {
                 <MapPin className="h-7 w-7" aria-hidden />
               </div>
               <div>
-                <p className="text-base font-semibold text-[var(--ink)]">
-                  Peta belum bisa dimuat
-                </p>
+                <p className="text-base font-semibold text-[var(--ink)]">Peta belum bisa dimuat</p>
                 <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Data sebaran member lagi disiapin Pak. Coba lagi sebentar,
-                  atau buka tab lain dulu di bawah.
+                  Data sebaran member lagi disiapin Pak. Coba lagi sebentar, atau buka tab lain dulu
+                  di bawah.
                 </p>
               </div>
             </div>
