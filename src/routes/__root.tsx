@@ -37,6 +37,7 @@ import {
   buildOnboardingPath,
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
+import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 
 function NotFoundComponent() {
   return (
@@ -554,10 +555,18 @@ function SignedInWithProfileGate() {
     <>
       {showMobileShell ? (
         <MobileShell>
-          <Outlet />
+          {/* Boundary INSIDE the shell — a page render error (e.g. a
+              Convex fn not yet deployed to this env) shows a graceful
+              fallback while the bottom nav stays alive, so the user
+              can tap to a working tab instead of the whole app dying. */}
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
         </MobileShell>
       ) : (
-        <Outlet />
+        <RouteErrorBoundary>
+          <Outlet />
+        </RouteErrorBoundary>
       )}
     </>
   );
