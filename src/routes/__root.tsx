@@ -19,7 +19,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { ConvexProvider } from "convex/react";
+import { ConvexProviderWithClerk } from "convex/react-clerk";
 
 import { Toaster } from "sonner";
 
@@ -401,7 +401,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConvexProvider client={convex}>
+      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
         {/* App boot splash — single render path. Visible while
             Clerk SDK is still loading OR the minimum hold timer
             hasn't elapsed yet. Once both clear, splash unmounts in
@@ -472,7 +472,7 @@ function RootComponent() {
           </Show>
         </ClerkLoaded>
         <Toaster position="top-center" richColors />
-      </ConvexProvider>
+      </ConvexProviderWithClerk>
     </QueryClientProvider>
   );
 }

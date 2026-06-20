@@ -14,6 +14,7 @@ import type * as attendance from "../attendance.js";
 import type * as attendanceActions from "../attendanceActions.js";
 import type * as auditLogs from "../auditLogs.js";
 import type * as auth from "../auth.js";
+import type * as authDebug from "../authDebug.js";
 import type * as authz from "../authz.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   attendanceActions: typeof attendanceActions;
   auditLogs: typeof auditLogs;
   auth: typeof auth;
+  authDebug: typeof authDebug;
   authz: typeof authz;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
