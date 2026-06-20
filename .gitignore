@@ -26,8 +26,12 @@ dist-ssr
 .env.*.local
 .env.production
 .env.development
+# Catch-all for any other env variant (.env.staging, .env.preview, etc.)
+.env.*
 *.env
 !.env.example
+.env.local.before-staging-switch
+.env.local.*
 
 # Editor directories and files
 .vscode/*
