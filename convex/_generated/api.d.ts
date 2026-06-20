@@ -32,6 +32,7 @@ import type * as playerHistory from "../playerHistory.js";
 import type * as player_badges from "../player_badges.js";
 import type * as players from "../players.js";
 import type * as profiles from "../profiles.js";
+import type * as publicContent from "../publicContent.js";
 import type * as push from "../push.js";
 import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
@@ -78,6 +79,7 @@ declare const fullApi: ApiFromModules<{
   player_badges: typeof player_badges;
   players: typeof players;
   profiles: typeof profiles;
+  publicContent: typeof publicContent;
   push: typeof push;
   pushActions: typeof pushActions;
   roomSlug: typeof roomSlug;

@@ -28,7 +28,14 @@ import { MobileShell } from "../components/MobileShell";
 
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
-import { isAdminPath, isAuthPath, resolveAuthView, captureRedirectTarget, buildOnboardingPath } from "../lib/auth-view";
+import {
+  isAdminPath,
+  isAuthPath,
+  isPublicMarketingPath,
+  resolveAuthView,
+  captureRedirectTarget,
+  buildOnboardingPath,
+} from "../lib/auth-view";
 
 function NotFoundComponent() {
   return (
@@ -299,6 +306,9 @@ function RootComponent() {
   // Clerk first. See `auth-view.test.ts → isAdminPath` for the
   // state machine guard.
   const isAdminRoute = isAdminPath(pathname);
+  // Public marketing / public-safe pages (landing, /about, /turnamen,
+  // /faq, /map) render for SIGNED-OUT visitors too — no Clerk wall.
+  const isPublicMarketingRoute = isPublicMarketingPath(pathname);
   // Preserve where a signed-out visitor wanted to go: after sign-up →
   // onboarding (carrying the target), after sign-in → straight there.
   const authRedirectTarget = captureRedirectTarget(
@@ -424,7 +434,7 @@ function RootComponent() {
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-            {isPublicRoomRoute || isAdminRoute ? (
+            {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute ? (
               <Outlet />
             ) : (
               <>
@@ -434,9 +444,7 @@ function RootComponent() {
                     <div className="mb-6 text-center">
                       <p className="eyebrow">Pak Login Pak</p>
                       <h1 className="hero-display-md mt-1">
-                        {authView === "sign-in"
-                          ? "Masuk PakLoginPak"
-                          : "Daftar dulu Pak"}
+                        {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
                       </h1>
                       <p className="mt-2 text-sm text-[var(--ink-secondary)]">
                         {authView === "sign-in"
@@ -445,7 +453,10 @@ function RootComponent() {
                       </p>
                     </div>
                     {authView === "sign-in" ? (
-                      <SignIn signUpUrl="/sign-up" fallbackRedirectUrl={signInFallbackRedirectUrl} />
+                      <SignIn
+                        signUpUrl="/sign-up"
+                        fallbackRedirectUrl={signInFallbackRedirectUrl}
+                      />
                     ) : (
                       <SignUp
                         signInUrl="/sign-in"

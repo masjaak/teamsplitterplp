@@ -12,9 +12,7 @@ export type AuthView = "sign-up" | "sign-in";
  * path flips to the sign-in card ("Sudah punya akun? Masuk").
  */
 export function resolveAuthView(pathname: string): AuthView {
-  return pathname === "/sign-in" || pathname.startsWith("/sign-in/")
-    ? "sign-in"
-    : "sign-up";
+  return pathname === "/sign-in" || pathname.startsWith("/sign-in/") ? "sign-in" : "sign-up";
 }
 
 /** True when `pathname` is a dedicated auth page (sign-up or sign-in). */
@@ -41,6 +39,18 @@ export function isAuthPath(pathname: string): boolean {
  */
 export function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+/**
+ * True when `pathname` is a PUBLIC marketing / public-safe page that a
+ * SIGNED-OUT visitor may view without the Clerk sign-in wall: the
+ * landing (`/`), `/about`, `/turnamen`, `/faq`, and the public-safe
+ * `/map`. Strict prefix match so `/mapadmin` etc. cannot pierce.
+ */
+export function isPublicMarketingPath(pathname: string): boolean {
+  if (pathname === "/") return true;
+  const publicRoots = ["/about", "/turnamen", "/faq", "/map"];
+  return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 
 /** Only allow same-origin internal paths — blocks open-redirect abuse. */

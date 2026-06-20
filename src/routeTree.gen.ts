@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TurnamenRouteImport } from './routes/turnamen'
 import { Route as TRouteImport } from './routes/t'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -17,9 +18,11 @@ import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as JadwalRouteImport } from './routes/jadwal'
 import { Route as HistoryRouteImport } from './routes/history'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
@@ -33,6 +36,11 @@ import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCod
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 
+const TurnamenRoute = TurnamenRouteImport.update({
+  id: '/turnamen',
+  path: '/turnamen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TRoute = TRouteImport.update({
   id: '/t',
   path: '/t',
@@ -73,6 +81,11 @@ const HistoryRoute = HistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DistributionMapRoute = DistributionMapRouteImport.update({
   id: '/distribution-map',
   path: '/distribution-map',
@@ -86,6 +99,11 @@ const CompleteProfileRoute = CompleteProfileRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -151,9 +169,11 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
@@ -162,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
@@ -176,9 +197,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
@@ -187,6 +210,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/badges': typeof AdminBadgesRoute
@@ -202,9 +226,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
@@ -213,6 +239,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/announcements': typeof AdminAnnouncementsRoute
   '/admin_/badges': typeof AdminBadgesRoute
@@ -229,9 +256,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
     | '/history'
     | '/jadwal'
     | '/map'
@@ -240,6 +269,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin/admins'
     | '/admin/announcements'
     | '/admin/badges'
@@ -254,9 +284,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
     | '/history'
     | '/jadwal'
     | '/map'
@@ -265,6 +297,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin/admins'
     | '/admin/announcements'
     | '/admin/badges'
@@ -279,9 +312,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/admin'
     | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
     | '/history'
     | '/jadwal'
     | '/map'
@@ -290,6 +325,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin_/admins'
     | '/admin_/announcements'
     | '/admin_/badges'
@@ -305,9 +341,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
+  FaqRoute: typeof FaqRoute
   HistoryRoute: typeof HistoryRoute
   JadwalRoute: typeof JadwalRoute
   MapRoute: typeof MapRoute
@@ -316,6 +354,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   TRoute: typeof TRoute
+  TurnamenRoute: typeof TurnamenRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
@@ -330,6 +369,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/turnamen': {
+      id: '/turnamen'
+      path: '/turnamen'
+      fullPath: '/turnamen'
+      preLoaderRoute: typeof TurnamenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/t': {
       id: '/t'
       path: '/t'
@@ -386,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/distribution-map': {
       id: '/distribution-map'
       path: '/distribution-map'
@@ -405,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -508,9 +568,11 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,
+  FaqRoute: FaqRoute,
   HistoryRoute: HistoryRoute,
   JadwalRoute: JadwalRoute,
   MapRoute: MapRoute,
@@ -519,6 +581,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   TRoute: TRoute,
+  TurnamenRoute: TurnamenRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBadgesRoute: AdminBadgesRoute,

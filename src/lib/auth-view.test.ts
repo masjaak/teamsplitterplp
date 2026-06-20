@@ -5,6 +5,7 @@ import {
   captureRedirectTarget,
   isAdminPath,
   isAuthPath,
+  isPublicMarketingPath,
   resolveAuthView,
 } from "./auth-view";
 
@@ -90,7 +91,6 @@ describe("buildOnboardingPath", () => {
   });
 });
 
-
 // Admin auth bypass: /admin/* runs its own AdminLoginGate (server-side
 // adminToken). The Clerk-based gate in __root.tsx must let admin paths
 // pass through without forcing Clerk sign-in or member onboarding.
@@ -135,5 +135,27 @@ describe("isAdminPath", () => {
     expect(isAdminPath("/admins")).toBe(false);
     expect(isAdminPath("/administer")).toBe(false);
     expect(isAdminPath("/admin-page")).toBe(false);
+  });
+});
+
+describe("isPublicMarketingPath", () => {
+  it("treats the public landing + marketing/public-safe routes as public", () => {
+    expect(isPublicMarketingPath("/")).toBe(true);
+    expect(isPublicMarketingPath("/about")).toBe(true);
+    expect(isPublicMarketingPath("/faq")).toBe(true);
+    expect(isPublicMarketingPath("/map")).toBe(true);
+    expect(isPublicMarketingPath("/turnamen")).toBe(true);
+    expect(isPublicMarketingPath("/turnamen/season-1")).toBe(true);
+  });
+
+  it("does NOT treat app/admin/member routes as public", () => {
+    expect(isPublicMarketingPath("/admin")).toBe(false);
+    expect(isPublicMarketingPath("/members")).toBe(false);
+    expect(isPublicMarketingPath("/profile")).toBe(false);
+    expect(isPublicMarketingPath("/jadwal")).toBe(false);
+    expect(isPublicMarketingPath("/history")).toBe(false);
+    // deceptive prefixes must not pierce
+    expect(isPublicMarketingPath("/aboutus-admin")).toBe(false);
+    expect(isPublicMarketingPath("/mapadmin")).toBe(false);
   });
 });
