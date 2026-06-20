@@ -36,6 +36,7 @@ import {
   captureRedirectTarget,
   buildOnboardingPath,
 } from "../lib/auth-view";
+import { plpClerkLocalization } from "../lib/clerk-localization";
 
 function NotFoundComponent() {
   return (
@@ -245,7 +246,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
             `,
           }}
         />
-        <ClerkProvider telemetry={false}>
+        <ClerkProvider telemetry={false} localization={plpClerkLocalization}>
           {children}
           <Scripts />
         </ClerkProvider>
