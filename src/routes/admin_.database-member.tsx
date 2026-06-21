@@ -12,7 +12,7 @@
 // shown ONLY here (admin), never on public routes.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useConvex } from "convex/react";
 import { anyApi } from "convex/server";
@@ -37,10 +37,10 @@ import {
   ScrollText,
 } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
-import { getAdminToken } from "@/lib/admin-auth";
+import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
-import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { isAdminSessionError } from "@/lib/admin-session-error";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   EXPORT_COLUMNS,
@@ -102,30 +102,67 @@ function DatabaseMemberRoute() {
   }, []);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Database Member" onUnlock={() => setUnlocked(true)} />;
-  // Route-level containment: any crash inside the panel (e.g. a stale
-  // admin session making a query throw, or a backend hiccup) shows a
-  // friendly LOCAL fallback with a retry — never the global
-  // "This page didn't load". The /admin dashboard + logout stay reachable.
+  // Route-level containment: any crash inside the panel shows a friendly
+  // LOCAL fallback (admin-session errors → "login admin ulang") — never
+  // the global "This page didn't load". /admin dashboard + logout stay
+  // reachable.
   return (
-    <RouteErrorBoundary label="Database Member">
+    <AdminAwareBoundary label="Database Member">
       <DatabaseMemberPanel />
-    </RouteErrorBoundary>
+    </AdminAwareBoundary>
   );
 }
 
-// Section-level containment — one failing section (its Convex query) shows
-// a small local fallback while the other sections/tabs keep rendering.
-function SectionBoundary({ children }: { children: React.ReactNode }) {
+// Admin-aware error boundary. If a child query/render throws:
+//   - an admin-session rejection (`requireAdmin`) → show a clear
+//     "login admin ulang" prompt (the real fix for a stale/expired or
+//     cross-deployment admin token), and
+//   - anything else → a section-specific contained fallback.
+// One failing section degrades locally; the others keep rendering.
+class AdminAwareBoundary extends Component<
+  { label: string; children: React.ReactNode },
+  { error: unknown }
+> {
+  state: { error: unknown } = { error: null };
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  render() {
+    if (this.state.error == null) return this.props.children;
+    if (isAdminSessionError(this.state.error)) return <AdminSessionExpiredNotice />;
+    return (
+      <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+        {this.props.label} gagal dimuat, pak. Coba refresh atau cek data admin.
+      </section>
+    );
+  }
+}
+
+function AdminSessionExpiredNotice() {
+  const [busy, setBusy] = useState(false);
   return (
-    <RouteErrorBoundary
-      fallback={
-        <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
-          Bagian ini gagal dimuat, pak. Coba refresh atau cek data admin.
-        </section>
-      }
-    >
-      {children}
-    </RouteErrorBoundary>
+    <section className="soft-card p-5">
+      <p className="text-sm font-semibold text-[var(--ink)]">Sesi admin tidak valid, pak.</p>
+      <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+        Sesi admin lu kadaluarsa atau dari device/deploy lama. Login admin ulang ya, biar data
+        kebaca lagi.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await logoutAdmin();
+          } finally {
+            if (typeof window !== "undefined") window.location.reload();
+          }
+        }}
+        className="soft-button-primary mt-3 disabled:opacity-50"
+      >
+        {busy ? "Keluar…" : "Login admin ulang"}
+      </button>
+    </section>
   );
 }
 
@@ -468,48 +505,48 @@ function DatabaseMemberPanel() {
           </p>
         </header>
 
-        <SectionBoundary>
+        <AdminAwareBoundary label="Top Stats">
           <TopStats refreshKey={refreshKey} />
-        </SectionBoundary>
+        </AdminAwareBoundary>
 
         <TabBar tab={tab} onChange={setTab} />
 
         {tab === "data" && (
           <>
             {importerSection}
-            <SectionBoundary>
+            <AdminAwareBoundary label="Data Member">
               <MemberDatabaseTable
                 refreshKey={refreshKey}
                 importFilter={importFilter}
                 onChangeImportFilter={setImportFilter}
               />
-            </SectionBoundary>
+            </AdminAwareBoundary>
           </>
         )}
         {tab === "imports" && (
-          <SectionBoundary>
+          <AdminAwareBoundary label="Import History">
             <ImportHistoryTab
               onFilterByImport={(id) => {
                 setImportFilter(id);
                 setTab("data");
               }}
             />
-          </SectionBoundary>
+          </AdminAwareBoundary>
         )}
         {tab === "duplicates" && (
-          <SectionBoundary>
+          <AdminAwareBoundary label="Duplicate Resolver">
             <DuplicateResolverTab refreshKey={refreshKey} onResolved={bump} />
-          </SectionBoundary>
+          </AdminAwareBoundary>
         )}
         {tab === "claims" && (
-          <SectionBoundary>
+          <AdminAwareBoundary label="Klaim Member">
             <PendingClaimsSection />
-          </SectionBoundary>
+          </AdminAwareBoundary>
         )}
         {tab === "audit" && (
-          <SectionBoundary>
+          <AdminAwareBoundary label="Audit Log">
             <AuditLogTab refreshKey={refreshKey} />
-          </SectionBoundary>
+          </AdminAwareBoundary>
         )}
       </div>
     </main>

@@ -51,8 +51,8 @@ describe("/admin/database-member route", () => {
     expect(missing).toEqual([]);
   });
 
-  it("contains local error containment (RouteErrorBoundary) so failures stay contained", () => {
-    expect(routeSrc).toContain("RouteErrorBoundary");
-    expect(routeSrc).toContain("SectionBoundary");
+  it("contains local error containment (admin-aware boundary) so failures stay contained", () => {
+    expect(routeSrc).toContain("AdminAwareBoundary");
+    expect(routeSrc).toContain("isAdminSessionError");
   });
 });
