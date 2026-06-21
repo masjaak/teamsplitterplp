@@ -11,10 +11,9 @@
 //     └─────────┘ ◄──────────────── └──────────────┘
 //                    admin toggles
 //
-// Hybrid C scope (per design decision):
-//   homepage, room-register      → GATED in maintenance
-//   bracket-public, distribution-map, team-detail → ALWAYS open (read-only)
-//   admin, admin-sub             → ALWAYS open (admin must keep working)
+// Global scope:
+//   portal open        → all routes pass through
+//   portal maintenance → admin/auth pass through, user-facing routes block
 
 export type PortalStatus = "open" | "maintenance";
 
@@ -41,9 +40,9 @@ export type PortalGateDecision =
  * Default copy — bapak-bapak voice, brand-flavored. Used when the admin
  * hasn't customized the maintenance message or left the inputs blank.
  */
-export const PORTAL_DEFAULT_TITLE = "Bentar Pak, Lagi Setup…";
+export const PORTAL_DEFAULT_TITLE = "Portal lagi ditutup sementara, pak.";
 export const PORTAL_DEFAULT_SUBTITLE =
-  "Admin lagi olah data, sambil ngopi dulu ya. Bentar lagi buka, jangan kemana-mana.";
+  "Admin lagi olah data. Coba lagi nanti ya. Kalau lu panitia/admin, masuk lewat halaman admin.";
 
 const GATED_ROUTES: ReadonlySet<PortalRoute> = new Set<PortalRoute>(["homepage", "room-register"]);
 
@@ -96,6 +95,16 @@ export function shouldBypassPortalGate(pathname: string): boolean {
   return PORTAL_BYPASS_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
   );
+}
+
+/**
+ * Whether a route should wait for the canonical Convex setting before
+ * rendering. This prevents hard-refresh leaks where a member route renders
+ * while `settings.getSettings` is still loading. Bypass routes keep moving so
+ * admin can reopen the portal and auth can load normally.
+ */
+export function shouldHoldPortalGateWhileLoading(pathname: string): boolean {
+  return !shouldBypassPortalGate(pathname);
 }
 
 /**

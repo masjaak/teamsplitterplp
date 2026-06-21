@@ -15,8 +15,10 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { motion, useReducedMotion } from "framer-motion";
 import { Wrench } from "lucide-react";
+import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import {
   derivePortalGateState,
+  shouldHoldPortalGateWhileLoading,
   shouldShowPortalClosed,
   PORTAL_DEFAULT_TITLE,
   PORTAL_DEFAULT_SUBTITLE,
@@ -68,8 +70,16 @@ export function GlobalPortalGate({
     | null
     | undefined;
 
-  // Loading → render children (no maintenance flash; fail open).
-  if (settings === undefined) return <>{children}</>;
+  // Loading → hold user-facing routes until the canonical setting arrives.
+  // This closes the hard-refresh gap where member pages could render before
+  // Convex returned `portalStatus: "maintenance"`. Admin/auth bypass routes
+  // still render immediately so the portal can always be reopened.
+  if (settings === undefined) {
+    if (shouldHoldPortalGateWhileLoading(pathname)) {
+      return <PlpLoadingScreen message="Cek status portal dulu Pak..." />;
+    }
+    return <>{children}</>;
+  }
   if (!shouldShowPortalClosed(pathname, settings)) return <>{children}</>;
 
   const title = settings?.portalMessage?.trim() || PORTAL_DEFAULT_TITLE;

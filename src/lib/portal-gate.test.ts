@@ -4,6 +4,7 @@ import {
   PORTAL_DEFAULT_TITLE,
   PORTAL_DEFAULT_SUBTITLE,
   shouldBypassPortalGate,
+  shouldHoldPortalGateWhileLoading,
   shouldShowPortalClosed,
   type PortalSettingsLike,
   type PortalRoute,
@@ -169,6 +170,20 @@ describe("shouldBypassPortalGate", () => {
   it("does not let deceptive prefixes pierce the bypass", () => {
     expect(shouldBypassPortalGate("/admins")).toBe(false);
     expect(shouldBypassPortalGate("/sign-in-evil")).toBe(false);
+  });
+});
+
+describe("shouldHoldPortalGateWhileLoading", () => {
+  it("does not hold bypass routes while portal settings load", () => {
+    for (const p of ["/admin", "/admin/database-member", "/sign-in", "/sign-up"]) {
+      expect(shouldHoldPortalGateWhileLoading(p)).toBe(false);
+    }
+  });
+
+  it("holds public/member routes until the canonical portal status arrives", () => {
+    for (const p of ["/", "/members", "/profile", "/map", "/history", "/jadwal"]) {
+      expect(shouldHoldPortalGateWhileLoading(p)).toBe(true);
+    }
   });
 });
 
