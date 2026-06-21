@@ -22,15 +22,16 @@ const STABLE_ROUTE_FILES = [
   "src/routes/map.tsx", // /map
   "src/routes/jadwal.tsx", // /jadwal
   "src/routes/room.$roomCode.tsx", // /room/:code
+  // Admin routes that must keep loading (own AdminLoginGate auth).
+  "src/routes/admin.tsx", // /admin
+  "src/routes/admin_.database-member.tsx", // /admin/database-member
   // Shell + gate that wrap member routes.
   "src/components/MobileShell.tsx",
   "src/components/RouteErrorBoundary.tsx",
   "src/lib/auth-view.ts",
 ];
 
-const missing = STABLE_ROUTE_FILES.filter(
-  (rel) => !existsSync(resolve(ROOT, rel)),
-);
+const missing = STABLE_ROUTE_FILES.filter((rel) => !existsSync(resolve(ROOT, rel)));
 
 if (missing.length > 0) {
   console.error("❌ check-stable-routes: missing stable route files:");
@@ -42,6 +43,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log(
-  `✅ check-stable-routes: all ${STABLE_ROUTE_FILES.length} stable route files present.`,
-);
+console.log(`✅ check-stable-routes: all ${STABLE_ROUTE_FILES.length} stable route files present.`);

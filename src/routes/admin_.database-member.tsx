@@ -40,6 +40,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   EXPORT_COLUMNS,
@@ -101,7 +102,31 @@ function DatabaseMemberRoute() {
   }, []);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Database Member" onUnlock={() => setUnlocked(true)} />;
-  return <DatabaseMemberPanel />;
+  // Route-level containment: any crash inside the panel (e.g. a stale
+  // admin session making a query throw, or a backend hiccup) shows a
+  // friendly LOCAL fallback with a retry — never the global
+  // "This page didn't load". The /admin dashboard + logout stay reachable.
+  return (
+    <RouteErrorBoundary label="Database Member">
+      <DatabaseMemberPanel />
+    </RouteErrorBoundary>
+  );
+}
+
+// Section-level containment — one failing section (its Convex query) shows
+// a small local fallback while the other sections/tabs keep rendering.
+function SectionBoundary({ children }: { children: React.ReactNode }) {
+  return (
+    <RouteErrorBoundary
+      fallback={
+        <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+          Bagian ini gagal dimuat, pak. Coba refresh atau cek data admin.
+        </section>
+      }
+    >
+      {children}
+    </RouteErrorBoundary>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -443,31 +468,49 @@ function DatabaseMemberPanel() {
           </p>
         </header>
 
-        <TopStats refreshKey={refreshKey} />
+        <SectionBoundary>
+          <TopStats refreshKey={refreshKey} />
+        </SectionBoundary>
 
         <TabBar tab={tab} onChange={setTab} />
 
         {tab === "data" && (
           <>
             {importerSection}
-            <MemberDatabaseTable
-              refreshKey={refreshKey}
-              importFilter={importFilter}
-              onChangeImportFilter={setImportFilter}
-            />
+            <SectionBoundary>
+              <MemberDatabaseTable
+                refreshKey={refreshKey}
+                importFilter={importFilter}
+                onChangeImportFilter={setImportFilter}
+              />
+            </SectionBoundary>
           </>
         )}
         {tab === "imports" && (
-          <ImportHistoryTab
-            onFilterByImport={(id) => {
-              setImportFilter(id);
-              setTab("data");
-            }}
-          />
+          <SectionBoundary>
+            <ImportHistoryTab
+              onFilterByImport={(id) => {
+                setImportFilter(id);
+                setTab("data");
+              }}
+            />
+          </SectionBoundary>
         )}
-        {tab === "duplicates" && <DuplicateResolverTab refreshKey={refreshKey} onResolved={bump} />}
-        {tab === "claims" && <PendingClaimsSection />}
-        {tab === "audit" && <AuditLogTab refreshKey={refreshKey} />}
+        {tab === "duplicates" && (
+          <SectionBoundary>
+            <DuplicateResolverTab refreshKey={refreshKey} onResolved={bump} />
+          </SectionBoundary>
+        )}
+        {tab === "claims" && (
+          <SectionBoundary>
+            <PendingClaimsSection />
+          </SectionBoundary>
+        )}
+        {tab === "audit" && (
+          <SectionBoundary>
+            <AuditLogTab refreshKey={refreshKey} />
+          </SectionBoundary>
+        )}
       </div>
     </main>
   );
