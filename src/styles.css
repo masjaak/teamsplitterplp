@@ -441,6 +441,10 @@
   font-weight: 400;
 }
 
+.member-search-field .soft-input {
+  padding-left: 2.75rem;
+}
+
 textarea.soft-input {
   min-height: 88px;
   font-family: inherit;

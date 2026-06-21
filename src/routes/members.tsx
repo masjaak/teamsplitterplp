@@ -59,13 +59,13 @@ function MembersPage() {
 
         {/* Filters */}
         <div className="grid gap-2 sm:grid-cols-4">
-          <label className="relative sm:col-span-2">
+          <label className="member-search-field relative sm:col-span-2">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nickname, username, kota…"
-              className="soft-input w-full pl-9"
+              className="soft-input w-full"
             />
           </label>
           <input
