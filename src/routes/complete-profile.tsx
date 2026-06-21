@@ -18,9 +18,9 @@ import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
-import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
-import { extractErrorMessage } from "@/lib/errors";
+import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
 
 export const Route = createFileRoute("/complete-profile")({
   head: () => ({
@@ -57,8 +57,30 @@ type LinkStatus =
 function CompleteProfile() {
   const { user, isLoaded } = useUser();
   const createProfile = useMutation(anyApi.profiles.createProfile);
+  const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
+
+  // The ACTUAL profiles-table check (not legacy member-database data).
+  // Drives create-vs-update so an existing user never hits createProfile
+  // (which the backend correctly rejects with "Profil sudah ada").
+  const existingProfile = useQuery(
+    anyApi.profiles.getMyProfile,
+    isLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as
+    | {
+        whatsappName?: string;
+        ingameNickname?: string;
+        ingameNicknameDisplay?: string | null;
+        mobileLegendId?: string;
+        mainRole?: string;
+        secondaryRole?: string | null;
+        currentRank?: string;
+        registrationMode?: string;
+        allowNotifications?: boolean;
+      }
+    | null
+    | undefined;
 
   if (!isLoaded || !user) {
     return slowLoading ? (
@@ -81,6 +103,77 @@ function CompleteProfile() {
     );
   }
 
+  const mode = getCompleteProfileMode(existingProfile);
+
+  // Profile-table query still loading — don't show the form (or submit)
+  // until we know create vs update.
+  if (mode === "loading") {
+    return (
+      <main className="page-shell calm flex min-h-screen items-center justify-center">
+        <p className="text-sm text-[var(--ink-muted)]">Ngecek profil lu pak...</p>
+      </main>
+    );
+  }
+
+  // Profile already exists → UPDATE / recovery mode. Never createProfile.
+  // Prefill from the existing profile (display casing first) so saving
+  // also fixes a legacy lowercased nickname.
+  if (mode === "update" && existingProfile) {
+    const nickDisplay =
+      existingProfile.ingameNicknameDisplay?.trim() ||
+      existingProfile.ingameNickname ||
+      "";
+    return (
+      <main className="page-shell calm">
+        <div className="page-frame mx-auto max-w-xl py-10">
+          <header className="mb-8 text-center">
+            <p className="eyebrow">Pak Login Pak</p>
+            <h1 className="hero-display-md mt-1">Profil Lu Udah Ada</h1>
+            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+              Cek lagi datanya, update kalau perlu, terus masuk dashboard pak.
+            </p>
+          </header>
+          <ProfileForm
+            initial={{
+              whatsappName: existingProfile.whatsappName ?? "",
+              ingameNickname: nickDisplay,
+              mobileLegendId: existingProfile.mobileLegendId ?? "",
+              mainRole: existingProfile.mainRole ?? "",
+              secondaryRole: existingProfile.secondaryRole ?? "",
+              currentRank: existingProfile.currentRank ?? "",
+              registrationMode:
+                (existingProfile.registrationMode as "solo" | "team") ?? "solo",
+              allowNotifications: existingProfile.allowNotifications ?? true,
+            }}
+            submitLabel="Simpan perubahan, masuk dashboard"
+            submittingLabel="Menyimpan..."
+            onSubmit={async (values) => {
+              await updateProfile({
+                clerkUserId: user.id,
+                patch: {
+                  whatsappName: values.whatsappName,
+                  ingameNickname: values.ingameNickname,
+                  mobileLegendId: values.mobileLegendId,
+                  mainRole: values.mainRole,
+                  secondaryRole: values.secondaryRole || undefined,
+                  currentRank: values.currentRank,
+                  registrationMode: values.registrationMode,
+                  allowNotifications: values.allowNotifications,
+                },
+              });
+              toast.success("Profil di-update. Masuk dashboard pak.");
+              if (typeof window !== "undefined") {
+                window.location.replace(redirectTo);
+              }
+            }}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  // mode === "create" — no profile yet → member-link onboarding flow
+  // (its manual form calls createProfile).
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-xl py-10">
