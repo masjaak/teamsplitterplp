@@ -22,6 +22,7 @@ import { anyApi } from "convex/server";
 import { ArrowRight, Calendar, ChevronRight, Crown, Megaphone, Trophy } from "lucide-react";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
+import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
 import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
 
 // ---------------------------------------------------------------------------
@@ -106,6 +107,7 @@ type CommunitySettings = {
 
 type HomeProfile = {
   ingameNickname: string;
+  ingameNicknameDisplay?: string | null;
 };
 
 type LiveStats = {
@@ -162,11 +164,17 @@ export function HomeTab() {
   const heroUrl = settings?.heroImageUrl ?? null;
   const intro = settings?.introText?.trim() || DEFAULT_INTRO;
 
-  const displayName =
-    profile?.ingameNickname?.trim() ||
-    user?.firstName?.trim() ||
-    user?.fullName?.trim().split(" ")[0] ||
-    "Pak";
+  const displayName = getPreferredMemberDisplayName({
+    profile,
+    user: user
+      ? {
+          fullName: user.fullName,
+          firstName: user.firstName,
+          username: user.username,
+          email: user.primaryEmailAddress?.emailAddress,
+        }
+      : undefined,
+  });
 
   return (
     <main className="page-shell calm">

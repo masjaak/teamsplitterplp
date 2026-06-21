@@ -144,11 +144,13 @@ export const createProfile = mutation({
 
     // Validate fields.
     const whatsappName = trimRequired(args.whatsappName, "Nama WhatsApp", NAME_MAX);
-    const ingameNickname = trimRequired(
+    // Original casing kept for display; lowercased copy is the match key.
+    const ingameNicknameDisplay = trimRequired(
       args.ingameNickname,
       "Nickname in-game",
       NICKNAME_MAX,
-    ).toLowerCase();
+    );
+    const ingameNickname = ingameNicknameDisplay.toLowerCase();
     const mobileLegendId = trimRequired(
       args.mobileLegendId,
       "Mobile Legends ID",
@@ -191,6 +193,7 @@ export const createProfile = mutation({
       clerkUserId,
       whatsappName,
       ingameNickname,
+      ingameNicknameDisplay,
       mobileLegendId,
       mainRole: args.mainRole,
       secondaryRole: args.secondaryRole?.trim() || undefined,
@@ -248,11 +251,12 @@ export const updateProfile = mutation({
       );
     }
     if (patch.ingameNickname !== undefined) {
-      const next = trimRequired(
+      const display = trimRequired(
         patch.ingameNickname,
         "Nickname in-game",
         NICKNAME_MAX,
-      ).toLowerCase();
+      );
+      const next = display.toLowerCase();
       if (next !== row.ingameNickname) {
         const clash = await ctx.db
           .query("profiles")
@@ -265,6 +269,9 @@ export const updateProfile = mutation({
         }
       }
       updates.ingameNickname = next;
+      // Always refresh the display copy so re-saving fixes legacy
+      // lowercased rows with the user's intended casing.
+      updates.ingameNicknameDisplay = display;
     }
     if (patch.mobileLegendId !== undefined) {
       updates.mobileLegendId = trimRequired(

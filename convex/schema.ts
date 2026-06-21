@@ -296,8 +296,13 @@ export default defineSchema({
     clerkUserId: v.string(),
     // Display name in the WhatsApp group, what other admins see
     whatsappName: v.string(),
-    // Mobile Legends in-game nickname
+    // Mobile Legends in-game nickname — stored LOWERCASED; used as the
+    // unique match/dedup key (by_ingameNickname index).
     ingameNickname: v.string(),
+    // Original-casing version of the nickname for DISPLAY (e.g.
+    // "DaddyMissWar"). Additive/optional: rows created before this field
+    // fall back to `ingameNickname` (lowercased) until re-saved.
+    ingameNicknameDisplay: v.optional(v.string()),
     // ML ID (numeric, e.g. "12345678") — string for leading zeros + length
     mobileLegendId: v.string(),
     // Role enum — "EXP" | "Mid" | "Jungle" | "Gold" | "Roam"

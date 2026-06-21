@@ -42,6 +42,7 @@ type ProfileRow = {
   clerkUserId: string;
   whatsappName: string;
   ingameNickname: string;
+  ingameNicknameDisplay?: string | null;
   mobileLegendId: string;
   mainRole: string;
   secondaryRole?: string;
@@ -152,6 +153,9 @@ function ProfilePage() {
     year: "numeric",
   });
   const adminWA = settings?.adminWhatsappNumber || "";
+  // Display nickname with original casing; falls back to the legacy
+  // lowercased value for rows created before ingameNicknameDisplay.
+  const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname;
 
   return (
     <main className="page-shell calm">
@@ -188,7 +192,7 @@ function ProfilePage() {
                 {user.imageUrl ? (
                   <img
                     src={user.imageUrl}
-                    alt={user.fullName ?? profile.ingameNickname}
+                    alt={user.fullName ?? nickDisplay}
                     className="h-32 w-32 rounded-full object-cover"
                     referrerPolicy="no-referrer"
                   />
@@ -208,7 +212,7 @@ function ProfilePage() {
 
           <header className="text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">
-              {profile.ingameNickname}
+              {nickDisplay}
             </h1>
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
               {profile.whatsappName}
@@ -251,7 +255,7 @@ function ProfilePage() {
               <ProfileForm
                 initial={{
                   whatsappName: profile.whatsappName,
-                  ingameNickname: profile.ingameNickname,
+                  ingameNickname: nickDisplay,
                   mobileLegendId: profile.mobileLegendId,
                   mainRole: profile.mainRole,
                   secondaryRole: profile.secondaryRole ?? "",
@@ -302,7 +306,7 @@ function ProfilePage() {
                 </p>
               </div>
               <Row label="Nama (WhatsApp grup)" value={profile.whatsappName} />
-              <Row label="Nickname in-game" value={profile.ingameNickname} />
+              <Row label="Nickname in-game" value={nickDisplay} />
               <Row label="Mobile Legends ID" value={profile.mobileLegendId} />
               <Row
                 label="Role"
