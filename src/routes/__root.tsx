@@ -38,6 +38,7 @@ import {
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
 import { GlobalPortalGate } from "../components/PortalGate";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
@@ -458,6 +459,10 @@ function RootComponent() {
                 <>
                   {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
                   <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+                    {/* Relaxes Clerk's identifier input type=email → text
+                        so usernames aren't blocked by browser validation.
+                        Scoped to .auth-shell; renders nothing. */}
+                    <ClerkIdentifierInputPatch />
                     <div className="w-full max-w-md">
                       {/* One unified card: PLP branding + Clerk form. The
                         Clerk component's own card chrome + header are
