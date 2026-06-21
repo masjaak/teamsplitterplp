@@ -813,3 +813,35 @@ select.dialog-input option {
     opacity: 1;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Auth page — flatten Clerk's prebuilt card so it blends into our single
+ * branded soft-card (no card-inside-a-card). SCOPED to `.auth-shell` so
+ * it never affects other Clerk widgets (e.g. <UserButton> on /profile).
+ * Uses Clerk's stable `.cl-*` element classes. `!important` is required
+ * to win over Clerk's injected inline/internal styles.
+ * ------------------------------------------------------------------------- */
+.auth-shell :where(.cl-rootBox, .cl-cardBox, .cl-card) {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+/* Clerk's own header (its "Sign in"/"Welcome" title) — our branding
+ * replaces it. */
+.auth-shell .cl-header {
+  display: none !important;
+}
+
+/* Footer (sign-up/sign-in switch link, "Secured by Clerk") should stay
+ * visible but not look like a separate stacked card footer. */
+.auth-shell :where(.cl-footer, .cl-footerAction) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}

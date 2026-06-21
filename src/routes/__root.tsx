@@ -457,7 +457,7 @@ function RootComponent() {
               ) : (
                 <>
                   {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-                  <main className="page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+                  <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
                     <div className="w-full max-w-md">
                       {/* One unified card: PLP branding + Clerk form. The
                         Clerk component's own card chrome + header are
