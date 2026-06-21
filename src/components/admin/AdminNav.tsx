@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import {
   BarChart3,
   Crown,
+  DatabaseBackup,
   LayoutDashboard,
   Megaphone,
   Settings,
@@ -44,6 +45,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Megaphone,
   Settings,
   ShieldCheck,
+  DatabaseBackup,
 };
 
 type Props = {
@@ -64,10 +66,7 @@ export function AdminNav({ currentPath, selectedRoomCode }: Props) {
             item,
             href: resolveAdminNavHref(item, selectedRoomCode),
           }))
-          .filter(
-            (entry): entry is { item: AdminNavItem; href: string } =>
-              entry.href !== null,
-          );
+          .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null);
 
         if (visible.length === 0) return null;
 
@@ -98,23 +97,17 @@ export function AdminNav({ currentPath, selectedRoomCode }: Props) {
                         <Icon
                           className={
                             "h-3.5 w-3.5 " +
-                            (active
-                              ? "text-[var(--surface)]"
-                              : "text-[var(--ink-muted)]")
+                            (active ? "text-[var(--surface)]" : "text-[var(--ink-muted)]")
                           }
                         />
                       ) : null}
-                      <span className="truncate text-xs font-bold">
-                        {item.label}
-                      </span>
+                      <span className="truncate text-xs font-bold">{item.label}</span>
                     </span>
                     {item.description ? (
                       <span
                         className={
                           "truncate text-[10px] " +
-                          (active
-                            ? "text-[var(--surface)]/80"
-                            : "text-[var(--ink-muted)]")
+                          (active ? "text-[var(--surface)]/80" : "text-[var(--ink-muted)]")
                         }
                       >
                         {item.description}

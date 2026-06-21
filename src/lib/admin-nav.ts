@@ -125,6 +125,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/admins",
         icon: "ShieldCheck",
       },
+      {
+        label: "Backup Center",
+        description: "Export snapshot data PLP ke CSV untuk arsip dan audit.",
+        href: "/admin/backup",
+        icon: "DatabaseBackup",
+      },
     ],
   },
 ];
@@ -140,10 +146,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
  * the trailing slash blocks deceptive look-alikes like
  * `/admin/teams-archive` from highlighting `/admin/teams`.
  */
-export function isAdminNavItemActive(
-  itemHref: string,
-  currentPath: string,
-): boolean {
+export function isAdminNavItemActive(itemHref: string, currentPath: string): boolean {
   if (itemHref === "/admin") return currentPath === "/admin";
   if (currentPath === itemHref) return true;
   return currentPath.startsWith(`${itemHref}/`);

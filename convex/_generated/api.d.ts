@@ -16,6 +16,7 @@ import type * as auditLogs from "../auditLogs.js";
 import type * as auth from "../auth.js";
 import type * as authDebug from "../authDebug.js";
 import type * as authz from "../authz.js";
+import type * as backups from "../backups.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
 import type * as community from "../community.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   authDebug: typeof authDebug;
   authz: typeof authz;
+  backups: typeof backups;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
   community: typeof community;

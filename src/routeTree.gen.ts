@@ -30,6 +30,7 @@ import { Route as AdminDistributionRouteImport } from './routes/admin_.distribut
 import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
 import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
+import { Route as AdminBackupRouteImport } from './routes/admin_.backup'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
@@ -141,6 +142,11 @@ const AdminBadgesRoute = AdminBadgesRouteImport.update({
   path: '/admin/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminBackupRoute = AdminBackupRouteImport.update({
+  id: '/admin_/backup',
+  path: '/admin/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/admin_/announcements',
   path: '/admin/announcements',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
   '/admin/community': typeof AdminCommunityRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/turnamen': typeof TurnamenRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/announcements': typeof AdminAnnouncementsRoute
+  '/admin_/backup': typeof AdminBackupRoute
   '/admin_/badges': typeof AdminBadgesRoute
   '/admin_/community': typeof AdminCommunityRoute
   '/admin_/database-member': typeof AdminDatabaseMemberRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/turnamen'
     | '/admin/admins'
     | '/admin/announcements'
+    | '/admin/backup'
     | '/admin/badges'
     | '/admin/community'
     | '/admin/database-member'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/turnamen'
     | '/admin/admins'
     | '/admin/announcements'
+    | '/admin/backup'
     | '/admin/badges'
     | '/admin/community'
     | '/admin/database-member'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/turnamen'
     | '/admin_/admins'
     | '/admin_/announcements'
+    | '/admin_/backup'
     | '/admin_/badges'
     | '/admin_/community'
     | '/admin_/database-member'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   TurnamenRoute: typeof TurnamenRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminBackupRoute: typeof AdminBackupRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
   AdminCommunityRoute: typeof AdminCommunityRoute
   AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
@@ -516,6 +529,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/backup': {
+      id: '/admin_/backup'
+      path: '/admin/backup'
+      fullPath: '/admin/backup'
+      preLoaderRoute: typeof AdminBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/announcements': {
       id: '/admin_/announcements'
       path: '/admin/announcements'
@@ -584,6 +604,7 @@ const rootRouteChildren: RootRouteChildren = {
   TurnamenRoute: TurnamenRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminBackupRoute: AdminBackupRoute,
   AdminBadgesRoute: AdminBadgesRoute,
   AdminCommunityRoute: AdminCommunityRoute,
   AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,

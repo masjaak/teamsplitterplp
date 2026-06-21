@@ -649,4 +649,33 @@ export default defineSchema({
     .index("by_action", ["action"])
     .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
     .index("by_importId", ["importId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 11A — Backup Center export history (admin-only operational log).
+  // Records every admin CSV snapshot export (type, row count, filename,
+  // who/when, status). Additive; nothing else depends on it. No file
+  // bytes are stored — the CSV is generated + downloaded client-side.
+  // ---------------------------------------------------------------------------
+  backupExports: defineTable({
+    backupType: v.union(
+      v.literal("member_database"),
+      v.literal("profiles"),
+      v.literal("rooms"),
+      v.literal("participants"),
+      v.literal("claims"),
+      v.literal("audit_logs"),
+      v.literal("push_summary"),
+    ),
+    format: v.literal("csv"),
+    status: v.union(v.literal("created"), v.literal("failed")),
+    rowCount: v.number(),
+    fileName: v.string(),
+    createdBy: v.string(), // admin session label (NOT a secret)
+    createdAt: v.number(),
+    filters: v.optional(v.string()), // small JSON of any applied filters
+    errorMessage: v.optional(v.string()),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_backupType", ["backupType"])
+    .index("by_createdBy", ["createdBy"]),
 });
