@@ -674,6 +674,11 @@ export default defineSchema({
     createdAt: v.number(),
     filters: v.optional(v.string()), // small JSON of any applied filters
     errorMessage: v.optional(v.string()),
+    // Phase 11B — export target. Absent/"csv" = client CSV download
+    // (Phase 11A). "google_sheets" = one-way snapshot pushed to Sheets.
+    target: v.optional(v.union(v.literal("csv"), v.literal("google_sheets"))),
+    sheetTitle: v.optional(v.string()), // Google Sheets tab name
+    spreadsheetIdMasked: v.optional(v.string()), // masked id (never the raw secret)
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_backupType", ["backupType"])

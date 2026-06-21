@@ -13,9 +13,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Component, useState } from "react";
 import { toast } from "sonner";
-import { useQuery, useConvex } from "convex/react";
+import { useQuery, useConvex, useAction } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, DatabaseBackup, Download, ShieldCheck, Info } from "lucide-react";
+import { ArrowLeft, DatabaseBackup, Download, ShieldCheck, Info, Sheet } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
@@ -117,22 +117,65 @@ type BackupHistoryRow = {
   fileName: string;
   createdBy: string;
   createdAt: number;
+  target?: "csv" | "google_sheets";
+  sheetTitle?: string;
+};
+
+type SheetsStatus = {
+  configured: boolean;
+  hasSpreadsheetId: boolean;
+  hasServiceAccountEmail: boolean;
+  hasPrivateKey: boolean;
+  spreadsheetIdMasked?: string;
 };
 
 function BackupPanel() {
   const adminToken = getAdminToken();
   const convex = useConvex();
   const recordBackup = useAdminMutation(anyApi.backups.recordBackupExport);
+  const exportToSheets = useAction(anyApi.sheetsBackupActions.exportBackupToGoogleSheets);
   const [busyType, setBusyType] = useState<BackupType | null>(null);
+  const [sheetsBusyType, setSheetsBusyType] = useState<BackupType | null>(null);
 
   const counts = useQuery(anyApi.backups.getBackupCounts, adminToken ? { adminToken } : "skip") as
     | Record<BackupType, number>
     | undefined;
 
+  const sheetsStatus = useQuery(
+    anyApi.sheetsBackup.getGoogleSheetsBackupStatus,
+    adminToken ? { adminToken } : "skip",
+  ) as SheetsStatus | undefined;
+
   const history = useQuery(
     anyApi.backups.listBackupExports,
     adminToken ? { adminToken, limit: 50 } : "skip",
   ) as BackupHistoryRow[] | undefined;
+
+  async function handleSheetsExport(type: BackupType) {
+    if (!adminToken || sheetsBusyType) return;
+    const dataset = BACKUP_DATASETS.find((d) => d.id === type);
+    if (!dataset) return;
+    setSheetsBusyType(type);
+    try {
+      const res = (await exportToSheets({ backupType: type })) as {
+        ok: boolean;
+        rowCount: number;
+        sheetTitle: string;
+      };
+      toast.success(
+        `Snapshot berhasil dikirim ke Google Sheets: ${res.sheetTitle} (${res.rowCount} baris).`,
+      );
+    } catch (e) {
+      toast.error(
+        extractErrorMessage(
+          e,
+          "Google Sheets export gagal, pak. Cek konfigurasi service account dan akses spreadsheet.",
+        ),
+      );
+    } finally {
+      setSheetsBusyType(null);
+    }
+  }
 
   async function handleExport(type: BackupType) {
     if (!adminToken || busyType) return;
@@ -210,32 +253,71 @@ function BackupPanel() {
         </span>
       </div>
 
+      {/* Google Sheets snapshot status panel */}
+      <section className="mt-4 soft-card p-4">
+        <div className="flex items-center gap-2">
+          <Sheet className="h-4 w-4 text-[var(--ink)]" />
+          <h2 className="text-sm font-semibold text-[var(--ink)]">Google Sheets Snapshot</h2>
+        </div>
+        <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+          Export satu arah dari Convex ke Google Sheets. Tidak ada sync dua arah.
+        </p>
+        <div className="mt-2 text-xs">
+          {sheetsStatus === undefined ? (
+            <span className="text-[var(--ink-secondary)]">Cek konfigurasi…</span>
+          ) : sheetsStatus.configured ? (
+            <span className="text-emerald-700">
+              Terkonfigurasi · Spreadsheet {sheetsStatus.spreadsheetIdMasked ?? "—"}
+            </span>
+          ) : (
+            <span className="text-[var(--ink-secondary)]">
+              Google Sheets belum dikonfigurasi. CSV tetap bisa digunakan.
+            </span>
+          )}
+        </div>
+      </section>
+
       {/* Export cards */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {BACKUP_DATASETS.map((dataset) => {
           const count = counts?.[dataset.id];
           const isBusy = busyType === dataset.id;
+          const isSheetsBusy = sheetsBusyType === dataset.id;
+          const sheetsConfigured = sheetsStatus?.configured === true;
           return (
             <section key={dataset.id} className="soft-card flex flex-col p-4">
               <h2 className="text-sm font-semibold text-[var(--ink)]">{dataset.label}</h2>
               <p className="mt-1 flex-1 text-xs text-[var(--ink-secondary)]">
                 {dataset.description}
               </p>
-              <div className="mt-3 flex items-center justify-between">
+              <div className="mt-3 flex items-center justify-between gap-2">
                 <span className="text-xs text-[var(--ink-secondary)]">
                   {counts === undefined
                     ? "Menghitung…"
                     : `${count ?? 0} ${dataset.id === "push_summary" ? "user" : "baris"}`}
                 </span>
-                <button
-                  type="button"
-                  disabled={isBusy || !!busyType}
-                  onClick={() => handleExport(dataset.id)}
-                  className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {isBusy ? "Menyiapkan…" : "Export CSV"}
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isBusy || !!busyType}
+                    onClick={() => handleExport(dataset.id)}
+                    className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {isBusy ? "Menyiapkan…" : "CSV"}
+                  </button>
+                  {sheetsConfigured && (
+                    <button
+                      type="button"
+                      disabled={isSheetsBusy || !!sheetsBusyType}
+                      onClick={() => handleSheetsExport(dataset.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--surface-frame)] disabled:opacity-50"
+                    >
+                      <Sheet className="h-3.5 w-3.5" />
+                      {isSheetsBusy ? "Mengirim…" : "Sheets"}
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
           );
@@ -256,10 +338,10 @@ function BackupPanel() {
             <tr>
               <th className="px-3 py-2 font-medium">Tanggal</th>
               <th className="px-3 py-2 font-medium">Jenis</th>
-              <th className="px-3 py-2 font-medium">Format</th>
+              <th className="px-3 py-2 font-medium">Target</th>
               <th className="px-3 py-2 font-medium">Baris</th>
               <th className="px-3 py-2 font-medium">Dibuat oleh</th>
-              <th className="px-3 py-2 font-medium">File</th>
+              <th className="px-3 py-2 font-medium">File / Tab</th>
               <th className="px-3 py-2 font-medium">Status</th>
             </tr>
           </thead>
@@ -283,10 +365,14 @@ function BackupPanel() {
                     {formatDateTime(row.createdAt)}
                   </td>
                   <td className="px-3 py-2 text-[var(--ink)]">{labelForType(row.backupType)}</td>
-                  <td className="px-3 py-2 uppercase text-[var(--ink-secondary)]">{row.format}</td>
+                  <td className="px-3 py-2 text-[var(--ink-secondary)]">
+                    {row.target === "google_sheets" ? "Google Sheets" : "CSV"}
+                  </td>
                   <td className="px-3 py-2 text-[var(--ink-secondary)]">{row.rowCount}</td>
                   <td className="px-3 py-2 text-[var(--ink-secondary)]">{row.createdBy}</td>
-                  <td className="px-3 py-2 text-[var(--ink-secondary)]">{row.fileName}</td>
+                  <td className="px-3 py-2 text-[var(--ink-secondary)]">
+                    {row.sheetTitle ?? row.fileName}
+                  </td>
                   <td className="px-3 py-2">
                     <span
                       className={

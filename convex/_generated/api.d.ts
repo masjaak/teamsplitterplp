@@ -43,6 +43,8 @@ import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
 import type * as seed_positions from "../seed_positions.js";
 import type * as settings from "../settings.js";
+import type * as sheetsBackup from "../sheetsBackup.js";
+import type * as sheetsBackupActions from "../sheetsBackupActions.js";
 import type * as single_elim_builder from "../single_elim_builder.js";
 import type * as substitute_guard from "../substitute_guard.js";
 import type * as swap_match_team_guard from "../swap_match_team_guard.js";
@@ -93,6 +95,8 @@ declare const fullApi: ApiFromModules<{
   rooms: typeof rooms;
   seed_positions: typeof seed_positions;
   settings: typeof settings;
+  sheetsBackup: typeof sheetsBackup;
+  sheetsBackupActions: typeof sheetsBackupActions;
   single_elim_builder: typeof single_elim_builder;
   substitute_guard: typeof substitute_guard;
   swap_match_team_guard: typeof swap_match_team_guard;
