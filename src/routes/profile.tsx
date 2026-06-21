@@ -17,7 +17,6 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import {
-  ArrowLeft,
   Pencil,
   Crown,
   Shield,
@@ -182,13 +181,6 @@ function ProfilePage() {
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-xl py-6">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali
-        </Link>
-
         {/* ===== Profile card with avatar overlapping top border =====
             Avatar is rendered as a raw <img> (NOT Clerk's UserButton)
             so we can fully control size — UserButton's appearance API
