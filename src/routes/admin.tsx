@@ -1370,8 +1370,8 @@ function PortalToggleCard() {
       });
       toast.success(
         status === "maintenance"
-          ? "Portal ditutup. Member liat layar maintenance."
-          : "Portal dibuka. Member bisa registrasi lagi.",
+          ? "Portal ditutup. Seluruh app PLP nge-block buat member & public."
+          : "Portal dibuka. Member & public bisa akses app PLP lagi.",
       );
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal ubah status portal."));
@@ -1403,14 +1403,14 @@ function PortalToggleCard() {
               )}
             </div>
             <div className="min-w-0">
-              <p className="eyebrow">Portal · Public Access</p>
+              <p className="eyebrow">Portal · Global Access</p>
               <h2 className="text-lg font-semibold text-[var(--ink)]">
-                {isMaintenance ? "Lagi Maintenance" : "Portal Open"}
+                {isMaintenance ? "Portal Closed" : "Portal Open"}
               </h2>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 {isMaintenance
-                  ? "Homepage & form room nge-block. Bracket / map / team detail tetap kebuka."
-                  : "Member bisa akses semua route public."}
+                  ? "App PLP sedang ditutup sementara untuk member dan public. Admin tetap bisa akses dashboard."
+                  : "Portal mengatur akses seluruh app PLP untuk member dan public, sesuai permission masing-masing."}
               </p>
             </div>
           </div>

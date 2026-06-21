@@ -38,6 +38,21 @@ import {
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import { GlobalPortalGate } from "../components/PortalGate";
+
+// Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
+// hides its built-in header, so the <SignIn>/<SignUp> form blends into
+// our own branded soft-card instead of rendering a card-inside-a-card.
+// Values are appended as classNames; if a key name drifts in a future
+// Clerk version it simply no-ops — auth keeps working.
+const AUTH_CARD_APPEARANCE = {
+  elements: {
+    rootBox: "w-full",
+    cardBox: "w-full border-0 shadow-none",
+    card: "w-full border-0 bg-transparent p-0 shadow-none",
+    header: "hidden",
+  },
+} as const;
 
 function NotFoundComponent() {
   return (
@@ -427,62 +442,72 @@ function RootComponent() {
             <PlpSplash />
           ))}
         <ClerkLoaded>
-          <Show when="signed-in">
-            {/* User is logged in — gate by profile completion. */}
-            <SignedInWithProfileGate />
-          </Show>
-          <Show when="signed-out">
-            {/* Clerk's OAuth callback step shows an empty card with a tiny
+          <GlobalPortalGate pathname={pathname}>
+            <Show when="signed-in">
+              {/* User is logged in — gate by profile completion. */}
+              <SignedInWithProfileGate />
+            </Show>
+            <Show when="signed-out">
+              {/* Clerk's OAuth callback step shows an empty card with a tiny
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-            {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute ? (
-              <Outlet />
-            ) : (
-              <>
-                {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-                <main className="page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
-                  <div className="w-full max-w-md">
-                    <div className="mb-7 flex flex-col items-center text-center">
-                      {/* PLP logo — reuses /plp-logo.png (same mark as
-                          the boot splash), with a graceful fallback. */}
-                      <img
-                        src="/plp-logo.png"
-                        alt="Pak Login Pak"
-                        className="h-16 w-16 rounded-2xl object-contain"
-                        loading="eager"
-                        onError={(e) => {
-                          const img = e.currentTarget as HTMLImageElement;
-                          if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
-                            img.src = "/apple-touch-icon-v3.png";
-                          }
-                        }}
-                      />
-                      <h1 className="hero-display-md mt-4">
-                        {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
-                      </h1>
-                      <p className="mt-2 max-w-xs text-sm leading-relaxed text-[var(--ink-secondary)]">
-                        {authView === "sign-in"
-                          ? "Pakai email atau username yang udah lu daftarin."
-                          : "Biar data mabar, jadwal match, & notif turney lu aman."}
-                      </p>
+              {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute ? (
+                <Outlet />
+              ) : (
+                <>
+                  {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
+                  <main className="page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+                    <div className="w-full max-w-md">
+                      {/* One unified card: PLP branding + Clerk form. The
+                        Clerk component's own card chrome + header are
+                        stripped via `appearance` so it blends into this
+                        single soft-card instead of looking like a
+                        card-inside-a-card. */}
+                      <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
+                        <img
+                          src="/plp-logo.png"
+                          alt="Pak Login Pak"
+                          className="h-16 w-16 rounded-2xl object-contain"
+                          loading="eager"
+                          onError={(e) => {
+                            const img = e.currentTarget as HTMLImageElement;
+                            if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
+                              img.src = "/apple-touch-icon-v3.png";
+                            }
+                          }}
+                        />
+                        <h1 className="hero-display-md mt-4 text-center">
+                          {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
+                        </h1>
+                        <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {authView === "sign-in"
+                            ? "Pakai email atau username yang udah lu daftarin."
+                            : "Biar data mabar, jadwal match, & notif turney lu aman."}
+                        </p>
+
+                        <div className="mt-6 w-full">
+                          {authView === "sign-in" ? (
+                            <SignIn
+                              signUpUrl="/sign-up"
+                              fallbackRedirectUrl={signInFallbackRedirectUrl}
+                              appearance={AUTH_CARD_APPEARANCE}
+                            />
+                          ) : (
+                            <SignUp
+                              signInUrl="/sign-in"
+                              fallbackRedirectUrl={signUpFallbackRedirectUrl}
+                              appearance={AUTH_CARD_APPEARANCE}
+                            />
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    {authView === "sign-in" ? (
-                      <SignIn
-                        signUpUrl="/sign-up"
-                        fallbackRedirectUrl={signInFallbackRedirectUrl}
-                      />
-                    ) : (
-                      <SignUp
-                        signInUrl="/sign-in"
-                        fallbackRedirectUrl={signUpFallbackRedirectUrl}
-                      />
-                    )}
-                  </div>
-                </main>
-              </>
-            )}
-          </Show>
+                  </main>
+                </>
+              )}
+            </Show>
+          </GlobalPortalGate>
         </ClerkLoaded>
         <Toaster position="top-center" richColors />
       </ConvexProviderWithClerk>

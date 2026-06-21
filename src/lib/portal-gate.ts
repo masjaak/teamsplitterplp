@@ -45,10 +45,7 @@ export const PORTAL_DEFAULT_TITLE = "Bentar Pak, Lagi Setup…";
 export const PORTAL_DEFAULT_SUBTITLE =
   "Admin lagi olah data, sambil ngopi dulu ya. Bentar lagi buka, jangan kemana-mana.";
 
-const GATED_ROUTES: ReadonlySet<PortalRoute> = new Set<PortalRoute>([
-  "homepage",
-  "room-register",
-]);
+const GATED_ROUTES: ReadonlySet<PortalRoute> = new Set<PortalRoute>(["homepage", "room-register"]);
 
 function nonEmptyTrimmed(s: string | undefined): string | null {
   if (typeof s !== "string") return null;
@@ -70,8 +67,7 @@ export function derivePortalGateState(
   if (status !== "maintenance") return { gated: false };
 
   const title = nonEmptyTrimmed(settings.portalMessage) ?? PORTAL_DEFAULT_TITLE;
-  const subtitle =
-    nonEmptyTrimmed(settings.portalSubtext) ?? PORTAL_DEFAULT_SUBTITLE;
+  const subtitle = nonEmptyTrimmed(settings.portalSubtext) ?? PORTAL_DEFAULT_SUBTITLE;
   return { gated: true, title, subtitle };
 }
 
@@ -80,9 +76,38 @@ export function derivePortalGateState(
  * defense in depth so an attacker who edits the client can't bypass
  * the maintenance state by skipping the React component.
  */
-export function isPortalMaintenance(
-  settings: PortalSettingsLike | null,
-): boolean {
+export function isPortalMaintenance(settings: PortalSettingsLike | null): boolean {
   if (settings === null) return false;
   return settings.portalStatus === "maintenance";
+}
+
+// ---------------------------------------------------------------------------
+// GLOBAL portal gate (hotfix) — the portal toggle controls the ENTIRE
+// non-admin/non-auth app surface, not just homepage/room. Admin routes
+// (`/admin*`) and auth routes (`/sign-in*`, `/sign-up*`) always bypass so
+// the admin can reopen the portal and users can still authenticate.
+// Static/system assets aren't React routes, so they're served regardless.
+// ---------------------------------------------------------------------------
+
+const PORTAL_BYPASS_PREFIXES = ["/admin", "/sign-in", "/sign-up"] as const;
+
+/** True when `pathname` must NEVER be gated by the global portal close. */
+export function shouldBypassPortalGate(pathname: string): boolean {
+  return PORTAL_BYPASS_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
+}
+
+/**
+ * Whether to show the global "portal closed" page for this route.
+ * Fails OPEN: null/missing/unknown settings → not closed (staging-safe;
+ * a settings hiccup must not lock everyone out). Admin + auth routes
+ * always pass.
+ */
+export function shouldShowPortalClosed(
+  pathname: string,
+  settings: PortalSettingsLike | null,
+): boolean {
+  if (shouldBypassPortalGate(pathname)) return false;
+  return isPortalMaintenance(settings);
 }
