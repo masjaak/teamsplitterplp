@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isIdentifierEmailInput } from "./clerk-identifier-patch";
+import {
+  isIdentifierEmailInput,
+  shouldPatchIdentifierRoute,
+} from "./clerk-identifier-patch";
 
 // Decides whether a Clerk input is the sign-in IDENTIFIER field that's
 // (wrongly) rendered as type="email" and should be relaxed to text so
@@ -68,5 +71,28 @@ describe("isIdentifierEmailInput", () => {
         ariaLabel: null,
       }),
     ).toBe(false);
+  });
+});
+
+describe("shouldPatchIdentifierRoute", () => {
+  it("patches on /sign-in and its sub-paths", () => {
+    expect(shouldPatchIdentifierRoute("/sign-in")).toBe(true);
+    expect(shouldPatchIdentifierRoute("/sign-in/factor-one")).toBe(true);
+  });
+
+  it("does NOT patch sign-up (its email field needs email format)", () => {
+    expect(shouldPatchIdentifierRoute("/sign-up")).toBe(false);
+    expect(shouldPatchIdentifierRoute("/sign-up/verify-email-address")).toBe(
+      false,
+    );
+  });
+
+  it("does NOT patch the default / route (shows sign-up view)", () => {
+    expect(shouldPatchIdentifierRoute("/")).toBe(false);
+  });
+
+  it("does NOT patch unrelated routes", () => {
+    expect(shouldPatchIdentifierRoute("/profile")).toBe(false);
+    expect(shouldPatchIdentifierRoute("/sign-information")).toBe(false);
   });
 });

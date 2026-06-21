@@ -17,7 +17,10 @@
 //   - Renders nothing.
 
 import { useEffect } from "react";
-import { isIdentifierEmailInput } from "@/lib/clerk-identifier-patch";
+import {
+  isIdentifierEmailInput,
+  shouldPatchIdentifierRoute,
+} from "@/lib/clerk-identifier-patch";
 
 function relaxIdentifierInputs(root: ParentNode) {
   const inputs = root.querySelectorAll("input");
@@ -41,12 +44,27 @@ function relaxIdentifierInputs(root: ParentNode) {
 
 export function ClerkIdentifierInputPatch() {
   useEffect(() => {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || typeof window === "undefined") {
+      return;
+    }
+    // Only on the sign-in route — never relax the sign-up email field.
+    if (!shouldPatchIdentifierRoute(window.location.pathname)) return;
+
     const shell = document.querySelector(".auth-shell");
     if (!shell) return;
 
-    // Initial pass + re-apply whenever Clerk re-renders the form.
+    // Immediate pass + a few timed retries, because Clerk mounts its
+    // form asynchronously and may not have rendered the input on the
+    // first effect tick. The observer below also catches re-renders.
     relaxIdentifierInputs(shell);
+    const raf = requestAnimationFrame(() => relaxIdentifierInputs(shell));
+    const timers = [150, 500, 1200].map((ms) =>
+      window.setTimeout(() => relaxIdentifierInputs(shell), ms),
+    );
+
+    // Re-apply whenever Clerk re-renders the form (it can reset type
+    // back to "email"). The `type==="email"` guard makes our own
+    // mutation a no-op on the next pass, so there's no loop.
     const observer = new MutationObserver(() => relaxIdentifierInputs(shell));
     observer.observe(shell, {
       childList: true,
@@ -54,7 +72,12 @@ export function ClerkIdentifierInputPatch() {
       attributes: true,
       attributeFilter: ["type"],
     });
-    return () => observer.disconnect();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      timers.forEach((t) => window.clearTimeout(t));
+      observer.disconnect();
+    };
   }, []);
 
   return null;

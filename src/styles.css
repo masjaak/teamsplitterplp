@@ -830,6 +830,21 @@ select.dialog-input option {
   box-shadow: none !important;
   border-radius: 0 !important;
   padding: 0 !important;
+  /* Clerk's card defaults to overflow:hidden for its rounded corners.
+   * With padding stripped, that clips the social buttons' top edge —
+   * force visible so nothing is cropped. */
+  overflow: visible !important;
+}
+
+/* Inner layout wrappers must not clip either. */
+.auth-shell :where(.cl-main, .cl-form, .cl-socialButtons, .cl-socialButtonsBlockButton) {
+  overflow: visible !important;
+}
+
+/* Give the OAuth block a little breathing room from the branding above
+ * (the prebuilt header that used to provide it is hidden). */
+.auth-shell .cl-socialButtons {
+  margin-top: 0.25rem !important;
 }
 
 /* Clerk's own header (its "Sign in"/"Welcome" title) — our branding

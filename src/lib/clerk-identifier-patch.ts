@@ -32,3 +32,12 @@ export function isIdentifierEmailInput(attrs: InputAttrs): boolean {
   ];
   return haystack.some((v) => !!v && HINT.test(v));
 }
+
+/**
+ * Only patch the identifier input on the SIGN-IN route. The sign-up
+ * page has its own email field that genuinely needs email format, so
+ * we must not relax it. Pure — caller passes `window.location.pathname`.
+ */
+export function shouldPatchIdentifierRoute(pathname: string): boolean {
+  return pathname === "/sign-in" || pathname.startsWith("/sign-in/");
+}
