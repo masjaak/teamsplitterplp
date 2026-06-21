@@ -6,12 +6,13 @@
 // needs_review. NOT a public directory — it lives behind the signed-in
 // app shell; the underlying query is safe regardless of caller.
 
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Search, Users } from "lucide-react";
+import { ArrowLeft, Search, Users } from "lucide-react";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { getMembersBackNavigationState } from "@/lib/members-navigation";
 import {
   formatMemberDisplayName,
   formatMemberLocation,
@@ -31,6 +32,7 @@ type SearchResult = {
 };
 
 function MembersPage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
   const [province, setProvince] = useState("");
@@ -46,9 +48,33 @@ function MembersPage() {
   const slowLoading = useSlowLoading(loading);
   const rows = useMemo(() => result?.rows ?? [], [result]);
 
+  function handleBackClick() {
+    const state =
+      typeof window === "undefined"
+        ? "fallback_home"
+        : getMembersBackNavigationState(window.history.length);
+
+    if (state === "can_go_back") {
+      window.history.back();
+      return;
+    }
+
+    void navigate({ to: "/" });
+  }
+
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-2xl py-8">
+        <button
+          type="button"
+          onClick={handleBackClick}
+          className="members-back-button soft-button-secondary mb-5 w-auto gap-1.5"
+          aria-label="Kembali dari Database Member"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Kembali
+        </button>
+
         <header className="mb-6">
           <p className="eyebrow">Komunitas</p>
           <h1 className="hero-display-md mt-1">Database Member PLP</h1>

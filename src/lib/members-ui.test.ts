@@ -7,6 +7,15 @@ const membersSrc = readFileSync(resolve(ROOT, "src/routes/members.tsx"), "utf-8"
 const stylesSrc = readFileSync(resolve(ROOT, "src/styles.css"), "utf-8");
 
 describe("/members UI controls", () => {
+  it("renders a PLP-style back button before the member database header", () => {
+    expect(membersSrc).toContain("members-back-button");
+    expect(membersSrc).toContain("<ArrowLeft");
+    expect(membersSrc).toContain("Kembali");
+    expect(membersSrc.indexOf("members-back-button")).toBeLessThan(
+      membersSrc.indexOf("<h1 className=\"hero-display-md mt-1\">Database Member PLP</h1>"),
+    );
+  });
+
   it("keeps search text clear of the left search icon with a scoped padding rule", () => {
     expect(membersSrc).toContain("member-search-field");
     expect(membersSrc).toContain("<Search");
