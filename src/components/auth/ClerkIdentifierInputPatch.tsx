@@ -19,35 +19,36 @@
 import { useEffect } from "react";
 import {
   isIdentifierEmailInput,
+  shouldDisableNativeValidationForInput,
   shouldPatchIdentifierRoute,
 } from "@/lib/clerk-identifier-patch";
 
 function relaxIdentifierInputs(root: ParentNode) {
-  // 1) Kill native form validation — this is what actually triggers the
-  //    "Please match the requested format" popup. Setting noValidate on
-  //    the form neutralises it regardless of input type/pattern. We set
-  //    BOTH the property and the attribute; Clerk doesn't manage
-  //    noValidate, so once set it sticks across re-renders.
-  const forms = root.querySelectorAll("form");
-  forms.forEach((form) => {
-    form.noValidate = true;
-    form.setAttribute("novalidate", "");
-  });
-
-  // 2) Relax the identifier input to text (semantics + keyboard). Set
+  // Relax the identifier input to text (semantics + keyboard). Set
   //    the PROPERTY too (not just the attribute) because React/Clerk
   //    controls the input via the property and would otherwise revert
   //    our attribute change. Password / code inputs never match.
   const inputs = root.querySelectorAll("input");
   inputs.forEach((input) => {
-    const match = isIdentifierEmailInput({
+    const attrs = {
       type: input.getAttribute("type"),
       name: input.getAttribute("name"),
       placeholder: input.getAttribute("placeholder"),
       autocomplete: input.getAttribute("autocomplete"),
       ariaLabel: input.getAttribute("aria-label"),
-    });
+    };
+    const match = isIdentifierEmailInput(attrs);
     if (!match) return;
+    // Kill native form validation only on the identifier form — this is
+    // what triggers the "Please match the requested format" popup. Do
+    // not touch OAuth/social forms in the same Clerk card.
+    if (shouldDisableNativeValidationForInput(attrs)) {
+      const form = input.closest("form");
+      if (form) {
+        form.noValidate = true;
+        form.setAttribute("novalidate", "");
+      }
+    }
     input.type = "text";
     input.setAttribute("type", "text");
     input.setAttribute("inputmode", "text");

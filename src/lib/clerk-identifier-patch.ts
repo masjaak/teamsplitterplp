@@ -24,13 +24,16 @@ const HINT = /(email|username|identifier)/i;
  */
 export function isIdentifierEmailInput(attrs: InputAttrs): boolean {
   if (attrs.type !== "email") return false;
-  const haystack = [
-    attrs.name,
-    attrs.placeholder,
-    attrs.autocomplete,
-    attrs.ariaLabel,
-  ];
+  const haystack = [attrs.name, attrs.placeholder, attrs.autocomplete, attrs.ariaLabel];
   return haystack.some((v) => !!v && HINT.test(v));
+}
+
+/**
+ * Native validation should only be disabled for the form that owns the
+ * identifier input. OAuth/social forms must keep Clerk's default behavior.
+ */
+export function shouldDisableNativeValidationForInput(attrs: InputAttrs): boolean {
+  return isIdentifierEmailInput(attrs);
 }
 
 /**
