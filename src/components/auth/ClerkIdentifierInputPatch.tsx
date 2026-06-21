@@ -23,6 +23,21 @@ import {
 } from "@/lib/clerk-identifier-patch";
 
 function relaxIdentifierInputs(root: ParentNode) {
+  // 1) Kill native form validation — this is what actually triggers the
+  //    "Please match the requested format" popup. Setting noValidate on
+  //    the form neutralises it regardless of input type/pattern. We set
+  //    BOTH the property and the attribute; Clerk doesn't manage
+  //    noValidate, so once set it sticks across re-renders.
+  const forms = root.querySelectorAll("form");
+  forms.forEach((form) => {
+    form.noValidate = true;
+    form.setAttribute("novalidate", "");
+  });
+
+  // 2) Relax the identifier input to text (semantics + keyboard). Set
+  //    the PROPERTY too (not just the attribute) because React/Clerk
+  //    controls the input via the property and would otherwise revert
+  //    our attribute change. Password / code inputs never match.
   const inputs = root.querySelectorAll("input");
   inputs.forEach((input) => {
     const match = isIdentifierEmailInput({
@@ -33,12 +48,14 @@ function relaxIdentifierInputs(root: ParentNode) {
       ariaLabel: input.getAttribute("aria-label"),
     });
     if (!match) return;
+    input.type = "text";
     input.setAttribute("type", "text");
     input.setAttribute("inputmode", "text");
     input.setAttribute("autocomplete", "username");
     input.setAttribute("autocapitalize", "none");
     input.setAttribute("spellcheck", "false");
     input.removeAttribute("pattern");
+    input.setCustomValidity("");
   });
 }
 
