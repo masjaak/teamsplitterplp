@@ -2,7 +2,6 @@ import {
   ClerkProvider,
   ClerkLoaded,
   Show,
-  SignIn,
   SignUp,
   useAuth,
   useUser,
@@ -38,6 +37,7 @@ import {
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import { CustomSignInForm } from "../components/auth/CustomSignInForm";
 
 function NotFoundComponent() {
   return (
@@ -455,9 +455,9 @@ function RootComponent() {
                       </p>
                     </div>
                     {authView === "sign-in" ? (
-                      <SignIn
+                      <CustomSignInForm
+                        redirectTo={signInFallbackRedirectUrl}
                         signUpUrl="/sign-up"
-                        fallbackRedirectUrl={signInFallbackRedirectUrl}
                       />
                     ) : (
                       <SignUp
