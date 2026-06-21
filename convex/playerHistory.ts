@@ -8,6 +8,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { resolveClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Phase 10 — Calendar engagement
@@ -19,7 +20,8 @@ export const logCalendarEngagement = mutation({
     roomId: v.id("rooms"),
     format: v.union(v.literal("google"), v.literal("ics")),
   },
-  handler: async (ctx, { clerkUserId, roomId, format }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId, format }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     await ctx.db.insert("calendarEngagement", {
       clerkUserId,
       roomId,

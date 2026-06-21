@@ -6,6 +6,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { resolveClerkUserId } from "./authz";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -230,7 +231,8 @@ export const listMemberPickerOptions = query({
 
 export const joinTournamentSolo = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId, roomId }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     const [room, profile] = await Promise.all([getRoom(ctx, roomId), getProfile(ctx, clerkUserId)]);
     const existing = await findMemberPlayer(ctx, roomId, profile);
     const now = Date.now();
@@ -261,7 +263,8 @@ export const joinTournamentWithParty = mutation({
     roomId: v.id("rooms"),
     selectedMemberIds: v.array(v.id("profiles")),
   },
-  handler: async (ctx, { clerkUserId, roomId, selectedMemberIds }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId, selectedMemberIds }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     const uniqueIds = Array.from(new Set(selectedMemberIds));
     if (uniqueIds.length === 0) {
       throw new ConvexError("Pilih minimal satu temen mabar dulu pak.");
@@ -308,7 +311,8 @@ export const joinTournamentWithParty = mutation({
 
 export const leaveTournament = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId, roomId }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     await getRoom(ctx, roomId);
     const profile = await getProfile(ctx, clerkUserId);
     const existing = await findMemberPlayer(ctx, roomId, profile);

@@ -16,6 +16,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { resolveClerkUserId } from "./authz";
 
 const RESPONSE_VALUES = ["yes", "no", "maybe"] as const;
 type Response = (typeof RESPONSE_VALUES)[number];
@@ -109,7 +110,8 @@ export const setMyResponse = mutation({
     ),
     note: v.optional(v.string()),
   },
-  handler: async (ctx, { clerkUserId, roomId, response, note }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId, response, note }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     if (!RESPONSE_VALUES.includes(response as Response)) {
       throw new ConvexError(`Response tidak valid: ${response}`);
     }
@@ -151,7 +153,8 @@ export const setMyResponse = mutation({
 
 export const clearMyResponse = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId, roomId }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     const existing = await ctx.db
       .query("tournamentResponses")
       .withIndex("by_clerkUserId_roomId", (q) =>

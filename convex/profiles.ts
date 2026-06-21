@@ -19,6 +19,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { resolveClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -126,13 +127,15 @@ export const createProfile = mutation({
     avatar: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (!args.clerkUserId) throw new ConvexError("Sesi Clerk hilang.");
+    // Phase 9: server-derived identity (rejects client/server mismatch);
+    // legacy client id only when no server identity (signed-out/loading).
+    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
 
     // Dedupe — one profile per Clerk user.
     const existing = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) =>
-        q.eq("clerkUserId", args.clerkUserId),
+        q.eq("clerkUserId", clerkUserId),
       )
       .unique();
     if (existing) {
@@ -185,7 +188,7 @@ export const createProfile = mutation({
 
     const now = Date.now();
     const id = await ctx.db.insert("profiles", {
-      clerkUserId: args.clerkUserId,
+      clerkUserId,
       whatsappName,
       ingameNickname,
       mobileLegendId,
@@ -226,8 +229,8 @@ export const updateProfile = mutation({
       avatar: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, { clerkUserId, patch }) => {
-    if (!clerkUserId) throw new ConvexError("Sesi Clerk hilang.");
+  handler: async (ctx, { clerkUserId: clientClerkUserId, patch }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
 
     const row = await ctx.db
       .query("profiles")

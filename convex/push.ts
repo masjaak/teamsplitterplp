@@ -12,6 +12,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { resolveClerkUserId } from "./authz";
 
 type ProfileAudienceRow = {
   participationStatus?: string;
@@ -86,8 +87,9 @@ export const subscribePush = mutation({
   },
   handler: async (
     ctx,
-    { clerkUserId, endpoint, p256dh, auth, deviceLabel, userAgent, platform },
+    { clerkUserId: clientClerkUserId, endpoint, p256dh, auth, deviceLabel, userAgent, platform },
   ) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     if (!endpoint || !p256dh || !auth) {
       throw new ConvexError("Subscription tidak valid.");
     }
@@ -136,7 +138,8 @@ export const unsubscribePush = mutation({
     clerkUserId: v.string(),
     endpoint: v.string(),
   },
-  handler: async (ctx, { clerkUserId, endpoint }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, endpoint }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     const existing = await ctx.db
       .query("pushSubscriptions")
       .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))

@@ -10,6 +10,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { resolveClerkUserId } from "./authz";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
 
 // ---------------------------------------------------------------------------
@@ -95,7 +96,8 @@ export const summarizeAttendance = query({
 
 export const selfCheckIn = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId, roomId }) => {
+  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
+    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
     // Verify room exists + read matchAt for status derivation.
     const room = await ctx.db.get(roomId);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
