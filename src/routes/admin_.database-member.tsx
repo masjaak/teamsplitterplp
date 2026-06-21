@@ -67,6 +67,13 @@ import {
   type MemberStatus,
   type SheetTable,
 } from "@/lib/member-import";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import {
+  ALL_FILTER_VALUE,
+  toSelectFilterValue,
+  fromSelectStatusValue,
+  fromSelectImportValue,
+} from "@/lib/admin-member-select";
 
 export const Route = createFileRoute("/admin_/database-member")({
   head: () => ({ meta: [{ title: "Database Member — Admin" }] }),
@@ -380,26 +387,26 @@ function DatabaseMemberPanel() {
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {table.headers.map((header) => (
-                <label
+                <div
                   key={header}
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2"
                 >
                   <span className="truncate text-sm text-[var(--ink)]" title={header}>
                     {header}
                   </span>
-                  <select
+                  <SoftSelect
                     value={mapping[header] ?? "ignore"}
-                    onChange={(e) => handleMappingChange(header, e.target.value as ColumnTarget)}
-                    className="soft-input soft-select max-w-[55%] text-sm"
+                    onValueChange={(v) => handleMappingChange(header, v as ColumnTarget)}
+                    triggerClassName="max-w-[55%] text-sm"
                   >
-                    <option value="ignore">Abaikan kolom</option>
+                    <SoftSelectItem value="ignore">Abaikan kolom</SoftSelectItem>
                     {TARGET_FIELDS.map((field) => (
-                      <option key={field} value={field}>
+                      <SoftSelectItem key={field} value={field}>
                         {TARGET_FIELD_LABELS[field]}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
-                </label>
+                  </SoftSelect>
+                </div>
               ))}
             </div>
             {!mappingValid && (
@@ -886,29 +893,29 @@ function MemberDatabaseTable({
             className="soft-input w-full pl-10!"
           />
         </label>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as "" | MemberStatus)}
-          className="soft-input soft-select"
+        <SoftSelect
+          value={toSelectFilterValue(status)}
+          onValueChange={(value) => setStatus(fromSelectStatusValue(value) as "" | MemberStatus)}
+          triggerClassName="w-full"
         >
           {STATUS_FILTERS.map((s) => (
-            <option key={s.value} value={s.value}>
+            <SoftSelectItem key={s.value || ALL_FILTER_VALUE} value={s.value || ALL_FILTER_VALUE}>
               {s.label}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
-        <select
-          value={importFilter ?? ""}
-          onChange={(e) => onChangeImportFilter(e.target.value || null)}
-          className="soft-input soft-select"
+        </SoftSelect>
+        <SoftSelect
+          value={toSelectFilterValue(importFilter)}
+          onValueChange={(value) => onChangeImportFilter(fromSelectImportValue(value))}
+          triggerClassName="w-full"
         >
-          <option value="">Semua import</option>
+          <SoftSelectItem value={ALL_FILTER_VALUE}>Semua import</SoftSelectItem>
           {(imports ?? []).map((imp) => (
-            <option key={imp._id} value={imp._id}>
+            <SoftSelectItem key={imp._id} value={imp._id}>
               {imp.fileName}
-            </option>
+            </SoftSelectItem>
           ))}
-        </select>
+        </SoftSelect>
       </div>
 
       {loading && slowLoading && (
@@ -1895,17 +1902,17 @@ function RowEditDrawer({ row, onClose }: { row: MemberRowDto; onClose: () => voi
           ))}
           <label className="block">
             <span className="text-xs font-semibold text-[var(--ink-muted)]">Status</span>
-            <select
+            <SoftSelect
               value={form.status}
-              onChange={(e) => set("status", e.target.value)}
-              className="soft-input soft-select mt-1 w-full"
+              onValueChange={(value) => set("status", value)}
+              triggerClassName="mt-1 w-full"
             >
               {EDIT_STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
+                <SoftSelectItem key={s} value={s}>
                   {s}
-                </option>
+                </SoftSelectItem>
               ))}
-            </select>
+            </SoftSelect>
           </label>
         </div>
 

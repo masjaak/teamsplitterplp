@@ -25,11 +25,13 @@ import {
   LogOut,
   MessageCircle,
   ChevronRight,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { extractErrorMessage } from "@/lib/errors";
+import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/profile")({
@@ -71,6 +73,19 @@ function ProfilePage() {
     | CommunitySettings
     | null
     | undefined;
+  // Lifted so the MAIN profile card can merge linked Database-Member data
+  // (the compact link card below reuses the same query — Convex dedupes
+  // identical subscriptions).
+  const memberLinkStatus = useQuery(
+    anyApi.memberLink.getMyMemberLinkStatus,
+    isLoaded && user
+      ? {
+          clerkUserId: user.id,
+          email: user.primaryEmailAddress?.emailAddress ?? undefined,
+          username: user.username ?? undefined,
+        }
+      : "skip",
+  ) as LinkStatus | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const [editing, setEditing] = useState(false);
   // Phase: logout — disabled-state for the "Keluar dari Akun" button.
@@ -157,6 +172,13 @@ function ProfilePage() {
   // lowercased value for rows created before ingameNicknameDisplay.
   const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname;
 
+  const linkedRow =
+    memberLinkStatus?.state === "already_linked" ? memberLinkStatus.linkedRow : null;
+  const display = buildProfileMemberDisplay({
+    profile: { ...profile, ingameNicknameDisplay: nickDisplay },
+    linkedRow,
+  });
+
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-xl py-6">
@@ -211,9 +233,7 @@ function ProfilePage() {
           </button>
 
           <header className="text-center">
-            <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">
-              {nickDisplay}
-            </h1>
+            <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
               {profile.whatsappName}
             </p>
@@ -304,19 +324,17 @@ function ProfilePage() {
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                   Ganti role, rank, mode registrasi, dan data mabar.
                 </p>
+                {display.linkedBadge && (
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {display.linkedBadge}
+                  </span>
+                )}
               </div>
-              <Row label="Nama (WhatsApp grup)" value={profile.whatsappName} />
-              <Row label="Nickname in-game" value={nickDisplay} />
-              <Row label="Mobile Legends ID" value={profile.mobileLegendId} />
-              <Row
-                label="Role"
-                value={
-                  profile.secondaryRole
-                    ? `${profile.mainRole} · ${profile.secondaryRole}`
-                    : profile.mainRole
-                }
-              />
-              <Row label="Rank" value={profile.currentRank} />
+              <Row label="Nama (WhatsApp grup)" value={display.whatsappName} />
+              <Row label="Nickname MLBB" value={display.nickname} />
+              <Row label="ID MLBB" value={display.mlbbId} />
+              <Row label="Role" value={display.role} />
+              <Row label="Rank" value={display.rank} />
               <Row
                 label="Mode registrasi"
                 value={
@@ -352,12 +370,6 @@ function ProfilePage() {
               clerkUserId={user.id}
               email={user.primaryEmailAddress?.emailAddress ?? undefined}
               username={user.username ?? undefined}
-              profileNickname={nickDisplay}
-              profileMlbbId={profile.mobileLegendId}
-              profileRole={[profile.mainRole, profile.secondaryRole]
-                .filter((v) => v && v.trim())
-                .join(" / ")}
-              profileRank={profile.currentRank}
             />
           </RouteErrorBoundary>
         )}
@@ -647,18 +659,10 @@ function MemberLinkCard({
   clerkUserId,
   email,
   username,
-  profileNickname,
-  profileMlbbId,
-  profileRole,
-  profileRank,
 }: {
   clerkUserId: string;
   email?: string;
   username?: string;
-  profileNickname?: string;
-  profileMlbbId?: string;
-  profileRole?: string;
-  profileRank?: string;
 }) {
   const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
     clerkUserId,
@@ -668,48 +672,30 @@ function MemberLinkCard({
 
   if (status === undefined) return null;
 
-  // Already linked → show safe summary, filling any gaps in the linked
-  // row with the user's own profile values (so ID/nickname/role/rank
-  // never show "—" when we actually know them).
+  // Already linked → COMPACT connection status only (identity/game data
+  // lives in the main profile card above; we don't duplicate the grid).
   if (status.state === "already_linked") {
     const r = status.linkedRow;
-    const orDash = (...vals: Array<string | null | undefined>) => {
-      for (const v of vals) {
-        const t = v?.trim();
-        if (t) return t;
-      }
-      return "—";
-    };
-    const rows: Array<[string, string]> = [
-      // Nickname: prefer the user's profile nickname, fall back to row.
-      ["Nickname MLBB", orDash(profileNickname, r.mlbbNickname)],
-      // ID MLBB: prefer the linked database id, fall back to profile.
-      ["ID MLBB", orDash(r.mlbbId, profileMlbbId)],
-      ["Role", orDash(r.role, profileRole)],
-      ["Rank", orDash(r.rank, profileRank)],
-    ];
+    const mlbbId = r.mlbbId?.trim();
     return (
       <section className="soft-card mt-5 p-6 sm:p-7">
         <p className="eyebrow">Database Member</p>
-        <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data Member Tersambung</h2>
+        <h2 className="mt-1 flex items-center gap-2 text-base font-bold text-[var(--ink)]">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Data Member Tersambung
+        </h2>
         <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
           Data lama PLP lu sudah nyambung ke akun ini.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {rows.map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
-            >
-              <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">
-                {label}
-              </p>
-              <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{value}</p>
-            </div>
-          ))}
+        <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+          <p className="text-sm font-semibold text-[var(--ink)]">
+            {mlbbId ? "Tersambung via ID MLBB" : "Tersambung Database Member"}
+          </p>
+          {mlbbId && (
+            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">ID MLBB: {mlbbId}</p>
+          )}
         </div>
         <Link to="/members" className="soft-button-secondary mt-4 inline-flex">
-          Lihat Data Member
+          Lihat detail database
         </Link>
       </section>
     );
