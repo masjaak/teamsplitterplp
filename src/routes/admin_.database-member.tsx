@@ -198,10 +198,8 @@ function DatabaseMemberPanel() {
   const [table, setTable] = useState<SheetTable | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [busy, setBusy] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [tab, setTab] = useState<AdminTab>("data");
   const [importFilter, setImportFilter] = useState<string | null>(null);
-  const bump = () => setRefreshKey((k) => k + 1);
 
   const createImport = useAdminMutation(anyApi.memberDatabase.createMemberImport);
   const addRows = useAdminMutation(anyApi.memberDatabase.addMemberImportRows);
@@ -333,7 +331,6 @@ function DatabaseMemberPanel() {
       });
 
       dispatch({ type: "import_success" });
-      setRefreshKey((k) => k + 1);
       toast.success("Import selesai. Data member berhasil masuk database.");
     } catch (e) {
       dispatch({ type: "import_failed" });
@@ -506,7 +503,7 @@ function DatabaseMemberPanel() {
         </header>
 
         <AdminAwareBoundary label="Top Stats">
-          <TopStats refreshKey={refreshKey} />
+          <TopStats />
         </AdminAwareBoundary>
 
         <TabBar tab={tab} onChange={setTab} />
@@ -516,7 +513,6 @@ function DatabaseMemberPanel() {
             {importerSection}
             <AdminAwareBoundary label="Data Member">
               <MemberDatabaseTable
-                refreshKey={refreshKey}
                 importFilter={importFilter}
                 onChangeImportFilter={setImportFilter}
               />
@@ -535,7 +531,7 @@ function DatabaseMemberPanel() {
         )}
         {tab === "duplicates" && (
           <AdminAwareBoundary label="Duplicate Resolver">
-            <DuplicateResolverTab refreshKey={refreshKey} onResolved={bump} />
+            <DuplicateResolverTab onResolved={() => {}} />
           </AdminAwareBoundary>
         )}
         {tab === "claims" && (
@@ -545,7 +541,7 @@ function DatabaseMemberPanel() {
         )}
         {tab === "audit" && (
           <AdminAwareBoundary label="Audit Log">
-            <AuditLogTab refreshKey={refreshKey} />
+            <AuditLogTab />
           </AdminAwareBoundary>
         )}
       </div>
@@ -764,11 +760,9 @@ const STATUS_FILTERS: { value: "" | MemberStatus; label: string }[] = [
 ];
 
 function MemberDatabaseTable({
-  refreshKey,
   importFilter,
   onChangeImportFilter,
 }: {
-  refreshKey: number;
   importFilter: string | null;
   onChangeImportFilter: (id: string | null) => void;
 }) {
@@ -794,8 +788,8 @@ function MemberDatabaseTable({
     importId: (importFilter as never) || undefined,
   };
 
-  // refreshKey is part of the query args object only to force a re-read
-  // after an import; Convex queries are reactive so this is belt-and-braces.
+  // Convex queries are reactive: this list re-reads automatically after an
+  // import or row edit mutates the underlying tables.
   const result = useQuery(
     anyApi.memberDatabase.listMemberDatabaseRows,
     adminToken
@@ -803,7 +797,6 @@ function MemberDatabaseTable({
           adminToken,
           ...filters,
           limit,
-          _r: refreshKey,
         }
       : "skip",
   ) as ListResult | undefined;
@@ -1270,11 +1263,11 @@ function downloadCsv(filename: string, csv: string) {
 // Top stats
 // ---------------------------------------------------------------------------
 
-function TopStats({ refreshKey }: { refreshKey: number }) {
+function TopStats() {
   const adminToken = getAdminToken();
   const stats = useQuery(
     anyApi.memberDatabase.getMemberDatabaseStats,
-    adminToken ? { adminToken, _r: refreshKey } : "skip",
+    adminToken ? { adminToken } : "skip",
   ) as
     | {
         total: number;
@@ -1486,17 +1479,11 @@ function safeJson(s: string): unknown {
 // Duplicate Resolver tab
 // ---------------------------------------------------------------------------
 
-function DuplicateResolverTab({
-  refreshKey,
-  onResolved,
-}: {
-  refreshKey: number;
-  onResolved: () => void;
-}) {
+function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
   const adminToken = getAdminToken();
   const result = useQuery(
     anyApi.memberDatabaseAdmin.listMemberRowsForExport,
-    adminToken ? { adminToken, _r: refreshKey } : "skip",
+    adminToken ? { adminToken } : "skip",
   ) as { rows: MemberRowDto[]; total: number; capped: boolean } | undefined;
   const resolveDuplicate = useAdminMutation(anyApi.memberDatabaseAdmin.resolveMemberDuplicate);
   const markStatus = useAdminMutation(anyApi.memberDatabaseAdmin.markMemberRowStatus);
@@ -1703,11 +1690,11 @@ type AuditLog = {
   createdAt: number;
 };
 
-function AuditLogTab({ refreshKey }: { refreshKey: number }) {
+function AuditLogTab() {
   const adminToken = getAdminToken();
   const logs = useQuery(
     anyApi.memberDatabaseAdmin.listMemberDatabaseAuditLogs,
-    adminToken ? { adminToken, limit: 150, _r: refreshKey } : "skip",
+    adminToken ? { adminToken, limit: 150 } : "skip",
   ) as AuditLog[] | undefined;
   const loading = logs === undefined;
   const slowLoading = useSlowLoading(loading);

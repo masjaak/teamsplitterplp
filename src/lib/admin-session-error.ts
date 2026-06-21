@@ -12,9 +12,19 @@ function extractMessage(error: unknown): string {
   if (error == null) return "";
   if (typeof error === "string") return error;
   if (typeof error === "object") {
-    const e = error as { message?: unknown; data?: { message?: unknown } };
-    if (typeof e.message === "string") return e.message;
-    if (e.data && typeof e.data.message === "string") return e.data.message;
+    const e = error as { message?: unknown; data?: unknown };
+    const parts: string[] = [];
+    // Plain Error / wrapped client error message.
+    if (typeof e.message === "string") parts.push(e.message);
+    // ConvexError payload: `new ConvexError("…")` surfaces as a string in
+    // `.data`; `new ConvexError({ message })` surfaces as `.data.message`.
+    if (typeof e.data === "string") {
+      parts.push(e.data);
+    } else if (e.data && typeof e.data === "object") {
+      const m = (e.data as { message?: unknown }).message;
+      if (typeof m === "string") parts.push(m);
+    }
+    if (parts.length > 0) return parts.join(" ");
   }
   return String(error);
 }

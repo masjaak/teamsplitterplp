@@ -20,6 +20,23 @@ describe("isAdminSessionError", () => {
     expect(isAdminSessionError({ data: { message: "Sesi admin tidak valid." } })).toBe(true);
   });
 
+  it("reads a ConvexError string payload in .data (browser shape)", () => {
+    // new ConvexError("Sesi admin…") surfaces with the text in .data as a string
+    // and a generic .message ("Server Error").
+    expect(
+      isAdminSessionError({
+        message: "[Request ID: abc] Server Error",
+        data: "Sesi admin tidak valid atau sudah kadaluarsa.",
+      }),
+    ).toBe(true);
+    expect(
+      isAdminSessionError({
+        message: "[Request ID: abc] Server Error",
+        data: "Akses admin diperlukan.",
+      }),
+    ).toBe(true);
+  });
+
   it("is case-insensitive", () => {
     expect(isAdminSessionError({ message: "AKSES ADMIN diperlukan" })).toBe(true);
   });

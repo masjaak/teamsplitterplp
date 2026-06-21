@@ -55,4 +55,8 @@ describe("/admin/database-member route", () => {
     expect(routeSrc).toContain("AdminAwareBoundary");
     expect(routeSrc).toContain("isAdminSessionError");
   });
+
+  it("does NOT pass an unvalidated `_r` cache-buster arg to any Convex query (Convex args validation is strict and rejects unknown fields)", () => {
+    expect(routeSrc).not.toMatch(/_r\s*:/);
+  });
 });
