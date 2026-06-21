@@ -441,14 +441,27 @@ function RootComponent() {
             ) : (
               <>
                 {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-                <main className="page-shell calm flex min-h-screen items-center justify-center">
+                <main className="page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
                   <div className="w-full max-w-md">
-                    <div className="mb-6 text-center">
-                      <p className="eyebrow">Pak Login Pak</p>
-                      <h1 className="hero-display-md mt-1">
+                    <div className="mb-7 flex flex-col items-center text-center">
+                      {/* PLP logo — reuses /plp-logo.png (same mark as
+                          the boot splash), with a graceful fallback. */}
+                      <img
+                        src="/plp-logo.png"
+                        alt="Pak Login Pak"
+                        className="h-16 w-16 rounded-2xl object-contain"
+                        loading="eager"
+                        onError={(e) => {
+                          const img = e.currentTarget as HTMLImageElement;
+                          if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
+                            img.src = "/apple-touch-icon-v3.png";
+                          }
+                        }}
+                      />
+                      <h1 className="hero-display-md mt-4">
                         {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
                       </h1>
-                      <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                      <p className="mt-2 max-w-xs text-sm leading-relaxed text-[var(--ink-secondary)]">
                         {authView === "sign-in"
                           ? "Pakai email atau username yang udah lu daftarin."
                           : "Biar data mabar, jadwal match, & notif turney lu aman."}
