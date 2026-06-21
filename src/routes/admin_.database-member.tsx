@@ -309,6 +309,8 @@ function DatabaseMemberPanel() {
             mlbbNickname: r.member.mlbbNickname,
             mlbbId: r.member.mlbbId,
             role: r.member.role,
+            mainHero: r.member.mainHero,
+            ageRange: r.member.ageRange,
             rank: r.member.rank,
             city: r.member.city,
             province: r.member.province,
@@ -388,7 +390,7 @@ function DatabaseMemberPanel() {
                   <select
                     value={mapping[header] ?? "ignore"}
                     onChange={(e) => handleMappingChange(header, e.target.value as ColumnTarget)}
-                    className="soft-input max-w-[55%] text-sm"
+                    className="soft-input soft-select max-w-[55%] text-sm"
                   >
                     <option value="ignore">Abaikan kolom</option>
                     {TARGET_FIELDS.map((field) => (
@@ -730,6 +732,8 @@ type MemberRowDto = {
   mlbbNickname: string | null;
   mlbbId: string | null;
   role: string | null;
+  mainHero?: string | null;
+  ageRange?: string | null;
   rank: string | null;
   city: string | null;
   province: string | null;
@@ -879,13 +883,13 @@ function MemberDatabaseTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, nickname, ID, kota, email, HP…"
-            className="soft-input w-full pl-9"
+            className="soft-input w-full pl-10!"
           />
         </label>
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as "" | MemberStatus)}
-          className="soft-input"
+          className="soft-input soft-select"
         >
           {STATUS_FILTERS.map((s) => (
             <option key={s.value} value={s.value}>
@@ -896,7 +900,7 @@ function MemberDatabaseTable({
         <select
           value={importFilter ?? ""}
           onChange={(e) => onChangeImportFilter(e.target.value || null)}
-          className="soft-input"
+          className="soft-input soft-select"
         >
           <option value="">Semua import</option>
           {(imports ?? []).map((imp) => (
@@ -923,14 +927,15 @@ function MemberDatabaseTable({
             <table className="w-full text-left text-xs">
               <thead className="bg-[var(--surface-frame)] text-[var(--ink-muted)]">
                 <tr>
-                  <th className="px-2 py-2">Nama</th>
-                  <th className="px-2 py-2">Username</th>
-                  <th className="px-2 py-2">Nickname MLBB</th>
+                  <th className="px-2 py-2">Nama Lengkap</th>
+                  <th className="px-2 py-2">Nama Panggilan</th>
                   <th className="px-2 py-2">ID MLBB</th>
+                  <th className="px-2 py-2">No. WhatsApp</th>
                   <th className="px-2 py-2">Role</th>
-                  <th className="px-2 py-2">Rank</th>
-                  <th className="px-2 py-2">Kota</th>
-                  <th className="px-2 py-2">Provinsi</th>
+                  <th className="px-2 py-2">Hero Utama</th>
+                  <th className="px-2 py-2">Range Umur</th>
+                  <th className="px-2 py-2">Domisili</th>
+                  <th className="px-2 py-2">Email</th>
                   <th className="px-2 py-2">Status</th>
                   <th className="px-2 py-2">Aksi</th>
                 </tr>
@@ -939,13 +944,30 @@ function MemberDatabaseTable({
                 {rows.map((row) => (
                   <tr key={row._id} className="border-t border-[var(--line)]">
                     <td className="px-2 py-1.5 text-[var(--ink)]">{row.displayName ?? "—"}</td>
-                    <td className="px-2 py-1.5">{row.plpUsername ?? "—"}</td>
-                    <td className="px-2 py-1.5">{row.mlbbNickname ?? "—"}</td>
-                    <td className="px-2 py-1.5">{row.mlbbId ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.mlbbNickname ?? row.plpUsername ?? "—"}</td>
+                    <td className="px-2 py-1.5 font-medium text-[var(--ink)]">
+                      {row.mlbbId ?? "—"}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      {row.phone ? (
+                        <a
+                          href={`https://wa.me/${row.phone}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--action)] hover:underline"
+                          title="Buka WhatsApp (kontak manual no-show)"
+                        >
+                          {row.phone}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-2 py-1.5">{row.role ?? "—"}</td>
-                    <td className="px-2 py-1.5">{row.rank ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.mainHero ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.ageRange ?? "—"}</td>
                     <td className="px-2 py-1.5">{row.city ?? "—"}</td>
-                    <td className="px-2 py-1.5">{row.province ?? "—"}</td>
+                    <td className="px-2 py-1.5">{row.email ?? "—"}</td>
                     <td className="px-2 py-1.5">
                       <StatusBadge status={row.status} />
                     </td>
@@ -1876,7 +1898,7 @@ function RowEditDrawer({ row, onClose }: { row: MemberRowDto; onClose: () => voi
             <select
               value={form.status}
               onChange={(e) => set("status", e.target.value)}
-              className="soft-input mt-1 w-full"
+              className="soft-input soft-select mt-1 w-full"
             >
               {EDIT_STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>

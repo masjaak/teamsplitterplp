@@ -32,6 +32,14 @@ import { resolveClerkUserId } from "./authz";
 const norm = (s: string | undefined | null): string =>
   (s ?? "").normalize("NFKC").trim().toLowerCase();
 
+// Inline (Convex bundle can't import from src/lib). Mirrors
+// src/lib/member-match.ts normalizeMlbbId: primary numeric id + optional
+// zone, so "28844695 (1234)" matches "28844695". Empty id when blank.
+function normalizeMlbbIdKey(raw: string | undefined | null): string {
+  const groups = (raw ?? "").match(/\d+/g) ?? [];
+  return groups[0] ?? "";
+}
+
 function maskEmail(email: string | undefined | null): string | null {
   const e = (email ?? "").trim();
   if (!e) return null;
@@ -80,16 +88,17 @@ type MemberRowDoc = {
   matchedClerkUserId?: string;
 };
 
-// Server-side STRONG exact match re-verification. Returns the reason or null.
+// Server-side STRONG exact match re-verification (auto-link gate).
+// Priority: MLBB ID (primary key) → email. Username is deliberately
+// EXCLUDED: usernames can collide, so a username-only hit must never
+// auto-claim — it goes through the admin-reviewed claim flow instead.
 function strongMatchReason(
   input: { email?: string; username?: string; profileMlbbId?: string },
   row: MemberRowDoc,
-): "email" | "username" | "mlbbId" | null {
+): "email" | "mlbbId" | null {
+  const inputId = normalizeMlbbIdKey(input.profileMlbbId);
+  if (inputId && normalizeMlbbIdKey(row.mlbbId) === inputId) return "mlbbId";
   if (input.email && norm(row.email) && norm(row.email) === norm(input.email)) return "email";
-  if (input.username && norm(row.plpUsername) && norm(row.plpUsername) === norm(input.username))
-    return "username";
-  if (input.profileMlbbId && norm(row.mlbbId) && norm(row.mlbbId) === norm(input.profileMlbbId))
-    return "mlbbId";
   return null;
 }
 
@@ -234,12 +243,20 @@ export const getMyMemberLinkStatus = query({
       );
     }
     if (input.profileMlbbId) {
-      addAll(
-        (await ctx.db
-          .query("memberDatabaseRows")
-          .withIndex("by_mlbbId", (q) => q.eq("mlbbId", input.profileMlbbId!.trim()))
-          .take(10)) as MemberRowDoc[],
-      );
+      // Gather by the normalized primary id (matches rows stored as a
+      // plain "28844695") and, as a fallback, the raw trimmed value
+      // (matches rows stored exactly as the profile typed it). Both are
+      // indexed exact lookups — no full scan.
+      const idKey = normalizeMlbbIdKey(input.profileMlbbId);
+      const rawKey = input.profileMlbbId.trim();
+      for (const key of new Set([idKey, rawKey].filter(Boolean))) {
+        addAll(
+          (await ctx.db
+            .query("memberDatabaseRows")
+            .withIndex("by_mlbbId", (q) => q.eq("mlbbId", key))
+            .take(10)) as MemberRowDoc[],
+        );
+      }
     }
 
     // Drop rows owned by another user.

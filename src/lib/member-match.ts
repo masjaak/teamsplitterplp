@@ -62,6 +62,26 @@ const norm = (v: string | undefined | null): string =>
 /** Letters+digits only — for fuzzy name comparison. */
 const alnum = (v: string | undefined | null): string => norm(v).replace(/[^a-z0-9]/g, "");
 
+/**
+ * Normalize a Mobile Legends ID into its primary numeric id + optional
+ * zone/server id. Handles the formats that show up in imported sheets:
+ *   "28844695"          → { id: "28844695", zone: null }
+ *   "28844695 (1234)"   → { id: "28844695", zone: "1234" }
+ *   "28844695(1234)"    → { id: "28844695", zone: "1234" }
+ *   "28844695 - 1234"   → { id: "28844695", zone: "1234" }
+ * Matching compares the primary `id` only; `zone` is preserved so we
+ * never erase a useful display value. Non-numeric / blank → empty id.
+ */
+export interface NormalizedMlbbId {
+  id: string;
+  zone: string | null;
+}
+
+export function normalizeMlbbId(raw: string | undefined | null): NormalizedMlbbId {
+  const groups = (raw ?? "").match(/\d+/g) ?? [];
+  return { id: groups[0] ?? "", zone: groups[1] ?? null };
+}
+
 function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -86,27 +106,37 @@ function levenshtein(a: string, b: string): number {
 
 /**
  * Classify one imported row against the user identity. Priority:
- *   1. email exact   → strong/email
- *   2. username↔plpUsername exact → strong/username
- *   3. mlbbId exact  → strong/mlbbId
+ *   1. MLBB ID exact (normalized) → strong/mlbbId   ← primary key
+ *   2. email exact                → strong/email     ← strong fallback
+ *   3. username↔plpUsername exact → MEDIUM/username  ← never auto-links
+ *      (usernames collide; a username-only hit is a review candidate)
  *   4. nickname exact (profile nickname OR username) → medium/nickname
  *   5. fuzzy fullName ~ displayName → medium/weak/fuzzy
  *   else none.
  */
 export function classifyMatch(input: MatchInput, row: MatchRow): MatchResult {
+  // 1. MLBB ID — the strongest identity key for the PLP member database.
+  //    Compare normalized primary digits so zone/server formatting like
+  //    "28844695 (1234)" still matches "28844695".
+  const inputId = normalizeMlbbId(input.profileMlbbId).id;
+  if (inputId && normalizeMlbbId(row.mlbbId).id === inputId) {
+    return { row, confidence: "strong", reason: "mlbbId" };
+  }
+
+  // 2. Email — strong fallback (not everyone signs in with the imported
+  //    email, so this is secondary to MLBB ID).
   const email = norm(input.email);
   if (email && norm(row.email) === email) {
     return { row, confidence: "strong", reason: "email" };
   }
 
+  // 3. Username — WEAK on its own. Usernames can be similar/duplicated,
+  //    so a username-only match is "medium": it surfaces as an
+  //    admin-reviewed claim candidate but NEVER auto-links (pickAutoLink
+  //    requires "strong").
   const username = norm(input.username);
   if (username && norm(row.plpUsername) === username) {
-    return { row, confidence: "strong", reason: "username" };
-  }
-
-  const mlbbId = norm(input.profileMlbbId);
-  if (mlbbId && norm(row.mlbbId) === mlbbId) {
-    return { row, confidence: "strong", reason: "mlbbId" };
+    return { row, confidence: "medium", reason: "username" };
   }
 
   const nickCandidates = [norm(input.profileNickname), norm(input.username)].filter(Boolean);
@@ -392,4 +422,40 @@ export function maskEmail(email: string): string {
   const local = email.slice(0, at);
   const domain = email.slice(at);
   return `${local[0]}***${domain}`;
+}
+
+// ---------------------------------------------------------------------------
+// No-show contact readiness (PREP ONLY — the alert workflow is NOT built
+// yet). Given whether a player has a linked app account with a live push
+// subscription and an imported WhatsApp number, decide how an admin would
+// reach a no-show player: in-app push first, else manual WhatsApp, else
+// nothing. Pure + testable so the future workflow can rely on it.
+// ---------------------------------------------------------------------------
+
+export type NoShowContactMethod = "push" | "whatsapp" | "none";
+
+export interface NoShowContactInput {
+  hasPushSubscription?: boolean;
+  whatsappPhone?: string | null;
+}
+
+export interface NoShowContactPlan {
+  method: NoShowContactMethod;
+  /** wa.me deep link when the WhatsApp fallback is used. */
+  waMeUrl?: string;
+}
+
+/** Digits only; leading 0 → 62 (Indonesia), matching member-import. */
+function normalizeWhatsappDigits(raw: string | null | undefined): string {
+  let digits = String(raw ?? "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  return digits;
+}
+
+export function getNoShowContactPlan(input: NoShowContactInput): NoShowContactPlan {
+  if (input.hasPushSubscription) return { method: "push" };
+  const digits = normalizeWhatsappDigits(input.whatsappPhone);
+  if (digits) return { method: "whatsapp", waMeUrl: `https://wa.me/${digits}` };
+  return { method: "none" };
 }

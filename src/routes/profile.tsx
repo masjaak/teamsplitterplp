@@ -352,6 +352,12 @@ function ProfilePage() {
               clerkUserId={user.id}
               email={user.primaryEmailAddress?.emailAddress ?? undefined}
               username={user.username ?? undefined}
+              profileNickname={nickDisplay}
+              profileMlbbId={profile.mobileLegendId}
+              profileRole={[profile.mainRole, profile.secondaryRole]
+                .filter((v) => v && v.trim())
+                .join(" / ")}
+              profileRank={profile.currentRank}
             />
           </RouteErrorBoundary>
         )}
@@ -641,10 +647,18 @@ function MemberLinkCard({
   clerkUserId,
   email,
   username,
+  profileNickname,
+  profileMlbbId,
+  profileRole,
+  profileRank,
 }: {
   clerkUserId: string;
   email?: string;
   username?: string;
+  profileNickname?: string;
+  profileMlbbId?: string;
+  profileRole?: string;
+  profileRank?: string;
 }) {
   const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
     clerkUserId,
@@ -654,14 +668,25 @@ function MemberLinkCard({
 
   if (status === undefined) return null;
 
-  // Already linked → show safe summary.
+  // Already linked → show safe summary, filling any gaps in the linked
+  // row with the user's own profile values (so ID/nickname/role/rank
+  // never show "—" when we actually know them).
   if (status.state === "already_linked") {
     const r = status.linkedRow;
+    const orDash = (...vals: Array<string | null | undefined>) => {
+      for (const v of vals) {
+        const t = v?.trim();
+        if (t) return t;
+      }
+      return "—";
+    };
     const rows: Array<[string, string]> = [
-      ["Nickname MLBB", r.mlbbNickname ?? "—"],
-      ["ID MLBB", r.mlbbId ?? "—"],
-      ["Role", r.role ?? "—"],
-      ["Rank", r.rank ?? "—"],
+      // Nickname: prefer the user's profile nickname, fall back to row.
+      ["Nickname MLBB", orDash(profileNickname, r.mlbbNickname)],
+      // ID MLBB: prefer the linked database id, fall back to profile.
+      ["ID MLBB", orDash(r.mlbbId, profileMlbbId)],
+      ["Role", orDash(r.role, profileRole)],
+      ["Rank", orDash(r.rank, profileRank)],
     ];
     return (
       <section className="soft-card mt-5 p-6 sm:p-7">

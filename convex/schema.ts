@@ -543,6 +543,10 @@ export default defineSchema({
     mlbbNickname: v.optional(v.string()),
     mlbbId: v.optional(v.string()),
     role: v.optional(v.string()),
+    // Additive (Excel-aligned): Hero Utama + Range Umur. Optional so
+    // existing imported rows stay valid.
+    mainHero: v.optional(v.string()),
+    ageRange: v.optional(v.string()),
     rank: v.optional(v.string()),
     city: v.optional(v.string()),
     province: v.optional(v.string()),

@@ -17,6 +17,8 @@ export type TargetField =
   | "mlbbNickname"
   | "mlbbId"
   | "role"
+  | "mainHero"
+  | "ageRange"
   | "rank"
   | "city"
   | "province"
@@ -24,33 +26,43 @@ export type TargetField =
   | "phone"
   | "status";
 
-/** Canonical order — drives the mapping dropdown + preview columns. */
+/** Canonical order — drives the mapping dropdown + preview columns.
+ *  Ordered to mirror the community Excel sheet so admins map without
+ *  mental translation: Nama Lengkap, Nama Panggilan, Domisili,
+ *  No. WhatsApp, ID MLBB, Role, Hero Utama, Range Umur, Email — then the
+ *  backward-compat extras (Username PLP alias, Rank, Provinsi, Status). */
 export const TARGET_FIELDS: TargetField[] = [
   "displayName",
-  "plpUsername",
   "mlbbNickname",
+  "city",
+  "phone",
   "mlbbId",
   "role",
-  "rank",
-  "city",
-  "province",
+  "mainHero",
+  "ageRange",
   "email",
-  "phone",
+  "plpUsername",
+  "rank",
+  "province",
   "status",
 ];
 
-/** Human labels for the mapping UI (Indonesian-friendly). */
+/** Human labels for the mapping UI — aligned with the community Excel
+ *  headers. Internal field names stay unchanged (additive/non-destructive);
+ *  only the visible labels follow the sheet. */
 export const TARGET_FIELD_LABELS: Record<TargetField, string> = {
-  displayName: "Nama",
-  plpUsername: "Username PLP",
-  mlbbNickname: "Nickname MLBB",
+  displayName: "Nama Lengkap",
+  mlbbNickname: "Nama Panggilan",
+  city: "Domisili / Kota",
+  phone: "No. WhatsApp",
   mlbbId: "ID MLBB",
   role: "Role",
-  rank: "Rank",
-  city: "Kota",
-  province: "Provinsi",
+  mainHero: "Hero Utama",
+  ageRange: "Range Umur",
   email: "Email",
-  phone: "No. HP / WA",
+  plpUsername: "Username PLP (alias)",
+  rank: "Rank",
+  province: "Provinsi",
   status: "Status",
 };
 
@@ -116,6 +128,8 @@ export function sheetMatrixToTable(matrix: unknown[][]): SheetTable {
 const FIELD_KEYWORDS: Record<TargetField, string[]> = {
   mlbbId: ["id mlbb", "id ml", "mlbb id", "ml id", "id mobile legend", "user id", "game id"],
   mlbbNickname: [
+    "nama panggilan",
+    "panggilan",
     "nickname mlbb",
     "nickname ml",
     "nick mlbb",
@@ -129,6 +143,9 @@ const FIELD_KEYWORDS: Record<TargetField, string[]> = {
   displayName: ["nama lengkap", "full name", "nama", "name", "member", "peserta"],
   email: ["email", "e-mail", "surel", "mail"],
   phone: [
+    "no. whatsapp",
+    "no whatsapp",
+    "nomor whatsapp",
     "no wa",
     "nomor wa",
     "no. wa",
@@ -142,8 +159,10 @@ const FIELD_KEYWORDS: Record<TargetField, string[]> = {
     "wa",
   ],
   province: ["provinsi", "propinsi", "province"],
-  city: ["kota", "kabupaten", "domisili", "city", "asal", "daerah"],
+  city: ["domisili", "kota", "kabupaten", "city", "asal", "daerah"],
   role: ["role", "peran", "posisi"],
+  mainHero: ["hero utama", "main hero", "hero andalan", "hero"],
+  ageRange: ["range umur", "rentang umur", "range usia", "umur", "usia", "age range", "age"],
   rank: ["rank", "tier", "peringkat"],
   status: ["status", "keterangan"],
 };
@@ -210,6 +229,8 @@ export interface NormalizedMember {
   mlbbNickname?: string;
   mlbbId?: string;
   role?: string;
+  mainHero?: string;
+  ageRange?: string;
   rank?: string;
   city?: string;
   province?: string;
@@ -230,6 +251,8 @@ export type MemberFields = Partial<
     | "mlbbNickname"
     | "mlbbId"
     | "role"
+    | "mainHero"
+    | "ageRange"
     | "rank"
     | "city"
     | "province"
@@ -262,6 +285,8 @@ export function buildSearchText(member: MemberFields): string {
     member.mlbbNickname,
     member.mlbbId,
     member.role,
+    member.mainHero,
+    member.ageRange,
     member.rank,
     member.city,
     member.province,

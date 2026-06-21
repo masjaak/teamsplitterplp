@@ -10,6 +10,8 @@ import {
   classifyMatch,
   rankCandidates,
   pickAutoLink,
+  normalizeMlbbId,
+  getNoShowContactPlan,
   deriveLinkState,
   linkTransition,
   mapRowToProfilePrefill,
@@ -43,9 +45,11 @@ describe("classifyMatch", () => {
     expect(r.reason).toBe("email");
   });
 
-  it("strong on exact Clerk username ↔ plpUsername", () => {
+  it("medium on exact Clerk username (never auto-claims alone)", () => {
+    // Usernames can collide → username-only is a review candidate, not
+    // a strong auto-link.
     const r = classifyMatch({ ...baseInput, email: undefined }, row({ plpUsername: "Budi" }));
-    expect(r.confidence).toBe("strong");
+    expect(r.confidence).toBe("medium");
     expect(r.reason).toBe("username");
   });
 
@@ -53,6 +57,24 @@ describe("classifyMatch", () => {
     const r = classifyMatch(
       { ...baseInput, email: undefined, profileMlbbId: "12345678" },
       row({ mlbbId: "12345678" }),
+    );
+    expect(r.confidence).toBe("strong");
+    expect(r.reason).toBe("mlbbId");
+  });
+
+  it("MLBB ID beats email (MLBB ID is the primary key)", () => {
+    const r = classifyMatch(
+      { ...baseInput, profileMlbbId: "12345678" },
+      row({ email: "budi@mail.com", mlbbId: "12345678" }),
+    );
+    expect(r.confidence).toBe("strong");
+    expect(r.reason).toBe("mlbbId");
+  });
+
+  it("matches MLBB ID across zone/server formatting", () => {
+    const r = classifyMatch(
+      { clerkUserId: "u", profileMlbbId: "28844695" },
+      row({ mlbbId: "28844695 (1234)" }),
     );
     expect(r.confidence).toBe("strong");
     expect(r.reason).toBe("mlbbId");
@@ -161,6 +183,22 @@ describe("pickAutoLink", () => {
     expect(
       pickAutoLink({ ...baseInput, email: undefined, profileNickname: "budi" }, rows),
     ).toBeNull();
+  });
+
+  it("does not auto-link a username-only candidate (usernames can collide)", () => {
+    const rows: MatchRow[] = [row({ id: "a", plpUsername: "budi" })];
+    expect(
+      pickAutoLink({ clerkUserId: "user_1", username: "budi" }, rows),
+    ).toBeNull();
+  });
+
+  it("auto-links on MLBB ID when it is the only strong signal", () => {
+    const rows: MatchRow[] = [row({ id: "a", mlbbId: "28844695" })];
+    const picked = pickAutoLink(
+      { clerkUserId: "user_1", profileMlbbId: "28844695" },
+      rows,
+    );
+    expect(picked?.row.id).toBe("a");
   });
 });
 
@@ -329,5 +367,51 @@ describe("maskEmail", () => {
     expect(maskEmail("a@b.com")).toBe("a***@b.com");
     expect(maskEmail("")).toBe("");
     expect(maskEmail("notanemail")).toBe("notanemail");
+  });
+});
+
+describe("normalizeMlbbId", () => {
+  it("keeps a plain numeric id", () => {
+    expect(normalizeMlbbId("28844695")).toEqual({ id: "28844695", zone: null });
+  });
+
+  it("splits id and zone with parentheses", () => {
+    expect(normalizeMlbbId("28844695 (1234)")).toEqual({ id: "28844695", zone: "1234" });
+    expect(normalizeMlbbId("28844695(1234)")).toEqual({ id: "28844695", zone: "1234" });
+  });
+
+  it("splits id and zone with a dash separator", () => {
+    expect(normalizeMlbbId("28844695 - 1234")).toEqual({ id: "28844695", zone: "1234" });
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(normalizeMlbbId("  28844695  ")).toEqual({ id: "28844695", zone: null });
+  });
+
+  it("returns empty id for blank / undefined / non-numeric", () => {
+    expect(normalizeMlbbId("")).toEqual({ id: "", zone: null });
+    expect(normalizeMlbbId(undefined)).toEqual({ id: "", zone: null });
+    expect(normalizeMlbbId("   ")).toEqual({ id: "", zone: null });
+    expect(normalizeMlbbId("abc")).toEqual({ id: "", zone: null });
+  });
+});
+
+describe("getNoShowContactPlan (no-show readiness)", () => {
+  it("prefers in-app push when a subscription exists", () => {
+    expect(
+      getNoShowContactPlan({ hasPushSubscription: true, whatsappPhone: "08123456789" }),
+    ).toEqual({ method: "push" });
+  });
+
+  it("falls back to WhatsApp wa.me link when no push subscription", () => {
+    expect(getNoShowContactPlan({ whatsappPhone: "08123456789" })).toEqual({
+      method: "whatsapp",
+      waMeUrl: "https://wa.me/628123456789",
+    });
+  });
+
+  it("returns none when neither push nor phone is available", () => {
+    expect(getNoShowContactPlan({})).toEqual({ method: "none" });
+    expect(getNoShowContactPlan({ whatsappPhone: "" })).toEqual({ method: "none" });
   });
 });

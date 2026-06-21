@@ -9,6 +9,8 @@
 import { describe, it, expect } from "vitest";
 import {
   autoMapColumns,
+  TARGET_FIELDS,
+  TARGET_FIELD_LABELS,
   normalizeMemberRow,
   duplicateKey,
   validateMemberRow,
@@ -104,6 +106,45 @@ describe("autoMapColumns", () => {
     const targets = Object.values(mapping).filter((t) => t === "displayName");
     expect(targets).toHaveLength(1);
   });
+
+  it("maps the actual community Excel headers cleanly", () => {
+    const mapping = autoMapColumns([
+      "Nama Lengkap",
+      "Nama Panggilan",
+      "Domisili",
+      "No. WhatsApp",
+      "ID MLBB",
+      "Role",
+      "Hero Utama",
+      "Range Umur",
+      "Email",
+    ]);
+    expect(mapping["Nama Lengkap"]).toBe("displayName");
+    expect(mapping["Nama Panggilan"]).toBe("mlbbNickname");
+    expect(mapping["Domisili"]).toBe("city");
+    expect(mapping["No. WhatsApp"]).toBe("phone");
+    expect(mapping["ID MLBB"]).toBe("mlbbId");
+    expect(mapping["Role"]).toBe("role");
+    expect(mapping["Hero Utama"]).toBe("mainHero");
+    expect(mapping["Range Umur"]).toBe("ageRange");
+    expect(mapping["Email"]).toBe("email");
+  });
+});
+
+describe("Excel-aligned mapping labels", () => {
+  it("exposes the community Excel labels (not the old confusing ones)", () => {
+    const labels = TARGET_FIELDS.map((f) => TARGET_FIELD_LABELS[f]);
+    expect(labels).toContain("Nama Lengkap");
+    expect(labels).toContain("Nama Panggilan");
+    expect(labels).toContain("Domisili / Kota");
+    expect(labels).toContain("No. WhatsApp");
+    expect(labels).toContain("ID MLBB");
+    expect(labels).toContain("Hero Utama");
+    expect(labels).toContain("Range Umur");
+    // The confusing primary labels are gone (phone is now No. WhatsApp).
+    expect(labels).not.toContain("No. HP / WA");
+    expect(labels).not.toContain("Nickname MLBB");
+  });
 });
 
 describe("normalizeMemberRow", () => {
@@ -131,6 +172,15 @@ describe("normalizeMemberRow", () => {
   it("keeps mlbbId as a string even when numeric", () => {
     const m = normalizeMemberRow({ "ID ML": 12345678 }, mapping);
     expect(m.mlbbId).toBe("12345678");
+  });
+
+  it("stores Hero Utama and Range Umur as plain string fields", () => {
+    const m = normalizeMemberRow(
+      { Hero: "Ling", Umur: "25-30" },
+      { Hero: "mainHero", Umur: "ageRange", "ID ML": "mlbbId" },
+    );
+    expect(m.mainHero).toBe("Ling");
+    expect(m.ageRange).toBe("25-30");
   });
 
   it("preserves the raw row untouched", () => {

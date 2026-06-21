@@ -159,6 +159,8 @@ function adminRow(row: RowDoc) {
     mlbbNickname: row.mlbbNickname ?? null,
     mlbbId: row.mlbbId ?? null,
     role: row.role ?? null,
+    mainHero: row.mainHero ?? null,
+    ageRange: row.ageRange ?? null,
     rank: row.rank ?? null,
     city: row.city ?? null,
     province: row.province ?? null,
