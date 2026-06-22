@@ -35,6 +35,7 @@ import {
   resolveAuthView,
   captureRedirectTarget,
   buildOnboardingPath,
+  getAuthRedirectUrls,
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
@@ -333,8 +334,7 @@ function RootComponent() {
     pathname,
     typeof window !== "undefined" ? window.location.search : "",
   );
-  const signUpFallbackRedirectUrl = buildOnboardingPath(authRedirectTarget);
-  const signInFallbackRedirectUrl = authRedirectTarget ?? "/";
+  const authRedirectUrls = getAuthRedirectUrls(authRedirectTarget);
 
   // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
   // "/#/sso-callback") so we can paint our PLP-branded overlay instead
@@ -495,13 +495,15 @@ function RootComponent() {
                           {authView === "sign-in" ? (
                             <SignIn
                               signUpUrl="/sign-up"
-                              fallbackRedirectUrl={signInFallbackRedirectUrl}
+                              fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
+                              forceRedirectUrl={authRedirectUrls.signIn.forceRedirectUrl}
                               appearance={AUTH_CARD_APPEARANCE}
                             />
                           ) : (
                             <SignUp
                               signInUrl="/sign-in"
-                              fallbackRedirectUrl={signUpFallbackRedirectUrl}
+                              fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
+                              forceRedirectUrl={authRedirectUrls.signUp.forceRedirectUrl}
                               appearance={AUTH_CARD_APPEARANCE}
                             />
                           )}

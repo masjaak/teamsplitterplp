@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildOnboardingPath,
   captureRedirectTarget,
+  getAuthRedirectUrls,
   isAdminPath,
   isAuthPath,
   isPublicMarketingPath,
@@ -88,6 +89,46 @@ describe("buildOnboardingPath", () => {
     expect(buildOnboardingPath("/jadwal?tab=besok")).toBe(
       "/complete-profile?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
     );
+  });
+});
+
+// Clerk redirect state machine:
+//   states: "sign-in" | "sign-up"
+//   event:  auth_complete
+//   guards: optional same-origin redirect target, optional missing profile
+//   side effects: Clerk navigates to the force/fallback URL.
+//
+// Force and fallback intentionally match. OAuth callback URLs can carry
+// provider/search params; forcing the app destination prevents Clerk from
+// preserving an auth-page URL and leaving a fresh OAuth session parked on
+// /sign-in or /sign-up.
+describe("getAuthRedirectUrls", () => {
+  it("sends sign-in success to home when there is no protected return target", () => {
+    expect(getAuthRedirectUrls(null).signIn).toEqual({
+      fallbackRedirectUrl: "/",
+      forceRedirectUrl: "/",
+    });
+  });
+
+  it("sends sign-in success back to the captured protected route", () => {
+    expect(getAuthRedirectUrls("/jadwal?tab=besok").signIn).toEqual({
+      fallbackRedirectUrl: "/jadwal?tab=besok",
+      forceRedirectUrl: "/jadwal?tab=besok",
+    });
+  });
+
+  it("sends sign-up success through complete-profile by default", () => {
+    expect(getAuthRedirectUrls(null).signUp).toEqual({
+      fallbackRedirectUrl: "/complete-profile",
+      forceRedirectUrl: "/complete-profile",
+    });
+  });
+
+  it("preserves the post-onboarding target for sign-up success", () => {
+    expect(getAuthRedirectUrls("/jadwal").signUp).toEqual({
+      fallbackRedirectUrl: "/complete-profile?redirectTo=%2Fjadwal",
+      forceRedirectUrl: "/complete-profile?redirectTo=%2Fjadwal",
+    });
   });
 });
 

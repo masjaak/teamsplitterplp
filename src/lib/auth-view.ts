@@ -87,3 +87,34 @@ export function buildOnboardingPath(target: string | null): string {
     ? `/complete-profile?redirectTo=${encodeURIComponent(target)}`
     : "/complete-profile";
 }
+
+type ClerkRedirectUrls = {
+  fallbackRedirectUrl: string;
+  forceRedirectUrl: string;
+};
+
+/**
+ * Clerk auth-complete destinations.
+ *
+ * `forceRedirectUrl` and `fallbackRedirectUrl` intentionally match so
+ * OAuth callback/search params cannot preserve an auth-page URL and
+ * leave a completed session sitting on /sign-in or /sign-up.
+ */
+export function getAuthRedirectUrls(target: string | null): {
+  signIn: ClerkRedirectUrls;
+  signUp: ClerkRedirectUrls;
+} {
+  const signInRedirectUrl = target ?? "/";
+  const signUpRedirectUrl = buildOnboardingPath(target);
+
+  return {
+    signIn: {
+      fallbackRedirectUrl: signInRedirectUrl,
+      forceRedirectUrl: signInRedirectUrl,
+    },
+    signUp: {
+      fallbackRedirectUrl: signUpRedirectUrl,
+      forceRedirectUrl: signUpRedirectUrl,
+    },
+  };
+}
