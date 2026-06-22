@@ -15,6 +15,7 @@ import { ConvexError, v } from "convex/values";
 import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { requireCurrentClerkUserId } from "./authz";
 import { mapWebPushError } from "../src/lib/push-error-reason";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -184,7 +185,8 @@ export const sendPushToSelf = action({
     body: v.string(),
     link: v.optional(v.string()),
   },
-  handler: async (ctx, { clerkUserId, title, body, link }): Promise<PushSelfResult> => {
+  handler: async (ctx, { title, body, link }): Promise<PushSelfResult> => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const subs = (await ctx.runQuery(internal.push._internalGetMySubscriptions, {
       clerkUserId,
     })) as RawPushSubscription[];

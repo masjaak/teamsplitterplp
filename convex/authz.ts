@@ -1,22 +1,9 @@
-// Phase 7 — central server-side identity helper for Convex.
+// Central server-side identity helpers for Convex.
 //
-// SECURITY STATUS (read before relying on this): this project does NOT
-// yet have Clerk↔Convex JWT configured — there is no convex/auth.config.ts
-// and the client uses a plain ConvexProvider (not ConvexProviderWithClerk),
-// so `ctx.auth.getUserIdentity()` returns null today. Until that is wired,
-// the current user identity is the CLIENT-SUPPLIED clerkUserId, which is
-// UNVERIFIED. This module is the single chokepoint that:
-//   - reads the server identity when available (future-ready), and
-//   - falls back to the client id, clearly labelled LEGACY/unverified.
-//
-// To fully secure (future, requires Clerk dashboard + a shell change —
-// out of scope for the stable-code freeze):
-//   1. Create a Clerk JWT template named "convex".
-//   2. Add convex/auth.config.ts with the Clerk issuer domain.
-//   3. Switch the client to ConvexProviderWithClerk (convex/react-clerk).
-// After that, getServerClerkUserId() returns the real subject and every
-// caller of resolveClerkUserId() upgrades to server-verified identity —
-// including auto-rejecting a client that tries to act as another user.
+// Member-owned "my" functions must call requireCurrentClerkUserId(ctx)
+// so ownership comes only from Clerk/Convex auth (`identity.subject`).
+// resolveClerkUserId remains for legacy call sites that have not been
+// hardened yet; do not use it for new user-owned reads or writes.
 
 import { ConvexError } from "convex/values";
 
@@ -44,12 +31,7 @@ function resolveIdentityDecision(
 }
 
 /**
- * The server-derived Clerk user id, or null if not available. Returns
- * null today (no JWT wired); future-ready once Clerk↔Convex is set up.
- */
-/**
- * The server-derived Clerk user id, or null if not available. Returns
- * null today (no JWT wired); future-ready once Clerk↔Convex is set up.
+ * The server-derived Clerk user id, or null if not available.
  */
 type AuthCtx = {
   auth?: { getUserIdentity?: () => Promise<{ subject?: string } | null> };
@@ -62,6 +44,23 @@ export async function getServerClerkUserId(ctx: AuthCtx): Promise<string | null>
   } catch {
     return null;
   }
+}
+
+/**
+ * Strict current-user identity for member-owned "my" functions.
+ *
+ * States:
+ * - signed_out: no Convex/Clerk identity -> Unauthorized
+ * - authenticated: use identity.subject as the only owner key
+ * - spoofed_args: caller-supplied clerkUserId is ignored by call sites
+ */
+export async function requireCurrentClerkUserId(ctx: AuthCtx): Promise<string> {
+  const identity = await ctx.auth?.getUserIdentity?.();
+  const clerkUserId = identity?.subject?.trim();
+  if (!clerkUserId) {
+    throw new ConvexError("Unauthorized");
+  }
+  return clerkUserId;
 }
 
 /**

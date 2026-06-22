@@ -5,21 +5,14 @@
 // per-room registration form). Lookups happen via `clerkUserId`
 // (string from Clerk's user.id).
 //
-// Auth model for staging:
-//   - Frontend reads the current Clerk user via `useUser()`.
-//   - Frontend passes `clerkUserId` as an argument to these
-//     mutations/queries.
-//   - Convex stores it as a plain string (no JWT verification yet).
-//
-// Production hardening (later phase): wire Convex's official Clerk
-// auth integration so the server independently verifies the JWT
-// instead of trusting the client-supplied userId. For now the
-// pattern is fine for staging since data is isolated and the
-// surface area is just profile reads/writes for the same user.
+// Auth model:
+//   - Frontend may still pass `clerkUserId` for API compatibility.
+//   - Member-owned handlers ignore that value for ownership.
+//   - Convex derives the current Clerk user from ctx.auth.getUserIdentity().
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { resolveClerkUserId } from "./authz";
+import { requireCurrentClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -70,8 +63,8 @@ function trimRequired(input: string, fieldLabel: string, max: number): string {
  */
 export const getMyProfile = query({
   args: { clerkUserId: v.string() },
-  handler: async (ctx, { clerkUserId }) => {
-    if (!clerkUserId) return null;
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const row = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -127,9 +120,7 @@ export const createProfile = mutation({
     avatar: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // Phase 9: server-derived identity (rejects client/server mismatch);
-    // legacy client id only when no server identity (signed-out/loading).
-    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
 
     // Dedupe — one profile per Clerk user.
     const existing = await ctx.db
@@ -232,8 +223,8 @@ export const updateProfile = mutation({
       avatar: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, patch }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { patch }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
 
     const row = await ctx.db
       .query("profiles")

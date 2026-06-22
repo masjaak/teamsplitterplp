@@ -6,7 +6,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { resolveClerkUserId } from "./authz";
+import { requireCurrentClerkUserId } from "./authz";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -115,21 +115,8 @@ async function hydratePreferredTeammates(ctx: any, ids: string[] | undefined) {
 
 export const getMyTournamentParticipation = query({
   args: { clerkUserId: v.optional(v.string()), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId, roomId }) => {
-    if (!clerkUserId) {
-      return {
-        isLoggedIn: false,
-        memberProfile: null,
-        participant: null,
-        preferredTeammates: [],
-        assignedTeam: null,
-        participationMode: null,
-        status: "guest",
-        canEdit: false,
-        canLeave: false,
-      };
-    }
-
+  handler: async (ctx, { roomId }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -190,11 +177,13 @@ export const listMemberPickerOptions = query({
     roomId: v.id("rooms"),
     search: v.optional(v.string()),
   },
-  handler: async (ctx, { clerkUserId, roomId, search }) => {
+  handler: async (ctx, { roomId, search }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const current = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique();
+    if (!current) return [];
     const term = normalize(search ?? "");
     const profiles = await ctx.db.query("profiles").collect();
     const roomPlayers = await ctx.db
@@ -218,7 +207,6 @@ export const listMemberPickerOptions = query({
       .slice(0, 40)
       .map((p) => ({
         _id: p._id,
-        clerkUserId: p.clerkUserId,
         whatsappName: p.whatsappName,
         ingameNickname: p.ingameNickname,
         avatar: p.avatar ?? null,
@@ -231,8 +219,8 @@ export const listMemberPickerOptions = query({
 
 export const joinTournamentSolo = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { roomId }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const [room, profile] = await Promise.all([getRoom(ctx, roomId), getProfile(ctx, clerkUserId)]);
     const existing = await findMemberPlayer(ctx, roomId, profile);
     const now = Date.now();
@@ -263,8 +251,8 @@ export const joinTournamentWithParty = mutation({
     roomId: v.id("rooms"),
     selectedMemberIds: v.array(v.id("profiles")),
   },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId, selectedMemberIds }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { roomId, selectedMemberIds }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const uniqueIds = Array.from(new Set(selectedMemberIds));
     if (uniqueIds.length === 0) {
       throw new ConvexError("Pilih minimal satu temen mabar dulu pak.");
@@ -311,8 +299,8 @@ export const joinTournamentWithParty = mutation({
 
 export const leaveTournament = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { roomId }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     await getRoom(ctx, roomId);
     const profile = await getProfile(ctx, clerkUserId);
     const existing = await findMemberPlayer(ctx, roomId, profile);

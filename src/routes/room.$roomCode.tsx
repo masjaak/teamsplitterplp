@@ -611,7 +611,6 @@ type ParticipationView = {
 
 type MemberPickerOption = {
   _id: string;
-  clerkUserId: string;
   whatsappName: string;
   ingameNickname: string;
   avatar: string | null;
@@ -637,13 +636,25 @@ function TournamentParticipationCard({
 
   const participation = useQuery(
     anyApi.tournamentParticipation.getMyTournamentParticipation,
-    isLoaded
+    isLoaded && user
       ? {
-          clerkUserId: user?.id,
+          clerkUserId: user.id,
           roomId: room.id as never,
         }
       : "skip",
   ) as ParticipationView | undefined;
+  const guestParticipation: ParticipationView = {
+    isLoggedIn: false,
+    memberProfile: null,
+    participant: null,
+    preferredTeammates: [],
+    assignedTeam: null,
+    participationMode: null,
+    status: "guest",
+    canEdit: false,
+    canLeave: false,
+  };
+  const participationView = user ? participation : guestParticipation;
 
   const [partyOpen, setPartyOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -666,7 +677,7 @@ function TournamentParticipationCard({
       : "skip",
   ) as MemberPickerOption[] | undefined;
 
-  const teamLocked = participation?.status === "assigned";
+  const teamLocked = participationView?.status === "assigned";
   const maxFriends = 4;
 
   const submitSolo = async () => {
@@ -727,7 +738,7 @@ function TournamentParticipationCard({
     });
   };
 
-  if (!isLoaded || participation === undefined) {
+  if (!isLoaded || participationView === undefined) {
     return (
       <section className="soft-card p-6 text-sm text-[var(--ink-muted)] sm:p-7">
         Memuat status turney...
@@ -735,7 +746,7 @@ function TournamentParticipationCard({
     );
   }
 
-  if (!user || !participation.isLoggedIn) {
+  if (!user || !participationView.isLoggedIn) {
     return (
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Masuk Turney</p>
@@ -760,7 +771,7 @@ function TournamentParticipationCard({
     );
   }
 
-  if (participation.status === "missing_profile") {
+  if (participationView.status === "missing_profile") {
     return (
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Profil Member</p>
@@ -788,10 +799,10 @@ function TournamentParticipationCard({
         </p>
         <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
           <div className="flex items-center gap-3">
-            <TeamLogo team={participation.assignedTeam ?? "Team"} size="md" />
+            <TeamLogo team={participationView.assignedTeam ?? "Team"} size="md" />
             <div>
               <p className="text-xs text-[var(--ink-muted)]">Team</p>
-              <p className="font-bold text-[var(--ink)]">{participation.assignedTeam}</p>
+              <p className="font-bold text-[var(--ink)]">{participationView.assignedTeam}</p>
             </div>
           </div>
         </div>
@@ -807,9 +818,9 @@ function TournamentParticipationCard({
     );
   }
 
-  const joined = participation.status === "joined";
-  const partyMode = joined && participation.participationMode === "party";
-  const cancelled = participation.status === "cancelled";
+  const joined = participationView.status === "joined";
+  const partyMode = joined && participationView.participationMode === "party";
+  const cancelled = participationView.status === "cancelled";
 
   return (
     <section className="soft-card p-6 sm:p-7">
@@ -831,24 +842,25 @@ function TournamentParticipationCard({
               : "Mau masuk pool solo atau bareng temen mabar?"}
       </p>
 
-      {participation.memberProfile && (
+      {participationView.memberProfile && (
         <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm">
           <p className="font-bold text-[var(--ink)]">
-            {participation.memberProfile.ingameNickname}
+            {participationView.memberProfile.ingameNickname}
           </p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            {participation.memberProfile.mainRole} · {participation.memberProfile.currentRank}
+            {participationView.memberProfile.mainRole} ·{" "}
+            {participationView.memberProfile.currentRank}
           </p>
         </div>
       )}
 
-      {partyMode && participation.preferredTeammates.length > 0 && (
+      {partyMode && participationView.preferredTeammates.length > 0 && (
         <div className="mt-4">
           <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
             Temen pilihan
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {participation.preferredTeammates.map((m) => (
+            {participationView.preferredTeammates.map((m) => (
               <span
                 key={m._id}
                 className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)]"

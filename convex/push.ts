@@ -12,7 +12,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import { resolveClerkUserId } from "./authz";
+import { requireCurrentClerkUserId } from "./authz";
 
 type ProfileAudienceRow = {
   participationStatus?: string;
@@ -55,7 +55,8 @@ export const getVapidPublicKey = query({
 
 export const getMySubscriptions = query({
   args: { clerkUserId: v.string() },
-  handler: async (ctx, { clerkUserId }) => {
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const rows = await ctx.db
       .query("pushSubscriptions")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -87,9 +88,9 @@ export const subscribePush = mutation({
   },
   handler: async (
     ctx,
-    { clerkUserId: clientClerkUserId, endpoint, p256dh, auth, deviceLabel, userAgent, platform },
+    { endpoint, p256dh, auth, deviceLabel, userAgent, platform },
   ) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     if (!endpoint || !p256dh || !auth) {
       throw new ConvexError("Subscription tidak valid.");
     }
@@ -138,8 +139,8 @@ export const unsubscribePush = mutation({
     clerkUserId: v.string(),
     endpoint: v.string(),
   },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, endpoint }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { endpoint }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const existing = await ctx.db
       .query("pushSubscriptions")
       .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))

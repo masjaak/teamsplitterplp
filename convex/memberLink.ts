@@ -23,7 +23,7 @@ import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
-import { resolveClerkUserId } from "./authz";
+import { requireCurrentClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Inline helpers (kept tiny + dependency-free for the Convex bundle)
@@ -183,17 +183,17 @@ export const getMyMemberLinkStatus = query({
     username: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (!args.clerkUserId) return { state: "manual_profile" as const };
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
 
     const profile = (await ctx.db
       .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique()) as (ProfileDoc & { ingameNickname?: string; mobileLegendId?: string }) | null;
 
     // 1. Already linked? (row whose matchedClerkUserId is this user)
     const linkedRow = (await ctx.db
       .query("memberDatabaseRows")
-      .withIndex("by_matchedClerkUserId", (q) => q.eq("matchedClerkUserId", args.clerkUserId))
+      .withIndex("by_matchedClerkUserId", (q) => q.eq("matchedClerkUserId", clerkUserId))
       .first()) as MemberRowDoc | null;
     if (linkedRow) {
       return { state: "already_linked" as const, linkedRow: safeMemberRow(linkedRow) };
@@ -202,7 +202,7 @@ export const getMyMemberLinkStatus = query({
     // 2. Existing claims by this user.
     const claims = await ctx.db
       .query("memberClaims")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
     const pending = claims.find((c) => c.status === "pending");
     if (pending) {
@@ -261,7 +261,7 @@ export const getMyMemberLinkStatus = query({
 
     // Drop rows owned by another user.
     const candidates = [...found.values()].filter(
-      (r) => !r.matchedClerkUserId || r.matchedClerkUserId === args.clerkUserId,
+      (r) => !r.matchedClerkUserId || r.matchedClerkUserId === clerkUserId,
     );
 
     // 4. Strong, auto-linkable, unambiguous?
@@ -270,7 +270,7 @@ export const getMyMemberLinkStatus = query({
       if (!reason) return false;
       if (r.status === "duplicate" || r.status === "inactive" || r.status === "needs_review")
         return false;
-      if (r.status === "claimed" && r.matchedClerkUserId !== args.clerkUserId) return false;
+      if (r.status === "claimed" && r.matchedClerkUserId !== clerkUserId) return false;
       return true;
     });
     if (strong.length === 1) {
@@ -309,9 +309,7 @@ export const linkMyMemberRow = mutation({
     profileMlbbId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // Central identity chokepoint: prefers server identity (future JWT),
-    // falls back to the unverified client id today, rejects mismatch/missing.
-    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const row = (await ctx.db.get(args.memberDatabaseRowId)) as MemberRowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
 
@@ -395,7 +393,7 @@ export const requestMemberClaim = mutation({
     requesterEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const clerkUserId = await resolveClerkUserId(ctx, args.clerkUserId);
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const row = (await ctx.db.get(args.memberDatabaseRowId)) as MemberRowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
     if (row.matchedClerkUserId && row.matchedClerkUserId !== clerkUserId) {
