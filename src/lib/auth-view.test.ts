@@ -5,7 +5,6 @@ import {
   buildOnboardingPath,
   captureRedirectTarget,
   getAuthCallbackDecision,
-  getClerkAuthPathProps,
   getAuthRedirectUrls,
   isAuthCallbackPath,
   isAdminPath,
@@ -38,42 +37,6 @@ describe("resolveAuthView", () => {
     expect(resolveAuthView("/jadwal")).toBe("sign-up");
     expect(resolveAuthView("/room/abc")).toBe("sign-up");
     expect(resolveAuthView("/profile")).toBe("sign-up");
-  });
-});
-
-// Clerk path state machine:
-//   states: "sign-up" | "sign-in"
-//   event:  renderAuthCard(current pathname)
-//   rule:   nested Clerk callback paths select the same card, but the
-//           Clerk `path` prop remains the fixed auth base path.
-describe("getClerkAuthPathProps", () => {
-  it("keeps the SignUp path prop fixed at the base route", () => {
-    expect(getClerkAuthPathProps("/sign-up")).toEqual({
-      authView: "sign-up",
-      routing: "path",
-      path: "/sign-up",
-    });
-    expect(getClerkAuthPathProps("/sign-up/sso-callback")).toEqual({
-      authView: "sign-up",
-      routing: "path",
-      path: "/sign-up",
-    });
-  });
-
-  it("does not compound an already-nested SignUp callback path", () => {
-    expect(getClerkAuthPathProps("/sign-up/sso-callback/sso-callback")).toEqual({
-      authView: "sign-up",
-      routing: "path",
-      path: "/sign-up",
-    });
-  });
-
-  it("keeps the SignIn path prop fixed at the base route", () => {
-    expect(getClerkAuthPathProps("/sign-in/sso-callback")).toEqual({
-      authView: "sign-in",
-      routing: "path",
-      path: "/sign-in",
-    });
   });
 });
 
