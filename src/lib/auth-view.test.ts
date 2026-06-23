@@ -95,13 +95,14 @@ describe("buildOnboardingPath", () => {
 // Clerk redirect state machine:
 //   states: "sign-in" | "sign-up"
 //   event:  auth_complete
-//   guards: optional same-origin redirect target, optional missing profile
-//   side effects: Clerk navigates to the force/fallback URL.
+//   guards: optional same-origin redirect target
+//   side effects: Clerk navigates to the neutral app URL; the signed-in
+//                 profile gate then decides /complete-profile vs app.
 //
 // Force and fallback intentionally match. OAuth callback URLs can carry
-// provider/search params; forcing the app destination prevents Clerk from
-// preserving an auth-page URL and leaving a fresh OAuth session parked on
-// /sign-in or /sign-up.
+// provider/search params; forcing a neutral app destination prevents
+// Clerk from preserving an auth-page URL while still letting the app
+// classify existing-profile vs missing-profile after the session loads.
 describe("getAuthRedirectUrls", () => {
   it("sends sign-in success to home when there is no protected return target", () => {
     expect(getAuthRedirectUrls(null).signIn).toEqual({
@@ -117,17 +118,17 @@ describe("getAuthRedirectUrls", () => {
     });
   });
 
-  it("sends sign-up success through complete-profile by default", () => {
+  it("sends sign-up success to home by default so the profile gate can classify it", () => {
     expect(getAuthRedirectUrls(null).signUp).toEqual({
-      fallbackRedirectUrl: "/complete-profile",
-      forceRedirectUrl: "/complete-profile",
+      fallbackRedirectUrl: "/",
+      forceRedirectUrl: "/",
     });
   });
 
-  it("preserves the post-onboarding target for sign-up success", () => {
+  it("sends sign-up success back to the captured route before profile gating", () => {
     expect(getAuthRedirectUrls("/jadwal").signUp).toEqual({
-      fallbackRedirectUrl: "/complete-profile?redirectTo=%2Fjadwal",
-      forceRedirectUrl: "/complete-profile?redirectTo=%2Fjadwal",
+      fallbackRedirectUrl: "/jadwal",
+      forceRedirectUrl: "/jadwal",
     });
   });
 });

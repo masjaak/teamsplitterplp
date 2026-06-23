@@ -99,22 +99,27 @@ type ClerkRedirectUrls = {
  * `forceRedirectUrl` and `fallbackRedirectUrl` intentionally match so
  * OAuth callback/search params cannot preserve an auth-page URL and
  * leave a completed session sitting on /sign-in or /sign-up.
+ *
+ * Both sign-in and sign-up complete to a neutral app route. After Clerk
+ * loads the signed-in session, `SignedInWithProfileGate` is the single
+ * state machine that decides:
+ *   - profile object -> app route
+ *   - profile null   -> /complete-profile, carrying the target
  */
 export function getAuthRedirectUrls(target: string | null): {
   signIn: ClerkRedirectUrls;
   signUp: ClerkRedirectUrls;
 } {
-  const signInRedirectUrl = target ?? "/";
-  const signUpRedirectUrl = buildOnboardingPath(target);
+  const appRedirectUrl = target ?? "/";
 
   return {
     signIn: {
-      fallbackRedirectUrl: signInRedirectUrl,
-      forceRedirectUrl: signInRedirectUrl,
+      fallbackRedirectUrl: appRedirectUrl,
+      forceRedirectUrl: appRedirectUrl,
     },
     signUp: {
-      fallbackRedirectUrl: signUpRedirectUrl,
-      forceRedirectUrl: signUpRedirectUrl,
+      fallbackRedirectUrl: appRedirectUrl,
+      forceRedirectUrl: appRedirectUrl,
     },
   };
 }
