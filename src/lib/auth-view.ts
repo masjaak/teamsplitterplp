@@ -3,6 +3,12 @@
 // (see auth-view.test.ts) and the root route stays branch-light.
 
 export type AuthView = "sign-up" | "sign-in";
+type ClerkAuthPathProps = {
+  routing: "path";
+} & (
+  | { authView: "sign-up"; path: "/sign-up" }
+  | { authView: "sign-in"; path: "/sign-in" }
+);
 
 /**
  * Which Clerk card a SIGNED-OUT visitor sees.
@@ -13,6 +19,31 @@ export type AuthView = "sign-up" | "sign-in";
  */
 export function resolveAuthView(pathname: string): AuthView {
   return pathname === "/sign-in" || pathname.startsWith("/sign-in/") ? "sign-in" : "sign-up";
+}
+
+/**
+ * Clerk path-routing props for the prebuilt auth cards.
+ *
+ * The current route can be Clerk's nested OAuth callback URL, e.g.
+ * `/sign-up/sso-callback`. Clerk still needs the stable auth base path;
+ * otherwise it can derive the callback from the current callback URL and
+ * append another `/sso-callback` segment.
+ */
+export function getClerkAuthPathProps(pathname: string): ClerkAuthPathProps {
+  const authView = resolveAuthView(pathname);
+  if (authView === "sign-in") {
+    return {
+      authView,
+      routing: "path",
+      path: "/sign-in",
+    };
+  }
+
+  return {
+    authView,
+    routing: "path",
+    path: "/sign-up",
+  };
 }
 
 /** True when `pathname` is a dedicated auth page (sign-up or sign-in). */

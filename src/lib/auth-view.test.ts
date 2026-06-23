@@ -5,6 +5,7 @@ import {
   buildOnboardingPath,
   captureRedirectTarget,
   getAuthCallbackDecision,
+  getClerkAuthPathProps,
   getAuthRedirectUrls,
   isAuthCallbackPath,
   isAdminPath,
@@ -37,6 +38,45 @@ describe("resolveAuthView", () => {
     expect(resolveAuthView("/jadwal")).toBe("sign-up");
     expect(resolveAuthView("/room/abc")).toBe("sign-up");
     expect(resolveAuthView("/profile")).toBe("sign-up");
+  });
+});
+
+// Clerk auth-card path state machine:
+//   states: "sign-up" | "sign-in"
+//   event:  renderAuthCard(current pathname)
+//   rule:   nested OAuth callback URLs select the correct card, but Clerk's
+//           `path` prop must stay at the fixed auth base route.
+describe("getClerkAuthPathProps", () => {
+  it("keeps SignUp path fixed for the base sign-up page", () => {
+    expect(getClerkAuthPathProps("/sign-up")).toEqual({
+      authView: "sign-up",
+      routing: "path",
+      path: "/sign-up",
+    });
+  });
+
+  it("keeps SignUp path fixed for Clerk's SSO callback page", () => {
+    expect(getClerkAuthPathProps("/sign-up/sso-callback")).toEqual({
+      authView: "sign-up",
+      routing: "path",
+      path: "/sign-up",
+    });
+  });
+
+  it("does not reuse a duplicated SignUp callback path", () => {
+    expect(getClerkAuthPathProps("/sign-up/sso-callback/sso-callback")).toEqual({
+      authView: "sign-up",
+      routing: "path",
+      path: "/sign-up",
+    });
+  });
+
+  it("keeps SignIn path fixed for Clerk's SSO callback page", () => {
+    expect(getClerkAuthPathProps("/sign-in/sso-callback")).toEqual({
+      authView: "sign-in",
+      routing: "path",
+      path: "/sign-in",
+    });
   });
 });
 
