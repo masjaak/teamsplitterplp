@@ -611,7 +611,6 @@ type ParticipationView = {
 
 type MemberPickerOption = {
   _id: string;
-  whatsappName: string;
   ingameNickname: string;
   avatar: string | null;
   mainRole: string;

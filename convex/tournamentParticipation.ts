@@ -7,6 +7,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireCurrentClerkUserId } from "./authz";
+import { toPreferredTeammateRow, toSafeMemberPickerOption } from "./dataStrip";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -100,15 +101,7 @@ async function hydratePreferredTeammates(ctx: any, ids: string[] | undefined) {
   for (const id of ids) {
     const profile = await ctx.db.get(id);
     if (!profile) continue;
-    rows.push({
-      _id: profile._id,
-      clerkUserId: profile.clerkUserId,
-      whatsappName: profile.whatsappName,
-      ingameNickname: profile.ingameNickname,
-      avatar: profile.avatar ?? null,
-      mainRole: profile.mainRole,
-      currentRank: profile.currentRank,
-    });
+    rows.push(toPreferredTeammateRow(profile));
   }
   return rows;
 }
@@ -205,15 +198,7 @@ export const listMemberPickerOptions = query({
       })
       .sort((a, b) => a.ingameNickname.localeCompare(b.ingameNickname))
       .slice(0, 40)
-      .map((p) => ({
-        _id: p._id,
-        whatsappName: p.whatsappName,
-        ingameNickname: p.ingameNickname,
-        avatar: p.avatar ?? null,
-        mainRole: p.mainRole,
-        currentRank: p.currentRank,
-        joinedThisTournament: joinedByClerk.has(p.clerkUserId),
-      }));
+      .map((p) => toSafeMemberPickerOption(p, joinedByClerk.has(p.clerkUserId)));
   },
 });
 

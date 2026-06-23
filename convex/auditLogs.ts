@@ -28,6 +28,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { toAdminAuditRow } from "./dataStrip";
 
 const TARGET_LABEL_MAX = 200;
 const PAYLOAD_MAX = 500;
@@ -84,16 +85,18 @@ export const createAuditLog = mutation({
 // admin panel stays light. Default limit = 20.
 export const listAuditLogsByRoom = query({
   args: {
+    adminToken: v.string(),
     roomId: v.id("rooms"),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
     const limit = Math.max(1, Math.min(args.limit ?? 20, 100));
     const rows = await ctx.db
       .query("auditLogs")
       .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", args.roomId))
       .order("desc")
       .take(limit);
-    return rows;
+    return rows.map(toAdminAuditRow);
   },
 });

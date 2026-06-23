@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Check, ChevronDown, ChevronUp, HelpCircle, X } from "lucide-react";
+import { getAdminToken } from "@/lib/admin-auth";
 
 type Summary = { yes: number; no: number; maybe: number; total: number };
 
@@ -32,13 +33,20 @@ const RESPONSE_META = {
 } as const;
 
 export function RsvpSummaryAdmin({ roomId }: { roomId: string }) {
+  const adminToken = getAdminToken();
   const summary = useQuery(anyApi.tournamentResponses.summarizeResponses, {
     roomId: roomId as never,
   }) as Summary | undefined;
-  const list = useQuery(anyApi.tournamentResponses.listResponsesForRoom, {
-    roomId: roomId as never,
-  }) as ResponseRow[] | undefined;
   const [expanded, setExpanded] = useState(false);
+  const list = useQuery(
+    anyApi.tournamentResponses.listResponsesForRoom,
+    expanded && adminToken
+      ? {
+          adminToken,
+          roomId: roomId as never,
+        }
+      : "skip",
+  ) as ResponseRow[] | undefined;
 
   if (!summary || summary.total === 0) {
     return (
@@ -110,9 +118,7 @@ export function RsvpSummaryAdmin({ roomId }: { roomId: string }) {
                     {row.currentRank && ` · ${row.currentRank}`}
                   </p>
                   {row.note && (
-                    <p className="mt-1 text-xs italic text-[var(--ink-secondary)]">
-                      "{row.note}"
-                    </p>
+                    <p className="mt-1 text-xs italic text-[var(--ink-secondary)]">"{row.note}"</p>
                   )}
                 </div>
                 <span className="shrink-0 text-[10px] text-[var(--ink-muted)]">

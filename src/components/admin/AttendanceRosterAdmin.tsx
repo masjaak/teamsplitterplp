@@ -76,20 +76,22 @@ const STATUS_META: Record<
 };
 
 export function AttendanceRosterAdmin({ roomId }: { roomId: string }) {
+  const [expanded, setExpanded] = useState(false);
   const summary = useQuery(anyApi.attendance.summarizeAttendance, {
     roomId: roomId as never,
   }) as Summary | undefined;
-  const list = useQuery(anyApi.attendance.getRoomAttendance, {
-    roomId: roomId as never,
-  }) as Row[] | undefined;
-
   const adminToken = getAdminToken();
-  const markAttendance = useAdminMutation(
-    anyApi.attendance.adminMarkAttendance,
-  );
+  const list = useQuery(
+    anyApi.attendance.getRoomAttendance,
+    expanded && adminToken
+      ? {
+          adminToken,
+          roomId: roomId as never,
+        }
+      : "skip",
+  ) as Row[] | undefined;
+  const markAttendance = useAdminMutation(anyApi.attendance.adminMarkAttendance);
   const clearAttendance = useAdminMutation(anyApi.attendance.clearAttendance);
-
-  const [expanded, setExpanded] = useState(false);
 
   if (!summary) return null;
 
@@ -98,18 +100,14 @@ export function AttendanceRosterAdmin({ roomId }: { roomId: string }) {
       <div className="soft-card p-4 text-sm text-[var(--ink-muted)]">
         <p className="font-semibold text-[var(--ink)]">Attendance</p>
         <p className="mt-1 text-xs">
-          Belum ada check-in. Member yang udah RSVP yes bisa tap Hadir
-          di /room/{roomId.slice(0, 6)}…
+          Belum ada check-in. Member yang udah RSVP yes bisa tap Hadir di /room/{roomId.slice(0, 6)}
+          …
         </p>
       </div>
     );
   }
 
-  const handleMark = async (
-    clerkUserId: string,
-    nickname: string,
-    status: Status,
-  ) => {
+  const handleMark = async (clerkUserId: string, nickname: string, status: Status) => {
     try {
       await markAttendance({
         clerkUserId,
@@ -191,10 +189,10 @@ export function AttendanceRosterAdmin({ roomId }: { roomId: string }) {
                     <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
                       {meta.label}
                       {row.checkInAt &&
-                        ` · ${new Date(row.checkInAt).toLocaleTimeString(
-                          "id-ID",
-                          { hour: "2-digit", minute: "2-digit" },
-                        )}`}
+                        ` · ${new Date(row.checkInAt).toLocaleTimeString("id-ID", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}`}
                       {row.checkInMethod &&
                         ` · ${row.checkInMethod === "self" ? "self check-in" : "admin marked"}`}
                       {row.mainRole && ` · ${row.mainRole}`}
@@ -210,32 +208,26 @@ export function AttendanceRosterAdmin({ roomId }: { roomId: string }) {
                 {/* Quick actions */}
                 {adminToken && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(["present", "late", "absent", "no_show"] as const).map(
-                      (s) => {
-                        if (s === row.status) return null;
-                        const m = STATUS_META[s];
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() =>
-                              handleMark(row.clerkUserId, row.ingameNickname, s)
-                            }
-                            className={
-                              "inline-flex items-center gap-1 rounded-full border border-[var(--line)] px-2 py-0.5 text-[10px] font-bold transition-colors hover:" +
-                              m.bg
-                            }
-                          >
-                            {m.label}
-                          </button>
-                        );
-                      },
-                    )}
+                    {(["present", "late", "absent", "no_show"] as const).map((s) => {
+                      if (s === row.status) return null;
+                      const m = STATUS_META[s];
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => handleMark(row.clerkUserId, row.ingameNickname, s)}
+                          className={
+                            "inline-flex items-center gap-1 rounded-full border border-[var(--line)] px-2 py-0.5 text-[10px] font-bold transition-colors hover:" +
+                            m.bg
+                          }
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
                     <button
                       type="button"
-                      onClick={() =>
-                        handleClear(row.clerkUserId, row.ingameNickname)
-                      }
+                      onClick={() => handleClear(row.clerkUserId, row.ingameNickname)}
                       className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/5 px-2 py-0.5 text-[10px] font-bold text-red-700 hover:bg-red-500/10"
                     >
                       <X className="h-3 w-3" /> Clear
@@ -257,10 +249,7 @@ function Pill({ kind, count }: { kind: Status; count: number }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-1 rounded-full px-2 py-1 " +
-        meta.bg +
-        " " +
-        meta.text
+        "inline-flex items-center gap-1 rounded-full px-2 py-1 " + meta.bg + " " + meta.text
       }
     >
       <Icon className="h-3 w-3" /> {count} {meta.label.toLowerCase()}

@@ -1,8 +1,10 @@
 // Phase 8 — Match attendance (DB layer).
 //
 // Member self-check-ins or admin marks present/late/absent/no_show.
-// One row per (clerkUserId, roomId). Reads are public; writes split:
-//   - selfCheckIn          → public (member writes own attendance)
+// One row per (clerkUserId, roomId). Reads/writes split:
+//   - getMyAttendance      → owner-only
+//   - getRoomAttendance    → admin-only detail view
+//   - selfCheckIn          → member writes own attendance
 //   - adminMarkAttendance  → admin-gated
 //
 // Cron-driven actions live in `attendanceActions.ts` ("use node").
@@ -12,6 +14,7 @@ import { internalMutation, internalQuery, mutation, query } from "./_generated/s
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
+import { toAdminAttendanceRow } from "./dataStrip";
 
 // ---------------------------------------------------------------------------
 // Public reads
@@ -40,8 +43,9 @@ export const getMyAttendance = query({
 });
 
 export const getRoomAttendance = query({
-  args: { roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
+  args: { adminToken: v.string(), roomId: v.id("rooms") },
+  handler: async (ctx, { adminToken, roomId }) => {
+    await requireAdmin(ctx, adminToken);
     const rows = await ctx.db
       .query("matchAttendance")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
@@ -54,18 +58,7 @@ export const getRoomAttendance = query({
           .query("profiles")
           .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
           .first();
-        return {
-          _id: row._id,
-          clerkUserId: row.clerkUserId,
-          status: row.status,
-          checkInAt: row.checkInAt ?? null,
-          checkInMethod: row.checkInMethod ?? null,
-          notes: row.notes ?? null,
-          updatedAt: row.updatedAt,
-          ingameNickname: profile?.ingameNickname ?? "(unknown)",
-          mainRole: profile?.mainRole ?? null,
-          currentRank: profile?.currentRank ?? null,
-        };
+        return toAdminAttendanceRow(row, profile);
       }),
     );
     return enriched;

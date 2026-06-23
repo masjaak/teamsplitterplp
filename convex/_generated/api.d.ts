@@ -22,6 +22,7 @@ import type * as brackets from "../brackets.js";
 import type * as community from "../community.js";
 import type * as communityStats from "../communityStats.js";
 import type * as crons from "../crons.js";
+import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as memberDatabase from "../memberDatabase.js";
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   community: typeof community;
   communityStats: typeof communityStats;
   crons: typeof crons;
+  dataStrip: typeof dataStrip;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
   memberDatabase: typeof memberDatabase;

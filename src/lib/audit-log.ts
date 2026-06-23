@@ -68,6 +68,7 @@ export async function listAuditLogsByRoom(
 ): Promise<AuditLogRow[]> {
   try {
     const rows = (await client().query(api.auditLogs.listAuditLogsByRoom, {
+      adminToken: getAdminToken() ?? "",
       roomId: roomId as Id<"rooms">,
       limit,
     })) as Array<AuditLogRow & { _id: string }>;

@@ -5,18 +5,19 @@
 // `setMyResponse` is upsert-style: insert on first call, patch on
 // subsequent calls.
 //
-// Reads (`getMyResponse`, `summarizeResponses`, `listResponsesForRoom`)
-// are PUBLIC — community is transparent, members can see who's
-// available before deciding to commit.
+// Reads split by exposure:
+//   - getMyResponse is owner-only
+//   - summarizeResponses is public aggregate-only
+//   - listResponsesForRoom is admin-only detail data because notes are free text
 //
-// Writes (`setMyResponse`) are PUBLIC by design: members write their
-// own response. The clerkUserId arg is currently frontend-trusted (no
-// JWT integration yet); pre-prod migration will move this to
-// `ctx.auth.getUserIdentity()` once Convex+Clerk JWT is wired.
+// Writes (`setMyResponse`) are member-owned: the caller identity is derived
+// from `ctx.auth.getUserIdentity()` and the client clerkUserId arg is ignored.
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+import { toAdminTournamentResponseRow } from "./dataStrip";
 
 const RESPONSE_VALUES = ["yes", "no", "maybe"] as const;
 type Response = (typeof RESPONSE_VALUES)[number];
@@ -59,13 +60,13 @@ export const summarizeResponses = query({
 });
 
 /**
- * Returns full list with member names joined from `profiles`. Admin
- * uses this to see who responded what. Public for transparency, but
- * we redact email/phone PII — only show display nickname.
+ * Returns full list with member names joined from `profiles`.
+ * Admin-only because RSVP notes are free text and may be private.
  */
 export const listResponsesForRoom = query({
-  args: { roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
+  args: { adminToken: v.string(), roomId: v.id("rooms") },
+  handler: async (ctx, { adminToken, roomId }) => {
+    await requireAdmin(ctx, adminToken);
     const rows = await ctx.db
       .query("tournamentResponses")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
@@ -77,19 +78,9 @@ export const listResponsesForRoom = query({
       rows.map(async (row) => {
         const profile = await ctx.db
           .query("profiles")
-          .withIndex("by_clerkUserId", (q) =>
-            q.eq("clerkUserId", row.clerkUserId),
-          )
+          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
           .first();
-        return {
-          _id: row._id,
-          response: row.response,
-          note: row.note ?? null,
-          updatedAt: row.updatedAt,
-          ingameNickname: profile?.ingameNickname ?? "(unknown)",
-          mainRole: profile?.mainRole ?? null,
-          currentRank: profile?.currentRank ?? null,
-        };
+        return toAdminTournamentResponseRow(row, profile);
       }),
     );
     return enriched;
@@ -104,11 +95,7 @@ export const setMyResponse = mutation({
   args: {
     clerkUserId: v.string(),
     roomId: v.id("rooms"),
-    response: v.union(
-      v.literal("yes"),
-      v.literal("no"),
-      v.literal("maybe"),
-    ),
+    response: v.union(v.literal("yes"), v.literal("no"), v.literal("maybe")),
     note: v.optional(v.string()),
   },
   handler: async (ctx, { roomId, response, note }) => {

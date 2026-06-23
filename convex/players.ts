@@ -15,6 +15,7 @@ import {
   checkRosterOperation,
 } from "../src/lib/roster-lock-state";
 import { requireAdmin } from "./admin_auth";
+import { toPublicPlayerRow } from "./dataStrip";
 
 // ---------------------------------------------------------------------------
 // Portal maintenance guard — defense in depth.
@@ -47,7 +48,7 @@ export const listPlayers = query({
   args: {},
   handler: async (ctx) => {
     const players = await ctx.db.query("players").collect();
-    return players.sort((a, b) => a.createdAt - b.createdAt);
+    return players.sort((a, b) => a.createdAt - b.createdAt).map(toPublicPlayerRow);
   },
 });
 
@@ -70,7 +71,7 @@ export const listPlayersByRoom = query({
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
       .collect();
-    return rows.sort((a, b) => a.createdAt - b.createdAt);
+    return rows.sort((a, b) => a.createdAt - b.createdAt).map(toPublicPlayerRow);
   },
 });
 
@@ -159,7 +160,7 @@ export const listEligibleSubstitutes = query({
       if (aTn !== bTn) return aTn.localeCompare(bTn);
       return (a.nickname ?? "").localeCompare(b.nickname ?? "");
     });
-    return candidates;
+    return candidates.map(toPublicPlayerRow);
   },
 });
 

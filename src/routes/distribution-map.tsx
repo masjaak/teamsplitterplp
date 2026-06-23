@@ -60,18 +60,15 @@ function DashboardPage() {
     | undefined;
 
   const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
-  // Live re-aggregation: when the snapshot ships with raw members,
-  // we re-run aggregateByCity / aggregateByProvince on every render
-  // so improvements to the alias / city-coords / province-resolver
-  // tables reach the dashboard WITHOUT requiring an admin re-upload.
-  // Legacy snapshots (no members field) fall through to the cached
-  // `data` blob so old uploads keep rendering identically to before.
+  // Public snapshots expose aggregate `data` only. Admin snapshots may
+  // include raw `members`, but this public route intentionally renders
+  // from the cached aggregate blob when members are absent.
   const liveData = useMemo<SnapshotData | null>(() => {
     if (!snapshot) return null;
     if (snapshot.members && snapshot.members.length > 0) {
-      // Snapshot was published with the long-term refactor in
-      // place — re-aggregate from raw rows so every alias / parser
-      // improvement applies live.
+      // Defensive compatibility for admin-shaped rows in tests/local
+      // tooling. Public Convex queries strip raw members before this
+      // route receives them.
       const normalised = snapshot.members.map((m) => ({
         ...m,
         province: resolveProvince(m.city, m.province),

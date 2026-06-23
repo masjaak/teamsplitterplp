@@ -66,7 +66,11 @@ function defaultName() {
 }
 
 function CommunityAnalytics() {
-  const rows = useQuery(anyApi.distributionSnapshots.listAll, {}) as SnapshotRow[] | null | undefined;
+  const adminToken = getAdminToken();
+  const rows = useQuery(
+    anyApi.distributionSnapshots.listAdmin,
+    adminToken ? { adminToken } : "skip",
+  ) as SnapshotRow[] | null | undefined;
   const snapshots = useMemo(() => (rows ? rows.map(rowToSnapshot) : []), [rows]);
   const slowLoading = useSlowLoading(rows === undefined);
 
