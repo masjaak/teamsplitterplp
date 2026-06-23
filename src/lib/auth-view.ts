@@ -25,6 +25,11 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
+/** True for the neutral post-auth callback route. */
+export function isAuthCallbackPath(pathname: string): boolean {
+  return pathname === "/auth-callback" || pathname.startsWith("/auth-callback/");
+}
+
 /**
  * True when `pathname` lives under the admin section.
  *
@@ -75,7 +80,12 @@ export function captureRedirectTarget(pathname: string, search = ""): string | n
     // (don't silently fall through to an off-origin target).
     return sanitizeInternalPath(params.get("redirectTo"));
   }
-  if (pathname === "/" || pathname === "/complete-profile" || isAuthPath(pathname)) {
+  if (
+    pathname === "/" ||
+    pathname === "/complete-profile" ||
+    isAuthPath(pathname) ||
+    isAuthCallbackPath(pathname)
+  ) {
     return null;
   }
   return sanitizeInternalPath(pathname + search);
@@ -86,6 +96,11 @@ export function buildOnboardingPath(target: string | null): string {
   return target
     ? `/complete-profile?redirectTo=${encodeURIComponent(target)}`
     : "/complete-profile";
+}
+
+/** Auth callback URL, carrying the post-profile-gate return target if any. */
+export function buildAuthCallbackPath(target: string | null): string {
+  return target ? `/auth-callback?redirectTo=${encodeURIComponent(target)}` : "/auth-callback";
 }
 
 type ClerkRedirectUrls = {
@@ -110,7 +125,7 @@ export function getAuthRedirectUrls(target: string | null): {
   signIn: ClerkRedirectUrls;
   signUp: ClerkRedirectUrls;
 } {
-  const appRedirectUrl = target ?? "/";
+  const appRedirectUrl = buildAuthCallbackPath(target);
 
   return {
     signIn: {
@@ -122,4 +137,55 @@ export function getAuthRedirectUrls(target: string | null): {
       forceRedirectUrl: appRedirectUrl,
     },
   };
+}
+
+type AuthCallbackDecisionInput = {
+  clerkLoaded: boolean;
+  signedIn: boolean;
+  convexLoading: boolean;
+  convexAuthenticated: boolean;
+  profileState: "loading" | "null" | "object" | "error";
+  redirectTo: string | null;
+};
+
+export type AuthCallbackDecision =
+  | { state: "loading" }
+  | { state: "convex-auth-error" }
+  | { state: "redirect"; to: string };
+
+function buildSignInFailurePath(target: string | null): string {
+  const params = new URLSearchParams({ oauth: "failed" });
+  if (target) params.set("redirectTo", target);
+  return `/sign-in?${params.toString()}`;
+}
+
+/**
+ * Post-auth callback state machine.
+ *
+ * States:
+ * - Clerk loading -> loading
+ * - signed out after Clerk load -> sign-in failure
+ * - signed in while Convex auth/profile is loading -> loading
+ * - Clerk signed in but Convex unauthenticated -> retry/error state
+ * - profile null -> onboarding
+ * - profile object -> app target
+ */
+export function getAuthCallbackDecision({
+  clerkLoaded,
+  signedIn,
+  convexLoading,
+  convexAuthenticated,
+  profileState,
+  redirectTo,
+}: AuthCallbackDecisionInput): AuthCallbackDecision {
+  if (!clerkLoaded) return { state: "loading" };
+  if (!signedIn) return { state: "redirect", to: buildSignInFailurePath(redirectTo) };
+  if (convexLoading) return { state: "loading" };
+  if (!convexAuthenticated) return { state: "convex-auth-error" };
+  if (profileState === "loading") return { state: "loading" };
+  if (profileState === "error") return { state: "convex-auth-error" };
+  if (profileState === "null") {
+    return { state: "redirect", to: buildOnboardingPath(redirectTo) };
+  }
+  return { state: "redirect", to: redirectTo ?? "/" };
 }

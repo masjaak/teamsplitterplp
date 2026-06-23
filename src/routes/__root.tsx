@@ -30,6 +30,7 @@ import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
 import {
   isAdminPath,
+  isAuthCallbackPath,
   isAuthPath,
   isPublicMarketingPath,
   resolveAuthView,
@@ -325,6 +326,7 @@ function RootComponent() {
   // Clerk first. See `auth-view.test.ts → isAdminPath` for the
   // state machine guard.
   const isAdminRoute = isAdminPath(pathname);
+  const isAuthCallbackRoute = isAuthCallbackPath(pathname);
   // Public marketing / public-safe pages (landing, /about, /turnamen,
   // /faq, /map) render for SIGNED-OUT visitors too — no Clerk wall.
   const isPublicMarketingRoute = isPublicMarketingPath(pathname);
@@ -453,7 +455,10 @@ function RootComponent() {
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-              {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute ? (
+              {isPublicRoomRoute ||
+              isAdminRoute ||
+              isPublicMarketingRoute ||
+              isAuthCallbackRoute ? (
                 <Outlet />
               ) : (
                 <>
@@ -538,6 +543,7 @@ function SignedInWithProfileGate() {
   const router = useRouter();
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
+  const onAuthCallbackPath = isAuthCallbackPath(pathname);
   const onPublicRoomPath = pathname.startsWith("/room/");
   // Admin paths run their own AdminLoginGate; they must not be
   // diverted to /complete-profile when a Clerk user happens to
@@ -548,7 +554,7 @@ function SignedInWithProfileGate() {
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
-    userLoaded && user ? { clerkUserId: user.id } : "skip",
+    userLoaded && user && !onAuthCallbackPath ? { clerkUserId: user.id } : "skip",
   ) as
     | {
         _id: string;
@@ -559,6 +565,14 @@ function SignedInWithProfileGate() {
       }
     | null
     | undefined;
+
+  if (onAuthCallbackPath) {
+    return (
+      <RouteErrorBoundary>
+        <Outlet />
+      </RouteErrorBoundary>
+    );
+  }
 
   // Loading state — Clerk user still resolving OR profile query still
   // in flight.

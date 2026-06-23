@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildAuthCallbackPath,
   buildOnboardingPath,
   captureRedirectTarget,
+  getAuthCallbackDecision,
   getAuthRedirectUrls,
+  isAuthCallbackPath,
   isAdminPath,
   isAuthPath,
   isPublicMarketingPath,
@@ -52,6 +55,19 @@ describe("isAuthPath", () => {
   });
 });
 
+describe("isAuthCallbackPath", () => {
+  it("is true for the dedicated post-auth callback path", () => {
+    expect(isAuthCallbackPath("/auth-callback")).toBe(true);
+    expect(isAuthCallbackPath("/auth-callback/extra")).toBe(true);
+  });
+
+  it("is false for sign-in/sign-up and app routes", () => {
+    expect(isAuthCallbackPath("/sign-in")).toBe(false);
+    expect(isAuthCallbackPath("/sign-up")).toBe(false);
+    expect(isAuthCallbackPath("/")).toBe(false);
+  });
+});
+
 // Redirect preservation: a signed-out visitor who lands on a protected
 // page should return there after sign-up/sign-in + onboarding.
 describe("captureRedirectTarget", () => {
@@ -60,6 +76,7 @@ describe("captureRedirectTarget", () => {
     expect(captureRedirectTarget("/sign-up", "")).toBeNull();
     expect(captureRedirectTarget("/sign-in", "")).toBeNull();
     expect(captureRedirectTarget("/complete-profile", "")).toBeNull();
+    expect(captureRedirectTarget("/auth-callback", "")).toBeNull();
   });
 
   it("captures a real protected page (with its query)", () => {
@@ -92,6 +109,16 @@ describe("buildOnboardingPath", () => {
   });
 });
 
+describe("buildAuthCallbackPath", () => {
+  it("is bare callback when there is nothing to return to", () => {
+    expect(buildAuthCallbackPath(null)).toBe("/auth-callback");
+  });
+
+  it("carries the redirect target encoded", () => {
+    expect(buildAuthCallbackPath("/room/abc")).toBe("/auth-callback?redirectTo=%2Froom%2Fabc");
+  });
+});
+
 // Clerk redirect state machine:
 //   states: "sign-in" | "sign-up"
 //   event:  auth_complete
@@ -104,32 +131,137 @@ describe("buildOnboardingPath", () => {
 // Clerk from preserving an auth-page URL while still letting the app
 // classify existing-profile vs missing-profile after the session loads.
 describe("getAuthRedirectUrls", () => {
-  it("sends sign-in success to home when there is no protected return target", () => {
+  it("sends sign-in success to the neutral callback when there is no return target", () => {
     expect(getAuthRedirectUrls(null).signIn).toEqual({
-      fallbackRedirectUrl: "/",
-      forceRedirectUrl: "/",
+      fallbackRedirectUrl: "/auth-callback",
+      forceRedirectUrl: "/auth-callback",
     });
   });
 
-  it("sends sign-in success back to the captured protected route", () => {
+  it("sends sign-in success to callback with the captured protected route", () => {
     expect(getAuthRedirectUrls("/jadwal?tab=besok").signIn).toEqual({
-      fallbackRedirectUrl: "/jadwal?tab=besok",
-      forceRedirectUrl: "/jadwal?tab=besok",
+      fallbackRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
+      forceRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
     });
   });
 
-  it("sends sign-up success to home by default so the profile gate can classify it", () => {
+  it("sends sign-up success to the neutral callback by default", () => {
     expect(getAuthRedirectUrls(null).signUp).toEqual({
-      fallbackRedirectUrl: "/",
-      forceRedirectUrl: "/",
+      fallbackRedirectUrl: "/auth-callback",
+      forceRedirectUrl: "/auth-callback",
     });
   });
 
-  it("sends sign-up success back to the captured route before profile gating", () => {
+  it("sends sign-up success to callback with the captured route", () => {
     expect(getAuthRedirectUrls("/jadwal").signUp).toEqual({
-      fallbackRedirectUrl: "/jadwal",
-      forceRedirectUrl: "/jadwal",
+      fallbackRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal",
+      forceRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal",
     });
+  });
+});
+
+// Auth callback state machine:
+//   states: Clerk loading, signed out, Convex loading, Convex auth
+//           unavailable, profile loading/null/object
+//   event:  auth callback route rendered after Clerk success
+//   guards: same-origin redirectTo already sanitized by captureRedirectTarget
+//   side effects: route component performs hard navigation for redirect states
+describe("getAuthCallbackDecision", () => {
+  const signedInBase = {
+    clerkLoaded: true,
+    signedIn: true,
+    convexLoading: false,
+    convexAuthenticated: true,
+    profileState: "object" as const,
+    redirectTo: null,
+  };
+
+  it("keeps loading while Clerk is loading", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        clerkLoaded: false,
+        signedIn: false,
+        convexAuthenticated: false,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "loading" });
+  });
+
+  it("sends signed-out users to sign-in with OAuth failure marker", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        signedIn: false,
+        convexAuthenticated: false,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "redirect", to: "/sign-in?oauth=failed" });
+  });
+
+  it("keeps loading while Convex auth is loading", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        convexLoading: true,
+        convexAuthenticated: false,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "loading" });
+  });
+
+  it("shows retry state when Clerk is signed in but Convex is not authenticated", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        convexAuthenticated: false,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "convex-auth-error" });
+  });
+
+  it("keeps loading while the profile query is unresolved", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "loading" });
+  });
+
+  it("sends signed-in users without a profile to onboarding", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        profileState: "null",
+      }),
+    ).toEqual({ state: "redirect", to: "/complete-profile" });
+  });
+
+  it("preserves a safe redirect target through onboarding", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        profileState: "null",
+        redirectTo: "/room/abc",
+      }),
+    ).toEqual({
+      state: "redirect",
+      to: "/complete-profile?redirectTo=%2Froom%2Fabc",
+    });
+  });
+
+  it("sends signed-in users with a profile home by default", () => {
+    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/" });
+  });
+
+  it("sends signed-in users with a profile to their safe redirect target", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        redirectTo: "/jadwal?tab=besok",
+      }),
+    ).toEqual({ state: "redirect", to: "/jadwal?tab=besok" });
   });
 });
 
