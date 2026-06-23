@@ -188,16 +188,13 @@ function CompleteProfile() {
             </span>
             .
           </p>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Bukan kamu?{" "}
-            <button
-              type="button"
-              onClick={() => signOut({ redirectUrl: "/sign-in" })}
-              className="font-semibold text-[var(--accent)] underline-offset-4 transition hover:underline"
-            >
-              Ganti akun
-            </button>
-          </p>
+          <button
+            type="button"
+            onClick={() => signOut({ redirectUrl: "/sign-in" })}
+            className="mt-2 w-full rounded-[14px] border border-current px-4 py-2 text-sm font-medium opacity-60 transition-opacity hover:opacity-100"
+          >
+            Bukan kamu? Ganti akun
+          </button>
         </header>
 
         <OnboardingFlow
