@@ -191,10 +191,11 @@ function CompleteProfile() {
           <button
             type="button"
             onClick={() => signOut({ redirectUrl: "/sign-in" })}
-            className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:border-amber-300 hover:bg-amber-100 active:border-amber-400 active:bg-amber-200 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] focus-visible:outline-none"
+            className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-secondary)] shadow-sm transition-colors hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:border-[var(--ink-secondary)] active:bg-[var(--surface-body)] focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] focus-visible:outline-none"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Bukan akun kamu? Ganti akun
+            <span>Bukan akun kamu?</span>
+            <span className="font-semibold text-[var(--ink)]">Ganti akun</span>
           </button>
         </header>
 
