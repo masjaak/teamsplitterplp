@@ -15,7 +15,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";import { extractErrorMessage } from "@/lib/errors";
@@ -56,6 +56,7 @@ type LinkStatus =
 
 function CompleteProfile() {
   const { user, isLoaded } = useUser();
+  const { signOut } = useClerk();
   const createProfile = useMutation(anyApi.profiles.createProfile);
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const slowLoading = useSlowLoading(!isLoaded || !user);
@@ -186,6 +187,16 @@ function CompleteProfile() {
               {user.primaryEmailAddress?.emailAddress ?? user.id}
             </span>
             .
+          </p>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Bukan kamu?{" "}
+            <button
+              type="button"
+              onClick={() => signOut({ redirectUrl: "/sign-in" })}
+              className="font-semibold text-[var(--accent)] underline-offset-4 transition hover:underline"
+            >
+              Ganti akun
+            </button>
           </p>
         </header>
 
