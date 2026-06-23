@@ -33,10 +33,10 @@ import {
   isAuthCallbackPath,
   isAuthPath,
   isPublicMarketingPath,
-  resolveAuthView,
   captureRedirectTarget,
   buildOnboardingPath,
   getAuthRedirectUrls,
+  getClerkAuthPathProps,
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
@@ -318,7 +318,8 @@ function RootComponent() {
   // — only the visible Clerk card differs.
   const router = useRouter();
   const pathname = router.state.location.pathname;
-  const authView = resolveAuthView(pathname);
+  const clerkAuthPathProps = getClerkAuthPathProps(pathname);
+  const authView = clerkAuthPathProps.authView;
   const isPublicRoomRoute = pathname.startsWith("/room/");
   // Admin routes own their auth via AdminLoginGate (server-side
   // adminToken). Treat them like public-room paths in this Clerk
@@ -499,6 +500,8 @@ function RootComponent() {
                         <div className="mt-6 w-full">
                           {authView === "sign-in" ? (
                             <SignIn
+                              routing={clerkAuthPathProps.routing}
+                              path={clerkAuthPathProps.path}
                               signUpUrl="/sign-up"
                               fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
                               forceRedirectUrl={authRedirectUrls.signIn.forceRedirectUrl}
@@ -506,6 +509,8 @@ function RootComponent() {
                             />
                           ) : (
                             <SignUp
+                              routing={clerkAuthPathProps.routing}
+                              path={clerkAuthPathProps.path}
                               signInUrl="/sign-in"
                               fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
                               forceRedirectUrl={authRedirectUrls.signUp.forceRedirectUrl}
