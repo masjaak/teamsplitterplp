@@ -105,15 +105,14 @@ export function buildAuthCallbackPath(target: string | null): string {
 
 type ClerkRedirectUrls = {
   fallbackRedirectUrl: string;
-  forceRedirectUrl: string;
 };
 
 /**
- * Clerk auth-complete destinations.
+ * Clerk auth fallback destinations.
  *
- * `forceRedirectUrl` and `fallbackRedirectUrl` intentionally match so
- * OAuth callback/search params cannot preserve an auth-page URL and
- * leave a completed session sitting on /sign-in or /sign-up.
+ * OAuth providers need Clerk to own the callback flow. Keep this as a
+ * fallback only; do not force the redirect away from Clerk's OAuth
+ * callback while the provider handshake is still in progress.
  *
  * Both sign-in and sign-up complete to a neutral app route. After Clerk
  * loads the signed-in session, `SignedInWithProfileGate` is the single
@@ -130,11 +129,9 @@ export function getAuthRedirectUrls(target: string | null): {
   return {
     signIn: {
       fallbackRedirectUrl: appRedirectUrl,
-      forceRedirectUrl: appRedirectUrl,
     },
     signUp: {
       fallbackRedirectUrl: appRedirectUrl,
-      forceRedirectUrl: appRedirectUrl,
     },
   };
 }

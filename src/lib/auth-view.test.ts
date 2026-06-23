@@ -119,43 +119,37 @@ describe("buildAuthCallbackPath", () => {
   });
 });
 
-// Clerk redirect state machine:
+// Clerk fallback redirect state machine:
 //   states: "sign-in" | "sign-up"
 //   event:  auth_complete
 //   guards: optional same-origin redirect target
-//   side effects: Clerk navigates to the neutral app URL; the signed-in
+//   side effects: Clerk may navigate to the neutral app URL; the signed-in
 //                 profile gate then decides /complete-profile vs app.
 //
-// Force and fallback intentionally match. OAuth callback URLs can carry
-// provider/search params; forcing a neutral app destination prevents
-// Clerk from preserving an auth-page URL while still letting the app
-// classify existing-profile vs missing-profile after the session loads.
+// OAuth providers need Clerk to own the callback flow. Do not force the
+// callback redirect; keep only a fallback destination for completed auth.
 describe("getAuthRedirectUrls", () => {
   it("sends sign-in success to the neutral callback when there is no return target", () => {
     expect(getAuthRedirectUrls(null).signIn).toEqual({
       fallbackRedirectUrl: "/auth-callback",
-      forceRedirectUrl: "/auth-callback",
     });
   });
 
   it("sends sign-in success to callback with the captured protected route", () => {
     expect(getAuthRedirectUrls("/jadwal?tab=besok").signIn).toEqual({
       fallbackRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
-      forceRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal%3Ftab%3Dbesok",
     });
   });
 
   it("sends sign-up success to the neutral callback by default", () => {
     expect(getAuthRedirectUrls(null).signUp).toEqual({
       fallbackRedirectUrl: "/auth-callback",
-      forceRedirectUrl: "/auth-callback",
     });
   });
 
   it("sends sign-up success to callback with the captured route", () => {
     expect(getAuthRedirectUrls("/jadwal").signUp).toEqual({
       fallbackRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal",
-      forceRedirectUrl: "/auth-callback?redirectTo=%2Fjadwal",
     });
   });
 });

@@ -501,14 +501,12 @@ function RootComponent() {
                             <SignIn
                               signUpUrl="/sign-up"
                               fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
-                              forceRedirectUrl={authRedirectUrls.signIn.forceRedirectUrl}
                               appearance={AUTH_CARD_APPEARANCE}
                             />
                           ) : (
                             <SignUp
                               signInUrl="/sign-in"
                               fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
-                              forceRedirectUrl={authRedirectUrls.signUp.forceRedirectUrl}
                               appearance={AUTH_CARD_APPEARANCE}
                             />
                           )}
