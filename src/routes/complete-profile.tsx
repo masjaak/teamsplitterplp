@@ -17,7 +17,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
-import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
+import { CheckCircle2, UserCheck, Clock, ShieldQuestion, RefreshCw } from "lucide-react";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
@@ -191,9 +191,10 @@ function CompleteProfile() {
           <button
             type="button"
             onClick={() => signOut({ redirectUrl: "/sign-in" })}
-            className="mt-2 w-full rounded-[14px] border border-current px-4 py-2 text-sm font-medium opacity-60 transition-opacity hover:opacity-100"
+            className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:border-amber-300 hover:bg-amber-100 active:border-amber-400 active:bg-amber-200 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] focus-visible:outline-none"
           >
-            Bukan kamu? Ganti akun
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Bukan akun kamu? Ganti akun
           </button>
         </header>
 
