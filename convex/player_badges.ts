@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { ConvexError } from "convex/values";
 import { requireAdmin } from "./admin_auth";
+import { requireCurrentClerkUserId } from "./authz";
 
 function normalizeNick(s: string): string {
   return s.trim().toLowerCase();
@@ -53,7 +54,6 @@ export const removePlayerBadge = mutation({
   },
 });
 
-
 // ---------------------------------------------------------------------------
 // Phase 9 — Member-side + auto-award badges.
 // ---------------------------------------------------------------------------
@@ -61,7 +61,8 @@ export const removePlayerBadge = mutation({
 /** Member queries their own badges, joined via profile.ingameNickname. */
 export const getMyBadges = query({
   args: { clerkUserId: v.string() },
-  handler: async (ctx, { clerkUserId }) => {
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -92,7 +93,10 @@ export const listBadgesForNicknames = query({
   args: { nicknames: v.array(v.string()) },
   handler: async (ctx, { nicknames }) => {
     if (nicknames.length === 0) return {};
-    const result: Record<string, Array<{ label: string; tier: string; season: number | null }>> = {};
+    const result: Record<
+      string,
+      Array<{ label: string; tier: string; season: number | null }>
+    > = {};
     for (const nick of nicknames) {
       const norm = normalizeNick(nick);
       const rows = await ctx.db
@@ -154,9 +158,8 @@ export const autoAwardChampionBadges = mutation({
       .collect();
 
     // Pure derivation.
-    const { deriveBracketBadgeAwards, dedupeAgainstExisting } = await import(
-      "../src/lib/badge-award-rules"
-    );
+    const { deriveBracketBadgeAwards, dedupeAgainstExisting } =
+      await import("../src/lib/badge-award-rules");
     const derived = deriveBracketBadgeAwards({
       bracket: {
         status: bracket.status,

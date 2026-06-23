@@ -20,6 +20,8 @@ const MEMBER_OWNED_FUNCTIONS: MemberOwnedFunction[] = [
   { file: "tournamentResponses.ts", name: "getMyResponse", kind: "query" },
   { file: "tournamentParticipation.ts", name: "getMyTournamentParticipation", kind: "query" },
   { file: "tournamentParticipation.ts", name: "listMemberPickerOptions", kind: "query" },
+  { file: "player_badges.ts", name: "getMyBadges", kind: "query" },
+  { file: "playerHistory.ts", name: "getPlayerHistory", kind: "query" },
   { file: "profiles.ts", name: "createProfile", kind: "mutation" },
   { file: "profiles.ts", name: "updateProfile", kind: "mutation" },
   { file: "push.ts", name: "subscribePush", kind: "mutation" },
@@ -32,6 +34,7 @@ const MEMBER_OWNED_FUNCTIONS: MemberOwnedFunction[] = [
   { file: "tournamentParticipation.ts", name: "joinTournamentSolo", kind: "mutation" },
   { file: "tournamentParticipation.ts", name: "joinTournamentWithParty", kind: "mutation" },
   { file: "tournamentParticipation.ts", name: "leaveTournament", kind: "mutation" },
+  { file: "playerHistory.ts", name: "logCalendarEngagement", kind: "mutation" },
 ];
 
 function readConvexFile(file: string) {

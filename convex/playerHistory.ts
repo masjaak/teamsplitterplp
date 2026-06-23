@@ -8,7 +8,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import { resolveClerkUserId } from "./authz";
+import { requireCurrentClerkUserId } from "./authz";
 
 // ---------------------------------------------------------------------------
 // Phase 10 — Calendar engagement
@@ -20,8 +20,8 @@ export const logCalendarEngagement = mutation({
     roomId: v.id("rooms"),
     format: v.union(v.literal("google"), v.literal("ics")),
   },
-  handler: async (ctx, { clerkUserId: clientClerkUserId, roomId, format }) => {
-    const clerkUserId = await resolveClerkUserId(ctx, clientClerkUserId);
+  handler: async (ctx, { roomId, format }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     await ctx.db.insert("calendarEngagement", {
       clerkUserId,
       roomId,
@@ -75,7 +75,8 @@ export const getCalendarEngagementSummary = query({
  */
 export const getPlayerHistory = query({
   args: { clerkUserId: v.string() },
-  handler: async (ctx, { clerkUserId }) => {
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -134,17 +135,13 @@ export const getPlayerHistory = query({
     // RSVP / attendance counts (Phase 3 / 8).
     const responses = await ctx.db
       .query("tournamentResponses")
-      .withIndex("by_clerkUserId_roomId", (q) =>
-        q.eq("clerkUserId", clerkUserId),
-      )
+      .withIndex("by_clerkUserId_roomId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
     const rsvpYesCount = responses.filter((r) => r.response === "yes").length;
 
     const attendanceRows = await ctx.db
       .query("matchAttendance")
-      .withIndex("by_clerkUserId_roomId", (q) =>
-        q.eq("clerkUserId", clerkUserId),
-      )
+      .withIndex("by_clerkUserId_roomId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
     const attendancePresentCount = attendanceRows.filter(
       (a) => a.status === "present" || a.status === "late",
