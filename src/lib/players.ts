@@ -3,7 +3,7 @@
 // existing route code don't need to change beyond the call signatures.
 
 import { getConvexClient, getConvexHttpClient } from "./convex";
-import { adminMutation } from "./admin-auth";
+import { AdminSessionExpiredError, adminMutation, getAdminToken } from "./admin-auth";
 // `anyApi` is Convex's untyped function-reference proxy. We use it instead of
 // importing from `convex/_generated/api` so the build is decoupled from
 // generated files (which only exist after `npx convex dev` has run).
@@ -124,6 +124,22 @@ export type ConvexPlayerRow = {
   clerkUserId?: string;
   participationMode?: string;
   preferredTeammateProfileIds?: string[];
+  profileId?: string;
+  memberRowId?: string;
+  mlbbId?: string;
+  manualEntrySource?: string;
+  manualNote?: string;
+};
+
+export type ManualRoomPlayerCandidate = {
+  id: string;
+  source: "profile" | "member_database";
+  displayName: string;
+  nickname: string;
+  mlbbId: string | null;
+  role: string | null;
+  rank: string | null;
+  matchedProfileId?: string | null;
 };
 
 export function rowToPlayer(row: ConvexPlayerRow): Player {
@@ -238,6 +254,40 @@ export async function countValidPlayersByRoomHttp(roomCode: string): Promise<num
     roomCode,
   })) as number | null;
   return n ?? 0;
+}
+
+export async function searchManualRoomPlayerCandidates(
+  search: string,
+): Promise<ManualRoomPlayerCandidate[]> {
+  const token = getAdminToken();
+  if (!token) throw new AdminSessionExpiredError();
+  const result = (await client().query(api.players.adminSearchManualRoomPlayerCandidates, {
+    adminToken: token,
+    search,
+    limit: 20,
+  })) as { rows: ManualRoomPlayerCandidate[] };
+  return result.rows;
+}
+
+export async function addManualPlayerToRoom(input: {
+  roomId: string;
+  source: "profile" | "member_database" | "admin_manual";
+  profileId?: string;
+  memberRowId?: string;
+  manual?: {
+    displayName: string;
+    nickname: string;
+    mlbbId?: string;
+  };
+  status?: "Ready" | "Tentative" | "Cadangan";
+  roleOverride?: string;
+  note?: string;
+  allowQuotaOverride?: boolean;
+}): Promise<{ playerId: string }> {
+  return await adminMutation<typeof input, { playerId: string }>(
+    api.players.addManualPlayerToRoom,
+    input,
+  );
 }
 
 export async function updatePlayer(id: string, patch: Partial<Player>): Promise<void> {

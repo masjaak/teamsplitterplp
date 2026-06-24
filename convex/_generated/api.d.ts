@@ -25,6 +25,7 @@ import type * as crons from "../crons.js";
 import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
+import type * as manual_room_player from "../manual_room_player.js";
 import type * as memberDatabase from "../memberDatabase.js";
 import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
 import type * as memberDirectory from "../memberDirectory.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   dataStrip: typeof dataStrip;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
+  manual_room_player: typeof manual_room_player;
   memberDatabase: typeof memberDatabase;
   memberDatabaseAdmin: typeof memberDatabaseAdmin;
   memberDirectory: typeof memberDirectory;

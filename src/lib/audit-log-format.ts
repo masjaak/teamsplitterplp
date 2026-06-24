@@ -35,6 +35,7 @@ const ACTION_LABELS: Record<string, string> = {
   "player.invalidate": "Mark Invalid",
   "player.restore_valid": "Mark Valid",
   "player.edit": "Edit Player",
+  room_manual_player_added: "Tambah Player Manual",
   "match.result": "Update Hasil Match",
   "match.reset": "Reset Hasil Match",
   "match.mvp_set": "Set MVP",

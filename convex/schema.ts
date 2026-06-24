@@ -80,6 +80,13 @@ export default defineSchema({
     clerkUserId: v.optional(v.string()),
     participationMode: v.optional(v.string()), // "solo" | "party"
     preferredTeammateProfileIds: v.optional(v.array(v.id("profiles"))),
+    // Admin manual-add identity. Optional + additive so public
+    // registration rows and legacy rows remain unchanged.
+    profileId: v.optional(v.id("profiles")),
+    memberRowId: v.optional(v.id("memberDatabaseRows")),
+    mlbbId: v.optional(v.string()),
+    manualEntrySource: v.optional(v.string()), // "profile" | "member_database" | "admin_manual"
+    manualNote: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])

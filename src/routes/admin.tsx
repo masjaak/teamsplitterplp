@@ -16,6 +16,8 @@ import {
   promotePlayerToTeam,
   substitutePlayer,
   listEligibleSubstitutes,
+  searchManualRoomPlayerCandidates,
+  addManualPlayerToRoom,
   fetchPlayersByRoomHttp,
   countValidPlayersByRoomHttp,
   ROLES,
@@ -28,17 +30,11 @@ import {
   type Role,
   type Rank,
   type Status,
+  type ManualRoomPlayerCandidate,
 } from "@/lib/players";
-import {
-  derivePromotionRole,
-  isExcludedFromActive,
-} from "@/lib/player-status";
+import { derivePromotionRole, isExcludedFromActive } from "@/lib/player-status";
 import { getMvpCandidates } from "@/lib/mvp-candidates";
-import {
-  getRoomHealthCheck,
-  type HealthSeverity,
-  type HealthCheck,
-} from "@/lib/room-health-check";
+import { getRoomHealthCheck, type HealthSeverity, type HealthCheck } from "@/lib/room-health-check";
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
 import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
@@ -92,9 +88,27 @@ import {
 import { normalizeRoomSlug, validateRoomSlug } from "@/lib/room-slug";
 import { extractErrorMessage } from "@/lib/errors";
 import { compressImageToOgSize } from "@/lib/compress-image";
-import { Upload, Trash2, X, Lock, Unlock, Wrench, LogOut, Trophy, ChevronRight, ChevronDown } from "lucide-react";
+import {
+  Upload,
+  Trash2,
+  X,
+  Lock,
+  Unlock,
+  Wrench,
+  LogOut,
+  Trophy,
+  ChevronRight,
+  ChevronDown,
+  UserPlus,
+} from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { type BrandedTeam, BRANDED_TEAMS, findBrandedTeamByName, getBrandedTeam, pickRandomBrandedTeams } from "@/lib/branded-teams";
+import {
+  type BrandedTeam,
+  BRANDED_TEAMS,
+  findBrandedTeamByName,
+  getBrandedTeam,
+  pickRandomBrandedTeams,
+} from "@/lib/branded-teams";
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
 import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
@@ -282,7 +296,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             ? "Daftarkan akun admin baru (butuh PIN master)."
             : mode === "pin"
               ? "Masuk cepat pakai PIN master staging."
-            : "Masuk ke admin Pak Login Pak."}
+              : "Masuk ke admin Pak Login Pak."}
         </p>
 
         <div className="mt-4 inline-flex w-full rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5">
@@ -372,8 +386,8 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
             : mode === "pin"
               ? "Masuk dengan PIN"
               : mode === "register"
-              ? "Daftar & Masuk"
-              : "Masuk Dashboard"}
+                ? "Daftar & Masuk"
+                : "Masuk Dashboard"}
         </button>
       </form>
     </main>
@@ -385,13 +399,7 @@ type FilterTab = "all" | Status | "Invalid";
 /** One team's lineup as a collapsible card. Collapsed shows just the
  *  badge + player count so 20 teams don't force endless scrolling; click
  *  the header to reveal the full roster. */
-function CollapsibleTeamCard({
-  team,
-  branded,
-}: {
-  team: Team;
-  branded: BrandedTeam;
-}) {
+function CollapsibleTeamCard({ team, branded }: { team: Team; branded: BrandedTeam }) {
   const [open, setOpen] = useState(false);
   const filled = team.slots.filter((s) => s.player).length;
   return (
@@ -442,12 +450,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   // Reactive: rooms, players, validCount come from useQuery (websocket
   // push). No more 30s polling, no more stale-response races against
   // save mutations. See the realtime fix that landed for public route.
-  const roomRows = useQuery(anyApi.rooms.listRooms, {}) as
-    | ConvexRoomRow[]
-    | null
-    | undefined;
+  const roomRows = useQuery(anyApi.rooms.listRooms, {}) as ConvexRoomRow[] | null | undefined;
   const rooms = useMemo<Room[]>(
-    () => (roomRows ? roomRows.map(rowToRoom) : manualRooms ?? []),
+    () => (roomRows ? roomRows.map(rowToRoom) : (manualRooms ?? [])),
     [manualRooms, roomRows],
   );
   const [refreshing, setRefreshing] = useState(false);
@@ -459,6 +464,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   // same teams aren't always picked. Cleared on Reset.
   const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [editing, setEditing] = useState<Player | null>(null);
+  const [manualAddOpen, setManualAddOpen] = useState(false);
   // Active player being substituted out (admin clicked Ganti on
   // their row). Null when the substitute dialog is closed.
   const [subbingOut, setSubbingOut] = useState<Player | null>(null);
@@ -466,9 +472,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   // Lightweight admin session label (NOT auth) — stamps audit-log
   // entries so multi-admin scenarios stay traceable. Default "Admin".
   // Persisted in localStorage via setAdminLabel().
-  const [adminLabel, setAdminLabelState] = useState<string>(() =>
-    getAdminLabel(),
-  );
+  const [adminLabel, setAdminLabelState] = useState<string>(() => getAdminLabel());
   // Reactive: when the session is linked to an admin record (password
   // login), keep `adminLabel` in lockstep with the admin's `label`
   // field. A rename via /admin/admins flows through Convex's websocket
@@ -535,7 +539,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [manualValidCount, setManualValidCount] = useState<number | null>(null);
   const [playersLoadError, setPlayersLoadError] = useState<string | null>(null);
   const players = useMemo<Player[]>(
-    () => (playerRows ? playerRows.map(rowToPlayer) : manualPlayers ?? []),
+    () => (playerRows ? playerRows.map(rowToPlayer) : (manualPlayers ?? [])),
     [manualPlayers, playerRows],
   );
   const validCount = validCountRaw ?? manualValidCount ?? 0;
@@ -570,9 +574,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           if (!cancelled) {
             setManualPlayers([]);
             setManualValidCount(0);
-            setPlayersLoadError(
-              extractErrorMessage(err, "Gagal memuat player room staging."),
-            );
+            setPlayersLoadError(extractErrorMessage(err, "Gagal memuat player room staging."));
           }
         });
     }, 150);
@@ -634,8 +636,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     if (!rooms.length) return;
     if (selectedRoomId && rooms.some((r) => r.id === selectedRoomId)) return;
-    const fallback =
-      rooms.find((r) => r.status !== "Archived") ?? rooms[0] ?? null;
+    const fallback = rooms.find((r) => r.status !== "Archived") ?? rooms[0] ?? null;
     setSelectedRoomId(fallback?.id ?? null);
   }, [rooms, selectedRoomId]);
 
@@ -656,8 +657,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     const q = search.trim().toLowerCase();
     return players.filter((p) => {
       if (filter === "Invalid" && p.is_valid) return false;
-      if (filter !== "all" && filter !== "Invalid" && (p.status !== filter || !p.is_valid)) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.nickname.toLowerCase().includes(q)) return false;
+      if (filter !== "all" && filter !== "Invalid" && (p.status !== filter || !p.is_valid))
+        return false;
+      if (q && !p.name.toLowerCase().includes(q) && !p.nickname.toLowerCase().includes(q))
+        return false;
       return true;
     });
   }, [players, search, filter]);
@@ -695,9 +698,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
     // Registered squads are ALWAYS kept intact when present — no manual
     // toggle. Solo-only rooms fall through to the normal balancer.
-    const hasRegisteredTeams = eligible.some(
-      (p) => (p.registered_team_name ?? "").trim() !== "",
-    );
+    const hasRegisteredTeams = eligible.some((p) => (p.registered_team_name ?? "").trim() !== "");
     // Split Team = incremental (existing teams frozen, only new players placed).
     // Acak Ulang (reshuffle) = full re-split (registered squads still kept intact).
     const split = reshuffle
@@ -712,9 +713,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     //    collide with the claimed ones.
     const teamRegNames = split.teams.map((team) => {
       // Frozen team keeps its already-assigned identity…
-      const assigned = team.slots
-        .map((s) => (s.player?.team_name ?? "").trim())
-        .filter(Boolean);
+      const assigned = team.slots.map((s) => (s.player?.team_name ?? "").trim()).filter(Boolean);
       if (assigned.length > 0 && assigned.every((n) => n === assigned[0])) return assigned[0];
       // …else a registered squad keeps the identity it claimed at signup.
       const names = team.slots
@@ -730,7 +729,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     const branded: BrandedTeam[] = split.teams.map((_, i) =>
       teamRegNames[i]
         ? findBrandedTeamByName(teamRegNames[i] as string)
-        : soloQueue[qi++] ?? getBrandedTeam(i + 1),
+        : (soloQueue[qi++] ?? getBrandedTeam(i + 1)),
     );
     setBrandedSelection(branded);
 
@@ -971,19 +970,15 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     // Use the splitter's own team.slots structure as the source of
     // truth for which roles each team should have.
     for (const team of result.teams) {
-      const branded =
-        brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
+      const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
       const teamPlayers = players.filter(
-        (pl) =>
-          pl.team_name === branded.name && !isExcludedFromActive(pl.status),
+        (pl) => pl.team_name === branded.name && !isExcludedFromActive(pl.status),
       );
       if (teamPlayers.length < 5) {
         incomplete.push(branded.name);
         // Find which canonical role is missing — the first role from
         // team.slots.role that nobody on the active team is filling.
-        const filledRoles = new Set(
-          teamPlayers.map((pl) => pl.assigned_role).filter(Boolean),
-        );
+        const filledRoles = new Set(teamPlayers.map((pl) => pl.assigned_role).filter(Boolean));
         const slot = team.slots.find((s) => !filledRoles.has(s.role));
         missing[branded.name] = slot ? slot.role : "";
       }
@@ -997,12 +992,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <header className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="hero-display-md">
-                Admin Split Team
-              </h1>
-              <p
-                className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base"
-              >
+              <h1 className="hero-display-md">Admin Split Team</h1>
+              <p className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base">
                 Buat room mabar, share form link, kurasi player, lalu split team.
               </p>
             </div>
@@ -1022,10 +1013,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             </div>
           </div>
           <nav className="mt-4">
-            <AdminNav
-              currentPath="/admin"
-              selectedRoomCode={selectedRoom?.roomCode}
-            />
+            <AdminNav currentPath="/admin" selectedRoomCode={selectedRoom?.roomCode} />
           </nav>
         </header>
 
@@ -1096,8 +1084,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             </section>
 
             {/* Registered Teams (Phase 7.2) — squad registrations,
-              * room composition stats, and dissolve. Derived from the
-              * existing players list (no extra fetch). */}
+             * room composition stats, and dissolve. Derived from the
+             * existing players list (no extra fetch). */}
             <RegisteredTeamsPanel
               roomCode={selectedRoom.roomCode}
               players={players}
@@ -1105,30 +1093,50 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             />
 
             {/* Room Health — pre-mabar sanity check (admin-only,
-              * non-blocking). Hidden when room is empty + no bracket. */}
+             * non-blocking). Hidden when room is empty + no bracket. */}
             <RoomHealthPanel room={selectedRoom} players={players} />
 
             {/* Riwayat Admin — last 20 audit-log entries for this
-              * room. Collapsed by default. Stamps actorLabel from the
-              * AdminSessionLabelControl above. */}
+             * room. Collapsed by default. Stamps actorLabel from the
+             * AdminSessionLabelControl above. */}
             <AuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
 
             {/* Potential duplicates — nickname look-alikes (likely one
-              * person registered twice). Review + remove before splitting. */}
+             * person registered twice). Review + remove before splitting. */}
             <DuplicateReviewPanel players={players} onRemove={removePlayer} />
 
             {/* Actions */}
             <section className="mb-6 flex flex-wrap items-center gap-2">
-              <button onClick={() => handleSplit(false)} className="btn-primary">Split Team</button>
-              <button onClick={() => handleSplit(true)} className="btn-secondary" disabled={!result}>Acak Ulang</button>
-              <button onClick={handleReset} className="btn-secondary" disabled={!result}>Reset Teams</button>
-              <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>Copy ke WhatsApp</button>
-              <button onClick={handleExportCsv} className="btn-secondary">Export Player List</button>
+              <button
+                type="button"
+                onClick={() => setManualAddOpen(true)}
+                className="btn-secondary inline-flex items-center gap-2"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Tambah Player Manual
+              </button>
+              <button onClick={() => handleSplit(false)} className="btn-primary">
+                Split Team
+              </button>
+              <button
+                onClick={() => handleSplit(true)}
+                className="btn-secondary"
+                disabled={!result}
+              >
+                Acak Ulang
+              </button>
+              <button onClick={handleReset} className="btn-secondary" disabled={!result}>
+                Reset Teams
+              </button>
+              <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>
+                Copy ke WhatsApp
+              </button>
+              <button onClick={handleExportCsv} className="btn-secondary">
+                Export Player List
+              </button>
               {(() => {
                 const regCount = new Set(
-                  players
-                    .map((p) => (p.registered_team_name ?? "").trim())
-                    .filter(Boolean),
+                  players.map((p) => (p.registered_team_name ?? "").trim()).filter(Boolean),
                 ).size;
                 if (regCount === 0) return null;
                 return (
@@ -1143,7 +1151,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <section className="mb-8">
               <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Hasil Split Team</h2>
               {!result ? (
-                <EmptyCard>Belum ada team yang digenerate. Klik Split Team setelah data player siap.</EmptyCard>
+                <EmptyCard>
+                  Belum ada team yang digenerate. Klik Split Team setelah data player siap.
+                </EmptyCard>
               ) : (
                 <>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -1151,10 +1161,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                       <CollapsibleTeamCard
                         key={team.index}
                         team={team}
-                        branded={
-                          brandedSelection[team.index - 1] ??
-                          getBrandedTeam(team.index)
-                        }
+                        branded={brandedSelection[team.index - 1] ?? getBrandedTeam(team.index)}
                       />
                     ))}
                   </div>
@@ -1214,19 +1221,21 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary md:max-w-xs"
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  {(["all", "Ready", "Tentative", "Cadangan", "Invalid"] as FilterTab[]).map((tab) => (
-                    <button
-                      key={tab}
-                      onClick={() => setFilter(tab)}
-                      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
-                        filter === tab
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-card text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      {tab === "all" ? "Semua" : tab}
-                    </button>
-                  ))}
+                  {(["all", "Ready", "Tentative", "Cadangan", "Invalid"] as FilterTab[]).map(
+                    (tab) => (
+                      <button
+                        key={tab}
+                        onClick={() => setFilter(tab)}
+                        className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                          filter === tab
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        {tab === "all" ? "Semua" : tab}
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
 
@@ -1296,6 +1305,17 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           }
         />
       )}
+      {manualAddOpen && selectedRoom && (
+        <ManualAddPlayerDialog
+          room={selectedRoom}
+          validCount={validCount}
+          onClose={() => setManualAddOpen(false)}
+          onAdded={() => {
+            setManualAddOpen(false);
+            reload(false);
+          }}
+        />
+      )}
 
       <style>{`
         .btn-primary { background: var(--color-primary); color: var(--color-primary-foreground); border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
@@ -1307,6 +1327,344 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
+  );
+}
+
+type ManualAddTab = "database" | "profile" | "manual";
+
+function ManualAddPlayerDialog({
+  room,
+  validCount,
+  onClose,
+  onAdded,
+}: {
+  room: Room;
+  validCount: number;
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const [tab, setTab] = useState<ManualAddTab>("database");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<ManualRoomPlayerCandidate[]>([]);
+  const [selected, setSelected] = useState<ManualRoomPlayerCandidate | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState<"Ready" | "Tentative" | "Cadangan">("Cadangan");
+  const [roleOverride, setRoleOverride] = useState("");
+  const [note, setNote] = useState("");
+  const [allowQuotaOverride, setAllowQuotaOverride] = useState(false);
+  const [manual, setManual] = useState({
+    displayName: "",
+    nickname: "",
+    mlbbId: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const quotaFull = validCount >= room.maxPlayers;
+
+  useEffect(() => {
+    setSelected(null);
+    setError("");
+  }, [tab]);
+
+  useEffect(() => {
+    if (tab === "manual") {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    const q = query.trim();
+    if (q.length < 2) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const t = window.setTimeout(() => {
+      searchManualRoomPlayerCandidates(q)
+        .then((rows) => {
+          if (!cancelled) setResults(rows);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setResults([]);
+            setError(extractErrorMessage(err, "Gagal cari player."));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [query, tab]);
+
+  const filteredResults = useMemo(() => {
+    if (tab === "profile") return results.filter((row) => row.source === "profile");
+    if (tab === "database") return results.filter((row) => row.source === "member_database");
+    return [];
+  }, [results, tab]);
+
+  async function submit() {
+    setError("");
+    if (tab !== "manual" && !selected) {
+      setError("Pilih satu player dulu.");
+      return;
+    }
+    if (tab === "manual" && (!manual.displayName.trim() || !manual.nickname.trim())) {
+      setError("Nama player dan nickname ML wajib diisi.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const role = roleOverride.trim() ? roleOverride : undefined;
+      const common = {
+        roomId: room.id,
+        status,
+        roleOverride: role,
+        note: note.trim() ? note : undefined,
+        allowQuotaOverride,
+      };
+      if (tab === "manual") {
+        await addManualPlayerToRoom({
+          ...common,
+          source: "admin_manual",
+          manual: {
+            displayName: manual.displayName,
+            nickname: manual.nickname,
+            mlbbId: manual.mlbbId || undefined,
+          },
+        });
+      } else if (selected?.source === "profile") {
+        await addManualPlayerToRoom({
+          ...common,
+          source: "profile",
+          profileId: selected.id,
+        });
+      } else if (selected?.source === "member_database") {
+        await addManualPlayerToRoom({
+          ...common,
+          source: "member_database",
+          memberRowId: selected.id,
+        });
+      }
+      toast.success("Player ditambahkan ke roster room.");
+      onAdded();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Gagal tambah player."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const TabButton = ({ value, children }: { value: ManualAddTab; children: React.ReactNode }) => (
+    <button
+      type="button"
+      onClick={() => setTab(value)}
+      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+        tab === value
+          ? "bg-primary text-primary-foreground"
+          : "border border-border bg-card text-foreground hover:bg-secondary"
+      }`}
+    >
+      {children}
+    </button>
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 md:items-center md:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-card p-5 md:rounded-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold text-[var(--ink)]">Tambah Player ke Room</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Room {room.roomCode} · {validCount}/{room.maxPlayers} player valid
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-border bg-card p-2 hover:bg-secondary"
+            aria-label="Tutup modal tambah player"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <TabButton value="database">Dari Database Member</TabButton>
+          <TabButton value="profile">Dari Profile App</TabButton>
+          <TabButton value="manual">Manual Sementara</TabButton>
+        </div>
+
+        {tab !== "manual" ? (
+          <div className="mt-4">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="soft-input"
+              placeholder="Cari nama, nickname, MLBB ID..."
+              autoFocus
+            />
+            <div className="mt-3 min-h-32 rounded-lg border border-border bg-secondary/20 p-2">
+              {query.trim().length < 2 ? (
+                <p className="p-3 text-sm text-muted-foreground">
+                  Ketik minimal 2 karakter untuk mencari.
+                </p>
+              ) : searching ? (
+                <p className="p-3 text-sm text-muted-foreground">Mencari...</p>
+              ) : filteredResults.length === 0 ? (
+                <p className="p-3 text-sm text-muted-foreground">Tidak ada hasil.</p>
+              ) : (
+                <div className="space-y-2">
+                  {filteredResults.map((row) => {
+                    const active = selected?.id === row.id && selected.source === row.source;
+                    return (
+                      <button
+                        key={`${row.source}:${row.id}`}
+                        type="button"
+                        onClick={() => setSelected(row)}
+                        className={`w-full rounded-lg border p-3 text-left transition ${
+                          active
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-card hover:bg-secondary"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium">{row.nickname}</span>
+                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+                            {row.source === "profile" ? "Profile App" : "Database Member"}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {row.displayName}
+                          {row.mlbbId ? ` · MLBB ${row.mlbbId}` : ""}
+                          {row.role ? ` · ${row.role}` : ""}
+                          {row.rank ? ` · ${row.rank}` : ""}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <SettingField label="Display Name">
+              <input
+                value={manual.displayName}
+                onChange={(e) => setManual({ ...manual, displayName: e.target.value })}
+                className="soft-input"
+                maxLength={80}
+                autoFocus
+              />
+            </SettingField>
+            <SettingField label="MLBB Nickname">
+              <input
+                value={manual.nickname}
+                onChange={(e) => setManual({ ...manual, nickname: e.target.value })}
+                className="soft-input"
+                maxLength={32}
+              />
+            </SettingField>
+            <SettingField label="MLBB ID (opsional)" className="md:col-span-2">
+              <input
+                value={manual.mlbbId}
+                onChange={(e) => setManual({ ...manual, mlbbId: e.target.value })}
+                className="soft-input"
+                maxLength={32}
+              />
+            </SettingField>
+          </div>
+        )}
+
+        {selected && tab !== "manual" && (
+          <div className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+            <div className="font-medium">{selected.nickname}</div>
+            <div className="text-xs text-muted-foreground">
+              {selected.displayName}
+              {selected.mlbbId ? ` · MLBB ${selected.mlbbId}` : ""}
+              {selected.role ? ` · ${selected.role}` : ""}
+              {selected.rank ? ` · ${selected.rank}` : ""}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <SettingField label="Status">
+            <SoftSelect value={status} onValueChange={(v) => setStatus(v as typeof status)}>
+              <SoftSelectItem value="Cadangan">Cadangan</SoftSelectItem>
+              <SoftSelectItem value="Ready">Ready</SoftSelectItem>
+              <SoftSelectItem value="Tentative">Tentative</SoftSelectItem>
+            </SoftSelect>
+          </SettingField>
+          <SettingField label="Role Override (opsional)">
+            <SoftSelect
+              value={roleOverride || undefined}
+              onValueChange={(v) => setRoleOverride(v)}
+              placeholder="Auto dari data"
+            >
+              {ROLES.map((role) => (
+                <SoftSelectItem key={role} value={role}>
+                  {role}
+                </SoftSelectItem>
+              ))}
+            </SoftSelect>
+          </SettingField>
+          <SettingField label="Catatan (opsional)" className="md:col-span-2">
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="soft-input min-h-[72px]"
+              maxLength={240}
+            />
+          </SettingField>
+        </div>
+
+        {quotaFull && (
+          <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-950">
+            <input
+              type="checkbox"
+              checked={allowQuotaOverride}
+              onChange={(e) => setAllowQuotaOverride(e.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              Kuota room sudah penuh. Izinkan admin override untuk menambahkan player melebihi
+              kuota.
+            </span>
+          </label>
+        )}
+
+        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="rounded-lg border border-border bg-card px-4 py-2 text-sm disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={submitting || (quotaFull && !allowQuotaOverride)}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? "Menambahkan..." : "Tambahkan ke Room"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1391,9 +1749,7 @@ function PortalToggleCard() {
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                isMaintenance
-                  ? "bg-red-500/15 text-red-700"
-                  : "bg-emerald-500/15 text-emerald-700"
+                isMaintenance ? "bg-red-500/15 text-red-700" : "bg-emerald-500/15 text-emerald-700"
               }`}
             >
               {isMaintenance ? (
@@ -1416,9 +1772,7 @@ function PortalToggleCard() {
           </div>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
-              isMaintenance
-                ? "bg-red-500/15 text-red-700"
-                : "bg-emerald-500/15 text-emerald-700"
+              isMaintenance ? "bg-red-500/15 text-red-700" : "bg-emerald-500/15 text-emerald-700"
             }`}
           >
             <span
@@ -1547,7 +1901,10 @@ function RoomSection({
 
   async function handleStatus(action: "open" | "close" | "archive" | "finish") {
     if (!selectedRoom) return;
-    if (action === "archive" && !confirm(`Archive room "${selectedRoom.title}"? Data tetap tersimpan.`)) {
+    if (
+      action === "archive" &&
+      !confirm(`Archive room "${selectedRoom.title}"? Data tetap tersimpan.`)
+    ) {
       return;
     }
     setBusy(true);
@@ -1557,7 +1914,13 @@ function RoomSection({
       else if (action === "finish") await finishRoom(selectedRoom.id);
       else await archiveRoom(selectedRoom.id);
       toast.success(
-        action === "open" ? "Room dibuka." : action === "close" ? "Room ditutup." : action === "finish" ? "Room ditandai selesai." : "Room di-archive.",
+        action === "open"
+          ? "Room dibuka."
+          : action === "close"
+            ? "Room ditutup."
+            : action === "finish"
+              ? "Room ditandai selesai."
+              : "Room di-archive.",
       );
       onChanged();
     } catch (e) {
@@ -1660,18 +2023,14 @@ function RoomSection({
               </div>
               <div className="mt-0.5 text-base font-semibold">{selectedRoom.title}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                Match {selectedRoom.matchTime} WIB · Form tutup {selectedRoom.registrationDeadline} WIB · Kuota{" "}
-                {selectedRoom.maxPlayers}
+                Match {selectedRoom.matchTime} WIB · Form tutup {selectedRoom.registrationDeadline}{" "}
+                WIB · Kuota {selectedRoom.maxPlayers}
               </div>
               <div className="mt-2">
                 {/* Phase 7 — roster lock badge. Bracket status not
                     in scope here; the dedicated /admin/bracket page
                     shows the bracket-aware variant. */}
-                <RosterLockBadge
-                  roomStatus={selectedRoom.status}
-                  bracketStatus={null}
-                  compact
-                />
+                <RosterLockBadge roomStatus={selectedRoom.status} bracketStatus={null} compact />
               </div>
             </div>
             <span
@@ -1703,9 +2062,7 @@ function RoomSection({
             </button>
             <button
               type="button"
-              onClick={() =>
-                copy(buildAnnouncement(selectedRoom), "Pengumuman WhatsApp dicopy.")
-              }
+              onClick={() => copy(buildAnnouncement(selectedRoom), "Pengumuman WhatsApp dicopy.")}
               className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
             >
               Copy Pengumuman WhatsApp
@@ -1743,7 +2100,9 @@ function RoomSection({
             <button
               type="button"
               onClick={() => handleStatus("finish")}
-              disabled={busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"}
+              disabled={
+                busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"
+              }
               className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Tandai Selesai
@@ -1809,14 +2168,10 @@ function RoomDeleteConfirmDialog({
     try {
       const summary = await deleteRoomWithCascade(room.id);
       const parts: string[] = [];
-      if (summary.playersDeleted)
-        parts.push(`${summary.playersDeleted} player`);
-      if (summary.bracketMatchesDeleted)
-        parts.push(`${summary.bracketMatchesDeleted} match`);
-      if (summary.bracketsDeleted)
-        parts.push(`${summary.bracketsDeleted} bracket`);
-      if (summary.auditLogsDeleted)
-        parts.push(`${summary.auditLogsDeleted} audit log`);
+      if (summary.playersDeleted) parts.push(`${summary.playersDeleted} player`);
+      if (summary.bracketMatchesDeleted) parts.push(`${summary.bracketMatchesDeleted} match`);
+      if (summary.bracketsDeleted) parts.push(`${summary.bracketsDeleted} bracket`);
+      if (summary.auditLogsDeleted) parts.push(`${summary.auditLogsDeleted} audit log`);
       const tail = parts.length > 0 ? ` (ikut terhapus: ${parts.join(", ")})` : "";
       toast.success(`Room ${room.roomCode} dihapus${tail}.`);
       onDeleted();
@@ -1834,13 +2189,10 @@ function RoomDeleteConfirmDialog({
       aria-modal="true"
     >
       <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
-        <h3 className="text-lg font-semibold text-destructive">
-          Hapus Room
-        </h3>
+        <h3 className="text-lg font-semibold text-destructive">Hapus Room</h3>
         <p className="mt-3 text-sm text-muted-foreground">
-          Aksi ini akan menghapus room <strong>{room.title}</strong>{" "}
-          (<code>{room.roomCode}</code>) <strong>beserta semua player,
-          bracket, hasil match, MVP, mood, dan audit log</strong> yang
+          Aksi ini akan menghapus room <strong>{room.title}</strong> (<code>{room.roomCode}</code>){" "}
+          <strong>beserta semua player, bracket, hasil match, MVP, mood, dan audit log</strong> yang
           terkait. Aksi ini tidak bisa di-undo.
         </p>
         <p className="mt-3 text-sm">
@@ -1901,9 +2253,7 @@ function RoomCreateForm({
   // Live preview for the slug field.
   const normalizedSlug = normalizeRoomSlug(form.customRoomCode);
   const slugValidation =
-    form.customRoomCode.trim() === ""
-      ? { ok: true as const }
-      : validateRoomSlug(normalizedSlug);
+    form.customRoomCode.trim() === "" ? { ok: true as const } : validateRoomSlug(normalizedSlug);
   const slugError = slugValidation.ok ? "" : slugValidation.error;
 
   const previewBase =
@@ -1912,11 +2262,7 @@ function RoomCreateForm({
       : "https://teamsplitterplp.vercel.app/room/";
 
   async function submit() {
-    if (
-      !form.title.trim() ||
-      !form.matchAtLocal.trim() ||
-      !form.deadlineAtLocal.trim()
-    ) {
+    if (!form.title.trim() || !form.matchAtLocal.trim() || !form.deadlineAtLocal.trim()) {
       toast.error("Title, jadwal mabar, dan deadline wajib diisi.");
       return;
     }
@@ -1929,10 +2275,7 @@ function RoomCreateForm({
       return;
     }
     const matchAtIso = localDatetimeToIso(form.matchAtLocal, form.timezoneLabel);
-    const deadlineAtIso = localDatetimeToIso(
-      form.deadlineAtLocal,
-      form.timezoneLabel,
-    );
+    const deadlineAtIso = localDatetimeToIso(form.deadlineAtLocal, form.timezoneLabel);
     if (new Date(deadlineAtIso).getTime() >= new Date(matchAtIso).getTime()) {
       toast.error("Deadline harus sebelum jadwal mabar.");
       return;
@@ -1947,8 +2290,7 @@ function RoomCreateForm({
         title: form.title,
         maxPlayers: form.maxPlayers,
         closedMessage: form.closedMessage,
-        customRoomCode:
-          form.customRoomCode.trim() === "" ? undefined : normalizedSlug,
+        customRoomCode: form.customRoomCode.trim() === "" ? undefined : normalizedSlug,
         matchAt: matchAtIso,
         registrationDeadlineAt: deadlineAtIso,
         timezoneLabel: form.timezoneLabel,
@@ -2021,9 +2363,7 @@ function RoomCreateForm({
           type="datetime-local"
           className="soft-input"
           value={form.deadlineAtLocal}
-          onChange={(e) =>
-            setForm({ ...form, deadlineAtLocal: e.target.value })
-          }
+          onChange={(e) => setForm({ ...form, deadlineAtLocal: e.target.value })}
         />
       </SettingField>
       <SettingField label="Max Players">
@@ -2032,9 +2372,7 @@ function RoomCreateForm({
           min={5}
           className="soft-input"
           value={form.maxPlayers}
-          onChange={(e) =>
-            setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })
-          }
+          onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) || 0 })}
         />
       </SettingField>
       <SettingField label="Custom Room Link" className="md:col-span-2">
@@ -2157,15 +2495,11 @@ function RoomStatusCard({
               : `${room.matchTime} WIB`
           }
         />
-        <StatusItem
-          label="Zona Waktu"
-          value={room.timezoneLabel ?? "WIB"}
-        />
+        <StatusItem label="Zona Waktu" value={room.timezoneLabel ?? "WIB"} />
       </div>
       {!room.matchAt && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Room lama belum memakai jadwal real-time. Update jadwal room agar
-          status lebih akurat.
+          Room lama belum memakai jadwal real-time. Update jadwal room agar status lebih akurat.
         </p>
       )}
     </section>
@@ -2189,12 +2523,8 @@ function RoomEditSection({
   const [form, setForm] = useState(room);
   // Mirror the room's matchAt / registrationDeadlineAt as datetime-local
   // strings for editing.
-  const [tzLabel, setTzLabel] = useState<TzLabel>(
-    (room.timezoneLabel as TzLabel) ?? "WIB",
-  );
-  const [matchAtLocal, setMatchAtLocal] = useState(
-    isoToLocalDatetime(room.matchAt),
-  );
+  const [tzLabel, setTzLabel] = useState<TzLabel>((room.timezoneLabel as TzLabel) ?? "WIB");
+  const [matchAtLocal, setMatchAtLocal] = useState(isoToLocalDatetime(room.matchAt));
   const [deadlineAtLocal, setDeadlineAtLocal] = useState(
     isoToLocalDatetime(room.registrationDeadlineAt),
   );
@@ -2246,9 +2576,7 @@ function RoomEditSection({
         maxPlayers: form.maxPlayers,
         closedMessage: form.closedMessage,
         timezoneLabel: tzLabel,
-        matchAt: matchAtLocal
-          ? localDatetimeToIso(matchAtLocal, tzLabel)
-          : undefined,
+        matchAt: matchAtLocal ? localDatetimeToIso(matchAtLocal, tzLabel) : undefined,
         registrationDeadlineAt: deadlineAtLocal
           ? localDatetimeToIso(deadlineAtLocal, tzLabel)
           : undefined,
@@ -2287,7 +2615,8 @@ function RoomEditSection({
 
       {roomState?.reason && roomState.reason !== "open" && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Status efektif: <span className="text-destructive">{roomState.reason.replace("_", " ")}</span>
+          Status efektif:{" "}
+          <span className="text-destructive">{roomState.reason.replace("_", " ")}</span>
         </p>
       )}
 
@@ -2301,10 +2630,7 @@ function RoomEditSection({
             />
           </SettingField>
           <SettingField label="Zona Waktu">
-            <SoftSelect
-              value={tzLabel}
-              onValueChange={(v) => setTzLabel(v as TzLabel)}
-            >
+            <SoftSelect value={tzLabel} onValueChange={(v) => setTzLabel(v as TzLabel)}>
               <SoftSelectItem value="WIB">WIB (Jakarta, +07:00)</SoftSelectItem>
               <SoftSelectItem value="WITA">WITA (Makassar, +08:00)</SoftSelectItem>
               <SoftSelectItem value="WIT">WIT (Jayapura, +09:00)</SoftSelectItem>
@@ -2423,15 +2749,25 @@ function RoomWinnerPhotoField({ room }: { room: Room }) {
   }
 
   const slots = [
-    { key: "landscape" as const, label: "Landscape (desktop)", url: room.winnerPhotoLandscapeUrl, box: "h-20 w-36" },
-    { key: "portrait" as const, label: "Portrait (mobile)", url: room.winnerPhotoPortraitUrl, box: "h-28 w-20" },
+    {
+      key: "landscape" as const,
+      label: "Landscape (desktop)",
+      url: room.winnerPhotoLandscapeUrl,
+      box: "h-20 w-36",
+    },
+    {
+      key: "portrait" as const,
+      label: "Portrait (mobile)",
+      url: room.winnerPhotoPortraitUrl,
+      box: "h-28 w-20",
+    },
   ];
 
   return (
     <div className="space-y-3">
       <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-        Foto juara tampil di bagian <strong>Juara</strong> room (saat bracket
-        Finished). Portrait otomatis dipakai di HP, landscape di desktop.
+        Foto juara tampil di bagian <strong>Juara</strong> room (saat bracket Finished). Portrait
+        otomatis dipakai di HP, landscape di desktop.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {slots.map((s) => (
@@ -2498,9 +2834,7 @@ function RoomWinnerPhotoField({ room }: { room: Room }) {
 }
 
 function RoomOgImageField({ room }: { room: Room }) {
-  const generateUploadUrl = useAdminMutation(
-    anyApi.rooms.generateRoomOgUploadUrl,
-  );
+  const generateUploadUrl = useAdminMutation(anyApi.rooms.generateRoomOgUploadUrl);
   const setOgImage = useAdminMutation(anyApi.rooms.setRoomOgImage);
   const clearOgImage = useAdminMutation(anyApi.rooms.clearRoomOgImage);
   const [uploading, setUploading] = useState(false);
@@ -2589,8 +2923,7 @@ function RoomOgImageField({ room }: { room: Room }) {
   const hasImage = !!room.ogImageUrl;
   // Truncate long filenames so the button doesn't blow up the form.
   // Visible in tooltip via title attribute; full name still reachable.
-  const shortenName = (name: string) =>
-    name.length > 28 ? name.slice(0, 25) + "…" : name;
+  const shortenName = (name: string) => (name.length > 28 ? name.slice(0, 25) + "…" : name);
 
   return (
     <div className="space-y-3">
@@ -2607,17 +2940,15 @@ function RoomOgImageField({ room }: { room: Room }) {
             </p>
             <p className="text-[11px] leading-relaxed text-[var(--ink-secondary)]">
               WhatsApp / Discord cache preview ~7 hari — share link dengan{" "}
-              <code className="rounded bg-[var(--surface)] px-1 py-0.5 text-[10px]">
-                ?v=N
-              </code>{" "}
-              baru untuk force refresh.
+              <code className="rounded bg-[var(--surface)] px-1 py-0.5 text-[10px]">?v=N</code> baru
+              untuk force refresh.
             </p>
           </div>
         </div>
       ) : (
         <p className="rounded-[12px] border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
-          Belum ada OG image custom untuk room ini. Upload PNG/JPG biar share
-          preview di WhatsApp / Discord nyesuain banner room.
+          Belum ada OG image custom untuk room ini. Upload PNG/JPG biar share preview di WhatsApp /
+          Discord nyesuain banner room.
         </p>
       )}
 
@@ -2655,22 +2986,14 @@ function RoomOgImageField({ room }: { room: Room }) {
             Cancel
           </button>
         )}
-        {compressing && (
-          <span className="text-xs text-[var(--ink-muted)]">Mengompres…</span>
-        )}
-        {uploading && (
-          <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>
-        )}
+        {compressing && <span className="text-xs text-[var(--ink-muted)]">Mengompres…</span>}
+        {uploading && <span className="text-xs text-[var(--ink-muted)]">Mengupload…</span>}
       </div>
 
       <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-        Drop gambar apapun (PNG / JPG, max 10 MB). Auto-compress ke{" "}
-        <strong>1200×630px</strong> JPG biar WhatsApp render preview-nya.
-        Title &amp; description otomatis nyesuain dari{" "}
-        <code className="rounded bg-[var(--surface-frame)] px-1 py-0.5">
-          room.title
-        </code>
-        .
+        Drop gambar apapun (PNG / JPG, max 10 MB). Auto-compress ke <strong>1200×630px</strong> JPG
+        biar WhatsApp render preview-nya. Title &amp; description otomatis nyesuain dari{" "}
+        <code className="rounded bg-[var(--surface-frame)] px-1 py-0.5">room.title</code>.
       </p>
     </div>
   );
@@ -2761,16 +3084,13 @@ function PlayerList({
           <tbody>
             {visible.map((p) => {
               const excluded = isExcludedFromActive(p.status);
-              const showPromote =
-                p.status === "Cadangan" && incompleteTeams.length > 0;
+              const showPromote = p.status === "Cadangan" && incompleteTeams.length > 0;
               return (
                 <tr key={p.id} className="border-t border-border">
                   <td className="px-3 py-2.5">{p.name}</td>
                   <td className="px-3 py-2.5">{p.nickname}</td>
                   <td className="px-3 py-2.5">{p.main_role}</td>
-                  <td className="px-3 py-2.5 text-muted-foreground">
-                    {p.secondary_role ?? "—"}
-                  </td>
+                  <td className="px-3 py-2.5 text-muted-foreground">{p.secondary_role ?? "—"}</td>
                   <td className="px-3 py-2.5">{p.rank}</td>
                   <td className="px-3 py-2.5">
                     {/* Status dropdown — primary admin control on
@@ -2796,11 +3116,7 @@ function PlayerList({
                     </SoftSelect>
                   </td>
                   <td className="px-3 py-2.5">
-                    <span
-                      className={
-                        p.is_valid ? "text-foreground" : "text-destructive"
-                      }
-                    >
+                    <span className={p.is_valid ? "text-foreground" : "text-destructive"}>
                       {p.is_valid ? "Valid" : "Invalid"}
                     </span>
                   </td>
@@ -2870,21 +3186,15 @@ function PlayerList({
           <ul className="soft-card-flat divide-y divide-[var(--line)]">
             {visible.map((p) => {
               const excluded = isExcludedFromActive(p.status);
-              const showPromote =
-                p.status === "Cadangan" && incompleteTeams.length > 0;
+              const showPromote = p.status === "Cadangan" && incompleteTeams.length > 0;
               return (
                 <li key={p.id} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div
-                        className="truncate font-semibold"
-                        style={{ overflowWrap: "anywhere" }}
-                      >
+                      <div className="truncate font-semibold" style={{ overflowWrap: "anywhere" }}>
                         {p.name}
                       </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {p.nickname}
-                      </div>
+                      <div className="truncate text-xs text-muted-foreground">{p.nickname}</div>
                     </div>
                     {/* Status dropdown — primary admin control. Tints
                      * destructive when the player is in an excluded
@@ -2911,14 +3221,11 @@ function PlayerList({
                   </div>
                   <div className="mt-2 text-xs text-muted-foreground">
                     {p.main_role}
-                    {p.secondary_role ? ` / ${p.secondary_role}` : ""} ·{" "}
-                    {p.rank}
+                    {p.secondary_role ? ` / ${p.secondary_role}` : ""} · {p.rank}
                     {p.team_name ? (
                       <>
                         {" · "}
-                        <span className="text-foreground">
-                          {p.team_name}
-                        </span>
+                        <span className="text-foreground">{p.team_name}</span>
                       </>
                     ) : null}
                   </div>
@@ -3050,10 +3357,18 @@ function EditDialog({
         <h3 className="text-lg font-semibold">Edit Player</h3>
         <div className="mt-4 space-y-3">
           <DialogField label="Nama">
-            <input className="soft-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input
+              className="soft-input"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
           </DialogField>
           <DialogField label="Nickname ML">
-            <input className="soft-input" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
+            <input
+              className="soft-input"
+              value={form.nickname}
+              onChange={(e) => setForm({ ...form, nickname: e.target.value })}
+            />
           </DialogField>
           <DialogField label="Main Role">
             <SoftSelect
@@ -3061,7 +3376,9 @@ function EditDialog({
               onValueChange={(v) => setForm({ ...form, main_role: v as Role })}
             >
               {ROLES.map((r) => (
-                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+                <SoftSelectItem key={r} value={r}>
+                  {r}
+                </SoftSelectItem>
               ))}
             </SoftSelect>
           </DialogField>
@@ -3079,7 +3396,9 @@ function EditDialog({
             >
               <SoftSelectItem value="__none">—</SoftSelectItem>
               {ROLES.map((r) => (
-                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+                <SoftSelectItem key={r} value={r}>
+                  {r}
+                </SoftSelectItem>
               ))}
             </SoftSelect>
           </DialogField>
@@ -3089,7 +3408,9 @@ function EditDialog({
               onValueChange={(v) => setForm({ ...form, rank: v as Rank })}
             >
               {RANKS.map((r) => (
-                <SoftSelectItem key={r} value={r}>{r}</SoftSelectItem>
+                <SoftSelectItem key={r} value={r}>
+                  {r}
+                </SoftSelectItem>
               ))}
             </SoftSelect>
           </DialogField>
@@ -3099,7 +3420,9 @@ function EditDialog({
               onValueChange={(v) => setForm({ ...form, status: v as Status })}
             >
               {STATUSES.map((s) => (
-                <SoftSelectItem key={s} value={s}>{s}</SoftSelectItem>
+                <SoftSelectItem key={s} value={s}>
+                  {s}
+                </SoftSelectItem>
               ))}
             </SoftSelect>
           </DialogField>
@@ -3124,8 +3447,17 @@ function EditDialog({
           </DialogField>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Batal</button>
-          <button onClick={save} disabled={saving} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          <button
+            onClick={onClose}
+            className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
+          >
+            Batal
+          </button>
+          <button
+            onClick={save}
+            disabled={saving}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>
@@ -3162,9 +3494,7 @@ function SubstituteDialog({
   //   - true reserves (no team_name)
   //   - players whose team has no remaining Upcoming matches
   // Fetched once on mount; the substitutePlayer mutation re-validates.
-  const [serverCandidates, setServerCandidates] = useState<Player[] | null>(
-    null,
-  );
+  const [serverCandidates, setServerCandidates] = useState<Player[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -3177,9 +3507,7 @@ function SubstituteDialog({
         if (!cancelled) setServerCandidates(list);
       } catch (err) {
         if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : "Gagal memuat daftar pengganti",
-          );
+          setLoadError(err instanceof Error ? err.message : "Gagal memuat daftar pengganti");
         }
       }
     })();
@@ -3227,29 +3555,27 @@ function SubstituteDialog({
           <strong className="text-foreground">{outgoing.nickname}</strong>
           {outgoing.team_name ? (
             <>
-              {" "}di team{" "}
-              <strong className="text-foreground">{outgoing.team_name}</strong>
+              {" "}
+              di team <strong className="text-foreground">{outgoing.team_name}</strong>
             </>
           ) : null}
           {outgoing.assigned_role ? (
             <>
               . Role akan mengikuti slot lama:{" "}
-              <strong className="text-foreground">
-                {outgoing.assigned_role}
-              </strong>
-              .
+              <strong className="text-foreground">{outgoing.assigned_role}</strong>.
             </>
           ) : (
             "."
           )}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Pilih player yang belum masuk roster aktif (cadangan, atau dari team yang sudah tereliminasi).
+          Pilih player yang belum masuk roster aktif (cadangan, atau dari team yang sudah
+          tereliminasi).
         </p>
         {loadError ? (
           <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-            Gagal load daftar dari server: {loadError}. Menampilkan
-            fallback lokal — server tetap akan validasi pada saat submit.
+            Gagal load daftar dari server: {loadError}. Menampilkan fallback lokal — server tetap
+            akan validasi pada saat submit.
           </p>
         ) : null}
 
@@ -3272,7 +3598,7 @@ function SubstituteDialog({
                   c.nickname || c.name || "(tanpa nickname)",
                   c.name && c.name !== c.nickname ? c.name : null,
                   c.status || null,
-                  (c.assigned_role || c.main_role) || null,
+                  c.assigned_role || c.main_role || null,
                   c.team_name ? `ex-${c.team_name}` : "Cadangan",
                 ].filter((x): x is string => Boolean(x));
                 return (
@@ -3286,9 +3612,7 @@ function SubstituteDialog({
           <DialogField label="Status pemain lama">
             <SoftSelect
               value={outStatus}
-              onValueChange={(v) =>
-                setOutStatus(v as "Batal" | "No-show")
-              }
+              onValueChange={(v) => setOutStatus(v as "Batal" | "No-show")}
             >
               <SoftSelectItem value="Batal">Batal</SoftSelectItem>
               <SoftSelectItem value="No-show">No-show</SoftSelectItem>
@@ -3411,8 +3735,8 @@ function AuditLogPanel({
             Riwayat Admin
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            20 aksi admin terakhir di room ini. Bukan login — hanya
-            label dari kolom &ldquo;Admin aktif&rdquo;.
+            20 aksi admin terakhir di room ini. Bukan login — hanya label dari kolom &ldquo;Admin
+            aktif&rdquo;.
           </p>
         </div>
         <span className="shrink-0 text-xs font-semibold text-[var(--ink-secondary)]">
@@ -3424,9 +3748,7 @@ function AuditLogPanel({
           {loading ? (
             <div className="text-xs text-muted-foreground">Memuat...</div>
           ) : rows.length === 0 ? (
-            <div className="text-xs text-muted-foreground">
-              Belum ada aksi admin di room ini.
-            </div>
+            <div className="text-xs text-muted-foreground">Belum ada aksi admin di room ini.</div>
           ) : (
             <ul className="space-y-1.5">
               {rows.map((r) => (
@@ -3472,9 +3794,7 @@ function RoomHealthPanel({
   const board = useQuery(
     anyApi.brackets.getBracketBoard,
     room.roomCode ? { roomCode: room.roomCode } : "skip",
-  ) as
-    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
-    | undefined;
+  ) as { bracket: BracketRow | null; matches: BracketMatchRow[] } | undefined;
   const matches = board?.matches ?? [];
 
   const health = useMemo(
@@ -3533,8 +3853,7 @@ function healthBadgeStyle(severity: HealthSeverity): {
   if (severity === "error") {
     return {
       label: "Ada masalah",
-      classes:
-        "border-destructive/40 bg-destructive/10 text-destructive",
+      classes: "border-destructive/40 bg-destructive/10 text-destructive",
     };
   }
   if (severity === "warning") {
@@ -3542,14 +3861,12 @@ function healthBadgeStyle(severity: HealthSeverity): {
       label: "Perlu dicek",
       // Amber via inline-safe Tailwind tokens already used elsewhere
       // in the app (status pills). Keeps the visual language calm.
-      classes:
-        "border-amber-300/60 bg-amber-50 text-amber-700",
+      classes: "border-amber-300/60 bg-amber-50 text-amber-700",
     };
   }
   return {
     label: "Sehat",
-    classes:
-      "border-emerald-300/60 bg-emerald-50 text-emerald-700",
+    classes: "border-emerald-300/60 bg-emerald-50 text-emerald-700",
   };
 }
 
@@ -3608,10 +3925,7 @@ export function BracketSection({
   // resetMatchResult, setMatchMvp, etc.) — eliminates the prior
   // race where polling fetched data BEFORE the save committed and
   // its stale response clobbered the just-saved values.
-  const board = useQuery(
-    anyApi.brackets.getBracketBoard,
-    roomCode ? { roomCode } : "skip",
-  ) as
+  const board = useQuery(anyApi.brackets.getBracketBoard, roomCode ? { roomCode } : "skip") as
     | { bracket: BracketRow | null; matches: BracketMatchRow[] }
     | undefined;
   const bracket = board?.bracket ?? null;
@@ -3633,17 +3947,15 @@ export function BracketSection({
   // brackets don't auto-overwrite times the moment admin saves a
   // result before they've explicitly opted into Auto mode.
   const scheduleModeStorageKey = `plp-schedule-mode-${roomCode}`;
-  const [scheduleMode, setScheduleModeState] = useState<"auto" | "manual">(
-    () => {
-      if (typeof window === "undefined") return "manual";
-      try {
-        const v = window.localStorage.getItem(scheduleModeStorageKey);
-        return v === "auto" || v === "manual" ? v : "manual";
-      } catch {
-        return "manual";
-      }
-    },
-  );
+  const [scheduleMode, setScheduleModeState] = useState<"auto" | "manual">(() => {
+    if (typeof window === "undefined") return "manual";
+    try {
+      const v = window.localStorage.getItem(scheduleModeStorageKey);
+      return v === "auto" || v === "manual" ? v : "manual";
+    } catch {
+      return "manual";
+    }
+  });
   const setScheduleMode = (next: "auto" | "manual") => {
     setScheduleModeState(next);
     if (typeof window === "undefined") return;
@@ -3736,21 +4048,18 @@ export function BracketSection({
       return;
     }
     if (!dePow2(teamNames.length)) {
-      toast.error("Bracket butuh 4, 8, 16, 32, atau 64 team. Untuk jumlah lain pakai Build Tournament di atas.");
+      toast.error(
+        "Bracket butuh 4, 8, 16, 32, atau 64 team. Untuk jumlah lain pakai Build Tournament di atas.",
+      );
       return;
     }
-    if (
-      bracket &&
-      !confirm("Bracket lama akan dihapus. Lanjut buat bracket baru?")
-    ) {
+    if (bracket && !confirm("Bracket lama akan dihapus. Lanjut buat bracket baru?")) {
       return;
     }
     // Manual seeding uses the admin-arranged order; random uses the
     // split output order (server seeds by array position either way).
     const orderedTeams =
-      creationMode === "manual" && seedOrder.length === teamNames.length
-        ? seedOrder
-        : teamNames;
+      creationMode === "manual" && seedOrder.length === teamNames.length ? seedOrder : teamNames;
     setBusy(true);
     try {
       await createBracketFromGeneratedTeams({
@@ -3992,34 +4301,33 @@ export function BracketSection({
                       className="soft-input !py-1.5 w-20 text-sm"
                     />
                   </div>
-                  <button onClick={autoSchedule} disabled={schedBusy} className="soft-button-secondary !bg-[var(--ink)] !text-white !border-[var(--ink)] hover:!bg-[var(--ink-secondary)] hover:!border-[var(--ink-secondary)]">
+                  <button
+                    onClick={autoSchedule}
+                    disabled={schedBusy}
+                    className="soft-button-secondary !bg-[var(--ink)] !text-white !border-[var(--ink)] hover:!bg-[var(--ink-secondary)] hover:!border-[var(--ink-secondary)]"
+                  >
                     {schedBusy ? "Mengisi…" : "Isi Otomatis"}
                   </button>
                   <p className="w-full text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                    Tiap ronde = 1 hari, mulai jam yang sama (match paralel barengan,
-                    slot berikutnya +30 menit). Winner Bracket dulu, lalu tiap ronde
-                    Lower Bracket di hari sendiri jam sama, terus Grand Final. BYE
-                    di-skip. Bisa diubah per match di kartunya.
+                    Tiap ronde = 1 hari, mulai jam yang sama (match paralel barengan, slot
+                    berikutnya +30 menit). Winner Bracket dulu, lalu tiap ronde Lower Bracket di
+                    hari sendiri jam sama, terus Grand Final. BYE di-skip. Bisa diubah per match di
+                    kartunya.
                   </p>
                 </div>
               ) : (
                 <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                  Mode manual aktif — set tanggal &amp; jam tiap match langsung di
-                  kartu match-nya (klik kalender di tiap kartu). Berguna kalau
-                  jadwal turnamen lu ada hari kosong, jam break, atau reschedule
-                  pas hasil match udah masuk.
+                  Mode manual aktif — set tanggal &amp; jam tiap match langsung di kartu match-nya
+                  (klik kalender di tiap kartu). Berguna kalau jadwal turnamen lu ada hari kosong,
+                  jam break, atau reschedule pas hasil match udah masuk.
                 </p>
               )}
             </div>
           )}
           {bracket.status === "Finished" && bracket.championTeamName && (
             <div className="soft-card bg-secondary/40 p-4">
-              <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                Juara
-              </div>
-              <div className="mt-1 text-lg font-semibold">
-                {bracket.championTeamName}
-              </div>
+              <div className="text-xs uppercase tracking-wide text-muted-foreground">Juara</div>
+              <div className="mt-1 text-lg font-semibold">{bracket.championTeamName}</div>
             </div>
           )}
           {isDE ? (
@@ -4044,19 +4352,13 @@ export function BracketSection({
                     : (matchId, time) =>
                         setMatchTime(matchId, time)
                           .then(() => reload())
-                          .catch((e) =>
-                            toast.error(
-                              extractErrorMessage(e, "Gagal set jam match."),
-                            ),
-                          )
+                          .catch((e) => toast.error(extractErrorMessage(e, "Gagal set jam match.")))
                 }
                 onEditMatch={(matchId) => {
                   setBracketView("list");
                   requestAnimationFrame(() => {
                     requestAnimationFrame(() => {
-                      const el = document.getElementById(
-                        "editor-match-" + matchId,
-                      );
+                      const el = document.getElementById("editor-match-" + matchId);
                       if (el) {
                         el.scrollIntoView({ behavior: "smooth", block: "center" });
                       }
@@ -4071,9 +4373,7 @@ export function BracketSection({
               .sort((a, b) => a - b)
               .map((round) => (
                 <div key={round} className="soft-card p-4">
-                  <h3 className="mb-3 text-base font-semibold">
-                    {roundLabel(round, totalRounds)}
-                  </h3>
+                  <h3 className="mb-3 text-base font-semibold">{roundLabel(round, totalRounds)}</h3>
                   <div className="grid gap-3 md:grid-cols-2">
                     {(grouped.get(round) ?? []).map((m) => (
                       <BracketMatchCard
@@ -4101,11 +4401,7 @@ export function BracketSection({
                   : (matchId, time) =>
                       setMatchTime(matchId, time)
                         .then(() => reload())
-                        .catch((e) =>
-                          toast.error(
-                            extractErrorMessage(e, "Gagal set jam match."),
-                          ),
-                        )
+                        .catch((e) => toast.error(extractErrorMessage(e, "Gagal set jam match.")))
               }
               onEditMatch={(matchId) => {
                 setBracketView("list");
@@ -4113,9 +4409,7 @@ export function BracketSection({
                 // BracketMatchCard exists in the DOM before we scroll.
                 requestAnimationFrame(() => {
                   requestAnimationFrame(() => {
-                    const el = document.getElementById(
-                      "editor-match-" + matchId,
-                    );
+                    const el = document.getElementById("editor-match-" + matchId);
                     if (el) {
                       el.scrollIntoView({
                         behavior: "smooth",
@@ -4229,10 +4523,7 @@ function BracketMatchCard({
   // MVP candidates filtered to teamA + teamB members, excluding
   // Cadangan / Batal / No-show / Mark-Invalid players. Pure helper
   // (`getMvpCandidates`) covered by 8 specs.
-  const mvpCandidates = useMemo(
-    () => getMvpCandidates(match, players),
-    [match, players],
-  );
+  const mvpCandidates = useMemo(() => getMvpCandidates(match, players), [match, players]);
 
   if (match.status === "Bye") {
     return (
@@ -4348,14 +4639,10 @@ function BracketMatchCard({
           placeholder="Pilih pemenang"
         >
           {match.teamAName && (
-            <SoftSelectItem value={match.teamAName}>
-              {match.teamAName}
-            </SoftSelectItem>
+            <SoftSelectItem value={match.teamAName}>{match.teamAName}</SoftSelectItem>
           )}
           {match.teamBName && (
-            <SoftSelectItem value={match.teamBName}>
-              {match.teamBName}
-            </SoftSelectItem>
+            <SoftSelectItem value={match.teamBName}>{match.teamBName}</SoftSelectItem>
           )}
         </SoftSelect>
       </div>
@@ -4366,9 +4653,7 @@ function BracketMatchCard({
        * winner above stays SoftSelect to match the existing style.
        */}
       <div className="mt-2">
-        <label className="text-xs text-muted-foreground">
-          MVP (opsional)
-        </label>
+        <label className="text-xs text-muted-foreground">MVP (opsional)</label>
         <SoftSelect
           size="md"
           className="mt-1 w-full"
@@ -4383,9 +4668,7 @@ function BracketMatchCard({
             setSaving(true);
             try {
               await setMatchMvp(match._id, next || null);
-              const mvpPlayer = next
-                ? players.find((p) => p.id === next)
-                : null;
+              const mvpPlayer = next ? players.find((p) => p.id === next) : null;
               void logAdminAction({
                 roomId,
                 action: next ? "match.mvp_set" : "match.mvp_clear",
