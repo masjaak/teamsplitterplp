@@ -407,6 +407,26 @@ export async function movePlayerToTeam(opts: {
   await adminMutation(api.players.movePlayerToTeam, opts);
 }
 
+export async function assignRoomPlayerToTeamSlot(opts: {
+  roomId: string;
+  playerId: string;
+  teamName: string;
+  assignedRole: CoreRole;
+}): Promise<{ assigned: boolean }> {
+  return (await adminMutation(api.players.assignRoomPlayerToTeamSlot, opts)) as {
+    assigned: boolean;
+  };
+}
+
+export async function moveRoomPlayerToReserve(opts: {
+  roomId: string;
+  playerId: string;
+}): Promise<{ moved: boolean }> {
+  return (await adminMutation(api.players.moveRoomPlayerToReserve, opts)) as {
+    moved: boolean;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Team registration (Phase 7.2)
 // ---------------------------------------------------------------------------

@@ -8,6 +8,11 @@ import {
 import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
+import {
+  canAssignRoomPlayerToTeamSlot,
+  canMoveRoomPlayerToReserve,
+  isCoreTeamSlotRole,
+} from "./team_slot_assignment";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { deriveRosterLockState, checkRosterOperation } from "../src/lib/roster-lock-state";
@@ -1203,6 +1208,149 @@ export const movePlayerToTeam = mutation({
     if (role) patch.assignedRole = role;
     await ctx.db.patch(playerId, patch);
     return null;
+  },
+});
+
+export const assignRoomPlayerToTeamSlot = mutation({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+    playerId: v.id("players"),
+    teamName: v.string(),
+    assignedRole: v.string(),
+  },
+  handler: async (ctx, { adminToken, roomId, playerId, teamName, assignedRole }) => {
+    await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(roomId);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as {
+      roomId?: unknown;
+      isValid: boolean;
+      status?: string;
+      teamName?: string;
+      assignedRole?: string;
+      nickname?: string;
+    };
+    if (p.roomId !== roomId) {
+      throw new ConvexError("Player tidak ada di roster room ini.");
+    }
+
+    const targetTeamName = teamName.trim();
+    const targetRole = assignedRole.trim();
+    const roomPlayers = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
+      .collect();
+    const targetTeamExists = roomPlayers.some(
+      (row) => ((row as { teamName?: string }).teamName ?? "").trim() === targetTeamName,
+    );
+    const occupiedByOtherPlayer = roomPlayers.some((row) => {
+      const other = row as {
+        _id: unknown;
+        teamName?: string;
+        assignedRole?: string;
+        isValid?: boolean;
+      };
+      if (other._id === playerId) return false;
+      if (other.isValid === false) return false;
+      return (
+        (other.teamName ?? "").trim() === targetTeamName &&
+        (other.assignedRole ?? "").trim() === targetRole
+      );
+    });
+
+    const check = canAssignRoomPlayerToTeamSlot({
+      player: {
+        isValid: p.isValid,
+        status: p.status,
+        teamName: p.teamName,
+        assignedRole: p.assignedRole,
+      },
+      targetTeamName,
+      targetRole,
+      targetTeamExists,
+      occupiedByOtherPlayer,
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
+    if (!isCoreTeamSlotRole(targetRole)) {
+      throw new ConvexError("Role slot tidak valid.");
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(playerId, {
+      teamName: targetTeamName,
+      assignedRole: targetRole,
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId,
+      action: "room_player.slot_assigned",
+      actorLabel: "Admin",
+      targetType: "player",
+      targetId: String(playerId),
+      targetLabel: `${p.nickname ?? "Player"} → ${targetTeamName} (${targetRole})`,
+      after: `${targetTeamName}:${targetRole}`,
+      createdAt: now,
+    });
+    return { assigned: true };
+  },
+});
+
+export const moveRoomPlayerToReserve = mutation({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+    playerId: v.id("players"),
+  },
+  handler: async (ctx, { adminToken, roomId, playerId }) => {
+    await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(roomId);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as {
+      roomId?: unknown;
+      isValid: boolean;
+      teamName?: string;
+      assignedRole?: string;
+      nickname?: string;
+    };
+    if (p.roomId !== roomId) {
+      throw new ConvexError("Player tidak ada di roster room ini.");
+    }
+
+    const check = canMoveRoomPlayerToReserve({
+      player: {
+        isValid: p.isValid,
+        teamName: p.teamName,
+        assignedRole: p.assignedRole,
+      },
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
+
+    const now = Date.now();
+    await ctx.db.patch(playerId, {
+      status: "Cadangan",
+      teamName: undefined,
+      assignedRole: undefined,
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId,
+      action: "room_player.moved_to_reserve",
+      actorLabel: "Admin",
+      targetType: "player",
+      targetId: String(playerId),
+      targetLabel: p.nickname ?? "Player",
+      before: `${p.teamName ?? ""}:${p.assignedRole ?? ""}`,
+      after: "Cadangan",
+      createdAt: now,
+    });
+    return { moved: true };
   },
 });
 

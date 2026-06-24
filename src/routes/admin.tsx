@@ -15,12 +15,15 @@ import {
   clearTeamAssignmentsForRoom,
   promotePlayerToTeam,
   substitutePlayer,
+  assignRoomPlayerToTeamSlot,
+  moveRoomPlayerToReserve,
   listEligibleSubstitutes,
   searchManualRoomPlayerCandidates,
   addManualPlayerToRoom,
   fetchPlayersByRoomHttp,
   countValidPlayersByRoomHttp,
   ROLES,
+  CORE_ROLES,
   RANKS,
   STATUSES,
   ADMIN_STATUS_OPTIONS,
@@ -28,6 +31,7 @@ import {
   type ConvexPlayerRow,
   type Player,
   type Role,
+  type CoreRole,
   type Rank,
   type Status,
   type ManualRoomPlayerCandidate,
@@ -442,6 +446,196 @@ function CollapsibleTeamCard({ team, branded }: { team: Team; branded: BrandedTe
         </ul>
       )}
     </div>
+  );
+}
+
+function TeamSlotManager({
+  result,
+  brandedSelection,
+  players,
+  onAssign,
+  onReserve,
+}: {
+  result: SplitResult | null;
+  brandedSelection: BrandedTeam[];
+  players: Player[];
+  onAssign: (player: Player, teamName: string, role: CoreRole) => Promise<void>;
+  onReserve: (player: Player) => Promise<void>;
+}) {
+  const [draftBySlot, setDraftBySlot] = useState<Record<string, string>>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const availablePlayers = useMemo(
+    () =>
+      players
+        .filter((p) => p.is_valid && !isExcludedFromActive(p.status) && !p.team_name)
+        .sort((a, b) => a.nickname.localeCompare(b.nickname)),
+    [players],
+  );
+
+  if (!result) {
+    return (
+      <section className="mb-6">
+        <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Kelola Slot Team</h2>
+        <EmptyCard>
+          Belum ada team/slot untuk room ini. Generate/split team dulu sebelum assign slot.
+        </EmptyCard>
+      </section>
+    );
+  }
+
+  async function submitSlot(slotKey: string, teamName: string, role: CoreRole) {
+    const playerId = draftBySlot[slotKey] ?? "";
+    const player = availablePlayers.find((p) => p.id === playerId);
+    if (!player) {
+      toast.error("Pilih player dulu.");
+      return;
+    }
+    setBusyKey(slotKey);
+    try {
+      await onAssign(player, teamName, role);
+      setDraftBySlot((current) => ({ ...current, [slotKey]: "" }));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function moveToReserve(slotKey: string, player: Player) {
+    setBusyKey(slotKey);
+    try {
+      await onReserve(player);
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <section className="mb-8">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-[var(--ink)]">Kelola Slot Team</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Assign player ke slot kosong atau pindahkan kembali ke Cadangan.
+          </p>
+        </div>
+        <span className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-muted-foreground">
+          {availablePlayers.length} cadangan tersedia
+        </span>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        {result.teams.map((team) => {
+          const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
+          const teamName = branded.name;
+          return (
+            <div key={team.index} className="soft-card overflow-hidden">
+              <div className="border-b border-[var(--line)] p-4">
+                <TeamBadge team={branded} size="md" />
+              </div>
+              <div className="divide-y divide-[var(--line)]">
+                {team.slots.map((slot) => {
+                  const role = (CORE_ROLES as readonly string[]).includes(slot.role)
+                    ? (slot.role as CoreRole)
+                    : null;
+                  const slotKey = `${teamName}:${slot.role}`;
+                  const busy = busyKey === slotKey;
+                  return (
+                    <div
+                      key={slotKey}
+                      className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {slot.role}
+                        </div>
+                        {slot.player ? (
+                          <div className="mt-1 min-w-0">
+                            <div className="truncate text-sm font-semibold text-[var(--ink)]">
+                              {slot.player.nickname}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              {slot.player.name} · {slot.player.rank}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-sm text-muted-foreground">Slot kosong</div>
+                        )}
+                      </div>
+
+                      {slot.player ? (
+                        <button
+                          type="button"
+                          onClick={() => void moveToReserve(slotKey, slot.player as Player)}
+                          disabled={busy}
+                          className="soft-button-secondary shrink-0 text-xs"
+                        >
+                          {busy ? "Memindahkan..." : "Jadikan Cadangan"}
+                        </button>
+                      ) : role ? (
+                        <div className="flex w-full gap-2 sm:w-auto">
+                          <select
+                            value={draftBySlot[slotKey] ?? ""}
+                            onChange={(e) =>
+                              setDraftBySlot((current) => ({
+                                ...current,
+                                [slotKey]: e.target.value,
+                              }))
+                            }
+                            disabled={busy || availablePlayers.length === 0}
+                            className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 sm:w-56"
+                          >
+                            <option value="">
+                              {availablePlayers.length ? "Pilih cadangan" : "Tidak ada cadangan"}
+                            </option>
+                            {availablePlayers.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.nickname} · {p.main_role} · {p.status}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void submitSlot(slotKey, teamName, role)}
+                            disabled={busy || !draftBySlot[slotKey]}
+                            className="btn-secondary shrink-0 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {busy ? "Assign..." : "Assign"}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-destructive">Role tidak valid</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 soft-card p-4">
+        <div className="mb-2 text-sm font-semibold text-[var(--ink)]">
+          Cadangan / Belum Masuk Slot
+        </div>
+        {availablePlayers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Tidak ada player valid yang belum masuk team.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {availablePlayers.map((p) => (
+              <span
+                key={p.id}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs text-muted-foreground"
+              >
+                <span className="font-medium text-[var(--ink)]">{p.nickname}</span> · {p.main_role}{" "}
+                · {p.status}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -921,6 +1115,36 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
   }
 
+  async function assignPlayerToSlot(player: Player, teamName: string, role: CoreRole) {
+    if (!selectedRoom) return;
+    try {
+      await assignRoomPlayerToTeamSlot({
+        roomId: selectedRoom.id,
+        playerId: player.id,
+        teamName,
+        assignedRole: role,
+      });
+      toast.success(`${player.nickname} masuk ${teamName} (${role}).`);
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal assign player ke slot."));
+    }
+  }
+
+  async function movePlayerBackToReserve(player: Player) {
+    if (!selectedRoom) return;
+    try {
+      await moveRoomPlayerToReserve({
+        roomId: selectedRoom.id,
+        playerId: player.id,
+      });
+      toast.success(`${player.nickname} dipindah ke Cadangan.`);
+      reload();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal pindah player ke Cadangan."));
+    }
+  }
+
   // Live Ganti Pemain — admin replaces an active team player with a
   // reserve in one mutation. Server-side validation in
   // `convex/substitute_guard.ts`. Bracket structure / match rows are
@@ -1148,6 +1372,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 );
               })()}
             </section>
+
+            <TeamSlotManager
+              result={result}
+              brandedSelection={brandedSelection}
+              players={players}
+              onAssign={assignPlayerToSlot}
+              onReserve={movePlayerBackToReserve}
+            />
 
             {/* Team result */}
             <section className="mb-8">
