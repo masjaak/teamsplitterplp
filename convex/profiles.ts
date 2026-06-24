@@ -13,42 +13,14 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireCurrentClerkUserId } from "./authz";
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
-const ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
-const RANKS = [
-  "Warrior",
-  "Elite",
-  "Master",
-  "Grandmaster",
-  "Epic",
-  "Legend",
-  "Mythic",
-  "Mythical Honor",
-  "Mythical Glory",
-  "Mythical Immortal",
-] as const;
-const PARTICIPATION_STATUSES = ["active", "paused"] as const;
-const REGISTRATION_MODES = ["solo", "team"] as const;
-
-const NICKNAME_MAX = 32;
-const NAME_MAX = 80;
-const ML_ID_MAX = 32;
-
-function isOneOf<T extends string>(value: string, options: readonly T[]): value is T {
-  return (options as readonly string[]).includes(value);
-}
-
-function trimRequired(input: string, fieldLabel: string, max: number): string {
-  const t = input.trim();
-  if (!t) throw new ConvexError(`${fieldLabel} wajib diisi.`);
-  if (t.length > max)
-    throw new ConvexError(`${fieldLabel} terlalu panjang (max ${max} karakter).`);
-  return t;
-}
+import {
+  PROFILE_RANKS,
+  PROFILE_REGISTRATION_MODES,
+  PROFILE_ROLES,
+  assertDistinctRoles,
+  validateCreateProfileInput,
+  validateProfilePatch,
+} from "./profileValidation";
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -86,9 +58,7 @@ export const checkNicknameAvailable = query({
       .query("profiles")
       .withIndex("by_ingameNickname", (q) => q.eq("ingameNickname", target))
       .collect();
-    const others = existing.filter(
-      (p) => p.clerkUserId !== excludeClerkUserId,
-    );
+    const others = existing.filter((p) => p.clerkUserId !== excludeClerkUserId);
     return {
       available: others.length === 0,
       reason: others.length === 0 ? null : "taken",
@@ -125,75 +95,38 @@ export const createProfile = mutation({
     // Dedupe — one profile per Clerk user.
     const existing = await ctx.db
       .query("profiles")
-      .withIndex("by_clerkUserId", (q) =>
-        q.eq("clerkUserId", clerkUserId),
-      )
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique();
     if (existing) {
       throw new ConvexError("Profil sudah ada. Pakai update aja.");
     }
 
-    // Validate fields.
-    const whatsappName = trimRequired(args.whatsappName, "Nama WhatsApp", NAME_MAX);
-    // Original casing kept for display; lowercased copy is the match key.
-    const ingameNicknameDisplay = trimRequired(
-      args.ingameNickname,
-      "Nickname in-game",
-      NICKNAME_MAX,
-    );
-    const ingameNickname = ingameNicknameDisplay.toLowerCase();
-    const mobileLegendId = trimRequired(
-      args.mobileLegendId,
-      "Mobile Legends ID",
-      ML_ID_MAX,
-    );
-    if (!isOneOf(args.mainRole, ROLES))
-      throw new ConvexError(`Main role harus salah satu: ${ROLES.join(", ")}.`);
-    if (
-      args.secondaryRole !== undefined &&
-      args.secondaryRole !== "" &&
-      !isOneOf(args.secondaryRole, ROLES)
-    ) {
-      throw new ConvexError("Secondary role tidak valid.");
-    }
-    if (args.secondaryRole && args.secondaryRole === args.mainRole) {
-      throw new ConvexError("Secondary role harus beda dari main role.");
-    }
-    if (!isOneOf(args.currentRank, RANKS))
-      throw new ConvexError(`Rank harus salah satu: ${RANKS.join(", ")}.`);
-    if (!isOneOf(args.registrationMode, REGISTRATION_MODES))
-      throw new ConvexError(
-        `Registration mode harus 'solo' atau 'team'.`,
-      );
+    const profileInput = validateCreateProfileInput(args);
 
     // Nickname dedupe.
     const nickClash = await ctx.db
       .query("profiles")
-      .withIndex("by_ingameNickname", (q) =>
-        q.eq("ingameNickname", ingameNickname),
-      )
+      .withIndex("by_ingameNickname", (q) => q.eq("ingameNickname", profileInput.ingameNickname))
       .first();
     if (nickClash) {
-      throw new ConvexError(
-        "Nickname in-game ini udah dipakai user lain. Pilih yang lain.",
-      );
+      throw new ConvexError("Nickname in-game ini udah dipakai user lain. Pilih yang lain.");
     }
 
     const now = Date.now();
     const id = await ctx.db.insert("profiles", {
       clerkUserId,
-      whatsappName,
-      ingameNickname,
-      ingameNicknameDisplay,
-      mobileLegendId,
-      mainRole: args.mainRole,
-      secondaryRole: args.secondaryRole?.trim() || undefined,
-      currentRank: args.currentRank,
+      whatsappName: profileInput.whatsappName,
+      ingameNickname: profileInput.ingameNickname,
+      ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
+      mobileLegendId: profileInput.mobileLegendId,
+      mainRole: profileInput.mainRole,
+      secondaryRole: profileInput.secondaryRole,
+      currentRank: profileInput.currentRank,
       participationStatus: "active",
       allowNotifications: args.allowNotifications ?? true,
       calendarConnected: false,
-      registrationMode: args.registrationMode,
-      avatar: args.avatar?.trim() || undefined,
+      registrationMode: profileInput.registrationMode,
+      avatar: profileInput.avatar,
       createdAt: now,
       updatedAt: now,
     });
@@ -232,28 +165,24 @@ export const updateProfile = mutation({
       .unique();
     if (!row) throw new ConvexError("Profil belum dibuat.");
 
+    const cleanPatch = validateProfilePatch(patch);
+    assertDistinctRoles(
+      cleanPatch.mainRole ?? row.mainRole,
+      patch.secondaryRole !== undefined ? cleanPatch.secondaryRole : row.secondaryRole,
+    );
+
     const updates: Record<string, unknown> = {};
 
     if (patch.whatsappName !== undefined) {
-      updates.whatsappName = trimRequired(
-        patch.whatsappName,
-        "Nama WhatsApp",
-        NAME_MAX,
-      );
+      updates.whatsappName = cleanPatch.whatsappName;
     }
     if (patch.ingameNickname !== undefined) {
-      const display = trimRequired(
-        patch.ingameNickname,
-        "Nickname in-game",
-        NICKNAME_MAX,
-      );
-      const next = display.toLowerCase();
+      const display = cleanPatch.ingameNicknameDisplay!;
+      const next = cleanPatch.ingameNickname!;
       if (next !== row.ingameNickname) {
         const clash = await ctx.db
           .query("profiles")
-          .withIndex("by_ingameNickname", (q) =>
-            q.eq("ingameNickname", next),
-          )
+          .withIndex("by_ingameNickname", (q) => q.eq("ingameNickname", next))
           .first();
         if (clash && clash.clerkUserId !== clerkUserId) {
           throw new ConvexError("Nickname udah dipakai user lain.");
@@ -265,36 +194,19 @@ export const updateProfile = mutation({
       updates.ingameNicknameDisplay = display;
     }
     if (patch.mobileLegendId !== undefined) {
-      updates.mobileLegendId = trimRequired(
-        patch.mobileLegendId,
-        "Mobile Legends ID",
-        ML_ID_MAX,
-      );
+      updates.mobileLegendId = cleanPatch.mobileLegendId;
     }
     if (patch.mainRole !== undefined) {
-      if (!isOneOf(patch.mainRole, ROLES))
-        throw new ConvexError("Main role tidak valid.");
-      updates.mainRole = patch.mainRole;
+      updates.mainRole = cleanPatch.mainRole;
     }
     if (patch.secondaryRole !== undefined) {
-      const sr = patch.secondaryRole.trim();
-      if (sr === "") {
-        updates.secondaryRole = undefined;
-      } else {
-        if (!isOneOf(sr, ROLES))
-          throw new ConvexError("Secondary role tidak valid.");
-        updates.secondaryRole = sr;
-      }
+      updates.secondaryRole = cleanPatch.secondaryRole;
     }
     if (patch.currentRank !== undefined) {
-      if (!isOneOf(patch.currentRank, RANKS))
-        throw new ConvexError("Rank tidak valid.");
-      updates.currentRank = patch.currentRank;
+      updates.currentRank = cleanPatch.currentRank;
     }
     if (patch.participationStatus !== undefined) {
-      if (!isOneOf(patch.participationStatus, PARTICIPATION_STATUSES))
-        throw new ConvexError("Status partisipasi tidak valid.");
-      updates.participationStatus = patch.participationStatus;
+      updates.participationStatus = cleanPatch.participationStatus;
     }
     if (patch.allowNotifications !== undefined) {
       updates.allowNotifications = patch.allowNotifications;
@@ -303,13 +215,10 @@ export const updateProfile = mutation({
       updates.calendarConnected = patch.calendarConnected;
     }
     if (patch.registrationMode !== undefined) {
-      if (!isOneOf(patch.registrationMode, REGISTRATION_MODES))
-        throw new ConvexError("Registration mode tidak valid.");
-      updates.registrationMode = patch.registrationMode;
+      updates.registrationMode = cleanPatch.registrationMode;
     }
     if (patch.avatar !== undefined) {
-      const a = patch.avatar.trim();
-      updates.avatar = a === "" ? undefined : a;
+      updates.avatar = cleanPatch.avatar;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -325,6 +234,4 @@ export const updateProfile = mutation({
 
 // Re-export enums for the frontend so the form picker matches the
 // server-side validator exactly. Avoids drift.
-export const PROFILE_ROLES = ROLES;
-export const PROFILE_RANKS = RANKS;
-export const PROFILE_REGISTRATION_MODES = REGISTRATION_MODES;
+export { PROFILE_RANKS, PROFILE_REGISTRATION_MODES, PROFILE_ROLES };

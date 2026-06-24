@@ -35,6 +35,7 @@ import type * as pin_rate_limit from "../pin_rate_limit.js";
 import type * as playerHistory from "../playerHistory.js";
 import type * as player_badges from "../player_badges.js";
 import type * as players from "../players.js";
+import type * as profileValidation from "../profileValidation.js";
 import type * as profiles from "../profiles.js";
 import type * as publicContent from "../publicContent.js";
 import type * as push from "../push.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   playerHistory: typeof playerHistory;
   player_badges: typeof player_badges;
   players: typeof players;
+  profileValidation: typeof profileValidation;
   profiles: typeof profiles;
   publicContent: typeof publicContent;
   push: typeof push;
