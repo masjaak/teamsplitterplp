@@ -100,6 +100,8 @@ import {
   ChevronRight,
   ChevronDown,
   UserPlus,
+  Search,
+  Check,
 } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import {
@@ -1463,15 +1465,18 @@ function ManualAddPlayerDialog({
     <button
       type="button"
       onClick={() => setTab(value)}
-      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+      className={`min-h-9 flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:flex-none ${
         tab === value
-          ? "bg-primary text-primary-foreground"
-          : "border border-border bg-card text-foreground hover:bg-secondary"
+          ? "bg-primary text-primary-foreground shadow-sm"
+          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
       }`}
     >
       {children}
     </button>
   );
+
+  const sourceLabel = (source: ManualRoomPlayerCandidate["source"]) =>
+    source === "profile" ? "Profile App" : "Database Member";
 
   return (
     <div
@@ -1497,30 +1502,61 @@ function ManualAddPlayerDialog({
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-1 rounded-xl border border-border/70 bg-secondary/25 p-1">
           <TabButton value="database">Dari Database Member</TabButton>
           <TabButton value="profile">Dari Profile App</TabButton>
           <TabButton value="manual">Manual Sementara</TabButton>
         </div>
 
         {tab !== "manual" ? (
-          <div className="mt-4">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="soft-input"
-              placeholder="Cari nama, nickname, MLBB ID..."
-              autoFocus
-            />
-            <div className="mt-3 min-h-32 rounded-lg border border-border bg-secondary/20 p-2">
+          <div className="mt-4 space-y-3">
+            <label className="block">
+              <span className="sr-only">Cari player</span>
+              <div className="group flex items-center gap-2 rounded-xl border border-border/80 bg-secondary/20 px-3 py-2.5 transition focus-within:border-primary/50 focus-within:bg-card focus-within:shadow-[0_0_0_3px_rgba(30,36,48,0.08)]">
+                <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground"
+                  placeholder="Cari nama, nickname, atau MLBB ID"
+                  autoFocus
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setSelected(null);
+                    }}
+                    className="rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                    aria-label="Bersihkan pencarian"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+            </label>
+
+            <div className="min-h-40 rounded-xl border border-border/70 bg-secondary/15 p-2">
               {query.trim().length < 2 ? (
-                <p className="p-3 text-sm text-muted-foreground">
-                  Ketik minimal 2 karakter untuk mencari.
-                </p>
+                <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-border/80 bg-card/60 p-4 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Cari member dari database atau profile app.
+                  </p>
+                </div>
               ) : searching ? (
-                <p className="p-3 text-sm text-muted-foreground">Mencari...</p>
+                <div className="space-y-2">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="rounded-lg border border-border/60 bg-card p-3">
+                      <div className="h-3 w-36 animate-pulse rounded bg-secondary" />
+                      <div className="mt-2 h-2.5 w-56 animate-pulse rounded bg-secondary/80" />
+                    </div>
+                  ))}
+                </div>
               ) : filteredResults.length === 0 ? (
-                <p className="p-3 text-sm text-muted-foreground">Tidak ada hasil.</p>
+                <div className="flex min-h-32 items-center justify-center rounded-lg bg-card/60 p-4 text-center">
+                  <p className="text-sm text-muted-foreground">Tidak ada player yang cocok.</p>
+                </div>
               ) : (
                 <div className="space-y-2">
                   {filteredResults.map((row) => {
@@ -1530,23 +1566,37 @@ function ManualAddPlayerDialog({
                         key={`${row.source}:${row.id}`}
                         type="button"
                         onClick={() => setSelected(row)}
-                        className={`w-full rounded-lg border p-3 text-left transition ${
+                        className={`group relative w-full rounded-xl border py-3 pl-4 pr-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 ${
                           active
-                            ? "border-primary bg-primary/10"
-                            : "border-border bg-card hover:bg-secondary"
+                            ? "border-primary/35 bg-primary/10 shadow-sm"
+                            : "border-border/70 bg-card hover:border-primary/25 hover:bg-secondary/35"
                         }`}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium">{row.nickname}</span>
-                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
-                            {row.source === "profile" ? "Profile App" : "Database Member"}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          {row.displayName}
-                          {row.mlbbId ? ` · MLBB ${row.mlbbId}` : ""}
-                          {row.role ? ` · ${row.role}` : ""}
-                          {row.rank ? ` · ${row.rank}` : ""}
+                        {active ? (
+                          <span className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />
+                        ) : null}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-foreground">
+                              {row.displayName || row.nickname}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground/80">{row.nickname}</span>
+                              {row.mlbbId ? <span>MLBB {row.mlbbId}</span> : null}
+                              {row.role ? <span>{row.role}</span> : null}
+                              {row.rank ? <span>{row.rank}</span> : null}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="rounded-full border border-border/60 bg-secondary/35 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {sourceLabel(row.source)}
+                            </span>
+                            {active ? (
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                                <Check className="h-3 w-3" aria-hidden />
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </button>
                     );
@@ -1556,12 +1606,12 @@ function ManualAddPlayerDialog({
             </div>
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid gap-3 rounded-xl border border-border/70 bg-secondary/15 p-3 md:grid-cols-2">
             <SettingField label="Display Name">
               <input
                 value={manual.displayName}
                 onChange={(e) => setManual({ ...manual, displayName: e.target.value })}
-                className="soft-input"
+                className="soft-input bg-card"
                 maxLength={80}
                 autoFocus
               />
@@ -1570,7 +1620,7 @@ function ManualAddPlayerDialog({
               <input
                 value={manual.nickname}
                 onChange={(e) => setManual({ ...manual, nickname: e.target.value })}
-                className="soft-input"
+                className="soft-input bg-card"
                 maxLength={32}
               />
             </SettingField>
@@ -1578,7 +1628,7 @@ function ManualAddPlayerDialog({
               <input
                 value={manual.mlbbId}
                 onChange={(e) => setManual({ ...manual, mlbbId: e.target.value })}
-                className="soft-input"
+                className="soft-input bg-card"
                 maxLength={32}
               />
             </SettingField>
@@ -1586,10 +1636,13 @@ function ManualAddPlayerDialog({
         )}
 
         {selected && tab !== "manual" && (
-          <div className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
-            <div className="font-medium">{selected.nickname}</div>
-            <div className="text-xs text-muted-foreground">
-              {selected.displayName}
+          <div className="mt-3 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm">
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-primary" aria-hidden />
+              <div className="font-semibold">{selected.displayName || selected.nickname}</div>
+            </div>
+            <div className="mt-1 pl-6 text-xs text-muted-foreground">
+              {selected.nickname}
               {selected.mlbbId ? ` · MLBB ${selected.mlbbId}` : ""}
               {selected.role ? ` · ${selected.role}` : ""}
               {selected.rank ? ` · ${selected.rank}` : ""}
