@@ -19,7 +19,17 @@ import { Link } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowRight, Calendar, ChevronRight, Crown, Megaphone, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Calendar,
+  ChevronRight,
+  Crown,
+  Megaphone,
+  Trophy,
+  Users,
+  X,
+} from "lucide-react";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
 import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
@@ -59,6 +69,32 @@ const DEFAULT_SOSMED = [
     url: "https://tiktok.com/@pakloginpak",
   },
 ];
+
+type ChampionPlayer = {
+  name: string;
+  role: string;
+};
+
+type ChampionTeamDetail = {
+  teamName: string;
+  achievement: string;
+  tournament: string;
+  players: ChampionPlayer[];
+};
+
+const DEFAULT_CHAMPION_DETAIL: ChampionTeamDetail = {
+  teamName: "KREDIT IMMORTAL",
+  achievement: "Champion Season 2",
+  tournament: "Tournament Pak Login Pak Season 2",
+  players: [
+    { name: "frodobagins", role: "Jungler" },
+    { name: "Sirfrancis", role: "Jungler" },
+    { name: "Kakacuco", role: "Midlaner" },
+    { name: "Sheren12", role: "Goldlaner" },
+    { name: "BEDEBAH", role: "Explaner" },
+    { name: "crispyduck", role: "Roamer Cadangan" },
+  ],
+};
 
 const SOSMED_META: Record<string, { label: string; bg: string; ring: string; iconColor: string }> =
   {
@@ -156,8 +192,10 @@ export function HomeTab() {
       ? settings.sosmedLinks
       : DEFAULT_SOSMED;
   const champPhoto = settings?.championPhotoUrl ?? null;
-  const champTeam = settings?.championTeamName ?? "Push Rank RT";
-  const champCaption = settings?.championCaption ?? "Juara Season 1 komunitas PLP.";
+  const champTeam = settings?.championTeamName ?? DEFAULT_CHAMPION_DETAIL.teamName;
+  const champCaption = settings?.championCaption ?? DEFAULT_CHAMPION_DETAIL.achievement;
+  const championDetail = getChampionDetail(champTeam, champCaption);
+  const [isChampionDetailOpen, setIsChampionDetailOpen] = useState(false);
   // Hero banner + intro — restored after the updatehomepageUI commit
   // dropped them. Data already lives in communitySettings; admin
   // upload resolves to heroImageUrl. Fall back to default copy/visual.
@@ -206,9 +244,7 @@ export function HomeTab() {
                 <p className="text-[11px] font-semibold tracking-[0.18em] uppercase opacity-90">
                   Pak Login Pak
                 </p>
-                <p className="text-lg font-bold leading-tight">
-                  Basecamp mabar bapak-bapak MLBB
-                </p>
+                <p className="text-lg font-bold leading-tight">Basecamp mabar bapak-bapak MLBB</p>
               </div>
             </div>
           ) : (
@@ -244,19 +280,13 @@ export function HomeTab() {
             broken. */}
         <section className="soft-card p-5 sm:p-6">
           <p className="eyebrow">Tentang</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-            Apa itu Pak Login Pak?
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            {intro}
-          </p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Apa itu Pak Login Pak?</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{intro}</p>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
             <HomeStat
               label="Member"
               value={
-                stats?.totalMembers && stats.totalMembers > 0
-                  ? String(stats.totalMembers)
-                  : "—"
+                stats?.totalMembers && stats.totalMembers > 0 ? String(stats.totalMembers) : "—"
               }
             />
             <HomeStat
@@ -269,11 +299,7 @@ export function HomeTab() {
             />
             <HomeStat
               label="Kota"
-              value={
-                stats?.totalCities && stats.totalCities > 0
-                  ? String(stats.totalCities)
-                  : "—"
-              }
+              value={stats?.totalCities && stats.totalCities > 0 ? String(stats.totalCities) : "—"}
             />
           </div>
         </section>
@@ -463,42 +489,64 @@ export function HomeTab() {
         </section>
 
         {/* ===== G. Champion showcase ===== */}
-        <section className="soft-card overflow-hidden p-0 sm:p-0">
-          {champPhoto ? (
-            <div className="relative aspect-[16/9] w-full">
-              <img
-                src={champPhoto}
-                alt={`Juara — ${champTeam}`}
-                className="h-full w-full object-cover"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                <div className="flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-amber-400" />
-                  <p className="text-[11px] font-semibold tracking-wider uppercase">
-                    Juara Komunitas
-                  </p>
+        <section>
+          <button
+            type="button"
+            onClick={() => setIsChampionDetailOpen(true)}
+            className="soft-card group w-full overflow-hidden p-1 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(15,23,42,0.12),0_3px_8px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] active:translate-y-0"
+            aria-label={`Lihat detail tim juara ${champTeam}`}
+          >
+            {champPhoto ? (
+              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[18px]">
+                <img
+                  src={champPhoto}
+                  alt={`Juara — ${champTeam}`}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                  loading="lazy"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+                  <div className="flex items-center gap-2">
+                    <Crown className="h-4 w-4 text-amber-400" />
+                    <p className="text-[11px] font-semibold tracking-wider uppercase">
+                      Juara Komunitas
+                    </p>
+                  </div>
+                  <p className="mt-1 text-lg font-bold leading-tight">{champTeam}</p>
+                  {champCaption && <p className="mt-1 text-xs text-white/80">{champCaption}</p>}
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm transition-colors group-hover:bg-white/22">
+                    <Users className="h-3.5 w-3.5" aria-hidden />
+                    Lihat roster
+                  </span>
                 </div>
-                <p className="mt-1 text-lg font-bold leading-tight">{champTeam}</p>
-                {champCaption && <p className="mt-1 text-xs text-white/80">{champCaption}</p>}
               </div>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 p-5">
-              <div className="flex items-center gap-3">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
-                  <Crown className="h-6 w-6" />
+            ) : (
+              <div className="flex flex-col gap-4 p-4 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-amber-500/15 text-amber-600">
+                    <Crown className="h-6 w-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="eyebrow">Hall of Fame</p>
+                    <h2 className="text-base font-bold text-[var(--ink)]">{champTeam}</h2>
+                  </div>
                 </div>
-                <div>
-                  <p className="eyebrow">Hall of Fame</p>
-                  <h2 className="text-base font-bold text-[var(--ink)]">{champTeam}</h2>
+                <p className="text-sm text-[var(--ink-secondary)]">{champCaption}</p>
+                <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--ink)]/8 px-3 py-1 text-[11px] font-semibold text-[var(--ink)] transition-colors group-hover:bg-[var(--ink)]/12">
+                  <Users className="h-3.5 w-3.5" aria-hidden />
+                  Lihat detail tim
                 </div>
               </div>
-              <p className="text-sm text-[var(--ink-secondary)]">{champCaption}</p>
-            </div>
-          )}
+            )}
+          </button>
         </section>
+
+        <ChampionDetailDialog
+          open={isChampionDetailOpen}
+          detail={championDetail}
+          photoUrl={champPhoto}
+          onClose={() => setIsChampionDetailOpen(false)}
+        />
 
         <footer className="pt-2 text-center text-xs text-[var(--ink-muted)]">
           Pak Login Pak — komunitas mabar Mobile Legends.
@@ -508,12 +556,161 @@ export function HomeTab() {
   );
 }
 
+function getChampionDetail(teamName: string, caption: string | null): ChampionTeamDetail {
+  const isKnownSeasonTwoChampion =
+    teamName.trim().toLowerCase() === DEFAULT_CHAMPION_DETAIL.teamName.toLowerCase();
+
+  if (isKnownSeasonTwoChampion) {
+    return {
+      ...DEFAULT_CHAMPION_DETAIL,
+      teamName,
+      achievement: caption?.trim() || DEFAULT_CHAMPION_DETAIL.achievement,
+    };
+  }
+
+  return {
+    teamName,
+    achievement: caption?.trim() || "Juara Komunitas",
+    tournament: "Pak Login Pak",
+    players: [],
+  };
+}
+
+function ChampionDetailDialog({
+  open,
+  detail,
+  photoUrl,
+  onClose,
+}: {
+  open: boolean;
+  detail: ChampionTeamDetail;
+  photoUrl: string | null;
+  onClose: () => void;
+}) {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseRef.current();
+    };
+    const previousOverflow = document.body.style.overflow;
+
+    document.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Tutup detail tim juara"
+        className="fixed inset-0 z-40 bg-black/45 transition-opacity"
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="champion-detail-title"
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-hidden rounded-t-[24px] border border-[var(--line)] bg-[var(--surface)] shadow-2xl sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[86vh] sm:max-w-lg sm:rounded-[28px]"
+      >
+        <div className="flex justify-center pt-2 sm:hidden">
+          <span className="h-1 w-11 rounded-full bg-[var(--line-strong)]" />
+        </div>
+
+        <div className="max-h-[88dvh] overflow-y-auto px-4 pb-5 pt-3 sm:max-h-[86vh] sm:px-5 sm:pt-5">
+          <div className="flex items-start gap-3">
+            {photoUrl ? (
+              <div className="h-16 w-24 shrink-0 overflow-hidden rounded-[16px] border border-white/70 bg-[var(--surface-frame)] shadow-sm">
+                <img
+                  src={photoUrl}
+                  alt={`Poster ${detail.teamName}`}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] bg-amber-500/15 text-amber-700">
+                <Crown className="h-7 w-7" aria-hidden />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow">{detail.tournament}</p>
+              <h2
+                id="champion-detail-title"
+                className="mt-1 text-lg font-extrabold leading-tight text-[var(--ink)]"
+              >
+                {detail.teamName}
+              </h2>
+              <p className="mt-1 text-sm font-semibold text-[var(--ink-secondary)]">
+                {detail.achievement}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="-mr-2 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+              aria-label="Tutup"
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
+
+          <section className="mt-5">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <p className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                Roster
+              </p>
+              <span className="rounded-full bg-[var(--ink)]/8 px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-secondary)]">
+                {detail.players.length} player
+              </span>
+            </div>
+
+            {detail.players.length > 0 ? (
+              <ul className="mt-2 divide-y divide-[color:var(--line)] overflow-hidden rounded-2xl border border-[color:var(--line)] bg-[var(--surface-frame)]">
+                {detail.players.map((player) => (
+                  <li key={player.name} className="flex items-center gap-3 px-3 py-3">
+                    <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-xs font-bold text-[var(--ink-secondary)] shadow-sm">
+                      {player.name.trim()[0]?.toUpperCase() ?? "?"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-[var(--ink)]">{player.name}</p>
+                      <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{player.role}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-white/70 px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-secondary)] ring-1 ring-[var(--line)]">
+                      {player.role}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-2 rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] px-4 py-5 text-sm text-[var(--ink-muted)]">
+                Roster belum tersedia di data Home.
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function HomeStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-      <p className="text-base font-bold leading-none text-[var(--ink)]">
-        {value}
-      </p>
+      <p className="text-base font-bold leading-none text-[var(--ink)]">{value}</p>
       <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
         {label}
       </p>
