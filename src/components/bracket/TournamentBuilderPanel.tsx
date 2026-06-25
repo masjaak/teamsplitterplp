@@ -428,7 +428,12 @@ function AssignmentPanel({
         <span className="text-xs text-[var(--ink-muted)]">
           {filledSeats}/{nonByeSeats} slot terisi · slot kosong jadi BYE otomatis
         </span>
-        <button onClick={start} disabled={busy || !canStart} className="btn-primary gap-1.5">
+        <button
+          type="button"
+          onClick={start}
+          disabled={busy || !canStart}
+          className="soft-button-primary !w-auto gap-1.5 px-5 py-3 text-sm active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-50"
+        >
           <Play className="h-4 w-4" /> Start Tournament
         </button>
       </div>

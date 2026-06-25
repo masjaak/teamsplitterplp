@@ -159,6 +159,11 @@ const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
 
+const ROOM_ACTION_BUTTON_CLASS =
+  "room-action-button inline-flex items-center justify-center rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] shadow-sm transition hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:cursor-not-allowed disabled:opacity-50";
+const ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS =
+  "room-action-button-destructive inline-flex items-center justify-center rounded-[12px] border border-red-500/40 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 shadow-sm transition hover:border-red-600/60 hover:bg-red-100 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:cursor-not-allowed disabled:opacity-50";
+
 // ---------------------------------------------------------------------------
 // datetime-local <-> ISO helpers
 //
@@ -1499,7 +1504,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                     }
                   }}
                   disabled={refreshing || loading}
-                  className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={ROOM_ACTION_BUTTON_CLASS}
                   aria-label="Refresh daftar player"
                 >
                   {refreshing ? "Memperbarui..." : "Refresh"}
@@ -2400,14 +2405,14 @@ function RoomSection({
             <button
               type="button"
               onClick={() => copy(formUrl, "Link room dicopy.")}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+              className={ROOM_ACTION_BUTTON_CLASS}
             >
               Copy Link Form
             </button>
             <button
               type="button"
               onClick={() => copy(buildAnnouncement(selectedRoom), "Pengumuman WhatsApp dicopy.")}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary"
+              className={ROOM_ACTION_BUTTON_CLASS}
             >
               Copy Pengumuman WhatsApp
             </button>
@@ -2419,7 +2424,7 @@ function RoomSection({
                 type="button"
                 onClick={() => handleStatus("open")}
                 disabled={busy}
-                className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                className={ROOM_ACTION_BUTTON_CLASS}
               >
                 Unarchive
               </button>
@@ -2428,7 +2433,7 @@ function RoomSection({
                 type="button"
                 onClick={() => handleStatus("open")}
                 disabled={busy || selectedRoom.status === "Open"}
-                className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                className={ROOM_ACTION_BUTTON_CLASS}
               >
                 Open Registration
               </button>
@@ -2437,7 +2442,7 @@ function RoomSection({
               type="button"
               onClick={() => handleStatus("close")}
               disabled={busy || selectedRoom.status !== "Open"}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              className={ROOM_ACTION_BUTTON_CLASS}
             >
               Close Registration
             </button>
@@ -2447,7 +2452,7 @@ function RoomSection({
               disabled={
                 busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"
               }
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              className={ROOM_ACTION_BUTTON_CLASS}
             >
               Tandai Selesai
             </button>
@@ -2455,7 +2460,7 @@ function RoomSection({
               type="button"
               onClick={() => handleStatus("archive")}
               disabled={busy || selectedRoom.status === "Archived"}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              className={ROOM_ACTION_BUTTON_CLASS}
             >
               Archive Room
             </button>
@@ -2463,7 +2468,7 @@ function RoomSection({
               type="button"
               onClick={() => setDeleteConfirmFor(selectedRoom)}
               disabled={busy}
-              className="rounded-md border border-destructive/50 bg-card px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed"
+              className={ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS}
               title="Hapus room + semua data terkait (player, bracket, hasil match, audit log). Konfirmasi diperlukan."
             >
               Hapus Room
