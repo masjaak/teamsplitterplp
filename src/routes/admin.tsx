@@ -37,6 +37,7 @@ import {
   type ManualRoomPlayerCandidate,
 } from "@/lib/players";
 import { derivePromotionRole, isExcludedFromActive } from "@/lib/player-status";
+import { planAutoAssignRoomPlayersToTeamSlots } from "@/lib/auto-assign-team-slots";
 import { getMvpCandidates } from "@/lib/mvp-candidates";
 import { getRoomHealthCheck, type HealthSeverity, type HealthCheck } from "@/lib/room-health-check";
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
@@ -459,11 +460,17 @@ function TeamSlotManager({
   result: SplitResult | null;
   brandedSelection: BrandedTeam[];
   players: Player[];
-  onAssign: (player: Player, teamName: string, role: CoreRole) => Promise<void>;
+  onAssign: (
+    player: Player,
+    teamName: string,
+    role: CoreRole,
+    knownTeamNames: string[],
+  ) => Promise<void>;
   onReserve: (player: Player) => Promise<void>;
 }) {
   const [draftBySlot, setDraftBySlot] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
   const availablePlayers = useMemo(
     () =>
       players
@@ -471,6 +478,40 @@ function TeamSlotManager({
         .sort((a, b) => a.nickname.localeCompare(b.nickname)),
     [players],
   );
+  const teamNames = useMemo(
+    () =>
+      result?.teams.map((team) => {
+        const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
+        return branded.name;
+      }) ?? [],
+    [brandedSelection, result],
+  );
+
+  async function autoAssignSlots() {
+    const plan = planAutoAssignRoomPlayersToTeamSlots({
+      result,
+      teamNames,
+      players,
+    });
+    if (plan.assignments.length === 0) {
+      toast.error(plan.message);
+      return;
+    }
+
+    setAutoBusy(true);
+    try {
+      for (const assignment of plan.assignments) {
+        const player = players.find((p) => p.id === assignment.playerId);
+        if (!player) continue;
+        await onAssign(player, assignment.teamName, assignment.assignedRole, teamNames);
+      }
+      toast.success(plan.message);
+    } catch {
+      // onAssign already surfaces the Convex error; stop the batch.
+    } finally {
+      setAutoBusy(false);
+    }
+  }
 
   if (!result) {
     return (
@@ -492,7 +533,7 @@ function TeamSlotManager({
     }
     setBusyKey(slotKey);
     try {
-      await onAssign(player, teamName, role);
+      await onAssign(player, teamName, role, teamNames);
       setDraftBySlot((current) => ({ ...current, [slotKey]: "" }));
     } finally {
       setBusyKey(null);
@@ -520,12 +561,20 @@ function TeamSlotManager({
         <span className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-muted-foreground">
           {availablePlayers.length} cadangan tersedia
         </span>
+        <button
+          type="button"
+          onClick={() => void autoAssignSlots()}
+          disabled={autoBusy || availablePlayers.length === 0}
+          className="soft-button-primary inline-flex items-center justify-center text-xs disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {autoBusy ? "Auto assign..." : "Auto Assign Slot"}
+        </button>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
         {result.teams.map((team) => {
           const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
-          const teamName = branded.name;
+          const teamName = teamNames[team.index - 1] ?? branded.name;
           return (
             <div key={team.index} className="soft-card overflow-hidden">
               <div className="border-b border-[var(--line)] p-4">
@@ -1115,7 +1164,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
   }
 
-  async function assignPlayerToSlot(player: Player, teamName: string, role: CoreRole) {
+  async function assignPlayerToSlot(
+    player: Player,
+    teamName: string,
+    role: CoreRole,
+    knownTeamNames: string[],
+  ) {
     if (!selectedRoom) return;
     try {
       await assignRoomPlayerToTeamSlot({
@@ -1123,11 +1177,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         playerId: player.id,
         teamName,
         assignedRole: role,
+        knownTeamNames,
       });
       toast.success(`${player.nickname} masuk ${teamName} (${role}).`);
+      setResult(null);
       reload();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal assign player ke slot."));
+      throw e;
     }
   }
 
@@ -1139,9 +1196,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         playerId: player.id,
       });
       toast.success(`${player.nickname} dipindah ke Cadangan.`);
+      setResult(null);
       reload();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal pindah player ke Cadangan."));
+      throw e;
     }
   }
 

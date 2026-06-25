@@ -16,6 +16,18 @@ export function isCoreTeamSlotRole(role: string): role is CoreTeamSlotRole {
   return (CORE_TEAM_SLOT_ROLES as readonly string[]).includes(role);
 }
 
+export function targetTeamExistsForSlotAssignment(input: {
+  targetTeamName: string;
+  playerTeamNames: string[];
+  knownTeamNames?: string[];
+}): boolean {
+  const target = input.targetTeamName.trim().toLowerCase();
+  if (!target) return false;
+  return [...input.playerTeamNames, ...(input.knownTeamNames ?? [])].some(
+    (name) => name.trim().toLowerCase() === target,
+  );
+}
+
 export function canAssignRoomPlayerToTeamSlot(input: {
   player: {
     isValid: boolean;

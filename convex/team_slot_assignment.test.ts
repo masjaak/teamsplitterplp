@@ -3,6 +3,7 @@ import {
   canAssignRoomPlayerToTeamSlot,
   canMoveRoomPlayerToReserve,
   CORE_TEAM_SLOT_ROLES,
+  targetTeamExistsForSlotAssignment,
 } from "./team_slot_assignment";
 
 const READY = "Ready";
@@ -62,6 +63,26 @@ describe("team slot assignment guards", () => {
 
     expect(result.allowed).toBe(false);
     if (!result.allowed) expect(result.reason).toContain("Generate");
+  });
+
+  it("recognizes an empty visible team slot as an existing target team", () => {
+    expect(
+      targetTeamExistsForSlotAssignment({
+        targetTeamName: "Ronda Midlane",
+        playerTeamNames: [],
+        knownTeamNames: ["Ronda Midlane"],
+      }),
+    ).toBe(true);
+  });
+
+  it("does not treat arbitrary unknown team names as assignable", () => {
+    expect(
+      targetTeamExistsForSlotAssignment({
+        targetTeamName: "Unknown Team",
+        playerTeamNames: ["Ronda Midlane"],
+        knownTeamNames: ["Cicilan Savage"],
+      }),
+    ).toBe(false);
   });
 
   it("blocks two players occupying the same team role slot", () => {

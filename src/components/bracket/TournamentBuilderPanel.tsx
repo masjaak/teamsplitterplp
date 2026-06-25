@@ -13,15 +13,8 @@ import {
 } from "@/lib/brackets";
 import { groupRegisteredTeams } from "@/lib/team-registration";
 import { extractErrorMessage } from "@/lib/errors";
-import {
-  readManualPool,
-  writeManualPool,
-  clearManualPool,
-} from "@/lib/manual-pool-store";
-import {
-  validateTeamName,
-  TEAM_NAME_MAX_LENGTH,
-} from "@/lib/team-name-validation";
+import { readManualPool, writeManualPool, clearManualPool } from "@/lib/manual-pool-store";
+import { validateTeamName, TEAM_NAME_MAX_LENGTH } from "@/lib/team-name-validation";
 import { getDummyTeamNames } from "@/lib/dummy-team-names";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 
@@ -120,11 +113,7 @@ function CreatePanel({
         <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
           Jumlah Team
         </span>
-        <SoftSelect
-          value={String(count)}
-          onValueChange={(v) => setCount(Number(v))}
-          size="sm"
-        >
+        <SoftSelect value={String(count)} onValueChange={(v) => setCount(Number(v))} size="sm">
           {COUNTS.map((n) => (
             <SoftSelectItem key={n} value={String(n)}>
               {n}
@@ -134,7 +123,12 @@ function CreatePanel({
         <span className="text-xs text-[var(--ink-muted)]">→ {count} slot · Double Elimination</span>
       </div>
 
-      <button onClick={create} disabled={busy} className="btn-primary">
+      <button
+        type="button"
+        onClick={create}
+        disabled={busy}
+        className="inline-flex w-full items-center justify-center rounded-[10px] border border-[var(--ink)] bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:border-[var(--ink-secondary)] hover:bg-[var(--ink-secondary)] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+      >
         {busy ? "Membuat..." : "Buat Struktur Bracket"}
       </button>
     </div>
@@ -357,10 +351,18 @@ function AssignmentPanel({
         <span className="text-xs text-[var(--ink-muted)]">
           Pool: {pool.length} team ({available.length} tersedia)
         </span>
-        <button onClick={() => auto("seeded")} disabled={busy} className="soft-button-secondary gap-1.5">
+        <button
+          onClick={() => auto("seeded")}
+          disabled={busy}
+          className="soft-button-secondary gap-1.5"
+        >
           <ListOrdered className="h-3.5 w-3.5" /> Auto Seeded
         </button>
-        <button onClick={() => auto("random")} disabled={busy} className="soft-button-secondary gap-1.5">
+        <button
+          onClick={() => auto("random")}
+          disabled={busy}
+          className="soft-button-secondary gap-1.5"
+        >
           <Shuffle className="h-3.5 w-3.5" /> Auto Random
         </button>
         <button

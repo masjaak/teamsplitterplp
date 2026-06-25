@@ -12,6 +12,7 @@ import {
   canAssignRoomPlayerToTeamSlot,
   canMoveRoomPlayerToReserve,
   isCoreTeamSlotRole,
+  targetTeamExistsForSlotAssignment,
 } from "./team_slot_assignment";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
@@ -1218,8 +1219,12 @@ export const assignRoomPlayerToTeamSlot = mutation({
     playerId: v.id("players"),
     teamName: v.string(),
     assignedRole: v.string(),
+    knownTeamNames: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, { adminToken, roomId, playerId, teamName, assignedRole }) => {
+  handler: async (
+    ctx,
+    { adminToken, roomId, playerId, teamName, assignedRole, knownTeamNames },
+  ) => {
     await requireAdmin(ctx, adminToken);
     const room = await ctx.db.get(roomId);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
@@ -1244,9 +1249,11 @@ export const assignRoomPlayerToTeamSlot = mutation({
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
       .collect();
-    const targetTeamExists = roomPlayers.some(
-      (row) => ((row as { teamName?: string }).teamName ?? "").trim() === targetTeamName,
-    );
+    const targetTeamExists = targetTeamExistsForSlotAssignment({
+      targetTeamName,
+      playerTeamNames: roomPlayers.map((row) => (row.teamName ?? "").trim()),
+      knownTeamNames,
+    });
     const occupiedByOtherPlayer = roomPlayers.some((row) => {
       const other = row as {
         _id: unknown;

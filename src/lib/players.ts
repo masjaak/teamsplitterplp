@@ -412,6 +412,7 @@ export async function assignRoomPlayerToTeamSlot(opts: {
   playerId: string;
   teamName: string;
   assignedRole: CoreRole;
+  knownTeamNames?: string[];
 }): Promise<{ assigned: boolean }> {
   return (await adminMutation(api.players.assignRoomPlayerToTeamSlot, opts)) as {
     assigned: boolean;
