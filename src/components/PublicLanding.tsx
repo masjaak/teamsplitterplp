@@ -1,4 +1,4 @@
-// Phase 5 — public PLP landing (shown to SIGNED-OUT visitors at "/").
+// Public PLP landing (shown to SIGNED-OUT visitors at "/").
 // Public-safe only: aggregate member counts, public tournament titles +
 // champions, social links from community settings. No member PII.
 
@@ -7,7 +7,6 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { PLP_FAQ } from "@/lib/plp-faq";
 import {
-  Bell,
   CalendarClock,
   ChevronRight,
   ClipboardList,
@@ -41,6 +40,52 @@ type Tournament = {
   champion: string | null;
   bracketStatus: string | null;
 };
+
+const featureRows = [
+  {
+    icon: <Gamepad2 className="h-5 w-5" />,
+    title: "Room mabar lebih gampang",
+    body: "Slot player, status cadangan, dan kebutuhan room kebaca tanpa harus bongkar chat panjang.",
+  },
+  {
+    icon: <Users className="h-5 w-5" />,
+    title: "Roster dan cadangan terpantau",
+    body: "Admin bisa lihat siapa yang siap main, siapa standby, dan mana slot yang masih kosong.",
+  },
+  {
+    icon: <CalendarClock className="h-5 w-5" />,
+    title: "Jadwal turnamen jelas",
+    body: "Match internal punya alur yang gampang diikuti dari room sampai bracket.",
+  },
+  {
+    icon: <ClipboardList className="h-5 w-5" />,
+    title: "Data member lebih rapi",
+    body: "Profil MLBB, role, rank, dan kota member tersimpan untuk bantu komunitas bergerak lebih teratur.",
+  },
+];
+
+const onboardingSteps = [
+  {
+    icon: <UserPlus className="h-5 w-5" />,
+    title: "Daftar akun",
+    body: "Buka akses app PLP dan masuk ke alur komunitas.",
+  },
+  {
+    icon: <Smartphone className="h-5 w-5" />,
+    title: "Lengkapi profil MLBB",
+    body: "Isi nickname, role, rank, dan domisili supaya data lu kebaca.",
+  },
+  {
+    icon: <ClipboardList className="h-5 w-5" />,
+    title: "Join room atau jadi cadangan",
+    body: "Pilih slot utama kalau tersedia, atau tetap standby sebagai backup.",
+  },
+  {
+    icon: <Medal className="h-5 w-5" />,
+    title: "Ikut mabar dan turnamen",
+    body: "Datang sesuai jadwal, main bareng, dan nikmati ritme komunitas.",
+  },
+];
 
 export function PublicLanding() {
   const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
@@ -111,17 +156,19 @@ export function PublicLanding() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="plp-landing-frame mx-auto">
+      <section className="plp-hero plp-hero-editorial" aria-labelledby="plp-hero-title">
         <Header />
-
-        <section className="plp-hero" aria-labelledby="plp-hero-title">
+        <div className="plp-hero-media" aria-hidden>
+          <img src="/backgroundtimsplitterlandscape.webp" alt="" />
+        </div>
+        <div className="plp-hero-shade" aria-hidden />
+        <div className="plp-hero-inner">
           <div className="plp-hero-copy">
             <p className="plp-eyebrow">KOMUNITAS MLBB BAPAK-BAPAK</p>
-            <p className="plp-hero-brand">PAK LOGIN PAK</p>
             <h1 id="plp-hero-title">Mabar rapi. Turnamen jalan.</h1>
             <p className="plp-hero-subcopy">
-              Komunitas MLBB buat mabar, sparring, dan turnamen internal yang lebih teratur. Dari
-              profil member, room, roster, sampai jadwal match dibuat lebih gampang dipantau.
+              Komunitas MLBB buat mabar, sparring, dan turnamen internal yang lebih teratur. Santai
+              di obrolan, serius di sistem room, roster, jadwal, dan data member.
             </p>
             <div className="plp-hero-actions">
               <Link to="/sign-up" className="plp-button plp-button-primary">
@@ -136,102 +183,62 @@ export function PublicLanding() {
               </Link>
             </div>
           </div>
-
-          <div className="plp-hero-visual" aria-label="Visual komunitas Pak Login Pak" role="img">
-            <div className="plp-hero-photo">
-              <img
-                src="/backgroundtimsplitterlandscape.webp"
-                alt="Poster suasana MLBB Pak Login Pak"
-              />
+          <div className="plp-hero-card" aria-label="Pak Login Pak match room" role="img">
+            <img src="/plp-logo.png" alt="Logo Pak Login Pak" />
+            <div>
+              <span>PLP Match Room</span>
+              <strong>10/10 roster ready</strong>
             </div>
-            <img className="plp-hero-logo" src="/plp-logo.png" alt="Logo Pak Login Pak" />
-            <div className="plp-hero-device" aria-hidden>
-              <div className="plp-device-top">
-                <span>PLP Match Room</span>
-                <RadioTower className="h-4 w-4" />
-              </div>
-              <div className="plp-device-score">
-                <span>5v5</span>
-                <strong>Draft Ready</strong>
-              </div>
-              <div className="plp-device-row">
-                <span>Roster</span>
-                <b>10/10</b>
-              </div>
-              <div className="plp-device-row">
-                <span>Cadangan</span>
-                <b>Standby</b>
-              </div>
-            </div>
-            <div className="plp-hero-chip" aria-hidden>
-              <Trophy className="h-4 w-4" />
-              Grand Final vibes
-            </div>
+            <RadioTower className="h-5 w-5" aria-hidden />
           </div>
-        </section>
+        </div>
+      </section>
 
+      <div className="plp-landing-frame mx-auto">
         <section className="plp-proof-strip" aria-label="Ringkasan komunitas">
           {proofStats.map((item) => (
             <ProofStat key={item.label} {...item} />
           ))}
         </section>
 
-        <section className="plp-section plp-feature-mosaic" id="tentang">
-          <div className="plp-section-heading">
-            <p className="plp-eyebrow">KENAPA GABUNG PLP?</p>
-            <h2>Fun seperti grup mabar, rapi seperti sistem turnamen.</h2>
-            <p>
-              PLP bantu bapak-bapak tetap punya tempat main yang hangat, tapi jadwal, roster, dan
-              data member tidak berantakan di chat.
-            </p>
+        <section className="plp-section plp-experience-section" id="tentang">
+          <div className="plp-experience-media">
+            <img src="/og-pakloginpakseason2.jpg" alt="Poster turnamen Pak Login Pak Season 2" />
+            <div className="plp-experience-badge">
+              <Trophy className="h-4 w-4" />
+              Internal season
+            </div>
           </div>
-          <div className="plp-feature-grid">
-            <Feature
-              icon={<Gamepad2 className="h-5 w-5" />}
-              title="Mabar lebih gampang"
-              body="Room mabar lebih gampang diatur, dari jadwal sampai slot player."
-            />
-            <Feature
-              icon={<CalendarClock className="h-5 w-5" />}
-              title="Jadwal turnamen jelas"
-              body="Match, bracket, dan pengumuman tidak gampang kelewat."
-            />
-            <Feature
-              icon={<Users className="h-5 w-5" />}
-              title="Data member rapi"
-              body="Profil MLBB, role, rank, dan domisili tersimpan lebih jelas."
-            />
-            <Feature
-              icon={<ClipboardList className="h-5 w-5" />}
-              title="Room dan roster terkontrol"
-              body="Slot utama dan cadangan bisa dipantau tanpa ribet."
-            />
-            <Feature
-              icon={<Bell className="h-5 w-5" />}
-              title="Notifikasi update"
-              body="Info penting bisa sampai ke member lebih cepat."
-            />
-            <Feature
-              icon={<MapPin className="h-5 w-5" />}
-              title="Map sebaran member"
-              body="Lihat komunitas PLP dari berbagai kota, tanpa buka data pribadi."
-            />
+          <div className="plp-experience-copy">
+            <p className="plp-eyebrow">BUKAN SEKADAR GRUP CHAT</p>
+            <h2>Lebih dari grup chat, PLP punya sistem main yang rapi.</h2>
+            <p>
+              Dari room mabar, profil member, roster, sampai jadwal match, semuanya dibuat supaya
+              bapak-bapak bisa login tanpa ribet dan komunitas tetap kebaca.
+            </p>
+            <Link to="/about" className="plp-text-link">
+              Pelajari PLP
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+        </section>
+
+        <section className="plp-section plp-feature-rows" aria-labelledby="plp-feature-title">
+          <div className="plp-section-heading">
+            <p className="plp-eyebrow">YANG DIBERESIN PLP</p>
+            <h2 id="plp-feature-title">Hal kecil yang bikin mabar komunitas terasa lebih niat.</h2>
+          </div>
+          <div className="plp-row-list">
+            {featureRows.map((row, index) => (
+              <EditorialRow key={row.title} index={index + 1} {...row} />
+            ))}
           </div>
         </section>
 
         <section className="plp-section plp-tournament-feature">
-          <div className="plp-system-visual" aria-hidden>
-            <div className="plp-system-poster">
-              <img src="/og-pakloginpakseason2.jpg" alt="" />
-            </div>
-            <div className="plp-system-badge">
-              <Crown className="h-4 w-4" />
-              Structured Community
-            </div>
-          </div>
           <div className="plp-system-content">
             <p className="plp-eyebrow">TURNAMEN KOMUNITAS</p>
-            <h2>Lebih dari grup chat. PLP punya ritme main yang jelas.</h2>
+            <h2>Turnamen komunitas yang rapi, seru, dan tetap santai.</h2>
             <p>
               Dari bracket sampai champion moment, PLP dibuat supaya bapak-bapak bisa fokus main
               tanpa kehilangan ritme komunitas.
@@ -246,36 +253,22 @@ export function PublicLanding() {
               <ChevronRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>
+          <div className="plp-system-visual">
+            <img src="/og-pakloginpakseason2.jpg" alt="Poster turnamen Pak Login Pak" />
+            <div className="plp-system-badge">
+              <Crown className="h-4 w-4" />
+              Champion Moment
+            </div>
+          </div>
         </section>
 
         <section className="plp-section plp-how">
-          <div className="plp-section-heading">
+          <div className="plp-section-heading compact">
             <p className="plp-eyebrow">CARA KERJANYA</p>
-            <h2>Dari daftar sampai masuk room, alurnya pendek.</h2>
+            <h2>Dari daftar sampai masuk room, alurnya dibuat pendek.</h2>
           </div>
           <div className="plp-steps" aria-label="Cara gabung Pak Login Pak">
-            {[
-              {
-                icon: <UserPlus className="h-5 w-5" />,
-                title: "Daftar akun",
-                body: "Mulai dari akun PLP supaya akses app dan update komunitas lebih aman.",
-              },
-              {
-                icon: <Smartphone className="h-5 w-5" />,
-                title: "Lengkapi profil MLBB",
-                body: "Isi nickname, role, rank, dan domisili biar admin gampang baca kebutuhan room.",
-              },
-              {
-                icon: <ClipboardList className="h-5 w-5" />,
-                title: "Join room atau jadi cadangan",
-                body: "Masuk roster utama kalau slot tersedia, atau tetap standby sebagai cadangan.",
-              },
-              {
-                icon: <Medal className="h-5 w-5" />,
-                title: "Ikut mabar dan turnamen",
-                body: "Datang sesuai jadwal, main bareng, dan nikmati ritme komunitas yang lebih solid.",
-              },
-            ].map((step, index) => (
+            {onboardingSteps.map((step, index) => (
               <StepRow key={step.title} index={index + 1} {...step} />
             ))}
           </div>
@@ -307,6 +300,15 @@ export function PublicLanding() {
           </div>
         </section>
 
+        <section className="plp-section plp-community-voice">
+          <p className="plp-eyebrow">SUARA KOMUNITAS</p>
+          <blockquote>
+            “Mainnya tetap santai, tapi room, roster, dan jadwal gak tercecer. Enak buat bapak-bapak
+            yang waktunya mepet.”
+          </blockquote>
+          <span>Pak Login Pak community note</span>
+        </section>
+
         <section className="plp-section plp-faq-section" id="faq">
           <div className="plp-section-heading compact">
             <p className="plp-eyebrow">FAQ</p>
@@ -315,7 +317,10 @@ export function PublicLanding() {
           <div className="plp-faq-grid">
             {PLP_FAQ.map((item) => (
               <details key={item.q} className="plp-faq-card">
-                <summary>{item.q}</summary>
+                <summary>
+                  {item.q}
+                  <ChevronRight className="h-4 w-4" aria-hidden />
+                </summary>
                 <p>{item.a}</p>
               </details>
             ))}
@@ -326,7 +331,7 @@ export function PublicLanding() {
           <div>
             <p className="plp-eyebrow">GABUNG KOMUNITAS</p>
             <h2>Gabung bareng bapak-bapak PLP.</h2>
-            <p>Mabar boleh santai, tapi datanya tetap rapi.</p>
+            <p>Mabar boleh santai, tapi room, roster, dan jadwal tetap rapi.</p>
           </div>
           <div className="plp-final-actions">
             <Link to="/sign-up" className="plp-button plp-button-primary">
@@ -335,25 +340,14 @@ export function PublicLanding() {
             <Link to="/sign-in" className="plp-button plp-button-secondary">
               Masuk Apps
             </Link>
-            {socialLink ? (
-              <a
-                href={socialLink.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="plp-button plp-button-secondary"
-              >
-                Follow @{socialLink.username}
-              </a>
-            ) : (
-              <a
-                href="https://www.instagram.com/pakloginpak"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="plp-button plp-button-secondary"
-              >
-                Follow @pakloginpak
-              </a>
-            )}
+            <a
+              href={socialLink?.url ?? "https://www.instagram.com/pakloginpak"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="plp-button plp-button-secondary"
+            >
+              Follow @{socialLink?.username ?? "pakloginpak"}
+            </a>
           </div>
         </section>
 
@@ -454,12 +448,26 @@ function ProofStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Feature({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
+function EditorialRow({
+  index,
+  icon,
+  title,
+  body,
+}: {
+  index: number;
+  icon: ReactNode;
+  title: string;
+  body: string;
+}) {
   return (
-    <article className="plp-feature-card">
-      <div>{icon}</div>
-      <h3>{title}</h3>
-      <p>{body}</p>
+    <article className="plp-editorial-row">
+      <span>{String(index).padStart(2, "0")}</span>
+      <div className="plp-row-icon">{icon}</div>
+      <div>
+        <h3>{title}</h3>
+        <p>{body}</p>
+      </div>
+      <ChevronRight className="plp-row-arrow h-5 w-5" aria-hidden />
     </article>
   );
 }
