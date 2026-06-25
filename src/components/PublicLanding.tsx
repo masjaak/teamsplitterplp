@@ -7,14 +7,22 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { PLP_FAQ } from "@/lib/plp-faq";
 import {
-  Users,
-  MapPin,
-  Trophy,
-  CalendarClock,
   Bell,
-  ShieldCheck,
+  CalendarClock,
   ChevronRight,
+  ClipboardList,
+  Crown,
+  Gamepad2,
+  MapPin,
+  Medal,
+  RadioTower,
+  ShieldCheck,
+  Smartphone,
+  Trophy,
+  UserPlus,
+  Users,
 } from "lucide-react";
+import type { ReactNode } from "react";
 
 type Distribution = {
   totalMembers: number;
@@ -49,6 +57,31 @@ export function PublicLanding() {
 
   const champions = (tournaments ?? []).filter((t) => t.champion).slice(0, 3);
   const sosmed = settings?.sosmedLinks ?? [];
+  const socialLink =
+    sosmed.find((s) => s.username.toLowerCase().includes("pakloginpak")) ?? sosmed[0] ?? null;
+  const tournamentCards = buildTournamentCards(champions);
+  const stats = [
+    {
+      icon: <Users className="h-4 w-4" />,
+      label: "Member aktif",
+      value: dist && dist.totalMembers > 0 ? formatNumber(dist.totalMembers) : "Komunitas",
+    },
+    {
+      icon: <MapPin className="h-4 w-4" />,
+      label: "Kota",
+      value: dist && dist.totalCities > 0 ? formatNumber(dist.totalCities) : "Indonesia",
+    },
+    {
+      icon: <ShieldCheck className="h-4 w-4" />,
+      label: "Profil tersambung",
+      value: dist && dist.totalClaimed > 0 ? formatNumber(dist.totalClaimed) : "Rapi",
+    },
+    {
+      icon: <Trophy className="h-4 w-4" />,
+      label: "Turnamen",
+      value: tournaments && tournaments.length > 0 ? formatNumber(tournaments.length) : "Internal",
+    },
+  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -78,185 +111,278 @@ export function PublicLanding() {
   };
 
   return (
-    <main className="page-shell calm">
+    <main className="page-shell calm plp-landing">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="page-frame mx-auto max-w-3xl space-y-14 py-10">
-        {/* Hero */}
-        <section className="text-center">
-          <p className="eyebrow">PakLoginPak · Komunitas MLBB</p>
-          <h1 className="hero-display-md mt-2 text-4xl sm:text-5xl">PakLoginPak</h1>
-          <p className="mx-auto mt-3 max-w-xl text-base text-[var(--ink-secondary)]">
-            Komunitas Mobile Legends buat bapak-bapak yang masih sempat login setelah kerja.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <Link to="/sign-up" className="soft-button-primary">
-              Gabung Komunitas
-            </Link>
-            <Link to="/sign-in" className="soft-button-secondary">
-              Buka App PLP
-            </Link>
-            <Link to="/map" className="soft-button-secondary">
-              Lihat Map Member
-            </Link>
-          </div>
-        </section>
-
-        {/* About */}
-        <section className="soft-card p-6 sm:p-8">
-          <p className="eyebrow">Apa itu PakLoginPak?</p>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            PakLoginPak adalah komunitas Mobile Legends untuk bapak-bapak yang ingin mabar, ikut
-            turnamen internal, dan tetap punya tempat main yang santai, rapi, dan positif. Ada
-            jadwal mabar, turnamen dengan bracket, map sebaran member, dan app komunitas buat
-            notifikasi dan profil.
-          </p>
-        </section>
-
-        {/* Public-safe stats */}
-        {dist && dist.totalMembers > 0 && (
-          <section>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Stat icon={<Users className="h-4 w-4" />} label="Member" value={dist.totalMembers} />
-              <Stat
-                icon={<ShieldCheck className="h-4 w-4" />}
-                label="Tersambung"
-                value={dist.totalClaimed}
-              />
-              <Stat icon={<MapPin className="h-4 w-4" />} label="Kota" value={dist.totalCities} />
-              <Stat label="Provinsi" value={dist.totalProvinces} />
-            </div>
-          </section>
-        )}
-
-        {/* Map preview */}
-        <section className="soft-card flex items-center justify-between gap-4 p-6">
-          <div>
-            <p className="eyebrow">Map Penyebaran Member</p>
-            <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-              Bapak-bapak Land of Dawn dari berbagai kota
-            </h2>
-            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Sebaran member PLP — aman, cuma angka, tanpa data pribadi.
-            </p>
-          </div>
-          <Link to="/map" className="soft-button-secondary shrink-0 gap-1.5">
-            Lihat Map <ChevronRight className="h-4 w-4" />
+      <div className="page-frame plp-landing-frame mx-auto max-w-6xl">
+        <header className="plp-nav" aria-label="Navigasi beranda">
+          <Link to="/" className="plp-brand" aria-label="Pak Login Pak">
+            <img src="/plp-logo.png" alt="" className="h-10 w-10 rounded-2xl" />
+            <span>Pak Login Pak</span>
           </Link>
-        </section>
+          <nav className="hidden items-center gap-2 text-sm font-semibold text-[var(--plp-muted)] sm:flex">
+            <Link to="/turnamen" className="plp-nav-link">
+              Turnamen
+            </Link>
+            <Link to="/map" className="plp-nav-link">
+              Map
+            </Link>
+            <Link to="/sign-in" className="plp-nav-link">
+              Masuk
+            </Link>
+          </nav>
+        </header>
 
-        {/* Tournament highlight */}
-        {champions.length > 0 && (
-          <section>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="eyebrow">Highlight Turnamen</p>
-                <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-                  Serius pas match, santai setelahnya
-                </h2>
-              </div>
-              <Link to="/turnamen" className="soft-button-secondary gap-1.5 text-xs">
-                Semua <ChevronRight className="h-3.5 w-3.5" />
+        <section className="plp-hero">
+          <div className="plp-hero-copy">
+            <p className="eyebrow text-[var(--plp-gold)]">Komunitas MLBB bapak-bapak</p>
+            <h1 className="plp-hero-title">PAK LOGIN PAK</h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-[var(--plp-soft-text)]">
+              Komunitas MLBB bapak-bapak buat mabar, sparring, dan turnamen yang lebih rapi. Mainnya
+              santai, tapi room, roster, dan jadwal tetap beres.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link to="/sign-up" className="soft-button-primary plp-primary-cta sm:w-auto">
+                Daftar Sekarang
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link to="/sign-in" className="soft-button-secondary plp-secondary-cta">
+                Masuk ke Apps
+              </Link>
+              <Link to="/jadwal" className="soft-button-secondary plp-ghost-cta">
+                Lihat Room Aktif
               </Link>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {champions.map((t) => (
-                <div key={t.id} className="soft-card p-4">
-                  <Trophy className="h-5 w-5 text-amber-500" />
-                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">{t.title}</p>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">Juara: {t.champion}</p>
-                </div>
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {stats.map((item) => (
+                <Stat key={item.label} {...item} />
               ))}
             </div>
-          </section>
-        )}
+          </div>
 
-        {/* App features */}
-        <section>
-          <p className="eyebrow">Fitur App PLP</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="plp-hero-visual" aria-label="Visual komunitas Pak Login Pak" role="img">
+            <div className="plp-hero-photo">
+              <img
+                src="/backgroundtimsplitterlandscape.webp"
+                alt="Poster suasana MLBB Pak Login Pak"
+              />
+              <div className="plp-hero-photo-shade" />
+            </div>
+            <img className="plp-hero-logo" src="/plp-logo.png" alt="Logo Pak Login Pak" />
+            <div className="plp-hero-device" aria-hidden>
+              <div className="plp-device-top">
+                <span>PLP Match Room</span>
+                <RadioTower className="h-4 w-4" />
+              </div>
+              <div className="plp-device-score">
+                <span>5v5</span>
+                <strong>Draft Ready</strong>
+              </div>
+              <div className="plp-device-row">
+                <span>Roster</span>
+                <b>10/10</b>
+              </div>
+              <div className="plp-device-row">
+                <span>Cadangan</span>
+                <b>Standby</b>
+              </div>
+            </div>
+            <div className="plp-hero-chip" aria-hidden>
+              <Trophy className="h-4 w-4" />
+              Grand Final vibes
+            </div>
+          </div>
+        </section>
+
+        <section className="plp-section">
+          <div className="plp-section-heading">
+            <p className="eyebrow">Kenapa gabung PLP?</p>
+            <h2>Tempat mabar yang hangat, tapi operasionalnya rapi.</h2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Feature
+              icon={<Gamepad2 className="h-5 w-5" />}
+              title="Mabar lebih gampang"
+              body="Room mabar lebih gampang diatur, dari jadwal sampai slot player."
+            />
             <Feature
               icon={<CalendarClock className="h-5 w-5" />}
-              title="Jadwal Mabar"
-              body="Atur dan lihat jadwal match komunitas."
+              title="Jadwal turnamen jelas"
+              body="Match, bracket, dan pengumuman tidak gampang kelewat."
+            />
+            <Feature
+              icon={<Users className="h-5 w-5" />}
+              title="Data member rapi"
+              body="Profil MLBB, role, rank, dan domisili tersimpan lebih jelas."
+            />
+            <Feature
+              icon={<ClipboardList className="h-5 w-5" />}
+              title="Room dan roster terkontrol"
+              body="Admin bisa kelola roster, cadangan, dan slot tanpa ribet."
             />
             <Feature
               icon={<Bell className="h-5 w-5" />}
-              title="Notifikasi Turney"
-              body="Update turnamen langsung ke HP lu."
+              title="Notifikasi update"
+              body="Info penting bisa sampai ke member lebih cepat."
             />
             <Feature
               icon={<MapPin className="h-5 w-5" />}
-              title="Map Member"
-              body="Lihat sebaran bapak-bapak se-Indonesia."
+              title="Map sebaran member"
+              body="Lihat komunitas PLP dari berbagai kota, tanpa buka data pribadi."
             />
           </div>
         </section>
 
-        {/* How to join */}
-        <section className="soft-card p-6 sm:p-8">
-          <p className="eyebrow">Cara Gabung</p>
-          <ol className="mt-3 space-y-2 text-sm text-[var(--ink-secondary)]">
-            <li>1. Daftar akun PLP.</li>
-            <li>2. Lengkapi profil mabar (nickname, role, rank).</li>
-            <li>3. Ikut jadwal mabar & turnamen internal.</li>
-          </ol>
-          <Link to="/sign-up" className="soft-button-primary mt-4 inline-flex">
-            Gabung Sekarang
+        <section className="plp-section plp-tournament-band">
+          <div className="plp-section-heading">
+            <p className="eyebrow text-[var(--plp-gold)]">Turnamen Komunitas</p>
+            <h2>Turnamen Komunitas yang Rapi, Seru, dan Tetap Santai</h2>
+            <p>
+              Dari bracket sampai champion moment, PLP dibuat supaya bapak-bapak bisa fokus main
+              tanpa kehilangan ritme komunitas.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-4">
+            {tournamentCards.map((card) => (
+              <TournamentCard key={card.title} {...card} />
+            ))}
+          </div>
+          <Link to="/turnamen" className="soft-button-secondary plp-dark-link mt-5 inline-flex">
+            Lihat Turnamen
+            <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
         </section>
 
-        {/* FAQ */}
-        <section>
-          <p className="eyebrow">FAQ</p>
-          <div className="mt-3 space-y-2">
+        <section className="plp-section plp-how">
+          <div className="plp-section-heading">
+            <p className="eyebrow">Cara Kerjanya</p>
+            <h2>Dari daftar sampai masuk room, alurnya dibuat pendek.</h2>
+          </div>
+          <div className="plp-steps" aria-label="Cara gabung Pak Login Pak">
+            {[
+              {
+                icon: <UserPlus className="h-5 w-5" />,
+                title: "Daftar akun",
+                body: "Mulai dari akun PLP supaya akses app dan update komunitas lebih aman.",
+              },
+              {
+                icon: <Smartphone className="h-5 w-5" />,
+                title: "Lengkapi profil MLBB",
+                body: "Isi nickname, role, rank, dan domisili biar admin gampang baca kebutuhan room.",
+              },
+              {
+                icon: <ClipboardList className="h-5 w-5" />,
+                title: "Join room atau jadi cadangan",
+                body: "Masuk roster utama kalau slot tersedia, atau tetap standby sebagai cadangan.",
+              },
+              {
+                icon: <Medal className="h-5 w-5" />,
+                title: "Ikut mabar dan turnamen",
+                body: "Datang sesuai jadwal, main bareng, dan nikmati ritme komunitas yang lebih solid.",
+              },
+            ].map((step, index) => (
+              <div className="plp-step" key={step.title}>
+                <div className="plp-step-number">{String(index + 1).padStart(2, "0")}</div>
+                <div className="plp-step-icon">{step.icon}</div>
+                <div>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="plp-section plp-map-teaser">
+          <div>
+            <p className="eyebrow">Map Member</p>
+            <h2>Lihat sebaran member PLP dari berbagai kota.</h2>
+            <p>
+              Map publik cuma menampilkan angka agregat. Aman buat komunitas, tetap berguna buat
+              lihat seberapa luas PLP berkembang.
+            </p>
+          </div>
+          <div className="plp-map-panel" aria-hidden>
+            <div className="plp-map-pin pin-a" />
+            <div className="plp-map-pin pin-b" />
+            <div className="plp-map-pin pin-c" />
+            <div className="plp-map-line" />
+            <span>
+              {dist && dist.totalProvinces > 0
+                ? `${dist.totalProvinces} provinsi`
+                : "PLP Indonesia"}
+            </span>
+          </div>
+          <Link to="/map" className="soft-button-primary plp-primary-cta sm:w-auto">
+            Lihat Map Member
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </section>
+
+        <section className="plp-section plp-final-cta">
+          <div>
+            <p className="eyebrow text-[var(--plp-gold)]">Gabung komunitas</p>
+            <h2>Gabung bareng bapak-bapak PLP.</h2>
+            <p>Mabar boleh santai, tapi datanya tetap rapi.</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link to="/sign-up" className="soft-button-primary plp-primary-cta sm:w-auto">
+              Daftar Sekarang
+            </Link>
+            <Link to="/sign-in" className="soft-button-secondary plp-secondary-cta">
+              Masuk Apps
+            </Link>
+            {socialLink ? (
+              <a
+                href={socialLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="soft-button-secondary plp-secondary-cta"
+              >
+                Follow @{socialLink.username}
+              </a>
+            ) : (
+              <a
+                href="https://www.instagram.com/pakloginpak"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="soft-button-secondary plp-secondary-cta"
+              >
+                Follow @pakloginpak
+              </a>
+            )}
+          </div>
+        </section>
+
+        <section className="plp-section">
+          <div className="plp-section-heading">
+            <p className="eyebrow">FAQ</p>
+            <h2>Yang sering ditanya sebelum ikut login.</h2>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
             {PLP_FAQ.map((item) => (
-              <details key={item.q} className="soft-card p-4">
-                <summary className="cursor-pointer text-sm font-semibold text-[var(--ink)]">
-                  {item.q}
-                </summary>
-                <p className="mt-2 text-sm text-[var(--ink-secondary)]">{item.a}</p>
+              <details key={item.q} className="soft-card plp-faq-card">
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
               </details>
             ))}
           </div>
         </section>
 
-        {/* Footer */}
-        <footer className="border-t border-[var(--line)] pt-6 text-center">
-          <p className="text-sm font-bold text-[var(--ink)]">PakLoginPak</p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Komunitas Mobile Legends bapak-bapak Indonesia.
-          </p>
-          {sosmed.length > 0 && (
-            <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs">
-              {sosmed.map((s) => (
-                <a
-                  key={s.platform}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--ink-secondary)] underline hover:text-[var(--ink)]"
-                >
-                  {s.platform}
-                </a>
-              ))}
-            </div>
-          )}
-          <div className="mt-4 flex justify-center gap-2">
-            <Link to="/about" className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
-              Tentang
-            </Link>
-            <Link
-              to="/turnamen"
-              className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            >
-              Turnamen
-            </Link>
-            <Link to="/faq" className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
-              FAQ
-            </Link>
+        <footer className="plp-footer">
+          <div>
+            <p className="font-black uppercase text-[var(--plp-ink)]">Pak Login Pak</p>
+            <p className="mt-1 text-sm text-[var(--plp-muted)]">
+              Komunitas Mobile Legends bapak-bapak Indonesia.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 text-sm font-semibold">
+            <Link to="/about">Tentang</Link>
+            <Link to="/turnamen">Turnamen</Link>
+            <Link to="/faq">FAQ</Link>
+            <Link to="/map">Map</Link>
           </div>
         </footer>
       </div>
@@ -264,24 +390,91 @@ export function PublicLanding() {
   );
 }
 
-function Stat({ icon, label, value }: { icon?: React.ReactNode; label: string; value: number }) {
+function buildTournamentCards(champions: Tournament[]) {
+  const fallback = [
+    {
+      icon: <Trophy className="h-5 w-5" />,
+      title: "Bracket Match",
+      body: "Alur match lebih kebaca dari awal sampai final.",
+      meta: "Internal season",
+    },
+    {
+      icon: <Gamepad2 className="h-5 w-5" />,
+      title: "Team Split",
+      body: "Pembagian tim dibuat rapi supaya match tetap enak.",
+      meta: "Roster balance",
+    },
+    {
+      icon: <ClipboardList className="h-5 w-5" />,
+      title: "Roster Room",
+      body: "Slot utama dan cadangan bisa dipantau admin.",
+      meta: "10 player siap",
+    },
+    {
+      icon: <Crown className="h-5 w-5" />,
+      title: "Champion Moment",
+      body: "Juara komunitas punya highlight yang layak dirayakan.",
+      meta: "Serius tapi santai",
+    },
+  ];
+
+  if (champions.length === 0) return fallback;
+
+  return fallback.map((card, index) => {
+    const champion = champions[index];
+    if (!champion) return card;
+    return {
+      ...card,
+      title: champion.title,
+      body: `Champion: ${champion.champion}`,
+      meta: champion.status,
+    };
+  });
+}
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat("id-ID").format(value);
+}
+
+function Stat({ icon, label, value }: { icon?: ReactNode; label: string; value: string }) {
   return (
-    <div className="soft-card p-4 text-center">
-      <div className="flex items-center justify-center gap-1.5 text-[var(--ink-muted)]">
+    <div className="plp-stat-card">
+      <div>
         {icon}
-        <p className="text-[10px] tracking-wider uppercase">{label}</p>
+        <p>{label}</p>
       </div>
-      <p className="mt-1 text-2xl font-bold text-[var(--ink)]">{value}</p>
+      <strong>{value}</strong>
     </div>
   );
 }
 
-function Feature({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+function Feature({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
-    <div className="soft-card p-4">
-      <div className="text-[var(--ink)]">{icon}</div>
-      <p className="mt-2 text-sm font-bold text-[var(--ink)]">{title}</p>
-      <p className="mt-1 text-xs text-[var(--ink-secondary)]">{body}</p>
-    </div>
+    <article className="soft-card plp-feature-card">
+      <div className="plp-feature-icon">{icon}</div>
+      <h3>{title}</h3>
+      <p>{body}</p>
+    </article>
+  );
+}
+
+function TournamentCard({
+  icon,
+  title,
+  body,
+  meta,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  meta: string;
+}) {
+  return (
+    <article className="plp-tournament-card">
+      <div className="plp-tournament-icon">{icon}</div>
+      <p className="plp-tournament-meta">{meta}</p>
+      <h3>{title}</h3>
+      <p>{body}</p>
+    </article>
   );
 }
