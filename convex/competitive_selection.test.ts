@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCompetitiveTeamInputFromSavedSelection,
+  generateBalancedCompetitiveTeams,
   getCompetitiveRankScore,
   getCompetitiveSelectionPatch,
   normalizeCompetitiveSelectionStatus,
@@ -215,5 +217,164 @@ describe("competitive selection preview", () => {
     expect(patch).not.toHaveProperty("status");
     expect(patch).not.toHaveProperty("teamName");
     expect(patch).not.toHaveProperty("assignedRole");
+  });
+});
+
+describe("balanced competitive team generation", () => {
+  const roomId = "room-1";
+  const otherRoomId = "room-2";
+
+  function saved(
+    playerId: string,
+    selectionStatus: "Selected" | "Waitlist" | "Needs Review" | "Eliminated" = "Selected",
+    rankScore?: number,
+  ) {
+    return {
+      playerId,
+      selectionStatus,
+      rankScore,
+      generatedAt: 111,
+    };
+  }
+
+  function sourcePlayer(
+    id: string,
+    opts: Partial<CompetitiveSelectionPlayer> & { roomId?: string } = {},
+  ) {
+    return {
+      ...player(id, opts),
+      roomId: opts.roomId ?? roomId,
+    };
+  }
+
+  function fullPool() {
+    return [
+      sourcePlayer("roam-1", { mainRole: "Roamer", rank: "Mythical Immortal", rankStars: 200 }),
+      sourcePlayer("roam-2", { mainRole: "Roamer", rank: "Mythical Glory", rankStars: 100 }),
+      sourcePlayer("jung-1", { mainRole: "Jungler", rank: "Mythical Immortal", rankStars: 150 }),
+      sourcePlayer("jung-2", { mainRole: "Jungler", rank: "Mythical Glory", rankStars: 90 }),
+      sourcePlayer("mid-1", { mainRole: "Midlaner", rank: "Mythical Glory", rankStars: 80 }),
+      sourcePlayer("mid-2", { mainRole: "Midlaner", rank: "Mythic", rankStars: 25 }),
+      sourcePlayer("gold-1", { mainRole: "Goldlaner", rank: "Mythical Glory", rankStars: 70 }),
+      sourcePlayer("gold-2", { mainRole: "Goldlaner", rank: "Legend" }),
+      sourcePlayer("exp-1", { mainRole: "Explaner", rank: "Mythical Honor", rankStars: 50 }),
+      sourcePlayer("exp-2", { mainRole: "Explaner", rank: "Epic" }),
+    ];
+  }
+
+  it("uses saved Selected rows as source of truth and filters unsafe rows", () => {
+    const players = [
+      sourcePlayer("selected"),
+      sourcePlayer("waitlist"),
+      sourcePlayer("needs-review"),
+      sourcePlayer("invalid", { isValid: false }),
+      sourcePlayer("wrong-room", { roomId: otherRoomId }),
+    ];
+
+    const result = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [
+        saved("selected"),
+        saved("waitlist", "Waitlist"),
+        saved("needs-review", "Needs Review"),
+        saved("invalid"),
+        saved("wrong-room"),
+        saved("missing-player"),
+      ],
+      players,
+    });
+
+    expect(result.players.map((row) => row.playerId)).toEqual(["selected"]);
+    expect(result.warnings).toContain("Waitlist tidak dipakai untuk generate team kompetitif.");
+    expect(result.warnings).toContain("Needs Review tidak dipakai untuk generate team kompetitif.");
+  });
+
+  it("throws when there are no saved Selected rows", () => {
+    expect(() =>
+      generateBalancedCompetitiveTeams([], {
+        teamCount: 2,
+        teamSize: 5,
+      }),
+    ).toThrow("Belum ada pemain Selected tersimpan.");
+  });
+
+  it("splits selected players across teams without stacking strongest players", () => {
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: fullPool().map((row) => saved(row._id)),
+      players: fullPool(),
+    });
+
+    const result = generateBalancedCompetitiveTeams(input.players, { teamCount: 2, teamSize: 5 });
+
+    expect(result.teams).toHaveLength(2);
+    expect(result.teams.every((team) => team.players.length === 5)).toBe(true);
+    expect(result.teams[0].players.map((row) => row.assignedCompetitiveRole)).toEqual([
+      "Roamer",
+      "Jungler",
+      "Midlaner",
+      "Goldlaner",
+      "Explaner",
+    ]);
+    expect(result.teams[1].players.map((row) => row.assignedCompetitiveRole)).toEqual([
+      "Roamer",
+      "Jungler",
+      "Midlaner",
+      "Goldlaner",
+      "Explaner",
+    ]);
+    expect(result.teams[0].players.some((row) => row.playerId === "roam-1")).toBe(true);
+    expect(result.teams[1].players.some((row) => row.playerId === "jung-1")).toBe(true);
+    expect(result.scoreGap).toBeGreaterThanOrEqual(0);
+  });
+
+  it("uses Flex to fill missing core slots and reports warnings", () => {
+    const input = [
+      sourcePlayer("roam", { mainRole: "Roamer", rank: "Mythic" }),
+      sourcePlayer("jung", { mainRole: "Jungler", rank: "Mythic" }),
+      sourcePlayer("mid", { mainRole: "Midlaner", rank: "Mythic" }),
+      sourcePlayer("gold", { mainRole: "Goldlaner", rank: "Mythic" }),
+      sourcePlayer("flex", { mainRole: "Flex", rank: "Mythical Glory", rankStars: 20 }),
+    ];
+    const selected = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: input.map((row) => saved(row._id)),
+      players: input,
+    });
+
+    const result = generateBalancedCompetitiveTeams(selected.players, {
+      teamCount: 1,
+      teamSize: 5,
+    });
+
+    expect(result.teams[0].players.map((row) => row.playerId)).toContain("flex");
+    expect(
+      result.teams[0].players.find((row) => row.playerId === "flex")?.assignedCompetitiveRole,
+    ).toBe("Explaner");
+    expect(result.warnings).toContain("Ada Flex yang dipakai untuk mengisi slot kosong.");
+    expect(result.warnings).toContain("Explaner kurang.");
+  });
+
+  it("is deterministic and returns only safe display fields", () => {
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: fullPool().map((row) => saved(row._id)),
+      players: fullPool(),
+    });
+
+    const a = generateBalancedCompetitiveTeams(input.players, { teamCount: 2, teamSize: 5 });
+    const b = generateBalancedCompetitiveTeams(input.players, { teamCount: 2, teamSize: 5 });
+
+    expect(a).toEqual(b);
+    expect(Object.keys(a.teams[0].players[0]).sort()).toEqual([
+      "assignedCompetitiveRole",
+      "mainRole",
+      "name",
+      "nickname",
+      "playerId",
+      "rank",
+      "rankScore",
+      "rankStars",
+    ]);
   });
 });

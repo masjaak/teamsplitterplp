@@ -42,6 +42,31 @@ export type CompetitiveSelectionPreviewRow = {
   manualEntrySource?: string | null;
 };
 
+export type CompetitiveTeamSourcePlayer = {
+  playerId: string;
+  name: string;
+  nickname: string;
+  mainRole: string;
+  rank: string;
+  rankStars: number;
+  rankScore: number;
+  createdAt: number;
+};
+
+export type CompetitiveTeamPlayer = Omit<CompetitiveTeamSourcePlayer, "createdAt"> & {
+  assignedCompetitiveRole: string;
+};
+
+export type CompetitiveTeamResult = {
+  teamName: string;
+  teamIndex: number;
+  players: CompetitiveTeamPlayer[];
+  totalScore: number;
+  averageScore: number;
+  scoreGapFromAverage: number;
+  roleCoverage: string[];
+};
+
 const RANK_SCORE: Record<string, number> = {
   "Mythical Immortal": 100,
   "Mythical Glory": 90,
@@ -86,6 +111,249 @@ function cleanRankStars(value: unknown, rank: string | null): number {
 
 function getFinalCompetitiveRankScore(rankScore: number, rankStars: number): number {
   return rankScore * 10000 + rankStars;
+}
+
+const TEAM_NAMES = [
+  "Team A",
+  "Team B",
+  "Team C",
+  "Team D",
+  "Team E",
+  "Team F",
+  "Team G",
+  "Team H",
+  "Team I",
+  "Team J",
+  "Team K",
+  "Team L",
+  "Team M",
+  "Team N",
+  "Team O",
+  "Team P",
+];
+
+function getCompetitiveTeamName(index: number): string {
+  return TEAM_NAMES[index] ?? `Team ${index + 1}`;
+}
+
+function uniqueWarnings(warnings: string[]): string[] {
+  return [...new Set(warnings)];
+}
+
+function sortTeamCandidates(players: CompetitiveTeamSourcePlayer[]): CompetitiveTeamSourcePlayer[] {
+  return [...players].sort((a, b) => {
+    if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
+    if (b.rankStars !== a.rankStars) return b.rankStars - a.rankStars;
+    if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+    return a.playerId.localeCompare(b.playerId);
+  });
+}
+
+function teamTotal(players: CompetitiveTeamPlayer[]): number {
+  return players.reduce((sum, player) => sum + player.rankScore, 0);
+}
+
+function missingCoreRole(team: { players: CompetitiveTeamPlayer[] }): string | null {
+  const roles = new Set(team.players.map((player) => player.assignedCompetitiveRole));
+  return COMPETITIVE_CORE_ROLES.find((role) => !roles.has(role)) ?? null;
+}
+
+export function generateBalancedCompetitiveTeams(
+  players: CompetitiveTeamSourcePlayer[],
+  options: {
+    teamCount?: number;
+    teamSize?: number;
+    includeFlex?: boolean;
+    includeWaitlist?: boolean;
+  } = {},
+): { teams: CompetitiveTeamResult[]; warnings: string[]; averageScore: number; scoreGap: number } {
+  if (players.length === 0) throw new ConvexError("Belum ada pemain Selected tersimpan.");
+
+  const teamSize = Math.max(1, Math.floor(options.teamSize ?? 5));
+  const inferredTeamCount = Math.max(1, Math.floor(players.length / teamSize));
+  const requestedTeamCount = Math.floor(options.teamCount ?? inferredTeamCount);
+  const teamCount = Math.max(1, Math.min(requestedTeamCount, players.length));
+  const includeFlex = options.includeFlex !== false;
+  const warnings: string[] = [];
+
+  if (players.length < teamCount * teamSize) {
+    warnings.push("Selected players tidak cukup untuk team penuh.");
+  }
+
+  const teams = Array.from({ length: teamCount }, (_, index) => ({
+    teamName: getCompetitiveTeamName(index),
+    teamIndex: index + 1,
+    players: [] as CompetitiveTeamPlayer[],
+  }));
+  const byRole = new Map<string, CompetitiveTeamSourcePlayer[]>();
+  for (const player of players) {
+    const role = player.mainRole === "Flex" && !includeFlex ? "" : player.mainRole;
+    if (!role) continue;
+    byRole.set(role, [...(byRole.get(role) ?? []), player]);
+  }
+
+  COMPETITIVE_CORE_ROLES.forEach((role, roleIndex) => {
+    const group = sortTeamCandidates(byRole.get(role) ?? []);
+    if (group.length < teamCount) warnings.push(`${role} kurang.`);
+    const order =
+      roleIndex % 2 === 0
+        ? teams.map((_, index) => index)
+        : teams.map((_, index) => index).reverse();
+    group.forEach((player, index) => {
+      const team = teams[order[index % teamCount]];
+      if (!team || team.players.length >= teamSize) return;
+      team.players.push({
+        playerId: player.playerId,
+        name: player.name,
+        nickname: player.nickname,
+        mainRole: player.mainRole,
+        rank: player.rank,
+        rankStars: player.rankStars,
+        rankScore: player.rankScore,
+        assignedCompetitiveRole: role,
+      });
+    });
+  });
+
+  const flexPlayers = includeFlex ? sortTeamCandidates(byRole.get("Flex") ?? []) : [];
+  for (const player of flexPlayers) {
+    const candidates = teams
+      .filter((team) => team.players.length < teamSize)
+      .sort((a, b) => {
+        const aMissing = missingCoreRole(a) ? 0 : 1;
+        const bMissing = missingCoreRole(b) ? 0 : 1;
+        if (aMissing !== bMissing) return aMissing - bMissing;
+        const aScore = teamTotal(a.players);
+        const bScore = teamTotal(b.players);
+        if (aScore !== bScore) return aScore - bScore;
+        return a.teamIndex - b.teamIndex;
+      });
+    const team = candidates[0];
+    if (!team) break;
+    const assignedCompetitiveRole = missingCoreRole(team) ?? "Flex";
+    team.players.push({
+      playerId: player.playerId,
+      name: player.name,
+      nickname: player.nickname,
+      mainRole: player.mainRole,
+      rank: player.rank,
+      rankStars: player.rankStars,
+      rankScore: player.rankScore,
+      assignedCompetitiveRole,
+    });
+    if (assignedCompetitiveRole !== "Flex") {
+      warnings.push("Ada Flex yang dipakai untuk mengisi slot kosong.");
+    }
+  }
+
+  for (const team of teams) {
+    for (const role of COMPETITIVE_CORE_ROLES) {
+      if (!team.players.some((player) => player.assignedCompetitiveRole === role)) {
+        warnings.push(`${role} kurang.`);
+      }
+    }
+  }
+
+  const totals = teams.map((team) => teamTotal(team.players));
+  const averageScore = totals.length
+    ? Math.round(totals.reduce((sum, total) => sum + total, 0) / totals.length)
+    : 0;
+  const scoreGap = totals.length ? Math.max(...totals) - Math.min(...totals) : 0;
+  if (scoreGap > 250000) warnings.push("Score gap antar team masih tinggi.");
+
+  return {
+    teams: teams.map((team) => {
+      const totalScore = teamTotal(team.players);
+      return {
+        teamName: team.teamName,
+        teamIndex: team.teamIndex,
+        players: team.players,
+        totalScore,
+        averageScore,
+        scoreGapFromAverage: totalScore - averageScore,
+        roleCoverage: COMPETITIVE_CORE_ROLES.filter((role) =>
+          team.players.some((player) => player.assignedCompetitiveRole === role),
+        ),
+      };
+    }),
+    warnings: uniqueWarnings(warnings),
+    averageScore,
+    scoreGap,
+  };
+}
+
+export function buildCompetitiveTeamInputFromSavedSelection(input: {
+  roomId: string;
+  savedSelections: Array<{
+    playerId: string;
+    selectionStatus: string;
+    rankScore?: number | null;
+    generatedAt?: number | null;
+  }>;
+  players: Array<CompetitiveSelectionPlayer & { roomId?: string | null }>;
+}): {
+  players: CompetitiveTeamSourcePlayer[];
+  warnings: string[];
+  sourceSelectionGeneratedAt?: number;
+} {
+  const warnings: string[] = [];
+  const playerById = new Map(input.players.map((player) => [String(player._id), player]));
+  const selected: CompetitiveTeamSourcePlayer[] = [];
+  let sourceSelectionGeneratedAt: number | undefined;
+
+  for (const row of input.savedSelections) {
+    if (row.selectionStatus !== "Selected") {
+      if (row.selectionStatus === "Waitlist") {
+        warnings.push("Waitlist tidak dipakai untuk generate team kompetitif.");
+      }
+      if (row.selectionStatus === "Needs Review") {
+        warnings.push("Needs Review tidak dipakai untuk generate team kompetitif.");
+      }
+      continue;
+    }
+
+    if (typeof row.generatedAt === "number") {
+      sourceSelectionGeneratedAt =
+        sourceSelectionGeneratedAt === undefined
+          ? row.generatedAt
+          : Math.max(sourceSelectionGeneratedAt, row.generatedAt);
+    }
+
+    const player = playerById.get(String(row.playerId));
+    if (!player) continue;
+    if (String(player.roomId ?? "") !== input.roomId) continue;
+    if (player.isValid === false || cleanText(player.status) === "Invalid") continue;
+
+    const role = cleanText(player.mainRole);
+    if (!isCompetitiveRoomRole(role)) continue;
+    const rank = cleanText(player.rank);
+    const rankStars = cleanRankStars(player.rankStars, rank || null);
+    const computedBaseScore = getCompetitiveRankScore(rank);
+    const rankScore =
+      typeof row.rankScore === "number"
+        ? row.rankScore
+        : computedBaseScore === null
+          ? null
+          : getFinalCompetitiveRankScore(computedBaseScore, rankStars);
+    if (rankScore === null) continue;
+
+    selected.push({
+      playerId: String(player._id),
+      name: cleanText(player.name),
+      nickname: cleanText(player.nickname),
+      mainRole: role,
+      rank,
+      rankStars,
+      rankScore,
+      createdAt: typeof player.createdAt === "number" ? player.createdAt : Number.MAX_SAFE_INTEGER,
+    });
+  }
+
+  return {
+    players: sortTeamCandidates(selected),
+    warnings: uniqueWarnings(warnings),
+    sourceSelectionGeneratedAt,
+  };
 }
 
 export function normalizeCompetitiveSelectionStatus(value: unknown): CompetitiveSelectionStatus {
@@ -417,5 +685,186 @@ export const overridePlayerSelection = mutation({
       }),
     );
     return { id: saved._id };
+  },
+});
+
+function toSavedCompetitiveTeamGeneration(row: Doc<"roomCompetitiveTeamGenerations">) {
+  return {
+    generationId: row.generationId,
+    roomId: String(row.roomId),
+    roomCode: row.roomCode,
+    teamCount: row.teamCount,
+    teamSize: row.teamSize,
+    includeFlex: row.includeFlex,
+    includeWaitlist: row.includeWaitlist,
+    generatedAt: row.generatedAt,
+    generatedByAdmin: row.generatedByAdmin,
+    sourceSelectionGeneratedAt: row.sourceSelectionGeneratedAt ?? null,
+    teams: row.teams.map((team) => ({
+      teamName: team.teamName,
+      teamIndex: team.teamIndex,
+      totalScore: team.totalScore,
+      averageScore: team.averageScore,
+      scoreGapFromAverage: team.scoreGapFromAverage,
+      roleCoverage: team.roleCoverage,
+      players: team.players.map((player) => ({
+        playerId: String(player.playerId),
+        name: player.name,
+        nickname: player.nickname,
+        mainRole: player.mainRole,
+        rank: player.rank,
+        rankStars: player.rankStars,
+        rankScore: player.rankScore,
+        assignedCompetitiveRole: player.assignedCompetitiveRole,
+      })),
+    })),
+    warnings: row.warnings,
+    averageScore: row.averageScore,
+    scoreGap: row.scoreGap,
+    isActive: row.isActive,
+  };
+}
+
+export const generateBalancedTeamsByRoom = mutation({
+  args: {
+    adminToken: v.string(),
+    roomCode: v.optional(v.string()),
+    roomId: v.optional(v.id("rooms")),
+    teamCount: v.optional(v.number()),
+    teamSize: v.optional(v.number()),
+    includeFlex: v.optional(v.boolean()),
+    includeWaitlist: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    const room = await getRoomByArgs(ctx, args);
+    const savedSelections = await ctx.db
+      .query("roomCompetitiveSelections")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const players = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+
+    const source = buildCompetitiveTeamInputFromSavedSelection({
+      roomId: String(room._id),
+      savedSelections: savedSelections.map((row) => ({
+        playerId: String(row.playerId),
+        selectionStatus: row.selectionStatus,
+        rankScore: row.rankScore ?? null,
+        generatedAt: row.generatedAt,
+      })),
+      players: players.map((player) => ({
+        _id: String(player._id),
+        name: player.name,
+        nickname: player.nickname,
+        mainRole: player.mainRole,
+        rank: player.rank,
+        rankStars: player.rankStars,
+        status: player.status,
+        isValid: player.isValid,
+        createdAt: player.createdAt,
+        roomId: String(player.roomId ?? ""),
+      })),
+    });
+    const generated = generateBalancedCompetitiveTeams(source.players, {
+      teamCount: args.teamCount,
+      teamSize: args.teamSize ?? 5,
+      includeFlex: args.includeFlex !== false,
+      includeWaitlist: args.includeWaitlist === true,
+    });
+    const warnings = uniqueWarnings([
+      ...source.warnings,
+      ...generated.warnings,
+      ...(args.includeWaitlist === true
+        ? ["Waitlist belum dipakai di C3; hanya Selected yang digenerate."]
+        : []),
+    ]);
+
+    const activeRows = await ctx.db
+      .query("roomCompetitiveTeamGenerations")
+      .withIndex("by_roomId_active", (q) => q.eq("roomId", room._id).eq("isActive", true))
+      .collect();
+    const now = Date.now();
+    for (const row of activeRows) {
+      await ctx.db.patch(row._id, {
+        isActive: false,
+        resetAt: now,
+        resetByAdmin: admin.label ?? "Admin",
+      });
+    }
+
+    const generationId = `${String(room._id)}:${now}`;
+    const id = await ctx.db.insert("roomCompetitiveTeamGenerations", {
+      roomId: room._id,
+      roomCode: room.roomCode,
+      generationId,
+      teamCount: generated.teams.length,
+      teamSize: Math.max(1, Math.floor(args.teamSize ?? 5)),
+      includeFlex: args.includeFlex !== false,
+      includeWaitlist: args.includeWaitlist === true,
+      generatedAt: now,
+      generatedByAdmin: admin.label ?? "Admin",
+      sourceSelectionGeneratedAt: source.sourceSelectionGeneratedAt,
+      teams: generated.teams.map((team) => ({
+        ...team,
+        players: team.players.map((player) => ({
+          ...player,
+          playerId: player.playerId as Id<"players">,
+        })),
+      })),
+      warnings,
+      averageScore: generated.averageScore,
+      scoreGap: generated.scoreGap,
+      isActive: true,
+    });
+
+    const row = await ctx.db.get(id);
+    if (!row) throw new ConvexError("Gagal menyimpan team kompetitif.");
+    return toSavedCompetitiveTeamGeneration(row);
+  },
+});
+
+export const getBalancedTeamsByRoom = query({
+  args: {
+    adminToken: v.string(),
+    roomCode: v.optional(v.string()),
+    roomId: v.optional(v.id("rooms")),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const room = await getRoomByArgs(ctx, args);
+    const activeRows = await ctx.db
+      .query("roomCompetitiveTeamGenerations")
+      .withIndex("by_roomId_active", (q) => q.eq("roomId", room._id).eq("isActive", true))
+      .collect();
+    const latest = activeRows.sort((a, b) => b.generatedAt - a.generatedAt)[0] ?? null;
+    return latest ? toSavedCompetitiveTeamGeneration(latest) : null;
+  },
+});
+
+export const resetBalancedTeamsByRoom = mutation({
+  args: {
+    adminToken: v.string(),
+    roomCode: v.optional(v.string()),
+    roomId: v.optional(v.id("rooms")),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    const room = await getRoomByArgs(ctx, args);
+    const activeRows = await ctx.db
+      .query("roomCompetitiveTeamGenerations")
+      .withIndex("by_roomId_active", (q) => q.eq("roomId", room._id).eq("isActive", true))
+      .collect();
+    const now = Date.now();
+    for (const row of activeRows) {
+      await ctx.db.patch(row._id, {
+        isActive: false,
+        resetAt: now,
+        resetByAdmin: admin.label ?? "Admin",
+      });
+    }
+    return { reset: activeRows.length };
   },
 });

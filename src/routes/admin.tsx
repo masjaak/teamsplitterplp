@@ -426,6 +426,37 @@ type CompetitiveSelectionPreviewRow = {
   manualEntrySource?: string | null;
 };
 
+type BalancedCompetitiveTeamGeneration = {
+  generationId: string;
+  teamCount: number;
+  teamSize: number;
+  includeFlex: boolean;
+  includeWaitlist: boolean;
+  generatedAt: number;
+  generatedByAdmin: string;
+  teams: Array<{
+    teamName: string;
+    teamIndex: number;
+    totalScore: number;
+    averageScore: number;
+    scoreGapFromAverage: number;
+    roleCoverage: string[];
+    players: Array<{
+      playerId: string;
+      name: string;
+      nickname: string;
+      mainRole: string;
+      rank: string;
+      rankStars: number;
+      rankScore: number;
+      assignedCompetitiveRole: string;
+    }>;
+  }>;
+  warnings: string[];
+  averageScore: number;
+  scoreGap: number;
+};
+
 function CompetitiveSelectionPreviewPanel({
   topN,
   onTopNChange,
@@ -616,6 +647,179 @@ function SelectionStatusBadge({ status }: { status: CompetitiveSelectionStatus }
     >
       {status}
     </span>
+  );
+}
+
+function BalancedCompetitiveTeamsPanel({
+  teamCount,
+  teamSize,
+  includeFlex,
+  includeWaitlist,
+  generation,
+  disabled,
+  saving,
+  onTeamCountChange,
+  onTeamSizeChange,
+  onIncludeFlexChange,
+  onIncludeWaitlistChange,
+  onGenerate,
+  onReset,
+}: {
+  teamCount: number;
+  teamSize: number;
+  includeFlex: boolean;
+  includeWaitlist: boolean;
+  generation: BalancedCompetitiveTeamGeneration | null | undefined;
+  disabled: boolean;
+  saving: boolean;
+  onTeamCountChange: (value: number) => void;
+  onTeamSizeChange: (value: number) => void;
+  onIncludeFlexChange: (value: boolean) => void;
+  onIncludeWaitlistChange: (value: boolean) => void;
+  onGenerate: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <section className="mb-6">
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-[var(--ink)]">Generate Team Kompetitif</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Membagi pemain Selected ke team yang lebih rata berdasarkan role dan rank. Belum
+            mengubah Hasil Split Team utama.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-xs font-semibold text-muted-foreground">
+            Team count
+            <input
+              type="number"
+              min={1}
+              max={32}
+              value={teamCount}
+              onChange={(e) => onTeamCountChange(Math.max(1, Number(e.target.value) || 1))}
+              className="soft-input mt-1 h-10 w-24 px-3 py-2 text-sm"
+              disabled={disabled}
+            />
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            Team size
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={teamSize}
+              onChange={(e) => onTeamSizeChange(Math.max(1, Number(e.target.value) || 5))}
+              className="soft-input mt-1 h-10 w-24 px-3 py-2 text-sm"
+              disabled={disabled}
+            />
+          </label>
+          <label className="flex h-10 items-center gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={includeFlex}
+              onChange={(e) => onIncludeFlexChange(e.target.checked)}
+              disabled={disabled}
+            />
+            Flex fill
+          </label>
+          <label className="flex h-10 items-center gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={includeWaitlist}
+              onChange={(e) => onIncludeWaitlistChange(e.target.checked)}
+              disabled={disabled}
+            />
+            Waitlist
+          </label>
+          <button
+            type="button"
+            onClick={onGenerate}
+            disabled={disabled || saving}
+            className="soft-button-primary h-10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? "Generate..." : "Generate Team"}
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={disabled || saving || !generation}
+            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Reset Team Kompetitif
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-3 rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+        Hasil ini masih preview kompetitif dan belum diterapkan ke team/bracket utama.
+      </div>
+
+      {generation === undefined ? (
+        <div className="soft-card p-4">
+          <div className="space-y-3">
+            <div className="h-3 w-52 animate-pulse rounded bg-[var(--surface-frame)]" />
+            <div className="h-3 w-80 max-w-full animate-pulse rounded bg-[var(--surface-frame)]" />
+          </div>
+        </div>
+      ) : !generation ? (
+        <EmptyCard>Belum ada hasil team kompetitif tersimpan.</EmptyCard>
+      ) : (
+        <div className="space-y-3">
+          {generation.warnings.length > 0 ? (
+            <div className="rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+              <div className="font-semibold">Warnings</div>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {generation.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {generation.teams.map((team) => (
+              <div
+                key={team.teamIndex}
+                className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--ink)]">{team.teamName}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Total score {team.totalScore.toLocaleString("id-ID")} · gap{" "}
+                      {team.scoreGapFromAverage.toLocaleString("id-ID")}
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                    {team.roleCoverage.length}/5 role
+                  </span>
+                </div>
+                <ol className="mt-3 space-y-2">
+                  {team.players.map((player) => (
+                    <li
+                      key={player.playerId}
+                      className="flex min-w-0 items-start justify-between gap-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-medium text-[var(--ink)]">{player.nickname}</span>
+                        <span className="text-muted-foreground"> · {player.name}</span>
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {player.assignedCompetitiveRole} · {player.rank}
+                          {player.rankStars > 0 ? ` · ${player.rankStars} bintang` : ""}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {player.rankScore.toLocaleString("id-ID")}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -943,6 +1147,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [competitiveTopN, setCompetitiveTopN] = useState(3);
   const [competitivePreviewRequested, setCompetitivePreviewRequested] = useState(false);
   const [competitiveSaving, setCompetitiveSaving] = useState(false);
+  const [competitiveTeamCount, setCompetitiveTeamCount] = useState(2);
+  const [competitiveTeamSize, setCompetitiveTeamSize] = useState(5);
+  const [competitiveIncludeFlex, setCompetitiveIncludeFlex] = useState(true);
+  const [competitiveIncludeWaitlist, setCompetitiveIncludeWaitlist] = useState(false);
+  const [competitiveTeamSaving, setCompetitiveTeamSaving] = useState(false);
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
     sessionToken ? { adminToken: sessionToken } : "skip",
@@ -1031,6 +1240,19 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const overrideCompetitiveSelection = useMutation(
     anyApi.competitive_selection.overridePlayerSelection,
   );
+  const competitiveTeamGeneration = useQuery(
+    anyApi.competitive_selection.getBalancedTeamsByRoom,
+    selectedRoom && sessionToken
+      ? {
+          adminToken: sessionToken,
+          roomCode: selectedRoom.roomCode,
+        }
+      : "skip",
+  ) as BalancedCompetitiveTeamGeneration | null | undefined;
+  const generateCompetitiveTeams = useMutation(
+    anyApi.competitive_selection.generateBalancedTeamsByRoom,
+  );
+  const resetCompetitiveTeams = useMutation(anyApi.competitive_selection.resetBalancedTeamsByRoom);
 
   async function runSavedCompetitiveSelection() {
     if (!selectedRoom || !sessionToken) return;
@@ -1083,6 +1305,42 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       toast.success(resetOverride ? "Override direset." : "Status seleksi diubah.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal override seleksi."));
+    }
+  }
+
+  async function generateSavedCompetitiveTeams() {
+    if (!selectedRoom || !sessionToken) return;
+    setCompetitiveTeamSaving(true);
+    try {
+      await generateCompetitiveTeams({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+        teamCount: competitiveTeamCount,
+        teamSize: competitiveTeamSize,
+        includeFlex: competitiveIncludeFlex,
+        includeWaitlist: competitiveIncludeWaitlist,
+      });
+      toast.success("Team kompetitif tersimpan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal generate team kompetitif."));
+    } finally {
+      setCompetitiveTeamSaving(false);
+    }
+  }
+
+  async function resetSavedCompetitiveTeams() {
+    if (!selectedRoom || !sessionToken) return;
+    setCompetitiveTeamSaving(true);
+    try {
+      await resetCompetitiveTeams({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+      });
+      toast.success("Team kompetitif direset.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal reset team kompetitif."));
+    } finally {
+      setCompetitiveTeamSaving(false);
     }
   }
 
@@ -1680,6 +1938,22 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               savedRows={competitiveSaved}
               disabled={!sessionToken}
               saving={competitiveSaving}
+            />
+
+            <BalancedCompetitiveTeamsPanel
+              teamCount={competitiveTeamCount}
+              teamSize={competitiveTeamSize}
+              includeFlex={competitiveIncludeFlex}
+              includeWaitlist={competitiveIncludeWaitlist}
+              generation={competitiveTeamGeneration}
+              disabled={!sessionToken}
+              saving={competitiveTeamSaving}
+              onTeamCountChange={setCompetitiveTeamCount}
+              onTeamSizeChange={setCompetitiveTeamSize}
+              onIncludeFlexChange={setCompetitiveIncludeFlex}
+              onIncludeWaitlistChange={setCompetitiveIncludeWaitlist}
+              onGenerate={() => void generateSavedCompetitiveTeams()}
+              onReset={() => void resetSavedCompetitiveTeams()}
             />
 
             {/* Registered Teams (Phase 7.2) — squad registrations,

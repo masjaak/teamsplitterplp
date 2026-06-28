@@ -119,6 +119,50 @@ export default defineSchema({
     .index("by_roomCode", ["roomCode"])
     .index("by_roomId_playerId", ["roomId", "playerId"]),
 
+  roomCompetitiveTeamGenerations: defineTable({
+    roomId: v.id("rooms"),
+    roomCode: v.string(),
+    generationId: v.string(),
+    teamCount: v.number(),
+    teamSize: v.number(),
+    includeFlex: v.boolean(),
+    includeWaitlist: v.boolean(),
+    generatedAt: v.number(),
+    generatedByAdmin: v.string(),
+    sourceSelectionGeneratedAt: v.optional(v.number()),
+    teams: v.array(
+      v.object({
+        teamName: v.string(),
+        teamIndex: v.number(),
+        totalScore: v.number(),
+        averageScore: v.number(),
+        scoreGapFromAverage: v.number(),
+        roleCoverage: v.array(v.string()),
+        players: v.array(
+          v.object({
+            playerId: v.id("players"),
+            name: v.string(),
+            nickname: v.string(),
+            mainRole: v.string(),
+            rank: v.string(),
+            rankStars: v.number(),
+            rankScore: v.number(),
+            assignedCompetitiveRole: v.string(),
+          }),
+        ),
+      }),
+    ),
+    warnings: v.array(v.string()),
+    averageScore: v.number(),
+    scoreGap: v.number(),
+    isActive: v.boolean(),
+    resetAt: v.optional(v.number()),
+    resetByAdmin: v.optional(v.string()),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_active", ["roomId", "isActive"]),
+
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.
   mabarSettings: defineTable({
