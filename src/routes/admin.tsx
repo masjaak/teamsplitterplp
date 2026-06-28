@@ -68,6 +68,7 @@ import {
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
 import { MOODS, type Mood } from "@/lib/mood";
+import { formatRankWithStars } from "@/lib/rank-stars";
 import {
   splitTeams,
   splitTeamsIncremental,
@@ -595,8 +596,7 @@ function CompetitiveSelectionPreviewPanel({
                         <span className="font-medium text-[var(--ink)]">{row.nickname}</span>
                         <span className="text-muted-foreground">
                           {" "}
-                          - {row.rank ?? "Rank belum diisi"}
-                          {row.rankStars > 0 ? ` · ${row.rankStars} bintang` : ""}
+                          - {formatRankWithStars(row.rank ?? "Rank belum diisi", row.rankStars)}
                         </span>
                         {row.manualEntrySource ? (
                           <span className="ml-1 text-xs text-muted-foreground">
@@ -856,8 +856,8 @@ function BalancedCompetitiveTeamsPanel({
                         <span className="font-medium text-[var(--ink)]">{player.nickname}</span>
                         <span className="text-muted-foreground"> · {player.name}</span>
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          {player.assignedCompetitiveRole} · {player.rank}
-                          {player.rankStars > 0 ? ` · ${player.rankStars} bintang` : ""}
+                          {player.assignedCompetitiveRole} ·{" "}
+                          {formatRankWithStars(player.rank, player.rankStars)}
                         </div>
                       </div>
                       <span className="shrink-0 text-xs text-muted-foreground">

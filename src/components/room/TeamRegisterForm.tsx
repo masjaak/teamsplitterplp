@@ -11,6 +11,7 @@ import { getRoomEffectiveStatus } from "@/lib/roomTime";
 import { extractErrorMessage } from "@/lib/errors";
 import { writeSubmissionLock, type SubmissionLock } from "@/lib/submissionLock";
 import { getTeamRegistrationQuota, TEAM_REGISTRATION_MAX } from "@/lib/team-registration-quota";
+import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 
 interface MemberRow {
   name: string;
@@ -39,8 +40,6 @@ const emptyMember = (): MemberRow => ({
   rank: "",
   rankStars: "",
 });
-const MYTHIC_RANKS = new Set(["Mythic", "Mythical Honor", "Mythical Glory", "Mythical Immortal"]);
-
 // Team Registration V2 — exactly 5 players (1 captain + 4), no reserves.
 const TEAM_SIZE = 5;
 
@@ -88,9 +87,7 @@ export function TeamRegisterForm({
     if (!teamName.trim()) return "Pilih identitas tim dulu.";
     for (const m of members) if (!valid(m)) return "Lengkapi data semua 5 pemain.";
     for (const m of members) {
-      if (!MYTHIC_RANKS.has(m.rank)) continue;
-      const stars = m.rankStars === "" ? 0 : Number(m.rankStars);
-      if (!Number.isInteger(stars) || stars < 0 || stars > 9999) {
+      if (cleanRankStarsValue(m.rankStars, m.rank) === null) {
         return "Jumlah Bintang wajib angka 0-9999 untuk rank Mythic ke atas.";
       }
     }
@@ -126,11 +123,7 @@ export function TeamRegisterForm({
         mainRole: m.mainRole as Role,
         secondaryRole: (m.secondaryRole || null) as Role | null,
         rank: m.rank as Rank,
-        rankStars: MYTHIC_RANKS.has(m.rank)
-          ? m.rankStars === ""
-            ? 0
-            : Number(m.rankStars)
-          : undefined,
+        rankStars: cleanRankStarsValue(m.rankStars, m.rank) ?? undefined,
         isCaptain,
       });
       await submitTeamToRoom({
@@ -430,7 +423,7 @@ function MemberFields({
         <SoftSelect
           value={row.rank || undefined}
           onValueChange={(v) =>
-            onChange({ rank: v as Rank, rankStars: MYTHIC_RANKS.has(v) ? row.rankStars : "" })
+            onChange({ rank: v as Rank, rankStars: isMythicRank(v) ? row.rankStars : "" })
           }
           placeholder="Rank"
           className="w-full sm:col-span-2"
@@ -441,8 +434,11 @@ function MemberFields({
             </SoftSelectItem>
           ))}
         </SoftSelect>
-        {MYTHIC_RANKS.has(row.rank) ? (
+        {isMythicRank(row.rank) ? (
           <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Jumlah Bintang
+            </label>
             <input
               className="soft-input"
               type="number"

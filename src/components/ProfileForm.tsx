@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { toast } from "sonner";
+import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
 export const PROFILE_RANKS = [
@@ -22,8 +23,6 @@ export const PROFILE_RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
-const MYTHIC_RANKS = new Set(["Mythic", "Mythical Honor", "Mythical Glory", "Mythical Immortal"]);
-
 // Sentinel value for "no selection" inside Radix Select — empty string
 // is reserved by Radix for "show placeholder" so we substitute this and
 // strip it back to "" when storing in component state.
@@ -81,12 +80,9 @@ export function ProfileForm({
       toast.error("Rank wajib dipilih.");
       return;
     }
-    const mythicRank = MYTHIC_RANKS.has(currentRank);
-    const parsedRankStars = currentRankStars === "" ? 0 : Number(currentRankStars);
-    if (
-      mythicRank &&
-      (!Number.isInteger(parsedRankStars) || parsedRankStars < 0 || parsedRankStars > 9999)
-    ) {
+    const mythicRank = isMythicRank(currentRank);
+    const parsedRankStars = cleanRankStarsValue(currentRankStars, currentRank);
+    if (parsedRankStars === null) {
       toast.error("Jumlah Bintang wajib angka 0-9999.");
       return;
     }
@@ -178,7 +174,7 @@ export function ProfileForm({
           value={currentRank}
           onValueChange={(value) => {
             setCurrentRank(value);
-            if (!MYTHIC_RANKS.has(value)) setCurrentRankStars("");
+            if (!isMythicRank(value)) setCurrentRankStars("");
           }}
           placeholder="— Pilih —"
         >
@@ -190,7 +186,7 @@ export function ProfileForm({
         </SoftSelect>
       </Field>
 
-      {MYTHIC_RANKS.has(currentRank) ? (
+      {isMythicRank(currentRank) ? (
         <Field label="Jumlah Bintang" required>
           <input
             className="soft-input"

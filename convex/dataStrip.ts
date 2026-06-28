@@ -12,6 +12,7 @@ export function toPublicPlayerRow(row: AnyRow) {
     mainRole: row.mainRole,
     secondaryRole: row.secondaryRole,
     rank: row.rank,
+    rankStars: row.rankStars,
     status: row.status,
     isValid: row.isValid,
     createdAt: row.createdAt,
