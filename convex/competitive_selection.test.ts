@@ -19,6 +19,7 @@ function player(
     name: opts.name ?? `Player ${id}`,
     nickname: opts.nickname ?? `Nick ${id}`,
     mainRole: opts.mainRole ?? "Roamer",
+    secondaryRole: opts.secondaryRole,
     rank: opts.rank ?? "Mythic",
     rankStars: opts.rankStars,
     status: opts.status ?? "Ready",
@@ -58,6 +59,133 @@ describe("competitive selection preview", () => {
       ["c", "Selected"],
       ["d", "Waitlist"],
     ]);
+  });
+
+  it("selects the strongest player in the main role slot first", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("weaker", { mainRole: "Jungler", rankStars: 110 }),
+        player("stronger", { mainRole: "Jungler", rankStars: 120 }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.map((row) => [row.playerId, row.selectionStatus, row.roleUsed])).toEqual([
+      ["stronger", "Selected", "Jungler"],
+      ["weaker", "Waitlist", null],
+    ]);
+  });
+
+  it("falls a main-role loser back to a valid secondary role with quota", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("a", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 120,
+        }),
+        player("b", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 110,
+        }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.map((row) => [row.playerId, row.selectionStatus, row.roleUsed])).toEqual([
+      ["a", "Selected", "Jungler"],
+      ["b", "Selected", "Goldlaner"],
+    ]);
+    expect(result[1]).toMatchObject({
+      fallbackUsed: true,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+      selectionReason: "Role utama penuh, masuk lewat role cadangan.",
+    });
+  });
+
+  it("waitlists a main-role loser when the secondary role quota is full", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("jungler", { mainRole: "Jungler", secondaryRole: "Goldlaner", rankStars: 120 }),
+        player("gold", { mainRole: "Goldlaner", rankStars: 115 }),
+        player("fallback-blocked", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rankStars: 110,
+        }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.find((row) => row.playerId === "fallback-blocked")).toMatchObject({
+      selectionStatus: "Waitlist",
+      roleUsed: null,
+      fallbackUsed: false,
+      selectionReason: "Role utama dan role cadangan penuh.",
+    });
+  });
+
+  it("waitlists a main-role loser with missing secondary role", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("a", { mainRole: "Jungler", rankStars: 120 }),
+        player("b", { mainRole: "Jungler", rankStars: 110 }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.find((row) => row.playerId === "b")).toMatchObject({
+      selectionStatus: "Waitlist",
+      roleUsed: null,
+      fallbackUsed: false,
+      selectionReason: "Role utama penuh, role cadangan belum diisi.",
+    });
+  });
+
+  it("does not use an invalid secondary role for fallback", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("a", { mainRole: "Jungler", rankStars: 120 }),
+        player("b", { mainRole: "Jungler", secondaryRole: "Mage", rankStars: 110 }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.find((row) => row.playerId === "b")).toMatchObject({
+      selectionStatus: "Waitlist",
+      roleUsed: null,
+      fallbackUsed: false,
+      selectionReason: "Role utama penuh, role cadangan tidak valid.",
+    });
+  });
+
+  it("does not let lower-tier stars win the main role slot", () => {
+    const result = previewCompetitiveSelection(
+      [
+        player("glory", { mainRole: "Jungler", rank: "Mythical Glory", rankStars: 9999 }),
+        player("immortal", { mainRole: "Jungler", rank: "Mythical Immortal", rankStars: 0 }),
+      ],
+      { topNPerRole: 1 },
+    );
+
+    expect(result.map((row) => row.playerId)).toEqual(["immortal", "glory"]);
+  });
+
+  it("exposes preview-only role fallback fields", () => {
+    const [row] = previewCompetitiveSelection([
+      player("a", { mainRole: "Jungler", secondaryRole: "Goldlaner" }),
+    ]);
+
+    expect(row).toMatchObject({
+      roleUsed: "Jungler",
+      fallbackUsed: false,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
   });
 
   it("orders higher rank ahead of lower rank within a role", () => {
@@ -159,7 +287,9 @@ describe("competitive selection preview", () => {
     ]);
 
     expect(Object.keys(row).sort()).toEqual([
+      "fallbackUsed",
       "mainRole",
+      "mainRoleSnapshot",
       "manualEntrySource",
       "name",
       "nickname",
@@ -168,6 +298,9 @@ describe("competitive selection preview", () => {
       "rankPositionInRole",
       "rankScore",
       "rankStars",
+      "roleUsed",
+      "secondaryRole",
+      "secondaryRoleSnapshot",
       "selectionReason",
       "selectionStatus",
     ]);

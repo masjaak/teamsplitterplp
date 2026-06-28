@@ -416,6 +416,11 @@ type CompetitiveSelectionPreviewRow = {
   name: string;
   nickname: string;
   mainRole: string | null;
+  secondaryRole?: string | null;
+  roleUsed?: string | null;
+  fallbackUsed?: boolean;
+  mainRoleSnapshot?: string | null;
+  secondaryRoleSnapshot?: string | null;
   rank: string | null;
   rankStars: number;
   rankScore: number | null;
@@ -501,7 +506,9 @@ function CompetitiveSelectionPreviewPanel({
     const map = new Map<string, CompetitiveSelectionPreviewRow[]>();
     for (const row of displayRows ?? []) {
       const key =
-        row.selectionStatus === "Needs Review" ? "Needs Review" : (row.mainRole ?? "Needs Review");
+        row.selectionStatus === "Needs Review"
+          ? "Needs Review"
+          : (row.roleUsed ?? row.mainRole ?? "Needs Review");
       map.set(key, [...(map.get(key) ?? []), row]);
     }
     return map;
@@ -517,7 +524,8 @@ function CompetitiveSelectionPreviewPanel({
         <div>
           <h2 className="text-lg font-semibold text-[var(--ink)]">Seleksi Kompetitif</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Preview kandidat terbaik per role berdasarkan rank. Belum membagi team.
+            Preview kandidat terbaik per role berdasarkan rank. Fallback role hanya tampil di
+            preview; Generate/Apply belum berubah.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[auto_auto] lg:flex lg:flex-wrap lg:items-end lg:justify-end">
@@ -604,7 +612,13 @@ function CompetitiveSelectionPreviewPanel({
                           </span>
                         ) : null}
                         <div className="mt-0.5 text-xs text-muted-foreground">
+                          Main: {row.mainRoleSnapshot ?? row.mainRole ?? "—"} · Backup:{" "}
+                          {row.secondaryRoleSnapshot ?? row.secondaryRole ?? "—"} · Dipakai sebagai:{" "}
+                          {row.roleUsed ?? "—"}
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">
                           {row.selectionReason}
+                          {row.fallbackUsed ? " · fallback preview" : ""}
                           {row.manualOverride ? " · override admin" : ""}
                         </div>
                       </div>
