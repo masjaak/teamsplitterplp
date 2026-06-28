@@ -408,6 +408,158 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 
 type FilterTab = "all" | Status | "Invalid";
 
+type CompetitiveSelectionStatus = "Selected" | "Waitlist" | "Needs Review";
+
+type CompetitiveSelectionPreviewRow = {
+  playerId: string;
+  name: string;
+  nickname: string;
+  mainRole: string | null;
+  rank: string | null;
+  rankScore: number | null;
+  selectionStatus: CompetitiveSelectionStatus;
+  selectionReason: string;
+  rankPositionInRole: number | null;
+  manualEntrySource?: string | null;
+};
+
+function CompetitiveSelectionPreviewPanel({
+  topN,
+  onTopNChange,
+  requested,
+  onPreview,
+  rows,
+  disabled,
+}: {
+  topN: number;
+  onTopNChange: (value: number) => void;
+  requested: boolean;
+  onPreview: () => void;
+  rows: CompetitiveSelectionPreviewRow[] | undefined;
+  disabled: boolean;
+}) {
+  const roleOrder = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"];
+  const grouped = useMemo(() => {
+    const map = new Map<string, CompetitiveSelectionPreviewRow[]>();
+    for (const row of rows ?? []) {
+      const key =
+        row.selectionStatus === "Needs Review" ? "Needs Review" : (row.mainRole ?? "Needs Review");
+      map.set(key, [...(map.get(key) ?? []), row]);
+    }
+    return map;
+  }, [rows]);
+  const orderedGroups = [
+    ...roleOrder.filter((role) => grouped.has(role)),
+    ...(grouped.has("Needs Review") ? ["Needs Review"] : []),
+  ];
+
+  return (
+    <section className="mb-6">
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-[var(--ink)]">Seleksi Kompetitif</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Preview kandidat terbaik per role berdasarkan rank. Belum membagi team.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-xs font-semibold text-muted-foreground">
+            Top per role
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={topN}
+              onChange={(e) => onTopNChange(Math.max(1, Number(e.target.value) || 1))}
+              className="soft-input mt-1 h-10 w-24 px-3 py-2 text-sm"
+              disabled={disabled}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={onPreview}
+            disabled={disabled}
+            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Preview Seleksi
+          </button>
+        </div>
+      </div>
+
+      {!requested ? (
+        <EmptyCard>Klik Preview Seleksi untuk melihat kandidat per role.</EmptyCard>
+      ) : rows === undefined ? (
+        <div className="soft-card p-4">
+          <div className="space-y-3">
+            <div className="h-3 w-52 animate-pulse rounded bg-[var(--surface-frame)]" />
+            <div className="h-3 w-80 max-w-full animate-pulse rounded bg-[var(--surface-frame)]" />
+          </div>
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyCard>Tidak ada player valid untuk preview seleksi.</EmptyCard>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {orderedGroups.map((role) => {
+            const groupRows = grouped.get(role) ?? [];
+            return (
+              <div
+                key={role}
+                className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-4"
+              >
+                <h3 className="text-sm font-semibold text-[var(--ink)]">{role}</h3>
+                <ol className="mt-3 space-y-2">
+                  {groupRows.map((row, index) => (
+                    <li
+                      key={row.playerId}
+                      className="flex min-w-0 items-start justify-between gap-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground">
+                          {row.rankPositionInRole ?? index + 1}.
+                        </span>{" "}
+                        <span className="font-medium text-[var(--ink)]">{row.nickname}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          - {row.rank ?? "Rank belum diisi"}
+                        </span>
+                        {row.manualEntrySource ? (
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            ({row.manualEntrySource})
+                          </span>
+                        ) : null}
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {row.selectionReason}
+                        </div>
+                      </div>
+                      <SelectionStatusBadge status={row.selectionStatus} />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SelectionStatusBadge({ status }: { status: CompetitiveSelectionStatus }) {
+  const className =
+    status === "Selected"
+      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+      : status === "Waitlist"
+        ? "border-amber-300 bg-amber-50 text-amber-800"
+        : "border-rose-300 bg-rose-50 text-rose-700";
+  return (
+    <span
+      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${className}`}
+    >
+      {status}
+    </span>
+  );
+}
+
 /** One team's lineup as a collapsible card. Collapsed shows just the
  *  badge + player count so 20 teams don't force endless scrolling; click
  *  the header to reveal the full roster. */
@@ -729,6 +881,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   // and updates the chip + audit-stamps without a re-login. Falls back
   // to the local label when there's no link (PIN-only sessions).
   const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
+  const [competitiveTopN, setCompetitiveTopN] = useState(3);
+  const [competitivePreviewRequested, setCompetitivePreviewRequested] = useState(false);
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
     sessionToken ? { adminToken: sessionToken } : "skip",
@@ -793,6 +947,16 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     [manualPlayers, playerRows],
   );
   const validCount = validCountRaw ?? manualValidCount ?? 0;
+  const competitivePreview = useQuery(
+    anyApi.competitive_selection.previewByRoom,
+    selectedRoom && sessionToken && competitivePreviewRequested
+      ? {
+          adminToken: sessionToken,
+          roomCode: selectedRoom.roomCode,
+          topNPerRole: competitiveTopN,
+        }
+      : "skip",
+  ) as CompetitiveSelectionPreviewRow[] | undefined;
 
   // Loading: room/player subscriptions have not returned yet and the
   // manual fallback has not taken over.
@@ -849,6 +1013,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     setResult(null);
     setBrandedSelection([]);
+    setCompetitivePreviewRequested(false);
   }, [selectedRoomId]);
 
   // Rehydrate the local "Hasil Split Team" view from persisted player
@@ -1372,6 +1537,15 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               <Stat label="Tim Lengkap" value={stats.complete} />
               <Stat label="Waiting List" value={stats.waiting} />
             </section>
+
+            <CompetitiveSelectionPreviewPanel
+              topN={competitiveTopN}
+              onTopNChange={setCompetitiveTopN}
+              requested={competitivePreviewRequested}
+              onPreview={() => setCompetitivePreviewRequested(true)}
+              rows={competitivePreview}
+              disabled={!sessionToken}
+            />
 
             {/* Registered Teams (Phase 7.2) — squad registrations,
              * room composition stats, and dissolve. Derived from the

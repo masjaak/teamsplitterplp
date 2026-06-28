@@ -21,6 +21,7 @@ import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
 import type * as community from "../community.js";
 import type * as communityStats from "../communityStats.js";
+import type * as competitive_selection from "../competitive_selection.js";
 import type * as crons from "../crons.js";
 import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   brackets: typeof brackets;
   community: typeof community;
   communityStats: typeof communityStats;
+  competitive_selection: typeof competitive_selection;
   crons: typeof crons;
   dataStrip: typeof dataStrip;
   distributionSnapshots: typeof distributionSnapshots;
