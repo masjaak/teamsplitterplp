@@ -27,6 +27,17 @@ const BRACKET_STATUS = {
   finished: "Finished",
 } as const;
 
+type PublicRoomRow = {
+  createdAt: number;
+  status: string;
+};
+
+export function filterPublicActiveRooms<T extends PublicRoomRow>(rooms: readonly T[]): T[] {
+  return rooms
+    .filter((room) => room.status !== ROOM_STATUS.archived)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
 // ---------------------------------------------------------------------------
 // Public — Home tab
 // ---------------------------------------------------------------------------
@@ -40,12 +51,8 @@ export const getLiveCommunityStats = query({
 
     // Rooms — split by status so HomeTab can show "X tournament aktif".
     const allRooms = await ctx.db.query("rooms").collect();
-    const openRooms = allRooms.filter(
-      (r) => r.status === ROOM_STATUS.open,
-    ).length;
-    const closedRooms = allRooms.filter(
-      (r) => r.status === ROOM_STATUS.closed,
-    ).length;
+    const openRooms = allRooms.filter((r) => r.status === ROOM_STATUS.open).length;
+    const closedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.closed).length;
     const totalRooms = allRooms.length;
 
     // Tournaments finished (brackets where status = finished).
@@ -65,9 +72,7 @@ export const getLiveCommunityStats = query({
 
     // Latest active room (Open or Closed but not archived) for the
     // "Tournament Aktif" card on Home.
-    const activeRooms = allRooms
-      .filter((r) => r.status !== ROOM_STATUS.archived)
-      .sort((a, b) => b.createdAt - a.createdAt);
+    const activeRooms = filterPublicActiveRooms(allRooms);
     const latestActiveRoom = activeRooms[0]
       ? {
           _id: activeRooms[0]._id,
@@ -114,9 +119,7 @@ export const getAdminDashboardStats = query({
       .filter((q) => q.gte(q.field("updatedAt"), todayMs))
       .collect();
     const todayYes = todayResponses.filter((r) => r.response === "yes").length;
-    const todayMaybe = todayResponses.filter(
-      (r) => r.response === "maybe",
-    ).length;
+    const todayMaybe = todayResponses.filter((r) => r.response === "maybe").length;
     const todayNo = todayResponses.filter((r) => r.response === "no").length;
 
     // Push subscribers count.
@@ -132,32 +135,18 @@ export const getAdminDashboardStats = query({
       .first();
 
     // Rooms by status.
-    const openRooms = allRooms.filter(
-      (r) => r.status === ROOM_STATUS.open,
-    ).length;
-    const closedRooms = allRooms.filter(
-      (r) => r.status === ROOM_STATUS.closed,
-    ).length;
-    const archivedRooms = allRooms.filter(
-      (r) => r.status === ROOM_STATUS.archived,
-    ).length;
+    const openRooms = allRooms.filter((r) => r.status === ROOM_STATUS.open).length;
+    const closedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.closed).length;
+    const archivedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.archived).length;
 
     // Brackets by status.
-    const draftBrackets = allBrackets.filter(
-      (b) => b.status === BRACKET_STATUS.draft,
-    ).length;
-    const activeBrackets = allBrackets.filter(
-      (b) => b.status === BRACKET_STATUS.active,
-    ).length;
-    const finishedBrackets = allBrackets.filter(
-      (b) => b.status === BRACKET_STATUS.finished,
-    ).length;
+    const draftBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.draft).length;
+    const activeBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.active).length;
+    const finishedBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.finished).length;
 
     // Member growth — count profiles created in last 30 days.
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const newMembersLast30d = profiles.filter(
-      (p) => p.createdAt >= thirtyDaysAgo,
-    ).length;
+    const newMembersLast30d = profiles.filter((p) => p.createdAt >= thirtyDaysAgo).length;
 
     return {
       members: {

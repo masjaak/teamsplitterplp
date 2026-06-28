@@ -86,10 +86,7 @@ export const subscribePush = mutation({
     userAgent: v.optional(v.string()),
     platform: v.optional(v.string()),
   },
-  handler: async (
-    ctx,
-    { endpoint, p256dh, auth, deviceLabel, userAgent, platform },
-  ) => {
+  handler: async (ctx, { endpoint, p256dh, auth, deviceLabel, userAgent, platform }) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
     if (!endpoint || !p256dh || !auth) {
       throw new ConvexError("Subscription tidak valid.");
@@ -238,6 +235,44 @@ export const listAnnouncementHistory = query({
   },
 });
 
+type RoomLookupRow = { roomCode: string };
+
+function extractRoomCodeFromAnnouncementLink(link: string | undefined): string | null {
+  const raw = String(link ?? "").trim();
+  if (!raw) return null;
+
+  const path = raw.startsWith("/") ? raw : raw.replace(/^https?:\/\/[^/]+/i, "");
+  const match = path.match(/^\/room\/([^/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export function projectAnnouncementForPublicHome(
+  row: {
+    _id: unknown;
+    title: string;
+    body: string;
+    link?: string;
+    imageUrl?: string;
+    sentAt: number;
+  },
+  existingRooms: readonly RoomLookupRow[],
+) {
+  const roomCode = extractRoomCodeFromAnnouncementLink(row.link);
+  const roomExists =
+    !roomCode ||
+    existingRooms.some((room) => room.roomCode.toLowerCase() === roomCode.toLowerCase());
+
+  return {
+    _id: row._id,
+    title: row.title,
+    body: row.body,
+    link: roomExists ? row.link : undefined,
+    linkUnavailable: !roomExists,
+    imageUrl: row.imageUrl,
+    sentAt: row.sentAt,
+  };
+}
+
 export const listLatestAnnouncements = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) => {
@@ -247,14 +282,8 @@ export const listLatestAnnouncements = query({
       .withIndex("by_sentAt")
       .order("desc")
       .take(max);
-    return rows.map((row) => ({
-      _id: row._id,
-      title: row.title,
-      body: row.body,
-      link: row.link,
-      imageUrl: row.imageUrl,
-      sentAt: row.sentAt,
-    }));
+    const rooms = await ctx.db.query("rooms").collect();
+    return rows.map((row) => projectAnnouncementForPublicHome(row, rooms));
   },
 });
 
@@ -294,9 +323,7 @@ export const _internalListAllSubscriptions = internalQuery({
         const profile = r.clerkUserId
           ? await ctx.db
               .query("profiles")
-              .withIndex("by_clerkUserId", (q) =>
-                q.eq("clerkUserId", r.clerkUserId as string),
-              )
+              .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", r.clerkUserId as string))
               .first()
           : null;
         return {
@@ -412,7 +439,6 @@ export const _internalValidateAdminToken = internalQuery({
   },
 });
 
-
 // ---------------------------------------------------------------------------
 // Phase: announcement image upload (admin-gated).
 //
@@ -464,11 +490,7 @@ export const _internalLogDelivery = internalMutation({
     memberName: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),
     endpointFingerprint: v.optional(v.string()),
-    status: v.union(
-      v.literal("delivered"),
-      v.literal("failed"),
-      v.literal("skipped"),
-    ),
+    status: v.union(v.literal("delivered"), v.literal("failed"), v.literal("skipped")),
     errorCode: v.optional(v.string()),
     errorMessage: v.optional(v.string()),
   },
@@ -490,9 +512,7 @@ export const listDeliveriesForAnnouncement = query({
     await requireAdmin(ctx, adminToken);
     const rows = await ctx.db
       .query("announcementDeliveries")
-      .withIndex("by_announcement", (q) =>
-        q.eq("announcementId", announcementId),
-      )
+      .withIndex("by_announcement", (q) => q.eq("announcementId", announcementId))
       .collect();
     // Failed first, then skipped, then delivered — admin's eye lands
     // on what needs attention.
@@ -502,9 +522,7 @@ export const listDeliveriesForAnnouncement = query({
       delivered: 2,
     };
     rows.sort(
-      (a, b) =>
-        (order[a.status] ?? 9) - (order[b.status] ?? 9) ||
-        a.createdAt - b.createdAt,
+      (a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.createdAt - b.createdAt,
     );
     return rows.map((r) => ({
       _id: r._id,
@@ -519,7 +537,6 @@ export const listDeliveriesForAnnouncement = query({
     }));
   },
 });
-
 
 // ---------------------------------------------------------------------------
 // Admin: delete a sent announcement from history.
@@ -548,9 +565,7 @@ export const deleteAnnouncement = mutation({
     // Cascade: remove delivery audit rows first.
     const deliveries = await ctx.db
       .query("announcementDeliveries")
-      .withIndex("by_announcement", (q) =>
-        q.eq("announcementId", announcementId),
-      )
+      .withIndex("by_announcement", (q) => q.eq("announcementId", announcementId))
       .collect();
     for (const d of deliveries) {
       await ctx.db.delete(d._id);

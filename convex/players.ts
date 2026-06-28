@@ -380,6 +380,31 @@ function coercePlayerRank(value: string | undefined): string {
   return (PLAYER_RANKS as readonly string[]).includes(rank) ? rank : "Unranked / Classic Player";
 }
 
+function requireManualPlayerRole(value: string | undefined, label: string): string {
+  const role = cleanRequiredManualText(value, label, TEXT_MAX.nickname);
+  if (!(PLAYER_ROLES as readonly string[]).includes(role)) {
+    throw new ConvexError(`${label} tidak valid.`);
+  }
+  return role;
+}
+
+function cleanOptionalManualPlayerRole(value: string | undefined, label: string): string {
+  const role = cleanManualText(value, label, TEXT_MAX.nickname);
+  if (!role) return "";
+  if (!(PLAYER_ROLES as readonly string[]).includes(role)) {
+    throw new ConvexError(`${label} tidak valid.`);
+  }
+  return role;
+}
+
+function requireManualPlayerRank(value: string | undefined): string {
+  const rank = cleanRequiredManualText(value, "Rank", TEXT_MAX.nickname);
+  if (!(PLAYER_RANKS as readonly string[]).includes(rank)) {
+    throw new ConvexError("Rank tidak valid.");
+  }
+  return rank;
+}
+
 function cleanRankStars(value: number | undefined, rank: string): number | undefined {
   if (!MYTHIC_PLAYER_RANKS.has(rank)) return undefined;
   if (value === undefined) return 0;
@@ -387,6 +412,38 @@ function cleanRankStars(value: number | undefined, rank: string): number | undef
     throw new ConvexError("Jumlah Bintang tidak valid.");
   }
   return value;
+}
+
+export function normalizeAdminManualPlayerInput(input: {
+  displayName?: string;
+  nickname?: string;
+  mlbbId?: string;
+  rank?: string;
+  rankStars?: number;
+  mainRole?: string;
+  secondaryRole?: string;
+}) {
+  const name = cleanRequiredManualText(input.displayName, "Nama player", TEXT_MAX.name);
+  const nickname = cleanRequiredManualText(input.nickname, "Nickname ML", TEXT_MAX.nickname);
+  const mlbbId = cleanManualText(input.mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
+  const rank = requireManualPlayerRank(input.rank);
+  const rankStars = cleanRankStars(input.rankStars, rank);
+  const mainRole = requireManualPlayerRole(input.mainRole, "Role utama");
+  const secondaryRole = cleanOptionalManualPlayerRole(input.secondaryRole, "Role cadangan");
+
+  if (secondaryRole && secondaryRole === mainRole) {
+    throw new ConvexError("Role cadangan tidak boleh sama dengan role utama.");
+  }
+
+  return {
+    name,
+    nickname,
+    mlbbId,
+    rank,
+    rankStars,
+    mainRole,
+    secondaryRole,
+  };
 }
 
 function candidateMatchesSearch(values: Array<string | undefined>, search: string): boolean {
@@ -446,6 +503,10 @@ export const addManualPlayerToRoom = mutation({
         displayName: v.string(),
         nickname: v.string(),
         mlbbId: v.optional(v.string()),
+        rank: v.optional(v.string()),
+        rankStars: v.optional(v.number()),
+        mainRole: v.optional(v.string()),
+        secondaryRole: v.optional(v.string()),
       }),
     ),
     status: v.optional(v.union(v.literal("Ready"), v.literal("Tentative"), v.literal("Cadangan"))),
@@ -469,6 +530,7 @@ export const addManualPlayerToRoom = mutation({
     let nickname = "";
     let mlbbId: string | undefined;
     let mainRole = "Flex";
+    let secondaryRole = "";
     let rank = "Unranked / Classic Player";
     let rankStars: number | undefined;
     let source = args.source;
@@ -504,11 +566,14 @@ export const addManualPlayerToRoom = mutation({
       rank = coercePlayerRank(row.rank);
       rankStars = cleanRankStars(row.rankStars, rank);
     } else {
-      const manual = args.manual;
-      name = cleanRequiredManualText(manual?.displayName, "Nama player", TEXT_MAX.name);
-      nickname = cleanRequiredManualText(manual?.nickname, "Nickname ML", TEXT_MAX.nickname);
-      mlbbId = cleanManualText(manual?.mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
-      mainRole = coercePlayerRole(roleOverride);
+      const normalized = normalizeAdminManualPlayerInput(args.manual ?? {});
+      name = normalized.name;
+      nickname = normalized.nickname;
+      mlbbId = normalized.mlbbId;
+      rank = normalized.rank;
+      rankStars = normalized.rankStars;
+      mainRole = normalized.mainRole;
+      secondaryRole = normalized.secondaryRole;
       source = "admin_manual";
     }
 
@@ -548,7 +613,7 @@ export const addManualPlayerToRoom = mutation({
       name,
       nickname,
       mainRole,
-      secondaryRole: "",
+      secondaryRole,
       rank,
       rankStars,
       status,

@@ -283,6 +283,10 @@ export async function addManualPlayerToRoom(input: {
     displayName: string;
     nickname: string;
     mlbbId?: string;
+    rank?: string;
+    rankStars?: number;
+    mainRole?: string;
+    secondaryRole?: string;
   };
   status?: "Ready" | "Tentative" | "Cadangan";
   roleOverride?: string;

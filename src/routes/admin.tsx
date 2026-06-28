@@ -68,7 +68,7 @@ import {
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
 import { MOODS, type Mood } from "@/lib/mood";
-import { formatRankWithStars } from "@/lib/rank-stars";
+import { cleanRankStarsValue, formatRankWithStars, isMythicRank } from "@/lib/rank-stars";
 import {
   splitTeams,
   splitTeamsIncremental,
@@ -2375,6 +2375,10 @@ function ManualAddPlayerDialog({
     displayName: "",
     nickname: "",
     mlbbId: "",
+    rank: "Mythic",
+    rankStars: "",
+    mainRole: "Jungler",
+    secondaryRole: "Goldlaner",
   });
   const [submitting, setSubmitting] = useState(false);
   const quotaFull = validCount >= room.maxPlayers;
@@ -2431,9 +2435,28 @@ function ManualAddPlayerDialog({
       setError("Pilih satu player dulu.");
       return;
     }
-    if (tab === "manual" && (!manual.displayName.trim() || !manual.nickname.trim())) {
-      setError("Nama player dan nickname ML wajib diisi.");
-      return;
+    const manualRankStars = cleanRankStarsValue(manual.rankStars, manual.rank);
+    if (tab === "manual") {
+      if (!manual.displayName.trim() || !manual.nickname.trim()) {
+        setError("Nama player dan nickname ML wajib diisi.");
+        return;
+      }
+      if (!manual.rank.trim()) {
+        setError("Rank wajib diisi.");
+        return;
+      }
+      if (!manual.mainRole.trim()) {
+        setError("Role utama wajib diisi.");
+        return;
+      }
+      if (manual.secondaryRole && manual.secondaryRole === manual.mainRole) {
+        setError("Role cadangan tidak boleh sama dengan role utama.");
+        return;
+      }
+      if (manualRankStars === null) {
+        setError("Jumlah Bintang harus angka bulat 0-9999.");
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -2453,6 +2476,10 @@ function ManualAddPlayerDialog({
             displayName: manual.displayName,
             nickname: manual.nickname,
             mlbbId: manual.mlbbId || undefined,
+            rank: manual.rank,
+            rankStars: manualRankStars ?? undefined,
+            mainRole: manual.mainRole,
+            secondaryRole: manual.secondaryRole || undefined,
           },
         });
       } else if (selected?.source === "profile") {
@@ -2623,7 +2650,10 @@ function ManualAddPlayerDialog({
           </div>
         ) : (
           <div className="mt-4 grid gap-3 rounded-xl border border-border/70 bg-secondary/15 p-3 md:grid-cols-2">
-            <SettingField label="Display Name">
+            <p className="text-xs text-muted-foreground md:col-span-2">
+              Untuk test fitur seleksi, sparring, dan team kompetitif.
+            </p>
+            <SettingField label="Nama">
               <input
                 value={manual.displayName}
                 onChange={(e) => setManual({ ...manual, displayName: e.target.value })}
@@ -2632,7 +2662,7 @@ function ManualAddPlayerDialog({
                 autoFocus
               />
             </SettingField>
-            <SettingField label="MLBB Nickname">
+            <SettingField label="Nickname Ingame">
               <input
                 value={manual.nickname}
                 onChange={(e) => setManual({ ...manual, nickname: e.target.value })}
@@ -2640,13 +2670,70 @@ function ManualAddPlayerDialog({
                 maxLength={32}
               />
             </SettingField>
-            <SettingField label="MLBB ID (opsional)" className="md:col-span-2">
+            <SettingField label="MLBB ID">
               <input
                 value={manual.mlbbId}
                 onChange={(e) => setManual({ ...manual, mlbbId: e.target.value })}
                 className="soft-input bg-card"
                 maxLength={32}
               />
+            </SettingField>
+            <SettingField label="Rank">
+              <SoftSelect
+                value={manual.rank}
+                onValueChange={(v) =>
+                  setManual({
+                    ...manual,
+                    rank: v,
+                    rankStars: isMythicRank(v) ? manual.rankStars : "",
+                  })
+                }
+              >
+                {RANKS.map((rank) => (
+                  <SoftSelectItem key={rank} value={rank}>
+                    {rank}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </SettingField>
+            {isMythicRank(manual.rank) && (
+              <SettingField label="Jumlah Bintang">
+                <input
+                  type="number"
+                  min={0}
+                  max={9999}
+                  step={1}
+                  value={manual.rankStars}
+                  onChange={(e) => setManual({ ...manual, rankStars: e.target.value })}
+                  className="soft-input bg-card"
+                  placeholder="0"
+                />
+              </SettingField>
+            )}
+            <SettingField label="Role Utama">
+              <SoftSelect
+                value={manual.mainRole}
+                onValueChange={(v) => setManual({ ...manual, mainRole: v })}
+              >
+                {ROLES.map((role) => (
+                  <SoftSelectItem key={role} value={role}>
+                    {role}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </SettingField>
+            <SettingField label="Role Cadangan">
+              <SoftSelect
+                value={manual.secondaryRole || undefined}
+                onValueChange={(v) => setManual({ ...manual, secondaryRole: v })}
+                placeholder="Opsional"
+              >
+                {ROLES.map((role) => (
+                  <SoftSelectItem key={role} value={role}>
+                    {role}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
             </SettingField>
           </div>
         )}
@@ -2674,19 +2761,21 @@ function ManualAddPlayerDialog({
               <SoftSelectItem value="Tentative">Tentative</SoftSelectItem>
             </SoftSelect>
           </SettingField>
-          <SettingField label="Role Override (opsional)">
-            <SoftSelect
-              value={roleOverride || undefined}
-              onValueChange={(v) => setRoleOverride(v)}
-              placeholder="Auto dari data"
-            >
-              {ROLES.map((role) => (
-                <SoftSelectItem key={role} value={role}>
-                  {role}
-                </SoftSelectItem>
-              ))}
-            </SoftSelect>
-          </SettingField>
+          {tab !== "manual" && (
+            <SettingField label="Role Override (opsional)">
+              <SoftSelect
+                value={roleOverride || undefined}
+                onValueChange={(v) => setRoleOverride(v)}
+                placeholder="Auto dari data"
+              >
+                {ROLES.map((role) => (
+                  <SoftSelectItem key={role} value={role}>
+                    {role}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </SettingField>
+          )}
           <SettingField label="Catatan (opsional)" className="md:col-span-2">
             <textarea
               value={note}
