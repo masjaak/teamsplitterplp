@@ -457,6 +457,14 @@ type BalancedCompetitiveTeamGeneration = {
   scoreGap: number;
 };
 
+type CompetitiveApplyPreview = {
+  hasActiveGeneration: boolean;
+  existingAssignments: number;
+  appliedPlayerCount: number;
+  teamCount: number;
+  warnings: string[];
+};
+
 function CompetitiveSelectionPreviewPanel({
   topN,
   onTopNChange,
@@ -504,14 +512,14 @@ function CompetitiveSelectionPreviewPanel({
 
   return (
     <section className="mb-6">
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div>
           <h2 className="text-lg font-semibold text-[var(--ink)]">Seleksi Kompetitif</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Preview kandidat terbaik per role berdasarkan rank. Belum membagi team.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-3 sm:grid-cols-[auto_auto] lg:flex lg:flex-wrap lg:items-end lg:justify-end">
           <label className="text-xs font-semibold text-muted-foreground">
             Top per role
             <input
@@ -524,30 +532,32 @@ function CompetitiveSelectionPreviewPanel({
               disabled={disabled}
             />
           </label>
-          <button
-            type="button"
-            onClick={onPreview}
-            disabled={disabled}
-            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Preview Seleksi
-          </button>
-          <button
-            type="button"
-            onClick={onRunSelection}
-            disabled={disabled || saving}
-            className="soft-button-primary h-10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? "Menyimpan..." : "Simpan / Jalankan Seleksi"}
-          </button>
-          <button
-            type="button"
-            onClick={onResetSelection}
-            disabled={disabled || saving || !savedRows?.length}
-            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Reset Seleksi
-          </button>
+          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-end">
+            <button
+              type="button"
+              onClick={onPreview}
+              disabled={disabled}
+              className="btn-secondary h-10 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Preview Seleksi
+            </button>
+            <button
+              type="button"
+              onClick={onRunSelection}
+              disabled={disabled || saving}
+              className="soft-button-primary h-10 !w-auto px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Menyimpan..." : "Simpan / Jalankan Seleksi"}
+            </button>
+            <button
+              type="button"
+              onClick={onResetSelection}
+              disabled={disabled || saving || !savedRows?.length}
+              className="btn-secondary h-10 px-3 text-sm text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Reset Seleksi
+            </button>
+          </div>
         </div>
       </div>
 
@@ -606,6 +616,9 @@ function CompetitiveSelectionPreviewPanel({
                             onValueChange={(value) =>
                               onOverride(row.playerId, value as CompetitiveSelectionStatus)
                             }
+                            size="sm"
+                            align="end"
+                            triggerClassName="min-w-[116px]"
                           >
                             <SoftSelectItem value="Selected">Selected</SoftSelectItem>
                             <SoftSelectItem value="Waitlist">Waitlist</SoftSelectItem>
@@ -656,32 +669,38 @@ function BalancedCompetitiveTeamsPanel({
   includeFlex,
   includeWaitlist,
   generation,
+  applyPreview,
   disabled,
   saving,
+  applying,
   onTeamCountChange,
   onTeamSizeChange,
   onIncludeFlexChange,
   onIncludeWaitlistChange,
   onGenerate,
   onReset,
+  onApply,
 }: {
   teamCount: number;
   teamSize: number;
   includeFlex: boolean;
   includeWaitlist: boolean;
   generation: BalancedCompetitiveTeamGeneration | null | undefined;
+  applyPreview: CompetitiveApplyPreview | undefined;
   disabled: boolean;
   saving: boolean;
+  applying: boolean;
   onTeamCountChange: (value: number) => void;
   onTeamSizeChange: (value: number) => void;
   onIncludeFlexChange: (value: boolean) => void;
   onIncludeWaitlistChange: (value: boolean) => void;
   onGenerate: () => void;
   onReset: () => void;
+  onApply: () => void;
 }) {
   return (
     <section className="mb-6">
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div>
           <h2 className="text-lg font-semibold text-[var(--ink)]">Generate Team Kompetitif</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -689,7 +708,7 @@ function BalancedCompetitiveTeamsPanel({
             mengubah Hasil Split Team utama.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end lg:justify-end">
           <label className="text-xs font-semibold text-muted-foreground">
             Team count
             <input
@@ -732,27 +751,30 @@ function BalancedCompetitiveTeamsPanel({
             />
             Waitlist
           </label>
-          <button
-            type="button"
-            onClick={onGenerate}
-            disabled={disabled || saving}
-            className="soft-button-primary h-10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? "Generate..." : "Generate Team"}
-          </button>
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={disabled || saving || !generation}
-            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Reset Team Kompetitif
-          </button>
+          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2 lg:flex lg:items-center lg:justify-end">
+            <button
+              type="button"
+              onClick={onGenerate}
+              disabled={disabled || saving || applying}
+              className="soft-button-primary h-10 !w-auto px-5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Generate..." : "Generate Team"}
+            </button>
+            <button
+              type="button"
+              onClick={onReset}
+              disabled={disabled || saving || applying || !generation}
+              className="btn-secondary h-10 px-3 text-sm text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Reset Team Kompetitif
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="mb-3 rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
-        Hasil ini masih preview kompetitif dan belum diterapkan ke team/bracket utama.
+        Hasil Team Kompetitif masih preview sampai tombol ini ditekan. Setelah diterapkan, Hasil
+        Split Team utama akan mengikuti Team Kompetitif.
       </div>
 
       {generation === undefined ? (
@@ -766,6 +788,36 @@ function BalancedCompetitiveTeamsPanel({
         <EmptyCard>Belum ada hasil team kompetitif tersimpan.</EmptyCard>
       ) : (
         <div className="space-y-3">
+          <div className="rounded-[12px] border border-amber-300/70 bg-amber-50/80 p-4">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div>
+                <h3 className="text-sm font-semibold text-amber-950">
+                  Terapkan ke Hasil Split Team utama
+                </h3>
+                <p className="mt-1 text-sm text-amber-900">
+                  Tindakan ini akan mengganti Hasil Split Team utama untuk room ini dengan Team
+                  Kompetitif yang sedang aktif.
+                </p>
+                <p className="mt-1 text-xs text-amber-800">
+                  {applyPreview
+                    ? `${applyPreview.appliedPlayerCount} player siap diterapkan dari ${applyPreview.teamCount} team.${
+                        applyPreview.existingAssignments > 0
+                          ? ` ${applyPreview.existingAssignments} assignment lama akan diganti.`
+                          : ""
+                      }`
+                    : "Memeriksa status apply..."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onApply}
+                disabled={disabled || saving || applying || !generation}
+                className="h-10 rounded-[10px] bg-amber-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50 md:justify-self-end"
+              >
+                {applying ? "Menerapkan..." : "Terapkan ke Hasil Split Team"}
+              </button>
+            </div>
+          </div>
           {generation.warnings.length > 0 ? (
             <div className="rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
               <div className="font-semibold">Warnings</div>
@@ -1152,6 +1204,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [competitiveIncludeFlex, setCompetitiveIncludeFlex] = useState(true);
   const [competitiveIncludeWaitlist, setCompetitiveIncludeWaitlist] = useState(false);
   const [competitiveTeamSaving, setCompetitiveTeamSaving] = useState(false);
+  const [competitiveApplySaving, setCompetitiveApplySaving] = useState(false);
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
     sessionToken ? { adminToken: sessionToken } : "skip",
@@ -1249,10 +1302,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         }
       : "skip",
   ) as BalancedCompetitiveTeamGeneration | null | undefined;
+  const competitiveApplyPreview = useQuery(
+    anyApi.competitive_selection.getApplyPreviewByRoom,
+    selectedRoom && sessionToken
+      ? {
+          adminToken: sessionToken,
+          roomCode: selectedRoom.roomCode,
+        }
+      : "skip",
+  ) as CompetitiveApplyPreview | undefined;
   const generateCompetitiveTeams = useMutation(
     anyApi.competitive_selection.generateBalancedTeamsByRoom,
   );
   const resetCompetitiveTeams = useMutation(anyApi.competitive_selection.resetBalancedTeamsByRoom);
+  const applyCompetitiveTeams = useMutation(anyApi.competitive_selection.applyBalancedTeamsToSplit);
 
   async function runSavedCompetitiveSelection() {
     if (!selectedRoom || !sessionToken) return;
@@ -1341,6 +1404,39 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       toast.error(extractErrorMessage(err, "Gagal reset team kompetitif."));
     } finally {
       setCompetitiveTeamSaving(false);
+    }
+  }
+
+  async function applySavedCompetitiveTeamsToSplit() {
+    if (!selectedRoom || !sessionToken) return;
+    const confirmed = window.confirm(
+      "Tindakan ini akan mengganti Hasil Split Team utama untuk room ini dengan Team Kompetitif yang sedang aktif.",
+    );
+    if (!confirmed) return;
+
+    setCompetitiveApplySaving(true);
+    try {
+      const result = (await applyCompetitiveTeams({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+        confirmReplaceExisting: true,
+      })) as {
+        appliedPlayerCount: number;
+        clearedPreviousAssignmentCount: number;
+        teamCount: number;
+        warnings: string[];
+        appliedAt: number;
+      };
+      toast.success(
+        `Team kompetitif diterapkan: ${result.appliedPlayerCount} player, ${result.teamCount} team.`,
+      );
+      if (result.warnings.length > 0) {
+        toast.warning(result.warnings.join(" "));
+      }
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal menerapkan team kompetitif."));
+    } finally {
+      setCompetitiveApplySaving(false);
     }
   }
 
@@ -1946,14 +2042,17 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               includeFlex={competitiveIncludeFlex}
               includeWaitlist={competitiveIncludeWaitlist}
               generation={competitiveTeamGeneration}
+              applyPreview={competitiveApplyPreview}
               disabled={!sessionToken}
               saving={competitiveTeamSaving}
+              applying={competitiveApplySaving}
               onTeamCountChange={setCompetitiveTeamCount}
               onTeamSizeChange={setCompetitiveTeamSize}
               onIncludeFlexChange={setCompetitiveIncludeFlex}
               onIncludeWaitlistChange={setCompetitiveIncludeWaitlist}
               onGenerate={() => void generateSavedCompetitiveTeams()}
               onReset={() => void resetSavedCompetitiveTeams()}
+              onApply={() => void applySavedCompetitiveTeamsToSplit()}
             />
 
             {/* Registered Teams (Phase 7.2) — squad registrations,

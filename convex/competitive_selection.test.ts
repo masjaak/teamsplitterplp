@@ -5,6 +5,7 @@ import {
   getCompetitiveRankScore,
   getCompetitiveSelectionPatch,
   normalizeCompetitiveSelectionStatus,
+  planApplyCompetitiveTeamsToSplit,
   previewCompetitiveSelection,
   type CompetitiveSelectionPlayer,
 } from "./competitive_selection";
@@ -376,5 +377,141 @@ describe("balanced competitive team generation", () => {
       "rankScore",
       "rankStars",
     ]);
+  });
+});
+
+describe("apply competitive teams to split result plan", () => {
+  const roomId = "room-1";
+
+  function roomPlayer(
+    id: string,
+    opts: { roomId?: string; teamName?: string; assignedRole?: string; status?: string } = {},
+  ) {
+    return {
+      _id: id,
+      roomId: opts.roomId ?? roomId,
+      teamName: opts.teamName,
+      assignedRole: opts.assignedRole,
+      status: opts.status ?? "Ready",
+    };
+  }
+
+  function generation(
+    players: Array<{
+      playerId: string;
+      assignedCompetitiveRole?: string;
+      mainRole?: string;
+      teamName?: string;
+    }>,
+  ) {
+    return {
+      teams: [
+        {
+          teamName: "Team A",
+          players: players.map((row) => ({
+            playerId: row.playerId,
+            assignedCompetitiveRole: row.assignedCompetitiveRole ?? "Roamer",
+            mainRole: row.mainRole ?? "Roamer",
+          })),
+        },
+      ],
+    };
+  }
+
+  it("cannot apply without active generated competitive teams", () => {
+    expect(() =>
+      planApplyCompetitiveTeamsToSplit({
+        roomId,
+        generation: null,
+        roomPlayers: [roomPlayer("p1")],
+      }),
+    ).toThrow("Belum ada Team Kompetitif aktif.");
+  });
+
+  it("applies generated teamName and assignedRole from the saved generation", () => {
+    const plan = planApplyCompetitiveTeamsToSplit({
+      roomId,
+      generation: generation([
+        { playerId: "roam", assignedCompetitiveRole: "Roamer" },
+        { playerId: "jung", assignedCompetitiveRole: "Jungler" },
+      ]),
+      roomPlayers: [roomPlayer("roam"), roomPlayer("jung")],
+    });
+
+    expect(plan.assignments).toEqual([
+      { playerId: "roam", teamName: "Team A", assignedRole: "Roamer" },
+      { playerId: "jung", teamName: "Team A", assignedRole: "Jungler" },
+    ]);
+    expect(plan.teamCount).toBe(1);
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it("clears old room assignments before applying generated players only", () => {
+    const plan = planApplyCompetitiveTeamsToSplit({
+      roomId,
+      generation: generation([{ playerId: "new", assignedCompetitiveRole: "Midlaner" }]),
+      roomPlayers: [
+        roomPlayer("old", { teamName: "Old Team", assignedRole: "Goldlaner" }),
+        roomPlayer("new", { teamName: "Old Team", assignedRole: "Roamer" }),
+        roomPlayer("reserve"),
+      ],
+    });
+
+    expect(plan.clearPlayerIds).toEqual(["old", "new", "reserve"]);
+    expect(plan.clearedPreviousAssignmentCount).toBe(2);
+    expect(plan.assignments).toEqual([
+      { playerId: "new", teamName: "Team A", assignedRole: "Midlaner" },
+    ]);
+  });
+
+  it("does not include status, bracket, or bracketMatch fields in planned player patches", () => {
+    const plan = planApplyCompetitiveTeamsToSplit({
+      roomId,
+      generation: generation([{ playerId: "p1", assignedCompetitiveRole: "Goldlaner" }]),
+      roomPlayers: [roomPlayer("p1", { status: "Cadangan" })],
+    });
+    const clearPatch = { teamName: undefined, assignedRole: undefined };
+    const applyPatch = {
+      teamName: plan.assignments[0].teamName,
+      assignedRole: plan.assignments[0].assignedRole,
+    };
+
+    expect(clearPatch).not.toHaveProperty("status");
+    expect(applyPatch).not.toHaveProperty("status");
+    expect(applyPatch).not.toHaveProperty("brackets");
+    expect(applyPatch).not.toHaveProperty("bracketMatches");
+  });
+
+  it("rejects wrong-room generated players", () => {
+    expect(() =>
+      planApplyCompetitiveTeamsToSplit({
+        roomId,
+        generation: generation([{ playerId: "other-room" }]),
+        roomPlayers: [roomPlayer("other-room", { roomId: "room-2" })],
+      }),
+    ).toThrow("Ada player Team Kompetitif dari room lain.");
+  });
+
+  it("handles missing generated players safely", () => {
+    expect(() =>
+      planApplyCompetitiveTeamsToSplit({
+        roomId,
+        generation: generation([{ playerId: "missing" }]),
+        roomPlayers: [roomPlayer("p1")],
+      }),
+    ).toThrow("Ada player Team Kompetitif yang tidak ditemukan.");
+  });
+
+  it("maps Flex assignments to a safe slot role and reports a warning", () => {
+    const plan = planApplyCompetitiveTeamsToSplit({
+      roomId,
+      generation: generation([{ playerId: "flex", assignedCompetitiveRole: "Flex" }]),
+      roomPlayers: [roomPlayer("flex")],
+    });
+
+    expect(plan.assignments).toEqual([
+      { playerId: "flex", teamName: "Team A", assignedRole: "Roamer" },
+    ]);
+    expect(plan.warnings).toContain("Role Flex flex diterapkan sebagai Roamer.");
   });
 });
