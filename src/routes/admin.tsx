@@ -524,15 +524,17 @@ function CompetitiveSelectionPreviewPanel({
 
   return (
     <section className="mb-6">
-      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div>
+      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(260px,1fr)_auto] lg:items-start">
+        <div className="max-w-xl">
           <h2 className="text-lg font-semibold text-[var(--ink)]">Seleksi Kompetitif</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Preview kandidat terbaik per role berdasarkan rank. Fallback role hanya tampil di
-            preview; Generate/Apply belum berubah.
+            Sortir pemain dari rank, role utama, dan role cadangan.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Role cadangan dipakai kalau slot role utama penuh.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-[auto_auto] lg:flex lg:flex-wrap lg:items-end lg:justify-end">
+        <div className="grid gap-2 sm:grid-cols-[auto_1fr] lg:flex lg:items-end lg:justify-end">
           <label className="text-xs font-semibold text-muted-foreground">
             Top per role
             <input
@@ -545,12 +547,12 @@ function CompetitiveSelectionPreviewPanel({
               disabled={disabled}
             />
           </label>
-          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-end">
+          <div className="grid gap-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-end">
             <button
               type="button"
               onClick={onPreview}
               disabled={disabled}
-              className="btn-secondary h-10 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-secondary h-10 w-full !px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Preview Seleksi
             </button>
@@ -558,7 +560,7 @@ function CompetitiveSelectionPreviewPanel({
               type="button"
               onClick={onRunSelection}
               disabled={disabled || saving}
-              className="soft-button-primary h-10 !w-auto px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              className="soft-button-primary !min-h-10 w-full !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
             >
               {saving ? "Menyimpan..." : "Simpan / Jalankan Seleksi"}
             </button>
@@ -566,7 +568,7 @@ function CompetitiveSelectionPreviewPanel({
               type="button"
               onClick={onResetSelection}
               disabled={disabled || saving || !savedRows?.length}
-              className="btn-secondary h-10 px-3 text-sm text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-secondary h-9 w-full !px-3 !py-2 text-xs text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Reset Seleksi
             </button>
@@ -663,7 +665,7 @@ function CompetitiveSelectionRowItem({
             onValueChange={(value) => onOverride(row.playerId, value as CompetitiveSelectionStatus)}
             size="sm"
             align="end"
-            triggerClassName="min-w-[116px]"
+            triggerClassName="min-w-[104px]"
           >
             <SoftSelectItem value="Selected">Selected</SoftSelectItem>
             <SoftSelectItem value="Waitlist">Waitlist</SoftSelectItem>
@@ -693,7 +695,7 @@ function SelectionStatusBadge({ status }: { status: CompetitiveSelectionStatus }
         : "border-rose-300 bg-rose-50 text-rose-700";
   return (
     <span
-      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${className}`}
+      className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${className}`}
     >
       {status}
     </span>
@@ -737,15 +739,19 @@ function BalancedCompetitiveTeamsPanel({
 }) {
   return (
     <section className="mb-6">
-      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Generate Team Kompetitif</h2>
+      <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(280px,1fr)_auto] xl:items-start">
+        <div className="max-w-xl">
+          <h2 className="text-lg font-semibold text-[var(--ink)] lg:whitespace-nowrap">
+            Generate Team Kompetitif
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Membagi pemain Selected ke team yang lebih rata berdasarkan role dan rank. Belum
-            mengubah Hasil Split Team utama.
+            Bagi pemain Selected ke team yang lebih rata.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Preview dulu, belum mengubah bracket.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end lg:justify-end">
+        <div className="grid gap-2 sm:grid-cols-4 xl:flex xl:items-end xl:justify-end">
           <label className="text-xs font-semibold text-muted-foreground">
             Team count
             <input
@@ -788,12 +794,12 @@ function BalancedCompetitiveTeamsPanel({
             />
             Waitlist
           </label>
-          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2 lg:flex lg:items-center lg:justify-end">
+          <div className="grid gap-2 sm:col-span-4 sm:grid-cols-[auto_auto] sm:justify-end xl:col-span-1 xl:flex xl:items-center xl:justify-end">
             <button
               type="button"
               onClick={onGenerate}
               disabled={disabled || saving || applying}
-              className="soft-button-primary h-10 !w-auto px-5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              className="soft-button-primary !min-h-10 w-full !px-5 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
             >
               {saving ? "Generate..." : "Generate Team"}
             </button>
@@ -801,7 +807,7 @@ function BalancedCompetitiveTeamsPanel({
               type="button"
               onClick={onReset}
               disabled={disabled || saving || applying || !generation}
-              className="btn-secondary h-10 px-3 text-sm text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-secondary h-9 w-full !px-3 !py-2 text-xs text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Reset Team Kompetitif
             </button>
@@ -810,8 +816,7 @@ function BalancedCompetitiveTeamsPanel({
       </div>
 
       <div className="mb-3 rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
-        Hasil Team Kompetitif masih preview sampai tombol ini ditekan. Setelah diterapkan, Hasil
-        Split Team utama akan mengikuti Team Kompetitif.
+        Team Kompetitif masih preview. Tekan apply untuk mengganti Hasil Split Team utama.
       </div>
 
       {generation === undefined ? (
@@ -832,8 +837,7 @@ function BalancedCompetitiveTeamsPanel({
                   Terapkan ke Hasil Split Team utama
                 </h3>
                 <p className="mt-1 text-sm text-amber-900">
-                  Tindakan ini akan mengganti Hasil Split Team utama untuk room ini dengan Team
-                  Kompetitif yang sedang aktif.
+                  Ganti Hasil Split Team utama dengan Team Kompetitif yang aktif.
                 </p>
                 <p className="mt-1 text-xs text-amber-800">
                   {applyPreview
