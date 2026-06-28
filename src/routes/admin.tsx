@@ -456,6 +456,10 @@ type BalancedCompetitiveTeamGeneration = {
       rankStars: number;
       rankScore: number;
       assignedCompetitiveRole: string;
+      competitiveRole?: string | null;
+      fallbackUsed?: boolean;
+      mainRoleSnapshot?: string | null;
+      secondaryRoleSnapshot?: string | null;
     }>;
   }>;
   warnings: string[];
@@ -891,6 +895,7 @@ function BalancedCompetitiveTeamsPanel({
                         <div className="mt-0.5 text-xs text-muted-foreground">
                           {player.assignedCompetitiveRole} ·{" "}
                           {formatRankWithStars(player.rank, player.rankStars)}
+                          {player.fallbackUsed ? " · via role cadangan" : ""}
                         </div>
                       </div>
                       <span className="shrink-0 text-xs text-muted-foreground">

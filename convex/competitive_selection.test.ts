@@ -505,12 +505,19 @@ describe("balanced competitive team generation", () => {
     playerId: string,
     selectionStatus: "Selected" | "Waitlist" | "Needs Review" | "Eliminated" = "Selected",
     rankScore?: number,
+    opts: {
+      roleUsed?: string;
+      fallbackUsed?: boolean;
+      mainRoleSnapshot?: string;
+      secondaryRoleSnapshot?: string;
+    } = {},
   ) {
     return {
       playerId,
       selectionStatus,
       rankScore,
       generatedAt: 111,
+      ...opts,
     };
   }
 
@@ -564,6 +571,131 @@ describe("balanced competitive team generation", () => {
     expect(result.players.map((row) => row.playerId)).toEqual(["selected"]);
     expect(result.warnings).toContain("Waitlist tidak dipakai untuk generate team kompetitif.");
     expect(result.warnings).toContain("Needs Review tidak dipakai untuk generate team kompetitif.");
+  });
+
+  it("uses saved roleUsed instead of the current player mainRole", () => {
+    const result = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [
+        saved("fallback", "Selected", undefined, {
+          roleUsed: "Goldlaner",
+          fallbackUsed: true,
+          mainRoleSnapshot: "Jungler",
+          secondaryRoleSnapshot: "Goldlaner",
+        }),
+      ],
+      players: [
+        sourcePlayer("fallback", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 110,
+        }),
+      ],
+    });
+
+    expect(result.players[0]).toMatchObject({
+      playerId: "fallback",
+      mainRole: "Jungler",
+      competitiveRole: "Goldlaner",
+      fallbackUsed: true,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
+  });
+
+  it("generates a fallback-selected Jungler as Goldlaner", () => {
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [
+        saved("roam", "Selected", undefined, { roleUsed: "Roamer" }),
+        saved("jung", "Selected", undefined, { roleUsed: "Jungler" }),
+        saved("mid", "Selected", undefined, { roleUsed: "Midlaner" }),
+        saved("fallback-gold", "Selected", undefined, {
+          roleUsed: "Goldlaner",
+          fallbackUsed: true,
+          mainRoleSnapshot: "Jungler",
+          secondaryRoleSnapshot: "Goldlaner",
+        }),
+        saved("exp", "Selected", undefined, { roleUsed: "Explaner" }),
+      ],
+      players: [
+        sourcePlayer("roam", { mainRole: "Roamer", rank: "Mythic" }),
+        sourcePlayer("jung", { mainRole: "Jungler", rank: "Mythic" }),
+        sourcePlayer("mid", { mainRole: "Midlaner", rank: "Mythic" }),
+        sourcePlayer("fallback-gold", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 110,
+        }),
+        sourcePlayer("exp", { mainRole: "Explaner", rank: "Mythic" }),
+      ],
+    });
+
+    const result = generateBalancedCompetitiveTeams(input.players, { teamCount: 1, teamSize: 5 });
+    const fallback = result.teams[0].players.find((row) => row.playerId === "fallback-gold");
+
+    expect(fallback).toMatchObject({
+      mainRole: "Jungler",
+      assignedCompetitiveRole: "Goldlaner",
+      fallbackUsed: true,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
+    expect(result.teams[0].roleCoverage).toContain("Goldlaner");
+  });
+
+  it("snake-balances players by saved roleUsed", () => {
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [
+        saved("gold-a", "Selected", undefined, { roleUsed: "Goldlaner" }),
+        saved("gold-b", "Selected", undefined, {
+          roleUsed: "Goldlaner",
+          fallbackUsed: true,
+          mainRoleSnapshot: "Jungler",
+          secondaryRoleSnapshot: "Goldlaner",
+        }),
+      ],
+      players: [
+        sourcePlayer("gold-a", { mainRole: "Goldlaner", rankStars: 120 }),
+        sourcePlayer("gold-b", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rankStars: 110,
+        }),
+      ],
+    });
+
+    const result = generateBalancedCompetitiveTeams(input.players, { teamCount: 2, teamSize: 5 });
+
+    expect(result.teams.map((team) => team.players[0]?.assignedCompetitiveRole)).toEqual([
+      "Goldlaner",
+      "Goldlaner",
+    ]);
+  });
+
+  it("handles old saved rows without fallback fields by using roleUsed then player mainRole", () => {
+    const result = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [saved("legacy-role", "Selected", undefined, { roleUsed: "Midlaner" })],
+      players: [
+        sourcePlayer("legacy-role", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythic",
+        }),
+      ],
+    });
+
+    expect(result.players[0]).toMatchObject({
+      mainRole: "Jungler",
+      competitiveRole: "Midlaner",
+      fallbackUsed: false,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
   });
 
   it("throws when there are no saved Selected rows", () => {
@@ -645,13 +777,17 @@ describe("balanced competitive team generation", () => {
     expect(a).toEqual(b);
     expect(Object.keys(a.teams[0].players[0]).sort()).toEqual([
       "assignedCompetitiveRole",
+      "competitiveRole",
+      "fallbackUsed",
       "mainRole",
+      "mainRoleSnapshot",
       "name",
       "nickname",
       "playerId",
       "rank",
       "rankScore",
       "rankStars",
+      "secondaryRoleSnapshot",
     ]);
   });
 });
@@ -720,6 +856,20 @@ describe("apply competitive teams to split result plan", () => {
     ]);
     expect(plan.teamCount).toBe(1);
     expect(plan.warnings).toEqual([]);
+  });
+
+  it("applies assignedRole from generated assignedCompetitiveRole even when mainRole differs", () => {
+    const plan = planApplyCompetitiveTeamsToSplit({
+      roomId,
+      generation: generation([
+        { playerId: "fallback", mainRole: "Jungler", assignedCompetitiveRole: "Goldlaner" },
+      ]),
+      roomPlayers: [roomPlayer("fallback")],
+    });
+
+    expect(plan.assignments).toEqual([
+      { playerId: "fallback", teamName: "Team A", assignedRole: "Goldlaner" },
+    ]);
   });
 
   it("clears old room assignments before applying generated players only", () => {

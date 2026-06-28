@@ -62,6 +62,10 @@ export type CompetitiveTeamSourcePlayer = {
   name: string;
   nickname: string;
   mainRole: string;
+  competitiveRole: string;
+  fallbackUsed: boolean;
+  mainRoleSnapshot: string | null;
+  secondaryRoleSnapshot: string | null;
   rank: string;
   rankStars: number;
   rankScore: number;
@@ -311,7 +315,7 @@ export function generateBalancedCompetitiveTeams(
   }));
   const byRole = new Map<string, CompetitiveTeamSourcePlayer[]>();
   for (const player of players) {
-    const role = player.mainRole === "Flex" && !includeFlex ? "" : player.mainRole;
+    const role = player.competitiveRole === "Flex" && !includeFlex ? "" : player.competitiveRole;
     if (!role) continue;
     byRole.set(role, [...(byRole.get(role) ?? []), player]);
   }
@@ -331,6 +335,10 @@ export function generateBalancedCompetitiveTeams(
         name: player.name,
         nickname: player.nickname,
         mainRole: player.mainRole,
+        competitiveRole: player.competitiveRole,
+        fallbackUsed: player.fallbackUsed,
+        mainRoleSnapshot: player.mainRoleSnapshot,
+        secondaryRoleSnapshot: player.secondaryRoleSnapshot,
         rank: player.rank,
         rankStars: player.rankStars,
         rankScore: player.rankScore,
@@ -360,6 +368,10 @@ export function generateBalancedCompetitiveTeams(
       name: player.name,
       nickname: player.nickname,
       mainRole: player.mainRole,
+      competitiveRole: player.competitiveRole,
+      fallbackUsed: player.fallbackUsed,
+      mainRoleSnapshot: player.mainRoleSnapshot,
+      secondaryRoleSnapshot: player.secondaryRoleSnapshot,
       rank: player.rank,
       rankStars: player.rankStars,
       rankScore: player.rankScore,
@@ -411,6 +423,10 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
   savedSelections: Array<{
     playerId: string;
     selectionStatus: string;
+    roleUsed?: string | null;
+    fallbackUsed?: boolean | null;
+    mainRoleSnapshot?: string | null;
+    secondaryRoleSnapshot?: string | null;
     rankScore?: number | null;
     generatedAt?: number | null;
   }>;
@@ -448,8 +464,9 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
     if (String(player.roomId ?? "") !== input.roomId) continue;
     if (player.isValid === false || cleanText(player.status) === "Invalid") continue;
 
-    const role = cleanText(player.mainRole);
-    if (!isCompetitiveRoomRole(role)) continue;
+    const mainRole = cleanText(player.mainRole);
+    const competitiveRole = cleanText(row.roleUsed) || mainRole;
+    if (!isCompetitiveRoomRole(competitiveRole)) continue;
     const rank = cleanText(player.rank);
     const rankStars = cleanRankStars(player.rankStars, rank || null);
     const computedBaseScore = getCompetitiveRankScore(rank);
@@ -465,7 +482,12 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
       playerId: String(player._id),
       name: cleanText(player.name),
       nickname: cleanText(player.nickname),
-      mainRole: role,
+      mainRole,
+      competitiveRole,
+      fallbackUsed: row.fallbackUsed === true,
+      mainRoleSnapshot: cleanText(row.mainRoleSnapshot) || mainRole || null,
+      secondaryRoleSnapshot:
+        cleanText(row.secondaryRoleSnapshot) || cleanText(player.secondaryRole) || null,
       rank,
       rankStars,
       rankScore,
@@ -1031,6 +1053,10 @@ function toSavedCompetitiveTeamGeneration(row: Doc<"roomCompetitiveTeamGeneratio
         rankStars: player.rankStars,
         rankScore: player.rankScore,
         assignedCompetitiveRole: player.assignedCompetitiveRole,
+        competitiveRole: player.competitiveRole ?? player.assignedCompetitiveRole,
+        fallbackUsed: player.fallbackUsed === true,
+        mainRoleSnapshot: player.mainRoleSnapshot ?? player.mainRole,
+        secondaryRoleSnapshot: player.secondaryRoleSnapshot ?? null,
       })),
     })),
     warnings: row.warnings,
@@ -1067,6 +1093,10 @@ export const generateBalancedTeamsByRoom = mutation({
       savedSelections: savedSelections.map((row) => ({
         playerId: String(row.playerId),
         selectionStatus: row.selectionStatus,
+        roleUsed: row.roleUsed ?? null,
+        fallbackUsed: row.fallbackUsed ?? false,
+        mainRoleSnapshot: row.mainRoleSnapshot ?? null,
+        secondaryRoleSnapshot: row.secondaryRoleSnapshot ?? null,
         rankScore: row.rankScore ?? null,
         generatedAt: row.generatedAt,
       })),
@@ -1075,6 +1105,7 @@ export const generateBalancedTeamsByRoom = mutation({
         name: player.name,
         nickname: player.nickname,
         mainRole: player.mainRole,
+        secondaryRole: player.secondaryRole,
         rank: player.rank,
         rankStars: player.rankStars,
         status: player.status,
@@ -1127,6 +1158,8 @@ export const generateBalancedTeamsByRoom = mutation({
         players: team.players.map((player) => ({
           ...player,
           playerId: player.playerId as Id<"players">,
+          mainRoleSnapshot: player.mainRoleSnapshot ?? undefined,
+          secondaryRoleSnapshot: player.secondaryRoleSnapshot ?? undefined,
         })),
       })),
       warnings,
