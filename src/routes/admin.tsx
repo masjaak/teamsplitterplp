@@ -593,63 +593,13 @@ function CompetitiveSelectionPreviewPanel({
                 <h3 className="text-sm font-semibold text-[var(--ink)]">{role}</h3>
                 <ol className="mt-3 space-y-2">
                   {groupRows.map((row, index) => (
-                    <li
+                    <CompetitiveSelectionRowItem
                       key={row.playerId}
-                      className="flex min-w-0 items-start justify-between gap-3 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-muted-foreground">
-                          {row.rankPositionInRole ?? index + 1}.
-                        </span>{" "}
-                        <span className="font-medium text-[var(--ink)]">{row.nickname}</span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          - {formatRankWithStars(row.rank ?? "Rank belum diisi", row.rankStars)}
-                        </span>
-                        {row.manualEntrySource ? (
-                          <span className="ml-1 text-xs text-muted-foreground">
-                            ({row.manualEntrySource})
-                          </span>
-                        ) : null}
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                          Main: {row.mainRoleSnapshot ?? row.mainRole ?? "—"} · Backup:{" "}
-                          {row.secondaryRoleSnapshot ?? row.secondaryRole ?? "—"} · Dipakai sebagai:{" "}
-                          {row.roleUsed ?? "—"}
-                        </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                          {row.selectionReason}
-                          {row.fallbackUsed ? " · fallback preview" : ""}
-                          {row.manualOverride ? " · override admin" : ""}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <SelectionStatusBadge status={row.selectionStatus} />
-                        {savedRows?.length ? (
-                          <SoftSelect
-                            value={row.selectionStatus}
-                            onValueChange={(value) =>
-                              onOverride(row.playerId, value as CompetitiveSelectionStatus)
-                            }
-                            size="sm"
-                            align="end"
-                            triggerClassName="min-w-[116px]"
-                          >
-                            <SoftSelectItem value="Selected">Selected</SoftSelectItem>
-                            <SoftSelectItem value="Waitlist">Waitlist</SoftSelectItem>
-                            <SoftSelectItem value="Needs Review">Needs Review</SoftSelectItem>
-                          </SoftSelect>
-                        ) : null}
-                        {row.manualOverride ? (
-                          <button
-                            type="button"
-                            onClick={() => onOverride(row.playerId, row.selectionStatus, true)}
-                            className="text-[11px] font-semibold text-muted-foreground underline"
-                          >
-                            Reset Override
-                          </button>
-                        ) : null}
-                      </div>
-                    </li>
+                      row={row}
+                      index={index}
+                      hasSavedRows={Boolean(savedRows?.length)}
+                      onOverride={onOverride}
+                    />
                   ))}
                 </ol>
               </div>
@@ -658,6 +608,75 @@ function CompetitiveSelectionPreviewPanel({
         </div>
       )}
     </section>
+  );
+}
+
+function CompetitiveSelectionRowItem({
+  row,
+  index,
+  hasSavedRows,
+  onOverride,
+}: {
+  row: CompetitiveSelectionPreviewRow;
+  index: number;
+  hasSavedRows: boolean;
+  onOverride: (
+    playerId: string,
+    status: CompetitiveSelectionStatus,
+    resetOverride?: boolean,
+  ) => void;
+}) {
+  const usedRoleLabel = row.selectionStatus === "Selected" ? (row.roleUsed ?? "—") : "—";
+  const fallbackNote = row.fallbackUsed ? " · Masuk lewat role cadangan" : "";
+
+  return (
+    <li className="flex min-w-0 items-start justify-between gap-3 text-sm">
+      <div className="min-w-0">
+        <span className="text-muted-foreground">{row.rankPositionInRole ?? index + 1}.</span>{" "}
+        <span className="font-medium text-[var(--ink)]">{row.nickname}</span>
+        <span className="text-muted-foreground">
+          {" "}
+          - {formatRankWithStars(row.rank ?? "Rank belum diisi", row.rankStars)}
+        </span>
+        {row.manualEntrySource ? (
+          <span className="ml-1 text-xs text-muted-foreground">({row.manualEntrySource})</span>
+        ) : null}
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          Main: {row.mainRoleSnapshot ?? row.mainRole ?? "—"} · Backup:{" "}
+          {row.secondaryRoleSnapshot ?? row.secondaryRole ?? "—"} · Dipakai sebagai: {usedRoleLabel}
+        </div>
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {row.selectionReason}
+          {fallbackNote}
+          {row.manualOverride ? " · override admin" : ""}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <SelectionStatusBadge status={row.selectionStatus} />
+        {hasSavedRows ? (
+          <SoftSelect
+            value={row.selectionStatus}
+            onValueChange={(value) => onOverride(row.playerId, value as CompetitiveSelectionStatus)}
+            size="sm"
+            align="end"
+            triggerClassName="min-w-[116px]"
+          >
+            <SoftSelectItem value="Selected">Selected</SoftSelectItem>
+            <SoftSelectItem value="Waitlist">Waitlist</SoftSelectItem>
+            <SoftSelectItem value="Needs Review">Needs Review</SoftSelectItem>
+          </SoftSelect>
+        ) : null}
+        {row.manualOverride ? (
+          <button
+            type="button"
+            onClick={() => onOverride(row.playerId, row.selectionStatus, true)}
+            className="text-[11px] font-semibold text-muted-foreground underline"
+          >
+            Reset Override
+          </button>
+        ) : null}
+      </div>
+    </li>
   );
 }
 

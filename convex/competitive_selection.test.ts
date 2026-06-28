@@ -4,6 +4,8 @@ import {
   generateBalancedCompetitiveTeams,
   getCompetitiveRankScore,
   getCompetitiveSelectionPatch,
+  getSavedSelectionInsertPayload,
+  mapSavedSelectionRowForDisplay,
   normalizeCompetitiveSelectionStatus,
   planApplyCompetitiveTeamsToSplit,
   previewCompetitiveSelection,
@@ -351,6 +353,147 @@ describe("competitive selection preview", () => {
     expect(patch).not.toHaveProperty("status");
     expect(patch).not.toHaveProperty("teamName");
     expect(patch).not.toHaveProperty("assignedRole");
+  });
+});
+
+describe("competitive selection persistence", () => {
+  const roomId = "room-1" as never;
+
+  it("persists fallback roleUsed, fallbackUsed, and role snapshots from preview rows", () => {
+    const preview = previewCompetitiveSelection(
+      [
+        player("stronger", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 120,
+        }),
+        player("weaker", {
+          mainRole: "Jungler",
+          secondaryRole: "Goldlaner",
+          rank: "Mythical Immortal",
+          rankStars: 110,
+        }),
+      ],
+      { topNPerRole: 1 },
+    );
+    const persisted = preview.map((row) =>
+      getSavedSelectionInsertPayload({
+        roomId,
+        roomCode: "ROOM",
+        row,
+        topNPerRole: 1,
+        generatedAt: 1234,
+        generatedByAdmin: "Admin",
+      }),
+    );
+
+    expect(persisted.find((row) => row.playerId === "stronger")).toMatchObject({
+      selectionStatus: "Selected",
+      roleUsed: "Jungler",
+      fallbackUsed: false,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
+    expect(persisted.find((row) => row.playerId === "weaker")).toMatchObject({
+      selectionStatus: "Selected",
+      roleUsed: "Goldlaner",
+      fallbackUsed: true,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+      selectionReason: "Role utama penuh, masuk lewat role cadangan.",
+    });
+  });
+
+  it("persists Waitlist without fallback when secondary role quota is full", () => {
+    const preview = previewCompetitiveSelection(
+      [
+        player("jungler", { mainRole: "Jungler", secondaryRole: "Goldlaner", rankStars: 120 }),
+        player("gold", { mainRole: "Goldlaner", rankStars: 115 }),
+        player("blocked", { mainRole: "Jungler", secondaryRole: "Goldlaner", rankStars: 110 }),
+      ],
+      { topNPerRole: 1 },
+    );
+    const blocked = preview.find((row) => row.playerId === "blocked");
+    const persisted = getSavedSelectionInsertPayload({
+      roomId,
+      roomCode: "ROOM",
+      row: blocked!,
+      topNPerRole: 1,
+      generatedAt: 1234,
+      generatedByAdmin: "Admin",
+    });
+
+    expect(persisted).toMatchObject({
+      selectionStatus: "Waitlist",
+      roleUsed: "Jungler",
+      fallbackUsed: false,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+      selectionReason: "Role utama dan role cadangan penuh.",
+    });
+  });
+
+  it("returns saved fallback fields safely for display", () => {
+    const row = mapSavedSelectionRowForDisplay(
+      {
+        playerId: "player-1",
+        roleUsed: "Goldlaner",
+        fallbackUsed: true,
+        mainRoleSnapshot: "Jungler",
+        secondaryRoleSnapshot: "Goldlaner",
+        rankUsed: "Mythical Immortal",
+        rankStars: 110,
+        rankScore: 1000110,
+        selectionStatus: "Selected",
+        selectionReason: "Role utama penuh, masuk lewat role cadangan.",
+        rankPositionInRole: 1,
+        manualOverride: false,
+      },
+      {
+        name: "Player One",
+        nickname: "P1",
+        mainRole: "Jungler",
+        secondaryRole: "Goldlaner",
+      },
+    );
+
+    expect(row).toMatchObject({
+      roleUsed: "Goldlaner",
+      fallbackUsed: true,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+      selectionStatus: "Selected",
+    });
+  });
+
+  it("handles old saved rows without fallback fields safely", () => {
+    const row = mapSavedSelectionRowForDisplay(
+      {
+        playerId: "player-1",
+        roleUsed: "Jungler",
+        rankUsed: "Mythical Immortal",
+        rankStars: 120,
+        rankScore: 1000120,
+        selectionStatus: "Selected",
+        selectionReason: "Legacy row.",
+        rankPositionInRole: 1,
+        manualOverride: false,
+      },
+      {
+        name: "Player One",
+        nickname: "P1",
+        mainRole: "Jungler",
+        secondaryRole: "Goldlaner",
+      },
+    );
+
+    expect(row).toMatchObject({
+      roleUsed: "Jungler",
+      fallbackUsed: false,
+      mainRoleSnapshot: "Jungler",
+      secondaryRoleSnapshot: "Goldlaner",
+    });
   });
 });
 
