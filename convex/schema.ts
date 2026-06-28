@@ -48,6 +48,7 @@ export default defineSchema({
     mainRole: v.string(),
     secondaryRole: v.string(),
     rank: v.string(),
+    rankStars: v.optional(v.number()),
     status: v.string(),
     isValid: v.boolean(),
     createdAt: v.number(),
@@ -95,6 +96,28 @@ export default defineSchema({
     .index("by_roomCode", ["roomCode"])
     .index("by_roomId_clerkUserId", ["roomId", "clerkUserId"])
     .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
+
+  roomCompetitiveSelections: defineTable({
+    roomId: v.id("rooms"),
+    roomCode: v.string(),
+    playerId: v.id("players"),
+    roleUsed: v.optional(v.string()),
+    rankUsed: v.optional(v.string()),
+    rankStars: v.number(),
+    rankScore: v.optional(v.number()),
+    selectionStatus: v.string(),
+    selectionReason: v.string(),
+    rankPositionInRole: v.optional(v.number()),
+    topNPerRole: v.number(),
+    generatedAt: v.number(),
+    generatedByAdmin: v.string(),
+    manualOverride: v.boolean(),
+    overrideReason: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_playerId", ["roomId", "playerId"]),
 
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.
@@ -319,6 +342,8 @@ export default defineSchema({
     // Rank enum — Warrior / Elite / Master / Grandmaster / Epic /
     // Legend / Mythic / Honor / Glory / Immortal (subset of MLBB ladder)
     currentRank: v.string(),
+    // Optional Mythic-level star count. Legacy/below-Mythic profiles omit this.
+    currentRankStars: v.optional(v.number()),
     // "active" | "paused" — paused = opt out of tournament invites
     participationStatus: v.string(),
     // Phase 5 — opt in to push notification triggers
@@ -555,6 +580,7 @@ export default defineSchema({
     mainHero: v.optional(v.string()),
     ageRange: v.optional(v.string()),
     rank: v.optional(v.string()),
+    rankStars: v.optional(v.number()),
     city: v.optional(v.string()),
     province: v.optional(v.string()),
 

@@ -48,6 +48,7 @@ type ProfileRow = {
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
+  currentRankStars?: number;
   participationStatus: string;
   allowNotifications: boolean;
   calendarConnected: boolean;
@@ -272,6 +273,7 @@ function ProfilePage() {
                   mainRole: profile.mainRole,
                   secondaryRole: profile.secondaryRole ?? "",
                   currentRank: profile.currentRank,
+                  currentRankStars: profile.currentRankStars,
                   registrationMode: profile.registrationMode as "solo" | "team",
                   allowNotifications: profile.allowNotifications,
                 }}
@@ -286,6 +288,7 @@ function ProfilePage() {
                         mainRole: values.mainRole,
                         secondaryRole: values.secondaryRole,
                         currentRank: values.currentRank,
+                        currentRankStars: values.currentRankStars,
                         registrationMode: values.registrationMode,
                         allowNotifications: values.allowNotifications,
                       },

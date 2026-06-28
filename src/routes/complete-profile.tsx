@@ -18,7 +18,8 @@ import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { CheckCircle2, UserCheck, Clock, ShieldQuestion, RefreshCw } from "lucide-react";
-import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";import { extractErrorMessage } from "@/lib/errors";
+import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
+import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
 
@@ -77,6 +78,7 @@ function CompleteProfile() {
         mainRole?: string;
         secondaryRole?: string | null;
         currentRank?: string;
+        currentRankStars?: number;
         registrationMode?: string;
         allowNotifications?: boolean;
       }
@@ -121,9 +123,7 @@ function CompleteProfile() {
   // also fixes a legacy lowercased nickname.
   if (mode === "update" && existingProfile) {
     const nickDisplay =
-      existingProfile.ingameNicknameDisplay?.trim() ||
-      existingProfile.ingameNickname ||
-      "";
+      existingProfile.ingameNicknameDisplay?.trim() || existingProfile.ingameNickname || "";
     return (
       <main className="page-shell calm">
         <div className="page-frame mx-auto max-w-xl py-10">
@@ -142,8 +142,8 @@ function CompleteProfile() {
               mainRole: existingProfile.mainRole ?? "",
               secondaryRole: existingProfile.secondaryRole ?? "",
               currentRank: existingProfile.currentRank ?? "",
-              registrationMode:
-                (existingProfile.registrationMode as "solo" | "team") ?? "solo",
+              currentRankStars: existingProfile.currentRankStars ?? undefined,
+              registrationMode: (existingProfile.registrationMode as "solo" | "team") ?? "solo",
               allowNotifications: existingProfile.allowNotifications ?? true,
             }}
             submitLabel="Simpan perubahan, masuk dashboard"
@@ -158,6 +158,7 @@ function CompleteProfile() {
                   mainRole: values.mainRole,
                   secondaryRole: values.secondaryRole || undefined,
                   currentRank: values.currentRank,
+                  currentRankStars: values.currentRankStars,
                   registrationMode: values.registrationMode,
                   allowNotifications: values.allowNotifications,
                 },
@@ -214,6 +215,7 @@ function CompleteProfile() {
               mainRole: values.mainRole,
               secondaryRole: values.secondaryRole || undefined,
               currentRank: values.currentRank,
+              currentRankStars: values.currentRankStars,
               registrationMode: values.registrationMode,
               allowNotifications: values.allowNotifications,
               avatar: user.imageUrl || undefined,

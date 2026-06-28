@@ -85,6 +85,7 @@ export const createProfile = mutation({
     mainRole: v.string(),
     secondaryRole: v.optional(v.string()),
     currentRank: v.string(),
+    currentRankStars: v.optional(v.number()),
     registrationMode: v.string(),
     allowNotifications: v.optional(v.boolean()),
     avatar: v.optional(v.string()),
@@ -122,6 +123,7 @@ export const createProfile = mutation({
       mainRole: profileInput.mainRole,
       secondaryRole: profileInput.secondaryRole,
       currentRank: profileInput.currentRank,
+      currentRankStars: profileInput.currentRankStars,
       participationStatus: "active",
       allowNotifications: args.allowNotifications ?? true,
       calendarConnected: false,
@@ -149,6 +151,7 @@ export const updateProfile = mutation({
       mainRole: v.optional(v.string()),
       secondaryRole: v.optional(v.string()),
       currentRank: v.optional(v.string()),
+      currentRankStars: v.optional(v.number()),
       participationStatus: v.optional(v.string()),
       allowNotifications: v.optional(v.boolean()),
       calendarConnected: v.optional(v.boolean()),
@@ -165,7 +168,11 @@ export const updateProfile = mutation({
       .unique();
     if (!row) throw new ConvexError("Profil belum dibuat.");
 
-    const cleanPatch = validateProfilePatch(patch);
+    const cleanPatch = validateProfilePatch({
+      ...patch,
+      currentRank:
+        patch.currentRank ?? (patch.currentRankStars !== undefined ? row.currentRank : undefined),
+    });
     assertDistinctRoles(
       cleanPatch.mainRole ?? row.mainRole,
       patch.secondaryRole !== undefined ? cleanPatch.secondaryRole : row.secondaryRole,
@@ -204,6 +211,9 @@ export const updateProfile = mutation({
     }
     if (patch.currentRank !== undefined) {
       updates.currentRank = cleanPatch.currentRank;
+    }
+    if (patch.currentRankStars !== undefined || patch.currentRank !== undefined) {
+      updates.currentRankStars = cleanPatch.currentRankStars;
     }
     if (patch.participationStatus !== undefined) {
       updates.participationStatus = cleanPatch.participationStatus;

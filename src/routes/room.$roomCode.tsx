@@ -214,6 +214,7 @@ function RoomFormInner() {
           mainRole: p.main_role,
           secondaryRole: p.secondary_role ?? undefined,
           rank: p.rank,
+          rankStars: p.rank_stars,
         })),
     [players],
   );

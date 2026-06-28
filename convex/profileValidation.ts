@@ -34,6 +34,7 @@ export type CreateProfileInput = {
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
+  currentRankStars?: number;
   registrationMode: string;
   avatar?: string;
 };
@@ -46,6 +47,7 @@ export type ValidatedCreateProfileInput = {
   mainRole: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank: ProfileRank;
+  currentRankStars?: number;
   registrationMode: RegistrationMode;
   avatar?: string;
 };
@@ -57,6 +59,7 @@ export type ProfilePatchInput = {
   mainRole?: string;
   secondaryRole?: string;
   currentRank?: string;
+  currentRankStars?: number;
   participationStatus?: string;
   registrationMode?: string;
   avatar?: string;
@@ -70,6 +73,7 @@ export type ValidatedProfilePatch = {
   mainRole?: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank?: ProfileRank;
+  currentRankStars?: number;
   participationStatus?: ParticipationStatus;
   registrationMode?: RegistrationMode;
   avatar?: string;
@@ -138,6 +142,24 @@ function validateRank(value: string): ProfileRank {
   return rank;
 }
 
+export function isMythicRank(value: string | null | undefined): boolean {
+  return (
+    value === "Mythic" ||
+    value === "Mythical Honor" ||
+    value === "Mythical Glory" ||
+    value === "Mythical Immortal"
+  );
+}
+
+function validateRankStars(value: number | undefined, rank: ProfileRank): number | undefined {
+  if (!isMythicRank(rank)) return undefined;
+  if (value === undefined) return 0;
+  if (!Number.isInteger(value) || value < 0 || value > 9999) {
+    throw new ConvexError("Jumlah Bintang tidak valid.");
+  }
+  return value;
+}
+
 function validateRegistrationMode(value: string): RegistrationMode {
   const mode = value.trim();
   if (!isOneOf(mode, PROFILE_REGISTRATION_MODES)) {
@@ -174,6 +196,7 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
 
   assertDistinctRoles(mainRole, validatedSecondaryRole);
 
+  const currentRank = validateRank(input.currentRank);
   return {
     whatsappName: cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX),
     ingameNickname: ingameNicknameDisplay.toLowerCase(),
@@ -181,7 +204,8 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
     mobileLegendId: validateMlbbId(input.mobileLegendId),
     mainRole,
     secondaryRole: validatedSecondaryRole,
-    currentRank: validateRank(input.currentRank),
+    currentRank,
+    currentRankStars: validateRankStars(input.currentRankStars, currentRank),
     registrationMode: validateRegistrationMode(input.registrationMode),
     avatar: cleanOptionalText(input.avatar, "Avatar", AVATAR_MAX),
   };
@@ -210,6 +234,14 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
   }
   if (input.currentRank !== undefined) {
     patch.currentRank = validateRank(input.currentRank);
+  }
+  if (input.currentRankStars !== undefined || input.currentRank !== undefined) {
+    const rank = patch.currentRank;
+    if (rank) {
+      patch.currentRankStars = validateRankStars(input.currentRankStars, rank);
+    } else if (input.currentRankStars !== undefined) {
+      patch.currentRankStars = validateRankStars(input.currentRankStars, "Mythic");
+    }
   }
   if (input.participationStatus !== undefined) {
     patch.participationStatus = validateParticipationStatus(input.participationStatus);

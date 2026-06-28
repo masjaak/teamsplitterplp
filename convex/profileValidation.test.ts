@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isMythicRank,
   validateCreateProfileInput,
   validateMlbbId,
   validateProfilePatch,
@@ -100,6 +101,72 @@ describe("profile backend validation", () => {
     });
 
     expectInvalid(() => validateProfilePatch({ currentRank: "Immortal 999" }), "Rank tidak valid.");
+  });
+
+  it("accepts integer rank stars for Mythic-level ranks", () => {
+    expect(
+      validateCreateProfileInput({
+        ...validCreateInput,
+        currentRank: "Mythical Immortal",
+        currentRankStars: 150,
+      }),
+    ).toMatchObject({
+      currentRank: "Mythical Immortal",
+      currentRankStars: 150,
+    });
+    expect(validateProfilePatch({ currentRank: "Mythic", currentRankStars: 0 })).toMatchObject({
+      currentRank: "Mythic",
+      currentRankStars: 0,
+    });
+  });
+
+  it("defaults missing Mythic-level rank stars to 0", () => {
+    expect(
+      validateCreateProfileInput({ ...validCreateInput, currentRank: "Mythical Glory" }),
+    ).toMatchObject({
+      currentRank: "Mythical Glory",
+      currentRankStars: 0,
+    });
+  });
+
+  it("clears rank stars for Legend and below", () => {
+    expect(
+      validateCreateProfileInput({
+        ...validCreateInput,
+        currentRank: "Legend",
+        currentRankStars: 999,
+      }),
+    ).toMatchObject({
+      currentRank: "Legend",
+      currentRankStars: undefined,
+    });
+    expect(validateProfilePatch({ currentRank: "Epic", currentRankStars: 50 })).toMatchObject({
+      currentRank: "Epic",
+      currentRankStars: undefined,
+    });
+  });
+
+  it("rejects invalid rank stars", () => {
+    expectInvalid(
+      () => validateProfilePatch({ currentRank: "Mythic", currentRankStars: -1 }),
+      "Jumlah Bintang tidak valid.",
+    );
+    expectInvalid(
+      () => validateProfilePatch({ currentRank: "Mythic", currentRankStars: 1.5 }),
+      "Jumlah Bintang tidak valid.",
+    );
+    expectInvalid(
+      () => validateProfilePatch({ currentRank: "Mythic", currentRankStars: 10000 }),
+      "Jumlah Bintang tidak valid.",
+    );
+  });
+
+  it("identifies Mythic-level ranks for conditional UI", () => {
+    expect(isMythicRank("Mythic")).toBe(true);
+    expect(isMythicRank("Mythical Honor")).toBe(true);
+    expect(isMythicRank("Mythical Glory")).toBe(true);
+    expect(isMythicRank("Mythical Immortal")).toBe(true);
+    expect(isMythicRank("Legend")).toBe(false);
   });
 
   it("accepts current MLBB ID formats and rejects invalid values", () => {

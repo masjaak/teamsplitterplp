@@ -72,6 +72,7 @@ export type Player = {
   main_role: Role;
   secondary_role: Role | null;
   rank: Rank;
+  rank_stars?: number;
   status: Status;
   is_valid: boolean;
   created_at: string;
@@ -112,6 +113,7 @@ export type ConvexPlayerRow = {
   mainRole: string;
   secondaryRole: string;
   rank: string;
+  rankStars?: number;
   status: string;
   isValid: boolean;
   createdAt: number;
@@ -150,6 +152,7 @@ export function rowToPlayer(row: ConvexPlayerRow): Player {
     main_role: row.mainRole as Role,
     secondary_role: (row.secondaryRole || null) as Role | null,
     rank: row.rank as Rank,
+    rank_stars: row.rankStars ?? 0,
     status: row.status as Status,
     is_valid: row.isValid,
     created_at: new Date(row.createdAt).toISOString(),
@@ -225,6 +228,7 @@ export async function insertPlayer(p: NewPlayer): Promise<void> {
     mainRole: p.main_role,
     secondaryRole: p.secondary_role ?? "",
     rank: p.rank,
+    rankStars: p.rank_stars,
     status: p.status,
   });
 }
@@ -237,6 +241,7 @@ export async function insertPlayerToRoom(roomCode: string, p: NewPlayer): Promis
     mainRole: p.main_role,
     secondaryRole: p.secondary_role ?? "",
     rank: p.rank,
+    rankStars: p.rank_stars,
     status: p.status,
     mood: p.mood ? p.mood : undefined,
   });
@@ -438,6 +443,7 @@ export type TeamMemberInput = {
   mainRole: Role;
   secondaryRole?: Role | null;
   rank: Rank;
+  rankStars?: number;
 };
 
 /**
@@ -457,6 +463,7 @@ export async function submitTeamToRoom(input: {
     mainRole: m.mainRole,
     secondaryRole: m.secondaryRole ?? "",
     rank: m.rank,
+    rankStars: m.rankStars,
   });
   return (await client().mutation(api.players.submitTeamToRoom, {
     roomCode: input.roomCode,

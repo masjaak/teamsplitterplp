@@ -218,6 +218,7 @@ export const adminSearchManualRoomPlayerCandidates = query({
       mlbbId: string | null;
       role: string | null;
       rank: string | null;
+      rankStars: number;
       matchedProfileId?: string | null;
     }> = [];
 
@@ -240,6 +241,8 @@ export const adminSearchManualRoomPlayerCandidates = query({
         mlbbId: profile.mobileLegendId,
         role: coercePlayerRole(profile.mainRole),
         rank: coercePlayerRank(profile.currentRank),
+        rankStars:
+          cleanRankStars(profile.currentRankStars, coercePlayerRank(profile.currentRank)) ?? 0,
         matchedProfileId: String(profile._id),
       });
       if (rows.length >= limit) break;
@@ -266,6 +269,7 @@ export const adminSearchManualRoomPlayerCandidates = query({
             mlbbId: row.mlbbId ?? null,
             role: coercePlayerRole(row.role),
             rank: coercePlayerRank(row.rank),
+            rankStars: cleanRankStars(row.rankStars, coercePlayerRank(row.rank)) ?? 0,
             matchedProfileId: row.matchedProfileId ?? null,
           });
           if (rows.length >= limit) break;
@@ -288,6 +292,7 @@ const PLAYER_FIELDS = {
   mainRole: v.string(),
   secondaryRole: v.string(),
   rank: v.string(),
+  rankStars: v.optional(v.number()),
   status: v.string(),
   // Optional. Validated server-side via isValidMood — empty/undefined
   // accepted (form left blank), known controlled-vocab entries
@@ -320,6 +325,12 @@ const PLAYER_RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
+const MYTHIC_PLAYER_RANKS = new Set([
+  "Mythic",
+  "Mythical Honor",
+  "Mythical Glory",
+  "Mythical Immortal",
+]);
 
 const PROFILE_TO_PLAYER_ROLE: Record<string, string> = {
   EXP: "Explaner",
@@ -367,6 +378,15 @@ function coercePlayerRole(value: string | undefined): string {
 function coercePlayerRank(value: string | undefined): string {
   const rank = String(value ?? "").trim();
   return (PLAYER_RANKS as readonly string[]).includes(rank) ? rank : "Unranked / Classic Player";
+}
+
+function cleanRankStars(value: number | undefined, rank: string): number | undefined {
+  if (!MYTHIC_PLAYER_RANKS.has(rank)) return undefined;
+  if (value === undefined) return 0;
+  if (!Number.isInteger(value) || value < 0 || value > 9999) {
+    throw new ConvexError("Jumlah Bintang tidak valid.");
+  }
+  return value;
 }
 
 function candidateMatchesSearch(values: Array<string | undefined>, search: string): boolean {
@@ -450,6 +470,7 @@ export const addManualPlayerToRoom = mutation({
     let mlbbId: string | undefined;
     let mainRole = "Flex";
     let rank = "Unranked / Classic Player";
+    let rankStars: number | undefined;
     let source = args.source;
 
     if (args.source === "profile") {
@@ -462,6 +483,7 @@ export const addManualPlayerToRoom = mutation({
       mlbbId = profile.mobileLegendId;
       mainRole = coercePlayerRole(roleOverride ?? profile.mainRole);
       rank = coercePlayerRank(profile.currentRank);
+      rankStars = cleanRankStars(profile.currentRankStars, rank);
     } else if (args.source === "member_database") {
       if (!args.memberRowId) throw new ConvexError("Pilih member database dulu.");
       const row = await ctx.db.get(args.memberRowId);
@@ -480,6 +502,7 @@ export const addManualPlayerToRoom = mutation({
       mlbbId = cleanManualText(row.mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
       mainRole = coercePlayerRole(roleOverride ?? row.role);
       rank = coercePlayerRank(row.rank);
+      rankStars = cleanRankStars(row.rankStars, rank);
     } else {
       const manual = args.manual;
       name = cleanRequiredManualText(manual?.displayName, "Nama player", TEXT_MAX.name);
@@ -493,6 +516,7 @@ export const addManualPlayerToRoom = mutation({
     nickname = cleanRequiredManualText(nickname, "Nickname ML", TEXT_MAX.nickname);
     mlbbId = cleanManualText(mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
     mainRole = coercePlayerRole(mainRole);
+    rankStars = cleanRankStars(rankStars, rank);
 
     const roomPlayers = await ctx.db
       .query("players")
@@ -526,6 +550,7 @@ export const addManualPlayerToRoom = mutation({
       mainRole,
       secondaryRole: "",
       rank,
+      rankStars,
       status,
       isValid: true,
       roomId: room._id,
@@ -585,6 +610,7 @@ export const submitPlayer = mutation({
       mainRole: args.mainRole,
       secondaryRole: args.secondaryRole,
       rank: args.rank,
+      rankStars: cleanRankStars(args.rankStars, args.rank),
       status: args.status,
       mood: args.mood ?? undefined,
       isValid: true,
@@ -634,6 +660,7 @@ export const submitPlayerToRoom = mutation({
       mainRole: args.mainRole,
       secondaryRole: args.secondaryRole,
       rank: args.rank,
+      rankStars: cleanRankStars(args.rankStars, args.rank),
       status: args.status,
       mood: args.mood ?? undefined,
       isValid: true,
@@ -1377,6 +1404,7 @@ const TEAM_MEMBER = {
   mainRole: v.string(),
   secondaryRole: v.optional(v.string()),
   rank: v.string(),
+  rankStars: v.optional(v.number()),
 };
 
 export const submitTeamToRoom = mutation({
@@ -1475,6 +1503,7 @@ export const submitTeamToRoom = mutation({
         mainRole: m.mainRole,
         secondaryRole: m.secondaryRole ?? "",
         rank: m.rank,
+        rankStars: cleanRankStars(m.rankStars, m.rank),
         status,
         isValid: true,
         roomId: room._id,

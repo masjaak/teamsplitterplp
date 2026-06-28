@@ -408,7 +408,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 
 type FilterTab = "all" | Status | "Invalid";
 
-type CompetitiveSelectionStatus = "Selected" | "Waitlist" | "Needs Review";
+type CompetitiveSelectionStatus = "Selected" | "Waitlist" | "Needs Review" | "Eliminated";
 
 type CompetitiveSelectionPreviewRow = {
   playerId: string;
@@ -416,10 +416,13 @@ type CompetitiveSelectionPreviewRow = {
   nickname: string;
   mainRole: string | null;
   rank: string | null;
+  rankStars: number;
   rankScore: number | null;
   selectionStatus: CompetitiveSelectionStatus;
   selectionReason: string;
   rankPositionInRole: number | null;
+  manualOverride?: boolean;
+  overrideReason?: string | null;
   manualEntrySource?: string | null;
 };
 
@@ -428,26 +431,41 @@ function CompetitiveSelectionPreviewPanel({
   onTopNChange,
   requested,
   onPreview,
+  onRunSelection,
+  onResetSelection,
+  onOverride,
   rows,
+  savedRows,
   disabled,
+  saving,
 }: {
   topN: number;
   onTopNChange: (value: number) => void;
   requested: boolean;
   onPreview: () => void;
+  onRunSelection: () => void;
+  onResetSelection: () => void;
+  onOverride: (
+    playerId: string,
+    status: CompetitiveSelectionStatus,
+    resetOverride?: boolean,
+  ) => void;
   rows: CompetitiveSelectionPreviewRow[] | undefined;
+  savedRows: CompetitiveSelectionPreviewRow[] | undefined;
   disabled: boolean;
+  saving: boolean;
 }) {
   const roleOrder = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"];
+  const displayRows = savedRows && savedRows.length > 0 ? savedRows : rows;
   const grouped = useMemo(() => {
     const map = new Map<string, CompetitiveSelectionPreviewRow[]>();
-    for (const row of rows ?? []) {
+    for (const row of displayRows ?? []) {
       const key =
         row.selectionStatus === "Needs Review" ? "Needs Review" : (row.mainRole ?? "Needs Review");
       map.set(key, [...(map.get(key) ?? []), row]);
     }
     return map;
-  }, [rows]);
+  }, [displayRows]);
   const orderedGroups = [
     ...roleOrder.filter((role) => grouped.has(role)),
     ...(grouped.has("Needs Review") ? ["Needs Review"] : []),
@@ -483,19 +501,35 @@ function CompetitiveSelectionPreviewPanel({
           >
             Preview Seleksi
           </button>
+          <button
+            type="button"
+            onClick={onRunSelection}
+            disabled={disabled || saving}
+            className="soft-button-primary h-10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? "Menyimpan..." : "Simpan / Jalankan Seleksi"}
+          </button>
+          <button
+            type="button"
+            onClick={onResetSelection}
+            disabled={disabled || saving || !savedRows?.length}
+            className="btn-secondary h-10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Reset Seleksi
+          </button>
         </div>
       </div>
 
-      {!requested ? (
+      {!requested && !savedRows?.length ? (
         <EmptyCard>Klik Preview Seleksi untuk melihat kandidat per role.</EmptyCard>
-      ) : rows === undefined ? (
+      ) : displayRows === undefined ? (
         <div className="soft-card p-4">
           <div className="space-y-3">
             <div className="h-3 w-52 animate-pulse rounded bg-[var(--surface-frame)]" />
             <div className="h-3 w-80 max-w-full animate-pulse rounded bg-[var(--surface-frame)]" />
           </div>
         </div>
-      ) : rows.length === 0 ? (
+      ) : displayRows.length === 0 ? (
         <EmptyCard>Tidak ada player valid untuk preview seleksi.</EmptyCard>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -521,6 +555,7 @@ function CompetitiveSelectionPreviewPanel({
                         <span className="text-muted-foreground">
                           {" "}
                           - {row.rank ?? "Rank belum diisi"}
+                          {row.rankStars > 0 ? ` · ${row.rankStars} bintang` : ""}
                         </span>
                         {row.manualEntrySource ? (
                           <span className="ml-1 text-xs text-muted-foreground">
@@ -529,9 +564,33 @@ function CompetitiveSelectionPreviewPanel({
                         ) : null}
                         <div className="mt-0.5 text-xs text-muted-foreground">
                           {row.selectionReason}
+                          {row.manualOverride ? " · override admin" : ""}
                         </div>
                       </div>
-                      <SelectionStatusBadge status={row.selectionStatus} />
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <SelectionStatusBadge status={row.selectionStatus} />
+                        {savedRows?.length ? (
+                          <SoftSelect
+                            value={row.selectionStatus}
+                            onValueChange={(value) =>
+                              onOverride(row.playerId, value as CompetitiveSelectionStatus)
+                            }
+                          >
+                            <SoftSelectItem value="Selected">Selected</SoftSelectItem>
+                            <SoftSelectItem value="Waitlist">Waitlist</SoftSelectItem>
+                            <SoftSelectItem value="Needs Review">Needs Review</SoftSelectItem>
+                          </SoftSelect>
+                        ) : null}
+                        {row.manualOverride ? (
+                          <button
+                            type="button"
+                            onClick={() => onOverride(row.playerId, row.selectionStatus, true)}
+                            className="text-[11px] font-semibold text-muted-foreground underline"
+                          >
+                            Reset Override
+                          </button>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ol>
@@ -883,6 +942,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
   const [competitiveTopN, setCompetitiveTopN] = useState(3);
   const [competitivePreviewRequested, setCompetitivePreviewRequested] = useState(false);
+  const [competitiveSaving, setCompetitiveSaving] = useState(false);
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
     sessionToken ? { adminToken: sessionToken } : "skip",
@@ -957,6 +1017,74 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         }
       : "skip",
   ) as CompetitiveSelectionPreviewRow[] | undefined;
+  const competitiveSaved = useQuery(
+    anyApi.competitive_selection.getSavedSelectionByRoom,
+    selectedRoom && sessionToken
+      ? {
+          adminToken: sessionToken,
+          roomCode: selectedRoom.roomCode,
+        }
+      : "skip",
+  ) as CompetitiveSelectionPreviewRow[] | undefined;
+  const runCompetitiveSelection = useMutation(anyApi.competitive_selection.runSelectionByRoom);
+  const resetCompetitiveSelection = useMutation(anyApi.competitive_selection.resetSelectionByRoom);
+  const overrideCompetitiveSelection = useMutation(
+    anyApi.competitive_selection.overridePlayerSelection,
+  );
+
+  async function runSavedCompetitiveSelection() {
+    if (!selectedRoom || !sessionToken) return;
+    setCompetitiveSaving(true);
+    try {
+      await runCompetitiveSelection({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+        topNPerRole: competitiveTopN,
+      });
+      setCompetitivePreviewRequested(true);
+      toast.success("Seleksi kompetitif tersimpan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal menyimpan seleksi."));
+    } finally {
+      setCompetitiveSaving(false);
+    }
+  }
+
+  async function resetSavedCompetitiveSelection() {
+    if (!selectedRoom || !sessionToken) return;
+    setCompetitiveSaving(true);
+    try {
+      await resetCompetitiveSelection({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+      });
+      toast.success("Seleksi kompetitif direset.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal reset seleksi."));
+    } finally {
+      setCompetitiveSaving(false);
+    }
+  }
+
+  async function overrideSavedCompetitiveSelection(
+    playerId: string,
+    selectionStatus: CompetitiveSelectionStatus,
+    resetOverride = false,
+  ) {
+    if (!selectedRoom || !sessionToken) return;
+    try {
+      await overrideCompetitiveSelection({
+        adminToken: sessionToken,
+        roomCode: selectedRoom.roomCode,
+        playerId,
+        selectionStatus,
+        resetOverride,
+      });
+      toast.success(resetOverride ? "Override direset." : "Status seleksi diubah.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal override seleksi."));
+    }
+  }
 
   // Loading: room/player subscriptions have not returned yet and the
   // manual fallback has not taken over.
@@ -1543,8 +1671,15 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               onTopNChange={setCompetitiveTopN}
               requested={competitivePreviewRequested}
               onPreview={() => setCompetitivePreviewRequested(true)}
+              onRunSelection={() => void runSavedCompetitiveSelection()}
+              onResetSelection={() => void resetSavedCompetitiveSelection()}
+              onOverride={(playerId, status, resetOverride) =>
+                void overrideSavedCompetitiveSelection(playerId, status, resetOverride)
+              }
               rows={competitivePreview}
+              savedRows={competitiveSaved}
               disabled={!sessionToken}
+              saving={competitiveSaving}
             />
 
             {/* Registered Teams (Phase 7.2) — squad registrations,

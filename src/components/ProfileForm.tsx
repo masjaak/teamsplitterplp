@@ -22,6 +22,7 @@ export const PROFILE_RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
+const MYTHIC_RANKS = new Set(["Mythic", "Mythical Honor", "Mythical Glory", "Mythical Immortal"]);
 
 // Sentinel value for "no selection" inside Radix Select — empty string
 // is reserved by Radix for "show placeholder" so we substitute this and
@@ -35,6 +36,7 @@ export type ProfileFormValues = {
   mainRole: string;
   secondaryRole: string;
   currentRank: string;
+  currentRankStars?: number;
   registrationMode: "solo" | "team";
   allowNotifications: boolean;
 };
@@ -60,6 +62,9 @@ export function ProfileForm({
   const [mainRole, setMainRole] = useState(initial?.mainRole ?? "");
   const [secondaryRole, setSecondaryRole] = useState(initial?.secondaryRole ?? "");
   const [currentRank, setCurrentRank] = useState(initial?.currentRank ?? "");
+  const [currentRankStars, setCurrentRankStars] = useState(
+    initial?.currentRankStars !== undefined ? String(initial.currentRankStars) : "",
+  );
   const [registrationMode, setRegistrationMode] = useState<"solo" | "team">(
     (initial?.registrationMode as "solo" | "team") ?? "solo",
   );
@@ -76,6 +81,15 @@ export function ProfileForm({
       toast.error("Rank wajib dipilih.");
       return;
     }
+    const mythicRank = MYTHIC_RANKS.has(currentRank);
+    const parsedRankStars = currentRankStars === "" ? 0 : Number(currentRankStars);
+    if (
+      mythicRank &&
+      (!Number.isInteger(parsedRankStars) || parsedRankStars < 0 || parsedRankStars > 9999)
+    ) {
+      toast.error("Jumlah Bintang wajib angka 0-9999.");
+      return;
+    }
     setSubmitting(true);
     try {
       await onSubmit({
@@ -85,6 +99,7 @@ export function ProfileForm({
         mainRole,
         secondaryRole,
         currentRank,
+        currentRankStars: mythicRank ? parsedRankStars : undefined,
         registrationMode,
         allowNotifications,
       });
@@ -159,7 +174,14 @@ export function ProfileForm({
       </div>
 
       <Field label="Current rank" required>
-        <SoftSelect value={currentRank} onValueChange={setCurrentRank} placeholder="— Pilih —">
+        <SoftSelect
+          value={currentRank}
+          onValueChange={(value) => {
+            setCurrentRank(value);
+            if (!MYTHIC_RANKS.has(value)) setCurrentRankStars("");
+          }}
+          placeholder="— Pilih —"
+        >
           {PROFILE_RANKS.map((r) => (
             <SoftSelectItem key={r} value={r}>
               {r}
@@ -167,6 +189,25 @@ export function ProfileForm({
           ))}
         </SoftSelect>
       </Field>
+
+      {MYTHIC_RANKS.has(currentRank) ? (
+        <Field label="Jumlah Bintang" required>
+          <input
+            className="soft-input"
+            type="number"
+            min={0}
+            max={9999}
+            step={1}
+            placeholder="Contoh: 125"
+            value={currentRankStars}
+            onChange={(e) => setCurrentRankStars(e.target.value)}
+            required
+          />
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Dipakai untuk sortir pemain dengan rank Mythic ke atas.
+          </p>
+        </Field>
+      ) : null}
 
       <Field label="Mode registrasi tournament" required>
         <div className="grid gap-2 sm:grid-cols-2">

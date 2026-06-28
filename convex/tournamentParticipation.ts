@@ -32,6 +32,21 @@ function mapProfileRole(role?: string): string {
   }
 }
 
+function isMythicRank(rank?: string): boolean {
+  return (
+    rank === "Mythic" ||
+    rank === "Mythical Honor" ||
+    rank === "Mythical Glory" ||
+    rank === "Mythical Immortal"
+  );
+}
+
+function rankStarsFromProfile(profile: any): number | undefined {
+  if (!isMythicRank(profile.currentRank)) return undefined;
+  const stars = profile.currentRankStars;
+  return Number.isInteger(stars) && stars >= 0 && stars <= 9999 ? stars : 0;
+}
+
 function assertEditablePlayer(player: { teamName?: string }) {
   if ((player.teamName ?? "").trim()) {
     throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
@@ -85,6 +100,7 @@ function playerPatchFromProfile(profile: any, mode: "solo" | "party") {
     mainRole: mapProfileRole(profile.mainRole),
     secondaryRole: profile.secondaryRole ? mapProfileRole(profile.secondaryRole) : "",
     rank: profile.currentRank,
+    rankStars: rankStarsFromProfile(profile),
     status: "Ready",
     isValid: true,
     clerkUserId: profile.clerkUserId,

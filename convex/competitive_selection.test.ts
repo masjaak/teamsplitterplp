@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   getCompetitiveRankScore,
+  getCompetitiveSelectionPatch,
+  normalizeCompetitiveSelectionStatus,
   previewCompetitiveSelection,
   type CompetitiveSelectionPlayer,
 } from "./competitive_selection";
@@ -15,6 +17,7 @@ function player(
     nickname: opts.nickname ?? `Nick ${id}`,
     mainRole: opts.mainRole ?? "Roamer",
     rank: opts.rank ?? "Mythic",
+    rankStars: opts.rankStars,
     status: opts.status ?? "Ready",
     isValid: opts.isValid ?? true,
     createdAt: opts.createdAt ?? 1000,
@@ -73,6 +76,31 @@ describe("competitive selection preview", () => {
     ]);
 
     expect(result.map((row) => row.playerId)).toEqual(["a", "c", "b"]);
+  });
+
+  it("defaults missing rankStars to 0 and exposes stars for Mythic-level ranks", () => {
+    const [row] = previewCompetitiveSelection([player("a", { rank: "Mythic" })]);
+
+    expect(row.rankStars).toBe(0);
+    expect(row.rankScore).toBe(700000);
+  });
+
+  it("orders the same rank by higher rankStars first", () => {
+    const result = previewCompetitiveSelection([
+      player("low-stars", { rank: "Mythical Immortal", rankStars: 110 }),
+      player("high-stars", { rank: "Mythical Immortal", rankStars: 150 }),
+    ]);
+
+    expect(result.map((row) => row.playerId)).toEqual(["high-stars", "low-stars"]);
+  });
+
+  it("does not let lower-rank stars beat a higher rank tier", () => {
+    const result = previewCompetitiveSelection([
+      player("glory-many-stars", { rank: "Mythical Glory", rankStars: 9999 }),
+      player("immortal-no-stars", { rank: "Mythical Immortal", rankStars: 0 }),
+    ]);
+
+    expect(result.map((row) => row.playerId)).toEqual(["immortal-no-stars", "glory-many-stars"]);
   });
 
   it("marks missing role as Needs Review", () => {
@@ -136,8 +164,56 @@ describe("competitive selection preview", () => {
       "rank",
       "rankPositionInRole",
       "rankScore",
+      "rankStars",
       "selectionReason",
       "selectionStatus",
     ]);
+  });
+
+  it("accepts only explicit saved selection statuses", () => {
+    expect(normalizeCompetitiveSelectionStatus("Selected")).toBe("Selected");
+    expect(normalizeCompetitiveSelectionStatus("Waitlist")).toBe("Waitlist");
+    expect(normalizeCompetitiveSelectionStatus("Needs Review")).toBe("Needs Review");
+    expect(normalizeCompetitiveSelectionStatus("Eliminated")).toBe("Eliminated");
+    expect(() => normalizeCompetitiveSelectionStatus("Ready")).toThrow(
+      "Status seleksi tidak valid.",
+    );
+  });
+
+  it("builds override patches without mutating player assignment fields", () => {
+    const patch = getCompetitiveSelectionPatch({
+      selectionStatus: "Selected",
+      overrideReason: "Admin judgement",
+      now: 1234,
+    });
+
+    expect(patch).toEqual({
+      selectionStatus: "Selected",
+      manualOverride: true,
+      overrideReason: "Admin judgement",
+      updatedAt: 1234,
+    });
+    expect(patch).not.toHaveProperty("status");
+    expect(patch).not.toHaveProperty("teamName");
+    expect(patch).not.toHaveProperty("assignedRole");
+  });
+
+  it("builds reset override patches without mutating player assignment fields", () => {
+    const patch = getCompetitiveSelectionPatch({
+      selectionStatus: "Waitlist",
+      overrideReason: "",
+      resetOverride: true,
+      now: 5678,
+    });
+
+    expect(patch).toEqual({
+      selectionStatus: "Waitlist",
+      manualOverride: false,
+      overrideReason: undefined,
+      updatedAt: 5678,
+    });
+    expect(patch).not.toHaveProperty("status");
+    expect(patch).not.toHaveProperty("teamName");
+    expect(patch).not.toHaveProperty("assignedRole");
   });
 });
