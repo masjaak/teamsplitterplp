@@ -1,44 +1,68 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(new URL("./PublicLanding.tsx", import.meta.url), "utf8");
+const source = readFileSync(
+  new URL("../features/landing/LandingPage.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("PublicLanding content contract", () => {
-  it("keeps the public landing focused on PLP onboarding and community value", () => {
+  it("keeps the public landing focused on PLP editorial sports community value", () => {
     expect(source).toContain("Pak Login Pak");
-    expect(source).toContain("KOMUNITAS MLBB BAPAK-BAPAK");
-    expect(source).toContain("Room mabar lebih gampang");
-    expect(source).toContain("TURNAMEN KOMUNITAS");
-    expect(source).toContain("CARA KERJANYA");
-    expect(source).toContain("Map Member");
-    expect(source).toContain("Mabar rapi. Turnamen jalan.");
+    expect(source).toContain("MABAR RAPI.");
+    expect(source).toContain("TURNAMEN SERU.");
+    expect(source).toContain("KOMUNITAS SOLID.");
+    expect(source).toContain("komunitas MLBB bapak-bapak");
+    expect(source).toContain("Mabar Terjadwal");
+    expect(source).toContain("Turnamen Internal");
+    expect(source).toContain("Komunitas Anti Toxic");
+    expect(source).toContain("SIAP LOGIN BARENG BAPAK-BAPAK?");
   });
 
   it("keeps public visitor CTAs on existing routes", () => {
-    expect(source).toContain('to="/sign-up"');
     expect(source).toContain('to="/sign-in"');
     expect(source).toContain('to="/jadwal"');
-    expect(source).toContain('to="/map"');
-    expect(source).toContain('to="/turnamen"');
+    expect(source).toContain('to="/distribution-map"');
+    expect(source).toContain('to: "/turnamen"');
+    expect(source).toContain('to: "/history"');
+    expect(source).not.toContain('to="/admin"');
   });
 
-  it("keeps the V3 editorial structure image-led and distinct from the app dashboard", () => {
-    expect(source).toContain("plp-hero-editorial");
-    expect(source).toContain("plp-hero-media");
-    expect(source).toContain("plp-proof-strip");
-    expect(source).toContain("plp-experience-section");
-    expect(source).toContain("plp-feature-rows");
-    expect(source).toContain("plp-tournament-feature");
-    expect(source).toContain("plp-community-voice");
-    expect(source).toContain("plp-faq-section");
-    expect(source).toContain("plp-final-cta");
+  it("renders the required A through H editorial sections in order", () => {
+    const sections = [
+      "A / Hero",
+      "B / Community",
+      "C / Mabar & Turnamen",
+      "D / Fitur Apps",
+      "E / Sebaran Member",
+      "F / Community Voice",
+      "G / FAQ",
+      "H / Contact / CTA",
+    ];
+
+    const orderStart = source.indexOf("LANDING_SECTION_ORDER");
+    expect(orderStart).toBeGreaterThan(-1);
+
+    let cursor = orderStart;
+    for (const section of sections) {
+      const nextIndex = source.indexOf(section, cursor);
+      expect(nextIndex).toBeGreaterThanOrEqual(cursor);
+      cursor = nextIndex + section.length;
+    }
+  });
+
+  it("keeps the landing image-led, section-marked, and socially connected", () => {
+    expect(source).toContain("landing-shell");
+    expect(source).toContain("landing-hero");
+    expect(source).toContain("landing-card-cluster");
+    expect(source).toContain("landing-dotted");
+    expect(source).toContain("landing-faq-row");
+    expect(source).toContain("PAKLOGINPAK");
     expect(source).toContain("@pakloginpak");
-    expect(source.indexOf("plp-experience-section")).toBeLessThan(
-      source.indexOf("plp-feature-rows"),
-    );
-    expect(source.indexOf("plp-feature-rows")).toBeLessThan(
-      source.indexOf("plp-tournament-feature"),
-    );
-    expect(source.indexOf("plp-faq-section")).toBeLessThan(source.indexOf("plp-final-cta"));
+    expect(source).toContain("Instagram");
+    expect(source).toContain("TikTok");
+    expect(source).toContain("YouTube");
+    expect(source).toContain("Threads");
+    expect(source).toContain("Discord");
   });
 });
