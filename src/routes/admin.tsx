@@ -14,6 +14,7 @@ import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog"
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";
 import { RoomStatsCards } from "@/features/admin/rooms/RoomStatsCards";
+import { AdminEmptyCard, AdminRoomLoadingCard } from "@/features/admin/shared/AdminEmptyStates";
 import { SplitResultSection } from "@/features/admin/split/SplitResultSection";
 import type {
   BalancedCompetitiveTeamGeneration,
@@ -67,7 +68,7 @@ import {
 } from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
-import { Upload, Trash2, X, LogOut, Trophy, ChevronRight } from "lucide-react";
+import { LogOut } from "lucide-react";
 import {
   type BrandedTeam,
   BRANDED_TEAMS,
@@ -91,9 +92,6 @@ const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 // REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
 // reactive subscriptions; data updates push over the websocket
 // the moment any mutation lands. See `Dashboard()` below.
-
-const ROOM_ACTION_BUTTON_CLASS =
-  "room-action-button inline-flex items-center justify-center rounded-[12px] border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] shadow-sm transition hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -199,7 +197,11 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <main className="page-shell calm flex items-center justify-center">
-      <form onSubmit={submit} className="soft-card mx-auto w-full max-w-[420px] p-7">
+      <form
+        onSubmit={submit}
+        className="soft-card mx-auto w-full p-6 sm:p-7"
+        style={{ maxWidth: "min(420px, calc(100vw - 32px))" }}
+      >
         <h1 className="hero-display-md" style={{ color: "var(--card-text)" }}>
           Admin Dashboard
         </h1>
@@ -1111,21 +1113,15 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {/* Below sections only render when a room is selected */}
         {roomsLoadError ? (
-          <EmptyCard>
+          <AdminEmptyCard>
             {roomsLoadError} Refresh halaman atau login ulang kalau sesi admin sudah kedaluwarsa.
-          </EmptyCard>
+          </AdminEmptyCard>
         ) : loading && !selectedRoom ? (
-          <div className="mt-4 soft-card p-4">
-            <div className="space-y-3">
-              <div className="h-3 w-44 rounded bg-[var(--surface-frame)] animate-pulse" />
-              <div className="h-3 w-72 rounded bg-[var(--surface-frame)] animate-pulse" />
-              <div className="h-3 w-52 rounded bg-[var(--surface-frame)] animate-pulse" />
-            </div>
-          </div>
+          <AdminRoomLoadingCard />
         ) : !selectedRoom ? (
-          <EmptyCard>
+          <AdminEmptyCard>
             Belum ada room aktif. Buat room mabar dulu untuk mulai mengumpulkan player.
-          </EmptyCard>
+          </AdminEmptyCard>
         ) : (
           <>
             {/* Status card */}
@@ -1271,31 +1267,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
-  );
-}
-
-function EmptyCard({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-6 soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
-}
-
-function SettingField({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className={`block ${className ?? ""}`}>
-      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-    </label>
   );
 }
 

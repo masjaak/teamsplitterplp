@@ -32,7 +32,7 @@ describe("admin action button visibility", () => {
     ]) {
       expect(`${adminRoute}\n${adminRoomSection}`).toContain(label);
     }
-    expect(adminRoute).toContain("room-action-button");
+    expect(adminRoomSection).toContain("room-action-button");
     expect(adminRoomSection).toContain("room-action-button-destructive");
   });
 });
