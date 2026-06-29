@@ -366,7 +366,12 @@ function RootComponent() {
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
-  const showBootSplash = !isSsoCallback && (!clerkLoaded || !bootHoldElapsed);
+  // Public marketing (/, /about, /faq, etc.) and public room (/room/:code)
+  // routes render WITHOUT Clerk — visitors must never be blocked by auth
+  // infra on pages that don't require sign-in.
+  const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute;
+  const showBootSplash =
+    !isSsoCallback && !canRenderWithoutAuth && (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
     if (clerkLoaded) return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
@@ -445,6 +450,11 @@ function RootComponent() {
           ) : (
             <PlpSplash />
           ))}
+        {/* Public routes bypass: render immediately when Clerk is not
+            yet loaded so the landing page / public rooms are never
+            blocked by auth infrastructure. When Clerk loads, this
+            branch disappears and <ClerkLoaded> takes over normally. */}
+        {!clerkLoaded && canRenderWithoutAuth && <Outlet />}
         <ClerkLoaded>
           <GlobalPortalGate pathname={pathname}>
             <Show when="signed-in">
