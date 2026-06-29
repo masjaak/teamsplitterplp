@@ -450,11 +450,11 @@ function RootComponent() {
           ) : (
             <PlpSplash />
           ))}
-        {/* Public routes bypass: render immediately when Clerk is not
-            yet loaded so the landing page / public rooms are never
-            blocked by auth infrastructure. When Clerk loads, this
-            branch disappears and <ClerkLoaded> takes over normally. */}
-        {!clerkLoaded && canRenderWithoutAuth && <Outlet />}
+        {!clerkLoaded && canRenderWithoutAuth && (
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
+        )}
         <ClerkLoaded>
           <GlobalPortalGate pathname={pathname}>
             <Show when="signed-in">
@@ -470,7 +470,9 @@ function RootComponent() {
               isAdminRoute ||
               isPublicMarketingRoute ||
               isAuthCallbackRoute ? (
-                <Outlet />
+                <RouteErrorBoundary>
+                  <Outlet />
+                </RouteErrorBoundary>
               ) : (
                 <>
                   {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}

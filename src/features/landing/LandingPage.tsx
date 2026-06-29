@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
   ArrowUpRight,
   BellRing,
@@ -187,7 +188,21 @@ export const LANDING_SECTION_ORDER = [
   "H / Contact / CTA",
 ] as const;
 
+export interface PublicLandingProps {
+  dist?: Distribution;
+  settings?: CommunitySettings | null;
+  tournaments?: Tournament[];
+}
+
 export function PublicLanding() {
+  return (
+    <RouteErrorBoundary fallback={<PublicLandingContent />}>
+      <PublicLandingWithQueries />
+    </RouteErrorBoundary>
+  );
+}
+
+function PublicLandingWithQueries() {
   const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
     | Distribution
     | undefined;
@@ -199,6 +214,10 @@ export function PublicLanding() {
     | Tournament[]
     | undefined;
 
+  return <PublicLandingContent dist={dist} settings={settings} tournaments={tournaments} />;
+}
+
+export function PublicLandingContent({ dist, settings, tournaments }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const proofStats = [
     {
