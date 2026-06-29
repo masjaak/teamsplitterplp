@@ -1181,6 +1181,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               teamSize={competitiveTeamSize}
               includeFlex={competitiveIncludeFlex}
               includeWaitlist={competitiveIncludeWaitlist}
+              savedSelectionCount={competitiveSaved?.length ?? 0}
               generation={competitiveTeamGeneration}
               applyPreview={competitiveApplyPreview}
               disabled={!sessionToken}

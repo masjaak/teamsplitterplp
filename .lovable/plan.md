@@ -45,7 +45,7 @@ This matches the user's explicit note: "This is not meant for high security, onl
 - `src/routes/admin.tsx` — PIN gate + dashboard (single route, gate toggles via local state; PIN `paklogin21` stored as constant)
 
 ### State / data
-- Direct Supabase browser client (`@/integrations/supabase/client`) — simple reads/writes
+- Convex client mutations and queries — simple reads/writes
 - No server functions needed (per-spec security model is intentionally light)
 
 ---

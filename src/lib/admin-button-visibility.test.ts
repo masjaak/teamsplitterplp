@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 const adminRoute = readFileSync("src/routes/admin.tsx", "utf8");
 const adminRoomSection = readFileSync("src/features/admin/rooms/RoomSection.tsx", "utf8");
+const competitiveTeamPanel = readFileSync(
+  "src/features/admin/competitive/CompetitiveTeamPanel.tsx",
+  "utf8",
+);
 const tournamentBuilder = readFileSync("src/components/bracket/TournamentBuilderPanel.tsx", "utf8");
 
 describe("admin action button visibility", () => {
@@ -34,5 +38,13 @@ describe("admin action button visibility", () => {
     }
     expect(adminRoomSection).toContain("room-action-button");
     expect(adminRoomSection).toContain("room-action-button-destructive");
+  });
+
+  it("keeps Generate Team Kompetitif visibly styled and gated by saved selection", () => {
+    expect(competitiveTeamPanel).toContain("Generate Team Kompetitif");
+    expect(competitiveTeamPanel).toContain("soft-button-primary");
+    expect(competitiveTeamPanel).toContain("savedSelectionCount");
+    expect(competitiveTeamPanel).toContain("hasSavedSelection");
+    expect(adminRoute).toContain("savedSelectionCount={competitiveSaved?.length ?? 0}");
   });
 });

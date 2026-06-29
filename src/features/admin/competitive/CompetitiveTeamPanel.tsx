@@ -11,6 +11,7 @@ export function CompetitiveTeamPanel({
   teamSize,
   includeFlex,
   includeWaitlist,
+  savedSelectionCount,
   generation,
   applyPreview,
   disabled,
@@ -28,6 +29,7 @@ export function CompetitiveTeamPanel({
   teamSize: number;
   includeFlex: boolean;
   includeWaitlist: boolean;
+  savedSelectionCount: number;
   generation: BalancedCompetitiveTeamGeneration | null | undefined;
   applyPreview: CompetitiveApplyPreview | undefined;
   disabled: boolean;
@@ -41,6 +43,12 @@ export function CompetitiveTeamPanel({
   onReset: () => void;
   onApply: () => void;
 }) {
+  const hasSavedSelection = savedSelectionCount > 0;
+  const generateDisabled = disabled || saving || applying || !hasSavedSelection;
+  const helperText = !hasSavedSelection
+    ? "Jalankan Simpan / Jalankan Seleksi dulu sebelum generate team kompetitif."
+    : `${savedSelectionCount.toLocaleString("id-ID")} pemain seleksi tersimpan siap digenerate.`;
+
   return (
     <section className="mb-6">
       <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(280px,1fr)_auto] xl:items-start">
@@ -102,8 +110,8 @@ export function CompetitiveTeamPanel({
             <button
               type="button"
               onClick={onGenerate}
-              disabled={disabled || saving || applying}
-              className="soft-button-primary !min-h-10 w-full !px-5 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
+              disabled={generateDisabled}
+              className="soft-button-primary inline-flex !min-h-10 w-full items-center justify-center !px-5 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
             >
               {saving ? "Generate..." : "Generate Team"}
             </button>
@@ -117,6 +125,16 @@ export function CompetitiveTeamPanel({
             </button>
           </div>
         </div>
+      </div>
+
+      <div
+        className={`mb-3 rounded-[12px] border p-3 text-sm ${
+          hasSavedSelection
+            ? "border-emerald-300/60 bg-emerald-50 text-emerald-900"
+            : "border-amber-300/60 bg-amber-50 text-amber-900"
+        }`}
+      >
+        {helperText}
       </div>
 
       <div className="mb-3 rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
