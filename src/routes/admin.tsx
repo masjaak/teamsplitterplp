@@ -4,6 +4,8 @@ import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
+import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
+import { AdminSessionLabelControl } from "@/features/admin/audit/AdminSessionLabelControl";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
@@ -55,8 +57,7 @@ import {
   describeAdminAuthError,
 } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
-import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
-import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
+import { logAdminAction } from "@/lib/audit-log";
 import {
   splitTeams,
   splitTeamsIncremental,
@@ -66,7 +67,7 @@ import {
 } from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
-import { Upload, Trash2, X, Lock, LogOut, Trophy, ChevronRight } from "lucide-react";
+import { Upload, Trash2, X, LogOut, Trophy, ChevronRight } from "lucide-react";
 import {
   type BrandedTeam,
   BRANDED_TEAMS,
@@ -1191,7 +1192,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             {/* Riwayat Admin — last 20 audit-log entries for this
              * room. Collapsed by default. Stamps actorLabel from the
              * AdminSessionLabelControl above. */}
-            <AuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
+            <AdminAuditLogPanel roomId={selectedRoom.id} reloadSignal={players} />
 
             {/* Potential duplicates — nickname look-alikes (likely one
              * person registered twice). Review + remove before splitting. */}
@@ -1295,105 +1296,6 @@ function SettingField({
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
-  );
-}
-
-// ============================================================================
-// Admin session label + Audit log panel
-// ============================================================================
-//
-// Lightweight accountability layer (NOT auth). The label stamps each
-// admin-initiated mutation as an entry in the auditLogs Convex table;
-// the panel reads the latest 20 entries scoped to the active room.
-// All localStorage / mutation logic lives in src/lib/admin-session.ts
-// + src/lib/audit-log.ts; this module is just the UI layer.
-
-function AdminSessionLabelControl({ value }: { value: string }) {
-  // Read-only indicator. Identity is driven by the logged-in admin
-  // account (synced from the `admins` record via getCurrentAdmin), so
-  // it can't be hand-edited here — that keeps Riwayat Admin honest.
-  return (
-    <div
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)]"
-      title="Identitas admin yang sedang login — tercatat di Riwayat Admin."
-    >
-      <Lock className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden />
-      Admin aktif: <span className="text-[var(--ink)]">{value}</span>
-    </div>
-  );
-}
-
-function AuditLogPanel({
-  roomId,
-  reloadSignal,
-}: {
-  roomId: string;
-  // Reactivity proxy — when this reference changes the panel re-fetches
-  // (admin actions usually mutate the players array, so this is "did
-  // anything happen recently?" without a heavy live subscription).
-  reloadSignal: unknown;
-}) {
-  const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<AuditLogRow[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!open) return;
-    setLoading(true);
-    (async () => {
-      const fetched = await listAuditLogsByRoom(roomId, 20);
-      if (cancelled) return;
-      setRows(fetched);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, roomId, reloadSignal]);
-
-  return (
-    <section className="mb-6 soft-card p-4">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 text-left"
-        aria-expanded={open}
-      >
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-            Riwayat Admin
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            20 aksi admin terakhir di room ini. Bukan login — hanya label dari kolom &ldquo;Admin
-            aktif&rdquo;.
-          </p>
-        </div>
-        <span className="shrink-0 text-xs font-semibold text-[var(--ink-secondary)]">
-          {open ? "Tutup" : "Buka"}
-        </span>
-      </button>
-      {open && (
-        <div className="mt-3 border-t border-[var(--line)] pt-3">
-          {loading ? (
-            <div className="text-xs text-muted-foreground">Memuat...</div>
-          ) : rows.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Belum ada aksi admin di room ini.</div>
-          ) : (
-            <ul className="space-y-1.5">
-              {rows.map((r) => (
-                <li
-                  key={r._id}
-                  className="rounded-md bg-[var(--surface-frame)] px-3 py-1.5 text-xs text-[var(--ink-secondary)]"
-                >
-                  {formatAuditLine(r)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </section>
   );
 }
 
