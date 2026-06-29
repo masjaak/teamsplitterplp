@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const adminRoute = readFileSync("src/routes/admin.tsx", "utf8");
+const adminRoomSection = readFileSync("src/features/admin/rooms/RoomSection.tsx", "utf8");
 const tournamentBuilder = readFileSync("src/components/bracket/TournamentBuilderPanel.tsx", "utf8");
 
 describe("admin action button visibility", () => {
@@ -29,9 +30,9 @@ describe("admin action button visibility", () => {
       "Hapus Room",
       "Refresh",
     ]) {
-      expect(adminRoute).toContain(label);
+      expect(`${adminRoute}\n${adminRoomSection}`).toContain(label);
     }
     expect(adminRoute).toContain("room-action-button");
-    expect(adminRoute).toContain("room-action-button-destructive");
+    expect(adminRoomSection).toContain("room-action-button-destructive");
   });
 });
