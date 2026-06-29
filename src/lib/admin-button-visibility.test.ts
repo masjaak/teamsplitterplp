@@ -7,6 +7,10 @@ const competitiveTeamPanel = readFileSync(
   "src/features/admin/competitive/CompetitiveTeamPanel.tsx",
   "utf8",
 );
+const competitiveApplyPanel = readFileSync(
+  "src/features/admin/competitive/CompetitiveApplyPanel.tsx",
+  "utf8",
+);
 const tournamentBuilder = readFileSync("src/components/bracket/TournamentBuilderPanel.tsx", "utf8");
 
 describe("admin action button visibility", () => {
@@ -46,5 +50,33 @@ describe("admin action button visibility", () => {
     expect(competitiveTeamPanel).toContain("savedSelectionCount");
     expect(competitiveTeamPanel).toContain("hasSavedSelection");
     expect(adminRoute).toContain("savedSelectionCount={competitiveSaved?.length ?? 0}");
+  });
+
+  it("keeps Reset Team Kompetitif text inside a visibly styled button", () => {
+    const resetIndex = competitiveTeamPanel.indexOf("Reset Team Kompetitif");
+    expect(resetIndex).toBeGreaterThan(0);
+    const surroundingButton = competitiveTeamPanel.slice(Math.max(0, resetIndex - 500), resetIndex);
+
+    expect(surroundingButton).toContain("btn-secondary");
+    expect(surroundingButton).toContain("inline-flex");
+    expect(surroundingButton).toContain("items-center");
+    expect(surroundingButton).toContain("justify-center");
+    expect(surroundingButton).toContain("min-w-fit");
+    expect(surroundingButton).toContain("whitespace-normal");
+  });
+
+  it("keeps Terapkan ke Hasil Split Team inside a visibly styled button", () => {
+    const applyIndex = competitiveApplyPanel.lastIndexOf("Terapkan ke Hasil Split Team");
+    expect(applyIndex).toBeGreaterThan(0);
+    const surroundingButton = competitiveApplyPanel.slice(
+      Math.max(0, applyIndex - 500),
+      applyIndex,
+    );
+
+    expect(surroundingButton).toContain("bg-amber-600");
+    expect(surroundingButton).toContain("inline-flex");
+    expect(surroundingButton).toContain("items-center");
+    expect(surroundingButton).toContain("justify-center");
+    expect(surroundingButton).toContain("whitespace-normal");
   });
 });

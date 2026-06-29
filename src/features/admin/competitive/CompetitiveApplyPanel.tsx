@@ -42,7 +42,7 @@ export function CompetitiveApplyPanel({
           type="button"
           onClick={onApply}
           disabled={disabled || saving || applying || !generation}
-          className="h-10 rounded-[10px] bg-amber-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50 md:justify-self-end"
+          className="inline-flex min-h-10 w-full items-center justify-center whitespace-normal rounded-[10px] bg-amber-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50 md:w-auto md:justify-self-end"
         >
           {applying ? "Menerapkan..." : "Terapkan ke Hasil Split Team"}
         </button>

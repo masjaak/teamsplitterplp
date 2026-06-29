@@ -106,12 +106,12 @@ export function CompetitiveTeamPanel({
             />
             Waitlist
           </label>
-          <div className="grid gap-2 sm:col-span-4 sm:grid-cols-[auto_auto] sm:justify-end xl:col-span-1 xl:flex xl:items-center xl:justify-end">
+          <div className="flex flex-wrap gap-2 sm:col-span-4 sm:justify-end xl:col-span-1 xl:items-center xl:justify-end">
             <button
               type="button"
               onClick={onGenerate}
               disabled={generateDisabled}
-              className="soft-button-primary inline-flex !min-h-10 w-full items-center justify-center !px-5 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
+              className="soft-button-primary inline-flex !min-h-10 w-full min-w-fit items-center justify-center whitespace-normal !px-5 !py-2 text-center text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:!w-auto"
             >
               {saving ? "Generate..." : "Generate Team"}
             </button>
@@ -119,7 +119,7 @@ export function CompetitiveTeamPanel({
               type="button"
               onClick={onReset}
               disabled={disabled || saving || applying || !generation}
-              className="btn-secondary h-9 w-full !px-3 !py-2 text-xs text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="btn-secondary inline-flex min-h-9 w-full min-w-fit items-center justify-center whitespace-normal !px-3 !py-2 text-center text-xs text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Reset Team Kompetitif
             </button>
