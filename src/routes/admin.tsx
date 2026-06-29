@@ -12,6 +12,7 @@ import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
 import { AdminAnnouncementsSection } from "@/features/admin/announcements/AdminAnnouncementsSection";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
+import { createPlayerFallbackSnapshot } from "@/features/admin/players/playerFallback";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";
 import { RoomStatsCards } from "@/features/admin/rooms/RoomStatsCards";
 import { AdminEmptyCard, AdminRoomLoadingCard } from "@/features/admin/shared/AdminEmptyStates";
@@ -22,7 +23,7 @@ import type {
   CompetitiveSelectionPreviewRow,
   CompetitiveSelectionStatus,
 } from "@/features/admin/competitive/types";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation } from "convex/react";
 import { anyApi } from "convex/server";
@@ -411,6 +412,22 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     [manualPlayers, playerRows],
   );
   const validCount = validCountRaw ?? manualValidCount ?? 0;
+  const loadPlayerFallbackForRoom = useCallback(async (roomCode: string) => {
+    const [fallbackRows, fallbackCount] = await Promise.all([
+      fetchPlayersByRoomHttp(roomCode),
+      countValidPlayersByRoomHttp(roomCode).catch(() => 0),
+    ]);
+    return createPlayerFallbackSnapshot(fallbackRows, fallbackCount);
+  }, []);
+  const refreshPlayerFallbackForRoom = useCallback(
+    async (roomCode: string) => {
+      const snapshot = await loadPlayerFallbackForRoom(roomCode);
+      setManualPlayers(snapshot.players);
+      setManualValidCount(snapshot.validCount);
+      setPlayersLoadError(null);
+    },
+    [loadPlayerFallbackForRoom],
+  );
   const competitivePreview = useQuery(
     anyApi.competitive_selection.previewByRoom,
     selectedRoom && sessionToken && competitivePreviewRequested
@@ -597,14 +614,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     let cancelled = false;
     const roomCode = selectedRoom.roomCode;
     const t = window.setTimeout(() => {
-      Promise.all([
-        fetchPlayersByRoomHttp(roomCode),
-        countValidPlayersByRoomHttp(roomCode).catch(() => 0),
-      ])
-        .then(([fallbackPlayers, fallbackCount]) => {
+      loadPlayerFallbackForRoom(roomCode)
+        .then((snapshot) => {
           if (!cancelled) {
-            setManualPlayers(fallbackPlayers);
-            setManualValidCount(fallbackCount);
+            setManualPlayers(snapshot.players);
+            setManualValidCount(snapshot.validCount);
             setPlayersLoadError(null);
           }
         })
@@ -620,7 +634,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [playerRows, selectedRoom]);
+  }, [loadPlayerFallbackForRoom, playerRows, selectedRoom]);
 
   // Persist selected room ID across sessions for the same browser.
   useEffect(() => {
@@ -660,11 +674,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     void _showSpinner;
     setRefreshing(true);
     try {
-      const freshRooms = await listRoomsHttp();
-      setManualRooms(freshRooms);
-      setRoomsLoadError(null);
-    } catch (err) {
-      setRoomsLoadError(extractErrorMessage(err, "Gagal memuat ulang room staging."));
+      try {
+        const freshRooms = await listRoomsHttp();
+        setManualRooms(freshRooms);
+        setRoomsLoadError(null);
+      } catch (err) {
+        setRoomsLoadError(extractErrorMessage(err, "Gagal memuat ulang room staging."));
+      }
+      if (selectedRoom && playerRows === undefined) {
+        try {
+          await refreshPlayerFallbackForRoom(selectedRoom.roomCode);
+        } catch (err) {
+          setPlayersLoadError(extractErrorMessage(err, "Gagal memuat ulang player room staging."));
+        }
+      }
     } finally {
       setRefreshing(false);
     }
@@ -1252,7 +1275,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           onClose={() => setManualAddOpen(false)}
           onAdded={() => {
             setManualAddOpen(false);
-            reload(false);
+            if (playerRows === undefined) {
+              void refreshPlayerFallbackForRoom(selectedRoom.roomCode);
+            }
+            void reload(false);
           }}
         />
       )}

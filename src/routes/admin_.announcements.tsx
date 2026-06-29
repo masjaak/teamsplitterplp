@@ -68,6 +68,8 @@ type AudienceStats = {
   totalProfiles: number;
   activeMembers: number;
   notificationMembers: number;
+  pushActiveMembers: number;
+  activePushDevices: number;
   pushSubscribers: number;
   pushUsers: number;
   targetMembers: number;
@@ -117,9 +119,7 @@ function AnnouncementsPanel() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const generateUploadUrl = useMutation(
-    anyApi.push.generateAnnouncementImageUploadUrl,
-  );
+  const generateUploadUrl = useMutation(anyApi.push.generateAnnouncementImageUploadUrl);
   // Convex client for the imperative `query()` call inside the upload
   // handler — useQuery is reactive and we only need the resolved URL
   // once, right after upload commits.
@@ -159,10 +159,10 @@ function AnnouncementsPanel() {
       if (!res.ok) throw new Error("Upload gagal: " + res.status);
       const { storageId } = (await res.json()) as { storageId: string };
       // One-shot query to resolve storageId → public URL.
-      const resolved = (await convex.query(
-        anyApi.push.getAnnouncementImageUrl,
-        { adminToken, storageId },
-      )) as string | null;
+      const resolved = (await convex.query(anyApi.push.getAnnouncementImageUrl, {
+        adminToken,
+        storageId,
+      })) as string | null;
       if (!resolved) throw new Error("Gak dapet URL image");
       setImageUrl(resolved);
       setPreviewUrl(resolved);
@@ -274,11 +274,18 @@ function AnnouncementsPanel() {
                 </span>{" "}
                 <Users className="inline h-3.5 w-3.5" aria-hidden />
                 <span className="ml-1 text-[var(--ink-muted)]">
-                  ({audience.pushSubscribers} device push aktif)
+                  {audience.pushActiveMembers} member push aktif · {audience.activePushDevices}{" "}
+                  device aktif
                 </span>
               </>
             )}
           </p>
+          {audience !== undefined && audience.activePushDevices > audience.pushActiveMembers && (
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              Device bisa lebih dari member karena satu member bisa login di beberapa browser atau
+              perangkat.
+            </p>
+          )}
           {loading && (
             <p className="mt-2 text-xs text-[var(--ink-muted)]">
               {slowLoading
@@ -354,11 +361,7 @@ function AnnouncementsPanel() {
             </p>
             {previewUrl ? (
               <div className="relative mt-1.5 overflow-hidden rounded-xl border border-[var(--line)]">
-                <img
-                  src={previewUrl}
-                  alt="Preview"
-                  className="aspect-[2/1] w-full object-cover"
-                />
+                <img src={previewUrl} alt="Preview" className="aspect-[2/1] w-full object-cover" />
                 <button
                   type="button"
                   onClick={handleClearImage}
@@ -452,7 +455,6 @@ function AnnouncementsPanel() {
   );
 }
 
-
 // ---------------------------------------------------------------------------
 // AnnouncementHistoryItem — one row in the history list with an
 // expandable per-recipient delivery report. Failed entries surface
@@ -486,9 +488,7 @@ function AnnouncementHistoryItem({
   // history list cheap when admin scrolls without inspecting.
   const deliveries = useQuery(
     anyApi.push.listDeliveriesForAnnouncement,
-    expanded && adminToken
-      ? { adminToken, announcementId: a._id }
-      : "skip",
+    expanded && adminToken ? { adminToken, announcementId: a._id } : "skip",
   ) as DeliveryRow[] | undefined;
 
   const handleDelete = async () => {
@@ -536,9 +536,7 @@ function AnnouncementHistoryItem({
         </div>
       </div>
       <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">{a.body}</p>
-      {a.link && (
-        <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>
-      )}
+      {a.link && <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">→ {a.link}</p>}
       {a.imageUrl && (
         <a
           href={a.imageUrl}
@@ -552,12 +550,8 @@ function AnnouncementHistoryItem({
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <p className="text-[11px]">
           <span className="text-emerald-700">✓ {a.successCount}</span>
-          {a.failureCount > 0 && (
-            <span className="ml-2 text-red-700">✗ {a.failureCount}</span>
-          )}
-          <span className="ml-2 text-[var(--ink-muted)]">
-            / {a.recipientCount} member target
-          </span>
+          {a.failureCount > 0 && <span className="ml-2 text-red-700">✗ {a.failureCount}</span>}
+          <span className="ml-2 text-[var(--ink-muted)]">/ {a.recipientCount} member target</span>
         </p>
         {a.failureCount > 0 ? (
           <button
@@ -588,17 +582,11 @@ function AnnouncementHistoryItem({
             });
             if (state.kind === "loading") {
               return (
-                <p className="p-2 text-xs text-[var(--ink-muted)]">
-                  Memuat detail pengiriman…
-                </p>
+                <p className="p-2 text-xs text-[var(--ink-muted)]">Memuat detail pengiriman…</p>
               );
             }
             if (state.kind === "legacy" || state.kind === "none") {
-              return (
-                <p className="p-2 text-xs text-[var(--ink-muted)]">
-                  {state.message}
-                </p>
-              );
+              return <p className="p-2 text-xs text-[var(--ink-muted)]">{state.message}</p>;
             }
             // has-rows — failed first (server sorts), then the rest.
             const rows = deliveries ?? [];
@@ -612,10 +600,7 @@ function AnnouncementHistoryItem({
                 )}
                 <ul className="divide-y divide-[var(--line)]">
                   {rows.map((d) => (
-                    <li
-                      key={d._id}
-                      className="flex items-start gap-2 px-2 py-2 text-[11px]"
-                    >
+                    <li key={d._id} className="flex items-start gap-2 px-2 py-2 text-[11px]">
                       <span
                         className={
                           "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " +
@@ -627,11 +612,7 @@ function AnnouncementHistoryItem({
                         }
                         aria-label={d.status}
                       >
-                        {d.status === "delivered"
-                          ? "✓"
-                          : d.status === "failed"
-                            ? "✕"
-                            : "—"}
+                        {d.status === "delivered" ? "✓" : d.status === "failed" ? "✕" : "—"}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold text-[var(--ink)]">

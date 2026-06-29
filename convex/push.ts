@@ -15,17 +15,58 @@ import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 
 type ProfileAudienceRow = {
+  clerkUserId: string;
   participationStatus?: string;
   allowNotifications?: boolean;
 };
 
 type PushSubscriptionAudienceRow = {
   clerkUserId: string;
+  endpoint: string;
   isActive?: boolean;
 };
 
 function isActiveSubscription(row: { isActive?: boolean }) {
   return row.isActive !== false;
+}
+
+function isValidActivePushSubscription(row: PushSubscriptionAudienceRow) {
+  return (
+    isActiveSubscription(row) && row.endpoint.trim().length > 0 && row.clerkUserId.trim().length > 0
+  );
+}
+
+export function computeAnnouncementAudienceStats(input: {
+  profiles: ProfileAudienceRow[];
+  subscriptions: PushSubscriptionAudienceRow[];
+}) {
+  const activeProfiles = input.profiles.filter(
+    (profile) => profile.participationStatus !== "paused",
+  );
+  const notificationProfiles = activeProfiles.filter((profile) => profile.allowNotifications);
+  const eligibleClerkUserIds = new Set(activeProfiles.map((profile) => profile.clerkUserId));
+  const activePushMembers = new Set<string>();
+  const uniqueActiveEndpoints = new Set<string>();
+
+  for (const subscription of input.subscriptions) {
+    if (!isValidActivePushSubscription(subscription)) continue;
+    const clerkUserId = subscription.clerkUserId.trim();
+    if (!eligibleClerkUserIds.has(clerkUserId)) continue;
+    activePushMembers.add(clerkUserId);
+    uniqueActiveEndpoints.add(subscription.endpoint.trim());
+  }
+
+  return {
+    totalProfiles: input.profiles.length,
+    activeMembers: activeProfiles.length,
+    notificationMembers: notificationProfiles.length,
+    pushActiveMembers: activePushMembers.size,
+    activePushDevices: uniqueActiveEndpoints.size,
+    // Backward-compatible names for existing callers.
+    pushSubscribers: uniqueActiveEndpoints.size,
+    pushUsers: activePushMembers.size,
+    targetMembers: input.profiles.length,
+  };
 }
 
 function getPushConfigStatus() {
@@ -196,21 +237,7 @@ async function getAudienceStats(ctx: Parameters<typeof requireAdmin>[0]) {
     ctx.db.query("profiles").collect(),
     ctx.db.query("pushSubscriptions").collect(),
   ])) as [ProfileAudienceRow[], PushSubscriptionAudienceRow[]];
-  const activeProfiles = profiles.filter((profile) => profile.participationStatus !== "paused");
-  const notificationProfiles = activeProfiles.filter((profile) => profile.allowNotifications);
-  const activeSubscriptions = subscriptions.filter(isActiveSubscription);
-  const uniquePushUsers = new Set(
-    activeSubscriptions.map((subscription) => subscription.clerkUserId),
-  );
-
-  return {
-    totalProfiles: profiles.length,
-    activeMembers: activeProfiles.length,
-    notificationMembers: notificationProfiles.length,
-    pushSubscribers: activeSubscriptions.length,
-    pushUsers: uniquePushUsers.size,
-    targetMembers: profiles.length,
-  };
+  return computeAnnouncementAudienceStats({ profiles, subscriptions });
 }
 
 export const getAnnouncementAudienceStats = query({
