@@ -3,6 +3,9 @@ import {
   derivePortalGateState,
   PORTAL_DEFAULT_TITLE,
   PORTAL_DEFAULT_SUBTITLE,
+  shouldBypassPortalGate,
+  shouldHoldPortalGateWhileLoading,
+  shouldShowPortalClosed,
   type PortalSettingsLike,
   type PortalRoute,
 } from "./portal-gate";
@@ -54,18 +57,13 @@ describe("derivePortalGateState — homepage + room-register gate behavior", () 
       expect(r.gated).toBe(true);
       if (r.gated) {
         expect(r.title).toBe("Lagi olah data S2");
-        expect(r.subtitle).toBe(
-          "Bapak admin lagi nyusun bracket, balik 5 menit lagi ya",
-        );
+        expect(r.subtitle).toBe("Bapak admin lagi nyusun bracket, balik 5 menit lagi ya");
       }
     },
   );
 
   it("falls back to defaults when message/subtext are missing", () => {
-    const r = derivePortalGateState(
-      { portalStatus: "maintenance" },
-      "homepage",
-    );
+    const r = derivePortalGateState({ portalStatus: "maintenance" }, "homepage");
     expect(r.gated).toBe(true);
     if (r.gated) {
       expect(r.title).toBe(PORTAL_DEFAULT_TITLE);
@@ -100,9 +98,9 @@ describe("derivePortalGateState — defensive defaults", () => {
   });
 
   it("treats unknown portalStatus value as open (forward-compat)", () => {
-    expect(
-      derivePortalGateState({ portalStatus: "future-state" }, "homepage"),
-    ).toEqual({ gated: false });
+    expect(derivePortalGateState({ portalStatus: "future-state" }, "homepage")).toEqual({
+      gated: false,
+    });
   });
 
   it("trims whitespace in custom message/subtitle", () => {
@@ -129,5 +127,99 @@ describe("isPortalMaintenance — server-side defense in depth helper", () => {
     expect(isPortalMaintenance({ portalStatus: "open" })).toBe(false);
     expect(isPortalMaintenance(null)).toBe(false);
     expect(isPortalMaintenance({})).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Hotfix: GLOBAL portal gate — controls the WHOLE app surface, not just
+// homepage/room. Admin + auth routes always bypass so admin can reopen.
+// ---------------------------------------------------------------------------
+
+describe("shouldBypassPortalGate", () => {
+  it("bypasses admin + auth routes (so admin can reopen + users can log in)", () => {
+    for (const p of [
+      "/admin",
+      "/admin/database-member",
+      "/admin/announcements",
+      "/sign-in",
+      "/sign-up",
+      "/sign-in/sso-callback",
+    ]) {
+      expect(shouldBypassPortalGate(p)).toBe(true);
+    }
+  });
+
+  it("does NOT bypass user-facing app/public routes", () => {
+    for (const p of [
+      "/",
+      "/about",
+      "/map",
+      "/turnamen",
+      "/faq",
+      "/members",
+      "/profile",
+      "/history",
+      "/jadwal",
+      "/complete-profile",
+      "/room/ABC",
+    ]) {
+      expect(shouldBypassPortalGate(p)).toBe(false);
+    }
+  });
+
+  it("does not let deceptive prefixes pierce the bypass", () => {
+    expect(shouldBypassPortalGate("/admins")).toBe(false);
+    expect(shouldBypassPortalGate("/sign-in-evil")).toBe(false);
+  });
+});
+
+describe("shouldHoldPortalGateWhileLoading", () => {
+  it("does not hold bypass routes while portal settings load", () => {
+    for (const p of ["/admin", "/admin/database-member", "/sign-in", "/sign-up"]) {
+      expect(shouldHoldPortalGateWhileLoading(p)).toBe(false);
+    }
+  });
+
+  it("holds public/member routes until the canonical portal status arrives", () => {
+    for (const p of ["/", "/members", "/profile", "/map", "/history", "/jadwal"]) {
+      expect(shouldHoldPortalGateWhileLoading(p)).toBe(true);
+    }
+  });
+});
+
+describe("shouldShowPortalClosed", () => {
+  it("portal OPEN → nothing closed", () => {
+    for (const p of ["/", "/map", "/members", "/profile", "/history", "/jadwal", "/turnamen"]) {
+      expect(shouldShowPortalClosed(p, OPEN)).toBe(false);
+    }
+  });
+
+  it("null/missing settings → fail open (nothing closed)", () => {
+    expect(shouldShowPortalClosed("/", null)).toBe(false);
+    expect(shouldShowPortalClosed("/", {})).toBe(false);
+  });
+
+  it("portal MAINTENANCE → blocks all non-bypass user routes", () => {
+    for (const p of [
+      "/",
+      "/about",
+      "/map",
+      "/turnamen",
+      "/faq",
+      "/members",
+      "/profile",
+      "/history",
+      "/jadwal",
+      "/complete-profile",
+      "/room/ABC",
+    ]) {
+      expect(shouldShowPortalClosed(p, MAINT)).toBe(true);
+    }
+  });
+
+  it("portal MAINTENANCE → still allows admin + auth routes", () => {
+    for (const p of ["/admin", "/admin/database-member", "/sign-in", "/sign-up"]) {
+      expect(shouldShowPortalClosed(p, MAINT)).toBe(false);
+    }
   });
 });

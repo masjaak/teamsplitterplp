@@ -1,0 +1,136 @@
+type AnyRow = Record<string, unknown>;
+
+function withDefined<T extends Record<string, unknown>>(row: T): T {
+  return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T;
+}
+
+export function toPublicPlayerRow(row: AnyRow) {
+  return withDefined({
+    _id: row._id,
+    name: row.name,
+    nickname: row.nickname,
+    mainRole: row.mainRole,
+    secondaryRole: row.secondaryRole,
+    rank: row.rank,
+    rankStars: row.rankStars,
+    status: row.status,
+    isValid: row.isValid,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    roomId: row.roomId,
+    roomCode: row.roomCode,
+    teamName: row.teamName,
+    assignedRole: row.assignedRole,
+    mood: row.mood,
+    registeredTeamName: row.registeredTeamName,
+    isCaptain: row.isCaptain,
+  });
+}
+
+export function toPublicDistributionSnapshot(row: AnyRow) {
+  return {
+    _id: row._id,
+    name: row.name,
+    status: row.status,
+    uploadedBy: "Admin",
+    uploadedAt: row.uploadedAt,
+    totalMembers: row.totalMembers,
+    totalCities: row.totalCities,
+    totalProvinces: row.totalProvinces,
+    coverage: row.coverage,
+    data: row.data,
+    createdAt: row.createdAt,
+  };
+}
+
+export function toAdminDistributionSnapshot(row: AnyRow) {
+  return withDefined({
+    _id: row._id,
+    name: row.name,
+    status: row.status,
+    uploadedBy: row.uploadedBy,
+    uploadedAt: row.uploadedAt,
+    totalMembers: row.totalMembers,
+    totalCities: row.totalCities,
+    totalProvinces: row.totalProvinces,
+    coverage: row.coverage,
+    data: row.data,
+    members: row.members,
+    createdAt: row.createdAt,
+  });
+}
+
+export function toAdminAuditRow(row: AnyRow) {
+  return withDefined({
+    _id: row._id,
+    roomId: row.roomId,
+    action: row.action,
+    actorLabel: row.actorLabel,
+    targetType: row.targetType,
+    targetId: row.targetId,
+    targetLabel: row.targetLabel,
+    before: row.before,
+    after: row.after,
+    createdAt: row.createdAt,
+  });
+}
+
+export function toPublicTournamentResponseRow(row: AnyRow) {
+  return {
+    _id: row._id,
+    response: row.response,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function toAdminTournamentResponseRow(row: AnyRow, profile: AnyRow | null | undefined) {
+  return {
+    ...toPublicTournamentResponseRow(row),
+    note: row.note ?? null,
+    ingameNickname: profile?.ingameNickname ?? "(unknown)",
+    mainRole: profile?.mainRole ?? null,
+    currentRank: profile?.currentRank ?? null,
+  };
+}
+
+export function toPublicAttendanceRow(row: AnyRow) {
+  return {
+    _id: row._id,
+    status: row.status,
+    checkInAt: row.checkInAt ?? null,
+    checkInMethod: row.checkInMethod ?? null,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function toAdminAttendanceRow(row: AnyRow, profile: AnyRow | null | undefined) {
+  return {
+    ...toPublicAttendanceRow(row),
+    clerkUserId: row.clerkUserId,
+    notes: row.notes ?? null,
+    ingameNickname: profile?.ingameNickname ?? "(unknown)",
+    mainRole: profile?.mainRole ?? null,
+    currentRank: profile?.currentRank ?? null,
+  };
+}
+
+export function toSafeMemberPickerOption(row: AnyRow, joinedThisTournament: boolean) {
+  return withDefined({
+    _id: row._id,
+    ingameNickname: row.ingameNickname,
+    avatar: row.avatar ?? null,
+    mainRole: row.mainRole,
+    currentRank: row.currentRank,
+    joinedThisTournament,
+  });
+}
+
+export function toPreferredTeammateRow(row: AnyRow) {
+  return withDefined({
+    _id: row._id,
+    ingameNickname: row.ingameNickname,
+    avatar: row.avatar ?? null,
+    mainRole: row.mainRole,
+    currentRank: row.currentRank,
+  });
+}

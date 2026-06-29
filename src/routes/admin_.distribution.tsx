@@ -14,6 +14,7 @@ import { computeQuality, type QualityReport } from "@/services/dataQuality";
 import { getAdminLabel } from "@/lib/admin-session";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   publishSnapshot,
   archiveSnapshot,
@@ -65,8 +66,13 @@ function defaultName() {
 }
 
 function CommunityAnalytics() {
-  const rows = useQuery(anyApi.distributionSnapshots.listAll, {}) as SnapshotRow[] | null | undefined;
+  const adminToken = getAdminToken();
+  const rows = useQuery(
+    anyApi.distributionSnapshots.listAdmin,
+    adminToken ? { adminToken } : "skip",
+  ) as SnapshotRow[] | null | undefined;
   const snapshots = useMemo(() => (rows ? rows.map(rowToSnapshot) : []), [rows]);
+  const slowLoading = useSlowLoading(rows === undefined);
 
   const [loading, setLoading] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
@@ -182,6 +188,12 @@ function CommunityAnalytics() {
             Upload, preview, and publish the dataset that powers the public distribution map.
           </p>
         </header>
+
+        {rows === undefined && slowLoading && (
+          <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-secondary)]">
+            Dataset staging belum kebaca. Upload tetap bisa dicoba kalau koneksi sudah balik.
+          </div>
+        )}
 
         {/* Upload */}
         <div className="soft-card">

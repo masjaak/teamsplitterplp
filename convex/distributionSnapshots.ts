@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx, type MutationCtx } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { toAdminDistributionSnapshot, toPublicDistributionSnapshot } from "./dataStrip";
 
 async function activeRows(ctx: QueryCtx | MutationCtx) {
   return await ctx.db
@@ -18,7 +19,7 @@ export const getActive = query({
   handler: async (ctx) => {
     const rows = await activeRows(ctx);
     rows.sort((a, b) => b.uploadedAt - a.uploadedAt);
-    return rows[0] ?? null;
+    return rows[0] ? toPublicDistributionSnapshot(rows[0]) : null;
   },
 });
 
@@ -27,7 +28,17 @@ export const listAll = query({
   handler: async (ctx) => {
     const rows = await ctx.db.query("distributionSnapshots").collect();
     rows.sort((a, b) => b.uploadedAt - a.uploadedAt);
-    return rows;
+    return rows.map(toPublicDistributionSnapshot);
+  },
+});
+
+export const listAdmin = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const rows = await ctx.db.query("distributionSnapshots").collect();
+    rows.sort((a, b) => b.uploadedAt - a.uploadedAt);
+    return rows.map(toAdminDistributionSnapshot);
   },
 });
 

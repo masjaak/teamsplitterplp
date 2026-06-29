@@ -9,22 +9,83 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TurnamenRouteImport } from './routes/turnamen'
 import { Route as TRouteImport } from './routes/t'
+import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as MembersRouteImport } from './routes/members'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as HistoryRouteImport } from './routes/history'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
+import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
+import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
+import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
+import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
+import { Route as AdminBackupRouteImport } from './routes/admin_.backup'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 
+const TurnamenRoute = TurnamenRouteImport.update({
+  id: '/turnamen',
+  path: '/turnamen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TRoute = TRouteImport.update({
   id: '/t',
   path: '/t',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembersRoute = MembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JadwalRoute = JadwalRouteImport.update({
+  id: '/jadwal',
+  path: '/jadwal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DistributionMapRoute = DistributionMapRouteImport.update({
@@ -32,9 +93,24 @@ const DistributionMapRoute = DistributionMapRouteImport.update({
   path: '/distribution-map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompleteProfileRoute = CompleteProfileRouteImport.update({
+  id: '/complete-profile',
+  path: '/complete-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth-callback',
+  path: '/auth-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -57,9 +133,29 @@ const AdminDistributionRoute = AdminDistributionRouteImport.update({
   path: '/admin/distribution',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDatabaseMemberRoute = AdminDatabaseMemberRouteImport.update({
+  id: '/admin_/database-member',
+  path: '/admin/database-member',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCommunityRoute = AdminCommunityRouteImport.update({
+  id: '/admin_/community',
+  path: '/admin/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminBadgesRoute = AdminBadgesRouteImport.update({
   id: '/admin_/badges',
   path: '/admin/badges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminBackupRoute = AdminBackupRouteImport.update({
+  id: '/admin_/backup',
+  path: '/admin/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/admin_/announcements',
+  path: '/admin/announcements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminsRoute = AdminAdminsRouteImport.update({
@@ -85,11 +181,27 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/auth-callback': typeof AuthCallbackRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
+  '/members': typeof MembersRoute
+  '/profile': typeof ProfileRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/community': typeof AdminCommunityRoute
+  '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -99,11 +211,27 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/auth-callback': typeof AuthCallbackRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
+  '/members': typeof MembersRoute
+  '/profile': typeof ProfileRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/community': typeof AdminCommunityRoute
+  '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -114,11 +242,27 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/auth-callback': typeof AuthCallbackRoute
+  '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
+  '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
+  '/jadwal': typeof JadwalRoute
+  '/map': typeof MapRoute
+  '/members': typeof MembersRoute
+  '/profile': typeof ProfileRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/t': typeof TRoute
+  '/turnamen': typeof TurnamenRoute
   '/admin_/admins': typeof AdminAdminsRoute
+  '/admin_/announcements': typeof AdminAnnouncementsRoute
+  '/admin_/backup': typeof AdminBackupRoute
   '/admin_/badges': typeof AdminBadgesRoute
+  '/admin_/community': typeof AdminCommunityRoute
+  '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -130,11 +274,27 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/admin'
+    | '/auth-callback'
+    | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
+    | '/history'
+    | '/jadwal'
+    | '/map'
+    | '/members'
+    | '/profile'
+    | '/sign-in'
+    | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin/admins'
+    | '/admin/announcements'
+    | '/admin/backup'
     | '/admin/badges'
+    | '/admin/community'
+    | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -144,11 +304,27 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/admin'
+    | '/auth-callback'
+    | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
+    | '/history'
+    | '/jadwal'
+    | '/map'
+    | '/members'
+    | '/profile'
+    | '/sign-in'
+    | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin/admins'
+    | '/admin/announcements'
+    | '/admin/backup'
     | '/admin/badges'
+    | '/admin/community'
+    | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/teams'
     | '/room/$roomCode'
@@ -158,11 +334,27 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/admin'
+    | '/auth-callback'
+    | '/complete-profile'
     | '/distribution-map'
+    | '/faq'
+    | '/history'
+    | '/jadwal'
+    | '/map'
+    | '/members'
+    | '/profile'
+    | '/sign-in'
+    | '/sign-up'
     | '/t'
+    | '/turnamen'
     | '/admin_/admins'
+    | '/admin_/announcements'
+    | '/admin_/backup'
     | '/admin_/badges'
+    | '/admin_/community'
+    | '/admin_/database-member'
     | '/admin_/distribution'
     | '/admin_/teams'
     | '/room/$roomCode'
@@ -173,11 +365,27 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
+  FaqRoute: typeof FaqRoute
+  HistoryRoute: typeof HistoryRoute
+  JadwalRoute: typeof JadwalRoute
+  MapRoute: typeof MapRoute
+  MembersRoute: typeof MembersRoute
+  ProfileRoute: typeof ProfileRoute
+  SignInRoute: typeof SignInRoute
+  SignUpRoute: typeof SignUpRoute
   TRoute: typeof TRoute
+  TurnamenRoute: typeof TurnamenRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminBackupRoute: typeof AdminBackupRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
+  AdminCommunityRoute: typeof AdminCommunityRoute
+  AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
@@ -187,11 +395,74 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/turnamen': {
+      id: '/turnamen'
+      path: '/turnamen'
+      fullPath: '/turnamen'
+      preLoaderRoute: typeof TurnamenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/t': {
       id: '/t'
       path: '/t'
       fullPath: '/t'
       preLoaderRoute: typeof TRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/members': {
+      id: '/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof MembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jadwal': {
+      id: '/jadwal'
+      path: '/jadwal'
+      fullPath: '/jadwal'
+      preLoaderRoute: typeof JadwalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/distribution-map': {
@@ -201,11 +472,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DistributionMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/complete-profile': {
+      id: '/complete-profile'
+      path: '/complete-profile'
+      fullPath: '/complete-profile'
+      preLoaderRoute: typeof CompleteProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth-callback': {
+      id: '/auth-callback'
+      path: '/auth-callback'
+      fullPath: '/auth-callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -236,11 +528,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDistributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/database-member': {
+      id: '/admin_/database-member'
+      path: '/admin/database-member'
+      fullPath: '/admin/database-member'
+      preLoaderRoute: typeof AdminDatabaseMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/community': {
+      id: '/admin_/community'
+      path: '/admin/community'
+      fullPath: '/admin/community'
+      preLoaderRoute: typeof AdminCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/badges': {
       id: '/admin_/badges'
       path: '/admin/badges'
       fullPath: '/admin/badges'
       preLoaderRoute: typeof AdminBadgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/backup': {
+      id: '/admin_/backup'
+      path: '/admin/backup'
+      fullPath: '/admin/backup'
+      preLoaderRoute: typeof AdminBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/announcements': {
+      id: '/admin_/announcements'
+      path: '/admin/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/admins': {
@@ -288,11 +608,27 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,
+  FaqRoute: FaqRoute,
+  HistoryRoute: HistoryRoute,
+  JadwalRoute: JadwalRoute,
+  MapRoute: MapRoute,
+  MembersRoute: MembersRoute,
+  ProfileRoute: ProfileRoute,
+  SignInRoute: SignInRoute,
+  SignUpRoute: SignUpRoute,
   TRoute: TRoute,
+  TurnamenRoute: TurnamenRoute,
   AdminAdminsRoute: AdminAdminsRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminBackupRoute: AdminBackupRoute,
   AdminBadgesRoute: AdminBadgesRoute,
+  AdminCommunityRoute: AdminCommunityRoute,
+  AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,

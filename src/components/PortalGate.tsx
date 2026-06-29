@@ -15,8 +15,13 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { motion, useReducedMotion } from "framer-motion";
 import { Wrench } from "lucide-react";
+import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import {
   derivePortalGateState,
+  shouldHoldPortalGateWhileLoading,
+  shouldShowPortalClosed,
+  PORTAL_DEFAULT_TITLE,
+  PORTAL_DEFAULT_SUBTITLE,
   type PortalRoute,
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
@@ -41,6 +46,50 @@ export function PortalGate({ route, children }: PortalGateProps) {
   const decision = derivePortalGateState(settings, route);
   if (!decision.gated) return <>{children}</>;
 
+  return <PortalClosedScreen title={decision.title} subtitle={decision.subtitle} />;
+}
+
+// ---------------------------------------------------------------------------
+// GlobalPortalGate — hotfix: the portal toggle now gates the ENTIRE
+// non-admin/non-auth app surface. Mounted once at the app shell around
+// the route Outlet(s). Admin (`/admin*`) + auth (`/sign-in*`, `/sign-up*`)
+// routes bypass so admin can reopen the portal and users can log in.
+// Fails OPEN on loading/missing settings (a settings hiccup must not lock
+// everyone out). `pathname` is passed in (no extra router hook here).
+// ---------------------------------------------------------------------------
+
+export function GlobalPortalGate({
+  pathname,
+  children,
+}: {
+  pathname: string;
+  children: React.ReactNode;
+}) {
+  const settings = useQuery(anyApi.settings.getSettings, {}) as
+    | PortalSettingsLike
+    | null
+    | undefined;
+
+  // Loading → hold user-facing routes until the canonical setting arrives.
+  // This closes the hard-refresh gap where member pages could render before
+  // Convex returned `portalStatus: "maintenance"`. Admin/auth bypass routes
+  // still render immediately so the portal can always be reopened.
+  if (settings === undefined) {
+    if (shouldHoldPortalGateWhileLoading(pathname)) {
+      return <PlpLoadingScreen message="Cek status portal dulu Pak..." />;
+    }
+    return <>{children}</>;
+  }
+  if (!shouldShowPortalClosed(pathname, settings)) return <>{children}</>;
+
+  const title = settings?.portalMessage?.trim() || PORTAL_DEFAULT_TITLE;
+  const subtitle = settings?.portalSubtext?.trim() || PORTAL_DEFAULT_SUBTITLE;
+  return <PortalClosedScreen title={title} subtitle={subtitle} />;
+}
+
+// Shared closed / maintenance screen — used by the per-route PortalGate
+// and the whole-app GlobalPortalGate so there is ONE maintenance UI.
+export function PortalClosedScreen({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <main className="page-shell calm flex min-h-[80vh] items-center justify-center">
       <div className="page-frame max-w-xl">
@@ -50,10 +99,10 @@ export function PortalGate({ route, children }: PortalGateProps) {
             <MaintenanceIcon />
             <p className="eyebrow mb-2">Pak Login Pak · Maintenance</p>
             <h1 className="hero-display-md leading-tight">
-              <AnimatedTitle text={decision.title} />
+              <AnimatedTitle text={title} />
             </h1>
             <div className="mx-auto mt-4 max-w-md space-y-1.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-              {splitIntoSentences(decision.subtitle).map((s, i) => (
+              {splitIntoSentences(subtitle).map((s, i) => (
                 <p key={i} className="text-balance">
                   {s}
                 </p>
@@ -85,22 +134,16 @@ function MaintenanceIcon() {
         transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
         className="inline-flex h-16 w-16 items-center justify-center rounded-2xl text-amber-800"
         style={{
-          background:
-            "linear-gradient(145deg, #fdebc9 0%, #f6c66a 55%, #eaa83f 100%)",
+          background: "linear-gradient(145deg, #fdebc9 0%, #f6c66a 55%, #eaa83f 100%)",
           boxShadow:
             "0 12px 22px -8px rgba(180,120,20,0.55), inset 0 2px 3px rgba(255,255,255,0.75), inset 0 -4px 6px rgba(160,100,15,0.3)",
         }}
       >
-        <Wrench
-          className="h-8 w-8 drop-shadow-[0_2px_2px_rgba(120,70,10,0.35)]"
-          aria-hidden
-        />
+        <Wrench className="h-8 w-8 drop-shadow-[0_2px_2px_rgba(120,70,10,0.35)]" aria-hidden />
       </motion.div>
       <motion.div
         aria-hidden
-        animate={
-          reduce ? undefined : { scaleX: [1, 0.6, 1], opacity: [0.4, 0.18, 0.4] }
-        }
+        animate={reduce ? undefined : { scaleX: [1, 0.6, 1], opacity: [0.4, 0.18, 0.4] }}
         transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
         className="mt-2 h-1.5 w-10 rounded-[100%] bg-amber-900/40 blur-[3px]"
       />
@@ -153,11 +196,7 @@ function AnimatedTitle({ text }: { text: string }) {
     <>
       {head}
       {dots.split("").map((d, i) => (
-        <span
-          key={i}
-          className="plp-dot"
-          style={{ animationDelay: `${i * 0.18}s` }}
-        >
+        <span key={i} className="plp-dot" style={{ animationDelay: `${i * 0.18}s` }}>
           {d}
         </span>
       ))}

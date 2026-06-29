@@ -36,6 +36,40 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // existing id). Safe to leave open; gating would block new deploys
   // from initializing.
   "settings.ts:ensureDefaultSettings": "Idempotent first-boot bootstrap.",
+
+  // Phase 2 — Player Profile mutations (staging branch). Identity is
+  // the Clerk userId passed by the frontend. Server validates input
+  // shape + nickname dedupe; auth happens at the client (Clerk) and
+  // is verified server-side later when we wire the official Convex+
+  // Clerk JWT integration.
+  "profiles.ts:createProfile": "Phase 2 — user creates own profile post Clerk signup.",
+  "profiles.ts:updateProfile": "Phase 2 — user edits own profile (clerkUserId enforced).",
+  "tournamentResponses.ts:setMyResponse":
+    "Phase 3 — member RSVPs own availability (clerkUserId enforced).",
+  "tournamentResponses.ts:clearMyResponse":
+    "Phase 3 — member clears own RSVP (clerkUserId enforced).",
+  "tournamentParticipation.ts:joinTournamentSolo":
+    "Logged-in member joins current room using own profile (clerkUserId enforced).",
+  "tournamentParticipation.ts:joinTournamentWithParty":
+    "Logged-in member stores own party preference only (clerkUserId enforced).",
+  "tournamentParticipation.ts:leaveTournament":
+    "Logged-in member cancels own room participation before assignment (clerkUserId enforced).",
+  "push.ts:subscribePush": "Phase 5 — member opts in to push notifications (clerkUserId enforced).",
+  "push.ts:unsubscribePush":
+    "Phase 5 — member opts out of push notifications (clerkUserId enforced).",
+  "attendance.ts:selfCheckIn": "Phase 8 — member self-check-in (clerkUserId enforced).",
+  "playerHistory.ts:logCalendarEngagement":
+    "Phase 10 — member logs own calendar engagement (clerkUserId enforced, lightweight tracking).",
+
+  // Phase 2 (member↔database linking) — member-facing. clerkUserId is
+  // client-supplied (same staging trust model as profiles). Server
+  // re-verifies a STRONG exact match before auto-link and refuses rows
+  // owned by another user; ambiguous matches only create a pending
+  // claim that an admin must approve (reviewMemberClaim IS gated).
+  "memberLink.ts:linkMyMemberRow":
+    "Phase 2 — member auto-links own strong match (server re-verifies; row ownership enforced).",
+  "memberLink.ts:requestMemberClaim":
+    "Phase 2 — member requests claim for review (no link until admin approves).",
 };
 
 function isConvexModule(src: string): boolean {
@@ -88,10 +122,7 @@ describe("convex/ admin mutations require requireAdmin gating", () => {
   it("every non-public mutation calls requireAdmin in its handler", () => {
     const files = readdirSync(HERE).filter(
       (f) =>
-        f.endsWith(".ts") &&
-        !f.endsWith(".test.ts") &&
-        f !== "_generated" &&
-        f !== "admin_auth.ts", // admin_auth defines requireAdmin itself
+        f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "_generated" && f !== "admin_auth.ts", // admin_auth defines requireAdmin itself
     );
 
     const offenders: Array<{ file: string; name: string; line: number }> = [];
@@ -117,9 +148,7 @@ describe("convex/ admin mutations require requireAdmin gating", () => {
     const stale = Object.keys(PUBLIC_BY_DESIGN).filter((k) => !seen.has(k));
 
     if (offenders.length > 0 || stale.length > 0) {
-      const offenderSummary = offenders
-        .map((o) => `  ${o.file}:${o.line}  ${o.name}`)
-        .join("\n");
+      const offenderSummary = offenders.map((o) => `  ${o.file}:${o.line}  ${o.name}`).join("\n");
       const staleSummary = stale.map((k) => `  ${k}`).join("\n");
       const lines = [];
       if (offenders.length > 0) {

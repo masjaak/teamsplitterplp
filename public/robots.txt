@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /$
+Allow: /about
+Allow: /map
+Allow: /turnamen
+Allow: /faq
+
+# App / member / admin areas are not for crawling (auth-gated anyway).
+Disallow: /admin
+Disallow: /members
+Disallow: /profile
+Disallow: /jadwal
+Disallow: /history
+Disallow: /complete-profile
+Disallow: /sign-in
+Disallow: /sign-up
+
+Sitemap: https://pakloginpak.com/sitemap.xml

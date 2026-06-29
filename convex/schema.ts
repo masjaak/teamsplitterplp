@@ -33,6 +33,10 @@ export default defineSchema({
     // desktop. Additive/optional; resolved to public URLs by getRoomByCode.
     winnerPhotoLandscapeStorageId: v.optional(v.id("_storage")),
     winnerPhotoPortraitStorageId: v.optional(v.id("_storage")),
+    // Phase 8 — match reminder push notification idempotency. Cron
+    // sets this to ms-epoch the first time it fires the T-1hr
+    // reminder so subsequent runs in the same window don't double-send.
+    reminderSentAt: v.optional(v.number()),
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])
@@ -44,6 +48,7 @@ export default defineSchema({
     mainRole: v.string(),
     secondaryRole: v.string(),
     rank: v.string(),
+    rankStars: v.optional(v.number()),
     status: v.string(),
     isValid: v.boolean(),
     createdAt: v.number(),
@@ -71,13 +76,99 @@ export default defineSchema({
     // Captain flag within a registered squad. Optional; only the captain
     // row is true. Solo players leave it undefined.
     isCaptain: v.optional(v.boolean()),
+    // Clerk/profile identity for logged-in member tournament participation.
+    // Optional so legacy anonymous room registrations remain valid.
+    clerkUserId: v.optional(v.string()),
+    participationMode: v.optional(v.string()), // "solo" | "party"
+    preferredTeammateProfileIds: v.optional(v.array(v.id("profiles"))),
+    // Admin manual-add identity. Optional + additive so public
+    // registration rows and legacy rows remain unchanged.
+    profileId: v.optional(v.id("profiles")),
+    memberRowId: v.optional(v.id("memberDatabaseRows")),
+    mlbbId: v.optional(v.string()),
+    manualEntrySource: v.optional(v.string()), // "profile" | "member_database" | "admin_manual"
+    manualNote: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
     .index("by_isValid", ["isValid"])
     .index("by_roomId", ["roomId"])
     .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_clerkUserId", ["roomId", "clerkUserId"])
     .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
+
+  roomCompetitiveSelections: defineTable({
+    roomId: v.id("rooms"),
+    roomCode: v.string(),
+    playerId: v.id("players"),
+    roleUsed: v.optional(v.string()),
+    fallbackUsed: v.optional(v.boolean()),
+    mainRoleSnapshot: v.optional(v.string()),
+    secondaryRoleSnapshot: v.optional(v.string()),
+    rankUsed: v.optional(v.string()),
+    rankStars: v.number(),
+    rankScore: v.optional(v.number()),
+    selectionStatus: v.string(),
+    selectionReason: v.string(),
+    rankPositionInRole: v.optional(v.number()),
+    topNPerRole: v.number(),
+    generatedAt: v.number(),
+    generatedByAdmin: v.string(),
+    manualOverride: v.boolean(),
+    overrideReason: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_playerId", ["roomId", "playerId"]),
+
+  roomCompetitiveTeamGenerations: defineTable({
+    roomId: v.id("rooms"),
+    roomCode: v.string(),
+    generationId: v.string(),
+    teamCount: v.number(),
+    teamSize: v.number(),
+    includeFlex: v.boolean(),
+    includeWaitlist: v.boolean(),
+    generatedAt: v.number(),
+    generatedByAdmin: v.string(),
+    sourceSelectionGeneratedAt: v.optional(v.number()),
+    teams: v.array(
+      v.object({
+        teamName: v.string(),
+        teamIndex: v.number(),
+        totalScore: v.number(),
+        averageScore: v.number(),
+        scoreGapFromAverage: v.number(),
+        roleCoverage: v.array(v.string()),
+        players: v.array(
+          v.object({
+            playerId: v.id("players"),
+            name: v.string(),
+            nickname: v.string(),
+            mainRole: v.string(),
+            rank: v.string(),
+            rankStars: v.number(),
+            rankScore: v.number(),
+            assignedCompetitiveRole: v.string(),
+            competitiveRole: v.optional(v.string()),
+            fallbackUsed: v.optional(v.boolean()),
+            mainRoleSnapshot: v.optional(v.string()),
+            secondaryRoleSnapshot: v.optional(v.string()),
+          }),
+        ),
+      }),
+    ),
+    warnings: v.array(v.string()),
+    averageScore: v.number(),
+    scoreGap: v.number(),
+    isActive: v.boolean(),
+    resetAt: v.optional(v.number()),
+    resetByAdmin: v.optional(v.string()),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_roomCode", ["roomCode"])
+    .index("by_roomId_active", ["roomId", "isActive"]),
 
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.
@@ -176,8 +267,7 @@ export default defineSchema({
     before: v.optional(v.string()),
     after: v.optional(v.string()),
     createdAt: v.number(),
-  })
-    .index("by_roomId_createdAt", ["roomId", "createdAt"]),
+  }).index("by_roomId_createdAt", ["roomId", "createdAt"]),
 
   // ---------------------------------------------------------------------------
   // Distribution snapshots — the single source of truth for the public
@@ -274,4 +364,416 @@ export default defineSchema({
     // per-account, not global — one attacker can't lock out everyone.
     key: v.optional(v.string()),
   }).index("by_attemptedAt", ["attemptedAt"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 2 — Player Profile System (staging branch only — staging Convex
+  // doesn't share data with prod). Each Clerk user owns exactly one
+  // profile. Identity is the Clerk userId (string). Schema is additive +
+  // backward-compatible: prod tournament-S2 flow doesn't query profiles
+  // so existing data is untouched.
+  // ---------------------------------------------------------------------------
+  profiles: defineTable({
+    // Foreign key to Clerk's user.id (e.g. "user_2abc...")
+    clerkUserId: v.string(),
+    // Display name in the WhatsApp group, what other admins see
+    whatsappName: v.string(),
+    // Mobile Legends in-game nickname — stored LOWERCASED; used as the
+    // unique match/dedup key (by_ingameNickname index).
+    ingameNickname: v.string(),
+    // Original-casing version of the nickname for DISPLAY (e.g.
+    // "DaddyMissWar"). Additive/optional: rows created before this field
+    // fall back to `ingameNickname` (lowercased) until re-saved.
+    ingameNicknameDisplay: v.optional(v.string()),
+    // ML ID (numeric, e.g. "12345678") — string for leading zeros + length
+    mobileLegendId: v.string(),
+    // Role enum — "EXP" | "Mid" | "Jungle" | "Gold" | "Roam"
+    mainRole: v.string(),
+    // Optional secondary role; same enum
+    secondaryRole: v.optional(v.string()),
+    // Rank enum — Warrior / Elite / Master / Grandmaster / Epic /
+    // Legend / Mythic / Honor / Glory / Immortal (subset of MLBB ladder)
+    currentRank: v.string(),
+    // Optional Mythic-level star count. Legacy/below-Mythic profiles omit this.
+    currentRankStars: v.optional(v.number()),
+    // "active" | "paused" — paused = opt out of tournament invites
+    participationStatus: v.string(),
+    // Phase 5 — opt in to push notification triggers
+    allowNotifications: v.boolean(),
+    // Phase 4 — Google Calendar OAuth granted
+    calendarConnected: v.boolean(),
+    // "solo" | "team" — solo = admin assigns team; team = user creates/joins
+    registrationMode: v.string(),
+    // Optional avatar URL (Clerk gives us the OAuth provider's avatar by
+    // default; user can override via Convex storage upload)
+    avatar: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_ingameNickname", ["ingameNickname"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 2 supporting — Community Settings (singleton row).
+  // Hero banner, intro copy, sosmed links, admin contact number, and
+  // Season 1 champion photo. Admin edits via /admin → Community
+  // Settings panel.
+  // ---------------------------------------------------------------------------
+  communitySettings: defineTable({
+    // Hero banner shown on the Home tab — admin uploads via Convex
+    // storage, frontend resolves storageId → public URL.
+    heroImageStorageId: v.optional(v.id("_storage")),
+    // Short intro paragraph about Pak Login Pak.
+    introText: v.optional(v.string()),
+    // List of sosmed accounts. Frontend renders one card per entry.
+    sosmedLinks: v.optional(
+      v.array(
+        v.object({
+          platform: v.string(), // "discord" | "instagram" | "threads" | "youtube" | "tiktok"
+          username: v.string(), // e.g. "pakloginpak"
+          url: v.string(), // full URL
+        }),
+      ),
+    ),
+    // WhatsApp number (with +62 prefix) for the "Lapor Admin" button
+    // on the Home tab. Stored as string to keep leading digits.
+    adminWhatsappNumber: v.optional(v.string()),
+    // Season 1 champion showcase — photo + caption. Set by admin
+    // after each tournament finalizes.
+    championPhotoStorageId: v.optional(v.id("_storage")),
+    championTeamName: v.optional(v.string()),
+    championCaption: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
+  }),
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 — Tournament RSVP / Availability.
+  // Members signal availability per room ("yes" / "no" / "maybe") so
+  // admin can plan team counts before opening registration. One row
+  // per (clerkUserId, roomId); upsert-on-set.
+  // ---------------------------------------------------------------------------
+  tournamentResponses: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    response: v.union(v.literal("yes"), v.literal("no"), v.literal("maybe")),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
+    .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 5 — Native Web Push subscriptions.
+  // One row per (clerkUserId, endpoint). Endpoint is the browser push
+  // service URL which uniquely identifies a device's subscription.
+  // Upserted on opt-in, deleted on opt-out OR if web-push returns 410
+  // (subscription expired/revoked). Admin fan-out reads all rows + sends.
+  // ---------------------------------------------------------------------------
+  pushSubscriptions: defineTable({
+    clerkUserId: v.string(),
+    endpoint: v.string(),
+    p256dh: v.string(), // base64url-encoded ECDH public key
+    auth: v.string(), // base64url-encoded auth secret
+    deviceLabel: v.optional(v.string()), // e.g. "iPhone 15 Safari"
+    userAgent: v.optional(v.string()),
+    platform: v.optional(v.string()),
+    isActive: v.optional(v.boolean()),
+    subscribedAt: v.number(),
+    lastSeenAt: v.number(),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+    lastSuccessAt: v.optional(v.number()),
+    lastFailureAt: v.optional(v.number()),
+    failureReason: v.optional(v.string()),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_endpoint", ["endpoint"])
+    .index("by_isActive", ["isActive"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 5 — Admin announcement history.
+  // Light log of broadcast pushes sent so admin can see send history +
+  // delivery counts. NOT used for re-sending; just for audit.
+  // ---------------------------------------------------------------------------
+  pushAnnouncements: defineTable({
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    sentBy: v.optional(v.string()), // admin clerkUserId or session label
+    recipientCount: v.number(),
+    successCount: v.number(),
+    failureCount: v.number(),
+    sentAt: v.number(),
+  }).index("by_sentAt", ["sentAt"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase: per-recipient delivery log.
+  // One row per (announcementId, subscription) so admin can see exactly
+  // who failed and why. Endpoint is fingerprinted (last 8 chars) so the
+  // raw push URL — which can identify a device — is never surfaced.
+  //
+  // status state machine:
+  //   - "delivered" → push service accepted (2xx)
+  //   - "failed"    → push service rejected (errorCode tells why)
+  //   - "skipped"   → audience filter matched but member opted out
+  //                   (e.g. profile.allowNotifications = false)
+  // ---------------------------------------------------------------------------
+  announcementDeliveries: defineTable({
+    announcementId: v.id("pushAnnouncements"),
+    clerkUserId: v.optional(v.string()),
+    memberName: v.optional(v.string()), // ingame nickname snapshot
+    deviceLabel: v.optional(v.string()), // "iOS Safari" etc.
+    endpointFingerprint: v.optional(v.string()), // last 8 chars of endpoint URL
+    status: v.union(v.literal("delivered"), v.literal("failed"), v.literal("skipped")),
+    errorCode: v.optional(v.string()), // see lib/push-error-reason
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_announcement", ["announcementId"])
+    .index("by_status", ["status"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 8 — Match attendance.
+  // One row per (clerkUserId, roomId). Tracks who actually showed up
+  // for a tournament. Self-check-in by member or admin-marked.
+  // Status state machine:
+  //   - present  → checked in (self or admin)
+  //   - late     → checked in after match start time
+  //   - no_show  → admin marked after match (RSVP yes but didn't come)
+  //   - absent   → admin marked before match (excused)
+  // ---------------------------------------------------------------------------
+  matchAttendance: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    status: v.union(
+      v.literal("present"),
+      v.literal("late"),
+      v.literal("no_show"),
+      v.literal("absent"),
+    ),
+    checkInAt: v.optional(v.number()),
+    checkInMethod: v.optional(v.union(v.literal("self"), v.literal("admin"), v.literal("auto"))),
+    notedBy: v.optional(v.string()), // admin clerkUserId or label
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
+    .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 10 — Calendar engagement tracking.
+  // Logs each time a member taps "Tambah ke Kalender" on a room. Used
+  // for analytics (which formats members prefer, adoption rate).
+  // Lightweight; no PII beyond clerkUserId. Admin can aggregate via
+  // queries to inform whether Phase 4b (full OAuth sync) is worth
+  // building.
+  // ---------------------------------------------------------------------------
+  calendarEngagement: defineTable({
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    format: v.union(v.literal("google"), v.literal("ics")),
+    addedAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_roomId", ["roomId"]),
+
+  // ---------------------------------------------------------------------------
+  // Database Member (Phase 1) — admin imports the community's legacy
+  // member spreadsheet (Excel/CSV) into Convex so it becomes the source
+  // of truth. ADDITIVE + isolated: nothing here touches profiles /
+  // players / rooms / tournaments. Email/phone/rawRow are admin-only and
+  // must NEVER be exposed on public routes.
+  //
+  // `memberImports` = one row per upload (history + summary counts).
+  // `memberDatabaseRows` = one normalized member row per spreadsheet row,
+  // linked back to its import. Raw row preserved for traceability.
+  // `memberClaims` = Phase 2 placeholder (schema only, no logic yet).
+  // ---------------------------------------------------------------------------
+  memberImports: defineTable({
+    fileName: v.string(),
+    fileStorageId: v.optional(v.id("_storage")),
+    uploadedBy: v.optional(v.string()), // admin session label
+    uploadedAt: v.number(),
+
+    rowCount: v.number(),
+    importedCount: v.optional(v.number()),
+    skippedCount: v.optional(v.number()),
+    duplicateCount: v.optional(v.number()),
+    needsReviewCount: v.optional(v.number()),
+    invalidCount: v.optional(v.number()),
+
+    status: v.union(v.literal("preview"), v.literal("imported"), v.literal("failed")),
+    source: v.union(v.literal("excel"), v.literal("csv"), v.literal("manual")),
+
+    // JSON string of the ColumnMapping used for this import (sourceHeader → target).
+    columnMapping: v.optional(v.string()),
+    errorMessage: v.optional(v.string()),
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_uploadedAt", ["uploadedAt"])
+    .index("by_status", ["status"]),
+
+  memberDatabaseRows: defineTable({
+    importId: v.id("memberImports"),
+    rowNumber: v.number(),
+
+    displayName: v.optional(v.string()),
+    plpUsername: v.optional(v.string()),
+    mlbbNickname: v.optional(v.string()),
+    mlbbId: v.optional(v.string()),
+    role: v.optional(v.string()),
+    // Additive (Excel-aligned): Hero Utama + Range Umur. Optional so
+    // existing imported rows stay valid.
+    mainHero: v.optional(v.string()),
+    ageRange: v.optional(v.string()),
+    rank: v.optional(v.string()),
+    rankStars: v.optional(v.number()),
+    city: v.optional(v.string()),
+    province: v.optional(v.string()),
+
+    // Private — admin-only. Never returned by public queries.
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+
+    status: v.union(
+      v.literal("unclaimed"),
+      v.literal("claimed"),
+      v.literal("needs_review"),
+      v.literal("duplicate"),
+      v.literal("inactive"),
+    ),
+
+    // Phase 2 prep (indexed but unused in Phase 1 logic).
+    matchedClerkUserId: v.optional(v.string()),
+    matchedProfileId: v.optional(v.id("profiles")),
+
+    duplicateKey: v.optional(v.string()),
+
+    // Raw spreadsheet row as JSON string (admin-only traceability).
+    rawRow: v.string(),
+    normalizedSearchText: v.string(),
+
+    // Phase 3 — duplicate resolution + lightweight admin edit (additive).
+    canonicalMemberDatabaseRowId: v.optional(v.id("memberDatabaseRows")),
+    duplicateResolvedAt: v.optional(v.number()),
+    duplicateResolvedBy: v.optional(v.string()),
+    duplicateResolutionNote: v.optional(v.string()),
+    note: v.optional(v.string()), // free-text admin note
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_importId", ["importId"])
+    .index("by_status", ["status"])
+    .index("by_email", ["email"])
+    .index("by_mlbbId", ["mlbbId"])
+    .index("by_plpUsername", ["plpUsername"])
+    .index("by_duplicateKey", ["duplicateKey"])
+    .index("by_matchedClerkUserId", ["matchedClerkUserId"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Phase 2 — member claim flow (ambiguous matches → admin review).
+  memberClaims: defineTable({
+    memberDatabaseRowId: v.id("memberDatabaseRows"),
+    clerkUserId: v.string(),
+    profileId: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("auto_approved"),
+    ),
+    matchReason: v.union(
+      v.literal("email"),
+      v.literal("mlbbId"),
+      v.literal("username"),
+      v.literal("nickname"),
+      v.literal("manual"),
+    ),
+    // Phase 2 additions (optional/additive).
+    confidence: v.optional(v.string()), // "strong" | "medium" | "weak"
+    note: v.optional(v.string()), // requester's note
+    adminNote: v.optional(v.string()), // reviewer's note
+    // Light snapshot of the requester for the admin review list (no secrets).
+    requesterName: v.optional(v.string()),
+    requesterEmailMasked: v.optional(v.string()),
+    requestedAt: v.number(),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_status", ["status"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 — Database Member admin audit trail. Records meaningful admin
+  // actions on imported member data (edits, status/duplicate changes,
+  // CSV exports, claim decisions). Admin-only. Additive; nothing else
+  // depends on it. `before`/`after`/`metadata` are small JSON strings.
+  // ---------------------------------------------------------------------------
+  memberDatabaseAuditLogs: defineTable({
+    action: v.union(
+      v.literal("import_created"),
+      v.literal("row_updated"),
+      v.literal("row_status_changed"),
+      v.literal("duplicate_marked"),
+      v.literal("duplicate_resolved"),
+      v.literal("csv_exported"),
+      v.literal("claim_approved"),
+      v.literal("claim_rejected"),
+    ),
+    actorLabel: v.optional(v.string()), // admin session label
+    actorClerkUserId: v.optional(v.string()),
+    memberDatabaseRowId: v.optional(v.id("memberDatabaseRows")),
+    importId: v.optional(v.id("memberImports")),
+    claimId: v.optional(v.id("memberClaims")),
+    before: v.optional(v.string()), // JSON snapshot (small)
+    after: v.optional(v.string()), // JSON snapshot (small)
+    metadata: v.optional(v.string()), // JSON misc (e.g. export mode + count)
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_action", ["action"])
+    .index("by_memberDatabaseRowId", ["memberDatabaseRowId"])
+    .index("by_importId", ["importId"]),
+
+  // ---------------------------------------------------------------------------
+  // Phase 11A — Backup Center export history (admin-only operational log).
+  // Records every admin CSV snapshot export (type, row count, filename,
+  // who/when, status). Additive; nothing else depends on it. No file
+  // bytes are stored — the CSV is generated + downloaded client-side.
+  // ---------------------------------------------------------------------------
+  backupExports: defineTable({
+    backupType: v.union(
+      v.literal("member_database"),
+      v.literal("profiles"),
+      v.literal("rooms"),
+      v.literal("participants"),
+      v.literal("claims"),
+      v.literal("audit_logs"),
+      v.literal("push_summary"),
+    ),
+    format: v.literal("csv"),
+    status: v.union(v.literal("created"), v.literal("failed")),
+    rowCount: v.number(),
+    fileName: v.string(),
+    createdBy: v.string(), // admin session label (NOT a secret)
+    createdAt: v.number(),
+    filters: v.optional(v.string()), // small JSON of any applied filters
+    errorMessage: v.optional(v.string()),
+    // Phase 11B — export target. Absent/"csv" = client CSV download
+    // (Phase 11A). "google_sheets" = one-way snapshot pushed to Sheets.
+    target: v.optional(v.union(v.literal("csv"), v.literal("google_sheets"))),
+    sheetTitle: v.optional(v.string()), // Google Sheets tab name
+    spreadsheetIdMasked: v.optional(v.string()), // masked id (never the raw secret)
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_backupType", ["backupType"])
+    .index("by_createdBy", ["createdBy"]),
 });

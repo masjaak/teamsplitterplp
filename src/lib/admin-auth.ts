@@ -19,7 +19,7 @@
 //     PIN before deploy still see the gate after deploy. Cleared
 //     once detected so we don't re-prompt forever.
 
-import { getConvexClient } from "./convex";
+import { getConvexClient, getConvexHttpClient } from "./convex";
 import { anyApi } from "convex/server";
 import { extractErrorMessage } from "./errors";
 import { setAdminLabel } from "./admin-session";
@@ -281,7 +281,7 @@ export async function adminMutation<TArgs extends object, TResult>(
 ): Promise<TResult> {
   const token = getAdminToken();
   if (!token) throw new AdminSessionExpiredError();
-  const client = getConvexClient();
+  const client = getConvexHttpClient();
   if (!client) {
     throw new Error("Convex client unavailable.");
   }

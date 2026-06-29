@@ -10,10 +10,8 @@ import { getRoomByCode, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
 import { extractErrorMessage } from "@/lib/errors";
 import { writeSubmissionLock, type SubmissionLock } from "@/lib/submissionLock";
-import {
-  getTeamRegistrationQuota,
-  TEAM_REGISTRATION_MAX,
-} from "@/lib/team-registration-quota";
+import { getTeamRegistrationQuota, TEAM_REGISTRATION_MAX } from "@/lib/team-registration-quota";
+import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 
 interface MemberRow {
   name: string;
@@ -21,6 +19,7 @@ interface MemberRow {
   mainRole: Role | "";
   secondaryRole: Role | "";
   rank: Rank | "";
+  rankStars: string;
 }
 
 /** A solo registrant offered as an autocomplete option in the team form. */
@@ -30,6 +29,7 @@ type ComboCandidate = {
   mainRole: string;
   secondaryRole?: string;
   rank: string;
+  rankStars?: number;
 };
 
 const emptyMember = (): MemberRow => ({
@@ -38,8 +38,8 @@ const emptyMember = (): MemberRow => ({
   mainRole: "",
   secondaryRole: "",
   rank: "",
+  rankStars: "",
 });
-
 // Team Registration V2 — exactly 5 players (1 captain + 4), no reserves.
 const TEAM_SIZE = 5;
 
@@ -86,6 +86,11 @@ export function TeamRegisterForm({
     }
     if (!teamName.trim()) return "Pilih identitas tim dulu.";
     for (const m of members) if (!valid(m)) return "Lengkapi data semua 5 pemain.";
+    for (const m of members) {
+      if (cleanRankStarsValue(m.rankStars, m.rank) === null) {
+        return "Jumlah Bintang wajib angka 0-9999 untuk rank Mythic ke atas.";
+      }
+    }
     const nicks = members.map((m) => m.nickname.trim().toLowerCase());
     if (new Set(nicks).size !== nicks.length) return "Ada nickname ganda di dalam tim.";
     return null;
@@ -118,6 +123,7 @@ export function TeamRegisterForm({
         mainRole: m.mainRole as Role,
         secondaryRole: (m.secondaryRole || null) as Role | null,
         rank: m.rank as Rank,
+        rankStars: cleanRankStarsValue(m.rankStars, m.rank) ?? undefined,
         isCaptain,
       });
       await submitTeamToRoom({
@@ -157,9 +163,7 @@ export function TeamRegisterForm({
             : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)]")
         }
       >
-        <span className="font-semibold tracking-wide uppercase text-[10px]">
-          Tim Terdaftar
-        </span>
+        <span className="font-semibold tracking-wide uppercase text-[10px]">Tim Terdaftar</span>
         <span className="font-semibold">
           {quota.used}/{quota.max}
           {quota.full
@@ -172,8 +176,8 @@ export function TeamRegisterForm({
 
       {quota.full && (
         <div className="rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
-          Pendaftaran tim sudah penuh ({TEAM_REGISTRATION_MAX} tim).
-          Tunggu admin buka room berikutnya.
+          Pendaftaran tim sudah penuh ({TEAM_REGISTRATION_MAX} tim). Tunggu admin buka room
+          berikutnya.
         </div>
       )}
 
@@ -205,16 +209,8 @@ export function TeamRegisterForm({
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <button
-        type="submit"
-        className="soft-button-primary"
-        disabled={submitting || quota.full}
-      >
-        {quota.full
-          ? "Pendaftaran Tim Penuh"
-          : submitting
-            ? "Mendaftarkan..."
-            : "Daftarkan Tim"}
+      <button type="submit" className="soft-button-primary" disabled={submitting || quota.full}>
+        {quota.full ? "Pendaftaran Tim Penuh" : submitting ? "Mendaftarkan..." : "Daftarkan Tim"}
       </button>
     </form>
   );
@@ -231,23 +227,17 @@ function TeamIdentityPicker({
   claimed: string[];
   disabledCodes: string[];
 }) {
-  const claimedSet = new Set(
-    claimed.map((c) => c.trim().toLowerCase()).filter(Boolean),
-  );
+  const claimedSet = new Set(claimed.map((c) => c.trim().toLowerCase()).filter(Boolean));
   const disabledSet = new Set(disabledCodes.map((c) => c.trim().toUpperCase()));
   const catalog = BRANDED_TEAMS.filter((t) => !disabledSet.has(t.code.toUpperCase()));
   const selectedTeam = BRANDED_TEAMS.find((t) => t.name === selected) ?? null;
-  const availableCount = catalog.filter(
-    (t) => !claimedSet.has(t.name.toLowerCase()),
-  ).length;
+  const availableCount = catalog.filter((t) => !claimedSet.has(t.name.toLowerCase())).length;
   const allTaken = availableCount === 0;
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label className="block text-sm font-medium text-[var(--ink)]">
-          Pilih Identitas Tim
-        </label>
+        <label className="block text-sm font-medium text-[var(--ink)]">Pilih Identitas Tim</label>
         <span className="text-[11px] text-[var(--ink-muted)]">
           {availableCount} dari {catalog.length} tersedia
         </span>
@@ -359,11 +349,7 @@ function MemberFields({
           Pilih pemain (yang sudah daftar solo)
         </label>
         <SoftSelect
-          value={
-            candidates.some((c) => c.nickname === row.nickname)
-              ? row.nickname
-              : undefined
-          }
+          value={candidates.some((c) => c.nickname === row.nickname) ? row.nickname : undefined}
           onValueChange={(v) => {
             const c = candidates.find((x) => x.nickname === v);
             if (c)
@@ -373,13 +359,12 @@ function MemberFields({
                 mainRole: c.mainRole as Role,
                 secondaryRole: (c.secondaryRole || "") as Role | "",
                 rank: c.rank as Rank,
+                rankStars: c.rankStars !== undefined ? String(c.rankStars) : "",
               });
           }}
           disabled={candidates.length === 0}
           placeholder={
-            candidates.length > 0
-              ? "⚡ Pilih dari pendaftar solo…"
-              : "Belum ada pendaftar solo"
+            candidates.length > 0 ? "⚡ Pilih dari pendaftar solo…" : "Belum ada pendaftar solo"
           }
           className="w-full"
         >
@@ -424,9 +409,7 @@ function MemberFields({
         </SoftSelect>
         <SoftSelect
           value={row.secondaryRole || undefined}
-          onValueChange={(v) =>
-            onChange({ secondaryRole: v === "__none__" ? "" : (v as Role) })
-          }
+          onValueChange={(v) => onChange({ secondaryRole: v === "__none__" ? "" : (v as Role) })}
           placeholder="Role kedua (opsional)"
           className="w-full"
         >
@@ -439,7 +422,9 @@ function MemberFields({
         </SoftSelect>
         <SoftSelect
           value={row.rank || undefined}
-          onValueChange={(v) => onChange({ rank: v as Rank })}
+          onValueChange={(v) =>
+            onChange({ rank: v as Rank, rankStars: isMythicRank(v) ? row.rankStars : "" })
+          }
           placeholder="Rank"
           className="w-full sm:col-span-2"
         >
@@ -449,6 +434,27 @@ function MemberFields({
             </SoftSelectItem>
           ))}
         </SoftSelect>
+        {isMythicRank(row.rank) ? (
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Jumlah Bintang
+            </label>
+            <input
+              className="soft-input"
+              type="number"
+              min={0}
+              max={9999}
+              step={1}
+              placeholder="Contoh: 125"
+              value={row.rankStars}
+              onChange={(e) => onChange({ rankStars: e.target.value })}
+              required
+            />
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              Dipakai untuk sortir pemain dengan rank Mythic ke atas.
+            </p>
+          </div>
+        ) : null}
       </div>
     </div>
   );

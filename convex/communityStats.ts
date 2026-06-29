@@ -1,0 +1,185 @@
+// Phase 6 — Live community stats aggregation.
+//
+// Public + admin queries that aggregate counts across the whole DB.
+// HomeTab + admin dashboard subscribe via useQuery — Convex pushes
+// updates whenever any underlying row changes (no polling).
+//
+// Performance note: these queries collect entire tables (rooms ~50,
+// profiles ~200, etc.). At current community scale (<1000 docs total)
+// this is fine. If we exceed ~5000 docs, switch to indexed counters
+// or denormalised stats table.
+
+import { v } from "convex/values";
+import { query } from "./_generated/server";
+import { requireAdmin } from "./admin_auth";
+
+// Status values used by `rooms.status` field. Keep aligned with
+// `convex/rooms.ts` writes.
+const ROOM_STATUS = {
+  open: "Open",
+  closed: "Closed",
+  archived: "Archived",
+} as const;
+
+const BRACKET_STATUS = {
+  draft: "Draft",
+  active: "Active",
+  finished: "Finished",
+} as const;
+
+type PublicRoomRow = {
+  createdAt: number;
+  status: string;
+};
+
+export function filterPublicActiveRooms<T extends PublicRoomRow>(rooms: readonly T[]): T[] {
+  return rooms
+    .filter((room) => room.status !== ROOM_STATUS.archived)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// ---------------------------------------------------------------------------
+// Public — Home tab
+// ---------------------------------------------------------------------------
+
+export const getLiveCommunityStats = query({
+  args: {},
+  handler: async (ctx) => {
+    // Profiles count (members onboarded).
+    const profiles = await ctx.db.query("profiles").collect();
+    const totalMembers = profiles.length;
+
+    // Rooms — split by status so HomeTab can show "X tournament aktif".
+    const allRooms = await ctx.db.query("rooms").collect();
+    const openRooms = allRooms.filter((r) => r.status === ROOM_STATUS.open).length;
+    const closedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.closed).length;
+    const totalRooms = allRooms.length;
+
+    // Tournaments finished (brackets where status = finished).
+    const allBrackets = await ctx.db.query("brackets").collect();
+    const finishedTournaments = allBrackets.filter(
+      (b) => b.status === BRACKET_STATUS.finished,
+    ).length;
+
+    // Distribution snapshot — most recent active snapshot.
+    const activeSnapshot = await ctx.db
+      .query("distributionSnapshots")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .order("desc")
+      .first();
+    const totalCities = activeSnapshot?.totalCities ?? 0;
+    const totalProvinces = activeSnapshot?.totalProvinces ?? 0;
+
+    // Latest active room (Open or Closed but not archived) for the
+    // "Tournament Aktif" card on Home.
+    const activeRooms = filterPublicActiveRooms(allRooms);
+    const latestActiveRoom = activeRooms[0]
+      ? {
+          _id: activeRooms[0]._id,
+          roomCode: activeRooms[0].roomCode,
+          title: activeRooms[0].title,
+          status: activeRooms[0].status,
+          matchTime: activeRooms[0].matchTime,
+          maxPlayers: activeRooms[0].maxPlayers,
+        }
+      : null;
+
+    return {
+      totalMembers,
+      totalProvinces,
+      totalCities,
+      totalRooms,
+      openRooms,
+      closedRooms,
+      finishedTournaments,
+      latestActiveRoom,
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Admin — operational dashboard
+// ---------------------------------------------------------------------------
+
+export const getAdminDashboardStats = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+
+    const profiles = await ctx.db.query("profiles").collect();
+    const allRooms = await ctx.db.query("rooms").collect();
+    const allBrackets = await ctx.db.query("brackets").collect();
+
+    // Today's RSVP yes count — across all rooms.
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+    const todayResponses = await ctx.db
+      .query("tournamentResponses")
+      .filter((q) => q.gte(q.field("updatedAt"), todayMs))
+      .collect();
+    const todayYes = todayResponses.filter((r) => r.response === "yes").length;
+    const todayMaybe = todayResponses.filter((r) => r.response === "maybe").length;
+    const todayNo = todayResponses.filter((r) => r.response === "no").length;
+
+    // Push subscribers count.
+    const subs = (await ctx.db.query("pushSubscriptions").collect()).filter(
+      (s) => s.isActive !== false,
+    );
+
+    // Last announcement sent.
+    const lastAnnouncement = await ctx.db
+      .query("pushAnnouncements")
+      .withIndex("by_sentAt")
+      .order("desc")
+      .first();
+
+    // Rooms by status.
+    const openRooms = allRooms.filter((r) => r.status === ROOM_STATUS.open).length;
+    const closedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.closed).length;
+    const archivedRooms = allRooms.filter((r) => r.status === ROOM_STATUS.archived).length;
+
+    // Brackets by status.
+    const draftBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.draft).length;
+    const activeBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.active).length;
+    const finishedBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.finished).length;
+
+    // Member growth — count profiles created in last 30 days.
+    const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const newMembersLast30d = profiles.filter((p) => p.createdAt >= thirtyDaysAgo).length;
+
+    return {
+      members: {
+        total: profiles.length,
+        newLast30d: newMembersLast30d,
+      },
+      rooms: {
+        total: allRooms.length,
+        open: openRooms,
+        closed: closedRooms,
+        archived: archivedRooms,
+      },
+      brackets: {
+        total: allBrackets.length,
+        draft: draftBrackets,
+        active: activeBrackets,
+        finished: finishedBrackets,
+      },
+      todayRsvp: {
+        yes: todayYes,
+        maybe: todayMaybe,
+        no: todayNo,
+        total: todayResponses.length,
+      },
+      pushSubscribers: subs.length,
+      lastAnnouncement: lastAnnouncement
+        ? {
+            title: lastAnnouncement.title,
+            sentAt: lastAnnouncement.sentAt,
+            successCount: lastAnnouncement.successCount,
+            recipientCount: lastAnnouncement.recipientCount,
+          }
+        : null,
+    };
+  },
+});

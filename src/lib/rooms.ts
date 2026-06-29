@@ -4,7 +4,7 @@
 // to keep compatible).
 
 import { anyApi } from "convex/server";
-import { getConvexClient } from "./convex";
+import { getConvexClient, getConvexHttpClient } from "./convex";
 import { adminMutation } from "./admin-auth";
 
 const api = anyApi;
@@ -57,6 +57,14 @@ export type ConvexRoomRow = {
   winnerPhotoPortraitUrl?: string | null;
 };
 
+export type RoomWithCount = Room & {
+  validPlayerCount: number;
+};
+
+export type ConvexRoomWithCountRow = ConvexRoomRow & {
+  validPlayerCount?: number;
+};
+
 export function rowToRoom(r: ConvexRoomRow): Room {
   return {
     id: r._id,
@@ -87,6 +95,14 @@ function client() {
   return c;
 }
 
+function httpClient() {
+  const c = getConvexHttpClient();
+  if (!c) {
+    throw new Error("Missing Convex environment variable: VITE_CONVEX_URL");
+  }
+  return c;
+}
+
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
@@ -96,6 +112,44 @@ export async function listRooms(): Promise<Room[]> {
     | ConvexRoomRow[]
     | null;
   return (rows ?? []).map(rowToRoom);
+}
+
+export async function listRoomsHttp(): Promise<Room[]> {
+  const rows = (await httpClient().query(api.rooms.listRooms, {})) as
+    | ConvexRoomRow[]
+    | null;
+  return (rows ?? []).map(rowToRoom);
+}
+
+export async function listRoomsWithCounts(): Promise<RoomWithCount[]> {
+  try {
+    const rows = (await client().query(api.rooms.listRoomsWithCounts, {})) as
+      | ConvexRoomWithCountRow[]
+      | null;
+    return (rows ?? []).map((row) => ({
+      ...rowToRoom(row),
+      validPlayerCount: row.validPlayerCount ?? 0,
+    }));
+  } catch (err) {
+    console.warn(
+      "rooms.listRoomsWithCounts unavailable; falling back to per-room counts.",
+      err,
+    );
+    const rooms = await listRooms();
+    const counts = await Promise.all(
+      rooms.map((room) =>
+        client()
+          .query(api.players.getValidPlayerCountByRoom, {
+            roomCode: room.roomCode,
+          })
+          .catch(() => 0),
+      ),
+    );
+    return rooms.map((room, i) => ({
+      ...room,
+      validPlayerCount: counts[i] ?? 0,
+    }));
+  }
 }
 
 export async function getRoomByCode(roomCode: string): Promise<Room | null> {

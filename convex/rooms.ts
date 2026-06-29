@@ -98,6 +98,41 @@ export const listRooms = query({
   },
 });
 
+export const listRoomsWithCounts = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("rooms").collect();
+    const sorted = sortRoomsByCreatedAtDesc(rows);
+    const validPlayers = await ctx.db
+      .query("players")
+      .withIndex("by_isValid", (q) => q.eq("isValid", true))
+      .collect();
+    const countsByRoomId = new Map<string, number>();
+    const countsByRoomCode = new Map<string, number>();
+
+    for (const player of validPlayers) {
+      const roomId = (player as { roomId?: string }).roomId;
+      const roomCode = (player as { roomCode?: string }).roomCode;
+      if (roomId) {
+        countsByRoomId.set(roomId, (countsByRoomId.get(roomId) ?? 0) + 1);
+      } else if (roomCode) {
+        countsByRoomCode.set(roomCode, (countsByRoomCode.get(roomCode) ?? 0) + 1);
+      }
+    }
+
+    return await Promise.all(
+      sorted.map(async (row) => ({
+        ...row,
+        validPlayerCount:
+          countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
+        ogImageUrl: row.ogImageStorageId
+          ? await ctx.storage.getUrl(row.ogImageStorageId)
+          : null,
+      })),
+    );
+  },
+});
+
 export const getActiveRooms = query({
   args: {},
   handler: async (ctx) => {

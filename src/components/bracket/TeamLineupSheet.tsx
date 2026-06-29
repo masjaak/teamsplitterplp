@@ -10,15 +10,8 @@
 
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import {
-  ROLES,
-  type Player,
-  type Role,
-} from "@/lib/players";
-import {
-  findBrandedTeamByName,
-  type BrandedTeam,
-} from "@/lib/branded-teams";
+import { ROLES, type Player, type Role } from "@/lib/players";
+import { findBrandedTeamByName, type BrandedTeam } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 
 type LineupRow = {
@@ -153,15 +146,13 @@ export function TeamLineupSheet({
               {branded?.code ?? teamName}
             </h2>
             {branded && branded.code !== teamName && (
-              <p className="truncate text-xs text-[var(--ink-muted)]">
-                {teamName}
-              </p>
+              <p className="truncate text-xs text-[var(--ink-muted)]">{teamName}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="-mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+            className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
             aria-label="Tutup"
           >
             <X className="h-5 w-5" aria-hidden />
@@ -198,13 +189,7 @@ export function TeamLineupSheet({
   );
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-3">
       <p className="px-2 pb-1.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -223,13 +208,10 @@ function PlayerRow({ row }: { row: LineupRow }) {
   return (
     <li className="flex items-center gap-3 px-3 py-2.5 sm:py-2">
       <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-xs font-bold text-[var(--ink-secondary)]">
-        {(player.nickname || player.name || "?").trim()[0]?.toUpperCase() ??
-          "?"}
+        {(player.nickname || player.name || "?").trim()[0]?.toUpperCase() ?? "?"}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[var(--ink)]">
-          {player.nickname}
-        </p>
+        <p className="truncate text-sm font-semibold text-[var(--ink)]">{player.nickname}</p>
         <p className="truncate text-[11px] text-[var(--ink-muted)]">
           {player.name} · {player.rank}
         </p>
@@ -240,11 +222,7 @@ function PlayerRow({ row }: { row: LineupRow }) {
             {role}
           </span>
         )}
-        <span
-          className={
-            "rounded-full px-2 py-0.5 text-[10px] font-semibold " + tone.classes
-          }
-        >
+        <span className={"rounded-full px-2 py-0.5 text-[10px] font-semibold " + tone.classes}>
           {tone.label}
         </span>
       </div>

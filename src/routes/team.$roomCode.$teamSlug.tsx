@@ -13,6 +13,7 @@ import {
 import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
 import { getDisplayName, getDisplayRole } from "@/lib/player-display";
 import { TeamBadge } from "@/components/ui/team-badge";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/team/$roomCode/$teamSlug")({
   head: () => ({
@@ -99,6 +100,7 @@ function PublicTeamPage() {
 
   const isChampion = bracket?.championTeamName === teamName;
   const loading = roomRow === undefined || board === undefined;
+  const slowLoading = useSlowLoading(loading);
 
   return (
     <main className="page-shell">
@@ -112,7 +114,20 @@ function PublicTeamPage() {
         </Link>
 
         {loading ? (
-          <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">Memuat tim...</div>
+          slowLoading ? (
+            <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">
+              <p>Tim belum kebaca dari staging.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">Memuat tim...</div>
+          )
         ) : roster.length === 0 && teamMatches.length === 0 ? (
           <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">
             Tim "{teamName}" tidak ditemukan di room ini.

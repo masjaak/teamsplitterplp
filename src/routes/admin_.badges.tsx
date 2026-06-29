@@ -62,6 +62,16 @@ function BadgeManagement() {
   const [tier, setTier] = useState<BadgeTier>("legendary");
   const [season, setSeason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (rows !== undefined) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [rows]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +130,8 @@ function BadgeManagement() {
           </p>
         </header>
 
+        <AutoAwardSection />
+
         <form onSubmit={submit} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
           <label className="text-sm">
             <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -171,7 +183,11 @@ function BadgeManagement() {
             Badge Terdaftar ({rows?.length ?? 0})
           </div>
           {rows === undefined ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+            <div className="p-4 text-sm text-[var(--ink-muted)]">
+              {slow
+                ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
+                : "Memuat…"}
+            </div>
           ) : rows.length === 0 ? (
             <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada badge.</div>
           ) : (
@@ -217,3 +233,113 @@ function BadgeManagement() {
   );
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Phase 9 — Auto-Award Champion section
+// ---------------------------------------------------------------------------
+
+function AutoAwardSection() {
+  const [roomCode, setRoomCode] = useState("");
+  const [season, setSeason] = useState("");
+  const [includeFinalists, setIncludeFinalists] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const autoAward = useAdminMutation(
+    anyApi.player_badges.autoAwardChampionBadges,
+  );
+
+  const handleAward = async () => {
+    if (!roomCode.trim()) {
+      toast.error("Room code wajib diisi.");
+      return;
+    }
+    if (
+      !confirm(
+        `Auto-award champion badge untuk room ${roomCode.trim()}? Bracket harus udah Finished.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const seasonNum = season.trim() ? Number(season.trim()) : undefined;
+      const result = (await autoAward({
+        roomCode: roomCode.trim(),
+        season: seasonNum,
+        includeFinalists,
+      })) as { derived: number; inserted: number; skipped: number };
+      toast.success(
+        `Auto-award beres: ${result.inserted} badge baru, ${result.skipped} udah ada.`,
+      );
+      setRoomCode("");
+      setSeason("");
+      setIncludeFinalists(false);
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Auto-award gagal."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="soft-card border-amber-500/30 bg-amber-50/40 p-4">
+      <div className="flex items-center gap-2">
+        <Crown className="h-5 w-5 text-amber-700" aria-hidden />
+        <h2 className="text-base font-bold text-[var(--ink)]">
+          Auto-Award Champion (Phase 9)
+        </h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+        Setelah bracket selesai (status Finished), tap tombol ini biar
+        semua player di tim juara dapet badge champion otomatis. Tidak
+        akan duplikat — kalau badge udah pernah di-set untuk kombinasi
+        nickname/season yang sama, akan di-skip.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Room Code *
+          </span>
+          <input
+            className="soft-input"
+            value={roomCode}
+            onChange={(e) => setRoomCode(e.target.value)}
+            placeholder="pakloginpakseason2"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Season Number (opsional)
+          </span>
+          <input
+            className="soft-input"
+            type="number"
+            min={1}
+            value={season}
+            onChange={(e) => setSeason(e.target.value)}
+            placeholder="2"
+          />
+        </label>
+      </div>
+      <label className="mt-3 inline-flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={includeFinalists}
+          onChange={(e) => setIncludeFinalists(e.target.checked)}
+          className="h-4 w-4"
+        />
+        <span className="text-[var(--ink-secondary)]">
+          Sekalian award badge "Finalist" untuk runner-up (opsional)
+        </span>
+      </label>
+      <button
+        type="button"
+        onClick={handleAward}
+        disabled={busy}
+        className="soft-button-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50"
+      >
+        <Crown className="h-4 w-4" />
+        {busy ? "Lagi proses…" : "Auto-Award Sekarang"}
+      </button>
+    </section>
+  );
+}

@@ -8,9 +8,19 @@ import {
 import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { canMovePlayer } from "./move_player_guard";
+import {
+  canAssignRoomPlayerToTeamSlot,
+  canMoveRoomPlayerToReserve,
+  isCoreTeamSlotRole,
+  targetTeamExistsForSlotAssignment,
+} from "./team_slot_assignment";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
+import { deriveRosterLockState, checkRosterOperation } from "../src/lib/roster-lock-state";
 import { requireAdmin } from "./admin_auth";
+import { toPublicPlayerRow } from "./dataStrip";
+import type { Id } from "./_generated/dataModel";
+import { evaluateManualRoomPlayerAdd } from "./manual_room_player";
 
 // ---------------------------------------------------------------------------
 // Portal maintenance guard — defense in depth.
@@ -28,9 +38,7 @@ async function rejectIfPortalMaintenance(ctx: any): Promise<void> {
   if (rows.length === 0) return;
   const settings = rows[0];
   if (isPortalMaintenance(settings)) {
-    throw new ConvexError(
-      "Portal lagi maintenance. Admin lagi setup, balik lagi sebentar ya 🛠️",
-    );
+    throw new ConvexError("Portal lagi maintenance. Admin lagi setup, balik lagi sebentar ya 🛠️");
   }
 }
 
@@ -43,7 +51,7 @@ export const listPlayers = query({
   args: {},
   handler: async (ctx) => {
     const players = await ctx.db.query("players").collect();
-    return players.sort((a, b) => a.createdAt - b.createdAt);
+    return players.sort((a, b) => a.createdAt - b.createdAt).map(toPublicPlayerRow);
   },
 });
 
@@ -66,7 +74,7 @@ export const listPlayersByRoom = query({
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
       .collect();
-    return rows.sort((a, b) => a.createdAt - b.createdAt);
+    return rows.sort((a, b) => a.createdAt - b.createdAt).map(toPublicPlayerRow);
   },
 });
 
@@ -155,7 +163,7 @@ export const listEligibleSubstitutes = query({
       if (aTn !== bTn) return aTn.localeCompare(bTn);
       return (a.nickname ?? "").localeCompare(b.nickname ?? "");
     });
-    return candidates;
+    return candidates.map(toPublicPlayerRow);
   },
 });
 
@@ -188,6 +196,92 @@ export const getValidPlayerCountByRoom = query({
   },
 });
 
+export const adminSearchManualRoomPlayerCandidates = query({
+  args: {
+    adminToken: v.string(),
+    search: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const limit = Math.min(Math.max(args.limit ?? 20, 1), 50);
+    const search = String(args.search ?? "")
+      .trim()
+      .toLowerCase();
+    if (search.length < 2) return { rows: [] };
+
+    const rows: Array<{
+      id: string;
+      source: "profile" | "member_database";
+      displayName: string;
+      nickname: string;
+      mlbbId: string | null;
+      role: string | null;
+      rank: string | null;
+      rankStars: number;
+      matchedProfileId?: string | null;
+    }> = [];
+
+    const profiles = await ctx.db.query("profiles").take(5000);
+    for (const profile of profiles) {
+      const displayNickname = profile.ingameNicknameDisplay ?? profile.ingameNickname;
+      if (
+        !candidateMatchesSearch(
+          [profile.whatsappName, displayNickname, profile.ingameNickname, profile.mobileLegendId],
+          search,
+        )
+      ) {
+        continue;
+      }
+      rows.push({
+        id: String(profile._id),
+        source: "profile",
+        displayName: profile.whatsappName,
+        nickname: displayNickname,
+        mlbbId: profile.mobileLegendId,
+        role: coercePlayerRole(profile.mainRole),
+        rank: coercePlayerRank(profile.currentRank),
+        rankStars:
+          cleanRankStars(profile.currentRankStars, coercePlayerRank(profile.currentRank)) ?? 0,
+        matchedProfileId: String(profile._id),
+      });
+      if (rows.length >= limit) break;
+    }
+
+    if (rows.length < limit) {
+      const usableStatuses = ["unclaimed", "claimed"] as const;
+      for (const status of usableStatuses) {
+        const memberRows = await ctx.db
+          .query("memberDatabaseRows")
+          .withIndex("by_status", (q) => q.eq("status", status))
+          .take(5000);
+        for (const row of memberRows) {
+          const searchText = String(row.normalizedSearchText ?? "").toLowerCase();
+          if (search && !searchText.includes(search)) continue;
+          const nickname = String(row.mlbbNickname ?? "").trim();
+          const displayName = String(row.displayName ?? row.plpUsername ?? nickname).trim();
+          if (!nickname && !displayName) continue;
+          rows.push({
+            id: String(row._id),
+            source: "member_database",
+            displayName: displayName || nickname,
+            nickname: nickname || displayName,
+            mlbbId: row.mlbbId ?? null,
+            role: coercePlayerRole(row.role),
+            rank: coercePlayerRank(row.rank),
+            rankStars: cleanRankStars(row.rankStars, coercePlayerRank(row.rank)) ?? 0,
+            matchedProfileId: row.matchedProfileId ?? null,
+          });
+          if (rows.length >= limit) break;
+        }
+        if (rows.length >= limit) break;
+      }
+    }
+
+    return { rows };
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Mutations
 // ---------------------------------------------------------------------------
@@ -198,6 +292,7 @@ const PLAYER_FIELDS = {
   mainRole: v.string(),
   secondaryRole: v.string(),
   rank: v.string(),
+  rankStars: v.optional(v.number()),
   status: v.string(),
   // Optional. Validated server-side via isValidMood — empty/undefined
   // accepted (form left blank), known controlled-vocab entries
@@ -207,6 +302,167 @@ const PLAYER_FIELDS = {
 
 function normalize(s: string) {
   return s.trim().toLowerCase();
+}
+
+const TEXT_MAX = {
+  name: 80,
+  nickname: 32,
+  mlbbId: 32,
+  note: 240,
+};
+
+const PLAYER_ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"] as const;
+const PLAYER_RANKS = [
+  "Unranked / Classic Player",
+  "Warrior",
+  "Elite",
+  "Master",
+  "Grandmaster",
+  "Epic",
+  "Legend",
+  "Mythic",
+  "Mythical Honor",
+  "Mythical Glory",
+  "Mythical Immortal",
+] as const;
+const MYTHIC_PLAYER_RANKS = new Set([
+  "Mythic",
+  "Mythical Honor",
+  "Mythical Glory",
+  "Mythical Immortal",
+]);
+
+const PROFILE_TO_PLAYER_ROLE: Record<string, string> = {
+  EXP: "Explaner",
+  Mid: "Midlaner",
+  Jungle: "Jungler",
+  Gold: "Goldlaner",
+  Roam: "Roamer",
+};
+
+function hasControlCharacter(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code <= 31 || (code >= 127 && code <= 159)) return true;
+  }
+  return false;
+}
+
+function cleanManualText(
+  input: string | undefined,
+  label: string,
+  max: number,
+): string | undefined {
+  const value = String(input ?? "").trim();
+  if (!value) return undefined;
+  if (hasControlCharacter(value)) {
+    throw new ConvexError(`${label} mengandung karakter tidak valid.`);
+  }
+  if (value.length > max) {
+    throw new ConvexError(`${label} terlalu panjang (max ${max} karakter).`);
+  }
+  return value;
+}
+
+function cleanRequiredManualText(input: string | undefined, label: string, max: number): string {
+  const value = cleanManualText(input, label, max);
+  if (!value) throw new ConvexError(`${label} wajib diisi.`);
+  return value;
+}
+
+function coercePlayerRole(value: string | undefined): string {
+  const mapped = PROFILE_TO_PLAYER_ROLE[String(value ?? "").trim()] ?? String(value ?? "").trim();
+  return (PLAYER_ROLES as readonly string[]).includes(mapped) ? mapped : "Flex";
+}
+
+function coercePlayerRank(value: string | undefined): string {
+  const rank = String(value ?? "").trim();
+  return (PLAYER_RANKS as readonly string[]).includes(rank) ? rank : "Unranked / Classic Player";
+}
+
+function requireManualPlayerRole(value: string | undefined, label: string): string {
+  const role = cleanRequiredManualText(value, label, TEXT_MAX.nickname);
+  if (!(PLAYER_ROLES as readonly string[]).includes(role)) {
+    throw new ConvexError(`${label} tidak valid.`);
+  }
+  return role;
+}
+
+function cleanOptionalManualPlayerRole(value: string | undefined, label: string): string {
+  const role = cleanManualText(value, label, TEXT_MAX.nickname);
+  if (!role) return "";
+  if (!(PLAYER_ROLES as readonly string[]).includes(role)) {
+    throw new ConvexError(`${label} tidak valid.`);
+  }
+  return role;
+}
+
+function requireManualPlayerRank(value: string | undefined): string {
+  const rank = cleanRequiredManualText(value, "Rank", TEXT_MAX.nickname);
+  if (!(PLAYER_RANKS as readonly string[]).includes(rank)) {
+    throw new ConvexError("Rank tidak valid.");
+  }
+  return rank;
+}
+
+function cleanRankStars(value: number | undefined, rank: string): number | undefined {
+  if (!MYTHIC_PLAYER_RANKS.has(rank)) return undefined;
+  if (value === undefined) return 0;
+  if (!Number.isInteger(value) || value < 0 || value > 9999) {
+    throw new ConvexError("Jumlah Bintang tidak valid.");
+  }
+  return value;
+}
+
+export function normalizeAdminManualPlayerInput(input: {
+  displayName?: string;
+  nickname?: string;
+  mlbbId?: string;
+  rank?: string;
+  rankStars?: number;
+  mainRole?: string;
+  secondaryRole?: string;
+}) {
+  const name = cleanRequiredManualText(input.displayName, "Nama player", TEXT_MAX.name);
+  const nickname = cleanRequiredManualText(input.nickname, "Nickname ML", TEXT_MAX.nickname);
+  const mlbbId = cleanManualText(input.mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
+  const rank = requireManualPlayerRank(input.rank);
+  const rankStars = cleanRankStars(input.rankStars, rank);
+  const mainRole = requireManualPlayerRole(input.mainRole, "Role utama");
+  const secondaryRole = cleanOptionalManualPlayerRole(input.secondaryRole, "Role cadangan");
+
+  if (secondaryRole && secondaryRole === mainRole) {
+    throw new ConvexError("Role cadangan tidak boleh sama dengan role utama.");
+  }
+
+  return {
+    name,
+    nickname,
+    mlbbId,
+    rank,
+    rankStars,
+    mainRole,
+    secondaryRole,
+  };
+}
+
+function candidateMatchesSearch(values: Array<string | undefined>, search: string): boolean {
+  if (!search) return true;
+  return values.some((value) =>
+    String(value ?? "")
+      .toLowerCase()
+      .includes(search),
+  );
+}
+
+function safeManualCandidateLabel(input: {
+  name: string;
+  nickname: string;
+  source: string;
+  mlbbId?: string;
+}): string {
+  const mlbb = input.mlbbId ? ` · MLBB ${input.mlbbId}` : "";
+  return `${input.nickname} (${input.name}) · ${input.source}${mlbb}`;
 }
 
 // Find a same-nickname player.
@@ -235,6 +491,164 @@ async function findDup(
   return rows.find((p) => normalize(p.nickname) === target);
 }
 
+export const addManualPlayerToRoom = mutation({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+    source: v.union(v.literal("profile"), v.literal("member_database"), v.literal("admin_manual")),
+    profileId: v.optional(v.id("profiles")),
+    memberRowId: v.optional(v.id("memberDatabaseRows")),
+    manual: v.optional(
+      v.object({
+        displayName: v.string(),
+        nickname: v.string(),
+        mlbbId: v.optional(v.string()),
+        rank: v.optional(v.string()),
+        rankStars: v.optional(v.number()),
+        mainRole: v.optional(v.string()),
+        secondaryRole: v.optional(v.string()),
+      }),
+    ),
+    status: v.optional(v.union(v.literal("Ready"), v.literal("Tentative"), v.literal("Cadangan"))),
+    roleOverride: v.optional(v.string()),
+    note: v.optional(v.string()),
+    allowQuotaOverride: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const room = await ctx.db.get(args.roomId);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const note = cleanManualText(args.note, "Catatan", TEXT_MAX.note);
+    const roleOverride = cleanManualText(args.roleOverride, "Role override", TEXT_MAX.nickname);
+    const status = args.status ?? "Cadangan";
+    const now = Date.now();
+
+    let profileId: Id<"profiles"> | undefined;
+    let memberRowId: Id<"memberDatabaseRows"> | undefined;
+    let name = "";
+    let nickname = "";
+    let mlbbId: string | undefined;
+    let mainRole = "Flex";
+    let secondaryRole = "";
+    let rank = "Unranked / Classic Player";
+    let rankStars: number | undefined;
+    let source = args.source;
+
+    if (args.source === "profile") {
+      if (!args.profileId) throw new ConvexError("Pilih profile dulu.");
+      const profile = await ctx.db.get(args.profileId);
+      if (!profile) throw new ConvexError("Profile tidak ditemukan.");
+      profileId = args.profileId;
+      name = profile.whatsappName;
+      nickname = profile.ingameNicknameDisplay ?? profile.ingameNickname;
+      mlbbId = profile.mobileLegendId;
+      mainRole = coercePlayerRole(roleOverride ?? profile.mainRole);
+      rank = coercePlayerRank(profile.currentRank);
+      rankStars = cleanRankStars(profile.currentRankStars, rank);
+    } else if (args.source === "member_database") {
+      if (!args.memberRowId) throw new ConvexError("Pilih member database dulu.");
+      const row = await ctx.db.get(args.memberRowId);
+      if (!row) throw new ConvexError("Member database tidak ditemukan.");
+      if (row.status !== "claimed" && row.status !== "unclaimed") {
+        throw new ConvexError("Member database ini tidak bisa ditambahkan.");
+      }
+      memberRowId = args.memberRowId;
+      if (row.matchedProfileId) {
+        profileId = row.matchedProfileId as Id<"profiles">;
+      }
+      const rowNickname = String(row.mlbbNickname ?? "").trim();
+      const rowName = String(row.displayName ?? row.plpUsername ?? rowNickname).trim();
+      name = rowName || rowNickname;
+      nickname = rowNickname || rowName;
+      mlbbId = cleanManualText(row.mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
+      mainRole = coercePlayerRole(roleOverride ?? row.role);
+      rank = coercePlayerRank(row.rank);
+      rankStars = cleanRankStars(row.rankStars, rank);
+    } else {
+      const normalized = normalizeAdminManualPlayerInput(args.manual ?? {});
+      name = normalized.name;
+      nickname = normalized.nickname;
+      mlbbId = normalized.mlbbId;
+      rank = normalized.rank;
+      rankStars = normalized.rankStars;
+      mainRole = normalized.mainRole;
+      secondaryRole = normalized.secondaryRole;
+      source = "admin_manual";
+    }
+
+    name = cleanRequiredManualText(name, "Nama player", TEXT_MAX.name);
+    nickname = cleanRequiredManualText(nickname, "Nickname ML", TEXT_MAX.nickname);
+    mlbbId = cleanManualText(mlbbId, "MLBB ID", TEXT_MAX.mlbbId);
+    mainRole = coercePlayerRole(mainRole);
+    rankStars = cleanRankStars(rankStars, rank);
+
+    const roomPlayers = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+      .collect();
+    const validCount = roomPlayers.filter((player) => player.isValid).length;
+    const decision = evaluateManualRoomPlayerAdd({
+      candidate: {
+        profileId: profileId ? String(profileId) : undefined,
+        memberRowId: memberRowId ? String(memberRowId) : undefined,
+        mlbbId,
+        nickname,
+      },
+      existingPlayers: roomPlayers.map((player) => ({
+        profileId: player.profileId ? String(player.profileId) : undefined,
+        memberRowId: player.memberRowId ? String(player.memberRowId) : undefined,
+        mlbbId: player.mlbbId,
+        nickname: player.nickname,
+      })),
+      validCount,
+      maxPlayers: room.maxPlayers,
+      allowQuotaOverride: args.allowQuotaOverride === true,
+    });
+    if (decision.state === "duplicate" || decision.state === "quota_full") {
+      throw new ConvexError(decision.reason);
+    }
+
+    const playerId = await ctx.db.insert("players", {
+      name,
+      nickname,
+      mainRole,
+      secondaryRole,
+      rank,
+      rankStars,
+      status,
+      isValid: true,
+      roomId: room._id,
+      roomCode: room.roomCode,
+      createdAt: now,
+      updatedAt: now,
+      profileId,
+      memberRowId,
+      clerkUserId:
+        args.source === "profile" && profileId
+          ? (await ctx.db.get(profileId))?.clerkUserId
+          : undefined,
+      mlbbId,
+      manualEntrySource: source,
+      manualNote: note,
+    });
+
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      action: "room_manual_player_added",
+      actorLabel: session.label ?? "Admin",
+      targetType: "player",
+      targetId: String(playerId),
+      targetLabel: safeManualCandidateLabel({ name, nickname, source, mlbbId }),
+      before: undefined,
+      after: decision.state === "override_allowed" ? decision.reason : undefined,
+      createdAt: now,
+    });
+
+    return { playerId };
+  },
+});
+
 // Legacy: submit without a room. Kept so old links don't 500. New flows
 // should call submitPlayerToRoom instead.
 export const submitPlayer = mutation({
@@ -261,6 +675,7 @@ export const submitPlayer = mutation({
       mainRole: args.mainRole,
       secondaryRole: args.secondaryRole,
       rank: args.rank,
+      rankStars: cleanRankStars(args.rankStars, args.rank),
       status: args.status,
       mood: args.mood ?? undefined,
       isValid: true,
@@ -310,6 +725,7 @@ export const submitPlayerToRoom = mutation({
       mainRole: args.mainRole,
       secondaryRole: args.secondaryRole,
       rank: args.rank,
+      rankStars: cleanRankStars(args.rankStars, args.rank),
       status: args.status,
       mood: args.mood ?? undefined,
       isValid: true,
@@ -356,11 +772,7 @@ export const updatePlayer = mutation({
       if (!nickname) throw new ConvexError("Nickname tidak boleh kosong.");
       // Dup check scoped to the player's own room (by roomId, not roomCode,
       // so orphan players from a deleted room can't cause false matches).
-      const dup = await findDup(
-        ctx,
-        nickname,
-        (existing as { roomId?: string }).roomId,
-      );
+      const dup = await findDup(ctx, nickname, (existing as { roomId?: string }).roomId);
       if (dup && (dup as { _id: unknown })._id !== id) {
         throw new ConvexError("Nickname ini sudah dipakai player lain.");
       }
@@ -379,8 +791,7 @@ export const updatePlayer = mutation({
     if (patch.status !== undefined) {
       const fromStatus = (existing as { status?: string }).status ?? "";
       const toStatus = patch.status.trim();
-      const teamName =
-        ((existing as { teamName?: string }).teamName ?? "").trim();
+      const teamName = ((existing as { teamName?: string }).teamName ?? "").trim();
       const fromExcluded = ACTIVE_TEAM_EXCLUDED_STATUSES.has(fromStatus);
       const toExcluded = ACTIVE_TEAM_EXCLUDED_STATUSES.has(toStatus);
       if (teamName && fromExcluded && !toExcluded) {
@@ -403,8 +814,7 @@ export const updatePlayer = mutation({
             if (mm._id === id) return false;
             if (mm.isValid === false) return false;
             if ((mm.teamName ?? "").trim() !== teamName) return false;
-            if (ACTIVE_TEAM_EXCLUDED_STATUSES.has(mm.status ?? ""))
-              return false;
+            if (ACTIVE_TEAM_EXCLUDED_STATUSES.has(mm.status ?? "")) return false;
             return true;
           }).length;
           const check = canRestoreToActive({
@@ -594,9 +1004,7 @@ export const substitutePlayer = mutation({
             teamBName?: string;
           };
           if (mm.status !== "Upcoming") return false;
-          return (
-            mm.teamAName === out.teamName || mm.teamBName === out.teamName
-          );
+          return mm.teamAName === out.teamName || mm.teamBName === out.teamName;
         });
 
         // Compute incomingTeamEliminated: incoming has a team_name AND
@@ -708,6 +1116,21 @@ export const assignTeamsToPlayers = mutation({
       .unique();
     if (!room) throw new ConvexError("Room tidak ditemukan.");
 
+    // Phase 7 — roster lock guard. Reject split if bracket has
+    // already started or is finished. Pure helper consults a
+    // discriminated-union state machine (`roster-lock-state.ts`)
+    // shared with the admin UI so we can never disagree.
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .first();
+    const lockState = deriveRosterLockState({
+      roomStatus: room.status,
+      bracketStatus: bracket?.status ?? null,
+    });
+    const rejection = checkRosterOperation(lockState, "split");
+    if (rejection) throw new ConvexError(rejection);
+
     const now = Date.now();
     let assigned = 0;
     for (const a of assignments) {
@@ -745,6 +1168,20 @@ export const clearTeamAssignmentsForRoom = mutation({
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
       .unique();
     if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    // Phase 7 — roster lock guard. Reject reset if bracket is
+    // active/finished or room is archived.
+    const bracket = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .first();
+    const lockState = deriveRosterLockState({
+      roomStatus: room.status,
+      bracketStatus: bracket?.status ?? null,
+    });
+    const rejection = checkRosterOperation(lockState, "reset");
+    if (rejection) throw new ConvexError(rejection);
+
     const players = await ctx.db
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
@@ -867,6 +1304,155 @@ export const movePlayerToTeam = mutation({
   },
 });
 
+export const assignRoomPlayerToTeamSlot = mutation({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+    playerId: v.id("players"),
+    teamName: v.string(),
+    assignedRole: v.string(),
+    knownTeamNames: v.optional(v.array(v.string())),
+  },
+  handler: async (
+    ctx,
+    { adminToken, roomId, playerId, teamName, assignedRole, knownTeamNames },
+  ) => {
+    await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(roomId);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as {
+      roomId?: unknown;
+      isValid: boolean;
+      status?: string;
+      teamName?: string;
+      assignedRole?: string;
+      nickname?: string;
+    };
+    if (p.roomId !== roomId) {
+      throw new ConvexError("Player tidak ada di roster room ini.");
+    }
+
+    const targetTeamName = teamName.trim();
+    const targetRole = assignedRole.trim();
+    const roomPlayers = await ctx.db
+      .query("players")
+      .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
+      .collect();
+    const targetTeamExists = targetTeamExistsForSlotAssignment({
+      targetTeamName,
+      playerTeamNames: roomPlayers.map((row) => (row.teamName ?? "").trim()),
+      knownTeamNames,
+    });
+    const occupiedByOtherPlayer = roomPlayers.some((row) => {
+      const other = row as {
+        _id: unknown;
+        teamName?: string;
+        assignedRole?: string;
+        isValid?: boolean;
+      };
+      if (other._id === playerId) return false;
+      if (other.isValid === false) return false;
+      return (
+        (other.teamName ?? "").trim() === targetTeamName &&
+        (other.assignedRole ?? "").trim() === targetRole
+      );
+    });
+
+    const check = canAssignRoomPlayerToTeamSlot({
+      player: {
+        isValid: p.isValid,
+        status: p.status,
+        teamName: p.teamName,
+        assignedRole: p.assignedRole,
+      },
+      targetTeamName,
+      targetRole,
+      targetTeamExists,
+      occupiedByOtherPlayer,
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
+    if (!isCoreTeamSlotRole(targetRole)) {
+      throw new ConvexError("Role slot tidak valid.");
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(playerId, {
+      teamName: targetTeamName,
+      assignedRole: targetRole,
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId,
+      action: "room_player.slot_assigned",
+      actorLabel: "Admin",
+      targetType: "player",
+      targetId: String(playerId),
+      targetLabel: `${p.nickname ?? "Player"} → ${targetTeamName} (${targetRole})`,
+      after: `${targetTeamName}:${targetRole}`,
+      createdAt: now,
+    });
+    return { assigned: true };
+  },
+});
+
+export const moveRoomPlayerToReserve = mutation({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+    playerId: v.id("players"),
+  },
+  handler: async (ctx, { adminToken, roomId, playerId }) => {
+    await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(roomId);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+
+    const player = await ctx.db.get(playerId);
+    if (!player) throw new ConvexError("Player tidak ditemukan.");
+    const p = player as {
+      roomId?: unknown;
+      isValid: boolean;
+      teamName?: string;
+      assignedRole?: string;
+      nickname?: string;
+    };
+    if (p.roomId !== roomId) {
+      throw new ConvexError("Player tidak ada di roster room ini.");
+    }
+
+    const check = canMoveRoomPlayerToReserve({
+      player: {
+        isValid: p.isValid,
+        teamName: p.teamName,
+        assignedRole: p.assignedRole,
+      },
+    });
+    if (!check.allowed) throw new ConvexError(check.reason);
+
+    const now = Date.now();
+    await ctx.db.patch(playerId, {
+      status: "Cadangan",
+      teamName: undefined,
+      assignedRole: undefined,
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId,
+      action: "room_player.moved_to_reserve",
+      actorLabel: "Admin",
+      targetType: "player",
+      targetId: String(playerId),
+      targetLabel: p.nickname ?? "Player",
+      before: `${p.teamName ?? ""}:${p.assignedRole ?? ""}`,
+      after: "Cadangan",
+      createdAt: now,
+    });
+    return { moved: true };
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Team registration (Phase 7.2)
 //
@@ -883,6 +1469,7 @@ const TEAM_MEMBER = {
   mainRole: v.string(),
   secondaryRole: v.optional(v.string()),
   rank: v.string(),
+  rankStars: v.optional(v.number()),
 };
 
 export const submitTeamToRoom = mutation({
@@ -944,9 +1531,7 @@ export const submitTeamToRoom = mutation({
       if (!ex) continue;
       const otherTeam = (ex.registeredTeamName ?? "").trim();
       if (otherTeam) {
-        throw new ConvexError(
-          `Nickname ${m.nickname} sudah terdaftar di tim "${otherTeam}".`,
-        );
+        throw new ConvexError(`Nickname ${m.nickname} sudah terdaftar di tim "${otherTeam}".`);
       }
       absorbIds.push(ex._id); // solo player → absorbed into this team
     }
@@ -983,6 +1568,7 @@ export const submitTeamToRoom = mutation({
         mainRole: m.mainRole,
         secondaryRole: m.secondaryRole ?? "",
         rank: m.rank,
+        rankStars: cleanRankStars(m.rankStars, m.rank),
         status,
         isValid: true,
         roomId: room._id,

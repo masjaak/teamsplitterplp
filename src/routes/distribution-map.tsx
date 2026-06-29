@@ -31,6 +31,7 @@ import { RegionComparison } from "@/components/distribution-map/RegionComparison
 import { LegendTable } from "@/components/distribution-map/LegendTable";
 import { ProvinceDetailPanel } from "@/components/distribution-map/ProvinceDetailPanel";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
+import { useSlowLoading } from "@/lib/use-slow-loading";
 
 const DistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
@@ -59,18 +60,15 @@ function DashboardPage() {
     | undefined;
 
   const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
-  // Live re-aggregation: when the snapshot ships with raw members,
-  // we re-run aggregateByCity / aggregateByProvince on every render
-  // so improvements to the alias / city-coords / province-resolver
-  // tables reach the dashboard WITHOUT requiring an admin re-upload.
-  // Legacy snapshots (no members field) fall through to the cached
-  // `data` blob so old uploads keep rendering identically to before.
+  // Public snapshots expose aggregate `data` only. Admin snapshots may
+  // include raw `members`, but this public route intentionally renders
+  // from the cached aggregate blob when members are absent.
   const liveData = useMemo<SnapshotData | null>(() => {
     if (!snapshot) return null;
     if (snapshot.members && snapshot.members.length > 0) {
-      // Snapshot was published with the long-term refactor in
-      // place — re-aggregate from raw rows so every alias / parser
-      // improvement applies live.
+      // Defensive compatibility for admin-shaped rows in tests/local
+      // tooling. Public Convex queries strip raw members before this
+      // route receives them.
       const normalised = snapshot.members.map((m) => ({
         ...m,
         province: resolveProvince(m.city, m.province),
@@ -159,6 +157,7 @@ function DashboardPage() {
   };
 
   const loading = row === undefined;
+  const slowLoading = useSlowLoading(loading);
   const hasData = !!snapshot && cities.length > 0;
 
   return (
@@ -173,9 +172,25 @@ function DashboardPage() {
         </header>
 
         {loading ? (
-          <div className="mt-8 flex min-h-[40vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
-          </div>
+          slowLoading ? (
+            <div className="soft-card-empty mt-8 flex min-h-[40vh] flex-col items-center justify-center px-6 py-10 text-center">
+              <MapPinned className="h-9 w-9 text-[var(--ink-muted)]" />
+              <p className="mt-4 text-sm text-[var(--ink-secondary)]">
+                Dataset peta belum kebaca dari staging.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              >
+                Refresh halaman
+              </button>
+            </div>
+          ) : (
+            <div className="mt-8 flex min-h-[40vh] items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
+            </div>
+          )
         ) : !hasData ? (
           <div className="soft-card-empty mt-8 flex min-h-[50vh] flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-[24px] border border-[var(--line)] bg-[var(--surface)]">

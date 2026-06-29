@@ -1,4 +1,16 @@
+import {
+  ClerkProvider,
+  ClerkLoaded,
+  Show,
+  SignIn,
+  SignUp,
+  useAuth,
+  useUser,
+} from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
 import {
   Outlet,
   Link,
@@ -7,12 +19,43 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { ConvexProvider } from "convex/react";
+import { ConvexProviderWithClerk } from "convex/react-clerk";
 
 import { Toaster } from "sonner";
 
+import { PlpLoadingScreen, PlpSplash } from "../components/PlpLoadingScreen";
+import { MobileShell } from "../components/MobileShell";
+
 import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
+import {
+  isAdminPath,
+  isAuthCallbackPath,
+  isAuthPath,
+  isPublicMarketingPath,
+  captureRedirectTarget,
+  buildOnboardingPath,
+  getAuthRedirectUrls,
+  getClerkAuthPathProps,
+} from "../lib/auth-view";
+import { plpClerkLocalization } from "../lib/clerk-localization";
+import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
+import { GlobalPortalGate } from "../components/PortalGate";
+
+// Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
+// hides its built-in header, so the <SignIn>/<SignUp> form blends into
+// our own branded soft-card instead of rendering a card-inside-a-card.
+// Values are appended as classNames; if a key name drifts in a future
+// Clerk version it simply no-ops — auth keeps working.
+const AUTH_CARD_APPEARANCE = {
+  elements: {
+    rootBox: "w-full",
+    cardBox: "w-full border-0 shadow-none",
+    card: "w-full border-0 bg-transparent p-0 shadow-none",
+    header: "hidden",
+  },
+} as const;
 
 function NotFoundComponent() {
   return (
@@ -24,10 +67,7 @@ function NotFoundComponent() {
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
+          <Link to="/" className="soft-button-primary inline-flex justify-center">
             Go home
           </Link>
         </div>
@@ -55,14 +95,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="soft-button-primary inline-flex justify-center"
           >
             Try again
           </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
+          <a href="/" className="soft-button-secondary inline-flex justify-center">
             Go home
           </a>
         </div>
@@ -75,8 +112,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#F8F7F4" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      // Theme color matches the splash background — iOS uses this
+      // for the status bar area when standalone (PWA installed).
+      { name: "theme-color", content: "#F7F3EA" },
+      // iOS PWA flags — make installed app feel native.
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "Pak Login Pak" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { title: "Pak Login Pak Team Splitter" },
       {
         name: "description",
@@ -106,9 +150,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192-v3.png" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=3" },
+      // Resource hints — open TCP / TLS to third-party origins early
+      // so first request from React+Clerk doesn't pay full handshake.
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://clerk.pakloginpak.com" },
+      { rel: "dns-prefetch", href: "https://hardy-panther-832.convex.cloud" },
+      { rel: "dns-prefetch", href: "https://mellow-ermine-742.convex.cloud" },
     ],
   }),
   shellComponent: RootShell,
@@ -124,8 +178,97 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
-        <Scripts />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function () {
+                if (typeof window === "undefined") return;
+                var RECOVERY_KEY = "plp-sw-recovered";
+                var RECOVERY_MAX = 3;
+                function readAttempts() {
+                  try {
+                    var raw = sessionStorage.getItem(RECOVERY_KEY);
+                    return raw ? JSON.parse(raw) : { count: 0, startedAt: Date.now() };
+                  } catch (_) {
+                    return { count: 0, startedAt: Date.now() };
+                  }
+                }
+                function showManualReload() {
+                  if (document.getElementById("plp-reload-fallback")) return;
+                  var wrap = document.createElement("div");
+                  wrap.id = "plp-reload-fallback";
+                  wrap.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;display:flex;justify-content:center;font-family:system-ui";
+                  var button = document.createElement("button");
+                  button.type = "button";
+                  button.textContent = "Reload app";
+                  button.style.cssText = "border:0;border-radius:999px;background:#111827;color:#fff;padding:10px 16px;font:700 13px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.18)";
+                  button.onclick = function () {
+                    try { sessionStorage.removeItem(RECOVERY_KEY); } catch (_) {}
+                    window.location.reload();
+                  };
+                  wrap.appendChild(button);
+                  document.body && document.body.appendChild(wrap);
+                }
+                function recover(reason) {
+                  var root = document.documentElement;
+                  if (root && root.dataset && root.dataset.plpHydrated === "true") return;
+                  var attempts = readAttempts();
+                  if (Date.now() - attempts.startedAt > 60000) {
+                    attempts = { count: 0, startedAt: Date.now() };
+                  }
+                  if (attempts.count >= RECOVERY_MAX) {
+                    showManualReload();
+                    return;
+                  }
+                  attempts.count += 1;
+                  try { sessionStorage.setItem(RECOVERY_KEY, JSON.stringify(attempts)); } catch (_) {}
+                  var note = document.createElement("p");
+                  note.textContent = "Reloading app...";
+                  note.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;text-align:center;font:600 13px system-ui;color:#6b6b6b";
+                  document.body && document.body.appendChild(note);
+                  Promise.all([
+                    "serviceWorker" in navigator
+                      ? navigator.serviceWorker.getRegistrations().then(function (regs) {
+                          return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+                        })
+                      : Promise.resolve(),
+                    "caches" in window
+                      ? caches.keys().then(function (keys) {
+                          return Promise.all(keys.filter(function (key) {
+                            return key.indexOf("plp-") === 0;
+                          }).map(function (key) { return caches.delete(key); }));
+                        })
+                      : Promise.resolve()
+                  ]).finally(function () {
+                    var url = new URL(window.location.href);
+                    url.searchParams.set("plp_sw_reset", String(Date.now()));
+                    if (reason) url.searchParams.set("plp_recovery", reason);
+                    window.location.replace(url.toString());
+                  });
+                }
+                window.addEventListener("error", function (event) {
+                  var target = event && event.target;
+                  var src = target && (target.src || target.href);
+                  if (typeof src === "string" && src.indexOf("/assets/") !== -1) {
+                    window.setTimeout(function () { recover("asset-error"); }, 50);
+                  }
+                }, true);
+                window.addEventListener("unhandledrejection", function (event) {
+                  var reason = event && event.reason;
+                  var text = String((reason && (reason.message || reason.name)) || reason || "");
+                  if (text.indexOf("Failed to fetch dynamically imported module") !== -1 || text.indexOf("/assets/") !== -1) {
+                    window.setTimeout(function () { recover("chunk-error"); }, 50);
+                  }
+                });
+                window.setTimeout(function () { recover("hydration-timeout"); }, 6000);
+              })();
+            `,
+          }}
+        />
+        <ClerkProvider telemetry={false} localization={plpClerkLocalization}>
+          {children}
+          <Scripts />
+        </ClerkProvider>
       </body>
     </html>
   );
@@ -135,6 +278,129 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const convex = getConvexClient();
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.plpHydrated = "true";
+    try {
+      window.sessionStorage.removeItem("plp-sw-recovered");
+    } catch {
+      // Non-fatal: recovery only needs best-effort session storage.
+    }
+  }, []);
+
+  // Register service worker on app boot. SW is a network-first
+  // strategy that keeps installed PWA in sync with prod — push a
+  // new build → users get it on next page load (or close+reopen
+  // PWA from home screen).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!("serviceWorker" in navigator)) return;
+    if (import.meta.env.DEV) return;
+    const onLoad = () => {
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then((reg) => {
+          // Force update check — non-blocking, fire & forget.
+          reg.update().catch(() => {});
+        })
+        .catch(() => {
+          // Registration failure is non-fatal; app still works
+          // online without offline cache.
+        });
+    };
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
+    return () => window.removeEventListener("load", onLoad);
+  }, []);
+
+  // Detect path so the sign-up URL renders <SignUp /> instead of
+  // <SignIn />. Both components run in the same auth-gated container
+  // — only the visible Clerk card differs.
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const clerkAuthPathProps = getClerkAuthPathProps(pathname);
+  const authView = clerkAuthPathProps.authView;
+  const isPublicRoomRoute = pathname.startsWith("/room/");
+  // Admin routes own their auth via AdminLoginGate (server-side
+  // adminToken). Treat them like public-room paths in this Clerk
+  // gate — admin must reach the page without being forced through
+  // Clerk first. See `auth-view.test.ts → isAdminPath` for the
+  // state machine guard.
+  const isAdminRoute = isAdminPath(pathname);
+  const isAuthCallbackRoute = isAuthCallbackPath(pathname);
+  // Public marketing / public-safe pages (landing, /about, /turnamen,
+  // /faq, /map) render for SIGNED-OUT visitors too — no Clerk wall.
+  const isPublicMarketingRoute = isPublicMarketingPath(pathname);
+  // Preserve where a signed-out visitor wanted to go: after sign-up →
+  // onboarding (carrying the target), after sign-in → straight there.
+  const authRedirectTarget = captureRedirectTarget(
+    pathname,
+    typeof window !== "undefined" ? window.location.search : "",
+  );
+  const authRedirectUrls = getAuthRedirectUrls(authRedirectTarget);
+
+  // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
+  // "/#/sso-callback") so we can paint our PLP-branded overlay instead
+  // of Clerk's empty white card while the handshake completes. The
+  // hash isn't reactive in TanStack Router (it lives outside the
+  // router's location), so we listen to `hashchange` directly.
+  const [hash, setHash] = useState<string>(() =>
+    typeof window === "undefined" ? "" : window.location.hash,
+  );
+  // Minimum splash duration so the pop animation has time to finish
+  // even when Clerk SDK loads instantly (cached / fast network).
+  // Reduced to 800ms — gives the pop animation enough time without
+  // dragging boot perceived latency.
+  const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
+  const [bootSlow, setBootSlow] = useState(false);
+  const [bootTimedOut, setBootTimedOut] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setBootHoldElapsed(true), 800);
+    return () => clearTimeout(t);
+  }, []);
+  // Combined splash condition — single render path so the pop
+  // animation only plays once. Was bug: ClerkLoading <PlpSplash/>
+  // and the bootHoldElapsed gate used to render two SEPARATE
+  // splash instances; when ClerkLoaded fired before bootHold
+  // elapsed, the inner unmounted+remounted causing the pop to
+  // restart, looking like "two splashes".
+  const { isLoaded: clerkLoaded } = useAuth();
+  const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
+  const showBootSplash = !isSsoCallback && (!clerkLoaded || !bootHoldElapsed);
+  useEffect(() => {
+    if (clerkLoaded) return;
+    const slow = window.setTimeout(() => setBootSlow(true), 2200);
+    const timeout = window.setTimeout(() => setBootTimedOut(true), 8000);
+    return () => {
+      window.clearTimeout(slow);
+      window.clearTimeout(timeout);
+    };
+  }, [clerkLoaded]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    // Hash can also change without a hashchange event (Clerk pushes
+    // history state directly during the OAuth flow). Poll quickly only
+    // during callback verification, then back off while the app is idle.
+    let cancelled = false;
+    let t: number | undefined;
+    const poll = () => {
+      if (cancelled) return;
+      update();
+      const activeAuthHash =
+        window.location.hash.includes("sso-callback") || window.location.hash.includes("verify");
+      t = window.setTimeout(poll, activeAuthHash ? 200 : 1000);
+    };
+    t = window.setTimeout(poll, 200);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+      if (t !== undefined) window.clearTimeout(t);
+    };
+  }, []);
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -142,12 +408,10 @@ function RootComponent() {
           <h1 className="text-lg font-semibold text-foreground">
             App belum terhubung ke database.
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {MISSING_CONVEX_URL_MESSAGE}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{MISSING_CONVEX_URL_MESSAGE}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code>{" "}
-            di environment variables, lalu redeploy.
+            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code> di
+            environment variables, lalu redeploy.
           </p>
         </div>
       </main>
@@ -156,10 +420,216 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConvexProvider client={convex}>
-        <Outlet />
+      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+        {/* App boot splash — single render path. Visible while
+            Clerk SDK is still loading OR the minimum hold timer
+            hasn't elapsed yet. Once both clear, splash unmounts in
+            one step (no animation re-trigger). */}
+        {showBootSplash &&
+          (bootSlow ? (
+            <PlpLoadingScreen
+              message={
+                bootTimedOut
+                  ? "Koneksi auth lagi lambat. Coba refresh kalau masih mentok."
+                  : "Lagi nyambungin sesi lu Pak..."
+              }
+              action={
+                bootTimedOut
+                  ? {
+                      label: "Refresh ulang",
+                      onClick: () => window.location.reload(),
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <PlpSplash />
+          ))}
+        <ClerkLoaded>
+          <GlobalPortalGate pathname={pathname}>
+            <Show when="signed-in">
+              {/* User is logged in — gate by profile completion. */}
+              <SignedInWithProfileGate />
+            </Show>
+            <Show when="signed-out">
+              {/* Clerk's OAuth callback step shows an empty card with a tiny
+              spinner — overlay our branded loading screen so the user
+              sees "Pak Login Pak" instead. The Clerk component still
+              mounts behind it so OAuth handshake completes. */}
+              {isPublicRoomRoute ||
+              isAdminRoute ||
+              isPublicMarketingRoute ||
+              isAuthCallbackRoute ? (
+                <Outlet />
+              ) : (
+                <>
+                  {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
+                  <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+                    {/* Relaxes Clerk's identifier input type=email → text
+                        so usernames aren't blocked by browser validation.
+                        Scoped to .auth-shell; renders nothing. */}
+                    <ClerkIdentifierInputPatch />
+                    <div className="w-full max-w-md">
+                      {/* One unified card: PLP branding + Clerk form. The
+                        Clerk component's own card chrome + header are
+                        stripped via `appearance` so it blends into this
+                        single soft-card instead of looking like a
+                        card-inside-a-card. */}
+                      <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
+                        <img
+                          src="/plp-logo.png"
+                          alt="Pak Login Pak"
+                          className="h-16 w-16 rounded-2xl object-contain"
+                          loading="eager"
+                          onError={(e) => {
+                            const img = e.currentTarget as HTMLImageElement;
+                            if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
+                              img.src = "/apple-touch-icon-v3.png";
+                            }
+                          }}
+                        />
+                        <h1 className="hero-display-md mt-4 text-center">
+                          {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
+                        </h1>
+                        <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {authView === "sign-in"
+                            ? "Pakai email atau username yang udah lu daftarin."
+                            : "Biar data mabar, jadwal match, & notif turney lu aman."}
+                        </p>
+
+                        <div className="mt-6 w-full">
+                          {authView === "sign-in" ? (
+                            <SignIn
+                              routing={clerkAuthPathProps.routing}
+                              path={clerkAuthPathProps.path}
+                              signUpUrl="/sign-up"
+                              fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
+                              appearance={AUTH_CARD_APPEARANCE}
+                            />
+                          ) : (
+                            <SignUp
+                              routing={clerkAuthPathProps.routing}
+                              path={clerkAuthPathProps.path}
+                              signInUrl="/sign-in"
+                              fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
+                              appearance={AUTH_CARD_APPEARANCE}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </main>
+                </>
+              )}
+            </Show>
+          </GlobalPortalGate>
+        </ClerkLoaded>
         <Toaster position="top-center" richColors />
-      </ConvexProvider>
+      </ConvexProviderWithClerk>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * Renders the signed-in app, but first checks if the Clerk user has
+ * completed their profile. Routes:
+ *   - profile loading       → PlpLoadingScreen overlay
+ *   - profile === null      → force /complete-profile (block app)
+ *   - profile exists        → normal app + UserButton
+ *
+ * `/complete-profile` itself is allowed even when profile is null so
+ * the form can render. After successful submit, profile becomes
+ * non-null and this component re-renders into the app.
+ */
+function SignedInWithProfileGate() {
+  const { user, isLoaded: userLoaded } = useUser();
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const onCompleteProfilePath = pathname === "/complete-profile";
+  const onAuthCallbackPath = isAuthCallbackPath(pathname);
+  const onPublicRoomPath = pathname.startsWith("/room/");
+  // Admin paths run their own AdminLoginGate; they must not be
+  // diverted to /complete-profile when a Clerk user happens to
+  // visit /admin without first filling out a member profile.
+  // See `isAdminPath` in `lib/auth-view.ts` for the strict prefix.
+  const onAdminPath = isAdminPath(pathname);
+
+  // Convex query — pass clerkUserId, returns null if no profile yet.
+  const profile = useQuery(
+    anyApi.profiles.getMyProfile,
+    userLoaded && user && !onAuthCallbackPath ? { clerkUserId: user.id } : "skip",
+  ) as
+    | {
+        _id: string;
+        clerkUserId: string;
+        whatsappName: string;
+        ingameNickname: string;
+        registrationMode: string;
+      }
+    | null
+    | undefined;
+
+  if (onAuthCallbackPath) {
+    return (
+      <RouteErrorBoundary>
+        <Outlet />
+      </RouteErrorBoundary>
+    );
+  }
+
+  // Loading state — Clerk user still resolving OR profile query still
+  // in flight.
+  if (!userLoaded || profile === undefined) {
+    return <PlpLoadingScreen message="Loading profil lu Pak..." />;
+  }
+
+  // Profile not yet created — force onboarding.
+  if (profile === null && !onCompleteProfilePath && !onPublicRoomPath && !onAdminPath) {
+    if (typeof window !== "undefined") {
+      // Hard redirect since TanStack Router navigation here might
+      // bounce due to render order. Hard nav is reliable + fast.
+      // Carry where they wanted to go so onboarding returns them there.
+      const target = captureRedirectTarget(pathname, window.location.search);
+      window.location.replace(buildOnboardingPath(target));
+    }
+    return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
+  }
+
+  // Signed-in members must never sit on the auth pages (/sign-up,
+  // /sign-in). Profile-null was already bounced to onboarding above;
+  // a complete profile goes home. Hard nav for the same render-order
+  // reliability as the onboarding bounce.
+  if (profile !== null && isAuthPath(pathname)) {
+    if (typeof window !== "undefined") {
+      window.location.replace("/");
+    }
+    return <PlpLoadingScreen message="Mengarahkan..." />;
+  }
+
+  // Member routes get the PWA shell (5-tab bottom nav). Admin routes
+  // stay desktop-only — bracket editor etc. need wider screens.
+  const memberShellRoutes = ["/", "/jadwal", "/map", "/history", "/profile"];
+  const showMobileShell =
+    memberShellRoutes.some((r) => pathname === r || pathname.startsWith(r + "/")) &&
+    !pathname.startsWith("/admin");
+
+  return (
+    <>
+      {showMobileShell ? (
+        <MobileShell>
+          {/* Boundary INSIDE the shell — a page render error (e.g. a
+              Convex fn not yet deployed to this env) shows a graceful
+              fallback while the bottom nav stays alive, so the user
+              can tap to a working tab instead of the whole app dying. */}
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
+        </MobileShell>
+      ) : (
+        <RouteErrorBoundary>
+          <Outlet />
+        </RouteErrorBoundary>
+      )}
+    </>
   );
 }
