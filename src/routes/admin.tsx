@@ -6,6 +6,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
+import { AdminAnnouncementsSection } from "@/features/admin/announcements/AdminAnnouncementsSection";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";
@@ -56,12 +57,6 @@ import {
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { listAuditLogsByRoom, logAdminAction } from "@/lib/audit-log";
 import { formatAuditLine, type AuditLogRow } from "@/lib/audit-log-format";
-import { setPortalStatus, fetchMabarSettingsHttp } from "@/lib/mabar-settings";
-import {
-  PORTAL_DEFAULT_TITLE,
-  PORTAL_DEFAULT_SUBTITLE,
-  type PortalSettingsLike,
-} from "@/lib/portal-gate";
 import {
   splitTeams,
   splitTeamsIncremental,
@@ -71,17 +66,7 @@ import {
 } from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
-import {
-  Upload,
-  Trash2,
-  X,
-  Lock,
-  Unlock,
-  Wrench,
-  LogOut,
-  Trophy,
-  ChevronRight,
-} from "lucide-react";
+import { Upload, Trash2, X, Lock, LogOut, Trophy, ChevronRight } from "lucide-react";
 import {
   type BrandedTeam,
   BRANDED_TEAMS,
@@ -1106,7 +1091,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             push subscribers, bracket pipeline). Reactive via Convex. */}
         <AdminDashboardWidgets />
 
-        <PortalToggleCard />
+        <AdminAnnouncementsSection />
 
         {/* Room section: create / select / share */}
         <RoomSection
@@ -1290,199 +1275,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
-  );
-}
-
-// ============================================================================
-// Portal Toggle: maintenance gate for public homepage + room registration.
-// Bracket public view, distribution map, and team detail share routes
-// stay open. Admin always has access. Server-side defense-in-depth on
-// `submitPlayerToRoom` / `submitTeamToRoom` mirrors the same flag.
-// ============================================================================
-
-function PortalToggleCard() {
-  const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | (PortalSettingsLike & { _id?: string })
-    | null
-    | undefined;
-  const [manualSettings, setManualSettings] = useState<
-    (PortalSettingsLike & { _id?: string }) | null | undefined
-  >();
-  const [draftMessage, setDraftMessage] = useState<string>("");
-  const [draftSubtext, setDraftSubtext] = useState<string>("");
-  const [busy, setBusy] = useState<"open" | "maintenance" | null>(null);
-  const [touched, setTouched] = useState(false);
-  const displayedSettings = settings ?? manualSettings;
-
-  useEffect(() => {
-    if (settings !== undefined) {
-      setManualSettings(undefined);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      fetchMabarSettingsHttp()
-        .then((s) => setManualSettings(s as PortalSettingsLike & { _id?: string }))
-        .catch(() => {
-          setManualSettings(null);
-        });
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [settings]);
-
-  // Hydrate draft fields from settings on first arrival, but DON'T
-  // overwrite user input mid-typing (admin might be editing the message
-  // while a Convex update arrives).
-  useEffect(() => {
-    if (touched || !displayedSettings) return;
-    setDraftMessage(displayedSettings.portalMessage ?? "");
-    setDraftSubtext(displayedSettings.portalSubtext ?? "");
-  }, [displayedSettings, touched]);
-
-  const isMaintenance = displayedSettings?.portalStatus === "maintenance";
-  const canEdit = displayedSettings !== undefined && displayedSettings !== null;
-
-  async function applyStatus(status: "open" | "maintenance") {
-    if (!displayedSettings || !displayedSettings._id) return;
-    setBusy(status);
-    try {
-      await setPortalStatus({
-        id: displayedSettings._id,
-        status,
-        message: status === "maintenance" ? draftMessage : undefined,
-        subtext: status === "maintenance" ? draftSubtext : undefined,
-      });
-      toast.success(
-        status === "maintenance"
-          ? "Portal ditutup. Seluruh app PLP nge-block buat member & public."
-          : "Portal dibuka. Member & public bisa akses app PLP lagi.",
-      );
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal ubah status portal."));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <section className="mb-6">
-      <div
-        className={`soft-card overflow-hidden p-5 sm:p-6 ${
-          isMaintenance ? "ring-1 ring-red-500/40" : ""
-        }`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div
-              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                isMaintenance ? "bg-red-500/15 text-red-700" : "bg-emerald-500/15 text-emerald-700"
-              }`}
-            >
-              {isMaintenance ? (
-                <Wrench className="h-5 w-5" aria-hidden />
-              ) : (
-                <Unlock className="h-5 w-5" aria-hidden />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="eyebrow">Portal · Global Access</p>
-              <h2 className="text-lg font-semibold text-[var(--ink)]">
-                {isMaintenance ? "Portal Closed" : "Portal Open"}
-              </h2>
-              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                {isMaintenance
-                  ? "App PLP sedang ditutup sementara untuk member dan public. Admin tetap bisa akses dashboard."
-                  : "Portal mengatur akses seluruh app PLP untuk member dan public, sesuai permission masing-masing."}
-              </p>
-            </div>
-          </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
-              isMaintenance ? "bg-red-500/15 text-red-700" : "bg-emerald-500/15 text-emerald-700"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isMaintenance ? "bg-red-500" : "bg-emerald-500"
-              }`}
-            />
-            {isMaintenance ? "Maintenance" : "Open"}
-          </span>
-        </div>
-
-        {/* Message editor — visible always so admin can prepare copy
-            before flipping. Saved together with the toggle. */}
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Judul (max 120)
-            </span>
-            <input
-              className="soft-input"
-              placeholder={PORTAL_DEFAULT_TITLE}
-              maxLength={120}
-              value={draftMessage}
-              onChange={(e) => {
-                setDraftMessage(e.target.value);
-                setTouched(true);
-              }}
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Subtitle (max 240)
-            </span>
-            <input
-              className="soft-input"
-              placeholder={PORTAL_DEFAULT_SUBTITLE}
-              maxLength={240}
-              value={draftSubtext}
-              onChange={(e) => {
-                setDraftSubtext(e.target.value);
-                setTouched(true);
-              }}
-            />
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-[var(--ink-muted)]">
-          Kosongin = pakai pesan default ala bapak-bapak.
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {!isMaintenance ? (
-            <button
-              type="button"
-              onClick={() => void applyStatus("maintenance")}
-              disabled={busy !== null || !canEdit}
-              className="soft-button-primary inline-flex items-center gap-2 !bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700"
-            >
-              <Lock className="h-4 w-4" aria-hidden />
-              {busy === "maintenance" ? "Menutup…" : "Tutup Portal"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void applyStatus("open")}
-              disabled={busy !== null || !canEdit}
-              className="soft-button-primary inline-flex items-center gap-2 !bg-emerald-600 !border-emerald-600 hover:!bg-emerald-700 hover:!border-emerald-700"
-            >
-              <Unlock className="h-4 w-4" aria-hidden />
-              {busy === "open" ? "Membuka…" : "Buka Portal"}
-            </button>
-          )}
-          {isMaintenance && touched && (
-            <button
-              type="button"
-              onClick={() => void applyStatus("maintenance")}
-              disabled={busy !== null || !canEdit}
-              className="soft-button-secondary inline-flex items-center gap-2"
-              title="Re-apply with the edited message"
-            >
-              {busy === "maintenance" ? "Update…" : "Update Pesan"}
-            </button>
-          )}
-        </div>
-      </div>
-    </section>
   );
 }
 
