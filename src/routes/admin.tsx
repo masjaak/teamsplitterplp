@@ -10,6 +10,7 @@ import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog"
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";
 import { RoomStatsCards } from "@/features/admin/rooms/RoomStatsCards";
+import { SplitResultSection } from "@/features/admin/split/SplitResultSection";
 import type {
   BalancedCompetitiveTeamGeneration,
   CompetitiveApplyPreview,
@@ -31,7 +32,6 @@ import {
   moveRoomPlayerToReserve,
   fetchPlayersByRoomHttp,
   countValidPlayersByRoomHttp,
-  CORE_ROLES,
   rowToPlayer,
   type ConvexPlayerRow,
   type Player,
@@ -39,7 +39,6 @@ import {
   type Status,
 } from "@/lib/players";
 import { derivePromotionRole, isExcludedFromActive } from "@/lib/player-status";
-import { planAutoAssignRoomPlayersToTeamSlots } from "@/lib/auto-assign-team-slots";
 import { getMvpCandidates } from "@/lib/mvp-candidates";
 import { getRoomHealthCheck, type HealthSeverity, type HealthCheck } from "@/lib/room-health-check";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
@@ -74,7 +73,6 @@ import {
   formatWhatsApp,
   exportCsv,
   type SplitResult,
-  type Team,
 } from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
@@ -88,8 +86,6 @@ import {
   LogOut,
   Trophy,
   ChevronRight,
-  ChevronDown,
-  UserPlus,
 } from "lucide-react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import {
@@ -102,7 +98,6 @@ import {
 import { resetTeamsForRoom } from "@/lib/reset-teams";
 import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
 import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
-import { TeamBadge } from "@/components/ui/team-badge";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
 import {
   getBracketBoard,
@@ -343,291 +338,6 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         </button>
       </form>
     </main>
-  );
-}
-
-/** One team's lineup as a collapsible card. Collapsed shows just the
- *  badge + player count so 20 teams don't force endless scrolling; click
- *  the header to reveal the full roster. */
-function CollapsibleTeamCard({ team, branded }: { team: Team; branded: BrandedTeam }) {
-  const [open, setOpen] = useState(false);
-  const filled = team.slots.filter((s) => s.player).length;
-  return (
-    <div className="soft-card overflow-hidden self-start">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 p-4 text-left transition-colors hover:bg-[var(--surface-frame)]"
-        aria-expanded={open}
-      >
-        <TeamBadge team={branded} size="md" />
-        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          {open ? team.note : `${filled} pemain`}
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-            aria-hidden
-          />
-        </span>
-      </button>
-      {open && (
-        <ul className="space-y-1.5 border-t border-[var(--line)] px-4 pb-4 pt-3 text-sm">
-          {team.slots.map((slot, i) => (
-            <li key={i} className="flex justify-between gap-2">
-              <span className="font-medium text-muted-foreground">{slot.role}</span>
-              <span className="truncate text-right">
-                {slot.player ? (
-                  <>
-                    {slot.player.name}{" "}
-                    <span className="text-muted-foreground">/ {slot.player.nickname}</span>{" "}
-                    <span className="text-xs text-muted-foreground">· {slot.player.rank}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function TeamSlotManager({
-  result,
-  brandedSelection,
-  players,
-  onAssign,
-  onReserve,
-}: {
-  result: SplitResult | null;
-  brandedSelection: BrandedTeam[];
-  players: Player[];
-  onAssign: (
-    player: Player,
-    teamName: string,
-    role: CoreRole,
-    knownTeamNames: string[],
-  ) => Promise<void>;
-  onReserve: (player: Player) => Promise<void>;
-}) {
-  const [draftBySlot, setDraftBySlot] = useState<Record<string, string>>({});
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [autoBusy, setAutoBusy] = useState(false);
-  const availablePlayers = useMemo(
-    () =>
-      players
-        .filter((p) => p.is_valid && !isExcludedFromActive(p.status) && !p.team_name)
-        .sort((a, b) => a.nickname.localeCompare(b.nickname)),
-    [players],
-  );
-  const teamNames = useMemo(
-    () =>
-      result?.teams.map((team) => {
-        const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
-        return branded.name;
-      }) ?? [],
-    [brandedSelection, result],
-  );
-
-  async function autoAssignSlots() {
-    const plan = planAutoAssignRoomPlayersToTeamSlots({
-      result,
-      teamNames,
-      players,
-    });
-    if (plan.assignments.length === 0) {
-      toast.error(plan.message);
-      return;
-    }
-
-    setAutoBusy(true);
-    try {
-      for (const assignment of plan.assignments) {
-        const player = players.find((p) => p.id === assignment.playerId);
-        if (!player) continue;
-        await onAssign(player, assignment.teamName, assignment.assignedRole, teamNames);
-      }
-      toast.success(plan.message);
-    } catch {
-      // onAssign already surfaces the Convex error; stop the batch.
-    } finally {
-      setAutoBusy(false);
-    }
-  }
-
-  if (!result) {
-    return (
-      <section className="mb-6">
-        <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Kelola Slot Team</h2>
-        <EmptyCard>
-          Belum ada team/slot untuk room ini. Generate/split team dulu sebelum assign slot.
-        </EmptyCard>
-      </section>
-    );
-  }
-
-  async function submitSlot(slotKey: string, teamName: string, role: CoreRole) {
-    const playerId = draftBySlot[slotKey] ?? "";
-    const player = availablePlayers.find((p) => p.id === playerId);
-    if (!player) {
-      toast.error("Pilih player dulu.");
-      return;
-    }
-    setBusyKey(slotKey);
-    try {
-      await onAssign(player, teamName, role, teamNames);
-      setDraftBySlot((current) => ({ ...current, [slotKey]: "" }));
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function moveToReserve(slotKey: string, player: Player) {
-    setBusyKey(slotKey);
-    try {
-      await onReserve(player);
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  return (
-    <section className="mb-8">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Kelola Slot Team</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Assign player ke slot kosong atau pindahkan kembali ke Cadangan.
-          </p>
-        </div>
-        <span className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-muted-foreground">
-          {availablePlayers.length} cadangan tersedia
-        </span>
-        <button
-          type="button"
-          onClick={() => void autoAssignSlots()}
-          disabled={autoBusy || availablePlayers.length === 0}
-          className="soft-button-primary inline-flex items-center justify-center text-xs disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {autoBusy ? "Auto assign..." : "Auto Assign Slot"}
-        </button>
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        {result.teams.map((team) => {
-          const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
-          const teamName = teamNames[team.index - 1] ?? branded.name;
-          return (
-            <div key={team.index} className="soft-card overflow-hidden">
-              <div className="border-b border-[var(--line)] p-4">
-                <TeamBadge team={branded} size="md" />
-              </div>
-              <div className="divide-y divide-[var(--line)]">
-                {team.slots.map((slot) => {
-                  const role = (CORE_ROLES as readonly string[]).includes(slot.role)
-                    ? (slot.role as CoreRole)
-                    : null;
-                  const slotKey = `${teamName}:${slot.role}`;
-                  const busy = busyKey === slotKey;
-                  return (
-                    <div
-                      key={slotKey}
-                      className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {slot.role}
-                        </div>
-                        {slot.player ? (
-                          <div className="mt-1 min-w-0">
-                            <div className="truncate text-sm font-semibold text-[var(--ink)]">
-                              {slot.player.nickname}
-                            </div>
-                            <div className="truncate text-xs text-muted-foreground">
-                              {slot.player.name} · {slot.player.rank}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="mt-1 text-sm text-muted-foreground">Slot kosong</div>
-                        )}
-                      </div>
-
-                      {slot.player ? (
-                        <button
-                          type="button"
-                          onClick={() => void moveToReserve(slotKey, slot.player as Player)}
-                          disabled={busy}
-                          className="soft-button-secondary shrink-0 text-xs"
-                        >
-                          {busy ? "Memindahkan..." : "Jadikan Cadangan"}
-                        </button>
-                      ) : role ? (
-                        <div className="flex w-full gap-2 sm:w-auto">
-                          <select
-                            value={draftBySlot[slotKey] ?? ""}
-                            onChange={(e) =>
-                              setDraftBySlot((current) => ({
-                                ...current,
-                                [slotKey]: e.target.value,
-                              }))
-                            }
-                            disabled={busy || availablePlayers.length === 0}
-                            className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 sm:w-56"
-                          >
-                            <option value="">
-                              {availablePlayers.length ? "Pilih cadangan" : "Tidak ada cadangan"}
-                            </option>
-                            {availablePlayers.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.nickname} · {p.main_role} · {p.status}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => void submitSlot(slotKey, teamName, role)}
-                            disabled={busy || !draftBySlot[slotKey]}
-                            className="btn-secondary shrink-0 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {busy ? "Assign..." : "Assign"}
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-destructive">Role tidak valid</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 soft-card p-4">
-        <div className="mb-2 text-sm font-semibold text-[var(--ink)]">
-          Cadangan / Belum Masuk Slot
-        </div>
-        {availablePlayers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Tidak ada player valid yang belum masuk team.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {availablePlayers.map((p) => (
-              <span
-                key={p.id}
-                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs text-muted-foreground"
-              >
-                <span className="font-medium text-[var(--ink)]">{p.nickname}</span> · {p.main_role}{" "}
-                · {p.status}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -1523,99 +1233,19 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
              * person registered twice). Review + remove before splitting. */}
             <DuplicateReviewPanel players={players} onRemove={removePlayer} />
 
-            {/* Actions */}
-            <section className="mb-6 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setManualAddOpen(true)}
-                className="btn-secondary inline-flex items-center gap-2"
-              >
-                <UserPlus className="h-4 w-4" aria-hidden />
-                Tambah Player Manual
-              </button>
-              <button onClick={() => handleSplit(false)} className="btn-primary">
-                Split Team
-              </button>
-              <button
-                onClick={() => handleSplit(true)}
-                className="btn-secondary"
-                disabled={!result}
-              >
-                Acak Ulang
-              </button>
-              <button onClick={handleReset} className="btn-secondary" disabled={!result}>
-                Reset Teams
-              </button>
-              <button onClick={handleCopyWA} className="btn-secondary" disabled={!result}>
-                Copy ke WhatsApp
-              </button>
-              <button onClick={handleExportCsv} className="btn-secondary">
-                Export Player List
-              </button>
-              {(() => {
-                const regCount = new Set(
-                  players.map((p) => (p.registered_team_name ?? "").trim()).filter(Boolean),
-                ).size;
-                if (regCount === 0) return null;
-                return (
-                  <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
-                    🔒 {regCount} tim terdaftar otomatis dijaga utuh saat split
-                  </span>
-                );
-              })()}
-            </section>
-
-            <TeamSlotManager
+            <SplitResultSection
               result={result}
               brandedSelection={brandedSelection}
               players={players}
-              onAssign={assignPlayerToSlot}
-              onReserve={movePlayerBackToReserve}
+              onAddManualPlayer={() => setManualAddOpen(true)}
+              onSplit={() => void handleSplit(false)}
+              onReshuffle={() => void handleSplit(true)}
+              onReset={() => void handleReset()}
+              onCopyWhatsApp={() => void handleCopyWA()}
+              onExportCsv={handleExportCsv}
+              onAssignSlot={assignPlayerToSlot}
+              onReservePlayer={movePlayerBackToReserve}
             />
-
-            {/* Team result */}
-            <section className="mb-8">
-              <h2 className="mb-3 text-lg font-semibold text-[var(--ink)]">Hasil Split Team</h2>
-              {!result ? (
-                <EmptyCard>
-                  Belum ada team yang digenerate. Klik Split Team setelah data player siap.
-                </EmptyCard>
-              ) : (
-                <>
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {result.teams.map((team) => (
-                      <CollapsibleTeamCard
-                        key={team.index}
-                        team={team}
-                        branded={brandedSelection[team.index - 1] ?? getBrandedTeam(team.index)}
-                      />
-                    ))}
-                  </div>
-                  <div className="mt-6">
-                    <h3 className="mb-2 text-base font-semibold text-[var(--ink)]">Waiting List</h3>
-                    {result.waitingList.length === 0 ? (
-                      <EmptyCard>Belum ada waiting list.</EmptyCard>
-                    ) : (
-                      <div className="soft-card p-4">
-                        <ul className="space-y-1.5 text-sm">
-                          {result.waitingList.map((p, i) => (
-                            <li key={p.id} className="flex justify-between gap-2">
-                              <span>
-                                {i + 1}. {p.name}{" "}
-                                <span className="text-muted-foreground">/ {p.nickname}</span>
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {p.main_role} · {p.status} · {p.rank}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </section>
 
             {/* Player management */}
             <PlayerRosterSection
