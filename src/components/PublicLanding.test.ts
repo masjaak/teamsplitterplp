@@ -9,9 +9,8 @@ const source = readFileSync(
 describe("PublicLanding content contract", () => {
   it("keeps the public landing focused on PLP editorial sports community value", () => {
     expect(source).toContain("Pak Login Pak");
-    expect(source).toContain("MABAR RAPI.");
-    expect(source).toContain("TURNAMEN SERU.");
-    expect(source).toContain("KOMUNITAS SOLID.");
+    expect(source).toContain("Mabar rapi, turnamen jalan.");
+    expect(source).toContain("Bapak-bapak tetap solid.");
     expect(source).toContain("komunitas MLBB bapak-bapak");
     expect(source).toContain("Mabar Terjadwal");
     expect(source).toContain("Turnamen Internal");
@@ -54,7 +53,8 @@ describe("PublicLanding content contract", () => {
   it("keeps the landing image-led, section-marked, and socially connected", () => {
     expect(source).toContain("landing-shell");
     expect(source).toContain("landing-hero");
-    expect(source).toContain("landing-card-cluster");
+    expect(source).toContain("/images/plp-hero-app.png");
+    expect(source).toContain("landing-hero-bg");
     expect(source).toContain("landing-dotted");
     expect(source).toContain("landing-faq-row");
     expect(source).toContain("PAKLOGINPAK");

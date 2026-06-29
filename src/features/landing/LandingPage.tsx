@@ -6,8 +6,6 @@ import {
   BellRing,
   CalendarDays,
   ChevronRight,
-  Crown,
-  Gamepad2,
   History,
   LogIn,
   Map,
@@ -16,7 +14,6 @@ import {
   ShieldCheck,
   Shuffle,
   Trophy,
-  Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -419,6 +416,13 @@ export function PublicLanding() {
 function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
   return (
     <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
+      <img
+        src="/images/plp-hero-app.png"
+        alt=""
+        className="landing-hero-bg"
+        loading="eager"
+        fetchPriority="high"
+      />
       <header className="landing-nav" aria-label="Navigasi public">
         <Link to="/" className="landing-brand" aria-label="Pak Login Pak">
           <img src="/plp-logo.png" alt="" />
@@ -441,15 +445,12 @@ function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
           <SectionMarker label="A / Hero" />
           <p className="landing-kicker">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
-            MABAR RAPI.
-            <br />
-            TURNAMEN SERU.
-            <br />
-            KOMUNITAS SOLID.
+            <span>Mabar rapi, turnamen jalan.</span>
+            <span>Bapak-bapak tetap solid.</span>
           </h1>
           <p>
-            PLP menggabungkan kultur mabar yang matang dengan sistem room, team split, distribution
-            map, history, dan announcement yang rapi.
+            PLP menggabungkan kultur mabar yang matang dengan room, team split, turnamen,
+            distribution map, history, dan announcement yang tertata.
           </p>
           <div className="landing-hero-actions">
             <Link to="/sign-in" className="landing-button landing-button-lime">
@@ -459,33 +460,6 @@ function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
             <Link to="/jadwal" className="landing-button landing-button-outline">
               Lihat Jadwal
             </Link>
-          </div>
-        </div>
-
-        <div className="landing-hero-visual" aria-label="PLP community match collage" role="img">
-          <div className="landing-big-type">PLP</div>
-          <img src="/backgroundtimsplitterlandscape.webp" alt="" className="landing-hero-image" />
-          <div className="landing-card-cluster">
-            <HeroCard
-              icon={<Users className="h-4 w-4" />}
-              title="Community stats"
-              value="Bapak-bapak ready"
-            />
-            <HeroCard
-              icon={<Gamepad2 className="h-4 w-4" />}
-              title="Next match"
-              value="Mabar malam"
-            />
-            <HeroCard
-              icon={<Crown className="h-4 w-4" />}
-              title="Tournament season"
-              value="Internal bracket"
-            />
-            <HeroCard
-              icon={<Map className="h-4 w-4" />}
-              title="Map teaser"
-              value="Kota terpantau"
-            />
           </div>
         </div>
       </div>
@@ -567,16 +541,6 @@ function ActivityCard({
       <Link to={to} aria-label={`Buka ${title}`}>
         <ArrowUpRight className="h-5 w-5" />
       </Link>
-    </article>
-  );
-}
-
-function HeroCard({ icon, title, value }: { icon: ReactNode; title: string; value: string }) {
-  return (
-    <article className="landing-hero-card">
-      <div>{icon}</div>
-      <span>{title}</span>
-      <strong>{value}</strong>
     </article>
   );
 }
