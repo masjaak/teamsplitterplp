@@ -354,14 +354,16 @@ describe("isPublicMarketingPath", () => {
     expect(isPublicMarketingPath("/map")).toBe(true);
     expect(isPublicMarketingPath("/turnamen")).toBe(true);
     expect(isPublicMarketingPath("/turnamen/season-1")).toBe(true);
+    expect(isPublicMarketingPath("/distribution-map")).toBe(true);
+    expect(isPublicMarketingPath("/history")).toBe(true);
+    expect(isPublicMarketingPath("/jadwal")).toBe(true);
+    expect(isPublicMarketingPath("/team/room123/team-a")).toBe(true);
   });
 
   it("does NOT treat app/admin/member routes as public", () => {
     expect(isPublicMarketingPath("/admin")).toBe(false);
     expect(isPublicMarketingPath("/members")).toBe(false);
     expect(isPublicMarketingPath("/profile")).toBe(false);
-    expect(isPublicMarketingPath("/jadwal")).toBe(false);
-    expect(isPublicMarketingPath("/history")).toBe(false);
     // deceptive prefixes must not pierce
     expect(isPublicMarketingPath("/aboutus-admin")).toBe(false);
     expect(isPublicMarketingPath("/mapadmin")).toBe(false);

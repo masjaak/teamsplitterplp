@@ -5,10 +5,7 @@
 export type AuthView = "sign-up" | "sign-in";
 type ClerkAuthPathProps = {
   routing: "path";
-} & (
-  | { authView: "sign-up"; path: "/sign-up" }
-  | { authView: "sign-in"; path: "/sign-in" }
-);
+} & ({ authView: "sign-up"; path: "/sign-up" } | { authView: "sign-in"; path: "/sign-in" });
 
 /**
  * Which Clerk card a SIGNED-OUT visitor sees.
@@ -85,7 +82,16 @@ export function isAdminPath(pathname: string): boolean {
  */
 export function isPublicMarketingPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  const publicRoots = ["/about", "/turnamen", "/faq", "/map"];
+  const publicRoots = [
+    "/about",
+    "/turnamen",
+    "/faq",
+    "/map",
+    "/distribution-map",
+    "/history",
+    "/jadwal",
+    "/team",
+  ];
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 
