@@ -9,7 +9,7 @@ import {
 } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useQuery } from "convex/react";
+import { ConvexProvider, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   Outlet,
@@ -371,6 +371,7 @@ function RootComponent() {
   // routes render WITHOUT Clerk — visitors must never be blocked by auth
   // infra on pages that don't require sign-in.
   const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute;
+  const usePublicConvexProvider = isPublicMarketingRoute || isAdminRoute || isAuthPath(pathname);
   const showBootSplash =
     !isSsoCallback && !canRenderWithoutAuth && (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
@@ -424,151 +425,171 @@ function RootComponent() {
     );
   }
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        {showBootSplash &&
-          (bootTimedOut ? (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)] px-4">
-              <div className="soft-card flex max-w-md flex-col items-center gap-5 p-8 text-center shadow-xl">
-                <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="28"
-                    height="28"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="text-red-500"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" x2="12" y1="8" y2="12" />
-                    <line x1="12" x2="12.01" y1="16" y2="16" />
-                  </svg>
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-[var(--ink)]">Gagal Menghubungkan Auth</h2>
-                  <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-relaxed">
-                    Sistem autentikasi (Clerk) tidak dapat dihubungi. Hal ini biasanya terjadi jika
-                    variabel lingkungan
-                    <code className="mx-1 rounded bg-[var(--surface-frame)] px-1.5 py-0.5 text-xs text-destructive font-mono">
-                      VITE_CLERK_PUBLISHABLE_KEY
-                    </code>
-                    belum dikonfigurasi di Vercel atau nilainya tidak valid.
-                  </p>
-                  <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                    Silakan hubungi administrator untuk memeriksa konfigurasi Clerk Production.
-                  </p>
-                </div>
-                <div className="flex w-full flex-col gap-2 mt-4">
-                  <button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="soft-button-primary w-full"
-                  >
-                    Refresh Halaman
-                  </button>
-                  <Link to="/" className="soft-button-secondary w-full text-center">
-                    Kembali ke Beranda
-                  </Link>
-                </div>
+  const appContent = (
+    <>
+      {showBootSplash &&
+        (bootTimedOut ? (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)] px-4">
+            <div className="soft-card flex max-w-md flex-col items-center gap-5 p-8 text-center shadow-xl">
+              <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-red-500"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" x2="12" y1="8" y2="12" />
+                  <line x1="12" x2="12.01" y1="16" y2="16" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-[var(--ink)]">Gagal Menghubungkan Auth</h2>
+                <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-relaxed">
+                  Sistem autentikasi (Clerk) tidak dapat dihubungi. Hal ini biasanya terjadi jika
+                  variabel lingkungan
+                  <code className="mx-1 rounded bg-[var(--surface-frame)] px-1.5 py-0.5 text-xs text-destructive font-mono">
+                    VITE_CLERK_PUBLISHABLE_KEY
+                  </code>
+                  belum dikonfigurasi di Vercel atau nilainya tidak valid.
+                </p>
+                <p className="mt-3 text-xs text-[var(--ink-muted)]">
+                  Silakan hubungi administrator untuk memeriksa konfigurasi Clerk Production.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-2 mt-4">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="soft-button-primary w-full"
+                >
+                  Refresh Halaman
+                </button>
+                <Link to="/" className="soft-button-secondary w-full text-center">
+                  Kembali ke Beranda
+                </Link>
               </div>
             </div>
-          ) : bootSlow ? (
-            <PlpLoadingScreen message="Lagi nyambungin sesi lu Pak..." />
+          </div>
+        ) : bootSlow ? (
+          <PlpLoadingScreen message="Lagi nyambungin sesi lu Pak..." />
+        ) : (
+          <PlpSplash />
+        ))}
+      {!clerkLoaded && canRenderWithoutAuth && (
+        <RouteErrorBoundary>
+          <Outlet />
+        </RouteErrorBoundary>
+      )}
+      <ClerkLoaded>
+        <Show when="signed-in">
+          {/* User is logged in — gate by profile completion. */}
+          {isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
+            <RouteErrorBoundary>
+              <Outlet />
+            </RouteErrorBoundary>
           ) : (
-            <PlpSplash />
-          ))}
-        {!clerkLoaded && canRenderWithoutAuth && (
-          <RouteErrorBoundary>
-            <Outlet />
-          </RouteErrorBoundary>
-        )}
-        <ClerkLoaded>
-          <Show when="signed-in">
-            {/* User is logged in — gate by profile completion. */}
             <GlobalPortalGate pathname={pathname}>
               <SignedInWithProfileGate />
             </GlobalPortalGate>
-          </Show>
-          <Show when="signed-out">
-            {/* Clerk's OAuth callback step shows an empty card with a tiny
+          )}
+        </Show>
+        <Show when="signed-out">
+          {/* Clerk's OAuth callback step shows an empty card with a tiny
               spinner — overlay our branded loading screen so the user
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
-            {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute ? (
-              <RouteErrorBoundary>
+          {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute ? (
+            <RouteErrorBoundary>
+              {isPublicMarketingRoute ? (
+                <Outlet />
+              ) : (
                 <GlobalPortalGate pathname={pathname}>
                   <Outlet />
                 </GlobalPortalGate>
-              </RouteErrorBoundary>
-            ) : (
-              <>
-                {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-                <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
-                  {/* Relaxes Clerk's identifier input type=email → text
+              )}
+            </RouteErrorBoundary>
+          ) : (
+            <>
+              {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
+              <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+                {/* Relaxes Clerk's identifier input type=email → text
                         so usernames aren't blocked by browser validation.
                         Scoped to .auth-shell; renders nothing. */}
-                  <ClerkIdentifierInputPatch />
-                  <div className="w-full max-w-md">
-                    {/* One unified card: PLP branding + Clerk form. The
+                <ClerkIdentifierInputPatch />
+                <div className="w-full max-w-md">
+                  {/* One unified card: PLP branding + Clerk form. The
                         Clerk component's own card chrome + header are
                         stripped via `appearance` so it blends into this
                         single soft-card instead of looking like a
                         card-inside-a-card. */}
-                    <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
-                      <img
-                        src="/plp-logo.png"
-                        alt="Pak Login Pak"
-                        className="h-16 w-16 rounded-2xl object-contain"
-                        loading="eager"
-                        onError={(e) => {
-                          const img = e.currentTarget as HTMLImageElement;
-                          if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
-                            img.src = "/apple-touch-icon-v3.png";
-                          }
-                        }}
-                      />
-                      <h1 className="hero-display-md mt-4 text-center">
-                        {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
-                      </h1>
-                      <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
-                        {authView === "sign-in"
-                          ? "Pakai email atau username yang udah lu daftarin."
-                          : "Biar data mabar, jadwal match, & notif turney lu aman."}
-                      </p>
+                  <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
+                    <img
+                      src="/plp-logo.png"
+                      alt="Pak Login Pak"
+                      className="h-16 w-16 rounded-2xl object-contain"
+                      loading="eager"
+                      onError={(e) => {
+                        const img = e.currentTarget as HTMLImageElement;
+                        if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
+                          img.src = "/apple-touch-icon-v3.png";
+                        }
+                      }}
+                    />
+                    <h1 className="hero-display-md mt-4 text-center">
+                      {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
+                    </h1>
+                    <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {authView === "sign-in"
+                        ? "Pakai email atau username yang udah lu daftarin."
+                        : "Biar data mabar, jadwal match, & notif turney lu aman."}
+                    </p>
 
-                      <div className="mt-6 w-full">
-                        {authView === "sign-in" ? (
-                          <SignIn
-                            routing={clerkAuthPathProps.routing}
-                            path={clerkAuthPathProps.path}
-                            signUpUrl="/sign-up"
-                            fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
-                            appearance={AUTH_CARD_APPEARANCE}
-                          />
-                        ) : (
-                          <SignUp
-                            routing={clerkAuthPathProps.routing}
-                            path={clerkAuthPathProps.path}
-                            signInUrl="/sign-in"
-                            fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
-                            appearance={AUTH_CARD_APPEARANCE}
-                          />
-                        )}
-                      </div>
+                    <div className="mt-6 w-full">
+                      {authView === "sign-in" ? (
+                        <SignIn
+                          routing={clerkAuthPathProps.routing}
+                          path={clerkAuthPathProps.path}
+                          signUpUrl="/sign-up"
+                          fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
+                          appearance={AUTH_CARD_APPEARANCE}
+                        />
+                      ) : (
+                        <SignUp
+                          routing={clerkAuthPathProps.routing}
+                          path={clerkAuthPathProps.path}
+                          signInUrl="/sign-in"
+                          fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
+                          appearance={AUTH_CARD_APPEARANCE}
+                        />
+                      )}
                     </div>
                   </div>
-                </main>
-              </>
-            )}
-          </Show>
-        </ClerkLoaded>
-        <Toaster position="top-center" richColors />
-      </ConvexProviderWithClerk>
+                </div>
+              </main>
+            </>
+          )}
+        </Show>
+      </ClerkLoaded>
+      <Toaster position="top-center" richColors />
+    </>
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {usePublicConvexProvider ? (
+        <ConvexProvider client={convex}>{appContent}</ConvexProvider>
+      ) : (
+        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+          {appContent}
+        </ConvexProviderWithClerk>
+      )}
     </QueryClientProvider>
   );
 }

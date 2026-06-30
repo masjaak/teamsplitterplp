@@ -1,13 +1,8 @@
-// "/" — public landing for SIGNED-OUT visitors, member Home for
-// SIGNED-IN users. The root auth gate (`__root.tsx`) lets signed-out
-// visitors reach this route (isPublicMarketingPath), where we branch on
-// Clerk auth state. Signed-in members keep their existing Home tab.
+// "/" — public landing. It must render without waiting for Clerk,
+// Convex auth, portal settings, or member profile queries.
 
 import { createFileRoute } from "@tanstack/react-router";
-import { useUser } from "@clerk/tanstack-react-start";
-import { HomeTab } from "@/components/HomeTab";
 import { PublicLanding } from "@/components/PublicLanding";
-import { PortalGate } from "@/components/PortalGate";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -50,17 +45,5 @@ export const Route = createFileRoute("/")({
 });
 
 function HomeRoute() {
-  const { isSignedIn, isLoaded } = useUser();
-
-  // Signed-out (or still resolving on a public visit) → public landing.
-  if (!isLoaded || !isSignedIn) {
-    return <PublicLanding />;
-  }
-
-  // Signed-in member → existing Home tab (PortalGate preserved).
-  return (
-    <PortalGate route="homepage">
-      <HomeTab />
-    </PortalGate>
-  );
+  return <PublicLanding />;
 }

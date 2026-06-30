@@ -149,17 +149,26 @@ describe("shouldBypassPortalGate", () => {
     }
   });
 
-  it("does NOT bypass user-facing app/public routes", () => {
+  it("bypasses public routes that must render without portal/profile auth", () => {
     for (const p of [
       "/",
+      "/distribution-map",
+      "/distribution-map/provinces",
+      "/history",
+      "/jadwal",
+    ]) {
+      expect(shouldBypassPortalGate(p)).toBe(true);
+    }
+  });
+
+  it("does NOT bypass user-facing app/public routes", () => {
+    for (const p of [
       "/about",
       "/map",
       "/turnamen",
       "/faq",
       "/members",
       "/profile",
-      "/history",
-      "/jadwal",
       "/complete-profile",
       "/room/ABC",
     ]) {
@@ -175,13 +184,22 @@ describe("shouldBypassPortalGate", () => {
 
 describe("shouldHoldPortalGateWhileLoading", () => {
   it("does not hold bypass routes while portal settings load", () => {
-    for (const p of ["/admin", "/admin/database-member", "/sign-in", "/sign-up"]) {
+    for (const p of [
+      "/",
+      "/distribution-map",
+      "/history",
+      "/jadwal",
+      "/admin",
+      "/admin/database-member",
+      "/sign-in",
+      "/sign-up",
+    ]) {
       expect(shouldHoldPortalGateWhileLoading(p)).toBe(false);
     }
   });
 
-  it("holds public/member routes until the canonical portal status arrives", () => {
-    for (const p of ["/", "/members", "/profile", "/map", "/history", "/jadwal"]) {
+  it("holds protected member routes until the canonical portal status arrives", () => {
+    for (const p of ["/members", "/profile", "/map", "/complete-profile", "/room/ABC"]) {
       expect(shouldHoldPortalGateWhileLoading(p)).toBe(true);
     }
   });
@@ -199,17 +217,14 @@ describe("shouldShowPortalClosed", () => {
     expect(shouldShowPortalClosed("/", {})).toBe(false);
   });
 
-  it("portal MAINTENANCE → blocks all non-bypass user routes", () => {
+  it("portal MAINTENANCE → blocks protected non-bypass user routes", () => {
     for (const p of [
-      "/",
       "/about",
       "/map",
       "/turnamen",
       "/faq",
       "/members",
       "/profile",
-      "/history",
-      "/jadwal",
       "/complete-profile",
       "/room/ABC",
     ]) {
@@ -217,8 +232,17 @@ describe("shouldShowPortalClosed", () => {
     }
   });
 
-  it("portal MAINTENANCE → still allows admin + auth routes", () => {
-    for (const p of ["/admin", "/admin/database-member", "/sign-in", "/sign-up"]) {
+  it("portal MAINTENANCE → still allows admin, auth, and public read routes", () => {
+    for (const p of [
+      "/",
+      "/distribution-map",
+      "/history",
+      "/jadwal",
+      "/admin",
+      "/admin/database-member",
+      "/sign-in",
+      "/sign-up",
+    ]) {
       expect(shouldShowPortalClosed(p, MAINT)).toBe(false);
     }
   });

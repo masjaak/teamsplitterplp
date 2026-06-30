@@ -88,12 +88,20 @@ export function isPortalMaintenance(settings: PortalSettingsLike | null): boolea
 // Static/system assets aren't React routes, so they're served regardless.
 // ---------------------------------------------------------------------------
 
-const PORTAL_BYPASS_PREFIXES = ["/admin", "/sign-in", "/sign-up"] as const;
+const PORTAL_BYPASS_PREFIXES = [
+  "/",
+  "/admin",
+  "/distribution-map",
+  "/history",
+  "/jadwal",
+  "/sign-in",
+  "/sign-up",
+] as const;
 
 /** True when `pathname` must NEVER be gated by the global portal close. */
 export function shouldBypassPortalGate(pathname: string): boolean {
   return PORTAL_BYPASS_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+    (prefix) => pathname === prefix || (prefix !== "/" && pathname.startsWith(prefix + "/")),
   );
 }
 

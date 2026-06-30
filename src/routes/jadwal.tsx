@@ -4,8 +4,8 @@
 // or via the "Buka Jadwal" CTA on Home.
 //
 // Behaviour matches the previous Landing exactly: list rooms, filter
-// tabs, smart default, status derivation. PortalGate still wraps so a
-// maintenance toggle hides the list during admin-driven downtime.
+// tabs, smart default, status derivation. This is a public read route
+// and must not wait for the global portal/profile/auth gate.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +19,6 @@ import {
   pickInitialTab,
   type RoomFilterTab,
 } from "@/lib/room-filter";
-import { PortalGate } from "@/components/PortalGate";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
@@ -54,11 +53,7 @@ type RoomCardData = {
 };
 
 function JadwalPage() {
-  return (
-    <PortalGate route="homepage">
-      <JadwalInner />
-    </PortalGate>
-  );
+  return <JadwalInner />;
 }
 
 function JadwalInner() {
