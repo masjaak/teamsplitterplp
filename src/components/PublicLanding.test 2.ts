@@ -88,9 +88,9 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps landing typography and cards in a controlled web scale", () => {
-    expect(styles).toContain("--landing-hero-title: clamp(2.2rem, 4vw, 3.65rem);");
-    expect(styles).toContain("--landing-section-title: clamp(1.55rem, 2.45vw, 2.35rem);");
-    expect(styles).toContain("--landing-card-title: clamp(0.98rem, 1.12vw, 1.12rem);");
+    expect(styles).toContain("--landing-hero-title: clamp(2rem, 3.35vw, 3.1rem);");
+    expect(styles).toContain("--landing-section-title: clamp(1.4rem, 2.05vw, 2rem);");
+    expect(styles).toContain("--landing-card-title: clamp(0.94rem, 1vw, 1.04rem);");
     expect(styles).toContain("white-space: nowrap;");
     expect(styles).toContain("border-radius: 16px;");
     expect(styles).not.toContain("font-size: clamp(2.25rem, 5.2vw, 5rem);");
@@ -100,7 +100,10 @@ describe("PublicLanding content contract", () => {
   });
 
   it("uses production-safe PLP community social preview metadata", () => {
-    expect(homeRoute).toContain("Pak Login Pak / PLP");
+    expect(homeRoute).toContain("Pak Login Pak — Mabar Rapi, Turnamen Jalan");
+    expect(homeRoute).toContain(
+      "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
+    );
     expect(homeRoute).toContain("https://pakloginpak.web.id/og-image.png");
     expect(homeRoute).toContain("summary_large_image");
   });

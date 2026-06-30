@@ -121,34 +121,36 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Pak Login Pak" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { title: "Pak Login Pak Team Splitter" },
+      { title: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       {
         name: "description",
         content:
-          "Tool mabar Pak Login Pak untuk split team, atur mini league, input hasil match, dan copy pengumuman ke WhatsApp.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
-      { property: "og:title", content: "Pak Login Pak Team Splitter" },
+      { property: "og:title", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       {
         property: "og:description",
         content:
-          "Split team mabar, atur mini league, input hasil match, dan share hasil ke WhatsApp.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/og-image.png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "Pak Login Pak Team Splitter" },
+      { property: "og:image:alt", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Pak Login Pak Team Splitter" },
+      { name: "twitter:title", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       {
         name: "twitter:description",
         content:
-          "Split team mabar, atur mini league, input hasil match, dan share hasil ke WhatsApp.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { name: "twitter:image", content: "/og-image.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "shortcut icon", href: "/favicon.ico" },
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16-v3.png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32-v3.png" },

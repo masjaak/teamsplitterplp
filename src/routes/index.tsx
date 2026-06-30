@@ -12,20 +12,20 @@ import { PortalGate } from "@/components/PortalGate";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "PakLoginPak — Komunitas Mobile Legends Bapak-Bapak Indonesia" },
+      { title: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       {
         name: "description",
         content:
-          "Pak Login Pak / PLP adalah komunitas MLBB bapak-bapak dengan app untuk mabar, turnamen internal, map member, dan update komunitas.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       {
         property: "og:title",
-        content: "Pak Login Pak / PLP — Komunitas MLBB Bapak-Bapak",
+        content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan",
       },
       {
         property: "og:description",
         content:
-          "Komunitas MLBB bapak-bapak untuk mabar rapi, turnamen internal, distribution map, dan update PLP Apps.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://pakloginpak.web.id/" },
@@ -36,12 +36,12 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
-        content: "Pak Login Pak / PLP — Komunitas MLBB Bapak-Bapak",
+        content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan",
       },
       {
         name: "twitter:description",
         content:
-          "Mabar rapi, turnamen internal, distribution map, dan update komunitas lewat PLP Apps.",
+          "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { name: "twitter:image", content: "https://pakloginpak.web.id/og-image.png" },
     ],
