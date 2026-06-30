@@ -2657,7 +2657,7 @@ select.dialog-input option {
 .landing-hero {
   position: relative;
   display: grid;
-  min-height: min(860px, 100svh);
+  min-height: min(780px, 100svh);
   padding: clamp(16px, 2.4vw, 28px);
   color: var(--landing-paper);
   background-color: var(--landing-black);
@@ -2722,7 +2722,7 @@ select.dialog-input option {
   justify-content: space-between;
   gap: 18px;
   min-height: 58px;
-  padding-bottom: clamp(56px, 10vw, 104px);
+  padding-bottom: clamp(42px, 7vw, 76px);
 }
 
 .landing-brand,
@@ -2768,11 +2768,11 @@ select.dialog-input option {
 .landing-nav-cta {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 34px;
   border-radius: 999px;
-  padding: 8px 13px;
+  padding: 7px 12px;
   font-size: 0.78rem;
-  font-weight: 850;
+  font-weight: 800;
   letter-spacing: 0;
 }
 
@@ -2800,7 +2800,7 @@ select.dialog-input option {
 .landing-hero-grid {
   display: grid;
   align-items: center;
-  min-height: clamp(430px, 58vw, 610px);
+  min-height: clamp(390px, 48vw, 540px);
 }
 
 .landing-marker {
@@ -2843,8 +2843,6 @@ select.dialog-input option {
   text-transform: uppercase;
 }
 
-.landing-hero h1,
-.landing-section h2,
 .landing-footer strong {
   letter-spacing: 0;
   text-transform: uppercase;
@@ -2853,12 +2851,14 @@ select.dialog-input option {
 .landing-hero h1 {
   display: grid;
   gap: 0.05em;
-  max-width: 790px;
+  max-width: 760px;
   margin-top: 16px;
   color: var(--landing-paper);
-  font-size: clamp(3rem, 6.7vw, 5.85rem);
-  font-weight: 950;
-  line-height: 0.98;
+  font-size: clamp(2.35rem, 4.9vw, 4.6rem);
+  font-weight: 850;
+  line-height: 1.03;
+  letter-spacing: 0;
+  text-wrap: balance;
 }
 
 .landing-hero h1 span {
@@ -2867,7 +2867,7 @@ select.dialog-input option {
 }
 
 .landing-hero-copy > p:not(.landing-kicker) {
-  max-width: 610px;
+  max-width: 580px;
   margin-top: 20px;
   color: rgba(250, 250, 247, 0.8);
   font-size: clamp(1rem, 1.4vw, 1.12rem);
@@ -2967,7 +2967,7 @@ select.dialog-input option {
 }
 
 .landing-section {
-  padding: clamp(58px, 8vw, 104px) clamp(16px, 2.4vw, 28px);
+  padding: clamp(52px, 7vw, 88px) clamp(16px, 2.4vw, 28px);
 }
 
 .landing-section-light {
@@ -2992,11 +2992,13 @@ select.dialog-input option {
 }
 
 .landing-section h2 {
-  max-width: 860px;
+  max-width: 780px;
   color: inherit;
-  font-size: clamp(2.25rem, 5.2vw, 5rem);
-  font-weight: 950;
-  line-height: 0.94;
+  font-size: clamp(1.85rem, 3.3vw, 3.1rem);
+  font-weight: 850;
+  line-height: 1.06;
+  letter-spacing: 0;
+  text-wrap: balance;
 }
 
 .landing-section p:not(.landing-kicker) {
@@ -3014,7 +3016,7 @@ select.dialog-input option {
 .landing-app-layout,
 .landing-final-grid {
   display: grid;
-  gap: clamp(28px, 5vw, 64px);
+  gap: clamp(24px, 4.2vw, 54px);
   align-items: start;
 }
 
@@ -3029,29 +3031,32 @@ select.dialog-input option {
 .landing-feature-grid,
 .landing-testimonial-grid {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 .landing-feature-card,
 .landing-quote-card {
   border: 1px solid var(--landing-line);
-  background: rgba(250, 250, 247, 0.82);
-  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 18px 42px rgba(7, 17, 31, 0.06);
+  padding: 20px;
 }
 
 .landing-feature-card:nth-child(2n) {
-  background: #edf6ff;
+  background: rgba(237, 246, 255, 0.72);
 }
 
 .landing-feature-card:nth-child(3n) {
-  background: #f6fbff;
+  background: rgba(246, 251, 255, 0.82);
 }
 
 .landing-feature-card div {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   color: var(--landing-black);
   background: var(--landing-lime);
 }
@@ -3060,9 +3065,9 @@ select.dialog-input option {
 .landing-activity-card h3 {
   margin-top: 16px;
   color: var(--landing-ink);
-  font-size: clamp(1.16rem, 1.8vw, 1.55rem);
-  font-weight: 950;
-  line-height: 1.12;
+  font-size: clamp(1.02rem, 1.35vw, 1.22rem);
+  font-weight: 850;
+  line-height: 1.22;
 }
 
 .landing-section-dark .landing-activity-card h3 {
@@ -3077,7 +3082,7 @@ select.dialog-input option {
   display: grid;
   gap: 18px;
   align-items: end;
-  margin-bottom: clamp(26px, 4vw, 44px);
+  margin-bottom: clamp(22px, 3.4vw, 36px);
 }
 
 .landing-inline-link {
@@ -3106,14 +3111,14 @@ select.dialog-input option {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  padding: clamp(18px, 3vw, 28px) 0;
+  padding: clamp(18px, 2.6vw, 26px) 0;
 }
 
 .landing-activity-card > span {
   color: var(--landing-lime);
-  font-size: clamp(1.8rem, 4vw, 3.4rem);
-  font-weight: 950;
-  line-height: 0.9;
+  font-size: clamp(1.45rem, 2.8vw, 2.5rem);
+  font-weight: 850;
+  line-height: 1;
 }
 
 .landing-activity-card small {
@@ -3146,7 +3151,7 @@ select.dialog-input option {
 }
 
 .landing-app-section::before {
-  content: "APPS";
+  content: "";
   position: absolute;
   top: 6%;
   right: -2vw;
@@ -3163,8 +3168,9 @@ select.dialog-input option {
 }
 
 .landing-phone-card {
-  min-height: 430px;
-  border: 10px solid var(--landing-black);
+  min-height: 380px;
+  border: 8px solid var(--landing-black);
+  border-radius: 28px;
   padding: 22px;
   background:
     linear-gradient(rgba(250, 250, 247, 0.08) 1px, transparent 1px),
@@ -3173,7 +3179,7 @@ select.dialog-input option {
     100% 38px,
     cover;
   color: var(--landing-paper);
-  box-shadow: 0 28px 70px rgba(17, 17, 17, 0.2);
+  box-shadow: 0 22px 54px rgba(17, 17, 17, 0.16);
 }
 
 .landing-phone-top,
@@ -3185,13 +3191,12 @@ select.dialog-input option {
 
 .landing-phone-card > strong {
   display: block;
-  margin-top: 48px;
+  margin-top: 42px;
   max-width: 300px;
   color: var(--landing-paper);
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  font-weight: 950;
-  line-height: 0.94;
-  text-transform: uppercase;
+  font-size: clamp(1.75rem, 2.8vw, 2.45rem);
+  font-weight: 850;
+  line-height: 1.05;
 }
 
 .landing-phone-row {
@@ -3233,12 +3238,14 @@ select.dialog-input option {
   position: relative;
   min-height: clamp(320px, 44vw, 520px);
   border: 1px solid var(--landing-line);
+  border-radius: 24px;
   overflow: hidden;
   background-color: #e8f1f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .landing-map-board::before {
-  content: "PLP MAP";
+  content: "";
   position: absolute;
   left: 24px;
   top: 18px;
@@ -3294,6 +3301,7 @@ select.dialog-input option {
   bottom: 18px;
   max-width: min(280px, calc(100% - 36px));
   border: 1px solid var(--landing-line);
+  border-radius: 16px;
   padding: 16px;
   background: var(--landing-paper);
 }
@@ -3301,9 +3309,9 @@ select.dialog-input option {
 .landing-map-stat strong {
   display: block;
   color: var(--landing-black);
-  font-size: clamp(1.6rem, 4vw, 3.2rem);
-  font-weight: 950;
-  line-height: 0.95;
+  font-size: clamp(1.45rem, 3vw, 2.4rem);
+  font-weight: 850;
+  line-height: 1;
 }
 
 .landing-testimonial-grid {
@@ -3316,9 +3324,9 @@ select.dialog-input option {
 
 .landing-quote-card blockquote {
   color: var(--landing-ink);
-  font-size: clamp(1.3rem, 2.2vw, 2rem);
-  font-weight: 920;
-  line-height: 1.15;
+  font-size: clamp(1.12rem, 1.6vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.28;
 }
 
 .landing-quote-card figcaption {
@@ -3342,8 +3350,8 @@ select.dialog-input option {
   list-style: none;
   padding: 20px 0;
   color: var(--landing-ink);
-  font-size: clamp(1rem, 1.8vw, 1.24rem);
-  font-weight: 920;
+  font-size: clamp(0.96rem, 1.4vw, 1.1rem);
+  font-weight: 800;
 }
 
 .landing-faq-row summary::-webkit-details-marker {
@@ -3405,10 +3413,10 @@ select.dialog-input option {
 .landing-footer strong {
   display: block;
   margin-top: clamp(40px, 8vw, 88px);
-  color: rgba(250, 250, 247, 0.12);
-  font-size: clamp(3.2rem, 15vw, 12rem);
-  font-weight: 950;
-  line-height: 0.8;
+  color: rgba(250, 250, 247, 0.08);
+  font-size: clamp(2.5rem, 10vw, 7rem);
+  font-weight: 850;
+  line-height: 0.92;
   overflow-wrap: anywhere;
 }
 
@@ -3500,11 +3508,13 @@ select.dialog-input option {
   }
 
   .landing-hero h1 {
-    font-size: clamp(2.25rem, 10.8vw, 3.35rem);
+    font-size: clamp(2rem, 9vw, 2.8rem);
+    line-height: 1.06;
   }
 
   .landing-section h2 {
-    font-size: clamp(2rem, 12vw, 3.2rem);
+    font-size: clamp(1.75rem, 8.6vw, 2.55rem);
+    line-height: 1.08;
   }
 
   .landing-activity-card {
@@ -3525,6 +3535,6 @@ select.dialog-input option {
   }
 
   .landing-phone-card {
-    min-height: 390px;
+    min-height: 340px;
   }
 }

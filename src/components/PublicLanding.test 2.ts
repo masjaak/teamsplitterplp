@@ -5,6 +5,8 @@ const source = readFileSync(
   new URL("../features/landing/LandingPage.tsx", import.meta.url),
   "utf8",
 );
+const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), "utf8");
 
 describe("PublicLanding content contract", () => {
   it("keeps the public landing focused on PLP editorial sports community value", () => {
@@ -15,7 +17,7 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("Mabar Terjadwal");
     expect(source).toContain("Turnamen Internal");
     expect(source).toContain("Komunitas Anti Toxic");
-    expect(source).toContain("SIAP LOGIN BARENG BAPAK-BAPAK?");
+    expect(source).toContain("Siap login bareng PLP?");
   });
 
   it("keeps public visitor CTAs on existing routes", () => {
@@ -64,5 +66,38 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("YouTube");
     expect(source).toContain("Threads");
     expect(source).toContain("Discord");
+  });
+
+  it("uses shorter readable landing headlines instead of poster-length section copy", () => {
+    const polishedHeadlines = [
+      "Tempat mabar yang santai, rapi, dan solid.",
+      "Mabar, sparring, dan turnamen tertata.",
+      "Sistem komunitas yang terasa rapi.",
+      "Sebaran member, tanpa buka data pribadi.",
+      "Serius saat match, hangat setelah game.",
+      "Yang sering ditanya sebelum login.",
+      "Siap login bareng PLP?",
+    ];
+
+    for (const headline of polishedHeadlines) {
+      expect(source).toContain(headline);
+    }
+
+    expect(source).not.toContain("Sistem komunitas yang terasa seperti clubhouse digital.");
+    expect(source).not.toContain("SIAP LOGIN BARENG BAPAK-BAPAK?");
+  });
+
+  it("keeps landing typography and cards in a controlled web scale", () => {
+    expect(styles).toContain("font-size: clamp(2.35rem, 4.9vw, 4.6rem);");
+    expect(styles).toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
+    expect(styles).toContain("border-radius: 18px;");
+    expect(styles).not.toContain("font-size: clamp(2.25rem, 5.2vw, 5rem);");
+    expect(styles).not.toContain("font-size: clamp(3rem, 6.7vw, 5.85rem);");
+  });
+
+  it("uses production-safe PLP community social preview metadata", () => {
+    expect(homeRoute).toContain("Pak Login Pak / PLP");
+    expect(homeRoute).toContain("https://pakloginpak.web.id/og-image.png");
+    expect(homeRoute).toContain("summary_large_image");
   });
 });

@@ -245,7 +245,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         "@type": "Organization",
         name: "Pak Login Pak",
         alternateName: "PLP",
-        url: "https://pakloginpak.com",
+        url: "https://pakloginpak.web.id",
         description: "Komunitas MLBB bapak-bapak yang rapi, kompetitif, santai, dan solid.",
         sameAs: socialLinks.map((item) => item.url),
       },
@@ -271,7 +271,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         <div className="landing-community-grid">
           <div>
             <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
-            <h2>Pak Login Pak adalah tempat main yang santai, rapi, dan solid.</h2>
+            <h2>Tempat mabar yang santai, rapi, dan solid.</h2>
             <p>
               Pak Login Pak adalah komunitas MLBB bapak-bapak yang mainnya santai, komunikasinya
               rapi, tapi tetap kompetitif. Mabar jalan, turnamen hidup, dan data komunitas tetap
@@ -290,7 +290,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Aktivitas komunitas</p>
-            <h2>Mabar, sparring, dan season internal punya tempat yang jelas.</h2>
+            <h2>Mabar, sparring, dan turnamen tertata.</h2>
           </div>
           <Link to="/jadwal" className="landing-inline-link">
             Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
@@ -306,7 +306,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
       <SectionShell marker="D / Fitur Apps" className="landing-section-light landing-app-section">
         <div className="landing-app-copy">
           <p className="landing-kicker">PLP Apps</p>
-          <h2>Sistem komunitas yang terasa seperti clubhouse digital.</h2>
+          <h2>Sistem komunitas yang terasa rapi.</h2>
           <p>
             PLP Apps bukan dashboard kosong. Ini tempat member masuk room, lihat jadwal, cek map,
             baca announcement, dan mengikuti history turnamen komunitas.
@@ -344,7 +344,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
       <SectionShell marker="E / Sebaran Member" className="landing-section-map">
         <div className="landing-map-copy">
           <p className="landing-kicker">Distribution map</p>
-          <h2>Sebaran member PLP terlihat tanpa membuka data pribadi.</h2>
+          <h2>Sebaran member, tanpa buka data pribadi.</h2>
           <p>
             Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
             provinsi yang mulai ramai, tetap aman untuk member.
@@ -377,7 +377,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Suara komunitas</p>
-            <h2>Serius saat match, tetap hangat setelah game selesai.</h2>
+            <h2>Serius saat match, hangat setelah game.</h2>
           </div>
         </div>
         <div className="landing-testimonial-grid">
@@ -394,7 +394,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">FAQ</p>
-            <h2>Yang sering ditanya sebelum ikut login.</h2>
+            <h2>Yang sering ditanya sebelum login.</h2>
           </div>
         </div>
         <div className="landing-faq-list">
@@ -414,7 +414,7 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
         <div className="landing-final-grid">
           <div>
             <p className="landing-kicker">Pak Login Pak</p>
-            <h2>SIAP LOGIN BARENG BAPAK-BAPAK?</h2>
+            <h2>Siap login bareng PLP?</h2>
           </div>
           <div className="landing-final-actions">
             <Link to="/sign-in" className="landing-button landing-button-lime">

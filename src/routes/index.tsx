@@ -16,28 +16,34 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "PakLoginPak adalah komunitas Mobile Legends untuk bapak-bapak yang rutin mabar, mengadakan turnamen internal, dan punya app komunitas untuk jadwal, map member, dan update turney.",
+          "Pak Login Pak / PLP adalah komunitas MLBB bapak-bapak dengan app untuk mabar, turnamen internal, map member, dan update komunitas.",
       },
       {
         property: "og:title",
-        content: "PakLoginPak — Komunitas Mobile Legends Bapak-Bapak Indonesia",
+        content: "Pak Login Pak / PLP — Komunitas MLBB Bapak-Bapak",
       },
       {
         property: "og:description",
-        content: "Mabar, turnamen internal, map member, dan app komunitas PLP.",
+        content:
+          "Komunitas MLBB bapak-bapak untuk mabar rapi, turnamen internal, distribution map, dan update PLP Apps.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/og-image.png" },
+      { property: "og:url", content: "https://pakloginpak.web.id/" },
+      { property: "og:image", content: "https://pakloginpak.web.id/og-image.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Pak Login Pak / PLP komunitas MLBB bapak-bapak" },
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
-        content: "PakLoginPak — Komunitas Mobile Legends Bapak-Bapak Indonesia",
+        content: "Pak Login Pak / PLP — Komunitas MLBB Bapak-Bapak",
       },
       {
         name: "twitter:description",
-        content: "Mabar, turnamen internal, map member, dan app komunitas PLP.",
+        content:
+          "Mabar rapi, turnamen internal, distribution map, dan update komunitas lewat PLP Apps.",
       },
-      { name: "twitter:image", content: "/og-image.png" },
+      { name: "twitter:image", content: "https://pakloginpak.web.id/og-image.png" },
     ],
   }),
   component: HomeRoute,
