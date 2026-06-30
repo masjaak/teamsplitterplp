@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://pakloginpak.web.id/" },
-      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
+      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: "Pak Login Pak / PLP komunitas MLBB bapak-bapak" },
@@ -38,7 +38,10 @@ export const Route = createFileRoute("/")({
         content:
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
-      { name: "twitter:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
+      {
+        name: "twitter:image",
+        content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2",
+      },
     ],
   }),
   component: HomeRoute,

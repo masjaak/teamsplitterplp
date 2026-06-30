@@ -131,8 +131,10 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps comfortable CTA and map frame spacing", () => {
-    expect(styles).toContain(".landing-map-copy .landing-button {\n  margin-top: 32px;");
-    expect(styles).toContain("padding: clamp(20px, 2.8vw, 30px);");
-    expect(styles).toContain("min-height: clamp(260px, 34vw, 390px);");
+    expect(styles).toContain(".landing-button {\n  display: inline-flex;");
+    expect(styles).toContain("max-width: 100%;");
+    expect(styles).toContain(".landing-map-copy .landing-button {\n  margin-top: 22px;");
+    expect(styles).toContain("padding: clamp(14px, 2vw, 22px);");
+    expect(styles).toContain("min-height: clamp(220px, 30vw, 340px);");
   });
 });

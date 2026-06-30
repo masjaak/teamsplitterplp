@@ -37,15 +37,16 @@ describe("root public route error boundaries", () => {
     );
 
     expect(signedInBranch).toContain("isAuthPath(pathname) ? (");
-    expect(signedInBranch).toContain("<SignedInAuthPageRedirect />");
-    expect(signedInBranch.indexOf("<SignedInAuthPageRedirect />")).toBeLessThan(
-      signedInBranch.indexOf("<SignedInWithProfileGate />"),
-    );
+    expect(signedInBranch).toContain("<SignedInAuthPageRedirect target={authRedirectTarget} />");
+    expect(
+      signedInBranch.indexOf("<SignedInAuthPageRedirect target={authRedirectTarget} />"),
+    ).toBeLessThan(signedInBranch.indexOf("<SignedInWithProfileGate />"));
   });
 
-  it("uses the plain Convex provider for public routes so Clerk JWT failures cannot block landing", () => {
+  it("uses the plain Convex provider only for public/admin/auth-card routes", () => {
+    expect(rootRouteSource).toContain("const usePublicConvexProvider =");
     expect(rootRouteSource).toContain(
-      "const usePublicConvexProvider = isPublicMarketingRoute || isAdminRoute || isAuthPath(pathname);",
+      "isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute)",
     );
     expect(rootRouteSource).toContain(
       "<ConvexProvider client={convex}>{appContent}</ConvexProvider>",
@@ -56,13 +57,13 @@ describe("root public route error boundaries", () => {
   });
 
   it("uses versioned PLP icon assets for production cache refresh", () => {
-    expect(rootRouteSource).toContain('{ rel: "shortcut icon", href: "/favicon.ico?v=4" }');
+    expect(rootRouteSource).toContain('{ rel: "shortcut icon", href: "/favicon.ico?v=5" }');
     expect(rootRouteSource).toContain(
-      '{ rel: "icon", type: "image/png", href: "/favicon.png?v=4" }',
+      '{ rel: "icon", type: "image/png", href: "/favicon.png?v=5" }',
     );
     expect(rootRouteSource).toContain(
-      '{ rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=4" }',
+      '{ rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" }',
     );
-    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=4" }');
+    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=5" }');
   });
 });

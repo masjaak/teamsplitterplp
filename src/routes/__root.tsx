@@ -134,7 +134,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
+      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
@@ -145,19 +145,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
-      { name: "twitter:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
+      {
+        name: "twitter:image",
+        content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2",
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "shortcut icon", href: "/favicon.ico?v=4" },
-      { rel: "icon", type: "image/png", href: "/favicon.png?v=4" },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=4" },
-      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16-v3.png?v=4" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32-v3.png?v=4" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192-v3.png?v=4" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png?v=4" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=4" },
-      { rel: "manifest", href: "/manifest.webmanifest?v=4" },
+      { rel: "shortcut icon", href: "/favicon.ico?v=5" },
+      { rel: "icon", type: "image/png", href: "/favicon.png?v=5" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=5" },
+      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16-v3.png?v=5" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32-v3.png?v=5" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192-v3.png?v=5" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png?v=5" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=5" },
       // Resource hints — open TCP / TLS to third-party origins early
       // so first request from React+Clerk doesn't pay full handshake.
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -371,7 +374,8 @@ function RootComponent() {
   // routes render WITHOUT Clerk — visitors must never be blocked by auth
   // infra on pages that don't require sign-in.
   const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute;
-  const usePublicConvexProvider = isPublicMarketingRoute || isAdminRoute || isAuthPath(pathname);
+  const usePublicConvexProvider =
+    isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const showBootSplash =
     !isSsoCallback && !canRenderWithoutAuth && (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
@@ -491,7 +495,7 @@ function RootComponent() {
         <Show when="signed-in">
           {/* User is logged in — gate by profile completion. */}
           {isAuthPath(pathname) ? (
-            <SignedInAuthPageRedirect />
+            <SignedInAuthPageRedirect target={authRedirectTarget} />
           ) : isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
             <RouteErrorBoundary>
               <Outlet />
@@ -596,12 +600,13 @@ function RootComponent() {
   );
 }
 
-function SignedInAuthPageRedirect() {
+function SignedInAuthPageRedirect({ target }: { target: string | null }) {
   useEffect(() => {
-    window.location.replace("/");
-  }, []);
+    const params = target ? `?redirectTo=${encodeURIComponent(target)}` : "";
+    window.location.replace(`/auth-callback${params}`);
+  }, [target]);
 
-  return <PlpLoadingScreen message="Mengarahkan..." />;
+  return <PlpLoadingScreen message="Ngecek profil lu Pak..." />;
 }
 
 /**
