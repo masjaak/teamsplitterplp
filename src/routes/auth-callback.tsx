@@ -34,11 +34,12 @@ function AuthCallback() {
       : captureRedirectTarget("/auth-callback", window.location.search);
 
   // Grace period to prevent showing "database session unreadable" error prematurely.
-  // Convex authentication can take a moment to establish after Clerk loads.
+  // Convex authentication can lag behind Clerk after OAuth redirects, especially on
+  // production custom domains while the JWT template handshake settles.
   const [authTimedOut, setAuthTimedOut] = useState(false);
   useEffect(() => {
     if (clerkLoaded && isSignedIn && !convexLoading && !convexAuthenticated) {
-      const t = setTimeout(() => setAuthTimedOut(true), 5000);
+      const t = setTimeout(() => setAuthTimedOut(true), 20000);
       return () => clearTimeout(t);
     } else {
       setAuthTimedOut(false);
@@ -57,8 +58,8 @@ function AuthCallback() {
     clerkLoaded,
     signedIn: Boolean(isSignedIn),
     convexLoading,
-    // Pretend authenticated to keep loading state during the 5s grace period
-    convexAuthenticated: convexAuthenticated || !authTimedOut,
+    convexAuthenticated,
+    convexAuthTimedOut: authTimedOut,
     profileState,
     redirectTo,
   });

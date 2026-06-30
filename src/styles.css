@@ -3237,7 +3237,7 @@ select.dialog-input option {
 }
 
 .landing-map-copy .landing-button {
-  margin-top: 22px;
+  margin-top: 26px;
 }
 
 .landing-map-board {
@@ -3245,67 +3245,121 @@ select.dialog-input option {
   min-height: clamp(300px, 38vw, 460px);
   border: 1px solid var(--landing-line);
   border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   overflow: hidden;
-  background-color: #e8f1f7;
+  padding: clamp(16px, 2.4vw, 24px);
+  background:
+    linear-gradient(rgba(7, 17, 31, 0.05) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(216, 236, 255, 0.9), rgba(250, 250, 247, 0.9));
+  background-size:
+    100% 36px,
+    cover;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .landing-map-board::before {
-  content: "";
+  content: "PLP MAP";
   position: absolute;
-  left: 24px;
+  right: 18px;
   top: 18px;
   color: rgba(17, 17, 17, 0.14);
-  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-size: clamp(2rem, 6vw, 4.8rem);
   font-weight: 800;
   line-height: 0.9;
+  pointer-events: none;
 }
 
-.landing-map-route {
-  position: absolute;
-  left: 15%;
-  top: 43%;
-  width: 68%;
-  height: 3px;
-  background: var(--landing-black);
-  transform: rotate(-10deg);
+.landing-map-board-head,
+.landing-map-city-row,
+.landing-map-empty,
+.landing-map-stat {
+  position: relative;
+  z-index: 1;
 }
 
-.landing-map-pin {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 5px solid var(--landing-paper);
-  border-radius: 999px;
-  background: var(--landing-lime);
-  box-shadow: 0 12px 24px rgba(17, 17, 17, 0.22);
+.landing-map-board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--landing-line);
+  padding-bottom: 14px;
 }
 
-.pin-one {
-  left: 18%;
-  top: 38%;
+.landing-map-board-head span,
+.landing-map-board-head b,
+.landing-map-city-row span,
+.landing-map-city-row small,
+.landing-map-empty span {
+  color: var(--landing-muted);
+  font-size: var(--landing-small);
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
-.pin-two {
-  left: 43%;
-  top: 48%;
+.landing-map-board-head b {
+  color: var(--landing-black);
 }
 
-.pin-three {
-  left: 64%;
-  top: 32%;
+.landing-map-city-list {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
 }
 
-.pin-four {
-  left: 78%;
-  top: 55%;
+.landing-map-city-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid rgba(7, 17, 31, 0.1);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(250, 250, 247, 0.76);
+  backdrop-filter: blur(10px);
+}
+
+.landing-map-city-row span {
+  color: var(--landing-black);
+}
+
+.landing-map-city-row strong,
+.landing-map-city-row b,
+.landing-map-empty strong {
+  display: block;
+  color: var(--landing-black);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.landing-map-city-row small {
+  display: block;
+  margin-top: 4px;
+}
+
+.landing-map-city-row b {
+  min-width: 34px;
+  text-align: right;
+}
+
+.landing-map-empty {
+  border: 1px dashed rgba(7, 17, 31, 0.2);
+  border-radius: 16px;
+  padding: 18px;
+  background: rgba(250, 250, 247, 0.7);
+}
+
+.landing-map-empty span {
+  display: block;
+  margin-top: 7px;
+  line-height: 1.4;
 }
 
 .landing-map-stat {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  max-width: min(280px, calc(100% - 36px));
+  margin-top: 2px;
+  max-width: 100%;
   border: 1px solid var(--landing-line);
   border-radius: 16px;
   padding: 16px;

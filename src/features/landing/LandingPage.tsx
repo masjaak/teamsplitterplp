@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import {
   ArrowUpRight,
   BellRing,
@@ -23,6 +24,13 @@ type Distribution = {
   totalClaimed: number;
   totalCities: number;
   totalProvinces: number;
+};
+
+type DistributionPreview = {
+  totalMembers: number | null;
+  totalCities: number | null;
+  totalProvinces: number | null;
+  cities: Array<{ city: string; province: string; count: number }>;
 };
 
 type CommunitySettings = {
@@ -190,6 +198,7 @@ export const LANDING_SECTION_ORDER = [
 
 export interface PublicLandingProps {
   dist?: Distribution;
+  activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
   tournaments?: Tournament[];
 }
@@ -210,23 +219,40 @@ function PublicLandingWithQueries() {
     | CommunitySettings
     | null
     | undefined;
+  const activeSnapshot = useQuery(anyApi.distributionSnapshots.getActive, {}) as
+    | SnapshotRow
+    | null
+    | undefined;
   const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
     | Tournament[]
     | undefined;
 
-  return <PublicLandingContent dist={dist} settings={settings} tournaments={tournaments} />;
+  return (
+    <PublicLandingContent
+      dist={dist}
+      activeSnapshot={activeSnapshot}
+      settings={settings}
+      tournaments={tournaments}
+    />
+  );
 }
 
-export function PublicLandingContent({ dist, settings, tournaments }: PublicLandingProps = {}) {
+export function PublicLandingContent({
+  dist,
+  activeSnapshot,
+  settings,
+  tournaments,
+}: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
+  const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const proofStats = [
     {
-      label: "Member Terdaftar",
-      value: dist && dist.totalMembers > 0 ? formatNumber(dist.totalMembers) : "PLP",
+      label: "Member Terdata",
+      value: mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP",
     },
     {
       label: "Kota Terpantau",
-      value: dist && dist.totalCities > 0 ? formatNumber(dist.totalCities) : "Indonesia",
+      value: mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "Indonesia",
     },
     {
       label: "Room Aktif",
@@ -354,19 +380,33 @@ export function PublicLandingContent({ dist, settings, tournaments }: PublicLand
             <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
-        <div
-          className="landing-map-board landing-dotted"
-          aria-label="Sebaran member PLP"
-          role="img"
-        >
-          <div className="landing-map-route" />
-          <span className="landing-map-pin pin-one" />
-          <span className="landing-map-pin pin-two" />
-          <span className="landing-map-pin pin-three" />
-          <span className="landing-map-pin pin-four" />
+        <div className="landing-map-board" aria-label="Preview sebaran member PLP">
+          <div className="landing-map-board-head">
+            <span>Public snapshot</span>
+            <b>{activeSnapshot ? "Live aggregate" : "Waiting dataset"}</b>
+          </div>
+          <div className="landing-map-city-list">
+            {mapPreview.cities.length > 0 ? (
+              mapPreview.cities.map((city, index) => (
+                <div key={`${city.city}-${city.province}`} className="landing-map-city-row">
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                  <div>
+                    <strong>{city.city}</strong>
+                    <small>{city.province}</small>
+                  </div>
+                  <b>{formatNumber(city.count)}</b>
+                </div>
+              ))
+            ) : (
+              <div className="landing-map-empty">
+                <strong>Dataset publik belum tersedia.</strong>
+                <span>Begitu admin publish snapshot, preview agregat tampil di sini.</span>
+              </div>
+            )}
+          </div>
           <div className="landing-map-stat">
             <strong>
-              {dist && dist.totalProvinces > 0 ? formatNumber(dist.totalProvinces) : "Nusantara"}
+              {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "Nusantara"}
             </strong>
             <span>Provinsi terpantau</span>
           </div>
@@ -621,4 +661,40 @@ function fallbackSocialUrl(platform: string) {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("id-ID").format(value);
+}
+
+function buildDistributionPreview(
+  row: SnapshotRow | null | undefined,
+  dist: Distribution | undefined,
+): DistributionPreview {
+  if (row) {
+    try {
+      const snapshot = rowToSnapshot(row);
+      const cities = [...snapshot.data.cities]
+        .filter((city) => city.city && city.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5)
+        .map((city) => ({
+          city: city.city,
+          province: city.province || "Indonesia",
+          count: city.count,
+        }));
+
+      return {
+        totalMembers: snapshot.totalMembers || null,
+        totalCities: snapshot.totalCities || null,
+        totalProvinces: snapshot.totalProvinces || null,
+        cities,
+      };
+    } catch {
+      // Bad legacy snapshot JSON should not crash the public homepage.
+    }
+  }
+
+  return {
+    totalMembers: dist && dist.totalMembers > 0 ? dist.totalMembers : null,
+    totalCities: dist && dist.totalCities > 0 ? dist.totalCities : null,
+    totalProvinces: dist && dist.totalProvinces > 0 ? dist.totalProvinces : null,
+    cities: [],
+  };
 }

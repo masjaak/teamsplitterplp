@@ -24,4 +24,9 @@ describe("root public route error boundaries", () => {
       publicBranch.indexOf("</RouteErrorBoundary>"),
     );
   });
+
+  it("does not run member profile onboarding queries before rendering admin routes", () => {
+    expect(rootRouteSource).toContain("userLoaded && user && !onAuthCallbackPath && !onAdminPath");
+    expect(rootRouteSource).toContain("if (onAdminPath) {");
+  });
 });

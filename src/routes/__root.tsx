@@ -134,7 +134,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/og-image.png" },
+      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
@@ -145,7 +145,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
-      { name: "twitter:image", content: "/og-image.png" },
+      { name: "twitter:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -162,8 +162,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // so first request from React+Clerk doesn't pay full handshake.
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "preconnect", href: "https://clerk.pakloginpak.com" },
-      { rel: "dns-prefetch", href: "https://hardy-panther-832.convex.cloud" },
+      { rel: "preconnect", href: "https://clerk.pakloginpak.web.id" },
       { rel: "dns-prefetch", href: "https://mellow-ermine-742.convex.cloud" },
     ],
   }),
@@ -601,7 +600,7 @@ function SignedInWithProfileGate() {
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
-    userLoaded && user && !onAuthCallbackPath ? { clerkUserId: user.id } : "skip",
+    userLoaded && user && !onAuthCallbackPath && !onAdminPath ? { clerkUserId: user.id } : "skip",
   ) as
     | {
         _id: string;
@@ -614,6 +613,14 @@ function SignedInWithProfileGate() {
     | undefined;
 
   if (onAuthCallbackPath) {
+    return (
+      <RouteErrorBoundary>
+        <Outlet />
+      </RouteErrorBoundary>
+    );
+  }
+
+  if (onAdminPath) {
     return (
       <RouteErrorBoundary>
         <Outlet />

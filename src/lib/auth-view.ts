@@ -178,6 +178,7 @@ type AuthCallbackDecisionInput = {
   signedIn: boolean;
   convexLoading: boolean;
   convexAuthenticated: boolean;
+  convexAuthTimedOut?: boolean;
   profileState: "loading" | "null" | "object" | "error";
   redirectTo: string | null;
 };
@@ -209,13 +210,16 @@ export function getAuthCallbackDecision({
   signedIn,
   convexLoading,
   convexAuthenticated,
+  convexAuthTimedOut = false,
   profileState,
   redirectTo,
 }: AuthCallbackDecisionInput): AuthCallbackDecision {
   if (!clerkLoaded) return { state: "loading" };
   if (!signedIn) return { state: "redirect", to: buildSignInFailurePath(redirectTo) };
   if (convexLoading) return { state: "loading" };
-  if (!convexAuthenticated) return { state: "convex-auth-error" };
+  if (!convexAuthenticated) {
+    return convexAuthTimedOut ? { state: "convex-auth-error" } : { state: "loading" };
+  }
   if (profileState === "loading") return { state: "loading" };
   if (profileState === "error") return { state: "convex-auth-error" };
   if (profileState === "null") {

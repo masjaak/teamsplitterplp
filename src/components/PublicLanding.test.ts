@@ -68,6 +68,17 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("Discord");
   });
 
+  it("previews the real public distribution snapshot instead of fake map pins", () => {
+    expect(source).toContain("distributionSnapshots.getActive");
+    expect(source).toContain("rowToSnapshot");
+    expect(source).toContain("landing-map-city-list");
+    expect(source).not.toContain("landing-map-route");
+    expect(source).not.toContain("pin-one");
+    expect(source).not.toContain("pin-two");
+    expect(source).not.toContain("pin-three");
+    expect(source).not.toContain("pin-four");
+  });
+
   it("uses shorter readable landing headlines instead of poster-length section copy", () => {
     const polishedHeadlines = [
       "TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.",
@@ -104,7 +115,7 @@ describe("PublicLanding content contract", () => {
     expect(homeRoute).toContain(
       "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
     );
-    expect(homeRoute).toContain("https://pakloginpak.web.id/og-image.png");
+    expect(homeRoute).toContain("https://pakloginpak.web.id/images/og-pakloginpak.png");
     expect(homeRoute).toContain("summary_large_image");
   });
 });

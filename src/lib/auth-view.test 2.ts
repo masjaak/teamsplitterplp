@@ -249,9 +249,21 @@ describe("getAuthCallbackDecision", () => {
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
+        convexAuthTimedOut: true,
         profileState: "loading",
       }),
     ).toEqual({ state: "convex-auth-error" });
+  });
+
+  it("keeps waiting before the Convex auth timeout trips", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        convexAuthenticated: false,
+        convexAuthTimedOut: false,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "loading" });
   });
 
   it("keeps loading while the profile query is unresolved", () => {
