@@ -21,6 +21,23 @@ function directive(name: string): string {
 }
 
 describe("OAuth CSP allowlist", () => {
+  it("allows the Clerk production custom domain to load auth scripts", () => {
+    const scriptSrc = directive("script-src");
+    const styleSrc = directive("style-src");
+    const fontSrc = directive("font-src");
+    const connectSrc = directive("connect-src");
+    const frameSrc = directive("frame-src");
+    const formAction = directive("form-action");
+
+    expect(scriptSrc).toContain("https://clerk.pakloginpak.web.id");
+    expect(styleSrc).toContain("https://clerk.pakloginpak.web.id");
+    expect(fontSrc).toContain("https://clerk.pakloginpak.web.id");
+    expect(connectSrc).toContain("https://clerk.pakloginpak.web.id");
+    expect(connectSrc).toContain("wss://clerk.pakloginpak.web.id");
+    expect(frameSrc).toContain("https://clerk.pakloginpak.web.id");
+    expect(formAction).toContain("https://clerk.pakloginpak.web.id");
+  });
+
   it("allows Google and Discord OAuth frame origins used by Clerk social login", () => {
     const frameSrc = directive("frame-src");
 
