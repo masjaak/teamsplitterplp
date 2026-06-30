@@ -143,6 +143,7 @@ describe("shouldBypassPortalGate", () => {
       "/admin/announcements",
       "/sign-in",
       "/sign-up",
+      "/auth-callback",
       "/sign-in/sso-callback",
     ]) {
       expect(shouldBypassPortalGate(p)).toBe(true);
@@ -193,6 +194,7 @@ describe("shouldHoldPortalGateWhileLoading", () => {
       "/admin/database-member",
       "/sign-in",
       "/sign-up",
+      "/auth-callback",
     ]) {
       expect(shouldHoldPortalGateWhileLoading(p)).toBe(false);
     }
@@ -242,6 +244,7 @@ describe("shouldShowPortalClosed", () => {
       "/admin/database-member",
       "/sign-in",
       "/sign-up",
+      "/auth-callback",
     ]) {
       expect(shouldShowPortalClosed(p, MAINT)).toBe(false);
     }

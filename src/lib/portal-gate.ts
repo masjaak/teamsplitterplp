@@ -83,8 +83,9 @@ export function isPortalMaintenance(settings: PortalSettingsLike | null): boolea
 // ---------------------------------------------------------------------------
 // GLOBAL portal gate (hotfix) — the portal toggle controls the ENTIRE
 // non-admin/non-auth app surface, not just homepage/room. Admin routes
-// (`/admin*`) and auth routes (`/sign-in*`, `/sign-up*`) always bypass so
-// the admin can reopen the portal and users can still authenticate.
+// (`/admin*`) and auth routes (`/sign-in*`, `/sign-up*`, `/auth-callback*`)
+// always bypass so the admin can reopen the portal and users can still
+// authenticate.
 // Static/system assets aren't React routes, so they're served regardless.
 // ---------------------------------------------------------------------------
 
@@ -96,6 +97,7 @@ const PORTAL_BYPASS_PREFIXES = [
   "/jadwal",
   "/sign-in",
   "/sign-up",
+  "/auth-callback",
 ] as const;
 
 /** True when `pathname` must NEVER be gated by the global portal close. */
