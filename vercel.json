@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "VITE_CONVEX_URL=https://mellow-ermine-742.convex.cloud VITE_CONVEX_SITE_URL=https://mellow-ermine-742.convex.site npm run build",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then VITE_CONVEX_URL=https://mellow-ermine-742.convex.cloud VITE_CONVEX_SITE_URL=https://mellow-ermine-742.convex.site npm run build; else npm run build; fi",
   "outputDirectory": "dist/client",
   "framework": "vite",
   "rewrites": [
