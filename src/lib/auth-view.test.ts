@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAuthCallbackPath,
   buildOnboardingPath,
+  DEFAULT_AUTHENTICATED_APP_ROUTE,
   captureRedirectTarget,
   getAuthCallbackDecision,
   getClerkAuthPathProps,
@@ -11,6 +12,7 @@ import {
   isAdminPath,
   isAuthPath,
   isPublicMarketingPath,
+  resolveAuthenticatedAppRedirect,
   resolveAuthView,
 } from "./auth-view";
 
@@ -156,6 +158,18 @@ describe("buildAuthCallbackPath", () => {
 
   it("carries the redirect target encoded", () => {
     expect(buildAuthCallbackPath("/room/abc")).toBe("/auth-callback?redirectTo=%2Froom%2Fabc");
+  });
+});
+
+describe("resolveAuthenticatedAppRedirect", () => {
+  it("defaults authenticated success to the member app route, not public landing", () => {
+    expect(DEFAULT_AUTHENTICATED_APP_ROUTE).toBe("/profile");
+    expect(resolveAuthenticatedAppRedirect(null)).toBe("/profile");
+    expect(resolveAuthenticatedAppRedirect("/")).toBe("/profile");
+  });
+
+  it("preserves a real internal app target", () => {
+    expect(resolveAuthenticatedAppRedirect("/jadwal?tab=besok")).toBe("/jadwal?tab=besok");
   });
 });
 
@@ -309,8 +323,17 @@ describe("getAuthCallbackDecision", () => {
     });
   });
 
-  it("sends signed-in users with a profile home by default", () => {
-    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/" });
+  it("sends signed-in users with a profile to the member app route by default", () => {
+    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/profile" });
+  });
+
+  it("does not send signed-in users with a profile to public landing even if carried as target", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        redirectTo: "/",
+      }),
+    ).toEqual({ state: "redirect", to: "/profile" });
   });
 
   it("sends signed-in users with a profile to their safe redirect target", () => {

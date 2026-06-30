@@ -22,6 +22,7 @@ import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
+import { DEFAULT_AUTHENTICATED_APP_ROUTE, resolveAuthenticatedAppRedirect } from "@/lib/auth-view";
 
 export const Route = createFileRoute("/complete-profile")({
   head: () => ({
@@ -506,8 +507,10 @@ function normalizeClaimReason(
 }
 
 function getSafeRedirectTo() {
-  if (typeof window === "undefined") return "/";
+  if (typeof window === "undefined") return DEFAULT_AUTHENTICATED_APP_ROUTE;
   const value = new URLSearchParams(window.location.search).get("redirectTo");
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return DEFAULT_AUTHENTICATED_APP_ROUTE;
+  }
+  return resolveAuthenticatedAppRedirect(value);
 }

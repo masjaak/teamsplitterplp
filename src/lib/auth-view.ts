@@ -3,6 +3,8 @@
 // (see auth-view.test.ts) and the root route stays branch-light.
 
 export type AuthView = "sign-up" | "sign-in";
+export const DEFAULT_AUTHENTICATED_APP_ROUTE = "/profile";
+
 type ClerkAuthPathProps = {
   routing: "path";
 } & ({ authView: "sign-up"; path: "/sign-up" } | { authView: "sign-in"; path: "/sign-in" });
@@ -140,6 +142,11 @@ export function buildAuthCallbackPath(target: string | null): string {
   return target ? `/auth-callback?redirectTo=${encodeURIComponent(target)}` : "/auth-callback";
 }
 
+/** Default completed auth/onboarding away from the public landing page. */
+export function resolveAuthenticatedAppRedirect(target: string | null): string {
+  return target && target !== "/" ? target : DEFAULT_AUTHENTICATED_APP_ROUTE;
+}
+
 type ClerkRedirectUrls = {
   fallbackRedirectUrl: string;
 };
@@ -231,5 +238,5 @@ export function getAuthCallbackDecision({
   if (profileState === "null") {
     return { state: "redirect", to: buildOnboardingPath(redirectTo) };
   }
-  return { state: "redirect", to: redirectTo ?? "/" };
+  return { state: "redirect", to: resolveAuthenticatedAppRedirect(redirectTo) };
 }

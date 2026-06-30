@@ -37,6 +37,7 @@ import {
   buildOnboardingPath,
   getAuthRedirectUrls,
   getClerkAuthPathProps,
+  DEFAULT_AUTHENTICATED_APP_ROUTE,
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
@@ -688,7 +689,7 @@ function SignedInWithProfileGate() {
   // reliability as the onboarding bounce.
   if (profile !== null && isAuthPath(pathname)) {
     if (typeof window !== "undefined") {
-      window.location.replace("/");
+      window.location.replace(DEFAULT_AUTHENTICATED_APP_ROUTE);
     }
     return <PlpLoadingScreen message="Mengarahkan..." />;
   }
