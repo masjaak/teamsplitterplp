@@ -3237,7 +3237,7 @@ select.dialog-input option {
 }
 
 .landing-map-copy .landing-button {
-  margin-top: 26px;
+  margin-top: 32px;
 }
 
 .landing-map-board {
@@ -3249,7 +3249,7 @@ select.dialog-input option {
   flex-direction: column;
   gap: 16px;
   overflow: hidden;
-  padding: clamp(16px, 2.4vw, 24px);
+  padding: clamp(20px, 2.8vw, 30px);
   background:
     linear-gradient(rgba(7, 17, 31, 0.05) 1px, transparent 1px),
     linear-gradient(135deg, rgba(216, 236, 255, 0.9), rgba(250, 250, 247, 0.9));
@@ -3272,7 +3272,6 @@ select.dialog-input option {
 }
 
 .landing-map-board-head,
-.landing-map-city-row,
 .landing-map-empty,
 .landing-map-stat {
   position: relative;
@@ -3290,8 +3289,6 @@ select.dialog-input option {
 
 .landing-map-board-head span,
 .landing-map-board-head b,
-.landing-map-city-row span,
-.landing-map-city-row small,
 .landing-map-empty span {
   color: var(--landing-muted);
   font-size: var(--landing-small);
@@ -3303,30 +3300,35 @@ select.dialog-input option {
   color: var(--landing-black);
 }
 
-.landing-map-city-list {
-  display: grid;
-  gap: 10px;
-  margin-top: auto;
+.landing-map-visual-frame {
+  position: relative;
+  z-index: 1;
+  min-height: clamp(260px, 34vw, 390px);
+  overflow: hidden;
+  border: 1px solid rgba(7, 17, 31, 0.12);
+  border-radius: 18px;
+  background: var(--landing-paper);
 }
 
-.landing-map-city-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
+.landing-map-visual-frame .soft-card-flat {
+  height: clamp(260px, 34vw, 390px);
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.landing-map-loading {
+  display: flex;
+  min-height: clamp(260px, 34vw, 390px);
   align-items: center;
-  border: 1px solid rgba(7, 17, 31, 0.1);
-  border-radius: 14px;
-  padding: 12px;
-  background: rgba(250, 250, 247, 0.76);
-  backdrop-filter: blur(10px);
+  justify-content: center;
+  color: var(--landing-muted);
+  font-size: var(--landing-small);
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
-.landing-map-city-row span {
-  color: var(--landing-black);
-}
-
-.landing-map-city-row strong,
-.landing-map-city-row b,
 .landing-map-empty strong {
   display: block;
   color: var(--landing-black);
@@ -3334,21 +3336,15 @@ select.dialog-input option {
   line-height: 1.15;
 }
 
-.landing-map-city-row small {
-  display: block;
-  margin-top: 4px;
-}
-
-.landing-map-city-row b {
-  min-width: 34px;
-  text-align: right;
-}
-
 .landing-map-empty {
+  min-height: clamp(260px, 34vw, 390px);
   border: 1px dashed rgba(7, 17, 31, 0.2);
   border-radius: 16px;
   padding: 18px;
   background: rgba(250, 250, 247, 0.7);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .landing-map-empty span {

@@ -3,6 +3,7 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
+import type { CityData } from "@/services/locationAggregator";
 import {
   ArrowUpRight,
   BellRing,
@@ -17,7 +18,13 @@ import {
   Shuffle,
   Trophy,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
+
+const LandingDistributionMap = lazy(() =>
+  import("@/components/distribution-map/DistributionMap").then((m) => ({
+    default: m.DistributionMap,
+  })),
+);
 
 type Distribution = {
   totalMembers: number;
@@ -30,7 +37,7 @@ type DistributionPreview = {
   totalMembers: number | null;
   totalCities: number | null;
   totalProvinces: number | null;
-  cities: Array<{ city: string; province: string; count: number }>;
+  cities: CityData[];
 };
 
 type CommunitySettings = {
@@ -380,23 +387,20 @@ export function PublicLandingContent({
             <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="landing-map-board" aria-label="Preview sebaran member PLP">
+        <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
           <div className="landing-map-board-head">
             <span>Public snapshot</span>
             <b>{activeSnapshot ? "Live aggregate" : "Waiting dataset"}</b>
           </div>
-          <div className="landing-map-city-list">
+          <div className="landing-map-visual-frame">
             {mapPreview.cities.length > 0 ? (
-              mapPreview.cities.map((city, index) => (
-                <div key={`${city.city}-${city.province}`} className="landing-map-city-row">
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  <div>
-                    <strong>{city.city}</strong>
-                    <small>{city.province}</small>
-                  </div>
-                  <b>{formatNumber(city.count)}</b>
-                </div>
-              ))
+              <Suspense fallback={<div className="landing-map-loading">Loading map...</div>}>
+                <LandingDistributionMap
+                  data={mapPreview.cities}
+                  mode="markers"
+                  onSelectCity={() => {}}
+                />
+              </Suspense>
             ) : (
               <div className="landing-map-empty">
                 <strong>Dataset publik belum tersedia.</strong>
@@ -671,13 +675,18 @@ function buildDistributionPreview(
     try {
       const snapshot = rowToSnapshot(row);
       const cities = [...snapshot.data.cities]
-        .filter((city) => city.city && city.count > 0)
+        .filter(
+          (city) =>
+            city.city && city.count > 0 && Number.isFinite(city.lat) && Number.isFinite(city.lng),
+        )
         .sort((a, b) => b.count - a.count)
-        .slice(0, 5)
+        .slice(0, 40)
         .map((city) => ({
+          ...city,
           city: city.city,
           province: city.province || "Indonesia",
           count: city.count,
+          members: [],
         }));
 
       return {

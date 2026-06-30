@@ -71,8 +71,11 @@ describe("PublicLanding content contract", () => {
   it("previews the real public distribution snapshot instead of fake map pins", () => {
     expect(source).toContain("distributionSnapshots.getActive");
     expect(source).toContain("rowToSnapshot");
-    expect(source).toContain("landing-map-city-list");
+    expect(source).toContain("@/components/distribution-map/DistributionMap");
+    expect(source).toContain("<LandingDistributionMap");
+    expect(source).toContain("landing-map-visual-frame");
     expect(source).not.toContain("landing-map-route");
+    expect(source).not.toContain("landing-map-city-list");
     expect(source).not.toContain("pin-one");
     expect(source).not.toContain("pin-two");
     expect(source).not.toContain("pin-three");
@@ -117,5 +120,19 @@ describe("PublicLanding content contract", () => {
     );
     expect(homeRoute).toContain("https://pakloginpak.web.id/images/og-pakloginpak.png");
     expect(homeRoute).toContain("summary_large_image");
+  });
+
+  it("uses the real public distribution map visual instead of aggregate city rows", () => {
+    expect(source).toContain("@/components/distribution-map/DistributionMap");
+    expect(source).toContain("<LandingDistributionMap");
+    expect(source).toContain('className="landing-map-visual-frame"');
+    expect(source).toContain("members: []");
+    expect(source).not.toContain('className="landing-map-city-row"');
+  });
+
+  it("keeps comfortable CTA and map frame spacing", () => {
+    expect(styles).toContain(".landing-map-copy .landing-button {\n  margin-top: 32px;");
+    expect(styles).toContain("padding: clamp(20px, 2.8vw, 30px);");
+    expect(styles).toContain("min-height: clamp(260px, 34vw, 390px);");
   });
 });
