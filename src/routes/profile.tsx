@@ -136,7 +136,7 @@ function ProfilePage() {
       return (
         <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
           <div className="soft-card w-full max-w-md p-6 text-center">
-            <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca dari staging.</p>
+            <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca.</p>
             <button
               type="button"
               onClick={() => window.location.reload()}

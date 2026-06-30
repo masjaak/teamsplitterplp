@@ -7,6 +7,8 @@ import { anyApi } from "convex/server";
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import { captureRedirectTarget, getAuthCallbackDecision } from "@/lib/auth-view";
 
+const CONVEX_AUTH_RETRY_KEY = "plp-convex-auth-callback-retried";
+
 export const Route = createFileRoute("/auth-callback")({
   head: () => ({
     meta: [{ title: "Nyiapin akun — Pak Login Pak" }],
@@ -37,6 +39,10 @@ function AuthCallback() {
   // Convex authentication can lag behind Clerk after OAuth redirects, especially on
   // production custom domains while the JWT template handshake settles.
   const [authTimedOut, setAuthTimedOut] = useState(false);
+  const [retryAvailable, setRetryAvailable] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.sessionStorage.getItem(CONVEX_AUTH_RETRY_KEY) !== "1";
+  });
   useEffect(() => {
     if (clerkLoaded && isSignedIn && !convexLoading && !convexAuthenticated) {
       const t = setTimeout(() => setAuthTimedOut(true), 20000);
@@ -45,6 +51,15 @@ function AuthCallback() {
       setAuthTimedOut(false);
     }
   }, [clerkLoaded, isSignedIn, convexLoading, convexAuthenticated]);
+
+  useEffect(() => {
+    if (!convexAuthenticated) return;
+    try {
+      window.sessionStorage.removeItem(CONVEX_AUTH_RETRY_KEY);
+    } catch {
+      // Best effort only; auth state is already healthy.
+    }
+  }, [convexAuthenticated]);
 
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
@@ -60,6 +75,7 @@ function AuthCallback() {
     convexLoading,
     convexAuthenticated,
     convexAuthTimedOut: authTimedOut,
+    convexAuthRetryAvailable: retryAvailable,
     profileState,
     redirectTo,
   });
@@ -69,13 +85,25 @@ function AuthCallback() {
     window.location.replace(decision.to);
   }, [decision]);
 
+  useEffect(() => {
+    if (decision.state !== "convex-auth-retry") return;
+    try {
+      window.sessionStorage.setItem(CONVEX_AUTH_RETRY_KEY, "1");
+    } catch {
+      // If storage is blocked, still do the one recovery navigation.
+    }
+    setRetryAvailable(false);
+    window.location.replace(window.location.href);
+  }, [decision]);
+
   if (decision.state === "convex-auth-error") {
     return (
       <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
         <div className="soft-card w-full max-w-md p-6 text-center">
           <p className="text-sm font-semibold text-[var(--ink)]">Login udah masuk, pak.</p>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Tapi sesi database belum kebaca. Coba refresh sekali.
+            Tapi sesi database belum kebaca setelah dicoba ulang otomatis. Ini biasanya berarti
+            konfigurasi Clerk production dan Convex production belum cocok.
           </p>
           <button
             type="button"

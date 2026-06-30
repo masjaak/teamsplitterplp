@@ -244,12 +244,24 @@ describe("getAuthCallbackDecision", () => {
     ).toEqual({ state: "loading" });
   });
 
-  it("shows retry state when Clerk is signed in but Convex is not authenticated", () => {
+  it("starts an automatic retry when Clerk is signed in but Convex is not authenticated", () => {
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
         convexAuthTimedOut: true,
+        profileState: "loading",
+      }),
+    ).toEqual({ state: "convex-auth-retry" });
+  });
+
+  it("shows an error after the automatic Convex auth retry was already used", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        convexAuthenticated: false,
+        convexAuthTimedOut: true,
+        convexAuthRetryAvailable: false,
         profileState: "loading",
       }),
     ).toEqual({ state: "convex-auth-error" });

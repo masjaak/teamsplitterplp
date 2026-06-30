@@ -179,12 +179,14 @@ type AuthCallbackDecisionInput = {
   convexLoading: boolean;
   convexAuthenticated: boolean;
   convexAuthTimedOut?: boolean;
+  convexAuthRetryAvailable?: boolean;
   profileState: "loading" | "null" | "object" | "error";
   redirectTo: string | null;
 };
 
 export type AuthCallbackDecision =
   | { state: "loading" }
+  | { state: "convex-auth-retry" }
   | { state: "convex-auth-error" }
   | { state: "redirect"; to: string };
 
@@ -201,7 +203,7 @@ function buildSignInFailurePath(target: string | null): string {
  * - Clerk loading -> loading
  * - signed out after Clerk load -> sign-in failure
  * - signed in while Convex auth/profile is loading -> loading
- * - Clerk signed in but Convex unauthenticated -> retry/error state
+ * - Clerk signed in but Convex unauthenticated -> automatic retry/error state
  * - profile null -> onboarding
  * - profile object -> app target
  */
@@ -211,6 +213,7 @@ export function getAuthCallbackDecision({
   convexLoading,
   convexAuthenticated,
   convexAuthTimedOut = false,
+  convexAuthRetryAvailable = true,
   profileState,
   redirectTo,
 }: AuthCallbackDecisionInput): AuthCallbackDecision {
@@ -218,7 +221,10 @@ export function getAuthCallbackDecision({
   if (!signedIn) return { state: "redirect", to: buildSignInFailurePath(redirectTo) };
   if (convexLoading) return { state: "loading" };
   if (!convexAuthenticated) {
-    return convexAuthTimedOut ? { state: "convex-auth-error" } : { state: "loading" };
+    if (!convexAuthTimedOut) return { state: "loading" };
+    return convexAuthRetryAvailable
+      ? { state: "convex-auth-retry" }
+      : { state: "convex-auth-error" };
   }
   if (profileState === "loading") return { state: "loading" };
   if (profileState === "error") return { state: "convex-auth-error" };
