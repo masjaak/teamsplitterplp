@@ -11,13 +11,13 @@ const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), 
 describe("PublicLanding content contract", () => {
   it("keeps the public landing focused on PLP editorial sports community value", () => {
     expect(source).toContain("Pak Login Pak");
-    expect(source).toContain("Mabar rapi, turnamen jalan.");
-    expect(source).toContain("Bapak-bapak tetap solid.");
+    expect(source).toContain("MABAR RAPI, TURNAMEN JALAN.");
+    expect(source).toContain("BAPAK-BAPAK TETAP SOLID.");
     expect(source).toContain("komunitas MLBB bapak-bapak");
     expect(source).toContain("Mabar Terjadwal");
     expect(source).toContain("Turnamen Internal");
     expect(source).toContain("Komunitas Anti Toxic");
-    expect(source).toContain("Siap login bareng PLP?");
+    expect(source).toContain("SIAP LOGIN BARENG PLP?");
   });
 
   it("keeps public visitor CTAs on existing routes", () => {
@@ -70,13 +70,13 @@ describe("PublicLanding content contract", () => {
 
   it("uses shorter readable landing headlines instead of poster-length section copy", () => {
     const polishedHeadlines = [
-      "Tempat mabar yang santai, rapi, dan solid.",
-      "Mabar, sparring, dan turnamen tertata.",
-      "Sistem komunitas yang terasa rapi.",
-      "Sebaran member, tanpa buka data pribadi.",
-      "Serius saat match, hangat setelah game.",
-      "Yang sering ditanya sebelum login.",
-      "Siap login bareng PLP?",
+      "TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.",
+      "MABAR, SPARRING, DAN TURNAMEN TERTATA.",
+      "SISTEM KOMUNITAS YANG TERASA RAPI.",
+      "SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.",
+      "SERIUS SAAT MATCH, HANGAT SETELAH GAME.",
+      "YANG SERING DITANYA SEBELUM LOGIN.",
+      "SIAP LOGIN BARENG PLP?",
     ];
 
     for (const headline of polishedHeadlines) {
@@ -88,11 +88,15 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps landing typography and cards in a controlled web scale", () => {
-    expect(styles).toContain("font-size: clamp(2.35rem, 4.9vw, 4.6rem);");
-    expect(styles).toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
-    expect(styles).toContain("border-radius: 18px;");
+    expect(styles).toContain("--landing-hero-title: clamp(2.2rem, 4vw, 3.65rem);");
+    expect(styles).toContain("--landing-section-title: clamp(1.55rem, 2.45vw, 2.35rem);");
+    expect(styles).toContain("--landing-card-title: clamp(0.98rem, 1.12vw, 1.12rem);");
+    expect(styles).toContain("white-space: nowrap;");
+    expect(styles).toContain("border-radius: 16px;");
     expect(styles).not.toContain("font-size: clamp(2.25rem, 5.2vw, 5rem);");
     expect(styles).not.toContain("font-size: clamp(3rem, 6.7vw, 5.85rem);");
+    expect(styles).not.toContain("font-size: clamp(2.35rem, 4.9vw, 4.6rem);");
+    expect(styles).not.toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
   });
 
   it("uses production-safe PLP community social preview metadata", () => {

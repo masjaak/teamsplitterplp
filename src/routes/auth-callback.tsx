@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useConvexAuth, useQuery } from "convex/react";
@@ -33,6 +33,18 @@ function AuthCallback() {
       ? null
       : captureRedirectTarget("/auth-callback", window.location.search);
 
+  // Grace period to prevent showing "database session unreadable" error prematurely.
+  // Convex authentication can take a moment to establish after Clerk loads.
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+  useEffect(() => {
+    if (clerkLoaded && isSignedIn && !convexLoading && !convexAuthenticated) {
+      const t = setTimeout(() => setAuthTimedOut(true), 5000);
+      return () => clearTimeout(t);
+    } else {
+      setAuthTimedOut(false);
+    }
+  }, [clerkLoaded, isSignedIn, convexLoading, convexAuthenticated]);
+
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
     clerkLoaded && isSignedIn && userId && !convexLoading && convexAuthenticated
@@ -45,7 +57,8 @@ function AuthCallback() {
     clerkLoaded,
     signedIn: Boolean(isSignedIn),
     convexLoading,
-    convexAuthenticated,
+    // Pretend authenticated to keep loading state during the 5s grace period
+    convexAuthenticated: convexAuthenticated || !authTimedOut,
     profileState,
     redirectTo,
   });
