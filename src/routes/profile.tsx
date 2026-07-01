@@ -382,6 +382,9 @@ function ProfilePage() {
           <ProfileReviewCard
             clerkUserId={user.id}
             defaultDisplayName={nickDisplay}
+            defaultPublicTag={
+              linkedRow?.plpUsername?.trim() || user.username?.trim() || nickDisplay
+            }
             submitReview={submitReview}
           />
         )}
@@ -465,13 +468,16 @@ const REVIEW_ROLE_OPTIONS = [
 function ProfileReviewCard({
   clerkUserId,
   defaultDisplayName,
+  defaultPublicTag,
   submitReview,
 }: {
   clerkUserId: string;
   defaultDisplayName: string;
+  defaultPublicTag: string;
   submitReview: (args: {
     clerkUserId: string;
     displayName: string;
+    publicTag?: string;
     roleLabel: string;
     reviewText: string;
     consentPublic: boolean;
@@ -491,6 +497,7 @@ function ProfileReviewCard({
       await submitReview({
         clerkUserId,
         displayName,
+        publicTag: defaultPublicTag,
         roleLabel,
         reviewText,
         consentPublic,

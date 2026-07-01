@@ -418,10 +418,12 @@ export default defineSchema({
   publicReviews: defineTable({
     clerkUserId: v.string(),
     displayName: v.string(),
+    publicTag: v.optional(v.string()),
     roleLabel: v.string(),
     reviewText: v.string(),
     consentPublic: v.boolean(),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    approvedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

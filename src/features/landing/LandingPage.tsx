@@ -58,10 +58,11 @@ type Tournament = {
 };
 
 type PublicReview = {
-  _id?: string;
   displayName: string;
+  publicTag?: string;
   roleLabel: string;
   reviewText: string;
+  approvedAt?: number;
   createdAt?: number;
 };
 
@@ -755,15 +756,16 @@ function ActivityCard({
 }
 
 function ReviewCard({ review }: { review: PublicReview }) {
+  const tag = review.publicTag || review.displayName;
   return (
     <figure className="landing-quote-card">
       <div className="landing-review-avatar" aria-hidden>
-        <span>{getInitials(review.displayName)}</span>
+        <span>{getInitials(tag)}</span>
       </div>
       <blockquote>"{review.reviewText}"</blockquote>
       <figcaption>
-        <span>{review.displayName}</span>
-        {review.roleLabel !== review.displayName ? <b>{review.roleLabel}</b> : null}
+        <span>{tag}</span>
+        {review.roleLabel !== tag ? <b>{review.roleLabel}</b> : null}
       </figcaption>
     </figure>
   );
@@ -884,7 +886,9 @@ function buildDistributionPreview(
 
 function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[] {
   const safeReviews = (reviews ?? [])
-    .filter((review) => review.reviewText && review.displayName && review.roleLabel)
+    .filter(
+      (review) => review.reviewText && (review.publicTag || review.displayName) && review.roleLabel,
+    )
     .slice(0, 20);
 
   if (safeReviews.length >= 3) return safeReviews;

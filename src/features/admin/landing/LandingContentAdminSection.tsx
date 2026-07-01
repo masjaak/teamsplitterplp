@@ -21,14 +21,25 @@ type LandingAssetRow = {
 type PublicReviewAdminRow = {
   _id: string;
   displayName: string;
+  publicTag?: string;
   roleLabel: string;
   reviewText: string;
   consentPublic: boolean;
   status: "pending" | "approved" | "rejected";
+  createdAt: number;
+  approvedAt?: number;
   updatedAt: number;
 };
 
-export function LandingContentAdminSection() {
+type LandingContentView = "landing-assets" | "review-approval";
+
+export function LandingContentAdminSection({
+  view,
+  onViewChange,
+}: {
+  view: LandingContentView;
+  onViewChange: (view: LandingContentView) => void;
+}) {
   const adminToken = typeof window !== "undefined" ? getAdminToken() : null;
   const assets = useQuery(anyApi.landingAssets.listAdmin, adminToken ? { adminToken } : "skip") as
     | LandingAssetRow[]
@@ -45,6 +56,16 @@ export function LandingContentAdminSection() {
       pending: rows.filter((row) => row.status === "pending").length,
       approved: rows.filter((row) => row.status === "approved").length,
     };
+  }, [reviews]);
+
+  const sortedReviews = useMemo(() => {
+    const rows = reviews ?? [];
+    return [...rows].sort((a, b) => {
+      const statusRank = { pending: 0, approved: 1, rejected: 2 };
+      const rankDelta = statusRank[a.status] - statusRank[b.status];
+      if (rankDelta !== 0) return rankDelta;
+      return b.updatedAt - a.updatedAt;
+    });
   }, [reviews]);
 
   async function updateReviewStatus(id: string, status: PublicReviewAdminRow["status"]) {
@@ -64,24 +85,45 @@ export function LandingContentAdminSection() {
     <section className="soft-card mb-6 p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Landing Content</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Public page assets</h2>
+          <p className="eyebrow">{view === "landing-assets" ? "Settings" : "Komunikasi"}</p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
+            {view === "landing-assets" ? "Landing Assets" : "Review Approval"}
+          </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Kelola visual landing page dan review publik yang sudah aman untuk ditampilkan.
+            {view === "landing-assets"
+              ? "Upload gambar landing page."
+              : "Moderasi review user untuk landing page."}
           </p>
         </div>
-        <div className="flex gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
-          <span className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-1">
-            {reviewCounts.pending} pending
-          </span>
-          <span className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-1">
-            {reviewCounts.approved} approved
-          </span>
+        <div className="flex flex-wrap gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
+          <button
+            type="button"
+            onClick={() => onViewChange("landing-assets")}
+            className={`rounded-full border px-3 py-1 ${
+              view === "landing-assets"
+                ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                : "border-[var(--line)] bg-[var(--surface-frame)]"
+            }`}
+          >
+            Landing Assets
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewChange("review-approval")}
+            className={`rounded-full border px-3 py-1 ${
+              view === "review-approval"
+                ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                : "border-[var(--line)] bg-[var(--surface-frame)]"
+            }`}
+          >
+            Review Approval
+            {reviewCounts.pending > 0 ? ` · ${reviewCounts.pending} pending` : ""}
+          </button>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.85fr)]">
-        <div className="space-y-3">
+      {view === "landing-assets" ? (
+        <div className="mt-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-base font-bold text-[var(--ink)]">Landing Assets</h3>
             <span className="text-xs text-[var(--ink-muted)]">
@@ -101,14 +143,22 @@ export function LandingContentAdminSection() {
             </div>
           )}
         </div>
-
-        <div className="space-y-3">
+      ) : (
+        <div className="mt-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-base font-bold text-[var(--ink)]">Review Approval</h3>
             <span className="text-xs text-[var(--ink-muted)]">
-              {reviews ? `${reviews.length} review` : "Loading..."}
+              {reviews
+                ? `${reviewCounts.pending} pending · ${reviewCounts.approved} approved`
+                : "Loading..."}
             </span>
           </div>
+
+          {reviewCounts.pending > 0 ? (
+            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm font-semibold text-amber-800">
+              Review baru menunggu approval. {reviewCounts.pending} review pending.
+            </div>
+          ) : null}
 
           <div className="max-h-[720px] space-y-3 overflow-y-auto pr-1">
             {reviews === undefined ? (
@@ -117,20 +167,26 @@ export function LandingContentAdminSection() {
               </div>
             ) : reviews.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] p-5 text-sm text-[var(--ink-muted)]">
-                Belum ada review member.
+                Belum ada review pending. Review yang disetujui akan tampil otomatis di landing
+                page.
               </div>
             ) : (
-              reviews.map((review) => (
+              sortedReviews.map((review) => (
                 <article
                   key={review._id}
                   className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[var(--ink)]">
-                        {review.displayName}
+                      <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                        {review.publicTag ?? review.displayName}
                       </p>
-                      <p className="text-xs text-[var(--ink-muted)]">{review.roleLabel}</p>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        {review.roleLabel}
+                        {review.publicTag && review.publicTag !== review.displayName
+                          ? ` · ${review.displayName}`
+                          : ""}
+                      </p>
                     </div>
                     <StatusPill status={review.status} />
                   </div>
@@ -162,7 +218,7 @@ export function LandingContentAdminSection() {
             )}
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

@@ -3572,17 +3572,20 @@ select.dialog-input option {
   margin-top: 28px;
   color: var(--landing-muted);
   font-size: 0.75rem;
-  font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .landing-quote-card figcaption span {
   color: var(--landing-deep);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .landing-quote-card figcaption b {
   font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .landing-faq-row {

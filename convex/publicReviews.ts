@@ -14,6 +14,12 @@ function cleanText(value: string, maxLength: number) {
   return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
+function cleanPublicTag(value: string | undefined) {
+  const tag = cleanText(value ?? "", 40);
+  if (!tag) return undefined;
+  return tag.startsWith("@") ? tag : `@${tag}`;
+}
+
 export const listApproved = query({
   args: {},
   handler: async (ctx) => {
@@ -21,17 +27,36 @@ export const listApproved = query({
       .query("publicReviews")
       .withIndex("by_status", (q) => q.eq("status", "approved"))
       .order("desc")
-      .take(20);
+      .take(40);
 
     return rows
       .filter((row) => row.consentPublic)
+      .sort(
+        (a, b) =>
+          (b.approvedAt ?? b.updatedAt ?? b.createdAt) -
+          (a.approvedAt ?? a.updatedAt ?? a.createdAt),
+      )
+      .slice(0, 20)
       .map((row) => ({
-        _id: String(row._id),
         displayName: row.displayName,
+        publicTag: row.publicTag,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
+        approvedAt: row.approvedAt,
         createdAt: row.createdAt,
       }));
+  },
+});
+
+export const pendingCount = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const rows = await ctx.db
+      .query("publicReviews")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect();
+    return rows.length;
   },
 });
 
@@ -46,10 +71,12 @@ export const listForAdmin = query({
       .map((row) => ({
         _id: String(row._id),
         displayName: row.displayName,
+        publicTag: row.publicTag,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
         consentPublic: row.consentPublic,
         status: row.status,
+        approvedAt: row.approvedAt,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       }));
@@ -64,7 +91,12 @@ export const setStatus = mutation({
   },
   handler: async (ctx, { adminToken, id, status }) => {
     await requireAdmin(ctx, adminToken);
-    await ctx.db.patch(id, { status, updatedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(id, {
+      status,
+      updatedAt: now,
+      ...(status === "approved" ? { approvedAt: now } : {}),
+    });
     return { id: String(id), status };
   },
 });
@@ -73,6 +105,7 @@ export const submit = mutation({
   args: {
     clerkUserId: v.string(),
     displayName: v.string(),
+    publicTag: v.optional(v.string()),
     roleLabel: v.string(),
     reviewText: v.string(),
     consentPublic: v.boolean(),
@@ -80,6 +113,7 @@ export const submit = mutation({
   handler: async (ctx, args) => {
     const clerkUserId = cleanText(args.clerkUserId, 96);
     const displayName = cleanText(args.displayName, 40);
+    const publicTag = cleanPublicTag(args.publicTag);
     const roleLabel = cleanText(args.roleLabel, 32);
     const reviewText = cleanText(args.reviewText, 160);
 
@@ -97,6 +131,7 @@ export const submit = mutation({
 
     const patch = {
       displayName,
+      ...(publicTag ? { publicTag } : {}),
       roleLabel,
       reviewText,
       consentPublic: true,
