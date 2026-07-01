@@ -10,8 +10,6 @@ import { CompetitiveSelectionPanel } from "@/features/admin/competitive/Competit
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
 import { AdminAnnouncementsSection } from "@/features/admin/announcements/AdminAnnouncementsSection";
-import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
-import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { createPlayerFallbackSnapshot } from "@/features/admin/players/playerFallback";
@@ -92,7 +90,6 @@ import { getBracketBoard, resetBracket } from "@/lib/brackets";
 // flag clean-up so any tab that opened pre-deploy gets re-prompted
 // on first hit.
 const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
-type AdminContentPanel = "landing-assets" | "review-approval" | null;
 // REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
 // reactive subscriptions; data updates push over the websocket
 // the moment any mutation lands. See `Dashboard()` below.
@@ -331,7 +328,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   // same teams aren't always picked. Cleared on Reset.
   const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [manualAddOpen, setManualAddOpen] = useState(false);
-  const [adminContentPanel, setAdminContentPanel] = useState<AdminContentPanel>(null);
   const [now, setNow] = useState(() => new Date());
   // Lightweight admin session label (NOT auth) — stamps audit-log
   // entries so multi-admin scenarios stay traceable. Default "Admin".
@@ -1114,22 +1110,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
-        <AdminDashboardWidgets
-          activeContentPanel={adminContentPanel}
-          onOpenLandingAssets={() => setAdminContentPanel("landing-assets")}
-          onOpenReviewApproval={() => setAdminContentPanel("review-approval")}
-        />
+        <AdminDashboardWidgets />
 
         <AdminAnnouncementsSection />
-
-        {adminContentPanel ? (
-          <RouteErrorBoundary fallback={<AdminLandingContentFallback panel={adminContentPanel} />}>
-            <LandingContentAdminSection
-              view={adminContentPanel}
-              onViewChange={setAdminContentPanel}
-            />
-          </RouteErrorBoundary>
-        ) : null}
 
         {/* Room section: create / select / share */}
         <RoomSection
@@ -1311,20 +1294,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
-  );
-}
-
-function AdminLandingContentFallback({ panel }: { panel: Exclude<AdminContentPanel, null> }) {
-  return (
-    <section className="soft-card mb-6 p-5 sm:p-6">
-      <p className="eyebrow">{panel === "landing-assets" ? "Settings" : "Komunikasi"}</p>
-      <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-        {panel === "landing-assets" ? "Landing Assets" : "Review Approval"}
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-        Panel ini lagi tidak tersedia. Dashboard admin utama tetap bisa dipakai.
-      </p>
-    </section>
   );
 }
 

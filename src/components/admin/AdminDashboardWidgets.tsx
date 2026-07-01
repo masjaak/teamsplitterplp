@@ -7,20 +7,10 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect, useState } from "react";
-import {
-  Bell,
-  Calendar,
-  CheckCircle2,
-  Image as ImageIcon,
-  Megaphone,
-  MessageSquareText,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { Bell, Calendar, CheckCircle2, Megaphone, Trophy, Users } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
 import { getConvexHttpClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 
 type DashboardStats = {
   members: { total: number; newLast30d: number };
@@ -41,8 +31,6 @@ type DashboardStats = {
   } | null;
 };
 
-type AdminContentPanel = "landing-assets" | "review-approval" | null;
-
 const EMPTY_STATS: DashboardStats = {
   members: { total: 0, newLast30d: 0 },
   rooms: { total: 0, open: 0, closed: 0, archived: 0 },
@@ -52,15 +40,7 @@ const EMPTY_STATS: DashboardStats = {
   lastAnnouncement: null,
 };
 
-export function AdminDashboardWidgets({
-  activeContentPanel,
-  onOpenLandingAssets,
-  onOpenReviewApproval,
-}: {
-  activeContentPanel?: AdminContentPanel;
-  onOpenLandingAssets?: () => void;
-  onOpenReviewApproval?: () => void;
-}) {
+export function AdminDashboardWidgets() {
   const adminToken = getAdminToken();
   const stats = useQuery(
     anyApi.communityStats.getAdminDashboardStats,
@@ -176,34 +156,6 @@ export function AdminDashboardWidgets({
           <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement dikirim.</p>
         )}
       </div>
-
-      <DashboardActionCard
-        icon={ImageIcon}
-        title="Landing Assets"
-        description="Upload gambar landing page."
-        group="Settings"
-        active={activeContentPanel === "landing-assets"}
-        onClick={onOpenLandingAssets}
-      />
-
-      <RouteErrorBoundary
-        fallback={
-          <DashboardActionCard
-            icon={MessageSquareText}
-            title="Review Approval"
-            description="Moderasi review user untuk landing page."
-            group="Komunikasi"
-            active={activeContentPanel === "review-approval"}
-            onClick={onOpenReviewApproval}
-          />
-        }
-      >
-        <ReviewApprovalActionCard
-          adminToken={adminToken}
-          active={activeContentPanel === "review-approval"}
-          onClick={onOpenReviewApproval}
-        />
-      </RouteErrorBoundary>
     </div>
   );
 }
@@ -269,84 +221,5 @@ function Pill({ label, tone }: { label: string; tone: Tone }) {
     >
       {label}
     </span>
-  );
-}
-
-function DashboardActionCard({
-  icon: Icon,
-  title,
-  description,
-  group,
-  badge,
-  active,
-  onClick,
-}: {
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  title: string;
-  description: string;
-  group: string;
-  badge?: string;
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`soft-card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-soft ${
-        active ? "ring-2 ring-[var(--action)]/35" : ""
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--ink)]/8 text-[var(--ink)]">
-            <Icon className="h-3.5 w-3.5" aria-hidden />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-              {group}
-            </p>
-            <h2 className="mt-1 truncate text-sm font-bold text-[var(--ink)]">{title}</h2>
-          </div>
-        </div>
-        {badge ? (
-          <span className="shrink-0 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-700">
-            {badge}
-          </span>
-        ) : null}
-      </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">{description}</p>
-    </button>
-  );
-}
-
-function ReviewApprovalActionCard({
-  adminToken,
-  active,
-  onClick,
-}: {
-  adminToken: string;
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  const pendingReviewCount = useQuery(
-    anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
-  ) as number | undefined;
-
-  return (
-    <DashboardActionCard
-      icon={MessageSquareText}
-      title="Review Approval"
-      description="Moderasi review user untuk landing page."
-      group="Komunikasi"
-      badge={
-        pendingReviewCount && pendingReviewCount > 0
-          ? `${pendingReviewCount} review pending`
-          : undefined
-      }
-      active={active}
-      onClick={onClick}
-    />
   );
 }

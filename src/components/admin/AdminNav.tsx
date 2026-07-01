@@ -13,18 +13,24 @@
 // Hidden items: `requiresRoom: true` items (currently Bracket Match)
 // disappear when no room is selected — we don't want a dead link.
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
 import {
   BarChart3,
   Crown,
   DatabaseBackup,
+  ImageIcon,
   LayoutDashboard,
   Megaphone,
+  MessageSquareText,
   Settings,
   Shield,
   ShieldCheck,
   Trophy,
   Users,
 } from "lucide-react";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { getAdminToken } from "@/lib/admin-auth";
 import {
   ADMIN_NAV_GROUPS,
   isAdminNavItemActive,
@@ -46,6 +52,8 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Settings,
   ShieldCheck,
   DatabaseBackup,
+  MessageSquareText,
+  ImageIcon,
 };
 
 type Props = {
@@ -113,6 +121,11 @@ export function AdminNav({ currentPath, selectedRoomCode }: Props) {
                         {item.description}
                       </span>
                     ) : null}
+                    {item.badge === "pendingReviews" ? (
+                      <RouteErrorBoundary fallback={null}>
+                        <PendingReviewBadge active={active} />
+                      </RouteErrorBoundary>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -121,5 +134,27 @@ export function AdminNav({ currentPath, selectedRoomCode }: Props) {
         );
       })}
     </nav>
+  );
+}
+
+function PendingReviewBadge({ active }: { active: boolean }) {
+  const adminToken = getAdminToken();
+  const pendingReviewCount = useQuery(
+    anyApi.publicReviews.pendingCount,
+    adminToken ? { adminToken } : "skip",
+  ) as number | undefined;
+
+  if (!pendingReviewCount || pendingReviewCount <= 0) return null;
+
+  return (
+    <span
+      className={
+        "absolute right-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none " +
+        (active ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-amber-500 text-white")
+      }
+      aria-label={`${pendingReviewCount} pending review`}
+    >
+      {pendingReviewCount}
+    </span>
   );
 }

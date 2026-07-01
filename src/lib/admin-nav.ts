@@ -24,6 +24,8 @@ export type AdminNavItem = {
   href: string;
   /** Lucide icon name; the rendering component imports + maps it. */
   icon?: string;
+  /** Optional dynamic count badge rendered by AdminNav. */
+  badge?: "pendingReviews";
   /** When true, the item is hidden until a room is selected. */
   requiresRoom?: boolean;
 };
@@ -107,6 +109,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/announcements",
         icon: "Megaphone",
       },
+      {
+        label: "Review Approval",
+        description: "Moderasi review user untuk landing page.",
+        href: "/admin/review-approval",
+        icon: "MessageSquareText",
+        badge: "pendingReviews",
+      },
     ],
   },
   {
@@ -130,6 +139,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Export snapshot data PLP ke CSV untuk arsip dan audit.",
         href: "/admin/backup",
         icon: "DatabaseBackup",
+      },
+      {
+        label: "Landing Assets",
+        description: "Upload gambar landing page.",
+        href: "/admin/landing-assets",
+        icon: "ImageIcon",
       },
     ],
   },

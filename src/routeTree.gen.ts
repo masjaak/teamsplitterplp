@@ -28,6 +28,8 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
+import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
+import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
 import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
@@ -134,6 +136,16 @@ const AdminTeamsRoute = AdminTeamsRouteImport.update({
   path: '/admin/teams',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
+  id: '/admin_/review-approval',
+  path: '/admin/review-approval',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
+  id: '/admin_/landing-assets',
+  path: '/admin/landing-assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDistributionRoute = AdminDistributionRouteImport.update({
   id: '/admin_/distribution',
   path: '/admin/distribution',
@@ -210,6 +222,8 @@ export interface FileRoutesByFullPath {
   '/admin/community': typeof AdminCommunityRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -241,6 +255,8 @@ export interface FileRoutesByTo {
   '/admin/community': typeof AdminCommunityRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -273,6 +289,8 @@ export interface FileRoutesById {
   '/admin_/community': typeof AdminCommunityRoute
   '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
+  '/admin_/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin_/review-approval': typeof AdminReviewApprovalRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -306,6 +324,8 @@ export interface FileRouteTypes {
     | '/admin/community'
     | '/admin/database-member'
     | '/admin/distribution'
+    | '/admin/landing-assets'
+    | '/admin/review-approval'
     | '/admin/teams'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
@@ -337,6 +357,8 @@ export interface FileRouteTypes {
     | '/admin/community'
     | '/admin/database-member'
     | '/admin/distribution'
+    | '/admin/landing-assets'
+    | '/admin/review-approval'
     | '/admin/teams'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
@@ -368,6 +390,8 @@ export interface FileRouteTypes {
     | '/admin_/community'
     | '/admin_/database-member'
     | '/admin_/distribution'
+    | '/admin_/landing-assets'
+    | '/admin_/review-approval'
     | '/admin_/teams'
     | '/room/$roomCode'
     | '/admin_/bracket/$roomCode'
@@ -400,6 +424,8 @@ export interface RootRouteChildren {
   AdminCommunityRoute: typeof AdminCommunityRoute
   AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
+  AdminLandingAssetsRoute: typeof AdminLandingAssetsRoute
+  AdminReviewApprovalRoute: typeof AdminReviewApprovalRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
@@ -541,6 +567,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/review-approval': {
+      id: '/admin_/review-approval'
+      path: '/admin/review-approval'
+      fullPath: '/admin/review-approval'
+      preLoaderRoute: typeof AdminReviewApprovalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/landing-assets': {
+      id: '/admin_/landing-assets'
+      path: '/admin/landing-assets'
+      fullPath: '/admin/landing-assets'
+      preLoaderRoute: typeof AdminLandingAssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/distribution': {
       id: '/admin_/distribution'
       path: '/admin/distribution'
@@ -651,6 +691,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCommunityRoute: AdminCommunityRoute,
   AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
+  AdminLandingAssetsRoute: AdminLandingAssetsRoute,
+  AdminReviewApprovalRoute: AdminReviewApprovalRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
