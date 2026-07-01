@@ -21,7 +21,7 @@ export const listApproved = query({
       .query("publicReviews")
       .withIndex("by_status", (q) => q.eq("status", "approved"))
       .order("desc")
-      .take(3);
+      .take(20);
 
     return rows
       .filter((row) => row.consentPublic)

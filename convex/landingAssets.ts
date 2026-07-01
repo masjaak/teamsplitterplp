@@ -2,14 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 
-const LANDING_SLOT_KEYS = [
-  "hero",
-  "community",
-  "apps",
-  "tournament",
-  "footer",
-  "spotlight",
-] as const;
+const LANDING_SLOT_KEYS = ["hero", "community", "apps", "tournament", "spotlight"] as const;
 
 const SLOT_DEFAULTS: Record<
   (typeof LANDING_SLOT_KEYS)[number],
@@ -38,12 +31,6 @@ const SLOT_DEFAULTS: Record<
     altText: "Momen turnamen Pak Login Pak",
     caption: "Mabar, sparring, atau turnamen komunitas.",
     isActive: true,
-  },
-  footer: {
-    label: "Footer CTA visual",
-    altText: "Ajakan masuk Pak Login Pak",
-    caption: "Visual penutup landing page.",
-    isActive: false,
   },
   spotlight: {
     label: "Champion spotlight",

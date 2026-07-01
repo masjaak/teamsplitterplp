@@ -23,7 +23,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 
 const LandingDistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
@@ -282,6 +282,8 @@ export function PublicLandingContent({
   const landingReviews = buildLandingReviews(reviews);
   const assetMap = buildAssetMap(assets);
   const reduceMotion = useReducedMotion();
+  const [pauseReviews, setPauseReviews] = useState(false);
+  const marqueeReviews = buildReviewMarqueeItems(landingReviews);
   const proofStats = [
     {
       label: "Member Terdata",
@@ -346,12 +348,6 @@ export function PublicLandingContent({
             icon={<Camera className="h-5 w-5" />}
             label="IMAGE SLOT: MEMBER COMMUNITY"
             asset={assetMap.community}
-          />
-          <ImageSlot
-            className="landing-community-image-slot"
-            icon={<Camera className="h-5 w-5" />}
-            label="IMAGE SLOT: MABAR NIGHT PHOTO"
-            asset={assetMap.spotlight}
           />
           <div className="landing-community-cards">
             {communityCards.map((card) => (
@@ -500,31 +496,29 @@ export function PublicLandingContent({
             <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
           </div>
         </motion.div>
-        <div className="landing-testimonial-grid">
-          {landingReviews.map((item, index) => (
-            <motion.figure
-              key={`${item.displayName}-${item.reviewText}-${index}`}
-              className="landing-quote-card"
-              initial={reduceMotion ? false : { opacity: 0, y: 22 }}
-              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-              whileHover={reduceMotion ? undefined : { y: -4 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{
-                duration: 0.42,
-                delay: reduceMotion ? 0 : index * 0.08,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-            >
-              <div className="landing-review-avatar" aria-hidden>
-                <span>{getInitials(item.displayName)}</span>
-              </div>
-              <blockquote>“{item.reviewText}”</blockquote>
-              <figcaption>
-                <span>{item.displayName}</span>
-                {item.roleLabel !== item.displayName ? <b>{item.roleLabel}</b> : null}
-              </figcaption>
-            </motion.figure>
-          ))}
+        <div
+          className="landing-review-marquee"
+          data-reduced-motion={reduceMotion ? "true" : "false"}
+          onMouseEnter={() => setPauseReviews(true)}
+          onMouseLeave={() => setPauseReviews(false)}
+        >
+          <motion.div
+            className="landing-review-track"
+            animate={reduceMotion || pauseReviews ? undefined : { x: ["0%", "-50%"] }}
+            transition={
+              reduceMotion || pauseReviews
+                ? undefined
+                : {
+                    duration: Math.min(45, Math.max(28, landingReviews.length * 4)),
+                    ease: "linear",
+                    repeat: Infinity,
+                  }
+            }
+          >
+            {marqueeReviews.map((item, index) => (
+              <ReviewCard key={`${item.displayName}-${item.reviewText}-${index}`} review={item} />
+            ))}
+          </motion.div>
         </div>
       </SectionShell>
 
@@ -554,12 +548,6 @@ export function PublicLandingContent({
             <p className="landing-kicker">Pak Login Pak</p>
             <h2>SIAP LOGIN BARENG PLP?</h2>
           </div>
-          <ImageSlot
-            className="landing-footer-image-slot"
-            icon={<ImageIcon className="h-5 w-5" />}
-            label="IMAGE SLOT: FOOTER CTA VISUAL"
-            asset={assetMap.footer}
-          />
           <div className="landing-final-actions">
             <Link to="/sign-in" className="landing-button landing-button-lime">
               Masuk PLP Apps
@@ -766,6 +754,21 @@ function ActivityCard({
   );
 }
 
+function ReviewCard({ review }: { review: PublicReview }) {
+  return (
+    <figure className="landing-quote-card">
+      <div className="landing-review-avatar" aria-hidden>
+        <span>{getInitials(review.displayName)}</span>
+      </div>
+      <blockquote>"{review.reviewText}"</blockquote>
+      <figcaption>
+        <span>{review.displayName}</span>
+        {review.roleLabel !== review.displayName ? <b>{review.roleLabel}</b> : null}
+      </figcaption>
+    </figure>
+  );
+}
+
 function Footer({
   socialLinks,
 }: {
@@ -882,9 +885,14 @@ function buildDistributionPreview(
 function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[] {
   const safeReviews = (reviews ?? [])
     .filter((review) => review.reviewText && review.displayName && review.roleLabel)
-    .slice(0, 3);
+    .slice(0, 20);
 
   if (safeReviews.length >= 3) return safeReviews;
 
-  return [...safeReviews, ...fallbackReviews].slice(0, 3);
+  return [...safeReviews, ...fallbackReviews].slice(0, 20);
+}
+
+function buildReviewMarqueeItems(reviews: PublicReview[]): PublicReview[] {
+  const loopItems = reviews.slice(0, 20);
+  return [...loopItems, ...loopItems];
 }

@@ -4767,3 +4767,353 @@ select.dialog-input option {
     font-size: clamp(2.75rem, 15vw, 4.25rem);
   }
 }
+
+/* Landing stabilization overrides: keep image slots and grids predictable. */
+.landing-nav,
+.landing-hero-grid,
+.landing-stat-strip,
+.landing-section-inner {
+  width: min(1240px, 100%);
+}
+
+.landing-hero {
+  padding-inline: clamp(64px, 5vw, 80px);
+}
+
+.landing-section,
+.landing-section-map.landing-section,
+.landing-faq-section.landing-section {
+  padding: clamp(88px, 7vw, 112px) clamp(64px, 5vw, 80px);
+}
+
+.landing-section h2 {
+  font-size: clamp(2.5rem, 3.2vw, 3rem);
+  letter-spacing: 0;
+}
+
+.landing-hero h1 {
+  max-width: 780px;
+  font-size: clamp(4rem, 4.8vw, 4.5rem);
+  letter-spacing: 0;
+}
+
+.landing-final-section h2 {
+  font-size: clamp(2.5rem, 3.2vw, 3rem);
+  letter-spacing: 0;
+}
+
+.landing-community-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 520px);
+  gap: 40px;
+  align-items: center;
+}
+
+.landing-community-grid > div:first-child {
+  grid-column: auto;
+  max-width: 520px;
+}
+
+.landing-editorial-poster,
+.landing-image-slot {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 300px;
+  max-height: 420px;
+  aspect-ratio: 16 / 10;
+  align-content: center;
+  justify-items: center;
+  border: 1px dashed rgba(80, 133, 170, 0.42);
+  border-radius: 18px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 14px 34px rgba(6, 18, 33, 0.08);
+}
+
+.landing-editorial-poster {
+  grid-column: auto;
+}
+
+.landing-image-slot::after {
+  right: 18px;
+  bottom: 12px;
+  top: auto;
+  color: rgba(248, 251, 255, 0.05);
+  font-size: clamp(2.75rem, 5vw, 4.75rem);
+}
+
+.landing-image-slot div {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin-top: 0;
+  border-radius: 12px;
+}
+
+.landing-image-slot strong {
+  position: relative;
+  z-index: 2;
+  margin-top: 18px;
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.landing-image-slot span:not(.landing-image-slot-label) {
+  position: relative;
+  z-index: 2;
+  max-width: 300px;
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.landing-image-slot-label {
+  top: 16px;
+  left: 16px;
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+}
+
+.landing-community-cards {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.landing-feature-card {
+  min-height: 160px;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.landing-feature-card h3,
+.landing-activity-card h3 {
+  font-size: clamp(1.125rem, 1.25vw, 1.25rem);
+  letter-spacing: 0;
+}
+
+.landing-feature-card p {
+  font-size: clamp(0.9375rem, 0.95vw, 1rem);
+}
+
+.landing-app-layout {
+  grid-template-columns: minmax(320px, 0.85fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: stretch;
+}
+
+.landing-app-image-slot {
+  display: grid;
+  min-height: 300px;
+}
+
+.landing-feature-grid {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.landing-phone-card {
+  min-height: 420px;
+  border-radius: 22px;
+}
+
+.landing-map-board {
+  margin-top: 44px;
+  gap: 18px;
+  border-radius: 24px;
+  padding: 28px;
+}
+
+.landing-map-board::before {
+  color: rgba(10, 27, 45, 0.045);
+  font-size: clamp(2.75rem, 5vw, 4.75rem);
+}
+
+.landing-map-visual-frame {
+  height: min(360px, 34vw);
+  min-height: 260px;
+  border-radius: 18px;
+}
+
+.landing-map-empty {
+  padding: 20px;
+}
+
+.landing-map-empty strong {
+  font-size: clamp(1.125rem, 1.4vw, 1.375rem);
+}
+
+.landing-map-empty span {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.landing-map-stat {
+  min-height: 76px;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.landing-map-stat strong {
+  font-size: clamp(1.375rem, 1.7vw, 1.625rem);
+}
+
+.landing-review-marquee {
+  position: relative;
+  width: 100%;
+  margin-top: 40px;
+  overflow: hidden;
+}
+
+.landing-review-marquee::before,
+.landing-review-marquee::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 80px;
+  height: 100%;
+  pointer-events: none;
+}
+
+.landing-review-marquee::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--landing-white), transparent);
+}
+
+.landing-review-marquee::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--landing-white), transparent);
+}
+
+.landing-review-track {
+  display: flex;
+  width: max-content;
+  gap: 22px;
+  will-change: transform;
+}
+
+.landing-review-marquee[data-reduced-motion="true"] {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.landing-review-marquee[data-reduced-motion="true"]::before,
+.landing-review-marquee[data-reduced-motion="true"]::after {
+  display: none;
+}
+
+.landing-quote-card {
+  flex: 0 0 clamp(320px, 28vw, 360px);
+  min-height: 230px;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.landing-quote-card blockquote {
+  font-size: clamp(1rem, 1.15vw, 1.125rem);
+}
+
+.landing-final-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 32px;
+}
+
+.landing-final-actions {
+  justify-content: flex-end;
+}
+
+.landing-footer-image-slot {
+  display: none;
+}
+
+@media (max-width: 1179px) {
+  .landing-community-grid,
+  .landing-app-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-community-grid > div:first-child {
+    max-width: 680px;
+  }
+
+  .landing-community-cards,
+  .landing-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .landing-hero {
+    padding-inline: 20px;
+  }
+
+  .landing-section,
+  .landing-section-map.landing-section,
+  .landing-faq-section.landing-section {
+    padding: clamp(56px, 14vw, 72px) 20px;
+  }
+
+  .landing-hero h1 {
+    font-size: clamp(2.25rem, 10vw, 2.75rem);
+  }
+
+  .landing-section h2,
+  .landing-final-section h2 {
+    font-size: clamp(1.875rem, 8vw, 2.125rem);
+  }
+
+  .landing-editorial-poster,
+  .landing-image-slot {
+    min-height: 220px;
+    max-height: 360px;
+    border-radius: 16px;
+    padding: 22px;
+  }
+
+  .landing-community-cards,
+  .landing-feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-app-image-slot {
+    min-height: 240px;
+  }
+
+  .landing-map-board {
+    margin-top: 32px;
+    padding: 16px;
+  }
+
+  .landing-map-visual-frame {
+    height: 260px;
+  }
+
+  .landing-map-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-quote-card {
+    flex-basis: min(320px, calc(100vw - 64px));
+    min-height: 220px;
+  }
+
+  .landing-review-marquee::before,
+  .landing-review-marquee::after {
+    width: 28px;
+  }
+
+  .landing-final-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-final-actions {
+    justify-content: flex-start;
+  }
+}

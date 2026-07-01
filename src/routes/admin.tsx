@@ -11,6 +11,7 @@ import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTe
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
 import { AdminAnnouncementsSection } from "@/features/admin/announcements/AdminAnnouncementsSection";
 import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { createPlayerFallbackSnapshot } from "@/features/admin/players/playerFallback";
@@ -1115,7 +1116,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         <AdminAnnouncementsSection />
 
-        <LandingContentAdminSection />
+        <RouteErrorBoundary fallback={<AdminLandingContentFallback />}>
+          <LandingContentAdminSection />
+        </RouteErrorBoundary>
 
         {/* Room section: create / select / share */}
         <RoomSection
@@ -1297,6 +1300,18 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
     </main>
+  );
+}
+
+function AdminLandingContentFallback() {
+  return (
+    <section className="soft-card mb-6 p-5 sm:p-6">
+      <p className="eyebrow">Landing Content</p>
+      <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Public page assets</h2>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+        Panel landing content lagi tidak tersedia. Dashboard admin utama tetap bisa dipakai.
+      </p>
+    </section>
   );
 }
 
