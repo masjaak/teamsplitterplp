@@ -41,12 +41,13 @@ export function LandingContentAdminSection({
   onViewChange: (view: LandingContentView) => void;
 }) {
   const adminToken = typeof window !== "undefined" ? getAdminToken() : null;
-  const assets = useQuery(anyApi.landingAssets.listAdmin, adminToken ? { adminToken } : "skip") as
-    | LandingAssetRow[]
-    | undefined;
+  const assets = useQuery(
+    anyApi.landingAssets.listAdmin,
+    adminToken && view === "landing-assets" ? { adminToken } : "skip",
+  ) as LandingAssetRow[] | undefined;
   const reviews = useQuery(
     anyApi.publicReviews.listForAdmin,
-    adminToken ? { adminToken } : "skip",
+    adminToken && view === "review-approval" ? { adminToken } : "skip",
   ) as PublicReviewAdminRow[] | undefined;
   const setReviewStatus = useMutation(anyApi.publicReviews.setStatus);
 

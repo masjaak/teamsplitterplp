@@ -20,6 +20,7 @@ import {
 import { getAdminToken } from "@/lib/admin-auth";
 import { getConvexHttpClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 
 type DashboardStats = {
   members: { total: number; newLast30d: number };
@@ -65,10 +66,6 @@ export function AdminDashboardWidgets({
     anyApi.communityStats.getAdminDashboardStats,
     adminToken ? { adminToken } : "skip",
   ) as DashboardStats | undefined;
-  const pendingReviewCount = useQuery(
-    anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
-  ) as number | undefined;
   const [manualStats, setManualStats] = useState<DashboardStats | undefined>();
   const displayedStats = stats ?? manualStats ?? EMPTY_STATS;
 
@@ -189,19 +186,24 @@ export function AdminDashboardWidgets({
         onClick={onOpenLandingAssets}
       />
 
-      <DashboardActionCard
-        icon={MessageSquareText}
-        title="Review Approval"
-        description="Moderasi review user untuk landing page."
-        group="Komunikasi"
-        badge={
-          pendingReviewCount && pendingReviewCount > 0
-            ? `${pendingReviewCount} review pending`
-            : undefined
+      <RouteErrorBoundary
+        fallback={
+          <DashboardActionCard
+            icon={MessageSquareText}
+            title="Review Approval"
+            description="Moderasi review user untuk landing page."
+            group="Komunikasi"
+            active={activeContentPanel === "review-approval"}
+            onClick={onOpenReviewApproval}
+          />
         }
-        active={activeContentPanel === "review-approval"}
-        onClick={onOpenReviewApproval}
-      />
+      >
+        <ReviewApprovalActionCard
+          adminToken={adminToken}
+          active={activeContentPanel === "review-approval"}
+          onClick={onOpenReviewApproval}
+        />
+      </RouteErrorBoundary>
     </div>
   );
 }
@@ -315,5 +317,36 @@ function DashboardActionCard({
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">{description}</p>
     </button>
+  );
+}
+
+function ReviewApprovalActionCard({
+  adminToken,
+  active,
+  onClick,
+}: {
+  adminToken: string;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const pendingReviewCount = useQuery(
+    anyApi.publicReviews.pendingCount,
+    adminToken ? { adminToken } : "skip",
+  ) as number | undefined;
+
+  return (
+    <DashboardActionCard
+      icon={MessageSquareText}
+      title="Review Approval"
+      description="Moderasi review user untuk landing page."
+      group="Komunikasi"
+      badge={
+        pendingReviewCount && pendingReviewCount > 0
+          ? `${pendingReviewCount} review pending`
+          : undefined
+      }
+      active={active}
+      onClick={onClick}
+    />
   );
 }
