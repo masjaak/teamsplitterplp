@@ -493,11 +493,11 @@ export function HomeTab() {
           <button
             type="button"
             onClick={() => setIsChampionDetailOpen(true)}
-            className="soft-card group w-full overflow-hidden p-1 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(15,23,42,0.12),0_3px_8px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] active:translate-y-0"
+            className="soft-card-flat group w-full text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(15,23,42,0.12),0_3px_8px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] active:translate-y-0"
             aria-label={`Lihat detail tim juara ${champTeam}`}
           >
             {champPhoto ? (
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[18px]">
+              <div className="relative aspect-[16/9] w-full overflow-hidden">
                 <img
                   src={champPhoto}
                   alt={`Juara — ${champTeam}`}

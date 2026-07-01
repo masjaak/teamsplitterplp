@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { requireAdmin } from "./admin_auth";
 
 const ROLE_LABELS = new Set([
   "Member PLP",
@@ -31,6 +32,40 @@ export const listApproved = query({
         reviewText: row.reviewText,
         createdAt: row.createdAt,
       }));
+  },
+});
+
+export const listForAdmin = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const rows = await ctx.db.query("publicReviews").collect();
+    return rows
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 30)
+      .map((row) => ({
+        _id: String(row._id),
+        displayName: row.displayName,
+        roleLabel: row.roleLabel,
+        reviewText: row.reviewText,
+        consentPublic: row.consentPublic,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      }));
+  },
+});
+
+export const setStatus = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("publicReviews"),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+  },
+  handler: async (ctx, { adminToken, id, status }) => {
+    await requireAdmin(ctx, adminToken);
+    await ctx.db.patch(id, { status, updatedAt: Date.now() });
+    return { id: String(id), status };
   },
 });
 

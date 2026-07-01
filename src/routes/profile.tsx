@@ -30,6 +30,13 @@ import {
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { extractErrorMessage } from "@/lib/errors";
 import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
 import { useSlowLoading } from "@/lib/use-slow-loading";
@@ -499,71 +506,78 @@ function ProfileReviewCard({
   }
 
   return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <p className="eyebrow">Review Publik</p>
-      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Review untuk Pak Login Pak</h2>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-        Review yang disetujui bisa tampil di landing page. Email, nomor HP, dan ID MLBB tidak ikut
-        disimpan di review.
-      </p>
+    <section className="soft-card mt-5 p-5 sm:p-6">
+      <div className="flex items-start gap-3">
+        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)]/8 text-[var(--ink)]">
+          <MessageCircle className="h-5 w-5" aria-hidden />
+        </div>
+        <div className="min-w-0">
+          <p className="eyebrow">Review Publik</p>
+          <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Review untuk Pak Login Pak</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Review yang disetujui bisa tampil di landing page. Email, nomor HP, dan ID MLBB tidak
+            ikut disimpan di review.
+          </p>
+        </div>
+      </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <label className="block">
-          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Display name
-          </span>
+          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Display name</span>
           <input
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             maxLength={40}
-            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+            className="soft-input mt-1 min-h-11 text-sm"
             required
           />
         </label>
 
         <label className="block">
-          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Role label
-          </span>
-          <select
+          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Role label</span>
+          <Select
             value={roleLabel}
-            onChange={(event) =>
-              setRoleLabel(event.target.value as (typeof REVIEW_ROLE_OPTIONS)[number])
-            }
-            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+            onValueChange={(value) => setRoleLabel(value as (typeof REVIEW_ROLE_OPTIONS)[number])}
           >
-            {REVIEW_ROLE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="mt-1 min-h-11 rounded-[16px] border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] shadow-none focus:ring-2 focus:ring-[var(--ink)]/15">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="z-[80] rounded-[18px] border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--ink)] shadow-[0_18px_45px_rgba(15,23,42,0.16)]">
+              {REVIEW_ROLE_OPTIONS.map((option) => (
+                <SelectItem
+                  key={option}
+                  value={option}
+                  className="min-h-10 rounded-xl py-2 pl-3 pr-9 text-sm font-semibold leading-5 text-[var(--ink-secondary)] focus:bg-[var(--surface-frame)] focus:text-[var(--ink)] data-[state=checked]:bg-[var(--ink)]/8 data-[state=checked]:text-[var(--ink)]"
+                >
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
 
         <label className="block">
-          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Review
-          </span>
+          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Review</span>
           <textarea
             value={reviewText}
             onChange={(event) => setReviewText(event.target.value)}
             maxLength={160}
-            rows={3}
-            className="mt-1 w-full resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold leading-relaxed text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+            rows={4}
+            className="soft-input mt-1 min-h-28 resize-none text-sm leading-relaxed"
             placeholder="Tulis singkat aja pak..."
             required
           />
-          <span className="mt-1 block text-right text-[10px] font-semibold text-[var(--ink-muted)]">
+          <span className="mt-1 block text-right text-[11px] font-medium text-[var(--ink-muted)]">
             {reviewText.length}/160
           </span>
         </label>
 
-        <label className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+        <label className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3.5">
           <input
             type="checkbox"
             checked={consentPublic}
             onChange={(event) => setConsentPublic(event.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[var(--line)]"
+            className="mt-0.5 h-4 w-4 rounded border-[var(--line)] accent-[var(--action)]"
             required
           />
           <span className="text-xs leading-relaxed text-[var(--ink-secondary)]">

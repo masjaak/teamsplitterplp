@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { motion, useReducedMotion } from "motion/react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import type { CityData } from "@/services/locationAggregator";
@@ -62,6 +63,14 @@ type PublicReview = {
   roleLabel: string;
   reviewText: string;
   createdAt?: number;
+};
+
+type LandingImageAsset = {
+  slotKey: string;
+  label: string;
+  altText: string;
+  caption: string | null;
+  imageUrl: string | null;
 };
 
 const navItems = [
@@ -219,6 +228,7 @@ export interface PublicLandingProps {
   settings?: CommunitySettings | null;
   tournaments?: Tournament[];
   reviews?: PublicReview[];
+  assets?: LandingImageAsset[];
 }
 
 export function PublicLanding() {
@@ -245,6 +255,7 @@ function PublicLandingWithQueries() {
     | Tournament[]
     | undefined;
   const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
+  const assets = useQuery(anyApi.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
 
   return (
     <PublicLandingContent
@@ -253,6 +264,7 @@ function PublicLandingWithQueries() {
       settings={settings}
       tournaments={tournaments}
       reviews={reviews}
+      assets={assets}
     />
   );
 }
@@ -263,10 +275,13 @@ export function PublicLandingContent({
   settings,
   tournaments,
   reviews,
+  assets,
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews);
+  const assetMap = buildAssetMap(assets);
+  const reduceMotion = useReducedMotion();
   const proofStats = [
     {
       label: "Member Terdata",
@@ -314,7 +329,7 @@ export function PublicLandingContent({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Hero stats={proofStats} />
+      <Hero stats={proofStats} asset={assetMap.hero} />
       <SectionShell marker="B / Community" className="landing-section-light">
         <div className="landing-community-grid">
           <div>
@@ -330,11 +345,13 @@ export function PublicLandingContent({
             className="landing-editorial-poster"
             icon={<Camera className="h-5 w-5" />}
             label="IMAGE SLOT: MEMBER COMMUNITY"
+            asset={assetMap.community}
           />
           <ImageSlot
             className="landing-community-image-slot"
             icon={<Camera className="h-5 w-5" />}
             label="IMAGE SLOT: MABAR NIGHT PHOTO"
+            asset={assetMap.spotlight}
           />
           <div className="landing-community-cards">
             {communityCards.map((card) => (
@@ -358,6 +375,7 @@ export function PublicLandingContent({
           className="landing-activity-image-slot"
           icon={<Trophy className="h-5 w-5" />}
           label="IMAGE SLOT: TURNAMEN MOMENT"
+          asset={assetMap.tournament}
         />
         <div className="landing-activity-list">
           {activityCards.map((card, index) => (
@@ -400,6 +418,7 @@ export function PublicLandingContent({
             className="landing-app-image-slot"
             icon={<ImageIcon className="h-5 w-5" />}
             label="IMAGE SLOT: APP PREVIEW"
+            asset={assetMap.apps}
           />
           <div className="landing-feature-grid">
             {appFeatures.map((feature) => (
@@ -469,27 +488,42 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="F / Community Voice" className="landing-section-light">
-        <div className="landing-split-heading">
+        <motion.div
+          className="landing-split-heading"
+          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
           <div>
             <p className="landing-kicker">Suara komunitas</p>
             <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
           </div>
-        </div>
+        </motion.div>
         <div className="landing-testimonial-grid">
           {landingReviews.map((item, index) => (
-            <figure
+            <motion.figure
               key={`${item.displayName}-${item.reviewText}-${index}`}
               className="landing-quote-card"
+              initial={reduceMotion ? false : { opacity: 0, y: 22 }}
+              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              whileHover={reduceMotion ? undefined : { y: -4 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{
+                duration: 0.42,
+                delay: reduceMotion ? 0 : index * 0.08,
+                ease: [0.22, 1, 0.36, 1],
+              }}
             >
               <div className="landing-review-avatar" aria-hidden>
-                <img src="/plp-logo.png" alt="" />
+                <span>{getInitials(item.displayName)}</span>
               </div>
               <blockquote>“{item.reviewText}”</blockquote>
               <figcaption>
                 <span>{item.displayName}</span>
                 {item.roleLabel !== item.displayName ? <b>{item.roleLabel}</b> : null}
               </figcaption>
-            </figure>
+            </motion.figure>
           ))}
         </div>
       </SectionShell>
@@ -520,6 +554,12 @@ export function PublicLandingContent({
             <p className="landing-kicker">Pak Login Pak</p>
             <h2>SIAP LOGIN BARENG PLP?</h2>
           </div>
+          <ImageSlot
+            className="landing-footer-image-slot"
+            icon={<ImageIcon className="h-5 w-5" />}
+            label="IMAGE SLOT: FOOTER CTA VISUAL"
+            asset={assetMap.footer}
+          />
           <div className="landing-final-actions">
             <Link to="/sign-in" className="landing-button landing-button-lime">
               Masuk PLP Apps
@@ -536,11 +576,17 @@ export function PublicLandingContent({
   );
 }
 
-function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
+function Hero({
+  stats,
+  asset,
+}: {
+  stats: Array<{ label: string; value: string }>;
+  asset?: LandingImageAsset;
+}) {
   return (
     <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
       <img
-        src="/images/plp-hero-app.png"
+        src={asset?.imageUrl ?? "/images/plp-hero-app.png"}
         alt=""
         className="landing-hero-bg"
         loading="eager"
@@ -658,20 +704,33 @@ function FeatureCard({ icon, title, body }: { icon: ReactNode; title: string; bo
 function ImageSlot({
   icon,
   label,
+  asset,
   className = "",
 }: {
   icon: ReactNode;
   label: string;
+  asset?: LandingImageAsset;
   className?: string;
 }) {
-  const slotName = label.replace(/^IMAGE SLOT:\s*/i, "");
+  const slotName = asset?.label || label.replace(/^IMAGE SLOT:\s*/i, "");
 
   return (
     <div className={`landing-image-slot ${className}`} aria-label={label}>
-      <span className="landing-image-slot-label">IMAGE SLOT</span>
-      <div>{icon}</div>
-      <strong>{slotName}</strong>
-      <span>Replace with real PLP photo later.</span>
+      {asset?.imageUrl ? (
+        <>
+          <img src={asset.imageUrl} alt={asset.altText} loading="lazy" />
+          <span className="landing-image-slot-label">IMAGE SLOT</span>
+          <strong>{slotName}</strong>
+          {asset.caption ? <span>{asset.caption}</span> : null}
+        </>
+      ) : (
+        <>
+          <span className="landing-image-slot-label">IMAGE SLOT</span>
+          <div>{icon}</div>
+          <strong>{slotName}</strong>
+          <span>Upload visual dari admin dashboard</span>
+        </>
+      )}
     </div>
   );
 }
@@ -745,6 +804,19 @@ function buildSocialLinks(settingsLinks: CommunitySettings["sosmedLinks"]) {
       url: fromSettings?.url ?? fallbackSocialUrl(platform),
     };
   });
+}
+
+function buildAssetMap(assets: LandingImageAsset[] | undefined) {
+  return (assets ?? []).reduce<Record<string, LandingImageAsset>>((acc, asset) => {
+    acc[asset.slotKey] = asset;
+    return acc;
+  }, {});
+}
+
+function getInitials(displayName: string) {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : displayName.slice(0, 2);
+  return initials.toUpperCase();
 }
 
 function fallbackSocialUrl(platform: string) {

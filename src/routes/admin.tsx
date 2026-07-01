@@ -10,6 +10,7 @@ import { CompetitiveSelectionPanel } from "@/features/admin/competitive/Competit
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
 import { AdminAnnouncementsSection } from "@/features/admin/announcements/AdminAnnouncementsSection";
+import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { createPlayerFallbackSnapshot } from "@/features/admin/players/playerFallback";
@@ -1113,6 +1114,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <AdminDashboardWidgets />
 
         <AdminAnnouncementsSection />
+
+        <LandingContentAdminSection />
 
         {/* Room section: create / select / share */}
         <RoomSection

@@ -428,6 +428,22 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_clerkUserId", ["clerkUserId"]),
 
+  // Admin-managed image slots for the public landing page. Public queries
+  // expose only active slot metadata + resolved image URLs.
+  landingImageAssets: defineTable({
+    slotKey: v.string(),
+    label: v.string(),
+    altText: v.string(),
+    caption: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
+    isActive: v.boolean(),
+    updatedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_slotKey", ["slotKey"])
+    .index("by_isActive", ["isActive"]),
+
   // ---------------------------------------------------------------------------
   // Phase 2 supporting — Community Settings (singleton row).
   // Hero banner, intro copy, sosmed links, admin contact number, and

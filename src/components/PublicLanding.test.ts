@@ -11,8 +11,10 @@ const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), 
 describe("PublicLanding content contract", () => {
   it("keeps the public landing focused on PLP editorial sports community value", () => {
     expect(source).toContain("Pak Login Pak");
-    expect(source).toContain("MABAR RAPI, TURNAMEN JALAN.");
-    expect(source).toContain("BAPAK-BAPAK TETAP SOLID.");
+    expect(source).toContain("MABAR RAPI,");
+    expect(source).toContain("TURNAMEN JALAN.");
+    expect(source).toContain("BAPAK-BAPAK");
+    expect(source).toContain("TETAP SOLID.");
     expect(source).toContain("komunitas MLBB bapak-bapak");
     expect(source).toContain("Mabar Terjadwal");
     expect(source).toContain("Turnamen Internal");
@@ -118,11 +120,11 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps landing typography and cards in a controlled web scale", () => {
-    expect(styles).toContain("--landing-hero-title: clamp(3.75rem, 8.6vw, 7.75rem);");
-    expect(styles).toContain("--landing-section-title: clamp(3rem, 6vw, 6rem);");
-    expect(styles).toContain("letter-spacing: -0.05em;");
-    expect(styles).toContain("overflow-wrap: break-word;");
-    expect(styles).toContain("border-radius: 24px;");
+    expect(styles).toContain("--landing-hero-title: clamp(4rem, 5vw, 4.5rem);");
+    expect(styles).toContain("--landing-section-title: clamp(2.5rem, 3.45vw, 3.25rem);");
+    expect(styles).toContain("letter-spacing: -0.035em;");
+    expect(styles).toContain("overflow-wrap: anywhere;");
+    expect(styles).toContain("border-radius: 22px;");
     expect(styles).not.toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
   });
 
@@ -146,10 +148,10 @@ describe("PublicLanding content contract", () => {
   it("keeps comfortable CTA and map frame spacing", () => {
     expect(styles).toContain(".landing-button {\n  display: inline-flex;");
     expect(styles).toContain("max-width: 100%;");
-    expect(styles).toContain(".landing-map-actions {\n  margin-top: 40px;");
+    expect(styles).toContain(".landing-map-actions {\n  margin-top: 32px;");
     expect(styles).toContain("margin-top: 56px;");
-    expect(styles).toContain("padding: 40px;");
-    expect(styles).toContain("height: clamp(480px, 39vw, 560px);");
+    expect(styles).toContain("padding: 32px;");
+    expect(styles).toContain("height: clamp(420px, 34vw, 480px);");
     expect(styles).toContain(".landing-map-stats");
   });
 });
