@@ -1,6 +1,6 @@
 // Mobile-first PWA shell with bottom tab nav.
 //
-// 5 tabs: Home / Jadwal / Map / History / Profile
+// 5 tabs: Home / Room / Map / History / Profile
 //
 // Used by member routes only. Admin routes (`/admin/*`) keep their
 // existing desktop layout — bracket editor, distribution map admin
@@ -17,7 +17,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Calendar, History, Home, MapPin, User } from "lucide-react";
+import { History, Home, MapPin, User, Users } from "lucide-react";
 import { InAppNotificationPopup } from "./InAppNotificationPopup";
 import {
   clearPlpAppBadge,
@@ -35,8 +35,8 @@ type TabSpec = {
 };
 
 const TABS: TabSpec[] = [
-  { to: "/", label: "Home", icon: Home, match: "/" },
-  { to: "/jadwal", label: "Jadwal", icon: Calendar, match: "/jadwal" },
+  { to: "/home", label: "Home", icon: Home, match: "/home" },
+  { to: "/jadwal", label: "Room", icon: Users, match: "/jadwal" },
   { to: "/map", label: "Map", icon: MapPin, match: "/map" },
   { to: "/history", label: "History", icon: History, match: "/history" },
   { to: "/profile", label: "Profil", icon: User, match: "/profile" },
@@ -80,13 +80,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
                   }
                 >
-                  <Icon
-                    className={
-                      "h-5 w-5 " +
-                      (active ? "" : "opacity-80")
-                    }
-                    aria-hidden
-                  />
+                  <Icon className={"h-5 w-5 " + (active ? "" : "opacity-80")} aria-hidden />
                   <span
                     className={
                       "text-[10px] font-semibold leading-none tracking-wide " +
@@ -118,8 +112,7 @@ function LiveAnnouncementPopup() {
     limit: 1,
   }) as LatestAnnouncement[] | undefined;
   const baselineIdRef = useRef<string | null>(null);
-  const [activeAnnouncement, setActiveAnnouncement] =
-    useState<LatestAnnouncement | null>(null);
+  const [activeAnnouncement, setActiveAnnouncement] = useState<LatestAnnouncement | null>(null);
 
   useEffect(() => {
     const newest = latest?.[0];
@@ -153,8 +146,7 @@ function LiveAnnouncementPopup() {
       type="announcement"
       title="Pak! Ada info baru"
       body={
-        activeAnnouncement.title ||
-        "Cek announcement terbaru biar nggak kelewat update turnamen."
+        activeAnnouncement.title || "Cek announcement terbaru biar nggak kelewat update turnamen."
       }
       ctaLabel="Baca Info"
       ctaHref={activeAnnouncement.link || "/"}

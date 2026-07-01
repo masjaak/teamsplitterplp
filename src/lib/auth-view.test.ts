@@ -37,6 +37,7 @@ describe("resolveAuthView", () => {
   });
 
   it("defaults protected routes (signed-out) to sign-up", () => {
+    expect(resolveAuthView("/home")).toBe("sign-up");
     expect(resolveAuthView("/jadwal")).toBe("sign-up");
     expect(resolveAuthView("/room/abc")).toBe("sign-up");
     expect(resolveAuthView("/profile")).toBe("sign-up");
@@ -122,6 +123,7 @@ describe("captureRedirectTarget", () => {
   });
 
   it("captures a real protected page (with its query)", () => {
+    expect(captureRedirectTarget("/home", "")).toBe("/home");
     expect(captureRedirectTarget("/jadwal", "")).toBe("/jadwal");
     expect(captureRedirectTarget("/profile", "")).toBe("/profile");
     expect(captureRedirectTarget("/jadwal", "?tab=besok")).toBe("/jadwal?tab=besok");
@@ -163,9 +165,9 @@ describe("buildAuthCallbackPath", () => {
 
 describe("resolveAuthenticatedAppRedirect", () => {
   it("defaults authenticated success to the member app route, not public landing", () => {
-    expect(DEFAULT_AUTHENTICATED_APP_ROUTE).toBe("/profile");
-    expect(resolveAuthenticatedAppRedirect(null)).toBe("/profile");
-    expect(resolveAuthenticatedAppRedirect("/")).toBe("/profile");
+    expect(DEFAULT_AUTHENTICATED_APP_ROUTE).toBe("/home");
+    expect(resolveAuthenticatedAppRedirect(null)).toBe("/home");
+    expect(resolveAuthenticatedAppRedirect("/")).toBe("/home");
   });
 
   it("preserves a real internal app target", () => {
@@ -324,7 +326,7 @@ describe("getAuthCallbackDecision", () => {
   });
 
   it("sends signed-in users with a profile to the member app route by default", () => {
-    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/profile" });
+    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/home" });
   });
 
   it("does not send signed-in users with a profile to public landing even if carried as target", () => {
@@ -333,7 +335,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         redirectTo: "/",
       }),
-    ).toEqual({ state: "redirect", to: "/profile" });
+    ).toEqual({ state: "redirect", to: "/home" });
   });
 
   it("sends signed-in users with a profile to their safe redirect target", () => {
@@ -398,17 +400,18 @@ describe("isPublicMarketingPath", () => {
     expect(isPublicMarketingPath("/")).toBe(true);
     expect(isPublicMarketingPath("/about")).toBe(true);
     expect(isPublicMarketingPath("/faq")).toBe(true);
-    expect(isPublicMarketingPath("/map")).toBe(true);
     expect(isPublicMarketingPath("/turnamen")).toBe(true);
     expect(isPublicMarketingPath("/turnamen/season-1")).toBe(true);
     expect(isPublicMarketingPath("/distribution-map")).toBe(true);
-    expect(isPublicMarketingPath("/history")).toBe(true);
-    expect(isPublicMarketingPath("/jadwal")).toBe(true);
     expect(isPublicMarketingPath("/team/room123/team-a")).toBe(true);
   });
 
   it("does NOT treat app/admin/member routes as public", () => {
     expect(isPublicMarketingPath("/admin")).toBe(false);
+    expect(isPublicMarketingPath("/home")).toBe(false);
+    expect(isPublicMarketingPath("/jadwal")).toBe(false);
+    expect(isPublicMarketingPath("/map")).toBe(false);
+    expect(isPublicMarketingPath("/history")).toBe(false);
     expect(isPublicMarketingPath("/members")).toBe(false);
     expect(isPublicMarketingPath("/profile")).toBe(false);
     // deceptive prefixes must not pierce

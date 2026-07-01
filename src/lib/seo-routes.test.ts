@@ -8,10 +8,12 @@ const root = resolve(__dirname, "..", "..");
 const sitemap = readFileSync(resolve(root, "public/sitemap.xml"), "utf-8");
 const robots = readFileSync(resolve(root, "public/robots.txt"), "utf-8");
 
-const PUBLIC_ROUTES = ["/", "/about", "/map", "/turnamen", "/faq"];
+const PUBLIC_ROUTES = ["/", "/about", "/distribution-map", "/turnamen", "/faq"];
 const PRIVATE_ROUTES = [
   "/admin",
+  "/home",
   "/members",
+  "/map",
   "/profile",
   "/jadwal",
   "/history",

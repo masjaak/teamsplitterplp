@@ -1,13 +1,15 @@
 User-agent: *
 Allow: /$
 Allow: /about
-Allow: /map
+Allow: /distribution-map
 Allow: /turnamen
 Allow: /faq
 
 # App / member / admin areas are not for crawling (auth-gated anyway).
 Disallow: /admin
+Disallow: /home
 Disallow: /members
+Disallow: /map
 Disallow: /profile
 Disallow: /jadwal
 Disallow: /history

@@ -151,13 +151,7 @@ describe("shouldBypassPortalGate", () => {
   });
 
   it("bypasses public routes that must render without portal/profile auth", () => {
-    for (const p of [
-      "/",
-      "/distribution-map",
-      "/distribution-map/provinces",
-      "/history",
-      "/jadwal",
-    ]) {
+    for (const p of ["/", "/distribution-map", "/distribution-map/provinces"]) {
       expect(shouldBypassPortalGate(p)).toBe(true);
     }
   });
@@ -165,7 +159,10 @@ describe("shouldBypassPortalGate", () => {
   it("does NOT bypass user-facing app/public routes", () => {
     for (const p of [
       "/about",
+      "/home",
       "/map",
+      "/history",
+      "/jadwal",
       "/turnamen",
       "/faq",
       "/members",
@@ -188,8 +185,6 @@ describe("shouldHoldPortalGateWhileLoading", () => {
     for (const p of [
       "/",
       "/distribution-map",
-      "/history",
-      "/jadwal",
       "/admin",
       "/admin/database-member",
       "/sign-in",
@@ -201,7 +196,16 @@ describe("shouldHoldPortalGateWhileLoading", () => {
   });
 
   it("holds protected member routes until the canonical portal status arrives", () => {
-    for (const p of ["/members", "/profile", "/map", "/complete-profile", "/room/ABC"]) {
+    for (const p of [
+      "/home",
+      "/members",
+      "/profile",
+      "/map",
+      "/history",
+      "/jadwal",
+      "/complete-profile",
+      "/room/ABC",
+    ]) {
       expect(shouldHoldPortalGateWhileLoading(p)).toBe(true);
     }
   });
@@ -222,7 +226,10 @@ describe("shouldShowPortalClosed", () => {
   it("portal MAINTENANCE → blocks protected non-bypass user routes", () => {
     for (const p of [
       "/about",
+      "/home",
       "/map",
+      "/history",
+      "/jadwal",
       "/turnamen",
       "/faq",
       "/members",
@@ -238,8 +245,6 @@ describe("shouldShowPortalClosed", () => {
     for (const p of [
       "/",
       "/distribution-map",
-      "/history",
-      "/jadwal",
       "/admin",
       "/admin/database-member",
       "/sign-in",

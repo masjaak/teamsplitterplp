@@ -334,7 +334,7 @@ function RootComponent() {
   const isAdminRoute = isAdminPath(pathname);
   const isAuthCallbackRoute = isAuthCallbackPath(pathname);
   // Public marketing / public-safe pages (landing, /about, /turnamen,
-  // /faq, /map) render for SIGNED-OUT visitors too — no Clerk wall.
+  // /faq, /distribution-map) render for SIGNED-OUT visitors too — no Clerk wall.
   const isPublicMarketingRoute = isPublicMarketingPath(pathname);
   // Preserve where a signed-out visitor wanted to go: after sign-up →
   // onboarding (carrying the target), after sign-in → straight there.
@@ -696,7 +696,7 @@ function SignedInWithProfileGate() {
 
   // Member routes get the PWA shell (5-tab bottom nav). Admin routes
   // stay desktop-only — bracket editor etc. need wider screens.
-  const memberShellRoutes = ["/", "/jadwal", "/map", "/history", "/profile"];
+  const memberShellRoutes = ["/home", "/jadwal", "/map", "/history", "/profile"];
   const showMobileShell =
     memberShellRoutes.some((r) => pathname === r || pathname.startsWith(r + "/")) &&
     !pathname.startsWith("/admin");

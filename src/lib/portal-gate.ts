@@ -93,8 +93,6 @@ const PORTAL_BYPASS_PREFIXES = [
   "/",
   "/admin",
   "/distribution-map",
-  "/history",
-  "/jadwal",
   "/sign-in",
   "/sign-up",
   "/auth-callback",

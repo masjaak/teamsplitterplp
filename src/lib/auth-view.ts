@@ -3,7 +3,7 @@
 // (see auth-view.test.ts) and the root route stays branch-light.
 
 export type AuthView = "sign-up" | "sign-in";
-export const DEFAULT_AUTHENTICATED_APP_ROUTE = "/profile";
+export const DEFAULT_AUTHENTICATED_APP_ROUTE = "/home";
 
 type ClerkAuthPathProps = {
   routing: "path";
@@ -78,22 +78,13 @@ export function isAdminPath(pathname: string): boolean {
 
 /**
  * True when `pathname` is a PUBLIC marketing / public-safe page that a
- * SIGNED-OUT visitor may view without the Clerk sign-in wall: the
- * landing (`/`), `/about`, `/turnamen`, `/faq`, and the public-safe
- * `/map`. Strict prefix match so `/mapadmin` etc. cannot pierce.
+ * SIGNED-OUT visitor may view without the Clerk sign-in wall. Member app
+ * routes (`/home`, `/jadwal`, `/map`, `/history`, `/profile`) must stay out
+ * of this list so signed-in navigation renders inside the authenticated shell.
  */
 export function isPublicMarketingPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  const publicRoots = [
-    "/about",
-    "/turnamen",
-    "/faq",
-    "/map",
-    "/distribution-map",
-    "/history",
-    "/jadwal",
-    "/team",
-  ];
+  const publicRoots = ["/about", "/turnamen", "/faq", "/distribution-map", "/team"];
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 

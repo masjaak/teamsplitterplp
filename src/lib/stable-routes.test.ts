@@ -11,13 +11,7 @@ import { isAdminPath, isAuthPath } from "./auth-view";
 //
 // See docs/STABLE_ROUTES.md for the human contract.
 
-const MEMBER_ROUTES = [
-  "/",
-  "/jadwal",
-  "/map",
-  "/history",
-  "/profile",
-] as const;
+const MEMBER_ROUTES = ["/home", "/jadwal", "/map", "/history", "/profile"] as const;
 
 const ADMIN_ROUTES = [
   "/admin",

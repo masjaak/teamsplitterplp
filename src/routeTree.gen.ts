@@ -17,6 +17,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as HomeRouteImport } from './routes/home'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
@@ -76,6 +77,11 @@ const MapRoute = MapRouteImport.update({
 const JadwalRoute = JadwalRouteImport.update({
   id: '/jadwal',
   path: '/jadwal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoryRoute = HistoryRouteImport.update({
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/distribution-map': typeof DistributionMapRoute
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
+  '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/distribution-map': typeof DistributionMapRoute
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
+  '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
@@ -249,6 +257,7 @@ export interface FileRoutesById {
   '/distribution-map': typeof DistributionMapRoute
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
+  '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/faq'
     | '/history'
+    | '/home'
     | '/jadwal'
     | '/map'
     | '/members'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/faq'
     | '/history'
+    | '/home'
     | '/jadwal'
     | '/map'
     | '/members'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/distribution-map'
     | '/faq'
     | '/history'
+    | '/home'
     | '/jadwal'
     | '/map'
     | '/members'
@@ -372,6 +384,7 @@ export interface RootRouteChildren {
   DistributionMapRoute: typeof DistributionMapRoute
   FaqRoute: typeof FaqRoute
   HistoryRoute: typeof HistoryRoute
+  HomeRoute: typeof HomeRoute
   JadwalRoute: typeof JadwalRoute
   MapRoute: typeof MapRoute
   MembersRoute: typeof MembersRoute
@@ -449,6 +462,13 @@ declare module '@tanstack/react-router' {
       path: '/jadwal'
       fullPath: '/jadwal'
       preLoaderRoute: typeof JadwalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/history': {
@@ -615,6 +635,7 @@ const rootRouteChildren: RootRouteChildren = {
   DistributionMapRoute: DistributionMapRoute,
   FaqRoute: FaqRoute,
   HistoryRoute: HistoryRoute,
+  HomeRoute: HomeRoute,
   JadwalRoute: JadwalRoute,
   MapRoute: MapRoute,
   MembersRoute: MembersRoute,
