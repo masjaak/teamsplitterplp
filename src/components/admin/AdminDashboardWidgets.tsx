@@ -7,13 +7,23 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect, useState } from "react";
-import { Bell, Calendar, CheckCircle2, Megaphone, Trophy, Users } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  Eye,
+  ImageIcon,
+  Megaphone,
+  MessageSquareText,
+  RadioTower,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
 import { getConvexHttpClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
 
-type DashboardStats = {
-  members: { total: number; newLast30d: number };
+export type DashboardStats = {
+  members: { total: number; newLast30d: number; newLast24h?: number; activeLast24h?: number };
   rooms: { total: number; open: number; closed: number; archived: number };
   brackets: {
     total: number;
@@ -23,6 +33,10 @@ type DashboardStats = {
   };
   todayRsvp: { yes: number; maybe: number; no: number; total: number };
   pushSubscribers: number;
+  landingViews?: { total: number; today: number; last7d: number };
+  appOpens?: { total: number; last24h: number; activeUsersLast24h: number };
+  reviews?: { pending: number; approvedVisible: number };
+  landingAssets?: { totalSlots: number; activeSlots: number; emptySlots: number };
   lastAnnouncement: {
     title: string;
     sentAt: number;
@@ -32,11 +46,15 @@ type DashboardStats = {
 };
 
 const EMPTY_STATS: DashboardStats = {
-  members: { total: 0, newLast30d: 0 },
+  members: { total: 0, newLast30d: 0, newLast24h: 0, activeLast24h: 0 },
   rooms: { total: 0, open: 0, closed: 0, archived: 0 },
   brackets: { total: 0, draft: 0, active: 0, finished: 0 },
   todayRsvp: { yes: 0, maybe: 0, no: 0, total: 0 },
   pushSubscribers: 0,
+  landingViews: { total: 0, today: 0, last7d: 0 },
+  appOpens: { total: 0, last24h: 0, activeUsersLast24h: 0 },
+  reviews: { pending: 0, approvedVisible: 0 },
+  landingAssets: { totalSlots: 5, activeSlots: 0, emptySlots: 5 },
   lastAnnouncement: null,
 };
 
@@ -77,86 +95,149 @@ export function AdminDashboardWidgets() {
     ? formatRelativeTime(displayedStats.lastAnnouncement.sentAt)
     : null;
 
+  const landingViews = displayedStats.landingViews ?? { total: 0, today: 0, last7d: 0 };
+  const appOpens = displayedStats.appOpens ?? { total: 0, last24h: 0, activeUsersLast24h: 0 };
+  const reviews = displayedStats.reviews ?? { pending: 0, approvedVisible: 0 };
+  const landingAssets = displayedStats.landingAssets ?? {
+    totalSlots: 5,
+    activeSlots: 0,
+    emptySlots: 5,
+  };
+
   return (
-    <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Widget
-        icon={Users}
-        label="Members"
-        value={displayedStats.members.total}
-        sub={
-          displayedStats.members.newLast30d > 0
-            ? `+${displayedStats.members.newLast30d} dalam 30 hari`
-            : "Belum ada member baru"
-        }
-        tone="ink"
-      />
-      <Widget
-        icon={Trophy}
-        label="Rooms"
-        value={displayedStats.rooms.total}
-        sub={`${displayedStats.rooms.open} open · ${displayedStats.rooms.closed} closed · ${displayedStats.rooms.archived} arsip`}
-        tone="emerald"
-      />
-      <Widget
-        icon={CheckCircle2}
-        label="RSVP Hari Ini"
-        value={displayedStats.todayRsvp.total}
-        sub={
-          displayedStats.todayRsvp.total > 0
-            ? `${displayedStats.todayRsvp.yes} iya · ${displayedStats.todayRsvp.maybe} mungkin · ${displayedStats.todayRsvp.no} engga`
-            : "Belum ada respons hari ini"
-        }
-        tone="amber"
-      />
-      <Widget
-        icon={Bell}
-        label="Push Subscribers"
-        value={displayedStats.pushSubscribers}
-        sub={lastSentRel ? `Last broadcast ${lastSentRel}` : "Belum ada announcement"}
-        tone="purple"
-      />
-
-      {/* Bracket pipeline summary — second row */}
-      <div className="soft-card p-4 sm:col-span-2 lg:col-span-2">
-        <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
-          <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-            Bracket Pipeline
-          </p>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Pill label={`${displayedStats.brackets.draft} Draft`} tone="ink" />
-          <Pill label={`${displayedStats.brackets.active} Aktif`} tone="emerald" />
-          <Pill label={`${displayedStats.brackets.finished} Selesai`} tone="amber" />
-        </div>
+    <section className="mb-6 space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Widget
+          icon={Users}
+          label="Signed-in Users"
+          value={displayedStats.members.total}
+          sub={
+            displayedStats.members.newLast24h && displayedStats.members.newLast24h > 0
+              ? `+${displayedStats.members.newLast24h} dalam 24 jam`
+              : `${displayedStats.members.newLast30d} baru dalam 30 hari`
+          }
+          tone="ink"
+        />
+        <Widget
+          icon={Eye}
+          label="Landing Views"
+          value={landingViews.today}
+          sub={`${landingViews.last7d} dalam 7 hari · ${landingViews.total} total`}
+          tone="emerald"
+        />
+        <Widget
+          icon={RadioTower}
+          label="App Opens"
+          value={appOpens.last24h}
+          sub={`${appOpens.activeUsersLast24h} active users 24 jam · ${appOpens.total} total`}
+          tone="amber"
+        />
+        <Widget
+          icon={MessageSquareText}
+          label="Pending Reviews"
+          value={reviews.pending}
+          sub={`${reviews.approvedVisible} approved tampil di landing`}
+          tone="purple"
+        />
       </div>
 
-      {/* Last announcement preview */}
-      <div className="soft-card p-4 sm:col-span-2 lg:col-span-2">
-        <div className="flex items-center gap-2">
-          <Megaphone className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
-          <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-            Last Announcement
-          </p>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="soft-card p-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              User Activity
+            </p>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <MiniStat label="Total" value={displayedStats.members.total} />
+            <MiniStat label="24 Jam" value={displayedStats.members.activeLast24h ?? 0} />
+            <MiniStat label="30 Hari" value={displayedStats.members.newLast30d} />
+          </div>
         </div>
-        {displayedStats.lastAnnouncement ? (
-          <>
-            <p className="mt-2 truncate text-sm font-bold text-[var(--ink)]">
-              {displayedStats.lastAnnouncement.title}
+
+        <div className="soft-card p-4">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              Landing Content
             </p>
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              {lastSentRel} ·{" "}
-              <span className="font-semibold text-emerald-700">
-                {displayedStats.lastAnnouncement.successCount}/
-                {displayedStats.lastAnnouncement.recipientCount} delivered
-              </span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <MiniStat label="Slots" value={landingAssets.totalSlots} />
+            <MiniStat label="Active" value={landingAssets.activeSlots} />
+            <MiniStat label="Empty" value={landingAssets.emptySlots} />
+          </div>
+        </div>
+
+        <div className="soft-card p-4">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              Room Status
             </p>
-          </>
-        ) : (
-          <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement dikirim.</p>
-        )}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <MiniStat label="Open" value={displayedStats.rooms.open} />
+            <MiniStat label="Closed" value={displayedStats.rooms.closed} />
+            <MiniStat label="Arsip" value={displayedStats.rooms.archived} />
+          </div>
+        </div>
+
+        <div className="soft-card p-4 lg:col-span-1">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              Bracket Pipeline
+            </p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Pill label={`${displayedStats.brackets.draft} Draft`} tone="ink" />
+            <Pill label={`${displayedStats.brackets.active} Aktif`} tone="emerald" />
+            <Pill label={`${displayedStats.brackets.finished} Selesai`} tone="amber" />
+          </div>
+        </div>
+
+        <div className="soft-card p-4 lg:col-span-1">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              RSVP Hari Ini
+            </p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Pill label={`${displayedStats.todayRsvp.yes} Iya`} tone="emerald" />
+            <Pill label={`${displayedStats.todayRsvp.maybe} Mungkin`} tone="amber" />
+            <Pill label={`${displayedStats.todayRsvp.no} Engga`} tone="ink" />
+          </div>
+        </div>
+
+        <div className="soft-card p-4 lg:col-span-1">
+          <div className="flex items-center gap-2">
+            <Megaphone className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              Last Announcement
+            </p>
+          </div>
+          {displayedStats.lastAnnouncement ? (
+            <>
+              <p className="mt-2 truncate text-sm font-bold text-[var(--ink)]">
+                {displayedStats.lastAnnouncement.title}
+              </p>
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                {lastSentRel} ·{" "}
+                <span className="font-semibold text-emerald-700">
+                  {displayedStats.lastAnnouncement.successCount}/
+                  {displayedStats.lastAnnouncement.recipientCount} delivered
+                </span>
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement dikirim.</p>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -221,5 +302,16 @@ function Pill({ label, tone }: { label: string; tone: Tone }) {
     >
       {label}
     </span>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+      <p className="text-lg font-bold leading-none text-[var(--ink)]">{value}</p>
+      <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+        {label}
+      </p>
+    </div>
   );
 }

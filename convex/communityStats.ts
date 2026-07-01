@@ -109,11 +109,16 @@ export const getAdminDashboardStats = query({
     const profiles = await ctx.db.query("profiles").collect();
     const allRooms = await ctx.db.query("rooms").collect();
     const allBrackets = await ctx.db.query("brackets").collect();
+    const allReviews = await ctx.db.query("publicReviews").collect();
+    const landingAssets = await ctx.db.query("landingImageAssets").collect();
+    const analyticsEvents = await ctx.db.query("analyticsEvents").collect();
 
     // Today's RSVP yes count — across all rooms.
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const todayMs = todayStart.getTime();
+    const last24hMs = Date.now() - 24 * 60 * 60 * 1000;
+    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const todayResponses = await ctx.db
       .query("tournamentResponses")
       .filter((q) => q.gte(q.field("updatedAt"), todayMs))
@@ -147,11 +152,27 @@ export const getAdminDashboardStats = query({
     // Member growth — count profiles created in last 30 days.
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const newMembersLast30d = profiles.filter((p) => p.createdAt >= thirtyDaysAgo).length;
+    const newMembersLast24h = profiles.filter((p) => p.createdAt >= last24hMs).length;
+    const landingViews = analyticsEvents.filter((event) => event.eventType === "landing_view");
+    const appOpens = analyticsEvents.filter(
+      (event) => event.eventType === "app_open" || event.eventType === "sign_in_seen",
+    );
+    const pendingReviews = allReviews.filter((review) => review.status === "pending").length;
+    const approvedVisibleReviews = allReviews.filter(
+      (review) =>
+        review.status === "approved" && review.consentPublic && review.isVisible !== false,
+    ).length;
 
     return {
       members: {
         total: profiles.length,
         newLast30d: newMembersLast30d,
+        newLast24h: newMembersLast24h,
+        activeLast24h: new Set(
+          appOpens
+            .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
+            .map((event) => event.clerkUserId),
+        ).size,
       },
       rooms: {
         total: allRooms.length,
@@ -172,6 +193,29 @@ export const getAdminDashboardStats = query({
         total: todayResponses.length,
       },
       pushSubscribers: subs.length,
+      landingViews: {
+        total: landingViews.length,
+        today: landingViews.filter((event) => event.createdAt >= todayMs).length,
+        last7d: landingViews.filter((event) => event.createdAt >= sevenDaysAgoMs).length,
+      },
+      appOpens: {
+        total: appOpens.length,
+        last24h: appOpens.filter((event) => event.createdAt >= last24hMs).length,
+        activeUsersLast24h: new Set(
+          appOpens
+            .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
+            .map((event) => event.clerkUserId),
+        ).size,
+      },
+      reviews: {
+        pending: pendingReviews,
+        approvedVisible: approvedVisibleReviews,
+      },
+      landingAssets: {
+        totalSlots: 5,
+        activeSlots: landingAssets.filter((asset) => asset.isActive && asset.storageId).length,
+        emptySlots: Math.max(0, 5 - landingAssets.filter((asset) => asset.storageId).length),
+      },
       lastAnnouncement: lastAnnouncement
         ? {
             title: lastAnnouncement.title,

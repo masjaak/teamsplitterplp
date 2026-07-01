@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { motion, useReducedMotion } from "motion/react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -23,7 +23,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 
 const LandingDistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
@@ -68,7 +68,10 @@ type PublicReview = {
 
 type LandingImageAsset = {
   slotKey: string;
+  legacySlotKey?: string;
+  title?: string;
   label: string;
+  section?: string;
   altText: string;
   caption: string | null;
   imageUrl: string | null;
@@ -257,6 +260,18 @@ function PublicLandingWithQueries() {
     | undefined;
   const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
   const assets = useQuery(anyApi.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
+  const recordEvent = useMutation(anyApi.analytics.recordEvent);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sessionId = getAnonymousSessionId();
+    void recordEvent({
+      eventType: "landing_view",
+      path: window.location.pathname,
+      referrer: document.referrer || undefined,
+      anonymousSessionId: sessionId,
+    }).catch(() => {});
+  }, [recordEvent]);
 
   return (
     <PublicLandingContent
@@ -281,7 +296,7 @@ export function PublicLandingContent({
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews);
-  const assetMap = buildAssetMap(assets);
+  const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
   const reduceMotion = useReducedMotion();
   const [pauseReviews, setPauseReviews] = useState(false);
   const marqueeReviews = buildReviewMarqueeItems(landingReviews);
@@ -332,7 +347,7 @@ export function PublicLandingContent({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Hero stats={proofStats} asset={assetMap.hero} />
+      <Hero stats={proofStats} asset={assetMap.hero_visual} />
       <SectionShell marker="B / Community" className="landing-section-light">
         <div className="landing-community-grid">
           <div>
@@ -348,7 +363,9 @@ export function PublicLandingContent({
             className="landing-editorial-poster"
             icon={<Camera className="h-5 w-5" />}
             label="IMAGE SLOT: MEMBER COMMUNITY"
-            asset={assetMap.community}
+            asset={assetMap.community_visual}
+            fallbackTitle="Community Visual"
+            recommendedRatio="4:3"
           />
           <div className="landing-community-cards">
             {communityCards.map((card) => (
@@ -372,7 +389,9 @@ export function PublicLandingContent({
           className="landing-activity-image-slot"
           icon={<Trophy className="h-5 w-5" />}
           label="IMAGE SLOT: TURNAMEN MOMENT"
-          asset={assetMap.tournament}
+          asset={assetMap.tournament_visual ?? assetMap.mabar_moment_visual}
+          fallbackTitle="Tournament Visual"
+          recommendedRatio="16:10"
         />
         <div className="landing-activity-list">
           {activityCards.map((card, index) => (
@@ -415,7 +434,9 @@ export function PublicLandingContent({
             className="landing-app-image-slot"
             icon={<ImageIcon className="h-5 w-5" />}
             label="IMAGE SLOT: APP PREVIEW"
-            asset={assetMap.apps}
+            asset={assetMap.app_preview_visual}
+            fallbackTitle="App Preview Visual"
+            recommendedRatio="4:3"
           />
           <div className="landing-feature-grid">
             {appFeatures.map((feature) => (
@@ -694,14 +715,18 @@ function ImageSlot({
   icon,
   label,
   asset,
+  fallbackTitle,
+  recommendedRatio,
   className = "",
 }: {
   icon: ReactNode;
   label: string;
   asset?: LandingImageAsset;
+  fallbackTitle: string;
+  recommendedRatio: string;
   className?: string;
 }) {
-  const slotName = asset?.label || label.replace(/^IMAGE SLOT:\s*/i, "");
+  const slotName = asset?.title || asset?.label || fallbackTitle;
 
   return (
     <div className={`landing-image-slot ${className}`} aria-label={label}>
@@ -718,6 +743,7 @@ function ImageSlot({
           <div>{icon}</div>
           <strong>{slotName}</strong>
           <span>Upload visual dari admin dashboard</span>
+          <span>{recommendedRatio}</span>
         </>
       )}
     </div>
@@ -756,7 +782,7 @@ function ActivityCard({
 }
 
 function ReviewCard({ review }: { review: PublicReview }) {
-  const tag = review.publicTag || review.displayName;
+  const tag = formatPublicReviewerName(review.publicTag, review.displayName);
   return (
     <figure className="landing-quote-card">
       <div className="landing-review-avatar" aria-hidden>
@@ -814,8 +840,27 @@ function buildSocialLinks(settingsLinks: CommunitySettings["sosmedLinks"]) {
 function buildAssetMap(assets: LandingImageAsset[] | undefined) {
   return (assets ?? []).reduce<Record<string, LandingImageAsset>>((acc, asset) => {
     acc[asset.slotKey] = asset;
+    if (asset.legacySlotKey) acc[asset.legacySlotKey] = asset;
     return acc;
   }, {});
+}
+
+function formatPublicReviewerName(publicTag: string | undefined, displayName: string) {
+  const cleanTag = publicTag?.trim();
+  if (!cleanTag) return displayName;
+  return cleanTag.startsWith("@") ? cleanTag : `@${cleanTag}`;
+}
+
+function getAnonymousSessionId() {
+  const key = "plpLandingSessionId";
+  const existing = window.sessionStorage.getItem(key);
+  if (existing) return existing;
+  const generated =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  window.sessionStorage.setItem(key, generated);
+  return generated;
 }
 
 function getInitials(displayName: string) {

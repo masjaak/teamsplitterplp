@@ -30,7 +30,7 @@ export const listApproved = query({
       .take(40);
 
     return rows
-      .filter((row) => row.consentPublic)
+      .filter((row) => row.consentPublic && row.isVisible !== false)
       .sort(
         (a, b) =>
           (b.approvedAt ?? b.updatedAt ?? b.createdAt) -
@@ -42,6 +42,7 @@ export const listApproved = query({
         publicTag: row.publicTag,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
+        isVisible: row.isVisible !== false,
         approvedAt: row.approvedAt,
         createdAt: row.createdAt,
       }));
@@ -76,6 +77,7 @@ export const listForAdmin = query({
         reviewText: row.reviewText,
         consentPublic: row.consentPublic,
         status: row.status,
+        isVisible: row.isVisible !== false,
         approvedAt: row.approvedAt,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -95,9 +97,25 @@ export const setStatus = mutation({
     await ctx.db.patch(id, {
       status,
       updatedAt: now,
-      ...(status === "approved" ? { approvedAt: now } : {}),
+      ...(status === "approved" ? { approvedAt: now, isVisible: true } : {}),
     });
     return { id: String(id), status };
+  },
+});
+
+export const setVisibility = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("publicReviews"),
+    isVisible: v.boolean(),
+  },
+  handler: async (ctx, { adminToken, id, isVisible }) => {
+    await requireAdmin(ctx, adminToken);
+    await ctx.db.patch(id, {
+      isVisible,
+      updatedAt: Date.now(),
+    });
+    return { id: String(id), isVisible };
   },
 });
 
@@ -136,6 +154,7 @@ export const submit = mutation({
       reviewText,
       consentPublic: true,
       status: "pending" as const,
+      isVisible: false,
       updatedAt: now,
     };
 

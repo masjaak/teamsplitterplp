@@ -60,6 +60,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "attendance.ts:selfCheckIn": "Phase 8 — member self-check-in (clerkUserId enforced).",
   "playerHistory.ts:logCalendarEngagement":
     "Phase 10 — member logs own calendar engagement (clerkUserId enforced, lightweight tracking).",
+  "publicReviews.ts:submit":
+    "Public review submission from member profile; stores only consented public-safe fields pending admin approval.",
+  "analytics.ts:recordEvent":
+    "Lightweight page/app open counters; stores event type, path, timestamp, anonymous session or Clerk user id only.",
 
   // Phase 2 (member↔database linking) — member-facing. clerkUserId is
   // client-supplied (same staging trust model as profiles). Server

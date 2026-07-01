@@ -1103,14 +1103,19 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
           </div>
-          <nav className="mt-4">
-            <AdminNav currentPath="/admin" selectedRoomCode={selectedRoom?.roomCode} />
-          </nav>
         </header>
 
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
         <AdminDashboardWidgets />
+
+        <section className="soft-card mb-6 p-4 sm:p-5">
+          <div className="mb-4">
+            <p className="eyebrow">Management</p>
+            <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Admin Tools</h2>
+          </div>
+          <AdminNav currentPath="/admin" selectedRoomCode={selectedRoom?.roomCode} />
+        </section>
 
         <AdminAnnouncementsSection />
 

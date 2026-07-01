@@ -53,7 +53,20 @@ export function LandingContentRoutePanel({
         </div>
 
         <div className="mt-6">
-          <RouteErrorBoundary fallback={<LandingContentFallback view={view} />}>
+          <RouteErrorBoundary
+            fallback={
+              <section className="soft-card mb-6 p-5 sm:p-6">
+                <p className="eyebrow">{view === "landing-assets" ? "Settings" : "Komunikasi"}</p>
+                <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
+                  {view === "landing-assets" ? "Landing Assets" : "Review Approval"}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Ada error di panel ini. Refresh halaman atau login ulang kalau sesi admin sudah
+                  kedaluwarsa.
+                </p>
+              </section>
+            }
+          >
             <LandingContentAdminSection
               view={view}
               onViewChange={(nextView) => {
@@ -69,19 +82,5 @@ export function LandingContentRoutePanel({
         </div>
       </div>
     </main>
-  );
-}
-
-function LandingContentFallback({ view }: { view: LandingContentView }) {
-  return (
-    <section className="soft-card mb-6 p-5 sm:p-6">
-      <p className="eyebrow">{view === "landing-assets" ? "Settings" : "Komunikasi"}</p>
-      <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
-        {view === "landing-assets" ? "Landing Assets" : "Review Approval"}
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-        Panel ini lagi tidak tersedia. Dashboard admin utama tetap bisa dipakai.
-      </p>
-    </section>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Check, Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
+import { Check, Eye, EyeOff, Image as ImageIcon, Loader2, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
@@ -9,7 +9,13 @@ import { extractErrorMessage } from "@/lib/errors";
 type LandingAssetRow = {
   _id: string | null;
   slotKey: string;
+  title: string;
   label: string;
+  section: string;
+  description: string;
+  recommendedRatio: string;
+  helperText: string;
+  isRequired: boolean;
   altText: string;
   caption: string;
   isActive: boolean;
@@ -26,6 +32,7 @@ type PublicReviewAdminRow = {
   reviewText: string;
   consentPublic: boolean;
   status: "pending" | "approved" | "rejected";
+  isVisible: boolean;
   createdAt: number;
   approvedAt?: number;
   updatedAt: number;
@@ -50,6 +57,7 @@ export function LandingContentAdminSection({
     adminToken && view === "review-approval" ? { adminToken } : "skip",
   ) as PublicReviewAdminRow[] | undefined;
   const setReviewStatus = useMutation(anyApi.publicReviews.setStatus);
+  const setReviewVisibility = useMutation(anyApi.publicReviews.setVisibility);
 
   const reviewCounts = useMemo(() => {
     const rows = reviews ?? [];
@@ -82,6 +90,19 @@ export function LandingContentAdminSection({
     }
   }
 
+  async function updateReviewVisibility(id: string, isVisible: boolean) {
+    if (!adminToken) {
+      toast.error("Sesi admin tidak valid.");
+      return;
+    }
+    try {
+      await setReviewVisibility({ adminToken, id, isVisible });
+      toast.success(isVisible ? "Review ditampilkan di landing." : "Review disembunyikan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal update visibility review."));
+    }
+  }
+
   return (
     <section className="soft-card mb-6 p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -92,8 +113,8 @@ export function LandingContentAdminSection({
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
             {view === "landing-assets"
-              ? "Upload gambar landing page."
-              : "Moderasi review user untuk landing page."}
+              ? "Kelola visual dan copy pendek untuk public landing page."
+              : "Approve, reject, dan atur review mana yang tampil di landing page."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
@@ -124,12 +145,19 @@ export function LandingContentAdminSection({
       </div>
 
       {view === "landing-assets" ? (
-        <div className="mt-5 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-bold text-[var(--ink)]">Landing Assets</h3>
-            <span className="text-xs text-[var(--ink-muted)]">
-              {assets ? `${assets.length} slot` : "Loading..."}
-            </span>
+        <div className="mt-5 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SummaryCard label="Total Slots" value={assets?.length ?? 0} loading={!assets} />
+            <SummaryCard
+              label="Active Slots"
+              value={assets?.filter((asset) => asset.isActive).length ?? 0}
+              loading={!assets}
+            />
+            <SummaryCard
+              label="Empty Slots"
+              value={assets?.filter((asset) => !asset.hasImage).length ?? 0}
+              loading={!assets}
+            />
           </div>
 
           {assets === undefined ? (
@@ -137,7 +165,7 @@ export function LandingContentAdminSection({
               Memuat slot landing...
             </div>
           ) : (
-            <div className="grid gap-3 xl:grid-cols-2">
+            <div className="grid gap-4 xl:grid-cols-2">
               {assets.map((asset) => (
                 <LandingAssetEditor key={asset.slotKey} adminToken={adminToken} asset={asset} />
               ))}
@@ -189,7 +217,14 @@ export function LandingContentAdminSection({
                           : ""}
                       </p>
                     </div>
-                    <StatusPill status={review.status} />
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <StatusPill status={review.status} />
+                      {review.status === "approved" ? (
+                        <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
+                          {review.isVisible ? "Visible" : "Hidden"}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
                     "{review.reviewText}"
@@ -214,6 +249,20 @@ export function LandingContentAdminSection({
                       Reject
                     </button>
                   </div>
+                  {review.status === "approved" ? (
+                    <button
+                      type="button"
+                      onClick={() => void updateReviewVisibility(review._id, !review.isVisible)}
+                      className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]"
+                    >
+                      {review.isVisible ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                      {review.isVisible ? "Hide dari Landing" : "Show di Landing"}
+                    </button>
+                  ) : null}
                 </article>
               ))
             )}
@@ -232,6 +281,7 @@ function LandingAssetEditor({
   asset: LandingAssetRow;
 }) {
   const [label, setLabel] = useState(asset.label);
+  const [description, setDescription] = useState(asset.description);
   const [altText, setAltText] = useState(asset.altText);
   const [caption, setCaption] = useState(asset.caption);
   const [isActive, setIsActive] = useState(asset.isActive);
@@ -240,9 +290,11 @@ function LandingAssetEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const generateUploadUrl = useMutation(anyApi.landingAssets.generateUploadUrl);
   const upsertAsset = useMutation(anyApi.landingAssets.upsert);
+  const removeImage = useMutation(anyApi.landingAssets.removeImage);
 
   useEffect(() => {
     setLabel(asset.label);
+    setDescription(asset.description);
     setAltText(asset.altText);
     setCaption(asset.caption);
     setIsActive(asset.isActive);
@@ -259,6 +311,7 @@ function LandingAssetEditor({
         adminToken,
         slotKey: asset.slotKey,
         label,
+        description,
         altText,
         caption,
         isActive,
@@ -300,9 +353,26 @@ function LandingAssetEditor({
     }
   }
 
+  async function remove() {
+    if (!adminToken) {
+      toast.error("Sesi admin tidak valid.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await removeImage({ adminToken, slotKey: asset.slotKey });
+      setIsActive(false);
+      toast.success("Image slot dihapus dan dinonaktifkan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal hapus image slot."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-      <div className="grid gap-3 sm:grid-cols-[112px_minmax(0,1fr)]">
+    <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+      <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
         <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
           {asset.imageUrl ? (
             <img src={asset.imageUrl} alt="" className="h-full w-full object-cover" />
@@ -310,6 +380,7 @@ function LandingAssetEditor({
             <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
               <ImageIcon className="h-5 w-5" />
               <span className="text-[10px] font-semibold leading-tight">Belum ada image</span>
+              <span className="text-[10px] leading-tight">{asset.recommendedRatio}</span>
             </div>
           )}
         </div>
@@ -317,7 +388,7 @@ function LandingAssetEditor({
         <div className="min-w-0 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              {asset.slotKey}
+              {asset.section}
             </p>
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
               <input
@@ -329,11 +400,28 @@ function LandingAssetEditor({
               Active
             </label>
           </div>
+          <div>
+            <h3 className="text-base font-bold text-[var(--ink)]">{asset.title}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              {asset.helperText}
+            </p>
+            <p className="mt-1 text-[11px] font-semibold text-[var(--ink-muted)]">
+              Ratio rekomendasi: {asset.recommendedRatio}
+              {asset.isRequired ? " · Required" : ""}
+            </p>
+          </div>
 
-          <Field label="Label">
+          <Field label="Title">
             <input
               value={label}
               onChange={(event) => setLabel(event.target.value)}
+              className="soft-input min-h-11 text-sm"
+            />
+          </Field>
+          <Field label="Description">
+            <input
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
               className="soft-input min-h-11 text-sm"
             />
           </Field>
@@ -344,7 +432,7 @@ function LandingAssetEditor({
               className="soft-input min-h-11 text-sm"
             />
           </Field>
-          <Field label="Caption / note">
+          <Field label="Caption">
             <input
               value={caption}
               onChange={(event) => setCaption(event.target.value)}
@@ -354,7 +442,7 @@ function LandingAssetEditor({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <input
           ref={fileInputRef}
           type="file"
@@ -376,7 +464,7 @@ function LandingAssetEditor({
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          Replace
+          {asset.hasImage ? "Replace" : "Upload"}
         </button>
         <button
           type="button"
@@ -387,8 +475,38 @@ function LandingAssetEditor({
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Save
         </button>
+        <button
+          type="button"
+          onClick={() => void remove()}
+          disabled={saving || uploading || !asset.hasImage}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-sm font-semibold text-rose-700 disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" />
+          Remove
+        </button>
       </div>
     </article>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  loading,
+}: {
+  label: string;
+  value: number;
+  loading: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+      <p className="text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+        {label}
+      </p>
+      <p className="mt-2 text-2xl font-bold leading-none text-[var(--ink)]">
+        {loading ? "..." : value}
+      </p>
+    </div>
   );
 }
 

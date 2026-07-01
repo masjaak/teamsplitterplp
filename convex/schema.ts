@@ -423,6 +423,7 @@ export default defineSchema({
     reviewText: v.string(),
     consentPublic: v.boolean(),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    isVisible: v.optional(v.boolean()),
     approvedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -435,6 +436,11 @@ export default defineSchema({
   landingImageAssets: defineTable({
     slotKey: v.string(),
     label: v.string(),
+    section: v.optional(v.string()),
+    description: v.optional(v.string()),
+    recommendedRatio: v.optional(v.string()),
+    helperText: v.optional(v.string()),
+    isRequired: v.optional(v.boolean()),
     altText: v.string(),
     caption: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
@@ -445,6 +451,22 @@ export default defineSchema({
   })
     .index("by_slotKey", ["slotKey"])
     .index("by_isActive", ["isActive"]),
+
+  analyticsEvents: defineTable({
+    eventType: v.union(
+      v.literal("landing_view"),
+      v.literal("app_open"),
+      v.literal("sign_in_seen"),
+    ),
+    path: v.string(),
+    referrer: v.optional(v.string()),
+    anonymousSessionId: v.optional(v.string()),
+    clerkUserId: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_eventType", ["eventType"])
+    .index("by_eventType_createdAt", ["eventType", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
 
   // ---------------------------------------------------------------------------
   // Phase 2 supporting — Community Settings (singleton row).
