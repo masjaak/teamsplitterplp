@@ -16,7 +16,9 @@ import {
   RadioTower,
   ShieldCheck,
   Shuffle,
+  Swords,
   Trophy,
+  Users,
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode } from "react";
 
@@ -311,6 +313,16 @@ export function PublicLandingContent({
               tertata.
             </p>
           </div>
+          <div className="landing-editorial-poster" aria-label="Pak Login Pak community card">
+            <div className="landing-poster-media">
+              <img src="/plp-logo.png" alt="" />
+              <span>PLP</span>
+            </div>
+            <div className="landing-poster-caption">
+              <strong>MLBB after hours</strong>
+              <p>Mabar malam, bracket jalan, obrolan tetap dewasa.</p>
+            </div>
+          </div>
           <div className="landing-community-cards">
             {communityCards.map((card) => (
               <FeatureCard key={card.title} {...card} />
@@ -382,10 +394,12 @@ export function PublicLandingContent({
             Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
             provinsi yang mulai ramai, tetap aman untuk member.
           </p>
-          <Link to="/distribution-map" className="landing-button landing-button-dark">
-            Lihat Distribution Map
-            <ChevronRight className="h-4 w-4" />
-          </Link>
+          <div className="landing-map-actions">
+            <Link to="/distribution-map" className="landing-button landing-button-dark">
+              Lihat Distribution Map
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
         <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
           <div className="landing-map-board-head">
@@ -408,11 +422,19 @@ export function PublicLandingContent({
               </div>
             )}
           </div>
-          <div className="landing-map-stat">
-            <strong>
-              {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "Nusantara"}
-            </strong>
-            <span>Provinsi terpantau</span>
+          <div className="landing-map-stats">
+            <div className="landing-map-stat">
+              <strong>
+                {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
+              </strong>
+              <span>Member terdata</span>
+            </div>
+            <div className="landing-map-stat">
+              <strong>
+                {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "ID"}
+              </strong>
+              <span>Provinsi terpantau</span>
+            </div>
           </div>
         </div>
       </SectionShell>
@@ -498,9 +520,6 @@ function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
             </Link>
           ))}
         </nav>
-        <Link to="/sign-in" className="landing-nav-cta">
-          Masuk PLP Apps
-        </Link>
       </header>
 
       <div className="landing-hero-grid">
@@ -525,6 +544,25 @@ function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
             </Link>
           </div>
         </div>
+        <aside className="landing-hero-panel" aria-label="PLP match night preview">
+          <div className="landing-hero-panel-top">
+            <img src="/plp-logo.png" alt="" />
+            <span>Match night</span>
+          </div>
+          <strong>Room dibuka, team dibagi, bapak-bapak tinggal login.</strong>
+          <div className="landing-hero-mini-grid">
+            <span>
+              <Users className="h-4 w-4" aria-hidden />
+              Member
+            </span>
+            <b>Solid</b>
+            <span>
+              <Swords className="h-4 w-4" aria-hidden />
+              Match
+            </span>
+            <b>Ready</b>
+          </div>
+        </aside>
       </div>
 
       <div className="landing-stat-strip" aria-label="Ringkasan PLP">

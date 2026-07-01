@@ -57,6 +57,8 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("landing-hero");
     expect(source).toContain("/images/plp-hero-app.png");
     expect(source).toContain("landing-hero-bg");
+    expect(source).toContain("landing-hero-panel");
+    expect(source).toContain("landing-editorial-poster");
     expect(source).toContain("landing-dotted");
     expect(source).toContain("landing-faq-row");
     expect(source).toContain("PAKLOGINPAK");
@@ -66,6 +68,16 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("YouTube");
     expect(source).toContain("Threads");
     expect(source).toContain("Discord");
+  });
+
+  it("keeps only one primary app CTA inside the hero area", () => {
+    const heroStart = source.indexOf("function Hero");
+    const heroEnd = source.indexOf("function SectionShell", heroStart);
+    const heroSource = source.slice(heroStart, heroEnd);
+
+    expect(heroSource).toContain("Masuk PLP Apps");
+    expect(heroSource.match(/Masuk PLP Apps/g)).toHaveLength(1);
+    expect(heroSource).not.toContain("landing-nav-cta");
   });
 
   it("previews the real public distribution snapshot instead of fake map pins", () => {
@@ -102,14 +114,11 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps landing typography and cards in a controlled web scale", () => {
-    expect(styles).toContain("--landing-hero-title: clamp(2rem, 3.35vw, 3.1rem);");
-    expect(styles).toContain("--landing-section-title: clamp(1.4rem, 2.05vw, 2rem);");
+    expect(styles).toContain("--landing-hero-title: clamp(2.6rem, 6.2vw, 6.4rem);");
+    expect(styles).toContain("--landing-section-title: clamp(1.9rem, 3.7vw, 4.25rem);");
     expect(styles).toContain("--landing-card-title: clamp(0.94rem, 1vw, 1.04rem);");
-    expect(styles).toContain("white-space: nowrap;");
+    expect(styles).toContain("overflow-wrap: break-word;");
     expect(styles).toContain("border-radius: 16px;");
-    expect(styles).not.toContain("font-size: clamp(2.25rem, 5.2vw, 5rem);");
-    expect(styles).not.toContain("font-size: clamp(3rem, 6.7vw, 5.85rem);");
-    expect(styles).not.toContain("font-size: clamp(2.35rem, 4.9vw, 4.6rem);");
     expect(styles).not.toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
   });
 
@@ -133,8 +142,9 @@ describe("PublicLanding content contract", () => {
   it("keeps comfortable CTA and map frame spacing", () => {
     expect(styles).toContain(".landing-button {\n  display: inline-flex;");
     expect(styles).toContain("max-width: 100%;");
-    expect(styles).toContain(".landing-map-copy .landing-button {\n  margin-top: 22px;");
-    expect(styles).toContain("padding: clamp(14px, 2vw, 22px);");
+    expect(styles).toContain(".landing-map-actions {\n  margin-top: clamp(28px, 3.5vw, 46px);");
+    expect(styles).toContain("padding: clamp(18px, 2.6vw, 32px);");
     expect(styles).toContain("min-height: clamp(220px, 30vw, 340px);");
+    expect(styles).toContain(".landing-map-stats");
   });
 });
