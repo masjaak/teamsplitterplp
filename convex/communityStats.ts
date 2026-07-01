@@ -32,6 +32,23 @@ type PublicRoomRow = {
   status: string;
 };
 
+function buildDailyTrend(timestamps: number[], days = 7) {
+  const now = Date.now();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  const startMs = start.getTime();
+  const buckets = Array.from({ length: days }, () => 0);
+
+  for (const timestamp of timestamps) {
+    if (timestamp < startMs) continue;
+    const index = Math.floor((timestamp - startMs) / (24 * 60 * 60 * 1000));
+    if (index >= 0 && index < days) buckets[index] += 1;
+  }
+
+  return buckets;
+}
+
 export function filterPublicActiveRooms<T extends PublicRoomRow>(rooms: readonly T[]): T[] {
   return rooms
     .filter((room) => room.status !== ROOM_STATUS.archived)
@@ -197,6 +214,7 @@ export const getAdminDashboardStats = query({
         total: landingViews.length,
         today: landingViews.filter((event) => event.createdAt >= todayMs).length,
         last7d: landingViews.filter((event) => event.createdAt >= sevenDaysAgoMs).length,
+        trend7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
       },
       appOpens: {
         total: appOpens.length,
@@ -206,6 +224,12 @@ export const getAdminDashboardStats = query({
             .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
             .map((event) => event.clerkUserId),
         ).size,
+        trend7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
+      },
+      trends: {
+        signedUsers7d: buildDailyTrend(profiles.map((profile) => profile.createdAt)),
+        landingViews7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
+        appOpens7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
       },
       reviews: {
         pending: pendingReviews,

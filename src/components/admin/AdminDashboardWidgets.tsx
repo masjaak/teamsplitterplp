@@ -6,6 +6,7 @@
 
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Calendar,
@@ -33,8 +34,14 @@ export type DashboardStats = {
   };
   todayRsvp: { yes: number; maybe: number; no: number; total: number };
   pushSubscribers: number;
-  landingViews?: { total: number; today: number; last7d: number };
-  appOpens?: { total: number; last24h: number; activeUsersLast24h: number };
+  landingViews?: { total: number; today: number; last7d: number; trend7d?: number[] };
+  appOpens?: {
+    total: number;
+    last24h: number;
+    activeUsersLast24h: number;
+    trend7d?: number[];
+  };
+  trends?: { signedUsers7d: number[]; landingViews7d: number[]; appOpens7d: number[] };
   reviews?: { pending: number; approvedVisible: number };
   landingAssets?: { totalSlots: number; activeSlots: number; emptySlots: number };
   lastAnnouncement: {
@@ -51,8 +58,13 @@ const EMPTY_STATS: DashboardStats = {
   brackets: { total: 0, draft: 0, active: 0, finished: 0 },
   todayRsvp: { yes: 0, maybe: 0, no: 0, total: 0 },
   pushSubscribers: 0,
-  landingViews: { total: 0, today: 0, last7d: 0 },
-  appOpens: { total: 0, last24h: 0, activeUsersLast24h: 0 },
+  landingViews: { total: 0, today: 0, last7d: 0, trend7d: [0, 0, 0, 0, 0, 0, 0] },
+  appOpens: { total: 0, last24h: 0, activeUsersLast24h: 0, trend7d: [0, 0, 0, 0, 0, 0, 0] },
+  trends: {
+    signedUsers7d: [0, 0, 0, 0, 0, 0, 0],
+    landingViews7d: [0, 0, 0, 0, 0, 0, 0],
+    appOpens7d: [0, 0, 0, 0, 0, 0, 0],
+  },
   reviews: { pending: 0, approvedVisible: 0 },
   landingAssets: { totalSlots: 5, activeSlots: 0, emptySlots: 5 },
   lastAnnouncement: null,
@@ -95,8 +107,18 @@ export function AdminDashboardWidgets() {
     ? formatRelativeTime(displayedStats.lastAnnouncement.sentAt)
     : null;
 
-  const landingViews = displayedStats.landingViews ?? { total: 0, today: 0, last7d: 0 };
-  const appOpens = displayedStats.appOpens ?? { total: 0, last24h: 0, activeUsersLast24h: 0 };
+  const landingViews = displayedStats.landingViews ?? {
+    total: 0,
+    today: 0,
+    last7d: 0,
+    trend7d: EMPTY_STATS.trends?.landingViews7d,
+  };
+  const appOpens = displayedStats.appOpens ?? {
+    total: 0,
+    last24h: 0,
+    activeUsersLast24h: 0,
+    trend7d: EMPTY_STATS.trends?.appOpens7d,
+  };
   const reviews = displayedStats.reviews ?? { pending: 0, approvedVisible: 0 };
   const landingAssets = displayedStats.landingAssets ?? {
     totalSlots: 5,
@@ -116,6 +138,7 @@ export function AdminDashboardWidgets() {
               ? `+${displayedStats.members.newLast24h} dalam 24 jam`
               : `${displayedStats.members.newLast30d} baru dalam 30 hari`
           }
+          trend={displayedStats.trends?.signedUsers7d ?? EMPTY_STATS.trends!.signedUsers7d}
           tone="ink"
         />
         <Widget
@@ -123,6 +146,7 @@ export function AdminDashboardWidgets() {
           label="Landing Views"
           value={landingViews.today}
           sub={`${landingViews.last7d} dalam 7 hari · ${landingViews.total} total`}
+          trend={landingViews.trend7d ?? displayedStats.trends?.landingViews7d}
           tone="emerald"
         />
         <Widget
@@ -130,15 +154,18 @@ export function AdminDashboardWidgets() {
           label="App Opens"
           value={appOpens.last24h}
           sub={`${appOpens.activeUsersLast24h} active users 24 jam · ${appOpens.total} total`}
+          trend={appOpens.trend7d ?? displayedStats.trends?.appOpens7d}
           tone="amber"
         />
-        <Widget
-          icon={MessageSquareText}
-          label="Pending Reviews"
-          value={reviews.pending}
-          sub={`${reviews.approvedVisible} approved tampil di landing`}
-          tone="purple"
-        />
+        <Link to="/admin/review-approval" className="block">
+          <Widget
+            icon={MessageSquareText}
+            label="Pending Approval"
+            value={reviews.pending}
+            sub={`${reviews.approvedVisible} approved tampil di landing`}
+            tone="purple"
+          />
+        </Link>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -257,12 +284,14 @@ function Widget({
   label,
   value,
   sub,
+  trend,
   tone,
 }: {
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   label: string;
   value: number;
   sub: string;
+  trend?: number[];
   tone: Tone;
 }) {
   const style = TONE_STYLES[tone];
@@ -285,7 +314,51 @@ function Widget({
       </div>
       <p className="mt-2 text-2xl font-bold leading-none text-[var(--ink)]">{value}</p>
       <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">{sub}</p>
+      {trend ? <Sparkline values={trend} tone={tone} /> : null}
     </div>
+  );
+}
+
+function Sparkline({ values, tone }: { values: number[]; tone: Tone }) {
+  const cleanValues = values.length > 0 ? values : [0, 0, 0, 0, 0, 0, 0];
+  const max = Math.max(...cleanValues, 1);
+  const width = 160;
+  const height = 44;
+  const step = cleanValues.length > 1 ? width / (cleanValues.length - 1) : width;
+  const points = cleanValues
+    .map((value, index) => {
+      const x = index * step;
+      const y = height - 6 - (value / max) * (height - 12);
+      return `${x},${y}`;
+    })
+    .join(" ");
+  const stroke =
+    tone === "emerald"
+      ? "#047857"
+      : tone === "amber"
+        ? "#b45309"
+        : tone === "purple"
+          ? "#6d28d9"
+          : "#0f2742";
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="mt-3 h-11 w-full text-[var(--ink-muted)]"
+      role="img"
+      aria-label="Trend 7 hari"
+      preserveAspectRatio="none"
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.9"
+      />
+    </svg>
   );
 }
 

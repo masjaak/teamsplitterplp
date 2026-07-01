@@ -1080,10 +1080,18 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-6xl">
+        <AdminNav
+          currentPath="/admin"
+          selectedRoomCode={selectedRoom?.roomCode}
+          adminName={adminLabel}
+        />
+
         <header className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="hero-display-md">Admin Split Team</h1>
+              <h1 className="text-[26px] font-bold leading-tight text-[var(--ink)]">
+                Admin Split Team
+              </h1>
               <p className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base">
                 Buat room mabar, share form link, kurasi player, lalu split team.
               </p>
@@ -1108,14 +1116,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
         <AdminDashboardWidgets />
-
-        <section className="soft-card mb-6 p-4 sm:p-5">
-          <div className="mb-4">
-            <p className="eyebrow">Management</p>
-            <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Admin Tools</h2>
-          </div>
-          <AdminNav currentPath="/admin" selectedRoomCode={selectedRoom?.roomCode} />
-        </section>
 
         <AdminAnnouncementsSection />
 

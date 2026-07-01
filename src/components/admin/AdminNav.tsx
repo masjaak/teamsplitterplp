@@ -1,34 +1,26 @@
-// AdminNav — grouped, config-driven admin navigation.
-//
-// Rendered at the top of every admin page. Reads from
-// `ADMIN_NAV_GROUPS` (lib/admin-nav.ts) so adding a new admin route
-// = one config entry, no JSX change needed here.
-//
-// Visual contract:
-//   - Desktop: 5-column responsive grid per group, group heading above
-//   - Mobile:  flex-wrap chips per group, group heading above
-//   - Active item: filled (var(--ink) bg) for unmissable feedback
-//   - Inactive item: outlined secondary, hover lifts to surface-frame
-//
-// Hidden items: `requiresRoom: true` items (currently Bracket Match)
-// disappear when no room is selected — we don't want a dead link.
+// AdminNav — top admin tool bar.
 import { Link } from "@tanstack/react-router";
+import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   BarChart3,
+  Bell,
   Crown,
   DatabaseBackup,
   ImageIcon,
   LayoutDashboard,
   Megaphone,
   MessageSquareText,
+  Search,
   Settings,
   Shield,
   ShieldCheck,
   Trophy,
+  UserRound,
   Users,
 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import {
@@ -61,46 +53,79 @@ type Props = {
   currentPath: string;
   /** Pass selectedRoom?.roomCode so Bracket Match link works. */
   selectedRoomCode?: string;
+  adminName?: string;
 };
 
-export function AdminNav({ currentPath, selectedRoomCode }: Props) {
+export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
+  const [query, setQuery] = useState("");
+  const adminToken = getAdminToken();
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleItems = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+        .map((item) => ({
+          item,
+          href: resolveAdminNavHref(item, selectedRoomCode),
+        }))
+        .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null)
+        .filter(({ item }) => {
+          if (!normalizedQuery) return true;
+          return `${item.label} ${item.description ?? ""}`.toLowerCase().includes(normalizedQuery);
+        }),
+    [normalizedQuery, selectedRoomCode],
+  );
+  const { user } = useUser();
+  const currentAdmin = useQuery(
+    anyApi.auth.getCurrentAdmin,
+    adminToken ? { adminToken } : "skip",
+  ) as { _id: string; username: string; label: string } | null | undefined;
+  const displayName =
+    adminName?.trim() ||
+    currentAdmin?.label?.trim() ||
+    currentAdmin?.username?.trim() ||
+    user?.fullName?.trim() ||
+    user?.username?.trim() ||
+    user?.firstName?.trim() ||
+    "Admin";
+  const initials = getInitials(displayName);
+
   return (
-    <nav aria-label="Admin navigation" className="space-y-4">
-      {ADMIN_NAV_GROUPS.map((group) => {
-        // Pre-resolve hrefs so `requiresRoom` items can be filtered
-        // out cleanly without rendering placeholder buttons.
-        const visible = group.items
-          .map((item) => ({
-            item,
-            href: resolveAdminNavHref(item, selectedRoomCode),
-          }))
-          .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null);
+    <header className="sticky top-3 z-20 mb-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-3 shadow-sm backdrop-blur">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/admin" className="flex shrink-0 items-center gap-2" aria-label="Admin PLP">
+            <img
+              src="/plp-logo.png"
+              alt="Pak Login Pak"
+              className="h-10 w-10 rounded-xl object-contain"
+            />
+            <span className="hidden text-sm font-bold text-[var(--ink)] sm:inline">
+              Pak Login Pak
+            </span>
+          </Link>
 
-        if (visible.length === 0) return null;
-
-        return (
-          <section key={group.id} className="space-y-2">
-            <h2 className="px-1 text-[10px] font-bold tracking-[0.18em] text-[var(--ink-muted)] uppercase">
-              {group.label}
-            </h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {visible.map(({ item, href }) => {
-                const Icon = item.icon ? ICONS[item.icon] : null;
-                const active = isAdminNavItemActive(item.href, currentPath);
-                return (
-                  <Link
-                    key={item.href}
-                    to={href}
-                    className={
-                      "group relative flex flex-col gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors " +
-                      (active
-                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-sm"
-                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)]")
-                    }
-                    aria-current={active ? "page" : undefined}
-                    title={item.description}
-                  >
-                    <span className="flex items-center gap-1.5">
+          <nav
+            aria-label="Admin tool navigation"
+            className="min-w-0 flex-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <div className="flex min-w-max items-center gap-2 pr-1">
+              {visibleItems.length > 0 ? (
+                visibleItems.map(({ item, href }) => {
+                  const Icon = item.icon ? ICONS[item.icon] : null;
+                  const active = isAdminNavItemActive(item.href, currentPath);
+                  return (
+                    <Link
+                      key={item.href}
+                      to={href}
+                      className={
+                        "relative inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors " +
+                        (active
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-sm"
+                          : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)] hover:text-[var(--ink)]")
+                      }
+                      aria-current={active ? "page" : undefined}
+                      title={item.description}
+                    >
                       {Icon ? (
                         <Icon
                           className={
@@ -109,35 +134,68 @@ export function AdminNav({ currentPath, selectedRoomCode }: Props) {
                           }
                         />
                       ) : null}
-                      <span className="truncate text-xs font-bold">{item.label}</span>
-                    </span>
-                    {item.description ? (
-                      <span
-                        className={
-                          "truncate text-[10px] " +
-                          (active ? "text-[var(--surface)]/80" : "text-[var(--ink-muted)]")
-                        }
-                      >
-                        {item.description}
-                      </span>
-                    ) : null}
-                    {item.badge === "pendingReviews" ? (
-                      <RouteErrorBoundary fallback={null}>
-                        <PendingReviewBadge active={active} />
-                      </RouteErrorBoundary>
-                    ) : null}
-                  </Link>
-                );
-              })}
+                      {item.label}
+                      {item.badge === "pendingReviews" ? (
+                        <RouteErrorBoundary fallback={null}>
+                          <PendingReviewBadge active={active} compact />
+                        </RouteErrorBoundary>
+                      ) : null}
+                    </Link>
+                  );
+                })
+              ) : (
+                <span className="rounded-full border border-dashed border-[var(--line)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  Menu tidak ketemu
+                </span>
+              )}
             </div>
-          </section>
-        );
-      })}
-    </nav>
+          </nav>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center xl:shrink-0">
+          <label className="relative block sm:w-[280px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="soft-input min-h-10 w-full rounded-full pl-9 text-sm"
+              placeholder="Cari menu admin..."
+            />
+          </label>
+
+          <RouteErrorBoundary fallback={null}>
+            <NotificationBell />
+          </RouteErrorBoundary>
+
+          <div className="flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1">
+            {user?.imageUrl ? (
+              <img
+                src={user.imageUrl}
+                alt=""
+                className="h-8 w-8 rounded-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-xs font-bold text-[var(--surface)]">
+                {initials || <UserRound className="h-4 w-4" />}
+              </span>
+            )}
+            <span className="min-w-0 pr-2">
+              <span className="block max-w-[150px] truncate text-sm font-bold leading-tight text-[var(--ink)]">
+                {displayName}
+              </span>
+              <span className="block text-[10px] font-semibold leading-tight text-[var(--ink-muted)]">
+                Admin
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }
 
-function PendingReviewBadge({ active }: { active: boolean }) {
+function PendingReviewBadge({ active, compact = false }: { active: boolean; compact?: boolean }) {
   const adminToken = getAdminToken();
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
@@ -149,7 +207,9 @@ function PendingReviewBadge({ active }: { active: boolean }) {
   return (
     <span
       className={
-        "absolute right-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none " +
+        (compact
+          ? "-mr-1 ml-0.5 inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none "
+          : "absolute right-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ") +
         (active ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-amber-500 text-white")
       }
       aria-label={`${pendingReviewCount} pending review`}
@@ -157,4 +217,39 @@ function PendingReviewBadge({ active }: { active: boolean }) {
       {pendingReviewCount}
     </span>
   );
+}
+
+function NotificationBell() {
+  const adminToken = getAdminToken();
+  const pendingReviewCount = useQuery(
+    anyApi.publicReviews.pendingCount,
+    adminToken ? { adminToken } : "skip",
+  ) as number | undefined;
+
+  return (
+    <Link
+      to="/admin/review-approval"
+      className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] hover:border-[var(--ink-muted)]"
+      title="Review Approval"
+      aria-label={
+        pendingReviewCount && pendingReviewCount > 0
+          ? `${pendingReviewCount} review pending`
+          : "Review Approval"
+      }
+    >
+      <Bell className="h-4 w-4" />
+      {pendingReviewCount && pendingReviewCount > 0 ? (
+        <span className="absolute -right-1 -top-1 inline-flex min-w-5 justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+          {pendingReviewCount}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AD";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
