@@ -163,6 +163,7 @@ export function AdminDashboardWidgets() {
             label="Pending Approval"
             value={reviews.pending}
             sub={`${reviews.approvedVisible} approved tampil di landing`}
+            trend={Array.from({ length: 7 }, () => reviews.pending)}
             tone="purple"
           />
         </Link>
@@ -272,11 +273,26 @@ export function AdminDashboardWidgets() {
 
 type Tone = "ink" | "emerald" | "amber" | "purple";
 
-const TONE_STYLES: Record<Tone, { bg: string; text: string }> = {
-  ink: { bg: "bg-[var(--ink)]/8", text: "text-[var(--ink)]" },
-  emerald: { bg: "bg-emerald-500/15", text: "text-emerald-700" },
-  amber: { bg: "bg-amber-500/15", text: "text-amber-700" },
-  purple: { bg: "bg-purple-500/15", text: "text-purple-700" },
+const TONE_STYLES: Record<Tone, { bg: string; text: string; stroke: string; fill: string }> = {
+  ink: { bg: "bg-[var(--ink)]/8", text: "text-[var(--ink)]", stroke: "#0f2742", fill: "#0f2742" },
+  emerald: {
+    bg: "bg-emerald-500/15",
+    text: "text-emerald-700",
+    stroke: "#047857",
+    fill: "#047857",
+  },
+  amber: {
+    bg: "bg-amber-500/15",
+    text: "text-amber-700",
+    stroke: "#b45309",
+    fill: "#b45309",
+  },
+  purple: {
+    bg: "bg-purple-500/15",
+    text: "text-purple-700",
+    stroke: "#6d28d9",
+    fill: "#6d28d9",
+  },
 };
 
 function Widget({
@@ -296,7 +312,7 @@ function Widget({
 }) {
   const style = TONE_STYLES[tone];
   return (
-    <div className="soft-card p-4">
+    <div className="soft-card flex h-full min-h-[172px] flex-col p-4">
       <div className="flex items-center gap-2">
         <div
           className={
@@ -313,53 +329,72 @@ function Widget({
         </p>
       </div>
       <p className="mt-2 text-2xl font-bold leading-none text-[var(--ink)]">{value}</p>
-      <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">{sub}</p>
-      {trend ? <Sparkline values={trend} tone={tone} /> : null}
+      <p className="mt-1.5 min-h-8 text-[11px] leading-snug text-[var(--ink-muted)]">{sub}</p>
+      <Sparkline values={trend ?? []} tone={tone} />
     </div>
   );
 }
 
 function Sparkline({ values, tone }: { values: number[]; tone: Tone }) {
   const cleanValues = values.length > 0 ? values : [0, 0, 0, 0, 0, 0, 0];
+  const hasSignal = cleanValues.some((value) => value > 0);
   const max = Math.max(...cleanValues, 1);
+  const min = Math.min(...cleanValues);
+  const range = Math.max(max - min, 1);
   const width = 160;
-  const height = 44;
+  const height = 52;
   const step = cleanValues.length > 1 ? width / (cleanValues.length - 1) : width;
-  const points = cleanValues
-    .map((value, index) => {
-      const x = index * step;
-      const y = height - 6 - (value / max) * (height - 12);
-      return `${x},${y}`;
-    })
-    .join(" ");
-  const stroke =
-    tone === "emerald"
-      ? "#047857"
-      : tone === "amber"
-        ? "#b45309"
-        : tone === "purple"
-          ? "#6d28d9"
-          : "#0f2742";
+  const points = cleanValues.map((value, index) => ({
+    x: index * step,
+    y: hasSignal ? height - 8 - ((value - min) / range) * (height - 18) : height / 2,
+  }));
+  const linePath = buildSmoothPath(points);
+  const areaPath = `${linePath} L ${width},${height - 4} L 0,${height - 4} Z`;
+  const style = TONE_STYLES[tone];
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="mt-3 h-11 w-full text-[var(--ink-muted)]"
-      role="img"
-      aria-label="Trend 7 hari"
-      preserveAspectRatio="none"
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke={stroke}
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity="0.9"
-      />
-    </svg>
+    <div className="mt-auto pt-3">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-[52px] w-full text-[var(--ink-muted)]"
+        role="img"
+        aria-label={hasSignal ? "Trend 7 hari" : "Belum ada data 7 hari"}
+        preserveAspectRatio="none"
+      >
+        <path d={areaPath} fill={style.fill} opacity={hasSignal ? "0.08" : "0"} />
+        <path
+          d={linePath}
+          fill="none"
+          stroke={style.stroke}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={hasSignal ? undefined : "5 6"}
+          opacity={hasSignal ? "0.92" : "0.35"}
+        />
+      </svg>
+      {!hasSignal ? (
+        <p className="mt-1 text-[10px] font-semibold text-[var(--ink-muted)]">
+          Belum ada data 7 hari.
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+function buildSmoothPath(points: Array<{ x: number; y: number }>) {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x},${points[0].y}`;
+  const commands = [`M ${points[0].x},${points[0].y}`];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = points[i - 1];
+    const current = points[i];
+    const controlOffset = (current.x - prev.x) / 2;
+    commands.push(
+      `C ${prev.x + controlOffset},${prev.y} ${current.x - controlOffset},${current.y} ${current.x},${current.y}`,
+    );
+  }
+  return commands.join(" ");
 }
 
 function Pill({ label, tone }: { label: string; tone: Tone }) {

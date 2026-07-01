@@ -260,7 +260,6 @@ export const upsert = mutation({
     }
 
     const id = await ctx.db.insert("landingImageAssets", {
-      slotKey,
       createdAt: now,
       ...patch,
     });

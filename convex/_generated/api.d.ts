@@ -10,6 +10,7 @@
 
 import type * as active_team_guard from "../active_team_guard.js";
 import type * as admin_auth from "../admin_auth.js";
+import type * as analytics from "../analytics.js";
 import type * as attendance from "../attendance.js";
 import type * as attendanceActions from "../attendanceActions.js";
 import type * as auditLogs from "../auditLogs.js";
@@ -26,6 +27,7 @@ import type * as crons from "../crons.js";
 import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
+import type * as landingAssets from "../landingAssets.js";
 import type * as manual_room_player from "../manual_room_player.js";
 import type * as memberDatabase from "../memberDatabase.js";
 import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
@@ -68,6 +70,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
   admin_auth: typeof admin_auth;
+  analytics: typeof analytics;
   attendance: typeof attendance;
   attendanceActions: typeof attendanceActions;
   auditLogs: typeof auditLogs;
@@ -84,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   dataStrip: typeof dataStrip;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
+  landingAssets: typeof landingAssets;
   manual_room_player: typeof manual_room_player;
   memberDatabase: typeof memberDatabase;
   memberDatabaseAdmin: typeof memberDatabaseAdmin;

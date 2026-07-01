@@ -20,7 +20,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import {
@@ -58,6 +58,8 @@ type Props = {
 
 export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
   const [query, setQuery] = useState("");
+  const navRef = useRef<HTMLElement | null>(null);
+  const activeItemRef = useRef<HTMLAnchorElement | null>(null);
   const adminToken = getAdminToken();
   const normalizedQuery = query.trim().toLowerCase();
   const visibleItems = useMemo(
@@ -89,10 +91,24 @@ export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
     "Admin";
   const initials = getInitials(displayName);
 
+  useEffect(() => {
+    activeItemRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [currentPath, normalizedQuery]);
+
+  function handleNavWheel(event: React.WheelEvent<HTMLElement>) {
+    if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.currentTarget.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }
+
   return (
     <header className="sticky top-3 z-20 mb-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-3 shadow-sm backdrop-blur">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 xl:flex-1">
           <Link to="/admin" className="flex shrink-0 items-center gap-2" aria-label="Admin PLP">
             <img
               src="/plp-logo.png"
@@ -105,8 +121,10 @@ export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
           </Link>
 
           <nav
+            ref={navRef}
             aria-label="Admin tool navigation"
-            className="min-w-0 flex-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onWheel={handleNavWheel}
+            className="min-w-0 flex-1 touch-pan-x overflow-x-auto overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <div className="flex min-w-max items-center gap-2 pr-1">
               {visibleItems.length > 0 ? (
@@ -116,9 +134,10 @@ export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
                   return (
                     <Link
                       key={item.href}
+                      ref={active ? activeItemRef : undefined}
                       to={href}
                       className={
-                        "relative inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors " +
+                        "relative inline-flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action)] " +
                         (active
                           ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-sm"
                           : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)] hover:text-[var(--ink)]")

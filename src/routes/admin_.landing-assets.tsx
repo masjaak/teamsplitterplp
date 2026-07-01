@@ -1,6 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
@@ -39,19 +38,13 @@ export function LandingContentRoutePanel({
 
   return (
     <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-6xl py-6">
+      <div className="page-frame mx-auto max-w-7xl py-6">
         <AdminNav currentPath={currentPath} />
 
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-        </Link>
-
-        <div className="mt-6">
+        <div>
           <LandingContentAdminSection
             view={view}
+            showViewSwitcher={false}
             onViewChange={(nextView) => {
               void navigate({
                 to:
