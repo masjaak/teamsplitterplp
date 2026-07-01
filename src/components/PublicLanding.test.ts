@@ -59,6 +59,7 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("landing-hero-bg");
     expect(source).toContain("landing-hero-panel");
     expect(source).toContain("landing-editorial-poster");
+    expect(source).toContain("landing-image-slot");
     expect(source).toContain("landing-dotted");
     expect(source).toContain("landing-faq-row");
     expect(source).toContain("PAKLOGINPAK");
@@ -86,6 +87,9 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("@/components/distribution-map/DistributionMap");
     expect(source).toContain("<LandingDistributionMap");
     expect(source).toContain("landing-map-visual-frame");
+    expect(source).toContain("Provinsi Terpantau");
+    expect(source).toContain("Kota Terpantau");
+    expect(source).toContain("Member Terdata");
     expect(source).not.toContain("landing-map-route");
     expect(source).not.toContain("landing-map-city-list");
     expect(source).not.toContain("pin-one");
@@ -114,11 +118,11 @@ describe("PublicLanding content contract", () => {
   });
 
   it("keeps landing typography and cards in a controlled web scale", () => {
-    expect(styles).toContain("--landing-hero-title: clamp(2.6rem, 6.2vw, 6.4rem);");
-    expect(styles).toContain("--landing-section-title: clamp(1.9rem, 3.7vw, 4.25rem);");
-    expect(styles).toContain("--landing-card-title: clamp(0.94rem, 1vw, 1.04rem);");
+    expect(styles).toContain("--landing-hero-title: clamp(3.75rem, 8.6vw, 7.75rem);");
+    expect(styles).toContain("--landing-section-title: clamp(3rem, 6vw, 6rem);");
+    expect(styles).toContain("letter-spacing: -0.05em;");
     expect(styles).toContain("overflow-wrap: break-word;");
-    expect(styles).toContain("border-radius: 16px;");
+    expect(styles).toContain("border-radius: 24px;");
     expect(styles).not.toContain("font-size: clamp(1.85rem, 3.3vw, 3.1rem);");
   });
 
@@ -142,9 +146,10 @@ describe("PublicLanding content contract", () => {
   it("keeps comfortable CTA and map frame spacing", () => {
     expect(styles).toContain(".landing-button {\n  display: inline-flex;");
     expect(styles).toContain("max-width: 100%;");
-    expect(styles).toContain(".landing-map-actions {\n  margin-top: clamp(28px, 3.5vw, 46px);");
-    expect(styles).toContain("padding: clamp(18px, 2.6vw, 32px);");
-    expect(styles).toContain("min-height: clamp(220px, 30vw, 340px);");
+    expect(styles).toContain(".landing-map-actions {\n  margin-top: 40px;");
+    expect(styles).toContain("margin-top: 56px;");
+    expect(styles).toContain("padding: 40px;");
+    expect(styles).toContain("height: clamp(480px, 39vw, 560px);");
     expect(styles).toContain(".landing-map-stats");
   });
 });

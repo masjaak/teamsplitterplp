@@ -9,7 +9,9 @@ import {
   BellRing,
   CalendarDays,
   ChevronRight,
+  Camera,
   History,
+  Image as ImageIcon,
   LogIn,
   Map,
   Medal,
@@ -52,6 +54,14 @@ type Tournament = {
   status: string;
   champion: string | null;
   bracketStatus: string | null;
+};
+
+type PublicReview = {
+  _id?: string;
+  displayName: string;
+  roleLabel: string;
+  reviewText: string;
+  createdAt?: number;
 };
 
 const navItems = [
@@ -129,11 +139,6 @@ const appFeatures = [
     body: "Susun tim dari data member yang sudah siap main.",
   },
   {
-    icon: <Medal className="h-5 w-5" />,
-    title: "Competitive Selection",
-    body: "Seleksi kompetitif untuk match yang butuh roster lebih serius.",
-  },
-  {
     icon: <Map className="h-5 w-5" />,
     title: "Distribution Map",
     body: "Sebaran member dalam data agregat yang aman dilihat publik.",
@@ -150,18 +155,21 @@ const appFeatures = [
   },
 ];
 
-const testimonials = [
+const fallbackReviews: PublicReview[] = [
   {
-    quote: "Mabar jadi lebih rapi, nggak ribet cari team.",
-    role: "Member PLP",
+    displayName: "Member PLP",
+    reviewText: "Mabar jadi lebih rapi, nggak ribet cari team.",
+    roleLabel: "Member PLP",
   },
   {
-    quote: "Turnamen internalnya seru tapi tetap santai.",
-    role: "Captain Team",
+    displayName: "Captain Team",
+    reviewText: "Turnamen internalnya seru tapi tetap santai.",
+    roleLabel: "Captain Team",
   },
   {
-    quote: "Cocok buat bapak-bapak yang pengen main serius tanpa toxic.",
-    role: "Admin Turnamen",
+    displayName: "Admin Turnamen",
+    reviewText: "Cocok buat bapak-bapak yang pengen main serius tanpa toxic.",
+    roleLabel: "Admin Turnamen",
   },
 ];
 
@@ -210,6 +218,7 @@ export interface PublicLandingProps {
   activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
   tournaments?: Tournament[];
+  reviews?: PublicReview[];
 }
 
 export function PublicLanding() {
@@ -235,6 +244,7 @@ function PublicLandingWithQueries() {
   const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
     | Tournament[]
     | undefined;
+  const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
 
   return (
     <PublicLandingContent
@@ -242,6 +252,7 @@ function PublicLandingWithQueries() {
       activeSnapshot={activeSnapshot}
       settings={settings}
       tournaments={tournaments}
+      reviews={reviews}
     />
   );
 }
@@ -251,9 +262,11 @@ export function PublicLandingContent({
   activeSnapshot,
   settings,
   tournaments,
+  reviews,
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
+  const landingReviews = buildLandingReviews(reviews);
   const proofStats = [
     {
       label: "Member Terdata",
@@ -323,6 +336,11 @@ export function PublicLandingContent({
               <p>Mabar malam, bracket jalan, obrolan tetap dewasa.</p>
             </div>
           </div>
+          <ImageSlot
+            className="landing-community-image-slot"
+            icon={<Camera className="h-5 w-5" />}
+            label="IMAGE SLOT: MEMBER MOMENT"
+          />
           <div className="landing-community-cards">
             {communityCards.map((card) => (
               <FeatureCard key={card.title} {...card} />
@@ -378,6 +396,11 @@ export function PublicLandingContent({
               <span />
             </div>
           </div>
+          <ImageSlot
+            className="landing-app-image-slot"
+            icon={<ImageIcon className="h-5 w-5" />}
+            label="IMAGE SLOT: MABAR NIGHT"
+          />
           <div className="landing-feature-grid">
             {appFeatures.map((feature) => (
               <FeatureCard key={feature.title} {...feature} />
@@ -425,15 +448,21 @@ export function PublicLandingContent({
           <div className="landing-map-stats">
             <div className="landing-map-stat">
               <strong>
-                {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
+                {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "ID"}
               </strong>
-              <span>Member terdata</span>
+              <span>Provinsi Terpantau</span>
             </div>
             <div className="landing-map-stat">
               <strong>
-                {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "ID"}
+                {mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "Kota"}
               </strong>
-              <span>Provinsi terpantau</span>
+              <span>Kota Terpantau</span>
+            </div>
+            <div className="landing-map-stat">
+              <strong>
+                {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
+              </strong>
+              <span>Member Terdata</span>
             </div>
           </div>
         </div>
@@ -447,10 +476,19 @@ export function PublicLandingContent({
           </div>
         </div>
         <div className="landing-testimonial-grid">
-          {testimonials.map((item) => (
-            <figure key={item.quote} className="landing-quote-card">
-              <blockquote>“{item.quote}”</blockquote>
-              <figcaption>{item.role}</figcaption>
+          {landingReviews.map((item, index) => (
+            <figure
+              key={`${item.displayName}-${item.reviewText}-${index}`}
+              className="landing-quote-card"
+            >
+              <div className="landing-review-avatar" aria-hidden>
+                <img src="/plp-logo.png" alt="" />
+              </div>
+              <blockquote>“{item.reviewText}”</blockquote>
+              <figcaption>
+                <span>{item.displayName}</span>
+                <b>{item.roleLabel}</b>
+              </figcaption>
             </figure>
           ))}
         </div>
@@ -615,6 +653,24 @@ function FeatureCard({ icon, title, body }: { icon: ReactNode; title: string; bo
   );
 }
 
+function ImageSlot({
+  icon,
+  label,
+  className = "",
+}: {
+  icon: ReactNode;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div className={`landing-image-slot ${className}`} aria-label={label}>
+      <div>{icon}</div>
+      <strong>{label}</strong>
+      <span>Replace with real PLP photo later.</span>
+    </div>
+  );
+}
+
 function ActivityCard({
   index,
   title,
@@ -744,4 +800,14 @@ function buildDistributionPreview(
     totalProvinces: dist && dist.totalProvinces > 0 ? dist.totalProvinces : null,
     cities: [],
   };
+}
+
+function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[] {
+  const safeReviews = (reviews ?? [])
+    .filter((review) => review.reviewText && review.displayName && review.roleLabel)
+    .slice(0, 3);
+
+  if (safeReviews.length >= 3) return safeReviews;
+
+  return [...safeReviews, ...fallbackReviews].slice(0, 3);
 }

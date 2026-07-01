@@ -12,7 +12,7 @@
 //   4. Edit button → swaps card for ProfileForm
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
@@ -25,6 +25,7 @@ import {
   MessageCircle,
   ChevronRight,
   CheckCircle2,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -87,6 +88,7 @@ function ProfilePage() {
       : "skip",
   ) as LinkStatus | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
+  const submitReview = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
   // Phase: logout — disabled-state for the "Keluar dari Akun" button.
   // Once signOut() resolves we hard-reload to /sign-up so the auth
@@ -370,6 +372,14 @@ function ProfilePage() {
         )}
 
         {!editing && (
+          <ProfileReviewCard
+            clerkUserId={user.id}
+            defaultDisplayName={nickDisplay}
+            submitReview={submitReview}
+          />
+        )}
+
+        {!editing && (
           <section className="soft-card mt-5 p-6 sm:p-7">
             <p className="eyebrow">Bantuan</p>
             <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Butuh admin, pak?</h2>
@@ -434,6 +444,143 @@ function ProfilePage() {
         )}
       </div>
     </main>
+  );
+}
+
+const REVIEW_ROLE_OPTIONS = [
+  "Member PLP",
+  "Captain Team",
+  "Admin Turnamen",
+  "Roamer Rumahan",
+  "Jungler Pulang Kerja",
+] as const;
+
+function ProfileReviewCard({
+  clerkUserId,
+  defaultDisplayName,
+  submitReview,
+}: {
+  clerkUserId: string;
+  defaultDisplayName: string;
+  submitReview: (args: {
+    clerkUserId: string;
+    displayName: string;
+    roleLabel: string;
+    reviewText: string;
+    consentPublic: boolean;
+  }) => Promise<unknown>;
+}) {
+  const [displayName, setDisplayName] = useState(defaultDisplayName);
+  const [roleLabel, setRoleLabel] = useState<(typeof REVIEW_ROLE_OPTIONS)[number]>("Member PLP");
+  const [reviewText, setReviewText] = useState("");
+  const [consentPublic, setConsentPublic] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await submitReview({
+        clerkUserId,
+        displayName,
+        roleLabel,
+        reviewText,
+        consentPublic,
+      });
+      setReviewText("");
+      setConsentPublic(false);
+      toast.success("Review terkirim. Admin bisa approve sebelum tampil di landing.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal kirim review."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="soft-card mt-5 p-6 sm:p-7">
+      <p className="eyebrow">Review Publik</p>
+      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Review untuk Pak Login Pak</h2>
+      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        Review yang disetujui bisa tampil di landing page. Email, nomor HP, dan ID MLBB tidak ikut
+        disimpan di review.
+      </p>
+
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <label className="block">
+          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Display name
+          </span>
+          <input
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            maxLength={40}
+            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+            required
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Role label
+          </span>
+          <select
+            value={roleLabel}
+            onChange={(event) =>
+              setRoleLabel(event.target.value as (typeof REVIEW_ROLE_OPTIONS)[number])
+            }
+            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+          >
+            {REVIEW_ROLE_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Review
+          </span>
+          <textarea
+            value={reviewText}
+            onChange={(event) => setReviewText(event.target.value)}
+            maxLength={160}
+            rows={3}
+            className="mt-1 w-full resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-sm font-semibold leading-relaxed text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--ink)]/15"
+            placeholder="Tulis singkat aja pak..."
+            required
+          />
+          <span className="mt-1 block text-right text-[10px] font-semibold text-[var(--ink-muted)]">
+            {reviewText.length}/160
+          </span>
+        </label>
+
+        <label className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+          <input
+            type="checkbox"
+            checked={consentPublic}
+            onChange={(event) => setConsentPublic(event.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[var(--line)]"
+            required
+          />
+          <span className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Saya setuju review ini tampil di landing page PLP.
+          </span>
+        </label>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="soft-button-primary inline-flex w-full items-center justify-center gap-2 disabled:opacity-60"
+        >
+          <Send className="h-4 w-4" />
+          {submitting ? "Mengirim..." : "Kirim Review"}
+        </button>
+      </form>
+    </section>
   );
 }
 

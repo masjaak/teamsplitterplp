@@ -412,6 +412,22 @@ export default defineSchema({
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_ingameNickname", ["ingameNickname"]),
 
+  // Public-safe community reviews for the landing page.
+  // Stores only user-approved display fields and Clerk user id. No email,
+  // phone, MLBB id, or profile-private data is copied into this table.
+  publicReviews: defineTable({
+    clerkUserId: v.string(),
+    displayName: v.string(),
+    roleLabel: v.string(),
+    reviewText: v.string(),
+    consentPublic: v.boolean(),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_clerkUserId", ["clerkUserId"]),
+
   // ---------------------------------------------------------------------------
   // Phase 2 supporting — Community Settings (singleton row).
   // Hero banner, intro copy, sosmed links, admin contact number, and

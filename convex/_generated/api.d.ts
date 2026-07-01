@@ -40,6 +40,7 @@ import type * as players from "../players.js";
 import type * as profileValidation from "../profileValidation.js";
 import type * as profiles from "../profiles.js";
 import type * as publicContent from "../publicContent.js";
+import type * as publicReviews from "../publicReviews.js";
 import type * as push from "../push.js";
 import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   profileValidation: typeof profileValidation;
   profiles: typeof profiles;
   publicContent: typeof publicContent;
+  publicReviews: typeof publicReviews;
   push: typeof push;
   pushActions: typeof pushActions;
   roomSlug: typeof roomSlug;
