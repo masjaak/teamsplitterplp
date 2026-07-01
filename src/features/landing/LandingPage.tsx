@@ -326,20 +326,15 @@ export function PublicLandingContent({
               tertata.
             </p>
           </div>
-          <div className="landing-editorial-poster" aria-label="Pak Login Pak community card">
-            <div className="landing-poster-media">
-              <img src="/plp-logo.png" alt="" />
-              <span>PLP</span>
-            </div>
-            <div className="landing-poster-caption">
-              <strong>MLBB after hours</strong>
-              <p>Mabar malam, bracket jalan, obrolan tetap dewasa.</p>
-            </div>
-          </div>
+          <ImageSlot
+            className="landing-editorial-poster"
+            icon={<Camera className="h-5 w-5" />}
+            label="IMAGE SLOT: MEMBER COMMUNITY"
+          />
           <ImageSlot
             className="landing-community-image-slot"
             icon={<Camera className="h-5 w-5" />}
-            label="IMAGE SLOT: MEMBER MOMENT"
+            label="IMAGE SLOT: MABAR NIGHT PHOTO"
           />
           <div className="landing-community-cards">
             {communityCards.map((card) => (
@@ -359,6 +354,11 @@ export function PublicLandingContent({
             Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
+        <ImageSlot
+          className="landing-activity-image-slot"
+          icon={<Trophy className="h-5 w-5" />}
+          label="IMAGE SLOT: TURNAMEN MOMENT"
+        />
         <div className="landing-activity-list">
           {activityCards.map((card, index) => (
             <ActivityCard key={card.title} index={index + 1} {...card} />
@@ -399,7 +399,7 @@ export function PublicLandingContent({
           <ImageSlot
             className="landing-app-image-slot"
             icon={<ImageIcon className="h-5 w-5" />}
-            label="IMAGE SLOT: MABAR NIGHT"
+            label="IMAGE SLOT: APP PREVIEW"
           />
           <div className="landing-feature-grid">
             {appFeatures.map((feature) => (
@@ -487,7 +487,7 @@ export function PublicLandingContent({
               <blockquote>“{item.reviewText}”</blockquote>
               <figcaption>
                 <span>{item.displayName}</span>
-                <b>{item.roleLabel}</b>
+                {item.roleLabel !== item.displayName ? <b>{item.roleLabel}</b> : null}
               </figcaption>
             </figure>
           ))}
@@ -565,8 +565,10 @@ function Hero({ stats }: { stats: Array<{ label: string; value: string }> }) {
           <SectionMarker label="A / Hero" />
           <p className="landing-kicker">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
-            <span>MABAR RAPI, TURNAMEN JALAN.</span>
-            <span>BAPAK-BAPAK TETAP SOLID.</span>
+            <span>MABAR RAPI,</span>
+            <span>TURNAMEN JALAN.</span>
+            <span>BAPAK-BAPAK</span>
+            <span>TETAP SOLID.</span>
           </h1>
           <p>
             PLP menggabungkan kultur mabar yang matang dengan room, team split, turnamen,
@@ -662,10 +664,13 @@ function ImageSlot({
   label: string;
   className?: string;
 }) {
+  const slotName = label.replace(/^IMAGE SLOT:\s*/i, "");
+
   return (
     <div className={`landing-image-slot ${className}`} aria-label={label}>
+      <span className="landing-image-slot-label">IMAGE SLOT</span>
       <div>{icon}</div>
-      <strong>{label}</strong>
+      <strong>{slotName}</strong>
       <span>Replace with real PLP photo later.</span>
     </div>
   );
