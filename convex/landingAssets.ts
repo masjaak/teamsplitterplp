@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 
 const LANDING_SLOT_KEYS = [
@@ -111,6 +112,72 @@ function cleanText(value: string, maxLength: number) {
   return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
+type LandingAssetImage = {
+  storageId: Id<"_storage">;
+  alt?: string;
+  caption?: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+function normalizeImageSlot(value: number | undefined) {
+  return value === 2 ? 2 : 1;
+}
+
+function buildStoredImages(args: {
+  existingImages?: LandingAssetImage[];
+  legacyStorageId?: Id<"_storage">;
+  legacyAlt?: string;
+  legacyCaption?: string;
+  nextStorageId?: Id<"_storage">;
+  imageSlot: 1 | 2;
+  altText: string;
+  caption?: string;
+  now: number;
+}) {
+  const byOrder = new Map<number, LandingAssetImage>();
+  if (args.legacyStorageId) {
+    byOrder.set(1, {
+      storageId: args.legacyStorageId,
+      alt: args.legacyAlt,
+      caption: args.legacyCaption,
+      sortOrder: 1,
+      isActive: true,
+      createdAt: args.now,
+      updatedAt: args.now,
+    });
+  }
+  for (const image of args.existingImages ?? []) {
+    if (image.sortOrder === 1 || image.sortOrder === 2) byOrder.set(image.sortOrder, image);
+  }
+  if (args.nextStorageId) {
+    const previous = byOrder.get(args.imageSlot);
+    byOrder.set(args.imageSlot, {
+      storageId: args.nextStorageId,
+      alt: args.altText,
+      caption: args.caption,
+      sortOrder: args.imageSlot,
+      isActive: true,
+      createdAt: previous?.createdAt ?? args.now,
+      updatedAt: args.now,
+    });
+  } else if (byOrder.has(args.imageSlot)) {
+    const previous = byOrder.get(args.imageSlot)!;
+    byOrder.set(args.imageSlot, {
+      ...previous,
+      alt: args.altText,
+      caption: args.caption,
+      updatedAt: args.now,
+    });
+  }
+  return [...byOrder.values()]
+    .filter((image) => image.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .slice(0, 2);
+}
+
 async function resolveAssetUrl(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ctx: { storage: { getUrl: (storageId: any) => Promise<string | null> } },
@@ -136,8 +203,39 @@ export const listPublic = query({
     const publicRows = await Promise.all(
       LANDING_SLOT_KEYS.map(async (slotKey) => {
         const row = bySlot.get(slotKey);
-        if (!row?.storageId) return null;
         const defaults = SLOT_DEFAULTS[slotKey];
+        const rawImages = row?.images?.length
+          ? row.images
+          : row?.storageId
+            ? [
+                {
+                  storageId: row.storageId,
+                  alt: row.altText,
+                  caption: row.caption,
+                  sortOrder: 1,
+                  isActive: true,
+                  createdAt: row.createdAt,
+                  updatedAt: row.updatedAt,
+                },
+              ]
+            : [];
+        const images = (
+          await Promise.all(
+            rawImages
+              .filter((image) => image.isActive)
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .slice(0, 2)
+              .map(async (image) => ({
+                imageUrl: await resolveAssetUrl(ctx, image.storageId),
+                altText: image.alt || row?.altText || defaults.altText,
+                caption: image.caption ?? row?.caption ?? null,
+                sortOrder: image.sortOrder,
+                isActive: image.isActive,
+              })),
+          )
+        ).filter((image) => image.imageUrl);
+        if (images.length === 0) return null;
+        if (!row) return null;
         return {
           slotKey,
           legacySlotKey: PUBLIC_SLOT_ALIASES[slotKey],
@@ -147,7 +245,8 @@ export const listPublic = query({
           altText: row.altText || defaults.altText,
           caption: row.caption ?? null,
           active: row.isActive,
-          imageUrl: await resolveAssetUrl(ctx, row.storageId),
+          imageUrl: images[0].imageUrl,
+          images,
           updatedAt: row.updatedAt,
         };
       }),
@@ -172,6 +271,37 @@ export const listAdmin = query({
       LANDING_SLOT_KEYS.map(async (slotKey) => {
         const row = bySlot.get(slotKey);
         const defaults = SLOT_DEFAULTS[slotKey];
+        const rawImages = row?.images?.length
+          ? row.images
+          : row?.storageId
+            ? [
+                {
+                  storageId: row.storageId,
+                  alt: row.altText,
+                  caption: row.caption,
+                  sortOrder: 1,
+                  isActive: true,
+                  createdAt: row.createdAt,
+                  updatedAt: row.updatedAt,
+                },
+              ]
+            : [];
+        const images = (
+          await Promise.all(
+            rawImages
+              .filter((image) => image.isActive)
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .slice(0, 2)
+              .map(async (image) => ({
+                imageUrl: await resolveAssetUrl(ctx, image.storageId),
+                altText: image.alt || row?.altText || defaults.altText,
+                caption: image.caption ?? row?.caption ?? null,
+                sortOrder: image.sortOrder,
+                isActive: image.isActive,
+                updatedAt: image.updatedAt,
+              })),
+          )
+        ).filter((image) => image.imageUrl);
         return {
           _id: row ? String(row._id) : null,
           slotKey,
@@ -185,8 +315,10 @@ export const listAdmin = query({
           altText: row?.altText ?? defaults.altText,
           caption: row?.caption ?? defaults.caption,
           isActive: row?.isActive ?? defaults.isActive,
-          imageUrl: await resolveAssetUrl(ctx, row?.storageId),
-          hasImage: Boolean(row?.storageId),
+          imageUrl: images[0]?.imageUrl ?? null,
+          images,
+          hasImage: images.length > 0,
+          sliderActive: images.length > 1,
           updatedAt: row?.updatedAt ?? null,
         };
       }),
@@ -205,11 +337,16 @@ export const health = query({
       if (!bySlot.has(normalized)) bySlot.set(normalized, row);
     }
 
-    const emptySlots = LANDING_SLOT_KEYS.filter((slotKey) => !bySlot.get(slotKey)?.storageId);
+    const emptySlots = LANDING_SLOT_KEYS.filter((slotKey) => {
+      const row = bySlot.get(slotKey);
+      return !row?.storageId && !row?.images?.some((image) => image.isActive);
+    });
     const emptyRequiredSlots = emptySlots.filter((slotKey) => SLOT_DEFAULTS[slotKey].isRequired);
     const activeSlots = LANDING_SLOT_KEYS.filter((slotKey) => {
       const row = bySlot.get(slotKey);
-      return Boolean(row?.storageId && row.isActive);
+      return Boolean(
+        (row?.storageId || row?.images?.some((image) => image.isActive)) && row.isActive,
+      );
     });
 
     return {
@@ -239,6 +376,7 @@ export const upsert = mutation({
     caption: v.optional(v.string()),
     isActive: v.boolean(),
     storageId: v.optional(v.id("_storage")),
+    imageSlot: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -249,6 +387,7 @@ export const upsert = mutation({
     const description = args.description ? cleanText(args.description, 160) : defaults.description;
     const altText = cleanText(args.altText, 120);
     const caption = args.caption ? cleanText(args.caption, 120) : undefined;
+    const imageSlot = normalizeImageSlot(args.imageSlot);
 
     if (!label) throw new ConvexError("Label slot wajib diisi.");
     if (!altText) throw new ConvexError("Alt text wajib diisi.");
@@ -258,6 +397,17 @@ export const upsert = mutation({
       .withIndex("by_slotKey", (q) => q.eq("slotKey", slotKey))
       .unique();
     const now = Date.now();
+    const images = buildStoredImages({
+      existingImages: existing?.images as LandingAssetImage[] | undefined,
+      legacyStorageId: existing?.storageId,
+      legacyAlt: existing?.altText,
+      legacyCaption: existing?.caption,
+      nextStorageId: args.storageId,
+      imageSlot,
+      altText,
+      caption,
+      now,
+    });
     const patch = {
       slotKey,
       label,
@@ -271,13 +421,21 @@ export const upsert = mutation({
       isActive: args.isActive,
       updatedBy: session.label,
       updatedAt: now,
-      ...(args.storageId ? { storageId: args.storageId } : {}),
+      images,
+      ...(args.storageId && imageSlot === 1 ? { storageId: args.storageId } : {}),
+      ...(images[0]?.storageId ? { storageId: images[0].storageId } : {}),
     };
 
     if (existing) {
-      if (args.storageId && existing.storageId) {
+      const replacedImage =
+        args.storageId && imageSlot === 1
+          ? existing.storageId
+          : (existing.images as LandingAssetImage[] | undefined)?.find(
+              (image) => image.sortOrder === imageSlot,
+            )?.storageId;
+      if (args.storageId && replacedImage && replacedImage !== args.storageId) {
         try {
-          await ctx.storage.delete(existing.storageId);
+          await ctx.storage.delete(replacedImage);
         } catch {
           // Best effort; old file may already be gone.
         }
@@ -298,8 +456,9 @@ export const removeImage = mutation({
   args: {
     adminToken: v.string(),
     slotKey: v.string(),
+    imageSlot: v.optional(v.number()),
   },
-  handler: async (ctx, { adminToken, slotKey: rawSlotKey }) => {
+  handler: async (ctx, { adminToken, slotKey: rawSlotKey, imageSlot: rawImageSlot }) => {
     const session = await requireAdmin(ctx, adminToken);
     const slotKey = normalizeSlotKey(rawSlotKey);
     assertSlotKey(slotKey);
@@ -309,15 +468,32 @@ export const removeImage = mutation({
       .unique();
 
     if (!existing) return { removed: false };
-    if (existing.storageId) {
+    const imageSlot = rawImageSlot === undefined ? undefined : normalizeImageSlot(rawImageSlot);
+    const existingImages = (existing.images as LandingAssetImage[] | undefined) ?? [];
+    const targets = imageSlot
+      ? existingImages.filter((image) => image.sortOrder === imageSlot)
+      : [
+          ...existingImages,
+          ...(existing.storageId ? [{ storageId: existing.storageId } as LandingAssetImage] : []),
+        ];
+    for (const image of targets) {
       try {
-        await ctx.storage.delete(existing.storageId);
+        await ctx.storage.delete(image.storageId);
       } catch {
         // Best effort; metadata still gets cleared.
       }
     }
+    if (imageSlot === 2) {
+      await ctx.db.patch(existing._id, {
+        images: existingImages.filter((image) => image.sortOrder !== 2),
+        updatedBy: session.label,
+        updatedAt: Date.now(),
+      });
+      return { removed: targets.length > 0 };
+    }
     await ctx.db.patch(existing._id, {
       storageId: undefined,
+      images: undefined,
       isActive: false,
       updatedBy: session.label,
       updatedAt: Date.now(),

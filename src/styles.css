@@ -4905,6 +4905,41 @@ select.dialog-input option {
   line-height: 1.45;
 }
 
+.landing-image-slot .landing-image-slider-dots {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 3;
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  gap: 7px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(6, 18, 33, 0.42);
+  padding: 6px;
+  backdrop-filter: blur(10px);
+}
+
+.landing-image-slider-dots button {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(248, 251, 255, 0.5);
+  cursor: pointer;
+}
+
+.landing-image-slider-dots button[aria-pressed="true"] {
+  width: 18px;
+  background: var(--landing-blue);
+}
+
+.landing-activity-link-wrap {
+  grid-column: 2;
+}
+
 .landing-image-slot-label {
   top: 16px;
   left: 16px;

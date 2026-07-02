@@ -460,6 +460,19 @@ export default defineSchema({
     altText: v.string(),
     caption: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
+    images: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          alt: v.optional(v.string()),
+          caption: v.optional(v.string()),
+          sortOrder: v.number(),
+          isActive: v.boolean(),
+          createdAt: v.number(),
+          updatedAt: v.number(),
+        }),
+      ),
+    ),
     isActive: v.boolean(),
     updatedBy: v.optional(v.string()),
     createdAt: v.number(),

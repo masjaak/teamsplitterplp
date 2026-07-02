@@ -261,20 +261,24 @@ function AnnouncementsPanel() {
         <p className="eyebrow">Admin Panel</p>
         <h1 className="hero-display-md mt-1">Push Announcements</h1>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-          Kirim announcement berdasarkan data member terdaftar yang selalu realtime.
+          Kirim announcement berdasarkan profil app dan device push yang aktif.
           {audience !== undefined && (
             <>
               {" "}
               <span className="font-semibold text-[var(--ink)]">
-                {audience.totalProfiles} total member
+                {audience.totalProfiles} signed-in app profiles
               </span>{" "}
               <Users className="inline h-3.5 w-3.5" aria-hidden />
               <span className="ml-1 text-[var(--ink-muted)]">
-                {audience.pushActiveMembers} member push aktif · {audience.activePushDevices} device
-                aktif
+                {audience.activeMembers} active profiles · {audience.pushActiveMembers} push-ready
+                members · {audience.activePushDevices} active devices
               </span>
             </>
           )}
+        </p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Database Members tetap dikelola di Database Member. Angka di sini bukan total import,
+          tetapi profil app, member yang push-ready, dan device aktif.
         </p>
         {audience !== undefined && audience.activePushDevices > audience.pushActiveMembers && (
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
