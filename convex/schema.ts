@@ -399,6 +399,11 @@ export default defineSchema({
     participationStatus: v.string(),
     // Phase 5 — opt in to push notification triggers
     allowNotifications: v.boolean(),
+    moderationStatus: v.optional(
+      v.union(v.literal("normal"), v.literal("security_review"), v.literal("blocked")),
+    ),
+    securityFlagCount: v.optional(v.number()),
+    lastSecurityFlagAt: v.optional(v.number()),
     // Phase 4 — Google Calendar OAuth granted
     calendarConnected: v.boolean(),
     // "solo" | "team" — solo = admin assigns team; team = user creates/joins
@@ -423,8 +428,18 @@ export default defineSchema({
     roleLabel: v.string(),
     reviewText: v.string(),
     consentPublic: v.boolean(),
-    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("security_flagged"),
+    ),
     isVisible: v.optional(v.boolean()),
+    securityFlagged: v.optional(v.boolean()),
+    securityReason: v.optional(v.string()),
+    moderatedAt: v.optional(v.number()),
+    moderatedBy: v.optional(v.string()),
+    rejectedReason: v.optional(v.string()),
     approvedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),

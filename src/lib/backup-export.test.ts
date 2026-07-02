@@ -23,6 +23,7 @@ import {
   shapeAuditLogBackupRow,
   summarizePushSubscriptions,
 } from "./backup-export";
+import { toCsv } from "./member-admin";
 
 describe("BACKUP_DATASETS catalog", () => {
   it("has the 8 expected datasets, each with columns + a filename slug", () => {
@@ -63,6 +64,25 @@ describe("buildBackupFilename", () => {
   it("zero-pads month and day", () => {
     const d = new Date(Date.UTC(2026, 0, 5)); // 2026-01-05
     expect(buildBackupFilename("profiles", d)).toBe("plp-backup-profiles-2026-01-05.csv");
+  });
+});
+
+describe("CSV export safety", () => {
+  it("quotes all cells and prefixes formula-like user text", () => {
+    const csv = toCsv(
+      [
+        {
+          displayName: '=IMPORTXML("https://evil.test")',
+          username: "+cmd",
+          reviewText: "normal review",
+        },
+      ],
+      ["displayName", "username", "reviewText"],
+    );
+
+    expect(csv).toBe(
+      `"displayName","username","reviewText"\r\n"'=IMPORTXML(""https://evil.test"")","'+cmd","normal review"`,
+    );
   });
 });
 

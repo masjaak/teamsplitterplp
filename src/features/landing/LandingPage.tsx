@@ -4,6 +4,7 @@ import { anyApi } from "convex/server";
 import { motion, useReducedMotion } from "motion/react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
+import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
 import {
   ArrowUpRight,
@@ -868,9 +869,7 @@ function getAnonymousSessionId() {
 }
 
 function getInitials(displayName: string) {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  const initials = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : displayName.slice(0, 2);
-  return initials.toUpperCase();
+  return getInitialsSafe(displayName);
 }
 
 function fallbackSocialUrl(platform: string) {
@@ -936,7 +935,14 @@ function buildDistributionPreview(
 function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[] {
   const safeReviews = (reviews ?? [])
     .filter(
-      (review) => review.reviewText && (review.publicTag || review.displayName) && review.roleLabel,
+      (review) =>
+        review.reviewText &&
+        (review.publicTag || review.displayName) &&
+        review.roleLabel &&
+        !detectSuspiciousUserText(review.reviewText).suspicious &&
+        !detectSuspiciousUserText(review.displayName).suspicious &&
+        !detectSuspiciousUserText(review.publicTag ?? "").suspicious &&
+        !detectSuspiciousUserText(review.roleLabel).suspicious,
     )
     .slice(0, 20);
 

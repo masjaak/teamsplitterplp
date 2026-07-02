@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { extractErrorMessage } from "@/lib/errors";
 import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
+import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/profile")({
@@ -492,16 +493,26 @@ function ProfileReviewCard({
   const [reviewText, setReviewText] = useState("");
   const [consentPublic, setConsentPublic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const publicTag = normalizePublicTagForSubmit(defaultPublicTag);
+  const displayNameSuspicious = detectSuspiciousUserText(displayName).suspicious;
+  const reviewTextSuspicious = detectSuspiciousUserText(reviewText).suspicious;
+  const hasUnsafeInput = displayNameSuspicious || reviewTextSuspicious;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
+    if (hasUnsafeInput) {
+      toast.error(
+        "Input mengandung karakter yang tidak diizinkan. Tulis review sebagai teks biasa.",
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       await submitReview({
         clerkUserId,
         displayName,
-        publicTag: defaultPublicTag,
+        ...(publicTag ? { publicTag } : {}),
         avatarUrl,
         roleLabel,
         reviewText,
@@ -541,8 +552,14 @@ function ProfileReviewCard({
             onChange={(event) => setDisplayName(event.target.value)}
             maxLength={40}
             className="soft-input mt-1 min-h-11 text-sm"
+            aria-invalid={displayNameSuspicious}
             required
           />
+          {displayNameSuspicious ? (
+            <span className="mt-1 block text-xs font-semibold text-rose-700">
+              Input mengandung karakter yang tidak diizinkan. Tulis nama sebagai teks biasa.
+            </span>
+          ) : null}
         </label>
 
         <label className="block">
@@ -573,15 +590,21 @@ function ProfileReviewCard({
           <textarea
             value={reviewText}
             onChange={(event) => setReviewText(event.target.value)}
-            maxLength={160}
+            maxLength={240}
             rows={4}
             className="soft-input mt-1 min-h-28 resize-none text-sm leading-relaxed"
             placeholder="Tulis singkat aja pak..."
+            aria-invalid={reviewTextSuspicious}
             required
           />
           <span className="mt-1 block text-right text-[11px] font-medium text-[var(--ink-muted)]">
-            {reviewText.length}/160
+            {reviewText.length}/240
           </span>
+          {reviewTextSuspicious ? (
+            <span className="mt-1 block text-xs font-semibold text-rose-700">
+              Input mengandung karakter yang tidak diizinkan. Tulis review sebagai teks biasa.
+            </span>
+          ) : null}
         </label>
 
         <label className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3.5">
@@ -599,7 +622,7 @@ function ProfileReviewCard({
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || hasUnsafeInput}
           className="soft-button-primary inline-flex w-full items-center justify-center gap-2 disabled:opacity-60"
         >
           <Send className="h-4 w-4" />
@@ -608,6 +631,13 @@ function ProfileReviewCard({
       </form>
     </section>
   );
+}
+
+function normalizePublicTagForSubmit(value: string): string | undefined {
+  const plain = normalizePlainText(value, 24);
+  const username = plain.startsWith("@") ? plain.slice(1) : plain;
+  const valid = validateUsername(username);
+  return valid.ok ? valid.value : undefined;
 }
 
 function Row({ label, value }: { label: string; value: string }) {

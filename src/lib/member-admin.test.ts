@@ -16,8 +16,8 @@ import {
 } from "./member-admin";
 
 describe("escapeCsvField", () => {
-  it("leaves plain text untouched", () => {
-    expect(escapeCsvField("Budi")).toBe("Budi");
+  it("quotes plain text", () => {
+    expect(escapeCsvField("Budi")).toBe('"Budi"');
   });
   it("quotes + escapes fields with commas", () => {
     expect(escapeCsvField("Roamer, Jungler")).toBe('"Roamer, Jungler"');
@@ -34,25 +34,25 @@ describe("escapeCsvField", () => {
     expect(escapeCsvField(undefined)).toBe("");
   });
   it("keeps UTF-8 text intact", () => {
-    expect(escapeCsvField("Yogyakarta — Café ñ 日本")).toBe("Yogyakarta — Café ñ 日本");
+    expect(escapeCsvField("Yogyakarta — Café ñ 日本")).toBe('"Yogyakarta — Café ñ 日本"');
   });
   it("stringifies numbers", () => {
-    expect(escapeCsvField(12345678)).toBe("12345678");
+    expect(escapeCsvField(12345678)).toBe('"12345678"');
   });
 });
 
 describe("toCsv", () => {
   it("emits a header row then data rows (CRLF separated)", () => {
     const csv = toCsv([{ displayName: "Budi", email: "budi@mail.com" }], ["displayName", "email"]);
-    expect(csv).toBe("displayName,email\r\nBudi,budi@mail.com");
+    expect(csv).toBe('"displayName","email"\r\n"Budi","budi@mail.com"');
   });
   it("escapes per-cell and preserves column order + missing fields", () => {
     const csv = toCsv([{ a: "x,y", b: 'q"q' }], ["a", "b", "c"]);
-    expect(csv).toBe('a,b,c\r\n"x,y","q""q",');
+    expect(csv).toBe('"a","b","c"\r\n"x,y","q""q",');
   });
   it("exports only the selected columns", () => {
     const csv = toCsv([{ a: "1", secret: "nope" }], ["a"]);
-    expect(csv).toBe("a\r\n1");
+    expect(csv).toBe('"a"\r\n"1"');
     expect(csv).not.toContain("nope");
   });
   it("EXPORT_COLUMNS includes admin backup fields incl email + phone", () => {

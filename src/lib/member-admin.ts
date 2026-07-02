@@ -16,6 +16,7 @@ import {
   type MemberStatus,
   type MemberFields,
 } from "./member-import";
+import { safeCsvCell } from "./securityText";
 
 // ---------------------------------------------------------------------------
 // CSV
@@ -48,12 +49,7 @@ export type ExportColumn = (typeof EXPORT_COLUMNS)[number];
 /** RFC-4180-style field escape: quote when the value contains a comma,
  *  quote, CR or LF; double embedded quotes. null/undefined → "". */
 export function escapeCsvField(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  const s = String(value);
-  if (/[",\r\n]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return safeCsvCell(value);
 }
 
 /** Build a CSV string: header row + one row per record. CRLF line

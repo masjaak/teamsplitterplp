@@ -1,7 +1,14 @@
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+import {
+  TEXT_LIMITS,
+  detectSuspiciousUserText,
+  normalizePlainText,
+  validateUsername,
+} from "./lib/securityText";
 
 const ROLE_LABELS = new Set([
   "Member PLP",
@@ -11,18 +18,16 @@ const ROLE_LABELS = new Set([
   "Jungler Pulang Kerja",
 ]);
 
-function cleanText(value: string, maxLength: number) {
-  return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
-
 function cleanPublicTag(value: string | undefined) {
-  const tag = cleanText(value ?? "", 40);
+  const tag = normalizePlainText(value ?? "", TEXT_LIMITS.username);
   if (!tag) return undefined;
-  return tag.startsWith("@") ? tag : `@${tag}`;
+  const username = tag.startsWith("@") ? tag.slice(1) : tag;
+  const valid = validateUsername(username);
+  return valid.ok ? `@${valid.value}` : undefined;
 }
 
 function cleanAvatarUrl(value: string | undefined) {
-  const raw = cleanText(value ?? "", 300);
+  const raw = normalizePlainText(value ?? "", 300);
   if (!raw) return undefined;
   try {
     const url = new URL(raw);
@@ -31,6 +36,39 @@ function cleanAvatarUrl(value: string | undefined) {
   } catch {
     return undefined;
   }
+}
+
+function detectReviewSecurity(input: {
+  displayName: string;
+  publicTag?: string;
+  roleLabel: string;
+  reviewText: string;
+}) {
+  const checks = [
+    ["displayName", input.displayName],
+    ["publicTag", input.publicTag ?? ""],
+    ["roleLabel", input.roleLabel],
+    ["reviewText", input.reviewText],
+  ] as const;
+  for (const [field, value] of checks) {
+    const result = detectSuspiciousUserText(value);
+    if (result.suspicious) return `${field}: ${result.reason ?? "suspicious text"}`;
+  }
+  return undefined;
+}
+
+async function markProfileSecurityReview(ctx: MutationCtx, clerkUserId: string, now: number) {
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+    .first();
+  if (!profile) return;
+  await ctx.db.patch(profile._id, {
+    moderationStatus: profile.moderationStatus === "blocked" ? "blocked" : "security_review",
+    securityFlagCount: (profile.securityFlagCount ?? 0) + 1,
+    lastSecurityFlagAt: now,
+    updatedAt: now,
+  });
 }
 
 export const listApproved = query({
@@ -43,7 +81,17 @@ export const listApproved = query({
       .take(40);
 
     return rows
-      .filter((row) => row.consentPublic && row.isVisible !== false)
+      .filter((row) => {
+        const reason = detectReviewSecurity({
+          displayName: row.displayName,
+          publicTag: row.publicTag,
+          roleLabel: row.roleLabel,
+          reviewText: row.reviewText,
+        });
+        return (
+          row.consentPublic && row.isVisible !== false && row.securityFlagged !== true && !reason
+        );
+      })
       .sort(
         (a, b) =>
           (b.approvedAt ?? b.updatedAt ?? b.createdAt) -
@@ -56,7 +104,6 @@ export const listApproved = query({
         avatarUrl: row.avatarUrl,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
-        isVisible: row.isVisible !== false,
         approvedAt: row.approvedAt,
         createdAt: row.createdAt,
       }));
@@ -71,7 +118,7 @@ export const pendingCount = query({
       .query("publicReviews")
       .withIndex("by_status", (q) => q.eq("status", "pending"))
       .collect();
-    return rows.length;
+    return rows.filter((row) => row.securityFlagged !== true).length;
   },
 });
 
@@ -91,8 +138,16 @@ export const listForAdmin = query({
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
         consentPublic: row.consentPublic,
-        status: row.status,
+        status:
+          row.securityFlagged === true
+            ? ("security_flagged" as const)
+            : detectReviewSecurity(row)
+              ? ("security_flagged" as const)
+              : row.status,
         isVisible: row.isVisible !== false,
+        securityFlagged: row.securityFlagged === true || Boolean(detectReviewSecurity(row)),
+        securityReason: row.securityReason ?? detectReviewSecurity(row),
+        clerkUserId: row.clerkUserId,
         approvedAt: row.approvedAt,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -104,15 +159,36 @@ export const setStatus = mutation({
   args: {
     adminToken: v.string(),
     id: v.id("publicReviews"),
-    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("security_flagged"),
+    ),
   },
   handler: async (ctx, { adminToken, id, status }) => {
-    await requireAdmin(ctx, adminToken);
+    const session = await requireAdmin(ctx, adminToken);
+    const row = await ctx.db.get(id);
+    if (!row) throw new Error("Review tidak ditemukan.");
+    const securityReason = detectReviewSecurity(row);
+    if (status === "approved" && (row.securityFlagged === true || securityReason)) {
+      await ctx.db.patch(id, {
+        status: "security_flagged",
+        securityFlagged: true,
+        securityReason: row.securityReason ?? securityReason ?? "suspicious text",
+        isVisible: false,
+        updatedAt: Date.now(),
+      });
+      throw new Error("Review ini terdeteksi berisiko dan tidak bisa di-approve.");
+    }
     const now = Date.now();
     await ctx.db.patch(id, {
       status,
+      securityFlagged: status === "security_flagged" ? true : row.securityFlagged,
+      ...(status === "rejected" ? { moderatedAt: now, moderatedBy: session.label ?? "admin" } : {}),
       updatedAt: now,
       ...(status === "approved" ? { approvedAt: now, isVisible: true } : {}),
+      ...(status !== "approved" ? { isVisible: false } : {}),
     });
     return { id: String(id), status };
   },
@@ -126,11 +202,45 @@ export const setVisibility = mutation({
   },
   handler: async (ctx, { adminToken, id, isVisible }) => {
     await requireAdmin(ctx, adminToken);
+    const row = await ctx.db.get(id);
+    if (!row) throw new Error("Review tidak ditemukan.");
+    if (isVisible && (row.securityFlagged === true || detectReviewSecurity(row))) {
+      throw new Error("Review ini terdeteksi berisiko dan tidak bisa ditampilkan.");
+    }
     await ctx.db.patch(id, {
       isVisible,
       updatedAt: Date.now(),
     });
     return { id: String(id), isVisible };
+  },
+});
+
+export const setReviewerModerationStatus = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("publicReviews"),
+    moderationStatus: v.union(
+      v.literal("normal"),
+      v.literal("security_review"),
+      v.literal("blocked"),
+    ),
+  },
+  handler: async (ctx, { adminToken, id, moderationStatus }) => {
+    await requireAdmin(ctx, adminToken);
+    const review = await ctx.db.get(id);
+    if (!review) throw new Error("Review tidak ditemukan.");
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
+      .first();
+    if (!profile) throw new Error("Profil user tidak ditemukan.");
+    const now = Date.now();
+    await ctx.db.patch(profile._id, {
+      moderationStatus,
+      updatedAt: now,
+      ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
+    });
+    return { id: String(profile._id), moderationStatus };
   },
 });
 
@@ -146,11 +256,11 @@ export const submit = mutation({
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
-    const displayName = cleanText(args.displayName, 40);
+    const displayName = normalizePlainText(args.displayName, TEXT_LIMITS.displayName);
     const publicTag = cleanPublicTag(args.publicTag);
     const avatarUrl = cleanAvatarUrl(args.avatarUrl);
-    const roleLabel = cleanText(args.roleLabel, 32);
-    const reviewText = cleanText(args.reviewText, 160);
+    const roleLabel = normalizePlainText(args.roleLabel, TEXT_LIMITS.roleLabel);
+    const reviewText = normalizePlainText(args.reviewText, TEXT_LIMITS.reviewText);
 
     if (!clerkUserId) throw new Error("User tidak valid.");
     if (!displayName) throw new Error("Display name wajib diisi.");
@@ -159,6 +269,16 @@ export const submit = mutation({
     if (!args.consentPublic) throw new Error("Consent publik wajib dicentang.");
 
     const now = Date.now();
+    const securityReason = detectReviewSecurity({
+      displayName,
+      publicTag: args.publicTag ?? publicTag,
+      roleLabel,
+      reviewText,
+    });
+    if (args.publicTag && !publicTag && !securityReason) {
+      throw new Error("Username publik tidak valid.");
+    }
+    if (securityReason) await markProfileSecurityReview(ctx, clerkUserId, now);
     const existing = await ctx.db
       .query("publicReviews")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -171,14 +291,16 @@ export const submit = mutation({
       roleLabel,
       reviewText,
       consentPublic: true,
-      status: "pending" as const,
+      status: securityReason ? ("security_flagged" as const) : ("pending" as const),
       isVisible: false,
+      securityFlagged: Boolean(securityReason),
+      securityReason,
       updatedAt: now,
     };
 
     if (existing) {
       await ctx.db.patch(existing._id, patch);
-      return { id: String(existing._id), status: "pending" };
+      return { id: String(existing._id), status: patch.status };
     }
 
     const id = await ctx.db.insert("publicReviews", {
@@ -187,6 +309,6 @@ export const submit = mutation({
       createdAt: now,
     });
 
-    return { id: String(id), status: "pending" };
+    return { id: String(id), status: patch.status };
   },
 });

@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Check, Eye, EyeOff, Image as ImageIcon, Loader2, Trash2, Upload, X } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  Loader2,
+  ShieldAlert,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
@@ -31,8 +42,11 @@ type PublicReviewAdminRow = {
   roleLabel: string;
   reviewText: string;
   consentPublic: boolean;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "security_flagged";
   isVisible: boolean;
+  securityFlagged?: boolean;
+  securityReason?: string;
+  clerkUserId?: string;
   createdAt: number;
   approvedAt?: number;
   updatedAt: number;
@@ -60,24 +74,30 @@ export function LandingContentAdminSection({
   ) as PublicReviewAdminRow[] | undefined;
   const setReviewStatus = useMutation(anyApi.publicReviews.setStatus);
   const setReviewVisibility = useMutation(anyApi.publicReviews.setVisibility);
+  const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
+  const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminRow["status"] | "all">("all");
 
   const reviewCounts = useMemo(() => {
     const rows = reviews ?? [];
     return {
       pending: rows.filter((row) => row.status === "pending").length,
       approved: rows.filter((row) => row.status === "approved").length,
+      rejected: rows.filter((row) => row.status === "rejected").length,
+      securityFlagged: rows.filter((row) => row.status === "security_flagged").length,
     };
   }, [reviews]);
 
   const sortedReviews = useMemo(() => {
-    const rows = reviews ?? [];
+    const rows = (reviews ?? []).filter((row) =>
+      reviewFilter === "all" ? true : row.status === reviewFilter,
+    );
     return [...rows].sort((a, b) => {
-      const statusRank = { pending: 0, approved: 1, rejected: 2 };
+      const statusRank = { security_flagged: 0, pending: 1, approved: 2, rejected: 3 };
       const rankDelta = statusRank[a.status] - statusRank[b.status];
       if (rankDelta !== 0) return rankDelta;
       return b.updatedAt - a.updatedAt;
     });
-  }, [reviews]);
+  }, [reviewFilter, reviews]);
 
   async function updateReviewStatus(id: string, status: PublicReviewAdminRow["status"]) {
     if (!adminToken) {
@@ -102,6 +122,26 @@ export function LandingContentAdminSection({
       toast.success(isVisible ? "Review ditampilkan di landing." : "Review disembunyikan.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal update visibility review."));
+    }
+  }
+
+  async function updateReviewerModeration(
+    id: string,
+    moderationStatus: "normal" | "security_review" | "blocked",
+  ) {
+    if (!adminToken) {
+      toast.error("Sesi admin tidak valid.");
+      return;
+    }
+    try {
+      await setReviewerModerationStatus({ adminToken, id, moderationStatus });
+      toast.success(
+        moderationStatus === "blocked"
+          ? "User diblokir dari panel moderasi."
+          : "Status moderasi user diubah.",
+      );
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal update status moderasi user."));
     }
   }
 
@@ -182,9 +222,32 @@ export function LandingContentAdminSection({
             <h3 className="text-base font-bold text-[var(--ink)]">Review Approval</h3>
             <span className="text-xs text-[var(--ink-muted)]">
               {reviews
-                ? `${reviewCounts.pending} pending · ${reviewCounts.approved} approved`
+                ? `${reviewCounts.pending} pending · ${reviewCounts.securityFlagged} security flagged · ${reviewCounts.approved} approved`
                 : "Loading..."}
             </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {[
+              ["all", "Semua"],
+              ["pending", `Pending (${reviewCounts.pending})`],
+              ["security_flagged", `Security Flagged (${reviewCounts.securityFlagged})`],
+              ["approved", `Approved (${reviewCounts.approved})`],
+              ["rejected", `Rejected (${reviewCounts.rejected})`],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setReviewFilter(value as PublicReviewAdminRow["status"] | "all")}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  reviewFilter === value
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                    : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {reviewCounts.pending > 0 ? (
@@ -204,71 +267,107 @@ export function LandingContentAdminSection({
                 page.
               </div>
             ) : (
-              sortedReviews.map((review) => (
-                <article
-                  key={review._id}
-                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-normal text-[var(--ink)]">
-                        {review.publicTag ?? review.displayName}
-                      </p>
-                      <p className="text-xs text-[var(--ink-muted)]">
-                        {review.roleLabel}
-                        {review.publicTag && review.publicTag !== review.displayName
-                          ? ` · ${review.displayName}`
-                          : ""}
-                      </p>
+              sortedReviews.map((review) => {
+                const isSecurityFlagged =
+                  review.status === "security_flagged" || review.securityFlagged === true;
+                return (
+                  <article
+                    key={review._id}
+                    className={`rounded-2xl border p-4 ${
+                      isSecurityFlagged
+                        ? "border-rose-500/35 bg-rose-500/10"
+                        : "border-[var(--line)] bg-[var(--surface-frame)]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        {isSecurityFlagged ? (
+                          <span className="mb-2 inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black tracking-wide text-rose-700">
+                            <ShieldAlert className="h-3 w-3" />
+                            SECURITY FLAGGED
+                          </span>
+                        ) : null}
+                        <p className="truncate text-sm font-normal text-[var(--ink)]">
+                          {review.publicTag ?? review.displayName}
+                        </p>
+                        <p className="text-xs text-[var(--ink-muted)]">
+                          {review.roleLabel}
+                          {review.publicTag && review.publicTag !== review.displayName
+                            ? ` · ${review.displayName}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <StatusPill status={review.status} />
+                        {review.status === "approved" ? (
+                          <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
+                            {review.isVisible ? "Visible" : "Hidden"}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <StatusPill status={review.status} />
-                      {review.status === "approved" ? (
-                        <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
-                          {review.isVisible ? "Visible" : "Hidden"}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                    "{review.reviewText}"
-                  </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void updateReviewStatus(review._id, "approved")}
-                      disabled={review.status === "approved"}
-                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void updateReviewStatus(review._id, "rejected")}
-                      disabled={review.status === "rejected"}
-                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      Reject
-                    </button>
-                  </div>
-                  {review.status === "approved" ? (
-                    <button
-                      type="button"
-                      onClick={() => void updateReviewVisibility(review._id, !review.isVisible)}
-                      className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]"
-                    >
-                      {review.isVisible ? (
-                        <EyeOff className="h-3.5 w-3.5" />
+                    <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      "{review.reviewText}"
+                    </p>
+                    {isSecurityFlagged ? (
+                      <div className="mt-3 rounded-xl border border-rose-500/25 bg-white/60 p-3 text-xs text-rose-800">
+                        <p className="font-bold">Reason</p>
+                        <p className="mt-1">{review.securityReason ?? "Suspicious user text"}</p>
+                        {review.clerkUserId ? (
+                          <p className="mt-2 break-all text-[11px] text-rose-700/80">
+                            User: {review.clerkUserId}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {isSecurityFlagged ? (
+                        <button
+                          type="button"
+                          onClick={() => void updateReviewerModeration(review._id, "blocked")}
+                          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          Block User
+                        </button>
                       ) : (
-                        <Eye className="h-3.5 w-3.5" />
+                        <button
+                          type="button"
+                          onClick={() => void updateReviewStatus(review._id, "approved")}
+                          disabled={review.status === "approved"}
+                          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Approve
+                        </button>
                       )}
-                      {review.isVisible ? "Hide dari Landing" : "Show di Landing"}
-                    </button>
-                  ) : null}
-                </article>
-              ))
+                      <button
+                        type="button"
+                        onClick={() => void updateReviewStatus(review._id, "rejected")}
+                        disabled={review.status === "rejected"}
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Reject
+                      </button>
+                    </div>
+                    {review.status === "approved" ? (
+                      <button
+                        type="button"
+                        onClick={() => void updateReviewVisibility(review._id, !review.isVisible)}
+                        className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]"
+                      >
+                        {review.isVisible ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                        {review.isVisible ? "Hide dari Landing" : "Show di Landing"}
+                      </button>
+                    ) : null}
+                  </article>
+                );
+              })
             )}
           </div>
         </div>

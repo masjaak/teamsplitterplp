@@ -12,6 +12,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { detectSuspiciousUserText } from "./lib/securityText";
 
 // Status values used by `rooms.status` field. Keep aligned with
 // `convex/rooms.ts` writes.
@@ -20,6 +21,22 @@ const ROOM_STATUS = {
   closed: "Closed",
   archived: "Archived",
 } as const;
+
+function isSuspiciousReview(review: {
+  displayName: string;
+  publicTag?: string;
+  roleLabel: string;
+  reviewText: string;
+  securityFlagged?: boolean;
+}) {
+  return (
+    review.securityFlagged === true ||
+    detectSuspiciousUserText(review.displayName).suspicious ||
+    detectSuspiciousUserText(review.publicTag ?? "").suspicious ||
+    detectSuspiciousUserText(review.roleLabel).suspicious ||
+    detectSuspiciousUserText(review.reviewText).suspicious
+  );
+}
 
 const BRACKET_STATUS = {
   draft: "Draft",
@@ -174,13 +191,18 @@ export const getAdminDashboardStats = query({
     const appOpens = analyticsEvents.filter(
       (event) => event.eventType === "app_open" || event.eventType === "sign_in_seen",
     );
-    const pendingReviews = allReviews.filter((review) => review.status === "pending").length;
+    const pendingReviews = allReviews.filter(
+      (review) => review.status === "pending" && !isSuspiciousReview(review),
+    ).length;
     const approvedVisibleReviews = allReviews.filter(
       (review) =>
-        review.status === "approved" && review.consentPublic && review.isVisible !== false,
+        review.status === "approved" &&
+        review.consentPublic &&
+        review.isVisible !== false &&
+        !isSuspiciousReview(review),
     ).length;
     const latestPendingReviews = allReviews
-      .filter((review) => review.status === "pending")
+      .filter((review) => review.status === "pending" && !isSuspiciousReview(review))
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, 3)
       .map((review) => ({
