@@ -568,6 +568,7 @@ export default defineSchema({
     userAgent: v.optional(v.string()),
     platform: v.optional(v.string()),
     environment: v.optional(v.string()),
+    previousClerkUserId: v.optional(v.string()),
     isActive: v.optional(v.boolean()),
     subscribedAt: v.number(),
     lastSeenAt: v.number(),

@@ -83,6 +83,43 @@ function getPushConfigStatus() {
   };
 }
 
+export function buildExistingPushSubscriptionPatch(input: {
+  existing: {
+    clerkUserId: string;
+    deviceLabel?: string;
+    userAgent?: string;
+    platform?: string;
+    environment?: string;
+    previousClerkUserId?: string;
+  };
+  clerkUserId: string;
+  p256dh: string;
+  auth: string;
+  deviceLabel?: string;
+  userAgent?: string;
+  platform?: string;
+  environment?: string;
+  now: number;
+}) {
+  const previousClerkUserId =
+    input.existing.clerkUserId !== input.clerkUserId
+      ? input.existing.clerkUserId
+      : input.existing.previousClerkUserId;
+  return {
+    clerkUserId: input.clerkUserId,
+    ...(previousClerkUserId ? { previousClerkUserId } : {}),
+    p256dh: input.p256dh,
+    auth: input.auth,
+    deviceLabel: input.deviceLabel ?? input.existing.deviceLabel,
+    userAgent: input.userAgent ?? input.existing.userAgent,
+    platform: input.platform ?? input.existing.platform,
+    environment: input.environment ?? input.existing.environment,
+    isActive: true,
+    lastSeenAt: input.now,
+    updatedAt: input.now,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Public read — frontend needs this for subscribe()
 // ---------------------------------------------------------------------------
@@ -145,18 +182,20 @@ export const subscribePush = mutation({
       .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
       .first();
     if (existing) {
-      await ctx.db.patch(existing._id, {
-        clerkUserId,
-        p256dh,
-        auth,
-        deviceLabel: deviceLabel ?? existing.deviceLabel,
-        userAgent: userAgent ?? existing.userAgent,
-        platform: platform ?? existing.platform,
-        environment: environment ?? existing.environment,
-        isActive: true,
-        lastSeenAt: now,
-        updatedAt: now,
-      });
+      await ctx.db.patch(
+        existing._id,
+        buildExistingPushSubscriptionPatch({
+          existing,
+          clerkUserId,
+          p256dh,
+          auth,
+          deviceLabel,
+          userAgent,
+          platform,
+          environment,
+          now,
+        }),
+      );
       return { id: existing._id, action: "updated" as const };
     }
     const id = await ctx.db.insert("pushSubscriptions", {
@@ -191,10 +230,37 @@ export const unsubscribePush = mutation({
       .first();
     if (!existing) return null;
     if (existing.clerkUserId !== clerkUserId) {
-      throw new ConvexError("Bukan subscription lu.");
+      return { action: "ignored_cross_user" as const };
     }
-    await ctx.db.delete(existing._id);
-    return null;
+    await ctx.db.patch(existing._id, {
+      isActive: false,
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return { action: "deactivated" as const };
+  },
+});
+
+export const deactivatePushSubscriptionByEndpoint = mutation({
+  args: {
+    endpoint: v.string(),
+  },
+  handler: async (ctx, { endpoint }) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const existing = await ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .first();
+    if (!existing) return { action: "missing" as const };
+    if (existing.clerkUserId !== clerkUserId) {
+      return { action: "ignored_cross_user" as const };
+    }
+    await ctx.db.patch(existing._id, {
+      isActive: false,
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return { action: "deactivated" as const };
   },
 });
 

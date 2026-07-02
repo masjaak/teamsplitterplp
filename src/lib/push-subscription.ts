@@ -52,13 +52,19 @@ export function pushApplicationServerKeyMatches(
   if (!existingKey) return false;
 
   const expected = urlBase64ToUint8Array(vapidPublicKey);
-  const actual = new Uint8Array(existingKey);
+  const source = existingKey as BufferSource;
+  const actual =
+    source instanceof ArrayBuffer
+      ? new Uint8Array(source)
+      : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
   if (actual.byteLength !== expected.byteLength) return false;
   for (let i = 0; i < expected.byteLength; i += 1) {
     if (actual[i] !== expected[i]) return false;
   }
   return true;
 }
+
+export const subscriptionUsesVapidKey = pushApplicationServerKeyMatches;
 
 /**
  * Detect a friendly device label from the user agent so admin can
@@ -133,9 +139,62 @@ export type SubscribeResult = {
   userAgent: string;
   platform: string;
   environment: "production" | "staging" | "development";
+  diagnostics: PushActivationDiagnostics;
 };
 
 export type PushSupportStatus = "supported" | "unsupported";
+
+export type PushActivationStage =
+  | "unsupported_browser"
+  | "permission_denied"
+  | "missing_vapid_public_key"
+  | "service_worker_not_ready"
+  | "subscription_failed"
+  | "unknown_error";
+
+export type PushActivationDiagnostics = {
+  stage: PushActivationStage | "success";
+  hasVapidPublicKey: boolean;
+  hasExistingSubscription: boolean;
+  vapidMatched: boolean | null;
+  endpointPresent: boolean;
+  environment: "production" | "staging" | "development";
+};
+
+export class PushActivationError extends Error {
+  stage: PushActivationStage;
+  diagnostics: PushActivationDiagnostics;
+
+  constructor(stage: PushActivationStage, message: string, diagnostics: PushActivationDiagnostics) {
+    super(message);
+    this.name = "PushActivationError";
+    this.stage = stage;
+    this.diagnostics = diagnostics;
+  }
+}
+
+function createDiagnostics(
+  overrides: Partial<PushActivationDiagnostics> = {},
+): PushActivationDiagnostics {
+  const hostname = typeof globalThis.location === "undefined" ? "" : globalThis.location.hostname;
+  return {
+    stage: "unknown_error",
+    hasVapidPublicKey: false,
+    hasExistingSubscription: false,
+    vapidMatched: null,
+    endpointPresent: false,
+    environment: detectPushEnvironment(hostname),
+    ...overrides,
+  };
+}
+
+function pushActivationError(
+  stage: PushActivationStage,
+  message: string,
+  diagnostics: PushActivationDiagnostics,
+) {
+  return new PushActivationError(stage, message, { ...diagnostics, stage });
+}
 
 export function getPushSupportStatus(): PushSupportStatus {
   if (typeof globalThis.window === "undefined") return "unsupported";
@@ -155,41 +214,108 @@ export function getPushSupportStatus(): PushSupportStatus {
  *   - permission denied by user
  */
 export async function subscribeToPush(vapidPublicKey: string): Promise<SubscribeResult> {
+  let diagnostics = createDiagnostics({
+    hasVapidPublicKey: vapidPublicKey.trim().length > 0,
+  });
+
   if (typeof globalThis.window === "undefined") {
-    throw new Error("Push subscription only works in browser.");
+    throw pushActivationError(
+      "unsupported_browser",
+      "Push subscription hanya bisa aktif di browser.",
+      diagnostics,
+    );
+  }
+  if (!vapidPublicKey.trim()) {
+    throw pushActivationError(
+      "missing_vapid_public_key",
+      "Konfigurasi push belum aktif di server production.",
+      diagnostics,
+    );
   }
   if (!("serviceWorker" in navigator)) {
-    throw new Error("Service worker tidak didukung di browser ini.");
+    throw pushActivationError(
+      "unsupported_browser",
+      "Service worker tidak didukung di browser ini.",
+      diagnostics,
+    );
   }
   if (!("PushManager" in window)) {
-    throw new Error("Push notification tidak didukung di browser ini.");
+    throw pushActivationError(
+      "unsupported_browser",
+      "Push notification tidak didukung di browser ini.",
+      diagnostics,
+    );
   }
   if (Notification.permission === "denied") {
-    throw new Error("Notifikasi di-block. Buka Settings → Site Settings → Notifications.");
+    throw pushActivationError(
+      "permission_denied",
+      "Notifikasi diblokir di browser. Aktifkan permission notifikasi untuk pakloginpak.web.id dulu.",
+      diagnostics,
+    );
   }
   if (Notification.permission !== "granted") {
     const result = await Notification.requestPermission();
     if (result !== "granted") {
-      throw new Error("Permission ditolak.");
+      throw pushActivationError(
+        "permission_denied",
+        "Notifikasi diblokir di browser. Aktifkan permission notifikasi untuk pakloginpak.web.id dulu.",
+        diagnostics,
+      );
     }
   }
 
-  const reg = await navigator.serviceWorker.ready;
+  let reg: ServiceWorkerRegistration;
+  try {
+    reg = await navigator.serviceWorker.ready;
+  } catch {
+    throw pushActivationError(
+      "service_worker_not_ready",
+      "Service worker belum siap. Coba refresh lalu aktifkan ulang.",
+      diagnostics,
+    );
+  }
   // Already subscribed? Reuse it (idempotent).
   let sub = await reg.pushManager.getSubscription();
-  if (sub && !pushApplicationServerKeyMatches(sub, vapidPublicKey)) {
-    await sub.unsubscribe();
-    sub = null;
+  diagnostics = {
+    ...diagnostics,
+    hasExistingSubscription: Boolean(sub),
+    endpointPresent: Boolean(sub?.endpoint),
+  };
+  if (sub) {
+    const vapidMatched = subscriptionUsesVapidKey(sub, vapidPublicKey);
+    diagnostics = { ...diagnostics, vapidMatched };
+    if (!vapidMatched) {
+      await sub.unsubscribe();
+      sub = null;
+      diagnostics = {
+        ...diagnostics,
+        hasExistingSubscription: false,
+        endpointPresent: false,
+      };
+    }
   }
   if (!sub) {
     // Cast: TS5+ widened Uint8Array's buffer type to ArrayBufferLike,
     // but PushManager.subscribe still expects ArrayBuffer-backed.
     // The underlying bytes are valid; the cast is just a type bridge.
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
-    });
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
+      });
+    } catch {
+      throw pushActivationError(
+        "subscription_failed",
+        "Browser gagal membuat subscription push. Coba reset notifikasi lalu aktifkan ulang.",
+        diagnostics,
+      );
+    }
   }
+  diagnostics = {
+    ...diagnostics,
+    stage: "success",
+    endpointPresent: Boolean(sub.endpoint),
+  };
   return {
     endpoint: sub.endpoint,
     p256dh: arrayBufferToBase64Url(sub.getKey("p256dh")),
@@ -198,6 +324,7 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
     userAgent: navigator.userAgent,
     platform: detectPushPlatform(navigator.userAgent),
     environment: detectPushEnvironment(globalThis.location.hostname),
+    diagnostics,
   };
 }
 

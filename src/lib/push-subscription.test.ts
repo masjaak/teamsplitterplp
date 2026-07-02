@@ -5,6 +5,7 @@ import {
   detectDeviceLabel,
   detectPushEnvironment,
   pushApplicationServerKeyMatches,
+  subscriptionUsesVapidKey,
 } from "./push-subscription";
 
 describe("urlBase64ToUint8Array", () => {
@@ -113,6 +114,20 @@ describe("pushApplicationServerKeyMatches", () => {
     } as PushSubscription;
 
     expect(pushApplicationServerKeyMatches(subscription, sample)).toBe(true);
+  });
+
+  it("accepts typed-array applicationServerKey views", () => {
+    const key = urlBase64ToUint8Array(sample);
+    const padded = new Uint8Array(key.byteLength + 4);
+    padded.set([9, 9], 0);
+    padded.set(key, 2);
+    const subscription = {
+      options: {
+        applicationServerKey: padded.subarray(2, 2 + key.byteLength),
+      },
+    } as unknown as PushSubscription;
+
+    expect(subscriptionUsesVapidKey(subscription, sample)).toBe(true);
   });
 
   it("rejects subscriptions created with a different VAPID public key", () => {

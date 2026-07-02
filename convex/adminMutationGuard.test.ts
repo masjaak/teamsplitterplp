@@ -57,6 +57,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "push.ts:subscribePush": "Phase 5 — member opts in to push notifications (clerkUserId enforced).",
   "push.ts:unsubscribePush":
     "Phase 5 — member opts out of push notifications (clerkUserId enforced).",
+  "push.ts:deactivatePushSubscriptionByEndpoint":
+    "Phase 5 — member resets own browser push subscription (clerkUserId enforced).",
   "attendance.ts:selfCheckIn": "Phase 8 — member self-check-in (clerkUserId enforced).",
   "playerHistory.ts:logCalendarEngagement":
     "Phase 10 — member logs own calendar engagement (clerkUserId enforced, lightweight tracking).",
@@ -64,6 +66,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Public review submission from member profile; stores only consented public-safe fields pending admin approval.",
   "analytics.ts:recordEvent":
     "Lightweight page/app open counters; stores event type, path, timestamp, anonymous session or Clerk user id only.",
+  "signedUsers.ts:upsertCurrentUserSeen":
+    "Logged-in user updates own signed-user presence snapshot (clerkUserId enforced).",
 
   // Phase 2 (member↔database linking) — member-facing. clerkUserId is
   // client-supplied (same staging trust model as profiles). Server
