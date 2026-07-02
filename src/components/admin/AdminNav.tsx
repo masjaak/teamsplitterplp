@@ -129,9 +129,9 @@ export function AdminShell({
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
-      <div className="lg:grid lg:min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
-          <div className="sticky top-0 flex max-h-screen flex-col overflow-y-auto px-5 py-6">
+          <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
             <SidebarContent currentPath={currentPath} selectedRoomCode={selectedRoomCode} />
           </div>
         </aside>
@@ -293,7 +293,7 @@ function SidebarContent({
         <img
           src="/plp-logo.png"
           alt="Pak Login Pak"
-          className="h-11 w-11 rounded-2xl object-contain"
+          className="h-9 w-9 rounded-xl object-contain"
         />
         <span className="min-w-0">
           <span className="block truncate text-base font-bold text-[var(--ink)]">
@@ -305,7 +305,7 @@ function SidebarContent({
         </span>
       </Link>
 
-      <nav className="mt-8 space-y-6" aria-label="Admin sidebar navigation">
+      <nav className="mt-5 space-y-4" aria-label="Admin sidebar navigation">
         {ADMIN_NAV_GROUPS.map((group) => {
           const items = group.items
             .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
@@ -316,7 +316,7 @@ function SidebarContent({
               <p className="px-3 text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
                 {group.label}
               </p>
-              <div className="mt-2 space-y-1">
+              <div className="mt-1.5 space-y-1">
                 {items.map(({ item, href }) => (
                   <SidebarItem
                     key={item.href}
@@ -352,7 +352,7 @@ function SidebarItem({
       to={href}
       onClick={onNavigate}
       className={
-        "group flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition-colors " +
+        "group flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold transition-colors " +
         (active
           ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm"
           : "text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
@@ -403,7 +403,7 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="soft-input h-11 w-full rounded-2xl pl-10 pr-4 text-sm"
+        className="soft-input h-11 w-full rounded-2xl pl-12 pr-4 text-sm leading-5"
         placeholder="Cari menu admin..."
       />
       {results.length > 0 ? (

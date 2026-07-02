@@ -9,18 +9,14 @@ import { anyApi } from "convex/server";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  ArrowRight,
   Calendar,
   CheckCircle2,
-  DatabaseBackup,
   Eye,
   ImageIcon,
   Megaphone,
   MessageSquareText,
-  PlusCircle,
   RadioTower,
   Trophy,
-  Upload,
   Users,
 } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -365,28 +361,6 @@ export function AdminDashboardWidgets() {
           )}
         </Link>
       </div>
-
-      <div className="soft-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-              Quick Actions
-            </p>
-            <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Operasi cepat</h2>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          <QuickAction to="/admin" icon={PlusCircle} label="Create room" />
-          <QuickAction to="/admin/announcements" icon={Megaphone} label="Send announcement" />
-          <QuickAction
-            to="/admin/review-approval"
-            icon={MessageSquareText}
-            label="Review approvals"
-          />
-          <QuickAction to="/admin/landing-assets" icon={Upload} label="Upload landing asset" />
-          <QuickAction to="/admin/backup" icon={DatabaseBackup} label="Backup data" />
-        </div>
-      </div>
     </section>
   );
 }
@@ -557,29 +531,6 @@ function LegendDot({ color, label }: { color: string; label: string }) {
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
       {label}
     </span>
-  );
-}
-
-function QuickAction({
-  to,
-  icon: Icon,
-  label,
-}: {
-  to: string;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] hover:border-[var(--ink-muted)]"
-    >
-      <span className="inline-flex min-w-0 items-center gap-2">
-        <Icon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-        <span className="truncate">{label}</span>
-      </span>
-      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-    </Link>
   );
 }
 
