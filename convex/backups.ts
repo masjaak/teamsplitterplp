@@ -16,6 +16,7 @@ import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import {
   shapeMemberDatabaseBackupRow,
+  shapeSignedUserBackupRow,
   shapeProfileBackupRow,
   shapeRoomBackupRow,
   shapeParticipantBackupRow,
@@ -31,6 +32,7 @@ const MAX_BACKUP = 20000;
 
 const backupTypeValidator = v.union(
   v.literal("member_database"),
+  v.literal("signed_users"),
   v.literal("profiles"),
   v.literal("rooms"),
   v.literal("participants"),
@@ -56,6 +58,15 @@ export const exportMemberDatabaseBackup = query({
     await requireAdmin(ctx, args.adminToken);
     const rows = await ctx.db.query("memberDatabaseRows").take(MAX_BACKUP);
     return result(rows.map(shapeMemberDatabaseBackupRow));
+  },
+});
+
+export const exportSignedUsersBackup = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args): Promise<ExportResult> => {
+    await requireAdmin(ctx, args.adminToken);
+    const rows = await ctx.db.query("signedUsers").take(MAX_BACKUP);
+    return result(rows.map(shapeSignedUserBackupRow));
   },
 });
 
@@ -149,18 +160,21 @@ export const getBackupCounts = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    const [members, profiles, rooms, players, claims, audits, subs] = await Promise.all([
-      ctx.db.query("memberDatabaseRows").take(MAX_BACKUP),
-      ctx.db.query("profiles").take(MAX_BACKUP),
-      ctx.db.query("rooms").take(MAX_BACKUP),
-      ctx.db.query("players").take(MAX_BACKUP),
-      ctx.db.query("memberClaims").take(MAX_BACKUP),
-      ctx.db.query("memberDatabaseAuditLogs").take(MAX_BACKUP),
-      ctx.db.query("pushSubscriptions").take(MAX_BACKUP),
-    ]);
+    const [members, signedUsers, profiles, rooms, players, claims, audits, subs] =
+      await Promise.all([
+        ctx.db.query("memberDatabaseRows").take(MAX_BACKUP),
+        ctx.db.query("signedUsers").take(MAX_BACKUP),
+        ctx.db.query("profiles").take(MAX_BACKUP),
+        ctx.db.query("rooms").take(MAX_BACKUP),
+        ctx.db.query("players").take(MAX_BACKUP),
+        ctx.db.query("memberClaims").take(MAX_BACKUP),
+        ctx.db.query("memberDatabaseAuditLogs").take(MAX_BACKUP),
+        ctx.db.query("pushSubscriptions").take(MAX_BACKUP),
+      ]);
     const distinctPushUsers = new Set(subs.map((s) => s.clerkUserId)).size;
     return {
       member_database: members.length,
+      signed_users: signedUsers.length,
       profiles: profiles.length,
       rooms: rooms.length,
       participants: players.length,

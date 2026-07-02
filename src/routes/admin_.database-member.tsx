@@ -11,14 +11,13 @@
 // import. All Convex calls are admin-gated; email/phone/raw row are
 // shown ONLY here (admin), never on public routes.
 
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Component, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useConvex } from "convex/react";
 import { anyApi } from "convex/server";
 import * as XLSX from "xlsx";
 import {
-  ArrowLeft,
   Upload,
   FileSpreadsheet,
   Database,
@@ -40,6 +39,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
@@ -114,9 +114,11 @@ function DatabaseMemberRoute() {
   // the global "This page didn't load". /admin dashboard + logout stay
   // reachable.
   return (
-    <AdminAwareBoundary label="Database Member">
-      <DatabaseMemberPanel />
-    </AdminAwareBoundary>
+    <AdminShell currentPath="/admin/database-member">
+      <AdminAwareBoundary label="Database Member">
+        <DatabaseMemberPanel />
+      </AdminAwareBoundary>
+    </AdminShell>
   );
 }
 
@@ -494,67 +496,50 @@ function DatabaseMemberPanel() {
   );
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-5xl space-y-6 py-6">
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-        </Link>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <AdminAwareBoundary label="Top Stats">
+        <TopStats />
+      </AdminAwareBoundary>
 
-        <header>
-          <p className="eyebrow">Admin Panel</p>
-          <h1 className="hero-display-md mt-1">Database Member</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Kelola data member PLP dari hasil import spreadsheet.
-          </p>
-        </header>
+      <TabBar tab={tab} onChange={setTab} />
 
-        <AdminAwareBoundary label="Top Stats">
-          <TopStats />
-        </AdminAwareBoundary>
-
-        <TabBar tab={tab} onChange={setTab} />
-
-        {tab === "data" && (
-          <>
-            {importerSection}
-            <AdminAwareBoundary label="Data Member">
-              <MemberDatabaseTable
-                importFilter={importFilter}
-                onChangeImportFilter={setImportFilter}
-              />
-            </AdminAwareBoundary>
-          </>
-        )}
-        {tab === "imports" && (
-          <AdminAwareBoundary label="Import History">
-            <ImportHistoryTab
-              onFilterByImport={(id) => {
-                setImportFilter(id);
-                setTab("data");
-              }}
+      {tab === "data" && (
+        <>
+          {importerSection}
+          <AdminAwareBoundary label="Data Member">
+            <MemberDatabaseTable
+              importFilter={importFilter}
+              onChangeImportFilter={setImportFilter}
             />
           </AdminAwareBoundary>
-        )}
-        {tab === "duplicates" && (
-          <AdminAwareBoundary label="Duplicate Resolver">
-            <DuplicateResolverTab onResolved={() => {}} />
-          </AdminAwareBoundary>
-        )}
-        {tab === "claims" && (
-          <AdminAwareBoundary label="Klaim Member">
-            <PendingClaimsSection />
-          </AdminAwareBoundary>
-        )}
-        {tab === "audit" && (
-          <AdminAwareBoundary label="Audit Log">
-            <AuditLogTab />
-          </AdminAwareBoundary>
-        )}
-      </div>
-    </main>
+        </>
+      )}
+      {tab === "imports" && (
+        <AdminAwareBoundary label="Import History">
+          <ImportHistoryTab
+            onFilterByImport={(id) => {
+              setImportFilter(id);
+              setTab("data");
+            }}
+          />
+        </AdminAwareBoundary>
+      )}
+      {tab === "duplicates" && (
+        <AdminAwareBoundary label="Duplicate Resolver">
+          <DuplicateResolverTab onResolved={() => {}} />
+        </AdminAwareBoundary>
+      )}
+      {tab === "claims" && (
+        <AdminAwareBoundary label="Klaim Member">
+          <PendingClaimsSection />
+        </AdminAwareBoundary>
+      )}
+      {tab === "audit" && (
+        <AdminAwareBoundary label="Audit Log">
+          <AuditLogTab />
+        </AdminAwareBoundary>
+      )}
+    </div>
   );
 }
 

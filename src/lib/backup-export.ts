@@ -15,6 +15,7 @@
 
 export type BackupType =
   | "member_database"
+  | "signed_users"
   | "profiles"
   | "rooms"
   | "participants"
@@ -56,6 +57,22 @@ export const MEMBER_DATABASE_COLUMNS = [
   "duplicateKey",
   "createdAt",
   "updatedAt",
+] as const;
+
+export const SIGNED_USER_COLUMNS = [
+  "signedUserId",
+  "clerkUserId",
+  "displayName",
+  "username",
+  "email",
+  "profileId",
+  "profileStatus",
+  "reviewConsent",
+  "reviewStatus",
+  "createdAt",
+  "updatedAt",
+  "lastSeenAt",
+  "appLastOpenedAt",
 ] as const;
 
 export const PROFILE_COLUMNS = [
@@ -151,6 +168,13 @@ export const BACKUP_DATASETS: readonly BackupDataset[] = [
     columns: MEMBER_DATABASE_COLUMNS,
   },
   {
+    id: "signed_users",
+    label: "Signed Users",
+    slug: "signed-users",
+    description: "Akun Clerk yang sudah pernah login/open app (dedupe per user).",
+    columns: SIGNED_USER_COLUMNS,
+  },
+  {
     id: "profiles",
     label: "Profiles",
     slug: "profiles",
@@ -228,6 +252,10 @@ export function pickColumns(row: AnyRow, columns: readonly string[]): AnyRow {
 
 export function shapeMemberDatabaseBackupRow(row: AnyRow): AnyRow {
   return pickColumns(row, MEMBER_DATABASE_COLUMNS);
+}
+
+export function shapeSignedUserBackupRow(row: AnyRow): AnyRow {
+  return pickColumns({ ...row, signedUserId: row._id }, SIGNED_USER_COLUMNS);
 }
 
 export function shapeProfileBackupRow(row: AnyRow): AnyRow {

@@ -16,6 +16,7 @@ import { getSheetsConfigStatus } from "../src/lib/sheets-backup";
 
 const backupTypeValidator = v.union(
   v.literal("member_database"),
+  v.literal("signed_users"),
   v.literal("profiles"),
   v.literal("rooms"),
   v.literal("participants"),

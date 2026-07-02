@@ -87,6 +87,7 @@ type BackupExportResult = { rows: Array<Record<string, unknown>>; total: number 
 
 const backupTypeValidator = v.union(
   v.literal("member_database"),
+  v.literal("signed_users"),
   v.literal("profiles"),
   v.literal("rooms"),
   v.literal("participants"),
@@ -216,6 +217,7 @@ export const exportBackupToGoogleSheets = action({
     // built inside the handler so the module has no top-level api refs.
     const exportRefByType = {
       member_database: api.backups.exportMemberDatabaseBackup,
+      signed_users: api.backups.exportSignedUsersBackup,
       profiles: api.backups.exportProfilesBackup,
       rooms: api.backups.exportRoomsBackup,
       participants: api.backups.exportParticipantsBackup,

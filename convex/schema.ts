@@ -453,11 +453,7 @@ export default defineSchema({
     .index("by_isActive", ["isActive"]),
 
   analyticsEvents: defineTable({
-    eventType: v.union(
-      v.literal("landing_view"),
-      v.literal("app_open"),
-      v.literal("sign_in_seen"),
-    ),
+    eventType: v.union(v.literal("landing_view"), v.literal("app_open"), v.literal("sign_in_seen")),
     path: v.string(),
     referrer: v.optional(v.string()),
     anonymousSessionId: v.optional(v.string()),
@@ -467,6 +463,28 @@ export default defineSchema({
     .index("by_eventType", ["eventType"])
     .index("by_eventType_createdAt", ["eventType", "createdAt"])
     .index("by_createdAt", ["createdAt"]),
+
+  // One row per signed-in Clerk user seen by the app. This is intentionally
+  // separate from `profiles`: profiles are only created after onboarding,
+  // while signedUsers captures first login/open idempotently.
+  signedUsers: defineTable({
+    clerkUserId: v.string(),
+    displayName: v.optional(v.string()),
+    username: v.optional(v.string()),
+    email: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    profileId: v.optional(v.id("profiles")),
+    profileStatus: v.optional(v.string()),
+    reviewConsent: v.optional(v.boolean()),
+    reviewStatus: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    lastSeenAt: v.number(),
+    appLastOpenedAt: v.number(),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_createdAt", ["createdAt"])
+    .index("by_lastSeenAt", ["lastSeenAt"]),
 
   // ---------------------------------------------------------------------------
   // Phase 2 supporting — Community Settings (singleton row).
@@ -808,6 +826,7 @@ export default defineSchema({
   backupExports: defineTable({
     backupType: v.union(
       v.literal("member_database"),
+      v.literal("signed_users"),
       v.literal("profiles"),
       v.literal("rooms"),
       v.literal("participants"),

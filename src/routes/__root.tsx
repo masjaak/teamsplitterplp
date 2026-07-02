@@ -9,7 +9,7 @@ import {
 } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ConvexProvider, useQuery } from "convex/react";
+import { ConvexProvider, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   Outlet,
@@ -624,6 +624,7 @@ function SignedInAuthPageRedirect({ target }: { target: string | null }) {
 function SignedInWithProfileGate() {
   const { user, isLoaded: userLoaded } = useUser();
   const router = useRouter();
+  const upsertSignedUserSeen = useMutation(anyApi.signedUsers.upsertCurrentUserSeen);
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
   const onAuthCallbackPath = isAuthCallbackPath(pathname);
@@ -633,6 +634,17 @@ function SignedInWithProfileGate() {
   // visit /admin without first filling out a member profile.
   // See `isAdminPath` in `lib/auth-view.ts` for the strict prefix.
   const onAdminPath = isAdminPath(pathname);
+
+  useEffect(() => {
+    if (!userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
+    void upsertSignedUserSeen({
+      displayName: user.fullName ?? user.firstName ?? user.username ?? undefined,
+      username: user.username ?? undefined,
+      email: user.primaryEmailAddress?.emailAddress ?? undefined,
+      imageUrl: user.imageUrl ?? undefined,
+      path: pathname,
+    }).catch(() => {});
+  }, [onAdminPath, onAuthCallbackPath, pathname, upsertSignedUserSeen, user, userLoaded]);
 
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(

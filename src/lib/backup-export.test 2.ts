@@ -15,6 +15,7 @@ import {
   buildBackupFilename,
   pickColumns,
   shapeMemberDatabaseBackupRow,
+  shapeSignedUserBackupRow,
   shapeProfileBackupRow,
   shapeRoomBackupRow,
   shapeParticipantBackupRow,
@@ -24,10 +25,11 @@ import {
 } from "./backup-export";
 
 describe("BACKUP_DATASETS catalog", () => {
-  it("has the 7 expected datasets, each with columns + a filename slug", () => {
+  it("has the 8 expected datasets, each with columns + a filename slug", () => {
     const ids = BACKUP_DATASETS.map((d) => d.id);
     expect(ids).toEqual([
       "member_database",
+      "signed_users",
       "profiles",
       "rooms",
       "participants",
@@ -55,6 +57,7 @@ describe("buildBackupFilename", () => {
       "plp-backup-member-database-2026-06-21.csv",
     );
     expect(buildBackupFilename("push_summary", d)).toBe("plp-backup-push-summary-2026-06-21.csv");
+    expect(buildBackupFilename("signed_users", d)).toBe("plp-backup-signed-users-2026-06-21.csv");
   });
 
   it("zero-pads month and day", () => {
@@ -102,6 +105,32 @@ describe("shapeMemberDatabaseBackupRow — excludes rawRow + searchText", () => 
     expect(shaped.email).toBe("budi@mail.com");
     expect(shaped.status).toBe("unclaimed");
     expect(shaped.rowNumber).toBe(3);
+  });
+});
+
+describe("shapeSignedUserBackupRow", () => {
+  it("maps _id to signedUserId and excludes image/raw Clerk data", () => {
+    const shaped = shapeSignedUserBackupRow({
+      _id: "su1",
+      clerkUserId: "user_1",
+      displayName: "Pak Budi",
+      username: "budi",
+      email: "budi@example.com",
+      profileStatus: "active",
+      reviewConsent: true,
+      reviewStatus: "approved",
+      createdAt: 1,
+      updatedAt: 2,
+      lastSeenAt: 3,
+      appLastOpenedAt: 4,
+      imageUrl: "https://img.example/avatar.png",
+      rawClerkUser: { secret: true },
+    });
+    expect(shaped.signedUserId).toBe("su1");
+    expect(shaped.clerkUserId).toBe("user_1");
+    expect(shaped.email).toBe("budi@example.com");
+    expect("imageUrl" in shaped).toBe(false);
+    expect("rawClerkUser" in shaped).toBe(false);
   });
 });
 

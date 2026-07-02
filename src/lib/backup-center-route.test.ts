@@ -26,6 +26,7 @@ const backendSrc = readFileSync(resolve(ROOT, "convex/backups.ts"), "utf-8");
 
 const EXPORT_FNS = [
   "exportMemberDatabaseBackup",
+  "exportSignedUsersBackup",
   "exportProfilesBackup",
   "exportRoomsBackup",
   "exportParticipantsBackup",
@@ -97,7 +98,8 @@ describe("Backup privacy whitelist", () => {
     expect(AUDIT_LOG_COLUMNS).not.toContain("after");
   });
 
-  it("catalog covers exactly the 7 supported datasets", () => {
-    expect(BACKUP_DATASETS.map((d) => d.id)).toHaveLength(7);
+  it("catalog covers exactly the 8 supported datasets", () => {
+    expect(BACKUP_DATASETS.map((d) => d.id)).toHaveLength(8);
+    expect(BACKUP_DATASETS.map((d) => d.id)).toContain("signed_users");
   });
 });

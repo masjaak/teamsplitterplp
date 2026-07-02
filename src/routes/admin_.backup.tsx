@@ -10,16 +10,17 @@
 // return SAFE shaped rows only (no rawRow, push secrets, or audit
 // before/after). The column whitelist lives in src/lib/backup-export.ts.
 
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Component, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useConvex, useAction } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, DatabaseBackup, Download, ShieldCheck, Info, Sheet } from "lucide-react";
+import { Download, ShieldCheck, Info, Sheet } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { toCsv } from "@/lib/member-admin";
 import { BACKUP_DATASETS, buildBackupFilename, type BackupType } from "@/lib/backup-export";
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/admin_/backup")({
 // Map each dataset to its admin-only export query in convex/backups.ts.
 const EXPORT_FN: Record<BackupType, string> = {
   member_database: "exportMemberDatabaseBackup",
+  signed_users: "exportSignedUsersBackup",
   profiles: "exportProfilesBackup",
   rooms: "exportRoomsBackup",
   participants: "exportParticipantsBackup",
@@ -52,9 +54,11 @@ function BackupCenterRoute() {
   if (!unlocked)
     return <AdminLoginGate pageTitle="Backup Center" onUnlock={() => setUnlocked(true)} />;
   return (
-    <BackupAwareBoundary>
-      <BackupPanel />
-    </BackupAwareBoundary>
+    <AdminShell currentPath="/admin/backup">
+      <BackupAwareBoundary>
+        <BackupPanel />
+      </BackupAwareBoundary>
+    </AdminShell>
   );
 }
 
@@ -224,27 +228,9 @@ function BackupPanel() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 py-6 sm:px-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <Link
-          to="/admin"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)]"
-          aria-label="Kembali ke admin"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div className="flex items-center gap-2">
-          <DatabaseBackup className="h-5 w-5 text-[var(--ink)]" />
-          <h1 className="text-lg font-semibold text-[var(--ink)]">Backup Center</h1>
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-        Export snapshot data PLP ke CSV untuk arsip dan audit. Convex tetap jadi source of truth.
-      </p>
-
+    <div className="mx-auto w-full max-w-[1100px]">
       {/* Warning */}
-      <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface-frame)] p-3 text-sm text-[var(--ink-secondary)]">
+      <div className="flex items-start gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface-frame)] p-3 text-sm text-[var(--ink-secondary)]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink)]" />
         <span>
           Backup ini hanya export snapshot. Tidak ada sync dua arah dan tidak akan overwrite data
@@ -294,7 +280,7 @@ function BackupPanel() {
                 <span className="text-xs text-[var(--ink-secondary)]">
                   {counts === undefined
                     ? "Menghitung…"
-                    : `${count ?? 0} ${dataset.id === "push_summary" ? "user" : "baris"}`}
+                    : `${count ?? 0} ${dataset.id === "push_summary" || dataset.id === "signed_users" ? "user" : "baris"}`}
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                   <button
@@ -304,7 +290,11 @@ function BackupPanel() {
                     className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    {isBusy ? "Menyiapkan…" : "CSV"}
+                    {isBusy
+                      ? "Menyiapkan…"
+                      : dataset.id === "signed_users"
+                        ? "Export Signed Users CSV"
+                        : "CSV"}
                   </button>
                   {sheetsConfigured && (
                     <button

@@ -123,7 +123,7 @@ export const getAdminDashboardStats = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
 
-    const profiles = await ctx.db.query("profiles").collect();
+    const signedUsers = await ctx.db.query("signedUsers").collect();
     const allRooms = await ctx.db.query("rooms").collect();
     const allBrackets = await ctx.db.query("brackets").collect();
     const allReviews = await ctx.db.query("publicReviews").collect();
@@ -166,10 +166,10 @@ export const getAdminDashboardStats = query({
     const activeBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.active).length;
     const finishedBrackets = allBrackets.filter((b) => b.status === BRACKET_STATUS.finished).length;
 
-    // Member growth — count profiles created in last 30 days.
+    // Signed-user growth — one row per Clerk user seen by the app.
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const newMembersLast30d = profiles.filter((p) => p.createdAt >= thirtyDaysAgo).length;
-    const newMembersLast24h = profiles.filter((p) => p.createdAt >= last24hMs).length;
+    const newSignedUsersLast30d = signedUsers.filter((u) => u.createdAt >= thirtyDaysAgo).length;
+    const newSignedUsersLast24h = signedUsers.filter((u) => u.createdAt >= last24hMs).length;
     const landingViews = analyticsEvents.filter((event) => event.eventType === "landing_view");
     const appOpens = analyticsEvents.filter(
       (event) => event.eventType === "app_open" || event.eventType === "sign_in_seen",
@@ -197,14 +197,10 @@ export const getAdminDashboardStats = query({
 
     return {
       members: {
-        total: profiles.length,
-        newLast30d: newMembersLast30d,
-        newLast24h: newMembersLast24h,
-        activeLast24h: new Set(
-          appOpens
-            .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
-            .map((event) => event.clerkUserId),
-        ).size,
+        total: signedUsers.length,
+        newLast30d: newSignedUsersLast30d,
+        newLast24h: newSignedUsersLast24h,
+        activeLast24h: signedUsers.filter((user) => user.lastSeenAt >= last24hMs).length,
       },
       rooms: {
         total: allRooms.length,
@@ -242,7 +238,7 @@ export const getAdminDashboardStats = query({
         trend7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
       },
       trends: {
-        signedUsers7d: buildDailyTrend(profiles.map((profile) => profile.createdAt)),
+        signedUsers7d: buildDailyTrend(signedUsers.map((user) => user.createdAt)),
         landingViews7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
         appOpens7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
       },

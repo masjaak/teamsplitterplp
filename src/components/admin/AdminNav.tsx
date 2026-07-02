@@ -398,12 +398,12 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   );
 
   return (
-    <div className="relative w-full md:w-[320px]">
-      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+    <div className="admin-header-search relative w-full md:w-[320px]">
+      <Search className="admin-header-search-icon pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--ink-muted)]" />
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="soft-input h-11 w-full rounded-2xl pl-12 pr-4 text-sm leading-5"
+        className="admin-header-search-input"
         placeholder="Cari menu admin..."
       />
       {results.length > 0 ? (
