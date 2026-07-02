@@ -60,11 +60,10 @@ type Tournament = {
 
 type PublicReview = {
   displayName: string;
-  publicTag?: string;
+  username?: string;
   avatarUrl?: string;
   roleLabel: string;
   reviewText: string;
-  approvedAt?: number;
   createdAt?: number;
 };
 
@@ -301,7 +300,7 @@ export function PublicLandingContent({
   const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
   const reduceMotion = useReducedMotion();
   const [pauseReviews, setPauseReviews] = useState(false);
-  const marqueeReviews = buildReviewMarqueeItems(landingReviews);
+  const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const proofStats = [
     {
       label: "Member Terdata",
@@ -526,23 +525,20 @@ export function PublicLandingContent({
           onMouseEnter={() => setPauseReviews(true)}
           onMouseLeave={() => setPauseReviews(false)}
         >
-          <motion.div
-            className="landing-review-track"
-            animate={reduceMotion || pauseReviews ? undefined : { x: ["0%", "-50%"] }}
-            transition={
-              reduceMotion || pauseReviews
-                ? undefined
-                : {
-                    duration: Math.min(45, Math.max(28, landingReviews.length * 4)),
-                    ease: "linear",
-                    repeat: Infinity,
-                  }
-            }
-          >
-            {marqueeReviews.map((item, index) => (
-              <ReviewCard key={`${item.displayName}-${item.reviewText}-${index}`} review={item} />
-            ))}
-          </motion.div>
+          <ReviewMarqueeRow
+            items={marqueeRows.row1}
+            direction="left"
+            reduceMotion={Boolean(reduceMotion)}
+            paused={pauseReviews}
+            duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
+          />
+          <ReviewMarqueeRow
+            items={marqueeRows.row2}
+            direction="right"
+            reduceMotion={Boolean(reduceMotion)}
+            paused={pauseReviews}
+            duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
+          />
         </div>
       </SectionShell>
 
@@ -781,7 +777,7 @@ function ActivityCard({
 }
 
 function ReviewCard({ review }: { review: PublicReview }) {
-  const tag = formatPublicReviewerName(review.publicTag, review.displayName);
+  const tag = formatPublicReviewerName(review.username, review.displayName);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const showAvatarImage = Boolean(review.avatarUrl && !avatarFailed);
   return (
@@ -799,6 +795,51 @@ function ReviewCard({ review }: { review: PublicReview }) {
         {review.roleLabel !== tag ? <b>{review.roleLabel}</b> : null}
       </figcaption>
     </figure>
+  );
+}
+
+function ReviewMarqueeRow({
+  items,
+  direction,
+  reduceMotion,
+  paused,
+  duration,
+}: {
+  items: PublicReview[];
+  direction: "left" | "right";
+  reduceMotion: boolean;
+  paused: boolean;
+  duration: number;
+}) {
+  const animate =
+    reduceMotion || paused
+      ? undefined
+      : direction === "left"
+        ? { x: ["0%", "-50%"] }
+        : { x: ["-50%", "0%"] };
+
+  return (
+    <motion.div
+      className="landing-review-track"
+      data-direction={direction}
+      animate={animate}
+      transition={
+        reduceMotion || paused
+          ? undefined
+          : {
+              duration,
+              ease: "linear",
+              repeat: Infinity,
+            }
+      }
+    >
+      {items.map((item, index) => (
+        <ReviewCard
+          key={`${direction}-${item.displayName}-${item.reviewText}-${index}`}
+          review={item}
+        />
+      ))}
+    </motion.div>
   );
 }
 
@@ -937,11 +978,11 @@ function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[
     .filter(
       (review) =>
         review.reviewText &&
-        (review.publicTag || review.displayName) &&
+        (review.username || review.displayName) &&
         review.roleLabel &&
         !detectSuspiciousUserText(review.reviewText).suspicious &&
         !detectSuspiciousUserText(review.displayName).suspicious &&
-        !detectSuspiciousUserText(review.publicTag ?? "").suspicious &&
+        !detectSuspiciousUserText(review.username ?? "").suspicious &&
         !detectSuspiciousUserText(review.roleLabel).suspicious,
     )
     .slice(0, 20);
@@ -951,7 +992,25 @@ function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[
   return [...safeReviews, ...fallbackReviews].slice(0, 20);
 }
 
-function buildReviewMarqueeItems(reviews: PublicReview[]): PublicReview[] {
-  const loopItems = reviews.slice(0, 20);
-  return [...loopItems, ...loopItems];
+function buildReviewMarqueeRows(reviews: PublicReview[]): {
+  row1: PublicReview[];
+  row2: PublicReview[];
+  sourceCount: number;
+} {
+  const source = reviews.slice(0, 20);
+  const splitAt = Math.max(1, Math.ceil(source.length / 2));
+  const row1Source = source.slice(0, splitAt);
+  const row2Source = source.slice(splitAt);
+  const row2Balanced = row2Source.length > 0 ? row2Source : row1Source;
+
+  return {
+    row1: buildLoopItems(row1Source),
+    row2: buildLoopItems(row2Balanced),
+    sourceCount: source.length,
+  };
+}
+
+function buildLoopItems(items: PublicReview[]): PublicReview[] {
+  const base = items.length >= 2 ? items : [...items, ...items];
+  return [...base, ...base];
 }

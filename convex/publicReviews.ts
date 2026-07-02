@@ -9,14 +9,21 @@ import {
   normalizePlainText,
   validateUsername,
 } from "./lib/securityText";
+import { PUBLIC_REVIEW_ROLE_LABELS } from "./lib/publicReviewRoles";
 
-const ROLE_LABELS = new Set([
+const CURATED_ROLE_LABELS = new Set<string>(PUBLIC_REVIEW_ROLE_LABELS);
+const LEGACY_ROLE_LABELS = new Set([
   "Member PLP",
   "Captain Team",
   "Admin Turnamen",
   "Roamer Rumahan",
   "Jungler Pulang Kerja",
+  "Admin PLP",
 ]);
+
+function isAllowedRoleLabel(value: string) {
+  return CURATED_ROLE_LABELS.has(value) || LEGACY_ROLE_LABELS.has(value);
+}
 
 function cleanPublicTag(value: string | undefined) {
   const tag = normalizePlainText(value ?? "", TEXT_LIMITS.username);
@@ -80,18 +87,33 @@ export const listApproved = query({
       .order("desc")
       .take(40);
 
-    return rows
-      .filter((row) => {
-        const reason = detectReviewSecurity({
-          displayName: row.displayName,
-          publicTag: row.publicTag,
-          roleLabel: row.roleLabel,
-          reviewText: row.reviewText,
+    const publicRows: Array<(typeof rows)[number] & { avatarUrl?: string }> = [];
+    for (const row of rows) {
+      const profile = await ctx.db
+        .query("profiles")
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
+        .first();
+      const reason = detectReviewSecurity({
+        displayName: row.displayName,
+        publicTag: row.publicTag,
+        roleLabel: row.roleLabel,
+        reviewText: row.reviewText,
+      });
+      if (
+        row.consentPublic &&
+        row.isVisible !== false &&
+        row.securityFlagged !== true &&
+        !reason &&
+        profile?.moderationStatus !== "blocked"
+      ) {
+        publicRows.push({
+          ...row,
+          avatarUrl: row.avatarUrl ?? cleanAvatarUrl(profile?.avatar),
         });
-        return (
-          row.consentPublic && row.isVisible !== false && row.securityFlagged !== true && !reason
-        );
-      })
+      }
+    }
+
+    return publicRows
       .sort(
         (a, b) =>
           (b.approvedAt ?? b.updatedAt ?? b.createdAt) -
@@ -100,11 +122,10 @@ export const listApproved = query({
       .slice(0, 20)
       .map((row) => ({
         displayName: row.displayName,
-        publicTag: row.publicTag,
+        username: row.publicTag,
         avatarUrl: row.avatarUrl,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
-        approvedAt: row.approvedAt,
         createdAt: row.createdAt,
       }));
   },
@@ -215,6 +236,38 @@ export const setVisibility = mutation({
   },
 });
 
+export const setRoleLabel = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("publicReviews"),
+    roleLabel: v.string(),
+  },
+  handler: async (ctx, { adminToken, id, roleLabel }) => {
+    await requireAdmin(ctx, adminToken);
+    const row = await ctx.db.get(id);
+    if (!row) throw new Error("Review tidak ditemukan.");
+    const cleanRoleLabel = normalizePlainText(roleLabel, TEXT_LIMITS.roleLabel);
+    if (!isAllowedRoleLabel(cleanRoleLabel)) throw new Error("Role label tidak valid.");
+    const securityReason = detectReviewSecurity({ ...row, roleLabel: cleanRoleLabel });
+    if (securityReason) {
+      await ctx.db.patch(id, {
+        roleLabel: cleanRoleLabel,
+        status: "security_flagged",
+        securityFlagged: true,
+        securityReason,
+        isVisible: false,
+        updatedAt: Date.now(),
+      });
+      throw new Error("Role label terdeteksi berisiko dan review disembunyikan.");
+    }
+    await ctx.db.patch(id, {
+      roleLabel: cleanRoleLabel,
+      updatedAt: Date.now(),
+    });
+    return { id: String(id), roleLabel: cleanRoleLabel };
+  },
+});
+
 export const setReviewerModerationStatus = mutation({
   args: {
     adminToken: v.string(),
@@ -264,7 +317,7 @@ export const submit = mutation({
 
     if (!clerkUserId) throw new Error("User tidak valid.");
     if (!displayName) throw new Error("Display name wajib diisi.");
-    if (!ROLE_LABELS.has(roleLabel)) throw new Error("Role label tidak valid.");
+    if (!CURATED_ROLE_LABELS.has(roleLabel)) throw new Error("Role label tidak valid.");
     if (reviewText.length < 12) throw new Error("Review minimal 12 karakter.");
     if (!args.consentPublic) throw new Error("Consent publik wajib dicentang.");
 

@@ -6,7 +6,7 @@ export type TextSafetyResult = {
 export const TEXT_LIMITS = {
   username: 24,
   displayName: 40,
-  roleLabel: 32,
+  roleLabel: 40,
   reviewText: 240,
   adminNote: 500,
 } as const;

@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { extractErrorMessage } from "@/lib/errors";
 import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
+import { PUBLIC_REVIEW_ROLE_LABELS, type PublicReviewRoleLabel } from "@/lib/publicReviewRoles";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
@@ -459,13 +460,7 @@ function ProfilePage() {
   );
 }
 
-const REVIEW_ROLE_OPTIONS = [
-  "Member PLP",
-  "Captain Team",
-  "Admin Turnamen",
-  "Roamer Rumahan",
-  "Jungler Pulang Kerja",
-] as const;
+const REVIEW_ROLE_OPTIONS = PUBLIC_REVIEW_ROLE_LABELS;
 
 function ProfileReviewCard({
   clerkUserId,
@@ -489,7 +484,7 @@ function ProfileReviewCard({
   }) => Promise<unknown>;
 }) {
   const [displayName, setDisplayName] = useState(defaultDisplayName);
-  const [roleLabel, setRoleLabel] = useState<(typeof REVIEW_ROLE_OPTIONS)[number]>("Member PLP");
+  const [roleLabel, setRoleLabel] = useState<PublicReviewRoleLabel>("MEMBER PLP");
   const [reviewText, setReviewText] = useState("");
   const [consentPublic, setConsentPublic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -566,7 +561,7 @@ function ProfileReviewCard({
           <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Role label</span>
           <Select
             value={roleLabel}
-            onValueChange={(value) => setRoleLabel(value as (typeof REVIEW_ROLE_OPTIONS)[number])}
+            onValueChange={(value) => setRoleLabel(value as PublicReviewRoleLabel)}
           >
             <SelectTrigger className="mt-1 min-h-11 rounded-[16px] border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] shadow-none focus:ring-2 focus:ring-[var(--ink)]/15">
               <SelectValue />

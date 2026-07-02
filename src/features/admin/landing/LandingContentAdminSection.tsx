@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { PUBLIC_REVIEW_ROLE_LABELS } from "@/lib/publicReviewRoles";
 
 type LandingAssetRow = {
   _id: string | null;
@@ -39,6 +40,7 @@ type PublicReviewAdminRow = {
   _id: string;
   displayName: string;
   publicTag?: string;
+  avatarUrl?: string;
   roleLabel: string;
   reviewText: string;
   consentPublic: boolean;
@@ -74,6 +76,7 @@ export function LandingContentAdminSection({
   ) as PublicReviewAdminRow[] | undefined;
   const setReviewStatus = useMutation(anyApi.publicReviews.setStatus);
   const setReviewVisibility = useMutation(anyApi.publicReviews.setVisibility);
+  const setReviewRoleLabel = useMutation(anyApi.publicReviews.setRoleLabel);
   const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
   const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminRow["status"] | "all">("all");
 
@@ -122,6 +125,19 @@ export function LandingContentAdminSection({
       toast.success(isVisible ? "Review ditampilkan di landing." : "Review disembunyikan.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal update visibility review."));
+    }
+  }
+
+  async function updateReviewRoleLabel(id: string, roleLabel: string) {
+    if (!adminToken) {
+      toast.error("Sesi admin tidak valid.");
+      return;
+    }
+    try {
+      await setReviewRoleLabel({ adminToken, id, roleLabel });
+      toast.success("Role label review diubah.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal update role label review."));
     }
   }
 
@@ -280,22 +296,36 @@ export function LandingContentAdminSection({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        {isSecurityFlagged ? (
-                          <span className="mb-2 inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black tracking-wide text-rose-700">
-                            <ShieldAlert className="h-3 w-3" />
-                            SECURITY FLAGGED
-                          </span>
-                        ) : null}
-                        <p className="truncate text-sm font-normal text-[var(--ink)]">
-                          {review.publicTag ?? review.displayName}
-                        </p>
-                        <p className="text-xs text-[var(--ink-muted)]">
-                          {review.roleLabel}
-                          {review.publicTag && review.publicTag !== review.displayName
-                            ? ` · ${review.displayName}`
-                            : ""}
-                        </p>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--line)] bg-[var(--surface)] text-xs font-black text-[var(--ink-muted)]">
+                          {review.avatarUrl ? (
+                            <img
+                              src={review.avatarUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            (review.publicTag ?? review.displayName).slice(0, 2).toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          {isSecurityFlagged ? (
+                            <span className="mb-2 inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black tracking-wide text-rose-700">
+                              <ShieldAlert className="h-3 w-3" />
+                              SECURITY FLAGGED
+                            </span>
+                          ) : null}
+                          <p className="truncate text-sm font-normal text-[var(--ink)]">
+                            {review.publicTag ?? review.displayName}
+                          </p>
+                          <p className="text-xs text-[var(--ink-muted)]">
+                            {review.roleLabel}
+                            {review.publicTag && review.publicTag !== review.displayName
+                              ? ` · ${review.displayName}`
+                              : ""}
+                          </p>
+                        </div>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
                         <StatusPill status={review.status} />
@@ -309,6 +339,37 @@ export function LandingContentAdminSection({
                     <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
                       "{review.reviewText}"
                     </p>
+                    <label className="mt-3 block">
+                      <span className="text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+                        Role label
+                      </span>
+                      <select
+                        value={
+                          PUBLIC_REVIEW_ROLE_LABELS.includes(
+                            review.roleLabel as (typeof PUBLIC_REVIEW_ROLE_LABELS)[number],
+                          )
+                            ? review.roleLabel
+                            : ""
+                        }
+                        onChange={(event) =>
+                          event.target.value
+                            ? void updateReviewRoleLabel(review._id, event.target.value)
+                            : undefined
+                        }
+                        className="mt-1 min-h-10 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]"
+                      >
+                        {PUBLIC_REVIEW_ROLE_LABELS.includes(
+                          review.roleLabel as (typeof PUBLIC_REVIEW_ROLE_LABELS)[number],
+                        ) ? null : (
+                          <option value="">{review.roleLabel} (legacy)</option>
+                        )}
+                        {PUBLIC_REVIEW_ROLE_LABELS.map((label) => (
+                          <option key={label} value={label}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     {isSecurityFlagged ? (
                       <div className="mt-3 rounded-xl border border-rose-500/25 bg-white/60 p-3 text-xs text-rose-800">
                         <p className="font-bold">Reason</p>
