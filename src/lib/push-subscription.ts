@@ -44,6 +44,22 @@ export function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+export function pushApplicationServerKeyMatches(
+  subscription: PushSubscription,
+  vapidPublicKey: string,
+): boolean {
+  const existingKey = subscription.options.applicationServerKey;
+  if (!existingKey) return false;
+
+  const expected = urlBase64ToUint8Array(vapidPublicKey);
+  const actual = new Uint8Array(existingKey);
+  if (actual.byteLength !== expected.byteLength) return false;
+  for (let i = 0; i < expected.byteLength; i += 1) {
+    if (actual[i] !== expected[i]) return false;
+  }
+  return true;
+}
+
 /**
  * Detect a friendly device label from the user agent so admin can
  * see "iPhone 15 Safari" rather than the raw endpoint URL.
@@ -58,15 +74,16 @@ export function detectDeviceLabel(ua: string): string {
   const isMac = /Macintosh/.test(ua);
   const isWindows = /Windows/.test(ua);
   const isLinux = /Linux/.test(ua) && !isAndroid;
-  const browser = /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua)
-    ? "Chrome"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Safari\//.test(ua) && !/Chrome/.test(ua)
-        ? "Safari"
-        : /Edg\//.test(ua)
-          ? "Edge"
-          : "Browser";
+  const browser =
+    /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua)
+      ? "Chrome"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Safari\//.test(ua) && !/Chrome/.test(ua)
+          ? "Safari"
+          : /Edg\//.test(ua)
+            ? "Edge"
+            : "Browser";
   const platform = isIos
     ? "iOS"
     : isAndroid
@@ -90,11 +107,23 @@ export function detectPushPlatform(ua: string): string {
   return "unknown";
 }
 
+export function detectPushEnvironment(hostname: string): "production" | "staging" | "development" {
+  const host = hostname.toLowerCase();
+  if (host === "pakloginpak.web.id" || host === "www.pakloginpak.web.id") return "production";
+  if (host.includes("staging") || host.includes("vercel.app")) return "staging";
+  return "development";
+}
+
 // ---------------------------------------------------------------------------
 // Side-effect-y wrappers — browser-only.
 // ---------------------------------------------------------------------------
 
-declare const window: { Notification: { permission: NotificationPermission; requestPermission: () => Promise<NotificationPermission> } };
+declare const window: {
+  Notification: {
+    permission: NotificationPermission;
+    requestPermission: () => Promise<NotificationPermission>;
+  };
+};
 
 export type SubscribeResult = {
   endpoint: string;
@@ -103,6 +132,7 @@ export type SubscribeResult = {
   deviceLabel: string;
   userAgent: string;
   platform: string;
+  environment: "production" | "staging" | "development";
 };
 
 export type PushSupportStatus = "supported" | "unsupported";
@@ -124,9 +154,7 @@ export function getPushSupportStatus(): PushSupportStatus {
  *   - notifications not supported
  *   - permission denied by user
  */
-export async function subscribeToPush(
-  vapidPublicKey: string,
-): Promise<SubscribeResult> {
+export async function subscribeToPush(vapidPublicKey: string): Promise<SubscribeResult> {
   if (typeof globalThis.window === "undefined") {
     throw new Error("Push subscription only works in browser.");
   }
@@ -137,9 +165,7 @@ export async function subscribeToPush(
     throw new Error("Push notification tidak didukung di browser ini.");
   }
   if (Notification.permission === "denied") {
-    throw new Error(
-      "Notifikasi di-block. Buka Settings → Site Settings → Notifications.",
-    );
+    throw new Error("Notifikasi di-block. Buka Settings → Site Settings → Notifications.");
   }
   if (Notification.permission !== "granted") {
     const result = await Notification.requestPermission();
@@ -151,15 +177,17 @@ export async function subscribeToPush(
   const reg = await navigator.serviceWorker.ready;
   // Already subscribed? Reuse it (idempotent).
   let sub = await reg.pushManager.getSubscription();
+  if (sub && !pushApplicationServerKeyMatches(sub, vapidPublicKey)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
   if (!sub) {
     // Cast: TS5+ widened Uint8Array's buffer type to ArrayBufferLike,
     // but PushManager.subscribe still expects ArrayBuffer-backed.
     // The underlying bytes are valid; the cast is just a type bridge.
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(
-        vapidPublicKey,
-      ) as BufferSource,
+      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
     });
   }
   return {
@@ -169,6 +197,7 @@ export async function subscribeToPush(
     deviceLabel: detectDeviceLabel(navigator.userAgent),
     userAgent: navigator.userAgent,
     platform: detectPushPlatform(navigator.userAgent),
+    environment: detectPushEnvironment(globalThis.location.hostname),
   };
 }
 

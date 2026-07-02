@@ -126,8 +126,12 @@ export const subscribePush = mutation({
     deviceLabel: v.optional(v.string()),
     userAgent: v.optional(v.string()),
     platform: v.optional(v.string()),
+    environment: v.optional(v.string()),
   },
-  handler: async (ctx, { endpoint, p256dh, auth, deviceLabel, userAgent, platform }) => {
+  handler: async (
+    ctx,
+    { endpoint, p256dh, auth, deviceLabel, userAgent, platform, environment },
+  ) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
     if (!endpoint || !p256dh || !auth) {
       throw new ConvexError("Subscription tidak valid.");
@@ -148,6 +152,7 @@ export const subscribePush = mutation({
         deviceLabel: deviceLabel ?? existing.deviceLabel,
         userAgent: userAgent ?? existing.userAgent,
         platform: platform ?? existing.platform,
+        environment: environment ?? existing.environment,
         isActive: true,
         lastSeenAt: now,
         updatedAt: now,
@@ -162,6 +167,7 @@ export const subscribePush = mutation({
       deviceLabel,
       userAgent,
       platform,
+      environment,
       isActive: true,
       subscribedAt: now,
       lastSeenAt: now,
@@ -334,6 +340,7 @@ export const _internalGetMySubscriptions = internalQuery({
       auth: r.auth,
       userAgent: r.userAgent,
       platform: r.platform,
+      environment: r.environment,
     }));
   },
 });
@@ -359,6 +366,7 @@ export const _internalListAllSubscriptions = internalQuery({
           auth: r.auth,
           userAgent: r.userAgent,
           platform: r.platform,
+          environment: r.environment,
           // Identity fields (additive — existing callers ignore them).
           clerkUserId: r.clerkUserId ?? undefined,
           deviceLabel: r.deviceLabel ?? undefined,

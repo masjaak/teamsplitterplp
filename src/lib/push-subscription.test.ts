@@ -3,6 +3,8 @@ import {
   urlBase64ToUint8Array,
   arrayBufferToBase64Url,
   detectDeviceLabel,
+  detectPushEnvironment,
+  pushApplicationServerKeyMatches,
 } from "./push-subscription";
 
 describe("urlBase64ToUint8Array", () => {
@@ -93,4 +95,41 @@ describe("detectDeviceLabel", () => {
       expect(detectDeviceLabel(c.ua)).toBe(c.expected);
     });
   }
+});
+
+describe("pushApplicationServerKeyMatches", () => {
+  const sample =
+    "BIepeHQSqDSvyRPSo1sTl5E3rc3dFbH5OGAWT9pIxYRiaE1kmQCshftUlAs9XSBlRLtlv2hP7K2YJPHkw87B1Oo";
+
+  it("detects a subscription created with the current VAPID public key", () => {
+    const key = urlBase64ToUint8Array(sample);
+    const subscription = {
+      options: {
+        applicationServerKey: key.buffer.slice(
+          key.byteOffset,
+          key.byteOffset + key.byteLength,
+        ) as ArrayBuffer,
+      },
+    } as PushSubscription;
+
+    expect(pushApplicationServerKeyMatches(subscription, sample)).toBe(true);
+  });
+
+  it("rejects subscriptions created with a different VAPID public key", () => {
+    const subscription = {
+      options: {
+        applicationServerKey: new Uint8Array([1, 2, 3]).buffer,
+      },
+    } as PushSubscription;
+
+    expect(pushApplicationServerKeyMatches(subscription, sample)).toBe(false);
+  });
+});
+
+describe("detectPushEnvironment", () => {
+  it("detects production, staging, and development hosts", () => {
+    expect(detectPushEnvironment("pakloginpak.web.id")).toBe("production");
+    expect(detectPushEnvironment("staging-teamsplitterplp.vercel.app")).toBe("staging");
+    expect(detectPushEnvironment("localhost")).toBe("development");
+  });
 });

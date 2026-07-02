@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAdmin } from "./admin_auth";
+import { requireCurrentClerkUserId } from "./authz";
 
 const ROLE_LABELS = new Set([
   "Member PLP",
@@ -18,6 +19,18 @@ function cleanPublicTag(value: string | undefined) {
   const tag = cleanText(value ?? "", 40);
   if (!tag) return undefined;
   return tag.startsWith("@") ? tag : `@${tag}`;
+}
+
+function cleanAvatarUrl(value: string | undefined) {
+  const raw = cleanText(value ?? "", 300);
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 export const listApproved = query({
@@ -40,6 +53,7 @@ export const listApproved = query({
       .map((row) => ({
         displayName: row.displayName,
         publicTag: row.publicTag,
+        avatarUrl: row.avatarUrl,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
         isVisible: row.isVisible !== false,
@@ -73,6 +87,7 @@ export const listForAdmin = query({
         _id: String(row._id),
         displayName: row.displayName,
         publicTag: row.publicTag,
+        avatarUrl: row.avatarUrl,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
         consentPublic: row.consentPublic,
@@ -124,14 +139,16 @@ export const submit = mutation({
     clerkUserId: v.string(),
     displayName: v.string(),
     publicTag: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
     roleLabel: v.string(),
     reviewText: v.string(),
     consentPublic: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const clerkUserId = cleanText(args.clerkUserId, 96);
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const displayName = cleanText(args.displayName, 40);
     const publicTag = cleanPublicTag(args.publicTag);
+    const avatarUrl = cleanAvatarUrl(args.avatarUrl);
     const roleLabel = cleanText(args.roleLabel, 32);
     const reviewText = cleanText(args.reviewText, 160);
 
@@ -150,6 +167,7 @@ export const submit = mutation({
     const patch = {
       displayName,
       ...(publicTag ? { publicTag } : {}),
+      avatarUrl,
       roleLabel,
       reviewText,
       consentPublic: true,

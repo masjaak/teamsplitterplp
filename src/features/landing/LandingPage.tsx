@@ -60,6 +60,7 @@ type Tournament = {
 type PublicReview = {
   displayName: string;
   publicTag?: string;
+  avatarUrl?: string;
   roleLabel: string;
   reviewText: string;
   approvedAt?: number;
@@ -727,16 +728,13 @@ function ImageSlot({
   className?: string;
 }) {
   const slotName = asset?.title || asset?.label || fallbackTitle;
+  const imageUrl = asset?.imageUrl;
+  const hasImage = Boolean(imageUrl);
 
   return (
     <div className={`landing-image-slot ${className}`} aria-label={label}>
-      {asset?.imageUrl ? (
-        <>
-          <img src={asset.imageUrl} alt={asset.altText} loading="lazy" />
-          <span className="landing-image-slot-label">IMAGE SLOT</span>
-          <strong>{slotName}</strong>
-          {asset.caption ? <span>{asset.caption}</span> : null}
-        </>
+      {hasImage ? (
+        <img src={imageUrl as string} alt={asset?.altText ?? slotName} loading="lazy" />
       ) : (
         <>
           <span className="landing-image-slot-label">IMAGE SLOT</span>
@@ -783,10 +781,16 @@ function ActivityCard({
 
 function ReviewCard({ review }: { review: PublicReview }) {
   const tag = formatPublicReviewerName(review.publicTag, review.displayName);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const showAvatarImage = Boolean(review.avatarUrl && !avatarFailed);
   return (
     <figure className="landing-quote-card">
       <div className="landing-review-avatar" aria-hidden>
-        <span>{getInitials(tag)}</span>
+        {showAvatarImage ? (
+          <img src={review.avatarUrl} alt="" loading="lazy" onError={() => setAvatarFailed(true)} />
+        ) : (
+          <span>{getInitials(tag)}</span>
+        )}
       </div>
       <blockquote>"{review.reviewText}"</blockquote>
       <figcaption>

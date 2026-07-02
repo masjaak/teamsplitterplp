@@ -419,6 +419,7 @@ export default defineSchema({
     clerkUserId: v.string(),
     displayName: v.string(),
     publicTag: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
     roleLabel: v.string(),
     reviewText: v.string(),
     consentPublic: v.boolean(),
@@ -551,6 +552,7 @@ export default defineSchema({
     deviceLabel: v.optional(v.string()), // e.g. "iPhone 15 Safari"
     userAgent: v.optional(v.string()),
     platform: v.optional(v.string()),
+    environment: v.optional(v.string()),
     isActive: v.optional(v.boolean()),
     subscribedAt: v.number(),
     lastSeenAt: v.number(),

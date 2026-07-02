@@ -385,6 +385,7 @@ function ProfilePage() {
             defaultPublicTag={
               linkedRow?.plpUsername?.trim() || user.username?.trim() || nickDisplay
             }
+            avatarUrl={user.imageUrl || undefined}
             submitReview={submitReview}
           />
         )}
@@ -469,15 +470,18 @@ function ProfileReviewCard({
   clerkUserId,
   defaultDisplayName,
   defaultPublicTag,
+  avatarUrl,
   submitReview,
 }: {
   clerkUserId: string;
   defaultDisplayName: string;
   defaultPublicTag: string;
+  avatarUrl?: string;
   submitReview: (args: {
     clerkUserId: string;
     displayName: string;
     publicTag?: string;
+    avatarUrl?: string;
     roleLabel: string;
     reviewText: string;
     consentPublic: boolean;
@@ -498,6 +502,7 @@ function ProfileReviewCard({
         clerkUserId,
         displayName,
         publicTag: defaultPublicTag,
+        avatarUrl,
         roleLabel,
         reviewText,
         consentPublic,

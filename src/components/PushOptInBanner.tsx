@@ -87,6 +87,7 @@ export function PushOptInBanner() {
           deviceLabel: result.deviceLabel,
           userAgent: result.userAgent,
           platform: result.platform,
+          environment: result.environment,
         }),
       )
       .catch(() => {
@@ -107,6 +108,7 @@ export function PushOptInBanner() {
         deviceLabel: result.deviceLabel,
         userAgent: result.userAgent,
         platform: result.platform,
+        environment: result.environment,
       });
       setPermission("granted");
       toast.success("Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.");
@@ -173,7 +175,7 @@ export function PushOptInBanner() {
       <NotificationStatusCard
         icon={<Info className="h-5 w-5" aria-hidden />}
         title="Push native belum siap"
-        body="Announcement tetap tersimpan dan muncul di Home member. Admin perlu VAPID staging sebelum push native aktif."
+        body="Announcement tetap tersimpan dan muncul di Home member. Admin perlu melengkapi VAPID environment sebelum push native aktif."
         supportLabel={supportLabel}
         permissionLabel={permissionLabel}
         subscriptionLabel="Belum dikonfigurasi"
