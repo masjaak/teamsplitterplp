@@ -71,10 +71,18 @@ export function PushOptInBanner() {
   const { user, isLoaded } = useUser();
   const userId = isLoaded && user ? user.id : null;
   const vapidKey = useQuery(anyApi.push.getVapidPublicKey, {}) as string | null | undefined;
-  const subscriptions = useQuery(
-    anyApi.push.getMySubscriptions,
+  const pushStatus = useQuery(
+    anyApi.push.getMyPushStatus,
     userId ? { clerkUserId: userId } : "skip",
-  ) as Array<{ _id: string; endpoint: string }> | undefined;
+  ) as
+    | {
+        hasActiveSubscription: boolean;
+        activeDeviceCount: number;
+        currentUserActiveDevices: number;
+        environment: string | null;
+        updatedAt: number | null;
+      }
+    | undefined;
   const subscribePush = useMutation(anyApi.push.subscribePush);
   const deactivatePushSubscription = useMutation(anyApi.push.deactivatePushSubscriptionByEndpoint);
 
@@ -90,6 +98,26 @@ export function PushOptInBanner() {
   const hasBootSyncedRef = useRef(false);
   const isMountedRef = useRef(false);
   const visibleSyncingTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    let cancelled = false;
+    const updateRegistration = async () => {
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        if (!cancelled) await registration.update();
+      } catch {
+        // Best-effort only. Push sync below still handles SW readiness errors.
+      }
+    };
+    void updateRegistration();
+    const onFocus = () => void updateRegistration();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   const clearVisibleSyncingTimer = useCallback(() => {
     if (visibleSyncingTimerRef.current === null) return;
@@ -125,16 +153,28 @@ export function PushOptInBanner() {
   const saveSubscriptionForCurrentUser = useCallback(
     async (result: SubscribeResult) => {
       if (!userId) throw new Error("User belum siap.");
-      await subscribePush({
+      const response = (await subscribePush({
         clerkUserId: userId,
         endpoint: result.endpoint,
         p256dh: result.p256dh,
         auth: result.auth,
+        ...(typeof result.expirationTime === "number"
+          ? { expirationTime: result.expirationTime }
+          : {}),
         deviceLabel: result.deviceLabel,
         userAgent: result.userAgent,
         platform: result.platform,
         environment: result.environment,
-      });
+      })) as { ok?: boolean; code?: string } | null | undefined;
+      if (!response?.ok) {
+        const message =
+          response?.code === "UNAUTHENTICATED"
+            ? "Sesi login belum siap. Coba refresh atau login ulang."
+            : response?.code === "INVALID_SUBSCRIPTION_PAYLOAD"
+              ? "Subscription dari browser tidak valid. Coba reset notifikasi lalu aktifkan ulang."
+              : "Subscription berhasil dibuat, tapi belum tersimpan ke server. Coba tekan Sync Notifikasi lagi.";
+        throw new PushActivationError("unknown_error", message, result.diagnostics);
+      }
     },
     [subscribePush, userId],
   );
@@ -306,7 +346,7 @@ export function PushOptInBanner() {
         : permission === "denied"
           ? "denied"
           : "default";
-  const subscriptionCount = subscriptions?.length ?? 0;
+  const subscriptionCount = pushStatus?.activeDeviceCount ?? 0;
   const pushReady = Boolean(vapidKey);
   const resetLabel = resetBusy ? "Mereset..." : "Reset Notifikasi";
   const isStandalone =
@@ -377,7 +417,7 @@ export function PushOptInBanner() {
         supportLabel={supportLabel}
         permissionLabel={permissionLabel}
         subscriptionLabel={
-          subscriptions === undefined
+          pushStatus === undefined
             ? "Mengecek..."
             : subscriptionCount > 0
               ? `${subscriptionCount} device`

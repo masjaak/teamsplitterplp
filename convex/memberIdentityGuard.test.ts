@@ -14,6 +14,7 @@ type MemberOwnedFunction = {
 const MEMBER_OWNED_FUNCTIONS: MemberOwnedFunction[] = [
   { file: "profiles.ts", name: "getMyProfile", kind: "query" },
   { file: "push.ts", name: "getMySubscriptions", kind: "query" },
+  { file: "push.ts", name: "getMyPushStatus", kind: "query" },
   { file: "pushActions.ts", name: "sendPushToSelf", kind: "action" },
   { file: "memberLink.ts", name: "getMyMemberLinkStatus", kind: "query" },
   { file: "attendance.ts", name: "getMyAttendance", kind: "query" },

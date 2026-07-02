@@ -9,10 +9,12 @@
 // can have multiple endpoints (one per device). Admin fan-out reads
 // all rows; per-failure 410 cleanup happens server-side in actions.
 
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+
+declare const console: { error: (...args: unknown[]) => void };
 
 type ProfileAudienceRow = {
   clerkUserId: string;
@@ -25,6 +27,13 @@ type PushSubscriptionAudienceRow = {
   endpoint: string;
   isActive?: boolean;
 };
+
+type SubscribePushResult =
+  | { ok: true; status: "active"; action: "created" | "updated" }
+  | {
+      ok: false;
+      code: "UNAUTHENTICATED" | "INVALID_SUBSCRIPTION_PAYLOAD" | "SERVER_ERROR";
+    };
 
 function isActiveSubscription(row: { isActive?: boolean }) {
   return row.isActive !== false;
@@ -90,6 +99,7 @@ export function buildExistingPushSubscriptionPatch(input: {
     userAgent?: string;
     platform?: string;
     environment?: string;
+    expirationTime?: number;
     previousClerkUserId?: string;
   };
   clerkUserId: string;
@@ -99,6 +109,7 @@ export function buildExistingPushSubscriptionPatch(input: {
   userAgent?: string;
   platform?: string;
   environment?: string;
+  expirationTime?: number;
   now: number;
 }) {
   const previousClerkUserId =
@@ -114,10 +125,15 @@ export function buildExistingPushSubscriptionPatch(input: {
     userAgent: input.userAgent ?? input.existing.userAgent,
     platform: input.platform ?? input.existing.platform,
     environment: input.environment ?? input.existing.environment,
+    expirationTime: input.expirationTime ?? input.existing.expirationTime,
     isActive: true,
     lastSeenAt: input.now,
     updatedAt: input.now,
   };
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -150,70 +166,125 @@ export const getMySubscriptions = query({
   },
 });
 
+export const getMyPushStatus = query({
+  args: { clerkUserId: v.optional(v.string()) },
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const rows = await ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+      .collect();
+    const active = rows.filter(isActiveSubscription);
+    const latest = active.reduce<(typeof active)[number] | null>((best, row) => {
+      if (!best) return row;
+      return (row.updatedAt ?? row.lastSeenAt ?? row.subscribedAt) >
+        (best.updatedAt ?? best.lastSeenAt ?? best.subscribedAt)
+        ? row
+        : best;
+    }, null);
+    return {
+      hasActiveSubscription: active.length > 0,
+      activeDeviceCount: active.length,
+      currentUserActiveDevices: active.length,
+      environment: latest?.environment ?? null,
+      updatedAt: latest?.updatedAt ?? latest?.lastSeenAt ?? latest?.subscribedAt ?? null,
+    };
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Mutations — public (member subscribes / unsubscribes themselves)
 // ---------------------------------------------------------------------------
 
 export const subscribePush = mutation({
   args: {
-    clerkUserId: v.string(),
-    endpoint: v.string(),
-    p256dh: v.string(),
-    auth: v.string(),
+    clerkUserId: v.optional(v.string()),
+    endpoint: v.optional(v.string()),
+    p256dh: v.optional(v.string()),
+    auth: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),
     userAgent: v.optional(v.string()),
     platform: v.optional(v.string()),
     environment: v.optional(v.string()),
+    expirationTime: v.optional(v.number()),
   },
   handler: async (
     ctx,
-    { endpoint, p256dh, auth, deviceLabel, userAgent, platform, environment },
-  ) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
-    if (!endpoint || !p256dh || !auth) {
-      throw new ConvexError("Subscription tidak valid.");
+    { endpoint, p256dh, auth, deviceLabel, userAgent, platform, environment, expirationTime },
+  ): Promise<SubscribePushResult> => {
+    let clerkUserId: string;
+    try {
+      clerkUserId = await requireCurrentClerkUserId(ctx);
+    } catch {
+      return { ok: false, code: "UNAUTHENTICATED" };
     }
 
-    const now = Date.now();
-    // Upsert by endpoint — same device re-subscribing should update,
-    // not duplicate. Browsers can rotate p256dh+auth on resubscribe.
-    const existing = await ctx.db
-      .query("pushSubscriptions")
-      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
-      .first();
-    if (existing) {
-      await ctx.db.patch(
-        existing._id,
-        buildExistingPushSubscriptionPatch({
-          existing,
-          clerkUserId,
-          p256dh,
-          auth,
-          deviceLabel,
-          userAgent,
-          platform,
-          environment,
-          now,
-        }),
-      );
-      return { id: existing._id, action: "updated" as const };
+    const normalizedEndpoint = endpoint?.trim();
+    const normalizedP256dh = p256dh?.trim();
+    const normalizedAuth = auth?.trim();
+    if (
+      !isNonEmptyString(normalizedEndpoint) ||
+      !isNonEmptyString(normalizedP256dh) ||
+      !isNonEmptyString(normalizedAuth)
+    ) {
+      return { ok: false, code: "INVALID_SUBSCRIPTION_PAYLOAD" };
     }
-    const id = await ctx.db.insert("pushSubscriptions", {
-      clerkUserId,
-      endpoint,
-      p256dh,
-      auth,
-      deviceLabel,
-      userAgent,
-      platform,
-      environment,
-      isActive: true,
-      subscribedAt: now,
-      lastSeenAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
-    return { id, action: "created" as const };
+
+    try {
+      const now = Date.now();
+      // Upsert by endpoint — same browser subscription can move across
+      // accounts on logout/login without throwing duplicate ownership errors.
+      const existingRows = await ctx.db
+        .query("pushSubscriptions")
+        .withIndex("by_endpoint", (q) => q.eq("endpoint", normalizedEndpoint))
+        .collect();
+      const existing = existingRows[0] ?? null;
+      if (existing) {
+        await ctx.db.patch(
+          existing._id,
+          buildExistingPushSubscriptionPatch({
+            existing,
+            clerkUserId,
+            p256dh: normalizedP256dh,
+            auth: normalizedAuth,
+            deviceLabel,
+            userAgent,
+            platform,
+            environment,
+            expirationTime,
+            now,
+          }),
+        );
+        await Promise.all(existingRows.slice(1).map((row) => ctx.db.delete(row._id)));
+        return { ok: true, status: "active", action: "updated" };
+      }
+      await ctx.db.insert("pushSubscriptions", {
+        clerkUserId,
+        endpoint: normalizedEndpoint,
+        p256dh: normalizedP256dh,
+        auth: normalizedAuth,
+        deviceLabel,
+        userAgent,
+        platform,
+        environment,
+        expirationTime,
+        isActive: true,
+        subscribedAt: now,
+        lastSeenAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { ok: true, status: "active", action: "created" };
+    } catch (error) {
+      console.error("[push] subscribePush failed", {
+        code: "SERVER_ERROR",
+        clerkUserId,
+        endpointPresent: Boolean(normalizedEndpoint),
+        environment,
+        error,
+      });
+      return { ok: false, code: "SERVER_ERROR" };
+    }
   },
 });
 

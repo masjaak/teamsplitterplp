@@ -135,6 +135,7 @@ export type SubscribeResult = {
   endpoint: string;
   p256dh: string;
   auth: string;
+  expirationTime?: number;
   deviceLabel: string;
   userAgent: string;
   platform: string;
@@ -255,6 +256,7 @@ function buildSubscribeResult(
     endpoint: subscription.endpoint,
     p256dh: arrayBufferToBase64Url(subscription.getKey("p256dh")),
     auth: arrayBufferToBase64Url(subscription.getKey("auth")),
+    expirationTime: subscription.expirationTime ?? undefined,
     deviceLabel: detectDeviceLabel(navigator.userAgent),
     userAgent: navigator.userAgent,
     platform: detectPushPlatform(navigator.userAgent),
@@ -540,7 +542,7 @@ export async function runManagedPushSubscriptionSync(input: {
       subscription: null,
       diagnostics: error instanceof PushActivationError ? error.diagnostics : null,
       message:
-        error instanceof Error
+        error instanceof PushActivationError
           ? error.message
           : "App belum berhasil menyambungkan notifikasi di device ini.",
     };
