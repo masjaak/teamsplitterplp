@@ -142,6 +142,20 @@ export type SubscribeResult = {
   diagnostics: PushActivationDiagnostics;
 };
 
+export type PushSubscriptionSyncState =
+  | "active"
+  | "needsPermission"
+  | "blocked"
+  | "unsupported"
+  | "syncFailed";
+
+export type PushSubscriptionSyncResult = {
+  state: PushSubscriptionSyncState;
+  subscription: SubscribeResult | null;
+  diagnostics: PushActivationDiagnostics | null;
+  message?: string;
+};
+
 export type PushSupportStatus = "supported" | "unsupported";
 
 export type PushActivationStage =
@@ -204,18 +218,40 @@ export function getPushSupportStatus(): PushSupportStatus {
   return "supported";
 }
 
-/**
- * Subscribe the current device to web push. Idempotent — re-subscribing
- * on the same device returns the existing subscription details.
- *
- * Throws if:
- *   - service worker not registered
- *   - notifications not supported
- *   - permission denied by user
- */
-export async function subscribeToPush(vapidPublicKey: string): Promise<SubscribeResult> {
+function buildSubscribeResult(
+  subscription: PushSubscription,
+  diagnostics: PushActivationDiagnostics,
+): SubscribeResult {
+  return {
+    endpoint: subscription.endpoint,
+    p256dh: arrayBufferToBase64Url(subscription.getKey("p256dh")),
+    auth: arrayBufferToBase64Url(subscription.getKey("auth")),
+    deviceLabel: detectDeviceLabel(navigator.userAgent),
+    userAgent: navigator.userAgent,
+    platform: detectPushPlatform(navigator.userAgent),
+    environment: detectPushEnvironment(globalThis.location.hostname),
+    diagnostics,
+  };
+}
+
+async function getReadyServiceWorkerRegistration(diagnostics: PushActivationDiagnostics) {
+  try {
+    return await navigator.serviceWorker.ready;
+  } catch {
+    throw pushActivationError(
+      "service_worker_not_ready",
+      "Service worker belum siap. Coba refresh lalu aktifkan ulang.",
+      diagnostics,
+    );
+  }
+}
+
+async function getOrCreatePushSubscription(input: {
+  vapidPublicKey: string;
+  requestPermission: boolean;
+}): Promise<SubscribeResult> {
   let diagnostics = createDiagnostics({
-    hasVapidPublicKey: vapidPublicKey.trim().length > 0,
+    hasVapidPublicKey: input.vapidPublicKey.trim().length > 0,
   });
 
   if (typeof globalThis.window === "undefined") {
@@ -225,7 +261,7 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
       diagnostics,
     );
   }
-  if (!vapidPublicKey.trim()) {
+  if (!input.vapidPublicKey.trim()) {
     throw pushActivationError(
       "missing_vapid_public_key",
       "Konfigurasi push belum aktif di server production.",
@@ -254,6 +290,13 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
     );
   }
   if (Notification.permission !== "granted") {
+    if (!input.requestPermission) {
+      throw pushActivationError(
+        "permission_denied",
+        "Aktifkan notifikasi dulu supaya PLP bisa membuat subscription push.",
+        diagnostics,
+      );
+    }
     const result = await Notification.requestPermission();
     if (result !== "granted") {
       throw pushActivationError(
@@ -264,25 +307,16 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
     }
   }
 
-  let reg: ServiceWorkerRegistration;
-  try {
-    reg = await navigator.serviceWorker.ready;
-  } catch {
-    throw pushActivationError(
-      "service_worker_not_ready",
-      "Service worker belum siap. Coba refresh lalu aktifkan ulang.",
-      diagnostics,
-    );
-  }
-  // Already subscribed? Reuse it (idempotent).
+  const reg = await getReadyServiceWorkerRegistration(diagnostics);
   let sub = await reg.pushManager.getSubscription();
   diagnostics = {
     ...diagnostics,
     hasExistingSubscription: Boolean(sub),
     endpointPresent: Boolean(sub?.endpoint),
   };
+
   if (sub) {
-    const vapidMatched = subscriptionUsesVapidKey(sub, vapidPublicKey);
+    const vapidMatched = subscriptionUsesVapidKey(sub, input.vapidPublicKey);
     diagnostics = { ...diagnostics, vapidMatched };
     if (!vapidMatched) {
       await sub.unsubscribe();
@@ -294,14 +328,12 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
       };
     }
   }
+
   if (!sub) {
-    // Cast: TS5+ widened Uint8Array's buffer type to ArrayBufferLike,
-    // but PushManager.subscribe still expects ArrayBuffer-backed.
-    // The underlying bytes are valid; the cast is just a type bridge.
     try {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
+        applicationServerKey: urlBase64ToUint8Array(input.vapidPublicKey) as BufferSource,
       });
     } catch {
       throw pushActivationError(
@@ -311,21 +343,100 @@ export async function subscribeToPush(vapidPublicKey: string): Promise<Subscribe
       );
     }
   }
+
   diagnostics = {
     ...diagnostics,
     stage: "success",
     endpointPresent: Boolean(sub.endpoint),
   };
-  return {
-    endpoint: sub.endpoint,
-    p256dh: arrayBufferToBase64Url(sub.getKey("p256dh")),
-    auth: arrayBufferToBase64Url(sub.getKey("auth")),
-    deviceLabel: detectDeviceLabel(navigator.userAgent),
-    userAgent: navigator.userAgent,
-    platform: detectPushPlatform(navigator.userAgent),
-    environment: detectPushEnvironment(globalThis.location.hostname),
-    diagnostics,
-  };
+  return buildSubscribeResult(sub, diagnostics);
+}
+
+/**
+ * Subscribe the current device to web push. Idempotent — re-subscribing
+ * on the same device returns the existing subscription details.
+ *
+ * Throws if:
+ *   - service worker not registered
+ *   - notifications not supported
+ *   - permission denied by user
+ */
+export async function subscribeToPush(vapidPublicKey: string): Promise<SubscribeResult> {
+  return getOrCreatePushSubscription({ vapidPublicKey, requestPermission: true });
+}
+
+export async function repairPushSubscriptionIfPossible(
+  vapidPublicKey: string,
+  options: { requestPermission?: boolean } = {},
+): Promise<PushSubscriptionSyncResult> {
+  if (getPushSupportStatus() === "unsupported") {
+    return {
+      state: "unsupported",
+      subscription: null,
+      diagnostics: createDiagnostics({ stage: "unsupported_browser" }),
+      message: "Browser ini belum mendukung native push notification.",
+    };
+  }
+
+  if (Notification.permission === "denied") {
+    return {
+      state: "blocked",
+      subscription: null,
+      diagnostics: createDiagnostics({ stage: "permission_denied" }),
+      message:
+        "Permission notifikasi untuk pakloginpak.web.id sedang diblokir. Aktifkan dulu dari setting browser/app.",
+    };
+  }
+
+  if (Notification.permission !== "granted" && !options.requestPermission) {
+    return {
+      state: "needsPermission",
+      subscription: null,
+      diagnostics: createDiagnostics(),
+      message: "Aktifkan notifikasi dulu supaya PLP bisa membuat subscription push.",
+    };
+  }
+
+  try {
+    const subscription = await getOrCreatePushSubscription({
+      vapidPublicKey,
+      requestPermission: Boolean(options.requestPermission),
+    });
+    return {
+      state: "active",
+      subscription,
+      diagnostics: subscription.diagnostics,
+    };
+  } catch (error) {
+    if (error instanceof PushActivationError) {
+      if (error.stage === "permission_denied") {
+        const permission = getNotificationPermission();
+        return {
+          state: permission === "denied" ? "blocked" : "needsPermission",
+          subscription: null,
+          diagnostics: error.diagnostics,
+          message: error.message,
+        };
+      }
+      if (error.stage === "unsupported_browser") {
+        return {
+          state: "unsupported",
+          subscription: null,
+          diagnostics: error.diagnostics,
+          message: error.message,
+        };
+      }
+    }
+    return {
+      state: "syncFailed",
+      subscription: null,
+      diagnostics: error instanceof PushActivationError ? error.diagnostics : null,
+      message:
+        error instanceof Error
+          ? error.message
+          : "App belum berhasil menyambungkan notifikasi di device ini.",
+    };
+  }
 }
 
 /**
