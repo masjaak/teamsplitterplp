@@ -1,16 +1,18 @@
-// AdminNav — top admin tool bar.
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   BarChart3,
   Bell,
+  ChevronDown,
   Crown,
   DatabaseBackup,
   ImageIcon,
   LayoutDashboard,
+  LogOut,
   Megaphone,
+  Menu,
   MessageSquareText,
   Search,
   Settings,
@@ -20,19 +22,24 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { getAdminToken } from "@/lib/admin-auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import {
   ADMIN_NAV_GROUPS,
-  isAdminNavItemActive,
+  isAdminNavItemActiveWithAliases,
   resolveAdminNavHref,
   type AdminNavItem,
 } from "@/lib/admin-nav";
 
-// Map config string names → actual lucide components. Keeping this
-// inside the component (vs in the config file) means lib/admin-nav.ts
-// stays framework-free and testable.
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
   BarChart3,
@@ -48,34 +55,143 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   ImageIcon,
 };
 
-type Props = {
-  /** Current pathname — drives active-state highlighting. */
-  currentPath: string;
-  /** Pass selectedRoom?.roomCode so Bracket Match link works. */
-  selectedRoomCode?: string;
-  adminName?: string;
+const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
+  "/admin": {
+    title: "Dashboard",
+    subtitle: "Pantau aktivitas PLP, member, room, dan landing page.",
+  },
+  "/admin/analytics": {
+    title: "Analytics",
+    subtitle: "Pantau sebaran komunitas dan aktivitas member.",
+  },
+  "/admin/database-member": {
+    title: "Database Member",
+    subtitle: "Kelola data member komunitas dengan kontrol admin.",
+  },
+  "/admin/player-badges": {
+    title: "Player Badges",
+    subtitle: "Kelola badge dan pencapaian player PLP.",
+  },
+  "/admin/team-management": {
+    title: "Team Management",
+    subtitle: "Kelola katalog identitas tim dan status penggunaannya.",
+  },
+  "/admin/bracket-match": {
+    title: "Bracket Match",
+    subtitle: "Buka editor bracket untuk room yang sedang dipilih.",
+  },
+  "/admin/announcements": {
+    title: "Announcements",
+    subtitle: "Kirim dan pantau announcement komunitas.",
+  },
+  "/admin/review-approval": {
+    title: "Review Approval",
+    subtitle: "Moderasi review user sebelum tampil di landing page.",
+  },
+  "/admin/community-settings": {
+    title: "Community Settings",
+    subtitle: "Kelola identitas komunitas, konten home, dan showcase.",
+  },
+  "/admin/landing-assets": {
+    title: "Landing Assets",
+    subtitle: "Kelola visual landing page dan slot gambar publik.",
+  },
+  "/admin/admins": {
+    title: "Kelola Admin",
+    subtitle: "Atur akun admin dan akses operasional.",
+  },
+  "/admin/backup": {
+    title: "Backup Center",
+    subtitle: "Export snapshot data PLP untuk arsip dan audit.",
+  },
 };
 
-export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
-  const [query, setQuery] = useState("");
-  const navRef = useRef<HTMLElement | null>(null);
-  const activeItemRef = useRef<HTMLAnchorElement | null>(null);
-  const adminToken = getAdminToken();
-  const normalizedQuery = query.trim().toLowerCase();
-  const visibleItems = useMemo(
-    () =>
-      ADMIN_NAV_GROUPS.flatMap((group) => group.items)
-        .map((item) => ({
-          item,
-          href: resolveAdminNavHref(item, selectedRoomCode),
-        }))
-        .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null)
-        .filter(({ item }) => {
-          if (!normalizedQuery) return true;
-          return `${item.label} ${item.description ?? ""}`.toLowerCase().includes(normalizedQuery);
-        }),
-    [normalizedQuery, selectedRoomCode],
+type AdminShellProps = {
+  currentPath: string;
+  selectedRoomCode?: string;
+  adminName?: string;
+  onLogout?: () => void;
+  title?: string;
+  subtitle?: string;
+  children: React.ReactNode;
+};
+
+export function AdminShell({
+  currentPath,
+  selectedRoomCode,
+  adminName,
+  onLogout,
+  title,
+  subtitle,
+  children,
+}: AdminShellProps) {
+  const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
+
+  return (
+    <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
+        <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
+          <div className="sticky top-0 flex max-h-screen flex-col overflow-y-auto px-5 py-6">
+            <SidebarContent currentPath={currentPath} selectedRoomCode={selectedRoomCode} />
+          </div>
+        </aside>
+
+        <section className="min-w-0">
+          <AdminHeader
+            currentPath={currentPath}
+            selectedRoomCode={selectedRoomCode}
+            adminName={adminName}
+            title={title ?? copy.title}
+            subtitle={subtitle ?? copy.subtitle}
+            onLogout={onLogout}
+          />
+          <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+            {children}
+          </div>
+        </section>
+      </div>
+    </main>
   );
+}
+
+export function AdminNav({
+  currentPath,
+  selectedRoomCode,
+  adminName,
+}: {
+  currentPath: string;
+  selectedRoomCode?: string;
+  adminName?: string;
+}) {
+  return (
+    <AdminHeader
+      currentPath={currentPath}
+      selectedRoomCode={selectedRoomCode}
+      adminName={adminName}
+      title={PAGE_COPY[currentPath]?.title ?? "Admin"}
+      subtitle={PAGE_COPY[currentPath]?.subtitle ?? "Pak Login Pak admin tools."}
+    />
+  );
+}
+
+function AdminHeader({
+  currentPath,
+  selectedRoomCode,
+  adminName,
+  title,
+  subtitle,
+  onLogout,
+}: {
+  currentPath: string;
+  selectedRoomCode?: string;
+  adminName?: string;
+  title: string;
+  subtitle: string;
+  onLogout?: () => void;
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navigate = useNavigate();
+  const adminToken = getAdminToken();
   const { user } = useUser();
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
@@ -89,124 +205,72 @@ export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
     user?.username?.trim() ||
     user?.firstName?.trim() ||
     "Admin";
-  const initials = getInitials(displayName);
 
-  useEffect(() => {
-    activeItemRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
-    });
-  }, [currentPath, normalizedQuery]);
-
-  function handleNavWheel(event: React.WheelEvent<HTMLElement>) {
-    if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-    event.currentTarget.scrollLeft += event.deltaY;
-    event.preventDefault();
+  async function signOut() {
+    await logoutAdmin();
+    onLogout?.();
+    if (!onLogout) void navigate({ to: "/admin" });
   }
 
   return (
-    <header className="sticky top-3 z-20 mb-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-3 shadow-sm backdrop-blur">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-        <div className="flex min-w-0 items-center gap-3 xl:flex-1">
-          <Link to="/admin" className="flex shrink-0 items-center gap-2" aria-label="Admin PLP">
-            <img
-              src="/plp-logo.png"
-              alt="Pak Login Pak"
-              className="h-10 w-10 rounded-xl object-contain"
-            />
-            <span className="hidden text-sm font-bold text-[var(--ink)] sm:inline">
-              Pak Login Pak
-            </span>
-          </Link>
+    <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
+        <div className="flex items-center gap-3">
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] lg:hidden"
+                aria-label="Buka menu admin"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-[300px] max-w-[86vw] bg-[var(--surface)] p-0">
+              <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+              <div className="h-full overflow-y-auto px-5 py-6">
+                <SidebarContent
+                  currentPath={currentPath}
+                  selectedRoomCode={selectedRoomCode}
+                  onNavigate={() => setMobileOpen(false)}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
 
-          <nav
-            ref={navRef}
-            aria-label="Admin tool navigation"
-            onWheel={handleNavWheel}
-            className="min-w-0 flex-1 touch-pan-x overflow-x-auto overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            <div className="flex min-w-max items-center gap-2 pr-1">
-              {visibleItems.length > 0 ? (
-                visibleItems.map(({ item, href }) => {
-                  const Icon = item.icon ? ICONS[item.icon] : null;
-                  const active = isAdminNavItemActive(item.href, currentPath);
-                  return (
-                    <Link
-                      key={item.href}
-                      ref={active ? activeItemRef : undefined}
-                      to={href}
-                      className={
-                        "relative inline-flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action)] " +
-                        (active
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-sm"
-                          : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)] hover:text-[var(--ink)]")
-                      }
-                      aria-current={active ? "page" : undefined}
-                      title={item.description}
-                    >
-                      {Icon ? (
-                        <Icon
-                          className={
-                            "h-3.5 w-3.5 " +
-                            (active ? "text-[var(--surface)]" : "text-[var(--ink-muted)]")
-                          }
-                        />
-                      ) : null}
-                      {item.label}
-                      {item.badge === "pendingReviews" ? (
-                        <RouteErrorBoundary fallback={null}>
-                          <PendingReviewBadge active={active} compact />
-                        </RouteErrorBoundary>
-                      ) : null}
-                    </Link>
-                  );
-                })
-              ) : (
-                <span className="rounded-full border border-dashed border-[var(--line)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
-                  Menu tidak ketemu
-                </span>
-              )}
-            </div>
-          </nav>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
+              {title}
+            </h1>
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+              {subtitle}
+            </p>
+          </div>
+
+          <div className="hidden items-center gap-2 md:flex">
+            <AdminSearch selectedRoomCode={selectedRoomCode} />
+            <RouteErrorBoundary fallback={null}>
+              <NotificationButtons />
+            </RouteErrorBoundary>
+            <ProfileDropdown
+              displayName={displayName}
+              imageUrl={user?.imageUrl}
+              onLogout={signOut}
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center xl:shrink-0">
-          <label className="relative block sm:w-[280px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="soft-input min-h-10 w-full rounded-full pl-9 text-sm"
-              placeholder="Cari menu admin..."
+        <div className="grid gap-2 md:hidden">
+          <AdminSearch selectedRoomCode={selectedRoomCode} />
+          <div className="flex items-center justify-between gap-2">
+            <RouteErrorBoundary fallback={null}>
+              <NotificationButtons />
+            </RouteErrorBoundary>
+            <ProfileDropdown
+              displayName={displayName}
+              imageUrl={user?.imageUrl}
+              onLogout={signOut}
             />
-          </label>
-
-          <RouteErrorBoundary fallback={null}>
-            <NotificationBell />
-          </RouteErrorBoundary>
-
-          <div className="flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1">
-            {user?.imageUrl ? (
-              <img
-                src={user.imageUrl}
-                alt=""
-                className="h-8 w-8 rounded-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-xs font-bold text-[var(--surface)]">
-                {initials || <UserRound className="h-4 w-4" />}
-              </span>
-            )}
-            <span className="min-w-0 pr-2">
-              <span className="block max-w-[150px] truncate text-sm font-bold leading-tight text-[var(--ink)]">
-                {displayName}
-              </span>
-              <span className="block text-[10px] font-semibold leading-tight text-[var(--ink-muted)]">
-                Admin
-              </span>
-            </span>
           </div>
         </div>
       </div>
@@ -214,7 +278,290 @@ export function AdminNav({ currentPath, selectedRoomCode, adminName }: Props) {
   );
 }
 
-function PendingReviewBadge({ active, compact = false }: { active: boolean; compact?: boolean }) {
+function SidebarContent({
+  currentPath,
+  selectedRoomCode,
+  onNavigate,
+}: {
+  currentPath: string;
+  selectedRoomCode?: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className="flex min-h-full flex-col">
+      <Link to="/admin" className="flex items-center gap-3" aria-label="Pak Login Pak Admin">
+        <img
+          src="/plp-logo.png"
+          alt="Pak Login Pak"
+          className="h-11 w-11 rounded-2xl object-contain"
+        />
+        <span className="min-w-0">
+          <span className="block truncate text-base font-bold text-[var(--ink)]">
+            Pak Login Pak
+          </span>
+          <span className="block text-xs font-semibold text-[var(--ink-muted)]">
+            Admin Dashboard
+          </span>
+        </span>
+      </Link>
+
+      <nav className="mt-8 space-y-6" aria-label="Admin sidebar navigation">
+        {ADMIN_NAV_GROUPS.map((group) => {
+          const items = group.items
+            .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
+            .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null);
+          if (items.length === 0) return null;
+          return (
+            <div key={group.id}>
+              <p className="px-3 text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+                {group.label}
+              </p>
+              <div className="mt-2 space-y-1">
+                {items.map(({ item, href }) => (
+                  <SidebarItem
+                    key={item.href}
+                    item={item}
+                    href={href}
+                    active={isAdminNavItemActiveWithAliases(item, currentPath)}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function SidebarItem({
+  item,
+  href,
+  active,
+  onNavigate,
+}: {
+  item: AdminNavItem;
+  href: string;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
+  const Icon = item.icon ? ICONS[item.icon] : null;
+  return (
+    <Link
+      to={href}
+      onClick={onNavigate}
+      className={
+        "group flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition-colors " +
+        (active
+          ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm"
+          : "text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
+      }
+      title={item.description}
+      aria-current={active ? "page" : undefined}
+    >
+      {Icon ? (
+        <Icon
+          className={
+            "h-4 w-4 shrink-0 " +
+            (active
+              ? "text-[var(--surface)]"
+              : "text-[var(--ink-muted)] group-hover:text-[var(--ink)]")
+          }
+        />
+      ) : null}
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.badge === "pendingReviews" ? (
+        <RouteErrorBoundary fallback={null}>
+          <PendingReviewBadge active={active} />
+        </RouteErrorBoundary>
+      ) : null}
+    </Link>
+  );
+}
+
+function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
+  const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+  const normalizedQuery = query.trim().toLowerCase();
+  const results = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+        .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
+        .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null)
+        .filter(({ item }) => {
+          if (!normalizedQuery) return false;
+          return `${item.label} ${item.description ?? ""}`.toLowerCase().includes(normalizedQuery);
+        })
+        .slice(0, 6),
+    [normalizedQuery, selectedRoomCode],
+  );
+
+  return (
+    <div className="relative w-full md:w-[320px]">
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className="soft-input h-11 w-full rounded-2xl pl-10 pr-4 text-sm"
+        placeholder="Cari menu admin..."
+      />
+      {results.length > 0 ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1 shadow-lg">
+          {results.map(({ item, href }) => (
+            <button
+              key={item.href}
+              type="button"
+              onClick={() => {
+                setQuery("");
+                void navigate({ to: href });
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+            >
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function NotificationButtons() {
+  const adminToken = getAdminToken();
+  const pendingReviewCount = useQuery(
+    anyApi.publicReviews.pendingCount,
+    adminToken ? { adminToken } : "skip",
+  ) as number | undefined;
+  const landingHealth = useQuery(
+    anyApi.landingAssets.health,
+    adminToken ? { adminToken } : "skip",
+  ) as { emptyRequiredSlots: number; emptySlots: number } | undefined;
+
+  return (
+    <div className="flex items-center gap-2">
+      <HeaderIconLink
+        to="/admin/review-approval"
+        label="Pending Review Approval"
+        count={pendingReviewCount}
+        icon={Bell}
+      />
+      <HeaderIconLink
+        to="/admin/landing-assets"
+        label="Landing Content Alert"
+        count={landingHealth?.emptyRequiredSlots || landingHealth?.emptySlots}
+        icon={ImageIcon}
+      />
+    </div>
+  );
+}
+
+function HeaderIconLink({
+  to,
+  label,
+  count,
+  icon: Icon,
+}: {
+  to: string;
+  label: string;
+  count?: number;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <Link
+      to={to}
+      className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] transition-colors hover:border-[var(--ink-muted)]"
+      title={label}
+      aria-label={count && count > 0 ? `${label}: ${count}` : label}
+    >
+      <Icon className="h-4 w-4" />
+      {count && count > 0 ? (
+        <span className="absolute -right-1 -top-1 inline-flex min-w-5 justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+          {count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function ProfileDropdown({
+  displayName,
+  imageUrl,
+  onLogout,
+}: {
+  displayName: string;
+  imageUrl?: string;
+  onLogout: () => void;
+}) {
+  const initials = getInitials(displayName);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1 text-left hover:border-[var(--ink-muted)] sm:min-w-[190px]"
+        >
+          <Avatar displayName={displayName} imageUrl={imageUrl} />
+          <span className="hidden min-w-0 flex-1 sm:block">
+            <span className="block truncate text-sm font-bold leading-tight text-[var(--ink)]">
+              {displayName}
+            </span>
+            <span className="block text-[11px] font-semibold leading-tight text-[var(--ink-muted)]">
+              Admin
+            </span>
+          </span>
+          <ChevronDown className="hidden h-4 w-4 shrink-0 text-[var(--ink-muted)] sm:block" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-72 rounded-2xl border-[var(--line)] bg-[var(--surface)] p-2 shadow-xl"
+      >
+        <div className="flex items-center gap-3 rounded-xl bg-[var(--surface-frame)] p-3">
+          <Avatar displayName={displayName} imageUrl={imageUrl} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[var(--ink)]">{displayName}</p>
+            <p className="text-xs font-semibold text-[var(--ink-muted)]">Admin</p>
+          </div>
+        </div>
+        <div className="mt-2 rounded-xl border border-[var(--line)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]">
+          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />
+          Admin active
+        </div>
+        <DropdownMenuSeparator className="my-2 bg-[var(--line)]" />
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            void onLogout();
+          }}
+          className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-rose-700 focus:bg-rose-50 focus:text-rose-800"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </DropdownMenuItem>
+        <span className="sr-only">{initials}</span>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Avatar({ displayName, imageUrl }: { displayName: string; imageUrl?: string }) {
+  const initials = getInitials(displayName);
+  return imageUrl ? (
+    <img
+      src={imageUrl}
+      alt=""
+      className="h-9 w-9 shrink-0 rounded-full object-cover"
+      referrerPolicy="no-referrer"
+    />
+  ) : (
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-xs font-bold text-[var(--surface)]">
+      {initials || <UserRound className="h-4 w-4" />}
+    </span>
+  );
+}
+
+function PendingReviewBadge({ active }: { active: boolean }) {
   const adminToken = getAdminToken();
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
@@ -226,43 +573,13 @@ function PendingReviewBadge({ active, compact = false }: { active: boolean; comp
   return (
     <span
       className={
-        (compact
-          ? "-mr-1 ml-0.5 inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none "
-          : "absolute right-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ") +
+        "inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none " +
         (active ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-amber-500 text-white")
       }
       aria-label={`${pendingReviewCount} pending review`}
     >
       {pendingReviewCount}
     </span>
-  );
-}
-
-function NotificationBell() {
-  const adminToken = getAdminToken();
-  const pendingReviewCount = useQuery(
-    anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
-  ) as number | undefined;
-
-  return (
-    <Link
-      to="/admin/review-approval"
-      className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] hover:border-[var(--ink-muted)]"
-      title="Review Approval"
-      aria-label={
-        pendingReviewCount && pendingReviewCount > 0
-          ? `${pendingReviewCount} review pending`
-          : "Review Approval"
-      }
-    >
-      <Bell className="h-4 w-4" />
-      {pendingReviewCount && pendingReviewCount > 0 ? (
-        <span className="absolute -right-1 -top-1 inline-flex min-w-5 justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-          {pendingReviewCount}
-        </span>
-      ) : null}
-    </Link>
   );
 }
 

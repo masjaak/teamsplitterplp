@@ -28,14 +28,19 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
+import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
 import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
+import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
 import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
+import { Route as AdminCommunitySettingsRouteImport } from './routes/admin_.community-settings'
 import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
+import { Route as AdminBracketMatchRouteImport } from './routes/admin_.bracket-match'
 import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
 import { Route as AdminBackupRouteImport } from './routes/admin_.backup'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin_.analytics'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
@@ -136,9 +141,19 @@ const AdminTeamsRoute = AdminTeamsRouteImport.update({
   path: '/admin/teams',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTeamManagementRoute = AdminTeamManagementRouteImport.update({
+  id: '/admin_/team-management',
+  path: '/admin/team-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
   id: '/admin_/review-approval',
   path: '/admin/review-approval',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
+  id: '/admin_/player-badges',
+  path: '/admin/player-badges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
@@ -156,9 +171,19 @@ const AdminDatabaseMemberRoute = AdminDatabaseMemberRouteImport.update({
   path: '/admin/database-member',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminCommunitySettingsRoute = AdminCommunitySettingsRouteImport.update({
+  id: '/admin_/community-settings',
+  path: '/admin/community-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminCommunityRoute = AdminCommunityRouteImport.update({
   id: '/admin_/community',
   path: '/admin/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminBracketMatchRoute = AdminBracketMatchRouteImport.update({
+  id: '/admin_/bracket-match',
+  path: '/admin/bracket-match',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminBadgesRoute = AdminBadgesRouteImport.update({
@@ -174,6 +199,11 @@ const AdminBackupRoute = AdminBackupRouteImport.update({
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/admin_/announcements',
   path: '/admin/announcements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/admin_/analytics',
+  path: '/admin/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminsRoute = AdminAdminsRouteImport.update({
@@ -216,14 +246,19 @@ export interface FileRoutesByFullPath {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/bracket-match': typeof AdminBracketMatchRoute
   '/admin/community': typeof AdminCommunityRoute
+  '/admin/community-settings': typeof AdminCommunitySettingsRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
+  '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -249,14 +284,19 @@ export interface FileRoutesByTo {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/backup': typeof AdminBackupRoute
   '/admin/badges': typeof AdminBadgesRoute
+  '/admin/bracket-match': typeof AdminBracketMatchRoute
   '/admin/community': typeof AdminCommunityRoute
+  '/admin/community-settings': typeof AdminCommunitySettingsRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
+  '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -283,14 +323,19 @@ export interface FileRoutesById {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/admin_/admins': typeof AdminAdminsRoute
+  '/admin_/analytics': typeof AdminAnalyticsRoute
   '/admin_/announcements': typeof AdminAnnouncementsRoute
   '/admin_/backup': typeof AdminBackupRoute
   '/admin_/badges': typeof AdminBadgesRoute
+  '/admin_/bracket-match': typeof AdminBracketMatchRoute
   '/admin_/community': typeof AdminCommunityRoute
+  '/admin_/community-settings': typeof AdminCommunitySettingsRoute
   '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin_/player-badges': typeof AdminPlayerBadgesRoute
   '/admin_/review-approval': typeof AdminReviewApprovalRoute
+  '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
@@ -318,14 +363,19 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/admin/admins'
+    | '/admin/analytics'
     | '/admin/announcements'
     | '/admin/backup'
     | '/admin/badges'
+    | '/admin/bracket-match'
     | '/admin/community'
+    | '/admin/community-settings'
     | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/landing-assets'
+    | '/admin/player-badges'
     | '/admin/review-approval'
+    | '/admin/team-management'
     | '/admin/teams'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
@@ -351,14 +401,19 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/admin/admins'
+    | '/admin/analytics'
     | '/admin/announcements'
     | '/admin/backup'
     | '/admin/badges'
+    | '/admin/bracket-match'
     | '/admin/community'
+    | '/admin/community-settings'
     | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/landing-assets'
+    | '/admin/player-badges'
     | '/admin/review-approval'
+    | '/admin/team-management'
     | '/admin/teams'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
@@ -384,14 +439,19 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/admin_/admins'
+    | '/admin_/analytics'
     | '/admin_/announcements'
     | '/admin_/backup'
     | '/admin_/badges'
+    | '/admin_/bracket-match'
     | '/admin_/community'
+    | '/admin_/community-settings'
     | '/admin_/database-member'
     | '/admin_/distribution'
     | '/admin_/landing-assets'
+    | '/admin_/player-badges'
     | '/admin_/review-approval'
+    | '/admin_/team-management'
     | '/admin_/teams'
     | '/room/$roomCode'
     | '/admin_/bracket/$roomCode'
@@ -418,14 +478,19 @@ export interface RootRouteChildren {
   TRoute: typeof TRoute
   TurnamenRoute: typeof TurnamenRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
+  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBackupRoute: typeof AdminBackupRoute
   AdminBadgesRoute: typeof AdminBadgesRoute
+  AdminBracketMatchRoute: typeof AdminBracketMatchRoute
   AdminCommunityRoute: typeof AdminCommunityRoute
+  AdminCommunitySettingsRoute: typeof AdminCommunitySettingsRoute
   AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminLandingAssetsRoute: typeof AdminLandingAssetsRoute
+  AdminPlayerBadgesRoute: typeof AdminPlayerBadgesRoute
   AdminReviewApprovalRoute: typeof AdminReviewApprovalRoute
+  AdminTeamManagementRoute: typeof AdminTeamManagementRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
@@ -567,11 +632,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/team-management': {
+      id: '/admin_/team-management'
+      path: '/admin/team-management'
+      fullPath: '/admin/team-management'
+      preLoaderRoute: typeof AdminTeamManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/review-approval': {
       id: '/admin_/review-approval'
       path: '/admin/review-approval'
       fullPath: '/admin/review-approval'
       preLoaderRoute: typeof AdminReviewApprovalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/player-badges': {
+      id: '/admin_/player-badges'
+      path: '/admin/player-badges'
+      fullPath: '/admin/player-badges'
+      preLoaderRoute: typeof AdminPlayerBadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/landing-assets': {
@@ -595,11 +674,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDatabaseMemberRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/community-settings': {
+      id: '/admin_/community-settings'
+      path: '/admin/community-settings'
+      fullPath: '/admin/community-settings'
+      preLoaderRoute: typeof AdminCommunitySettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/community': {
       id: '/admin_/community'
       path: '/admin/community'
       fullPath: '/admin/community'
       preLoaderRoute: typeof AdminCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/bracket-match': {
+      id: '/admin_/bracket-match'
+      path: '/admin/bracket-match'
+      fullPath: '/admin/bracket-match'
+      preLoaderRoute: typeof AdminBracketMatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/badges': {
@@ -621,6 +714,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/announcements'
       fullPath: '/admin/announcements'
       preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/analytics': {
+      id: '/admin_/analytics'
+      path: '/admin/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/admins': {
@@ -685,14 +785,19 @@ const rootRouteChildren: RootRouteChildren = {
   TRoute: TRoute,
   TurnamenRoute: TurnamenRoute,
   AdminAdminsRoute: AdminAdminsRoute,
+  AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBackupRoute: AdminBackupRoute,
   AdminBadgesRoute: AdminBadgesRoute,
+  AdminBracketMatchRoute: AdminBracketMatchRoute,
   AdminCommunityRoute: AdminCommunityRoute,
+  AdminCommunitySettingsRoute: AdminCommunitySettingsRoute,
   AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
   AdminLandingAssetsRoute: AdminLandingAssetsRoute,
+  AdminPlayerBadgesRoute: AdminPlayerBadgesRoute,
   AdminReviewApprovalRoute: AdminReviewApprovalRoute,
+  AdminTeamManagementRoute: AdminTeamManagementRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,

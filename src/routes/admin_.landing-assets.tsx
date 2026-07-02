@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
-import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
 import { getAdminToken } from "@/lib/admin-auth";
 
@@ -35,27 +35,28 @@ export function LandingContentRoutePanel({
   currentPath: string;
 }) {
   const navigate = useNavigate();
+  const copy =
+    view === "landing-assets"
+      ? {
+          title: "Landing Assets",
+          subtitle: "Kelola visual landing page dan slot gambar publik.",
+        }
+      : {
+          title: "Review Approval",
+          subtitle: "Moderasi review user sebelum tampil di landing page.",
+        };
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-7xl py-6">
-        <AdminNav currentPath={currentPath} />
-
-        <div>
-          <LandingContentAdminSection
-            view={view}
-            showViewSwitcher={false}
-            onViewChange={(nextView) => {
-              void navigate({
-                to:
-                  nextView === "landing-assets"
-                    ? "/admin/landing-assets"
-                    : "/admin/review-approval",
-              });
-            }}
-          />
-        </div>
-      </div>
-    </main>
+    <AdminShell currentPath={currentPath} title={copy.title} subtitle={copy.subtitle}>
+      <LandingContentAdminSection
+        view={view}
+        showViewSwitcher={false}
+        onViewChange={(nextView) => {
+          void navigate({
+            to: nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
+          });
+        }}
+      />
+    </AdminShell>
   );
 }

@@ -194,6 +194,33 @@ export const listAdmin = query({
   },
 });
 
+export const health = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const rows = await ctx.db.query("landingImageAssets").collect();
+    const bySlot = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) {
+      const normalized = normalizeSlotKey(row.slotKey);
+      if (!bySlot.has(normalized)) bySlot.set(normalized, row);
+    }
+
+    const emptySlots = LANDING_SLOT_KEYS.filter((slotKey) => !bySlot.get(slotKey)?.storageId);
+    const emptyRequiredSlots = emptySlots.filter((slotKey) => SLOT_DEFAULTS[slotKey].isRequired);
+    const activeSlots = LANDING_SLOT_KEYS.filter((slotKey) => {
+      const row = bySlot.get(slotKey);
+      return Boolean(row?.storageId && row.isActive);
+    });
+
+    return {
+      totalSlots: LANDING_SLOT_KEYS.length,
+      activeSlots: activeSlots.length,
+      emptySlots: emptySlots.length,
+      emptyRequiredSlots: emptyRequiredSlots.length,
+    };
+  },
+});
+
 export const generateUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {

@@ -179,6 +179,21 @@ export const getAdminDashboardStats = query({
       (review) =>
         review.status === "approved" && review.consentPublic && review.isVisible !== false,
     ).length;
+    const latestPendingReviews = allReviews
+      .filter((review) => review.status === "pending")
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 3)
+      .map((review) => ({
+        id: String(review._id),
+        displayName: review.displayName,
+        publicTag: review.publicTag,
+        roleLabel: review.roleLabel,
+        reviewText: review.reviewText,
+        createdAt: review.createdAt,
+      }));
+    const latestActiveRoom = allRooms
+      .filter((room) => room.status !== ROOM_STATUS.archived)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
 
     return {
       members: {
@@ -234,12 +249,25 @@ export const getAdminDashboardStats = query({
       reviews: {
         pending: pendingReviews,
         approvedVisible: approvedVisibleReviews,
+        latestPending: latestPendingReviews,
       },
       landingAssets: {
         totalSlots: 5,
         activeSlots: landingAssets.filter((asset) => asset.isActive && asset.storageId).length,
         emptySlots: Math.max(0, 5 - landingAssets.filter((asset) => asset.storageId).length),
+        emptyRequiredSlots: landingAssets.some(
+          (asset) => asset.slotKey === "hero_visual" && asset.storageId,
+        )
+          ? 0
+          : 1,
       },
+      activeRoom: latestActiveRoom
+        ? {
+            title: latestActiveRoom.title,
+            roomCode: latestActiveRoom.roomCode,
+            status: latestActiveRoom.status,
+          }
+        : null,
       lastAnnouncement: lastAnnouncement
         ? {
             title: lastAnnouncement.title,

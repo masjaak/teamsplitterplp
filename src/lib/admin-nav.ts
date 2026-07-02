@@ -22,6 +22,8 @@ export type AdminNavItem = {
   description?: string;
   /** Static path or template using `:roomCode` placeholder. */
   href: string;
+  /** Optional active-match aliases for legacy routes that render the same tool. */
+  activeHrefs?: string[];
   /** Lucide icon name; the rendering component imports + maps it. */
   icon?: string;
   /** Optional dynamic count badge rendered by AdminNav. */
@@ -45,8 +47,8 @@ export type AdminNavGroup = {
  */
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
-    id: "overview",
-    label: "Overview",
+    id: "main",
+    label: "Main Menu",
     items: [
       {
         label: "Dashboard",
@@ -54,16 +56,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin",
         icon: "LayoutDashboard",
       },
-    ],
-  },
-  {
-    id: "community",
-    label: "Komunitas",
-    items: [
       {
         label: "Analytics",
         description: "Sebaran komunitas + distribusi map.",
-        href: "/admin/distribution",
+        href: "/admin/analytics",
+        activeHrefs: ["/admin/distribution"],
         icon: "BarChart3",
       },
       {
@@ -75,7 +72,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         label: "Player Badges",
         description: "Achievement + champion auto-award.",
-        href: "/admin/badges",
+        href: "/admin/player-badges",
+        activeHrefs: ["/admin/badges"],
         icon: "Crown",
       },
     ],
@@ -87,15 +85,16 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         label: "Team Management",
         description: "Daftar tim + identitas branded.",
-        href: "/admin/teams",
+        href: "/admin/team-management",
+        activeHrefs: ["/admin/teams"],
         icon: "Shield",
       },
       {
         label: "Bracket Match",
         description: "Editor bracket per room.",
-        href: "/admin/bracket/:roomCode",
+        href: "/admin/bracket-match",
+        activeHrefs: ["/admin/bracket"],
         icon: "Trophy",
-        requiresRoom: true,
       },
     ],
   },
@@ -125,8 +124,15 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         label: "Community Settings",
         description: "Hero banner, sosmed, intro.",
-        href: "/admin/community",
+        href: "/admin/community-settings",
+        activeHrefs: ["/admin/community"],
         icon: "Settings",
+      },
+      {
+        label: "Landing Assets",
+        description: "Upload gambar landing page.",
+        href: "/admin/landing-assets",
+        icon: "ImageIcon",
       },
       {
         label: "Kelola Admin",
@@ -139,12 +145,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Export snapshot data PLP ke CSV untuk arsip dan audit.",
         href: "/admin/backup",
         icon: "DatabaseBackup",
-      },
-      {
-        label: "Landing Assets",
-        description: "Upload gambar landing page.",
-        href: "/admin/landing-assets",
-        icon: "ImageIcon",
       },
     ],
   },
@@ -167,6 +167,11 @@ export function isAdminNavItemActive(itemHref: string, currentPath: string): boo
   return currentPath.startsWith(`${itemHref}/`);
 }
 
+export function isAdminNavItemActiveWithAliases(item: AdminNavItem, currentPath: string): boolean {
+  if (isAdminNavItemActive(item.href, currentPath)) return true;
+  return (item.activeHrefs ?? []).some((href) => isAdminNavItemActive(href, currentPath));
+}
+
 /**
  * Resolve a nav item's actual href. Items with `:roomCode` in their
  * template require a selected room; without one we return `null` so
@@ -177,6 +182,9 @@ export function resolveAdminNavHref(
   item: Pick<AdminNavItem, "href" | "requiresRoom">,
   selectedRoomCode: string | undefined,
 ): string | null {
+  if (item.href === "/admin/bracket-match") {
+    return selectedRoomCode ? `/admin/bracket/${selectedRoomCode}` : "/admin";
+  }
   if (item.requiresRoom) {
     if (!selectedRoomCode) return null;
     return item.href.replace(":roomCode", selectedRoomCode);

@@ -9,14 +9,18 @@ import { anyApi } from "convex/server";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
   Calendar,
   CheckCircle2,
+  DatabaseBackup,
   Eye,
   ImageIcon,
   Megaphone,
   MessageSquareText,
+  PlusCircle,
   RadioTower,
   Trophy,
+  Upload,
   Users,
 } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -42,8 +46,25 @@ export type DashboardStats = {
     trend7d?: number[];
   };
   trends?: { signedUsers7d: number[]; landingViews7d: number[]; appOpens7d: number[] };
-  reviews?: { pending: number; approvedVisible: number };
-  landingAssets?: { totalSlots: number; activeSlots: number; emptySlots: number };
+  reviews?: {
+    pending: number;
+    approvedVisible: number;
+    latestPending?: Array<{
+      id: string;
+      displayName: string;
+      publicTag?: string;
+      roleLabel: string;
+      reviewText: string;
+      createdAt: number;
+    }>;
+  };
+  landingAssets?: {
+    totalSlots: number;
+    activeSlots: number;
+    emptySlots: number;
+    emptyRequiredSlots?: number;
+  };
+  activeRoom?: { title: string; roomCode: string; status: string } | null;
   lastAnnouncement: {
     title: string;
     sentAt: number;
@@ -65,8 +86,9 @@ const EMPTY_STATS: DashboardStats = {
     landingViews7d: [0, 0, 0, 0, 0, 0, 0],
     appOpens7d: [0, 0, 0, 0, 0, 0, 0],
   },
-  reviews: { pending: 0, approvedVisible: 0 },
-  landingAssets: { totalSlots: 5, activeSlots: 0, emptySlots: 5 },
+  reviews: { pending: 0, approvedVisible: 0, latestPending: [] },
+  landingAssets: { totalSlots: 5, activeSlots: 0, emptySlots: 5, emptyRequiredSlots: 1 },
+  activeRoom: null,
   lastAnnouncement: null,
 };
 
@@ -164,13 +186,83 @@ export function AdminDashboardWidgets() {
             value={reviews.pending}
             sub={`${reviews.approvedVisible} approved tampil di landing`}
             trend={Array.from({ length: 7 }, () => reviews.pending)}
-            tone="purple"
+            tone="ink"
           />
         </Link>
       </div>
 
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
+        <div className="soft-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+                Activity Overview
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Last 7 days</h2>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
+              <LegendDot color="#0f2742" label="App opens" />
+              <LegendDot color="#2563eb" label="Landing views" />
+              <LegendDot color="#047857" label="New users" />
+            </div>
+          </div>
+          <MultiLineChart
+            series={[
+              { values: displayedStats.trends?.appOpens7d ?? [], color: "#0f2742" },
+              { values: displayedStats.trends?.landingViews7d ?? [], color: "#2563eb" },
+              { values: displayedStats.trends?.signedUsers7d ?? [], color: "#047857" },
+            ]}
+          />
+        </div>
+
+        <div className="soft-card p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+                Review Queue
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">
+                {reviews.pending} pending
+              </h2>
+            </div>
+            <Link to="/admin/review-approval" className="soft-button-secondary !px-3 !py-2 text-xs">
+              Lihat semua
+            </Link>
+          </div>
+          <div className="mt-4 space-y-3">
+            {(reviews.latestPending ?? []).length > 0 ? (
+              (reviews.latestPending ?? []).map((review) => (
+                <div
+                  key={review.id}
+                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                      {review.publicTag ?? review.displayName}
+                    </p>
+                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                      Pending
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] font-semibold text-[var(--ink-muted)]">
+                    {review.roleLabel}
+                  </p>
+                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    {review.reviewText}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-muted)]">
+                Tidak ada review pending.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="soft-card p-4">
+        <Link to="/admin" className="soft-card block p-4">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -182,13 +274,13 @@ export function AdminDashboardWidgets() {
             <MiniStat label="24 Jam" value={displayedStats.members.activeLast24h ?? 0} />
             <MiniStat label="30 Hari" value={displayedStats.members.newLast30d} />
           </div>
-        </div>
+        </Link>
 
-        <div className="soft-card p-4">
+        <Link to="/admin/landing-assets" className="soft-card block p-4">
           <div className="flex items-center gap-2">
             <ImageIcon className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-              Landing Content
+              Landing Content Health
             </p>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -196,9 +288,12 @@ export function AdminDashboardWidgets() {
             <MiniStat label="Active" value={landingAssets.activeSlots} />
             <MiniStat label="Empty" value={landingAssets.emptySlots} />
           </div>
-        </div>
+          {landingAssets.emptyRequiredSlots ? (
+            <p className="mt-3 text-xs font-semibold text-amber-700">Hero visual belum terisi.</p>
+          ) : null}
+        </Link>
 
-        <div className="soft-card p-4">
+        <Link to="/admin/team-management" className="soft-card block p-4">
           <div className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -210,9 +305,14 @@ export function AdminDashboardWidgets() {
             <MiniStat label="Closed" value={displayedStats.rooms.closed} />
             <MiniStat label="Arsip" value={displayedStats.rooms.archived} />
           </div>
-        </div>
+          {displayedStats.activeRoom ? (
+            <p className="mt-3 truncate text-xs font-semibold text-[var(--ink-muted)]">
+              Aktif: {displayedStats.activeRoom.title}
+            </p>
+          ) : null}
+        </Link>
 
-        <div className="soft-card p-4 lg:col-span-1">
+        <Link to="/admin/bracket-match" className="soft-card block p-4 lg:col-span-1">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -224,7 +324,7 @@ export function AdminDashboardWidgets() {
             <Pill label={`${displayedStats.brackets.active} Aktif`} tone="emerald" />
             <Pill label={`${displayedStats.brackets.finished} Selesai`} tone="amber" />
           </div>
-        </div>
+        </Link>
 
         <div className="soft-card p-4 lg:col-span-1">
           <div className="flex items-center gap-2">
@@ -240,7 +340,7 @@ export function AdminDashboardWidgets() {
           </div>
         </div>
 
-        <div className="soft-card p-4 lg:col-span-1">
+        <Link to="/admin/announcements" className="soft-card block p-4 lg:col-span-1">
           <div className="flex items-center gap-2">
             <Megaphone className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
             <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
@@ -263,6 +363,28 @@ export function AdminDashboardWidgets() {
           ) : (
             <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement dikirim.</p>
           )}
+        </Link>
+      </div>
+
+      <div className="soft-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+              Quick Actions
+            </p>
+            <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Operasi cepat</h2>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <QuickAction to="/admin" icon={PlusCircle} label="Create room" />
+          <QuickAction to="/admin/announcements" icon={Megaphone} label="Send announcement" />
+          <QuickAction
+            to="/admin/review-approval"
+            icon={MessageSquareText}
+            label="Review approvals"
+          />
+          <QuickAction to="/admin/landing-assets" icon={Upload} label="Upload landing asset" />
+          <QuickAction to="/admin/backup" icon={DatabaseBackup} label="Backup data" />
         </div>
       </div>
     </section>
@@ -271,7 +393,7 @@ export function AdminDashboardWidgets() {
 
 // ---------------------------------------------------------------------------
 
-type Tone = "ink" | "emerald" | "amber" | "purple";
+type Tone = "ink" | "emerald" | "amber";
 
 const TONE_STYLES: Record<Tone, { bg: string; text: string; stroke: string; fill: string }> = {
   ink: { bg: "bg-[var(--ink)]/8", text: "text-[var(--ink)]", stroke: "#0f2742", fill: "#0f2742" },
@@ -286,12 +408,6 @@ const TONE_STYLES: Record<Tone, { bg: string; text: string; stroke: string; fill
     text: "text-amber-700",
     stroke: "#b45309",
     fill: "#b45309",
-  },
-  purple: {
-    bg: "bg-purple-500/15",
-    text: "text-purple-700",
-    stroke: "#6d28d9",
-    fill: "#6d28d9",
   },
 };
 
@@ -379,6 +495,91 @@ function Sparkline({ values, tone }: { values: number[]; tone: Tone }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+function MultiLineChart({ series }: { series: Array<{ values: number[]; color: string }> }) {
+  const width = 640;
+  const height = 220;
+  const cleanSeries = series.map((item) => ({
+    ...item,
+    values: item.values.length > 0 ? item.values : [0, 0, 0, 0, 0, 0, 0],
+  }));
+  const allValues = cleanSeries.flatMap((item) => item.values);
+  const hasSignal = allValues.some((value) => value > 0);
+  const max = Math.max(...allValues, 1);
+  const min = Math.min(...allValues);
+  const range = Math.max(max - min, 1);
+
+  return (
+    <div className="mt-5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-[220px] w-full"
+        role="img"
+        aria-label={hasSignal ? "Activity overview 7 hari" : "Belum ada activity 7 hari"}
+        preserveAspectRatio="none"
+      >
+        <path d={`M 0 ${height - 26} H ${width}`} stroke="rgba(15,39,66,0.12)" />
+        {cleanSeries.map((item, seriesIndex) => {
+          const step = item.values.length > 1 ? width / (item.values.length - 1) : width;
+          const points = item.values.map((value, index) => ({
+            x: index * step,
+            y: hasSignal ? height - 28 - ((value - min) / range) * (height - 56) : height / 2,
+          }));
+          return (
+            <path
+              key={`${item.color}-${seriesIndex}`}
+              d={buildSmoothPath(points)}
+              fill="none"
+              stroke={item.color}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray={hasSignal ? undefined : "6 7"}
+              opacity={hasSignal ? 0.9 : 0.35}
+            />
+          );
+        })}
+      </svg>
+      {!hasSignal ? (
+        <p className="mt-2 text-xs font-semibold text-[var(--ink-muted)]">
+          Belum ada data activity dalam 7 hari.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+
+function QuickAction({
+  to,
+  icon: Icon,
+  label,
+}: {
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] hover:border-[var(--ink-muted)]"
+    >
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <Icon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
+        <span className="truncate">{label}</span>
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
+    </Link>
   );
 }
 

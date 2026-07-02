@@ -2,10 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
-import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
-import { AdminSessionLabelControl } from "@/features/admin/audit/AdminSessionLabelControl";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
@@ -69,7 +68,6 @@ import {
 } from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
-import { LogOut } from "lucide-react";
 import {
   type BrandedTeam,
   BRANDED_TEAMS,
@@ -1078,41 +1076,13 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   }, [result, brandedSelection, players]);
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-6xl">
-        <AdminNav
-          currentPath="/admin"
-          selectedRoomCode={selectedRoom?.roomCode}
-          adminName={adminLabel}
-        />
-
-        <header className="mb-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[26px] font-bold leading-tight text-[var(--ink)]">
-                Admin Split Team
-              </h1>
-              <p className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base">
-                Buat room mabar, share form link, kurasi player, lalu split team.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <AdminSessionLabelControl value={adminLabel} />
-              <button
-                type="button"
-                onClick={() => {
-                  void logoutAdmin();
-                  onLogout();
-                }}
-                className="soft-button-secondary inline-flex items-center gap-1.5"
-                title="Keluar dari sesi admin"
-              >
-                <LogOut className="h-4 w-4" /> Logout
-              </button>
-            </div>
-          </div>
-        </header>
-
+    <AdminShell
+      currentPath="/admin"
+      selectedRoomCode={selectedRoom?.roomCode}
+      adminName={adminLabel}
+      onLogout={onLogout}
+    >
+      <div className="space-y-6">
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
         <AdminDashboardWidgets />
@@ -1298,7 +1268,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
         .btn-danger { background: var(--color-destructive); color: var(--color-destructive-foreground); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
       `}</style>
-    </main>
+    </AdminShell>
   );
 }
 
