@@ -183,7 +183,7 @@ export function resolveAdminNavHref(
   selectedRoomCode: string | undefined,
 ): string | null {
   if (item.href === "/admin/bracket-match") {
-    return selectedRoomCode ? `/admin/bracket/${selectedRoomCode}` : "/admin";
+    return selectedRoomCode ? `/admin/bracket/${selectedRoomCode}` : "/admin/bracket-match";
   }
   if (item.requiresRoom) {
     if (!selectedRoomCode) return null;

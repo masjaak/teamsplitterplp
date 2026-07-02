@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ADMIN_NAV_GROUPS,
-  isAdminNavItemActive,
-  resolveAdminNavHref,
-} from "./admin-nav";
+import { ADMIN_NAV_GROUPS, isAdminNavItemActive, resolveAdminNavHref } from "./admin-nav";
 
 // State machine for the active admin nav item:
 //   states:  "active" | "inactive"
@@ -30,21 +26,13 @@ describe("isAdminNavItemActive", () => {
   });
 
   it("sub-route prefix match (nested URLs like bracket/$code)", () => {
-    expect(
-      isAdminNavItemActive("/admin/bracket", "/admin/bracket/season2"),
-    ).toBe(true);
-    expect(
-      isAdminNavItemActive("/admin/bracket", "/admin/bracket/season2/edit"),
-    ).toBe(true);
+    expect(isAdminNavItemActive("/admin/bracket", "/admin/bracket/season2")).toBe(true);
+    expect(isAdminNavItemActive("/admin/bracket", "/admin/bracket/season2/edit")).toBe(true);
   });
 
   it("rejects deceptively-similar prefix names", () => {
-    expect(
-      isAdminNavItemActive("/admin/teams", "/admin/teams-archive"),
-    ).toBe(false);
-    expect(
-      isAdminNavItemActive("/admin/badges", "/admin/badges2"),
-    ).toBe(false);
+    expect(isAdminNavItemActive("/admin/teams", "/admin/teams-archive")).toBe(false);
+    expect(isAdminNavItemActive("/admin/badges", "/admin/badges2")).toBe(false);
   });
 
   it("returns false when paths don't overlap", () => {
@@ -55,30 +43,28 @@ describe("isAdminNavItemActive", () => {
 
 // Bracket Match is a special case — it has a dynamic param (roomCode).
 // The href the nav button points to depends on the currently selected
-// admin room. When no room is selected the item is suppressed (returns
-// null) so the nav doesn't render a dead link.
+// admin room. When no room is selected it falls back to the in-shell
+// Bracket Match panel instead of redirecting to Dashboard.
 describe("resolveAdminNavHref", () => {
   it("returns the static href as-is when item has no template", () => {
-    expect(resolveAdminNavHref({ href: "/admin/badges" }, undefined)).toBe(
-      "/admin/badges",
-    );
+    expect(resolveAdminNavHref({ href: "/admin/badges" }, undefined)).toBe("/admin/badges");
   });
 
   it("substitutes :roomCode when room selected", () => {
     expect(
-      resolveAdminNavHref(
-        { href: "/admin/bracket/:roomCode", requiresRoom: true },
-        "season2",
-      ),
+      resolveAdminNavHref({ href: "/admin/bracket/:roomCode", requiresRoom: true }, "season2"),
     ).toBe("/admin/bracket/season2");
+  });
+
+  it("keeps Bracket Match in-shell when no room selected", () => {
+    expect(resolveAdminNavHref({ href: "/admin/bracket-match" }, undefined)).toBe(
+      "/admin/bracket-match",
+    );
   });
 
   it("returns null for room-required items when no room selected", () => {
     expect(
-      resolveAdminNavHref(
-        { href: "/admin/bracket/:roomCode", requiresRoom: true },
-        undefined,
-      ),
+      resolveAdminNavHref({ href: "/admin/bracket/:roomCode", requiresRoom: true }, undefined),
     ).toBeNull();
   });
 });

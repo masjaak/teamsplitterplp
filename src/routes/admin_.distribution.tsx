@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, Upload, Loader2, CheckCircle2, Trash2, Archive, RotateCcw } from "lucide-react";
+import { Upload, Loader2, CheckCircle2, Trash2, Archive, RotateCcw } from "lucide-react";
 // parseExcelFile is dynamically imported in handleFile() to keep
 // xlsx out of the initial route chunk (~300KB savings).
 import { aggregateByCity, type CityData } from "@/services/locationAggregator";
@@ -14,6 +14,7 @@ import { computeQuality, type QualityReport } from "@/services/dataQuality";
 import { getAdminLabel } from "@/lib/admin-session";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   publishSnapshot,
@@ -42,15 +43,13 @@ function AdminDistributionRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked)
-    return (
-      <AdminLoginGate
-        pageTitle="Community Analytics"
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
-  return <CommunityAnalytics />;
+    return <AdminLoginGate pageTitle="Community Analytics" onUnlock={() => setUnlocked(true)} />;
+  return (
+    <AdminShell currentPath="/admin/analytics">
+      <CommunityAnalytics />
+    </AdminShell>
+  );
 }
-
 
 interface Preview {
   name: string;
@@ -65,7 +64,7 @@ function defaultName() {
   return `Community Census ${d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}`;
 }
 
-function CommunityAnalytics() {
+export function CommunityAnalytics() {
   const adminToken = getAdminToken();
   const rows = useQuery(
     anyApi.distributionSnapshots.listAdmin,
@@ -112,7 +111,13 @@ function CommunityAnalytics() {
       }
       setGeocoding(false);
       const provinces = aggregateByProvince(members);
-      setPreview({ name: defaultName(), members, cities, provinces, quality: computeQuality(members, cities) });
+      setPreview({
+        name: defaultName(),
+        members,
+        cities,
+        provinces,
+        quality: computeQuality(members, cities),
+      });
       setName(defaultName());
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to read the Excel file.");
@@ -173,128 +178,122 @@ function CommunityAnalytics() {
   };
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-5xl">
-        <header className="mb-6">
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Admin
-          </Link>
-          <p className="eyebrow mt-4">Admin · Community Analytics</p>
-          <h1 className="hero-display-md mt-2">Community Analytics</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Upload, preview, and publish the dataset that powers the public distribution map.
-          </p>
-        </header>
+    <div className="mx-auto max-w-5xl">
+      <header className="mb-6">
+        <p className="eyebrow">Admin · Community Analytics</p>
+        <h1 className="hero-display-md mt-2">Community Analytics</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Upload, preview, and publish the dataset that powers the public distribution map.
+        </p>
+      </header>
 
-        {rows === undefined && slowLoading && (
-          <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-secondary)]">
-            Dataset staging belum kebaca. Upload tetap bisa dicoba kalau koneksi sudah balik.
+      {rows === undefined && slowLoading && (
+        <div className="soft-card mb-6 p-5 text-sm text-[var(--ink-secondary)]">
+          Dataset staging belum kebaca. Upload tetap bisa dicoba kalau koneksi sudah balik.
+        </div>
+      )}
+
+      {/* Upload */}
+      <div className="soft-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Dataset
+            </p>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Upload an Excel file (Name + City/Province). Province is auto-resolved.
+            </p>
           </div>
-        )}
-
-        {/* Upload */}
-        <div className="soft-card">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Dataset
-              </p>
-              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                Upload an Excel file (Name + City/Province). Province is auto-resolved.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {geocoding && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Resolving locations...
-                </span>
-              )}
-              <label className="soft-button-secondary cursor-pointer gap-2">
-                <Upload className="h-4 w-4" />
-                {loading ? "Processing..." : snapshots.length ? "Replace Dataset" : "Upload Dataset"}
-                <input
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  className="hidden"
-                  onChange={handleFile}
-                  disabled={loading}
-                />
-              </label>
-            </div>
+          <div className="flex items-center gap-3">
+            {geocoding && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Resolving locations...
+              </span>
+            )}
+            <label className="soft-button-secondary cursor-pointer gap-2">
+              <Upload className="h-4 w-4" />
+              {loading ? "Processing..." : snapshots.length ? "Replace Dataset" : "Upload Dataset"}
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleFile}
+                disabled={loading}
+              />
+            </label>
           </div>
         </div>
-
-        {preview && (
-          <PreviewPanel
-            preview={preview}
-            name={name}
-            setName={setName}
-            publishing={publishing}
-            onPublish={confirmPublish}
-            onCancel={() => setPreview(null)}
-          />
-        )}
-
-        {/* Dataset history */}
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Datasets</h2>
-          <div className="soft-card-flat mt-4 divide-y divide-[var(--line)]">
-            {snapshots.length === 0 && (
-              <p className="p-6 text-sm text-[var(--ink-muted)]">No datasets yet. Upload one above.</p>
-            )}
-            {snapshots.map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-[var(--ink)]">{s.name}</span>
-                    <span
-                      className={
-                        "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase " +
-                        (s.status === "active"
-                          ? "bg-emerald-500/15 text-emerald-700"
-                          : "bg-black/[0.05] text-[var(--ink-muted)]")
-                      }
-                    >
-                      {s.status}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                    {s.totalMembers} members · {s.totalCities} cities · {s.totalProvinces} provinces ·{" "}
-                    {new Date(s.uploadedAt).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                      timeZone: "Asia/Jakarta",
-                    })}{" "}
-                    · {s.uploadedBy}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {s.status === "archived" ? (
-                    <button onClick={() => onRestore(s.id)} className="soft-button-secondary gap-1.5">
-                      <RotateCcw className="h-3.5 w-3.5" /> Restore
-                    </button>
-                  ) : (
-                    <button onClick={() => onArchive(s.id)} className="soft-button-secondary gap-1.5">
-                      <Archive className="h-3.5 w-3.5" /> Archive
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onDelete(s.id)}
-                    className="soft-button-secondary gap-1.5 text-destructive"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
-    </main>
+
+      {preview && (
+        <PreviewPanel
+          preview={preview}
+          name={name}
+          setName={setName}
+          publishing={publishing}
+          onPublish={confirmPublish}
+          onCancel={() => setPreview(null)}
+        />
+      )}
+
+      {/* Dataset history */}
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold text-[var(--ink)]">Datasets</h2>
+        <div className="soft-card-flat mt-4 divide-y divide-[var(--line)]">
+          {snapshots.length === 0 && (
+            <p className="p-6 text-sm text-[var(--ink-muted)]">
+              No datasets yet. Upload one above.
+            </p>
+          )}
+          {snapshots.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-[var(--ink)]">{s.name}</span>
+                  <span
+                    className={
+                      "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase " +
+                      (s.status === "active"
+                        ? "bg-emerald-500/15 text-emerald-700"
+                        : "bg-black/[0.05] text-[var(--ink-muted)]")
+                    }
+                  >
+                    {s.status}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  {s.totalMembers} members · {s.totalCities} cities · {s.totalProvinces} provinces ·{" "}
+                  {new Date(s.uploadedAt).toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "Asia/Jakarta",
+                  })}{" "}
+                  · {s.uploadedBy}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {s.status === "archived" ? (
+                  <button onClick={() => onRestore(s.id)} className="soft-button-secondary gap-1.5">
+                    <RotateCcw className="h-3.5 w-3.5" /> Restore
+                  </button>
+                ) : (
+                  <button onClick={() => onArchive(s.id)} className="soft-button-secondary gap-1.5">
+                    <Archive className="h-3.5 w-3.5" /> Archive
+                  </button>
+                )}
+                <button
+                  onClick={() => onDelete(s.id)}
+                  className="soft-button-secondary gap-1.5 text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -329,7 +328,9 @@ function PreviewPanel({
     <div className="soft-card mt-6">
       <div className="flex items-center gap-2 text-[var(--ink-muted)]">
         <CheckCircle2 className="h-4 w-4" />
-        <span className="text-xs font-semibold tracking-wider uppercase">Preview before publish</span>
+        <span className="text-xs font-semibold tracking-wider uppercase">
+          Preview before publish
+        </span>
       </div>
 
       <label className="mt-4 block text-xs font-medium text-[var(--ink-muted)]">Dataset name</label>
@@ -383,7 +384,10 @@ function PreviewPanel({
             Missing locations ({missing.length})
           </p>
           <p className="text-sm text-[var(--ink-secondary)]">
-            {missing.slice(0, 12).map((c) => c.city).join(", ")}
+            {missing
+              .slice(0, 12)
+              .map((c) => c.city)
+              .join(", ")}
             {missing.length > 12 ? "…" : ""}
           </p>
         </div>
@@ -393,7 +397,11 @@ function PreviewPanel({
         <button onClick={onCancel} className="soft-button-secondary" disabled={publishing}>
           Cancel
         </button>
-        <button onClick={onPublish} className="soft-button-primary !w-auto px-6" disabled={publishing}>
+        <button
+          onClick={onPublish}
+          className="soft-button-primary !w-auto px-6"
+          disabled={publishing}
+        >
           {publishing ? "Publishing..." : "Confirm & Publish"}
         </button>
       </div>

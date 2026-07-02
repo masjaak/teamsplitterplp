@@ -1,22 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft } from "lucide-react";
 import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
-import {
-  rowToPlayer,
-  type ConvexPlayerRow,
-  type Player,
-} from "@/lib/players";
+import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
 import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
-import {
-  type BrandedTeam,
-} from "@/lib/branded-teams";
+import { type BrandedTeam } from "@/lib/branded-teams";
 import { getAdminToken } from "@/lib/admin-auth";
 import { getAdminLabel } from "@/lib/admin-session";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
 import { AttendanceRosterAdmin } from "@/components/admin/AttendanceRosterAdmin";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
@@ -39,12 +33,7 @@ function AdminBracketRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked)
-    return (
-      <AdminLoginGate
-        pageTitle="Bracket Match"
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
+    return <AdminLoginGate pageTitle="Bracket Match" onUnlock={() => setUnlocked(true)} />;
   return <BracketRoomShell />;
 }
 
@@ -65,14 +54,9 @@ function BracketRoomShell() {
   const bracketRow = useQuery(anyApi.brackets.getBracketByRoom, {
     roomCode,
   }) as { status: string } | null | undefined;
-  const slowLoading = useSlowLoading(
-    roomRow === undefined || playerRows === undefined,
-  );
+  const slowLoading = useSlowLoading(roomRow === undefined || playerRows === undefined);
 
-  const room: Room | null = useMemo(
-    () => (roomRow ? rowToRoom(roomRow) : null),
-    [roomRow],
-  );
+  const room: Room | null = useMemo(() => (roomRow ? rowToRoom(roomRow) : null), [roomRow]);
   const players: Player[] = useMemo(
     () => (playerRows ? playerRows.map(rowToPlayer) : []),
     [playerRows],
@@ -83,10 +67,7 @@ function BracketRoomShell() {
   // when opening an existing room — admin doesn't need to re-click
   // "Split Team" to be able to see / regenerate the bracket on this
   // page.
-  const derived = useMemo(
-    () => deriveSplitResultFromPlayers(players),
-    [players],
-  );
+  const derived = useMemo(() => deriveSplitResultFromPlayers(players), [players]);
   const splitResult = derived?.result ?? null;
   const brandedSelection: BrandedTeam[] = derived?.brandedSelection ?? [];
 
@@ -94,8 +75,8 @@ function BracketRoomShell() {
 
   if (roomRow === undefined || playerRows === undefined) {
     return (
-      <div className="page-shell calm">
-        <div className="page-frame mx-auto max-w-6xl py-10">
+      <AdminShell currentPath="/admin/bracket-match" selectedRoomCode={roomCode}>
+        <div className="mx-auto max-w-6xl">
           {slowLoading ? (
             <div className="soft-card p-6 text-sm text-[var(--ink-muted)]">
               <p>Data bracket belum kebaca dari staging.</p>
@@ -111,43 +92,30 @@ function BracketRoomShell() {
             <p className="text-sm text-[var(--ink-muted)]">Memuat data room…</p>
           )}
         </div>
-      </div>
+      </AdminShell>
     );
   }
   if (!room) {
     return (
-      <div className="page-shell calm">
-        <div className="page-frame mx-auto max-w-6xl py-10">
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-          >
-            <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-          </Link>
-          <p className="mt-6 text-sm text-destructive">
+      <AdminShell currentPath="/admin/bracket-match" selectedRoomCode={roomCode}>
+        <div className="soft-card mx-auto max-w-6xl p-5">
+          <p className="text-sm text-destructive">
             Room dengan kode <code>{roomCode}</code> tidak ditemukan.
           </p>
         </div>
-      </div>
+      </AdminShell>
     );
   }
 
   return (
-    <div className="page-shell calm">
-      <div className="page-frame mx-auto max-w-6xl py-8 space-y-6">
+    <AdminShell currentPath="/admin/bracket-match" selectedRoomCode={room.roomCode}>
+      <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            >
-              <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-            </Link>
-            <p className="eyebrow mt-3">Bracket Match</p>
+            <p className="eyebrow">Bracket Match</p>
             <h1 className="hero-display-md mt-1">{room.title}</h1>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
-              Room <code>{room.roomCode}</code> · {players.length} player
-              terdaftar
+              Room <code>{room.roomCode}</code> · {players.length} player terdaftar
             </p>
             <div className="mt-3">
               <RosterLockBadge
@@ -174,6 +142,6 @@ function BracketRoomShell() {
           actorLabel={adminLabel}
         />
       </div>
-    </div>
+    </AdminShell>
   );
 }

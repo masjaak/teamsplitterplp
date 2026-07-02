@@ -1,17 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, Trash2, Crown } from "lucide-react";
+import { Trash2, Crown } from "lucide-react";
 import { BADGE_STYLE, type BadgeTier } from "@/lib/player-badges";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
-import {
-  getAdminToken,
-} from "@/lib/admin-auth";
+import { getAdminToken } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 
 const TIERS: BadgeTier[] = ["legendary", "champion", "mvp"];
 
@@ -31,13 +30,12 @@ function AdminBadgesRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked)
-    return (
-      <AdminLoginGate
-        pageTitle="Player Badges"
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
-  return <BadgeManagement />;
+    return <AdminLoginGate pageTitle="Player Badges" onUnlock={() => setUnlocked(true)} />;
+  return (
+    <AdminShell currentPath="/admin/player-badges">
+      <BadgeManagement />
+    </AdminShell>
+  );
 }
 
 type BadgeRow = {
@@ -49,10 +47,8 @@ type BadgeRow = {
   season?: number;
 };
 
-function BadgeManagement() {
-  const rows = useQuery(anyApi.player_badges.listPlayerBadges, {}) as
-    | BadgeRow[]
-    | undefined;
+export function BadgeManagement() {
+  const rows = useQuery(anyApi.player_badges.listPlayerBadges, {}) as BadgeRow[] | undefined;
   const addBadge = useAdminMutation(anyApi.player_badges.addPlayerBadge);
   const removeBadge = useAdminMutation(anyApi.player_badges.removePlayerBadge);
 
@@ -111,89 +107,102 @@ function BadgeManagement() {
   };
 
   return (
-    <div className="page-shell">
-      <div className="page-frame space-y-6 py-8">
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-        </Link>
+    <div className="space-y-6">
+      <header>
+        <p className="eyebrow">Player Badges</p>
+        <h1 className="hero-display-md">Hall of Fame</h1>
+        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
+          Badge mengikuti <strong>nickname in-game</strong> player, jadi tampil di semua room/season
+          tempat dia daftar. Cocok buat MVP final, juara, dll.
+        </p>
+      </header>
 
-        <header>
-          <p className="eyebrow">Player Badges</p>
-          <h1 className="hero-display-md">Hall of Fame</h1>
-          <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-            Badge mengikuti <strong>nickname in-game</strong> player, jadi tampil
-            di semua room/season tempat dia daftar. Cocok buat MVP final, juara,
-            dll.
-          </p>
-        </header>
+      <AutoAwardSection />
 
-        <AutoAwardSection />
-
-        <form onSubmit={submit} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
+      <form onSubmit={submit} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Nickname in-game *
+          </span>
+          <input
+            className="soft-input"
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="SenjataRahasia"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Nama (opsional)
+          </span>
+          <input
+            className="soft-input"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="William"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Label badge *
+          </span>
+          <input
+            className="soft-input"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="MVP Season 1"
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
             <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Nickname in-game *
+              Tier
             </span>
-            <input className="soft-input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="SenjataRahasia" />
+            <SoftSelect value={tier} onValueChange={(v) => setTier(v as BadgeTier)}>
+              {TIERS.map((t) => (
+                <SoftSelectItem key={t} value={t}>
+                  {BADGE_STYLE[t].label}
+                </SoftSelectItem>
+              ))}
+            </SoftSelect>
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Nama (opsional)
+              Season
             </span>
-            <input className="soft-input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="William" />
+            <input
+              className="soft-input"
+              type="number"
+              min={1}
+              value={season}
+              onChange={(e) => setSeason(e.target.value)}
+              placeholder="1"
+            />
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Label badge *
-            </span>
-            <input className="soft-input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="MVP Season 1" />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Tier
-              </span>
-              <SoftSelect value={tier} onValueChange={(v) => setTier(v as BadgeTier)}>
-                {TIERS.map((t) => (
-                  <SoftSelectItem key={t} value={t}>
-                    {BADGE_STYLE[t].label}
-                  </SoftSelectItem>
-                ))}
-              </SoftSelect>
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Season
-              </span>
-              <input className="soft-input" type="number" min={1} value={season} onChange={(e) => setSeason(e.target.value)} placeholder="1" />
-            </label>
-          </div>
-          <div className="sm:col-span-2">
-            <button type="submit" disabled={busy} className="soft-button-primary">
-              {busy ? "Menambah…" : "Tambah Badge"}
-            </button>
-          </div>
-        </form>
+        </div>
+        <div className="sm:col-span-2">
+          <button type="submit" disabled={busy} className="soft-button-primary">
+            {busy ? "Menambah…" : "Tambah Badge"}
+          </button>
+        </div>
+      </form>
 
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Badge Terdaftar ({rows?.length ?? 0})
+      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+        <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          Badge Terdaftar ({rows?.length ?? 0})
+        </div>
+        {rows === undefined ? (
+          <div className="p-4 text-sm text-[var(--ink-muted)]">
+            {slow
+              ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
+              : "Memuat…"}
           </div>
-          {rows === undefined ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">
-              {slow
-                ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
-                : "Memuat…"}
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada badge.</div>
-          ) : (
-            rows.map((r) => {
-              const style = BADGE_STYLE[r.tier as BadgeTier] ?? BADGE_STYLE.mvp;
-              return (
+        ) : rows.length === 0 ? (
+          <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada badge.</div>
+        ) : (
+          rows.map((r) => {
+            const style = BADGE_STYLE[r.tier as BadgeTier] ?? BADGE_STYLE.mvp;
+            return (
               <div
                 key={r._id}
                 className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0"
@@ -224,16 +233,13 @@ function BadgeManagement() {
                   <Trash2 className="h-3.5 w-3.5" /> Hapus
                 </button>
               </div>
-              );
-            })
-          )}
-        </div>
+            );
+          })
+        )}
       </div>
     </div>
   );
 }
-
-
 
 // ---------------------------------------------------------------------------
 // Phase 9 — Auto-Award Champion section
@@ -244,9 +250,7 @@ function AutoAwardSection() {
   const [season, setSeason] = useState("");
   const [includeFinalists, setIncludeFinalists] = useState(false);
   const [busy, setBusy] = useState(false);
-  const autoAward = useAdminMutation(
-    anyApi.player_badges.autoAwardChampionBadges,
-  );
+  const autoAward = useAdminMutation(anyApi.player_badges.autoAwardChampionBadges);
 
   const handleAward = async () => {
     if (!roomCode.trim()) {
@@ -267,9 +271,7 @@ function AutoAwardSection() {
         season: seasonNum,
         includeFinalists,
       })) as { derived: number; inserted: number; skipped: number };
-      toast.success(
-        `Auto-award beres: ${result.inserted} badge baru, ${result.skipped} udah ada.`,
-      );
+      toast.success(`Auto-award beres: ${result.inserted} badge baru, ${result.skipped} udah ada.`);
       setRoomCode("");
       setSeason("");
       setIncludeFinalists(false);
@@ -284,15 +286,12 @@ function AutoAwardSection() {
     <section className="soft-card border-amber-500/30 bg-amber-50/40 p-4">
       <div className="flex items-center gap-2">
         <Crown className="h-5 w-5 text-amber-700" aria-hidden />
-        <h2 className="text-base font-bold text-[var(--ink)]">
-          Auto-Award Champion (Phase 9)
-        </h2>
+        <h2 className="text-base font-bold text-[var(--ink)]">Auto-Award Champion (Phase 9)</h2>
       </div>
       <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-        Setelah bracket selesai (status Finished), tap tombol ini biar
-        semua player di tim juara dapet badge champion otomatis. Tidak
-        akan duplikat — kalau badge udah pernah di-set untuk kombinasi
-        nickname/season yang sama, akan di-skip.
+        Setelah bracket selesai (status Finished), tap tombol ini biar semua player di tim juara
+        dapet badge champion otomatis. Tidak akan duplikat — kalau badge udah pernah di-set untuk
+        kombinasi nickname/season yang sama, akan di-skip.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-sm">

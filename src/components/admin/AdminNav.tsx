@@ -66,7 +66,7 @@ const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   },
   "/admin/database-member": {
     title: "Database Member",
-    subtitle: "Kelola data member komunitas dengan kontrol admin.",
+    subtitle: "Kelola data member, profile, dan export data user.",
   },
   "/admin/player-badges": {
     title: "Player Badges",
@@ -287,9 +287,19 @@ function SidebarContent({
   selectedRoomCode?: string;
   onNavigate?: () => void;
 }) {
+  const navigate = useNavigate();
+
   return (
     <div className="flex min-h-full flex-col">
-      <Link to="/admin" className="flex items-center gap-3" aria-label="Pak Login Pak Admin">
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          void navigate({ to: "/admin" });
+        }}
+        className="flex items-center gap-3 text-left"
+        aria-label="Pak Login Pak Admin"
+      >
         <img
           src="/plp-logo.png"
           alt="Pak Login Pak"
@@ -303,7 +313,7 @@ function SidebarContent({
             Admin Dashboard
           </span>
         </span>
-      </Link>
+      </button>
 
       <nav className="mt-5 space-y-4" aria-label="Admin sidebar navigation">
         {ADMIN_NAV_GROUPS.map((group) => {

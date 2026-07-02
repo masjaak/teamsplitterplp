@@ -4,13 +4,12 @@
 // "send to me only" first, then broadcasts to registered members. Web
 // push delivery still fans out only to devices that have opted in.
 
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
 import {
-  ArrowLeft,
   Bell,
   ChevronDown,
   ChevronUp,
@@ -25,6 +24,7 @@ import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   getDeliveryDisplayName,
@@ -49,7 +49,11 @@ function AdminAnnouncementsRoute() {
   }, []);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Announcements" onUnlock={() => setUnlocked(true)} />;
-  return <AnnouncementsPanel />;
+  return (
+    <AdminShell currentPath="/admin/announcements">
+      <AnnouncementsPanel />
+    </AdminShell>
+  );
 }
 
 type Announcement = {
@@ -252,206 +256,193 @@ function AnnouncementsPanel() {
   };
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-3xl space-y-6 py-6">
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-        </Link>
-
-        <header>
-          <p className="eyebrow">Admin Panel</p>
-          <h1 className="hero-display-md mt-1">Push Announcements</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Kirim announcement berdasarkan data member terdaftar yang selalu realtime.
-            {audience !== undefined && (
-              <>
-                {" "}
-                <span className="font-semibold text-[var(--ink)]">
-                  {audience.totalProfiles} total member
-                </span>{" "}
-                <Users className="inline h-3.5 w-3.5" aria-hidden />
-                <span className="ml-1 text-[var(--ink-muted)]">
-                  {audience.pushActiveMembers} member push aktif · {audience.activePushDevices}{" "}
-                  device aktif
-                </span>
-              </>
-            )}
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header>
+        <p className="eyebrow">Admin Panel</p>
+        <h1 className="hero-display-md mt-1">Push Announcements</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Kirim announcement berdasarkan data member terdaftar yang selalu realtime.
+          {audience !== undefined && (
+            <>
+              {" "}
+              <span className="font-semibold text-[var(--ink)]">
+                {audience.totalProfiles} total member
+              </span>{" "}
+              <Users className="inline h-3.5 w-3.5" aria-hidden />
+              <span className="ml-1 text-[var(--ink-muted)]">
+                {audience.pushActiveMembers} member push aktif · {audience.activePushDevices} device
+                aktif
+              </span>
+            </>
+          )}
+        </p>
+        {audience !== undefined && audience.activePushDevices > audience.pushActiveMembers && (
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Device bisa lebih dari member karena satu member bisa login di beberapa browser atau
+            perangkat.
           </p>
-          {audience !== undefined && audience.activePushDevices > audience.pushActiveMembers && (
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Device bisa lebih dari member karena satu member bisa login di beberapa browser atau
-              perangkat.
-            </p>
-          )}
-          {loading && (
-            <p className="mt-2 text-xs text-[var(--ink-muted)]">
-              {slowLoading
-                ? "Data audience atau history belum kebaca dari staging."
-                : "Memuat audience dan history..."}
-            </p>
-          )}
-          {slowLoading && loading && (
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-            >
-              Refresh halaman
-            </button>
-          )}
-        </header>
+        )}
+        {loading && (
+          <p className="mt-2 text-xs text-[var(--ink-muted)]">
+            {slowLoading
+              ? "Data audience atau history belum kebaca dari staging."
+              : "Memuat audience dan history..."}
+          </p>
+        )}
+        {slowLoading && loading && (
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+          >
+            Refresh halaman
+          </button>
+        )}
+      </header>
 
-        {/* ===== Compose form ===== */}
-        <section className="soft-card space-y-4 p-5 sm:p-6">
-          <h2 className="text-base font-bold text-[var(--ink)]">Compose</h2>
+      {/* ===== Compose form ===== */}
+      <section className="soft-card space-y-4 p-5 sm:p-6">
+        <h2 className="text-base font-bold text-[var(--ink)]">Compose</h2>
 
-          <label className="block">
-            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Judul (max 100)
-            </p>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Mabar Sabtu Malam — Yuk Daftar"
-              maxLength={100}
-              className="soft-input mt-1.5 w-full"
-            />
-            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">
-              {title.length}/100
-            </p>
-          </label>
+        <label className="block">
+          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Judul (max 100)
+          </p>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Contoh: Mabar Sabtu Malam — Yuk Daftar"
+            maxLength={100}
+            className="soft-input mt-1.5 w-full"
+          />
+          <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">{title.length}/100</p>
+        </label>
 
-          <label className="block">
-            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Pesan (max 300)
-            </p>
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={3}
-              maxLength={300}
-              placeholder="Contoh: Tournament S3 dibuka jam 8 malam. Slot terbatas, daftar sekarang."
-              className="soft-input mt-1.5 w-full resize-none"
-            />
-            <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">{body.length}/300</p>
-          </label>
+        <label className="block">
+          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Pesan (max 300)
+          </p>
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={3}
+            maxLength={300}
+            placeholder="Contoh: Tournament S3 dibuka jam 8 malam. Slot terbatas, daftar sekarang."
+            className="soft-input mt-1.5 w-full resize-none"
+          />
+          <p className="mt-1 text-right text-[10px] text-[var(--ink-muted)]">{body.length}/300</p>
+        </label>
 
-          <label className="block">
-            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Link (opsional)
-            </p>
-            <input
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="/room/pakloginpakseason3 atau https://..."
-              className="soft-input mt-1.5 w-full"
-            />
-            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
-              Member tap notif → buka link ini.
-            </p>
-          </label>
+        <label className="block">
+          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Link (opsional)
+          </p>
+          <input
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="/room/pakloginpakseason3 atau https://..."
+            className="soft-input mt-1.5 w-full"
+          />
+          <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+            Member tap notif → buka link ini.
+          </p>
+        </label>
 
-          <div className="block">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              <ImageIcon className="h-3.5 w-3.5" aria-hidden />
-              Gambar Android (opsional)
-            </p>
-            {previewUrl ? (
-              <div className="relative mt-1.5 overflow-hidden rounded-xl border border-[var(--line)]">
-                <img src={previewUrl} alt="Preview" className="aspect-[2/1] w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={handleClearImage}
-                  disabled={uploading || busy}
-                  className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-600/90 px-3 py-1.5 text-xs font-bold text-white shadow hover:bg-red-700 disabled:opacity-50"
-                  aria-label="Hapus gambar"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Hapus
-                </button>
-              </div>
-            ) : (
-              <label
-                className={
-                  "mt-1.5 flex aspect-[2/1] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm transition-colors " +
-                  (uploading
-                    ? "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]"
-                    : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)]")
-                }
+        <div className="block">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            <ImageIcon className="h-3.5 w-3.5" aria-hidden />
+            Gambar Android (opsional)
+          </p>
+          {previewUrl ? (
+            <div className="relative mt-1.5 overflow-hidden rounded-xl border border-[var(--line)]">
+              <img src={previewUrl} alt="Preview" className="aspect-[2/1] w-full object-cover" />
+              <button
+                type="button"
+                onClick={handleClearImage}
+                disabled={uploading || busy}
+                className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-600/90 px-3 py-1.5 text-xs font-bold text-white shadow hover:bg-red-700 disabled:opacity-50"
+                aria-label="Hapus gambar"
               >
-                {uploading ? (
-                  <span className="text-xs font-bold">Lagi upload pak…</span>
-                ) : (
-                  <>
-                    <Upload className="h-5 w-5" />
-                    <span className="text-xs font-bold">
-                      Pilih gambar (PNG / JPG / WEBP, max 2MB)
-                    </span>
-                  </>
-                )}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  disabled={uploading || busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleImageFile(f);
-                  }}
-                />
-              </label>
-            )}
-            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
-              Dipakai sebagai banner rich notification Android. iOS tetap payload bersih.
-            </p>
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={handleBroadcast}
-              disabled={busy || uploading || !audience || audience.targetMembers === 0}
-              className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" />
-              {busy ? "Lagi kirim…" : "Kirim ke Semua Member"}
-            </button>
-            <button
-              type="button"
-              onClick={handleTest}
-              disabled={busy || uploading}
-              className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <Bell className="h-4 w-4" />
-              {busy ? "…" : "Test ke Gue Doang"}
-            </button>
-          </div>
-        </section>
-
-        {/* ===== History ===== */}
-        <section className="soft-card p-5 sm:p-6">
-          <h2 className="text-base font-bold text-[var(--ink)]">History (50 terakhir)</h2>
-          {history === undefined ? (
-            <div className="mt-2 text-sm text-[var(--ink-muted)]">
-              {slowLoading
-                ? "History announcement belum kebaca dari staging."
-                : "Memuat history..."}
+                <Trash2 className="h-3.5 w-3.5" /> Hapus
+              </button>
             </div>
-          ) : history.length === 0 ? (
-            <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)]">
-              {history.map((a) => (
-                <AnnouncementHistoryItem key={a._id} a={a} adminToken={adminToken} />
-              ))}
-            </ul>
+            <label
+              className={
+                "mt-1.5 flex aspect-[2/1] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm transition-colors " +
+                (uploading
+                  ? "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]"
+                  : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)]")
+              }
+            >
+              {uploading ? (
+                <span className="text-xs font-bold">Lagi upload pak…</span>
+              ) : (
+                <>
+                  <Upload className="h-5 w-5" />
+                  <span className="text-xs font-bold">
+                    Pilih gambar (PNG / JPG / WEBP, max 2MB)
+                  </span>
+                </>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                disabled={uploading || busy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleImageFile(f);
+                }}
+              />
+            </label>
           )}
-        </section>
-      </div>
-    </main>
+          <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+            Dipakai sebagai banner rich notification Android. iOS tetap payload bersih.
+          </p>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={handleBroadcast}
+            disabled={busy || uploading || !audience || audience.targetMembers === 0}
+            className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+            {busy ? "Lagi kirim…" : "Kirim ke Semua Member"}
+          </button>
+          <button
+            type="button"
+            onClick={handleTest}
+            disabled={busy || uploading}
+            className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Bell className="h-4 w-4" />
+            {busy ? "…" : "Test ke Gue Doang"}
+          </button>
+        </div>
+      </section>
+
+      {/* ===== History ===== */}
+      <section className="soft-card p-5 sm:p-6">
+        <h2 className="text-base font-bold text-[var(--ink)]">History (50 terakhir)</h2>
+        {history === undefined ? (
+          <div className="mt-2 text-sm text-[var(--ink-muted)]">
+            {slowLoading ? "History announcement belum kebaca dari staging." : "Memuat history..."}
+          </div>
+        ) : history.length === 0 ? (
+          <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)]">
+            {history.map((a) => (
+              <AnnouncementHistoryItem key={a._id} a={a} adminToken={adminToken} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 

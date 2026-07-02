@@ -1,15 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft } from "lucide-react";
 import { BRANDED_TEAMS } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { setTeamDisabled } from "@/lib/teams";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminShell } from "@/components/admin/AdminNav";
 
 export const Route = createFileRoute("/admin_/teams")({
   head: () => ({ meta: [{ title: "Team Management — Admin" }] }),
@@ -27,16 +27,15 @@ function AdminTeamsRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked)
-    return (
-      <AdminLoginGate
-        pageTitle="Team Management"
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
-  return <TeamManagement />;
+    return <AdminLoginGate pageTitle="Team Management" onUnlock={() => setUnlocked(true)} />;
+  return (
+    <AdminShell currentPath="/admin/team-management">
+      <TeamManagement />
+    </AdminShell>
+  );
 }
 
-function TeamManagement() {
+export function TeamManagement() {
   const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
@@ -67,84 +66,75 @@ function TeamManagement() {
   const activeCount = BRANDED_TEAMS.length - disabled.size;
 
   return (
-    <div className="page-shell">
-      <div className="page-frame space-y-6 py-8">
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Admin
-        </Link>
+    <div className="space-y-6">
+      <header>
+        <p className="eyebrow">Team Management</p>
+        <h1 className="hero-display-md">Katalog Identitas Tim</h1>
+        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
+          {BRANDED_TEAMS.length} identitas tim permanen. Nonaktifkan identitas untuk
+          menyembunyikannya dari picker registrasi (data & logo tetap aman). Kepemilikan identitas
+          dikelola per-room di panel tim masing-masing.
+        </p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          {activeCount} aktif · {disabled.size} nonaktif
+          {slow ? " · setting staging belum kebaca, default semua aktif" : ""}
+        </p>
+      </header>
 
-        <header>
-          <p className="eyebrow">Team Management</p>
-          <h1 className="hero-display-md">Katalog Identitas Tim</h1>
-          <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-            {BRANDED_TEAMS.length} identitas tim permanen. Nonaktifkan identitas
-            untuk menyembunyikannya dari picker registrasi (data & logo tetap
-            aman). Kepemilikan identitas dikelola per-room di panel tim masing-masing.
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            {activeCount} aktif · {disabled.size} nonaktif
-            {slow ? " · setting staging belum kebaca, default semua aktif" : ""}
-          </p>
-        </header>
-
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            <span>Logo</span>
-            <span>Tim</span>
-            <span>Status</span>
-            <span className="text-right">Aksi</span>
-          </div>
-          {BRANDED_TEAMS.map((t) => {
-            const isOff = disabled.has(t.code.toUpperCase());
-            return (
-              <div
-                key={t.slug}
+      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+        <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          <span>Logo</span>
+          <span>Tim</span>
+          <span>Status</span>
+          <span className="text-right">Aksi</span>
+        </div>
+        {BRANDED_TEAMS.map((t) => {
+          const isOff = disabled.has(t.code.toUpperCase());
+          return (
+            <div
+              key={t.slug}
+              className={
+                "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0 " +
+                (isOff ? "opacity-55" : "")
+              }
+            >
+              <TeamLogo team={t} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--ink)]">{t.name}</p>
+                <span
+                  className="mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white"
+                  style={{ backgroundColor: t.accent }}
+                >
+                  {t.code}
+                </span>
+              </div>
+              <span
                 className={
-                  "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0 " +
-                  (isOff ? "opacity-55" : "")
+                  "rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
+                  (isOff
+                    ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
+                    : "bg-emerald-50 text-emerald-700")
                 }
               >
-                <TeamLogo team={t} size="md" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--ink)]">{t.name}</p>
-                  <span
-                    className="mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white"
-                    style={{ backgroundColor: t.accent }}
-                  >
-                    {t.code}
-                  </span>
-                </div>
-                <span
-                  className={
-                    "rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
-                    (isOff
-                      ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
-                      : "bg-emerald-50 text-emerald-700")
-                  }
-                >
-                  {isOff ? "Nonaktif" : "Aktif"}
-                </span>
-                <button
-                  onClick={() => toggle(t.code, !isOff)}
-                  disabled={busy === t.code || (settings === undefined && !slow)}
-                  className="soft-button-secondary justify-self-end !px-3 !py-1.5 text-xs"
-                >
-                  {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
-          Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di
-          UI — katalog 20 tim dikurasi di kode (<code>src/lib/branded-teams.ts</code>)
-          biar rendering logo di seluruh app tetap stabil.
-        </p>
+                {isOff ? "Nonaktif" : "Aktif"}
+              </span>
+              <button
+                onClick={() => toggle(t.code, !isOff)}
+                disabled={busy === t.code || (settings === undefined && !slow)}
+                className="soft-button-secondary justify-self-end !px-3 !py-1.5 text-xs"
+              >
+                {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
+              </button>
+            </div>
+          );
+        })}
       </div>
+
+      <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
+        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog 20 tim
+        dikurasi di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app
+        tetap stabil.
+      </p>
     </div>
   );
 }
