@@ -154,6 +154,7 @@ export type PushSubscriptionSyncResult = {
   subscription: SubscribeResult | null;
   diagnostics: PushActivationDiagnostics | null;
   message?: string;
+  skipped?: "cooldown" | "in_flight";
 };
 
 export type PushSupportStatus = "supported" | "unsupported";
@@ -164,6 +165,7 @@ export type PushActivationStage =
   | "missing_vapid_public_key"
   | "service_worker_not_ready"
   | "subscription_failed"
+  | "timeout"
   | "unknown_error";
 
 export type PushActivationDiagnostics = {
@@ -216,6 +218,33 @@ export function getPushSupportStatus(): PushSupportStatus {
   if (!("PushManager" in window)) return "unsupported";
   if (!("Notification" in window)) return "unsupported";
   return "supported";
+}
+
+const AUTO_SYNC_COOLDOWN_MS = 30_000;
+let pushSyncPromise: Promise<PushSubscriptionSyncResult> | null = null;
+let lastAutoSyncAt = 0;
+let lastAutoSyncResult: PushSubscriptionSyncResult | null = null;
+
+function logPushSync(event: string, details: Record<string, unknown> = {}) {
+  if (typeof import.meta !== "undefined" && import.meta.env && !import.meta.env.DEV) return;
+  console.info(`[push] ${event}`, details);
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(
+        new PushActivationError(
+          "timeout",
+          "Push sync timeout.",
+          createDiagnostics({
+            stage: "timeout",
+          }),
+        ),
+      );
+    }, timeoutMs);
+    promise.then(resolve, reject).finally(() => clearTimeout(timeout));
+  });
 }
 
 function buildSubscribeResult(
@@ -370,6 +399,7 @@ export async function repairPushSubscriptionIfPossible(
   options: { requestPermission?: boolean } = {},
 ): Promise<PushSubscriptionSyncResult> {
   if (getPushSupportStatus() === "unsupported") {
+    logPushSync("push_sync_failed", { stage: "unsupported" });
     return {
       state: "unsupported",
       subscription: null,
@@ -379,6 +409,7 @@ export async function repairPushSubscriptionIfPossible(
   }
 
   if (Notification.permission === "denied") {
+    logPushSync("push_sync_permission_denied");
     return {
       state: "blocked",
       subscription: null,
@@ -389,6 +420,7 @@ export async function repairPushSubscriptionIfPossible(
   }
 
   if (Notification.permission !== "granted" && !options.requestPermission) {
+    logPushSync("push_sync_permission_default");
     return {
       state: "needsPermission",
       subscription: null,
@@ -398,6 +430,7 @@ export async function repairPushSubscriptionIfPossible(
   }
 
   try {
+    logPushSync("push_sync_subscribe_start");
     const subscription = await getOrCreatePushSubscription({
       vapidPublicKey,
       requestPermission: Boolean(options.requestPermission),
@@ -437,6 +470,95 @@ export async function repairPushSubscriptionIfPossible(
           : "App belum berhasil menyambungkan notifikasi di device ini.",
     };
   }
+}
+
+export async function runManagedPushSubscriptionSync(input: {
+  vapidPublicKey: string;
+  trigger: "auto" | "manual";
+  requestPermission?: boolean;
+  timeoutMs: number;
+  saveSubscription?: (subscription: SubscribeResult) => Promise<void>;
+  now?: () => number;
+}): Promise<PushSubscriptionSyncResult> {
+  const now = input.now ?? (() => Date.now());
+
+  if (pushSyncPromise) {
+    logPushSync("push_sync_skip_in_flight");
+    return pushSyncPromise.then((result) => ({ ...result, skipped: "in_flight" as const }));
+  }
+
+  if (input.trigger === "auto" && now() - lastAutoSyncAt < AUTO_SYNC_COOLDOWN_MS) {
+    logPushSync("push_sync_skip_cooldown");
+    return {
+      ...(lastAutoSyncResult ?? {
+        state: "needsPermission",
+        subscription: null,
+        diagnostics: null,
+      }),
+      skipped: "cooldown",
+    };
+  }
+
+  if (input.trigger === "auto") lastAutoSyncAt = now();
+
+  logPushSync("push_sync_start", { trigger: input.trigger });
+  pushSyncPromise = withTimeout(
+    (async () => {
+      const result = await repairPushSubscriptionIfPossible(input.vapidPublicKey, {
+        requestPermission: input.requestPermission,
+      });
+      if (result.state !== "active" || !result.subscription || !input.saveSubscription) {
+        if (result.state === "active") logPushSync("push_sync_success", { saved: false });
+        return result;
+      }
+
+      logPushSync("push_sync_save_start", {
+        endpointPresent: Boolean(result.subscription.endpoint),
+      });
+      await input.saveSubscription(result.subscription);
+      logPushSync("push_sync_success", {
+        endpointPresent: Boolean(result.subscription.endpoint),
+      });
+      return result;
+    })(),
+    input.timeoutMs,
+  ).catch((error) => {
+    if (error instanceof PushActivationError && error.stage === "timeout") {
+      logPushSync("push_sync_timeout");
+      return {
+        state: "syncFailed",
+        subscription: null,
+        diagnostics: error.diagnostics,
+        message: "Notifikasi belum sync. Coba tekan Sync Notifikasi atau Reset Notifikasi.",
+      };
+    }
+    logPushSync("push_sync_failed", {
+      errorMessage: error instanceof Error ? error.message : "unknown",
+    });
+    return {
+      state: "syncFailed",
+      subscription: null,
+      diagnostics: error instanceof PushActivationError ? error.diagnostics : null,
+      message:
+        error instanceof Error
+          ? error.message
+          : "App belum berhasil menyambungkan notifikasi di device ini.",
+    };
+  });
+
+  try {
+    const result = await pushSyncPromise;
+    if (input.trigger === "auto") lastAutoSyncResult = result;
+    return result;
+  } finally {
+    pushSyncPromise = null;
+  }
+}
+
+export function resetPushSyncCoordinatorForTests() {
+  pushSyncPromise = null;
+  lastAutoSyncAt = 0;
+  lastAutoSyncResult = null;
 }
 
 /**

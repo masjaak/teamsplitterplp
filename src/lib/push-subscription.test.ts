@@ -1,10 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   urlBase64ToUint8Array,
   arrayBufferToBase64Url,
   detectDeviceLabel,
   detectPushEnvironment,
   pushApplicationServerKeyMatches,
+  resetPushSyncCoordinatorForTests,
+  runManagedPushSubscriptionSync,
   subscriptionUsesVapidKey,
 } from "./push-subscription";
 
@@ -146,5 +148,197 @@ describe("detectPushEnvironment", () => {
     expect(detectPushEnvironment("pakloginpak.web.id")).toBe("production");
     expect(detectPushEnvironment("staging-teamsplitterplp.vercel.app")).toBe("staging");
     expect(detectPushEnvironment("localhost")).toBe("development");
+  });
+});
+
+describe("runManagedPushSubscriptionSync", () => {
+  const vapidPublicKey =
+    "BIepeHQSqDSvyRPSo1sTl5E3rc3dFbH5OGAWT9pIxYRiaE1kmQCshftUlAs9XSBlRLtlv2hP7K2YJPHkw87B1Oo";
+  let permission: NotificationPermission = "granted";
+  let subscribeCalls = 0;
+  let requestPermission = vi.fn();
+
+  function installBrowserMocks(subscriptionDelayMs = 0) {
+    subscribeCalls = 0;
+    requestPermission = vi.fn(async () => {
+      permission = "granted";
+      return permission;
+    });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        PushManager: function PushManager() {},
+        Notification: {},
+      },
+    });
+    Object.defineProperty(globalThis, "Notification", {
+      configurable: true,
+      value: {
+        get permission() {
+          return permission;
+        },
+        requestPermission,
+      },
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+        serviceWorker: {
+          ready: Promise.resolve({
+            pushManager: {
+              getSubscription: vi.fn(async () => null),
+              subscribe: vi.fn(async () => {
+                subscribeCalls += 1;
+                if (subscriptionDelayMs > 0) {
+                  await new Promise((resolve) => setTimeout(resolve, subscriptionDelayMs));
+                }
+                return {
+                  endpoint: "https://push.example/subscription",
+                  getKey: () => new Uint8Array([1, 2, 3]).buffer,
+                  options: {
+                    applicationServerKey: urlBase64ToUint8Array(vapidPublicKey).buffer,
+                  },
+                };
+              }),
+            },
+          }),
+        },
+      },
+    });
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: { hostname: "pakloginpak.web.id" },
+    });
+  }
+
+  beforeEach(() => {
+    resetPushSyncCoordinatorForTests();
+    permission = "granted";
+    vi.useRealTimers();
+    installBrowserMocks();
+  });
+
+  afterEach(() => {
+    resetPushSyncCoordinatorForTests();
+    vi.restoreAllMocks();
+  });
+
+  it("dedupes concurrent auto sync calls with a single in-flight operation", async () => {
+    installBrowserMocks(20);
+    const saveSubscription = vi.fn(async () => {});
+
+    const first = runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 100_000,
+    });
+    const second = runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 100_001,
+    });
+
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    expect(firstResult.state).toBe("active");
+    expect(secondResult.state).toBe("active");
+    expect(secondResult.skipped).toBe("in_flight");
+    expect(subscribeCalls).toBe(1);
+    expect(saveSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips auto sync inside cooldown", async () => {
+    const saveSubscription = vi.fn(async () => {});
+
+    await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 200_000,
+    });
+    const result = await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 205_000,
+    });
+
+    expect(result.skipped).toBe("cooldown");
+    expect(subscribeCalls).toBe(1);
+    expect(saveSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it("dedupes manual sync during an in-flight sync", async () => {
+    installBrowserMocks(20);
+    const saveSubscription = vi.fn(async () => {});
+
+    const first = runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 300_000,
+    });
+    const second = runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "manual",
+      requestPermission: true,
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 300_001,
+    });
+
+    const [, secondResult] = await Promise.all([first, second]);
+    expect(secondResult.skipped).toBe("in_flight");
+    expect(subscribeCalls).toBe(1);
+  });
+
+  it("does not request permission for auto sync when permission is default", async () => {
+    permission = "default";
+    const result = await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      now: () => 400_000,
+    });
+
+    expect(result.state).toBe("needsPermission");
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(subscribeCalls).toBe(0);
+  });
+
+  it("returns blocked when permission is denied", async () => {
+    permission = "denied";
+    const result = await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "auto",
+      timeoutMs: 1000,
+      now: () => 500_000,
+    });
+
+    expect(result.state).toBe("blocked");
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(subscribeCalls).toBe(0);
+  });
+
+  it("returns failed on timeout instead of staying in sync", async () => {
+    installBrowserMocks(50);
+    const result = await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      trigger: "manual",
+      requestPermission: true,
+      timeoutMs: 1,
+      now: () => 600_000,
+    });
+
+    expect(result.state).toBe("syncFailed");
+    expect(result.message).toContain("Notifikasi belum sync");
   });
 });

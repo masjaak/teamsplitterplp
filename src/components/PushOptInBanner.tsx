@@ -10,7 +10,7 @@
 // re-prompts after 7 days (in case context changed — new device,
 // member missed the value the first time).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useMutation, useQuery } from "convex/react";
@@ -20,9 +20,10 @@ import { toast } from "sonner";
 import {
   getNotificationPermission,
   PushActivationError,
-  repairPushSubscriptionIfPossible,
+  runManagedPushSubscriptionSync,
   unsubscribeFromPush,
   type PushActivationDiagnostics,
+  type PushSubscriptionSyncResult,
   type SubscribeResult,
 } from "@/lib/push-subscription";
 import { extractErrorMessage } from "@/lib/errors";
@@ -31,12 +32,18 @@ const DISMISS_KEY = "plp-push-banner-dismissed-at";
 const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 type PushUiState =
+  | "idle"
+  | "checking"
   | "active"
-  | "needsPermission"
+  | "needs_permission"
   | "blocked"
   | "syncing"
-  | "syncFailed"
+  | "failed"
   | "unsupported";
+
+const AUTO_SYNCING_VISIBLE_DELAY_MS = 400;
+const AUTO_SYNC_TIMEOUT_MS = 10_000;
+const MANUAL_SYNC_TIMEOUT_MS = 15_000;
 
 function readDismissedAt(): number | null {
   if (typeof window === "undefined") return null;
@@ -79,23 +86,41 @@ export function PushOptInBanner() {
   const [resetBusy, setResetBusy] = useState(false);
   const [lastErrorMessage, setLastErrorMessage] = useState<string | null>(null);
   const [syncAttemptKey, setSyncAttemptKey] = useState<string | null>(null);
-  const [uiState, setUiState] = useState<PushUiState>("needsPermission");
+  const [uiState, setUiState] = useState<PushUiState>("idle");
+  const hasBootSyncedRef = useRef(false);
+  const isMountedRef = useRef(false);
+  const visibleSyncingTimerRef = useRef<number | null>(null);
 
-  // Initial mount — read permission + dismissal state.
-  useEffect(() => {
-    const currentPermission = getNotificationPermission();
+  const clearVisibleSyncingTimer = useCallback(() => {
+    if (visibleSyncingTimerRef.current === null) return;
+    window.clearTimeout(visibleSyncingTimerRef.current);
+    visibleSyncingTimerRef.current = null;
+  }, []);
+
+  const applyPermissionState = useCallback((currentPermission = getNotificationPermission()) => {
     setPermission(currentPermission);
     if (currentPermission === "unsupported") setUiState("unsupported");
     else if (currentPermission === "denied") setUiState("blocked");
-    else if (currentPermission === "granted") setUiState("syncing");
-    else setUiState("needsPermission");
+    else if (currentPermission === "granted") setUiState("checking");
+    else setUiState("needs_permission");
+    return currentPermission;
+  }, []);
+
+  // Initial mount — read permission + dismissal state.
+  useEffect(() => {
+    isMountedRef.current = true;
+    applyPermissionState();
     const dismissedAt = readDismissedAt();
     if (dismissedAt && Date.now() - dismissedAt < DISMISS_TTL_MS) {
       setDismissedRecently(true);
     } else {
       setDismissedRecently(false);
     }
-  }, []);
+    return () => {
+      isMountedRef.current = false;
+      clearVisibleSyncingTimer();
+    };
+  }, [applyPermissionState, clearVisibleSyncingTimer]);
 
   const saveSubscriptionForCurrentUser = useCallback(
     async (result: SubscribeResult) => {
@@ -114,42 +139,98 @@ export function PushOptInBanner() {
     [subscribePush, userId],
   );
 
+  const finishSync = useCallback(
+    (syncResult: PushSubscriptionSyncResult, fallbackState: PushUiState = "failed") => {
+      if (!isMountedRef.current) return;
+      clearVisibleSyncingTimer();
+      setPermission(getNotificationPermission());
+      if (syncResult.state === "active") {
+        setUiState("active");
+        setLastErrorMessage(null);
+        return;
+      }
+      if (syncResult.state === "needsPermission") {
+        setUiState("needs_permission");
+        setLastErrorMessage(null);
+        return;
+      }
+      if (syncResult.state === "blocked") {
+        setUiState("blocked");
+        setLastErrorMessage(null);
+        return;
+      }
+      if (syncResult.state === "unsupported") {
+        setUiState("unsupported");
+        setLastErrorMessage(null);
+        return;
+      }
+      setUiState(fallbackState);
+      setLastErrorMessage(
+        syncResult.message ?? "App belum berhasil menyambungkan notifikasi di device ini.",
+      );
+    },
+    [clearVisibleSyncingTimer],
+  );
+
+  const runPushSync = useCallback(
+    async (trigger: "auto" | "manual") => {
+      if (!userId || !vapidKey) return;
+      const currentPermission = getNotificationPermission();
+      if (currentPermission !== "granted" && trigger === "auto") {
+        applyPermissionState(currentPermission);
+        return;
+      }
+
+      setLastErrorMessage(null);
+      if (trigger === "manual") {
+        setBusy(true);
+        setUiState("syncing");
+      } else {
+        setUiState("checking");
+        clearVisibleSyncingTimer();
+        visibleSyncingTimerRef.current = window.setTimeout(() => {
+          if (isMountedRef.current) setUiState("syncing");
+        }, AUTO_SYNCING_VISIBLE_DELAY_MS);
+      }
+
+      const syncResult = await runManagedPushSubscriptionSync({
+        vapidPublicKey: vapidKey,
+        trigger,
+        requestPermission: trigger === "manual",
+        timeoutMs: trigger === "manual" ? MANUAL_SYNC_TIMEOUT_MS : AUTO_SYNC_TIMEOUT_MS,
+        saveSubscription: saveSubscriptionForCurrentUser,
+      });
+      finishSync(syncResult);
+      if (trigger === "manual" && syncResult.state === "active") {
+        toast.success("Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.");
+      }
+      if (syncResult.state === "syncFailed" && trigger === "manual") {
+        toast.error(
+          syncResult.message ?? "App belum berhasil menyambungkan notifikasi di device ini.",
+        );
+      }
+      if (trigger === "manual") setBusy(false);
+    },
+    [
+      applyPermissionState,
+      clearVisibleSyncingTimer,
+      finishSync,
+      saveSubscriptionForCurrentUser,
+      userId,
+      vapidKey,
+    ],
+  );
+
   useEffect(() => {
     if (!userId || !vapidKey) return;
     if (permission !== "granted") return;
+    if (hasBootSyncedRef.current) return;
     const attemptKey = `${userId}:${vapidKey}`;
     if (syncAttemptKey === attemptKey) return;
+    hasBootSyncedRef.current = true;
     setSyncAttemptKey(attemptKey);
-    setUiState("syncing");
-    console.info("[push] push_auto_sync_started", { permission: "granted" });
-    repairPushSubscriptionIfPossible(vapidKey, { requestPermission: false })
-      .then(async (syncResult) => {
-        if (syncResult.state !== "active" || !syncResult.subscription) {
-          setUiState(syncResult.state);
-          setLastErrorMessage(syncResult.message ?? null);
-          return;
-        }
-        await saveSubscriptionForCurrentUser(syncResult.subscription);
-        setUiState("active");
-        setLastErrorMessage(null);
-        console.info("[push] push_auto_sync_success", {
-          endpointPresent: syncResult.subscription.diagnostics.endpointPresent,
-          vapidMatched: syncResult.subscription.diagnostics.vapidMatched,
-          environment: syncResult.subscription.environment,
-        });
-      })
-      .catch((e) => {
-        console.warn("[push] push_auto_sync_failed", {
-          errorMessage: extractErrorMessage(e, "unknown"),
-        });
-        logPushActivation("unknown_error", getDiagnosticsFromError(e), e);
-        setUiState("syncFailed");
-        setLastErrorMessage(
-          extractErrorMessage(e, "App belum berhasil menyambungkan notifikasi di device ini."),
-        );
-        setSyncAttemptKey(null);
-      });
-  }, [permission, saveSubscriptionForCurrentUser, syncAttemptKey, userId, vapidKey]);
+    void runPushSync("auto");
+  }, [permission, runPushSync, syncAttemptKey, userId, vapidKey]);
 
   const handleEnable = async () => {
     if (!userId) return;
@@ -159,44 +240,8 @@ export function PushOptInBanner() {
       toast.error(message);
       return;
     }
-    setBusy(true);
-    setUiState("syncing");
-    setLastErrorMessage(null);
-    try {
-      const syncResult = await repairPushSubscriptionIfPossible(vapidKey, {
-        requestPermission: true,
-      });
-      if (syncResult.state !== "active" || !syncResult.subscription) {
-        setUiState(syncResult.state);
-        setLastErrorMessage(syncResult.message ?? null);
-        setPermission(getNotificationPermission());
-        return;
-      }
-      logPushActivation("subscription_created", syncResult.subscription.diagnostics);
-      await saveSubscriptionForCurrentUser(syncResult.subscription);
-      setUiState("active");
-      setPermission("granted");
-      setSyncAttemptKey(`${userId}:${vapidKey}`);
-      toast.success("Notif mabar aktif. Nanti jadwal dan announcement penting bisa masuk ke HP.");
-    } catch (e) {
-      const stage =
-        e instanceof PushActivationError
-          ? e.stage
-          : getNotificationPermission() === "granted"
-            ? "save_subscription_failed"
-            : "unknown_error";
-      const message =
-        e instanceof PushActivationError
-          ? e.message
-          : pushStageMessage(stage, extractErrorMessage(e, "Gagal aktifkan notifikasi."));
-      const diagnostics = getDiagnosticsFromError(e);
-      logPushActivation(stage, diagnostics, e);
-      setUiState(getNotificationPermission() === "denied" ? "blocked" : "syncFailed");
-      setLastErrorMessage(message);
-      toast.error(message);
-    } finally {
-      setBusy(false);
-    }
+    await runPushSync("manual");
+    setSyncAttemptKey(`${userId}:${vapidKey}`);
   };
 
   const handleReset = async () => {
@@ -215,11 +260,10 @@ export function PushOptInBanner() {
           });
         }
       }
+      hasBootSyncedRef.current = false;
       setSyncAttemptKey(null);
       setLastErrorMessage(null);
-      const currentPermission = getNotificationPermission();
-      setPermission(currentPermission);
-      setUiState(currentPermission === "denied" ? "blocked" : "needsPermission");
+      applyPermissionState();
       toast.success("Notifikasi di-reset. Coba aktifkan ulang.");
     } catch (e) {
       const message = "Reset notifikasi gagal. Coba refresh lalu ulangi.";
@@ -308,12 +352,14 @@ export function PushOptInBanner() {
     );
   }
 
+  if (uiState === "checking") return null;
+
   if (uiState === "syncing" && permission === "granted") {
     return (
       <NotificationStatusCard
         icon={<Bell className="h-5 w-5" aria-hidden />}
         title="Menyinkronkan notifikasi..."
-        body="Sebentar pak, app lagi nyambungin ulang notifikasi device ini."
+        body="Sebentar pak, app lagi nyambungin ulang device ini."
         supportLabel={supportLabel}
         permissionLabel={permissionLabel}
         subscriptionLabel="Menyinkronkan"
@@ -358,8 +404,7 @@ export function PushOptInBanner() {
         actionLabel="Cek Ulang Status"
         onAction={() => {
           const currentPermission = getNotificationPermission();
-          setPermission(currentPermission);
-          setUiState(currentPermission === "denied" ? "blocked" : "needsPermission");
+          applyPermissionState(currentPermission);
         }}
       />
     );
