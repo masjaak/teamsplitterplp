@@ -16,6 +16,15 @@ export const staggerContainer = {
   },
 } as const;
 
+export const textReveal = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.58, ease: [0.22, 1, 0.36, 1] },
+  },
+} as const;
+
 export const cardReveal = {
   hidden: { opacity: 0, y: 22, scale: 0.985 },
   show: {
@@ -40,4 +49,10 @@ export const buttonMotion = {
   whileHover: { y: -2, scale: 1.01 },
   whileTap: { scale: 0.98 },
   transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+} as const;
+
+export const reducedButtonMotion = {
+  whileHover: undefined,
+  whileTap: undefined,
+  transition: { duration: 0 },
 } as const;

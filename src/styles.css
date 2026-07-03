@@ -5145,6 +5145,31 @@ select.dialog-input option {
 }
 
 @media (max-width: 767px) {
+  .landing-shell {
+    overflow-x: hidden;
+  }
+
+  .landing-hero-copy,
+  .landing-community-grid > :first-child,
+  .landing-app-copy,
+  .landing-map-copy,
+  .landing-split-heading > :first-child,
+  .landing-final-grid > :first-child {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .landing-hero-grid,
+  .landing-community-grid,
+  .landing-app-layout,
+  .landing-split-heading,
+  .landing-final-grid {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .landing-hero {
     padding-inline: 20px;
   }
@@ -5156,12 +5181,29 @@ select.dialog-input option {
   }
 
   .landing-hero h1 {
-    font-size: clamp(2.25rem, 10vw, 2.75rem);
+    max-width: 100%;
+    font-size: clamp(2.05rem, 9vw, 2.35rem);
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .landing-hero h1 span,
+  .landing-hero-copy > p:not(.landing-kicker),
+  .landing-section p:not(.landing-kicker) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .landing-section h2,
   .landing-final-section h2 {
-    font-size: clamp(1.875rem, 8vw, 2.125rem);
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(1.75rem, 7.4vw, 1.95rem);
+    overflow-wrap: anywhere;
+    word-break: normal;
   }
 
   .landing-editorial-poster,

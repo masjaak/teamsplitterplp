@@ -8,8 +8,10 @@ import {
   cardReveal,
   imageReveal,
   landingViewport,
+  reducedButtonMotion,
   sectionReveal,
   staggerContainer,
+  textReveal,
 } from "@/features/landing/landingMotion";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
@@ -329,6 +331,7 @@ export function PublicLandingContent({
   const landingReviews = buildLandingReviews(reviews);
   const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
   const reduceMotion = useReducedMotion();
+  const interactiveMotion = reduceMotion ? reducedButtonMotion : buttonMotion;
   const [pauseReviews, setPauseReviews] = useState(false);
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const proofStats = [
@@ -385,15 +388,17 @@ export function PublicLandingContent({
       <Hero stats={proofStats} asset={assetMap.hero_visual} />
       <SectionShell marker="B / Community" className="landing-section-light">
         <div className="landing-community-grid">
-          <div>
-            <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
-            <h2>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</h2>
-            <p>
+          <motion.div variants={staggerContainer}>
+            <motion.p className="landing-kicker" variants={textReveal}>
+              Komunitas bapak-bapak yang tetap niat
+            </motion.p>
+            <motion.h2 variants={textReveal}>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</motion.h2>
+            <motion.p variants={textReveal}>
               Pak Login Pak adalah komunitas MLBB bapak-bapak yang mainnya santai, komunikasinya
               rapi, tapi tetap kompetitif. Mabar jalan, turnamen hidup, dan data komunitas tetap
               tertata.
-            </p>
-          </div>
+            </motion.p>
+          </motion.div>
           <ImageSlot
             className="landing-editorial-poster"
             icon={<Camera className="h-5 w-5" />}
@@ -411,17 +416,19 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="C / Mabar & Turnamen" className="landing-section-dark">
-        <div className="landing-split-heading">
+        <motion.div className="landing-split-heading" variants={staggerContainer}>
           <div>
-            <p className="landing-kicker">Aktivitas komunitas</p>
-            <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
+            <motion.p className="landing-kicker" variants={textReveal}>
+              Aktivitas komunitas
+            </motion.p>
+            <motion.h2 variants={textReveal}>MABAR, SPARRING, DAN TURNAMEN TERTATA.</motion.h2>
           </div>
-          <motion.div {...buttonMotion}>
+          <motion.div variants={cardReveal} {...interactiveMotion}>
             <Link to="/jadwal" className="landing-inline-link">
               Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
             </Link>
           </motion.div>
-        </div>
+        </motion.div>
         <ImageSlot
           className="landing-activity-image-slot"
           icon={<Trophy className="h-5 w-5" />}
@@ -432,20 +439,27 @@ export function PublicLandingContent({
         />
         <motion.div className="landing-activity-list" variants={staggerContainer}>
           {activityCards.map((card, index) => (
-            <ActivityCard key={card.title} index={index + 1} {...card} />
+            <ActivityCard
+              key={card.title}
+              index={index + 1}
+              motionProps={interactiveMotion}
+              {...card}
+            />
           ))}
         </motion.div>
       </SectionShell>
 
       <SectionShell marker="D / Fitur Apps" className="landing-section-light landing-app-section">
-        <div className="landing-app-copy">
-          <p className="landing-kicker">PLP Apps</p>
-          <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
-          <p>
+        <motion.div className="landing-app-copy" variants={staggerContainer}>
+          <motion.p className="landing-kicker" variants={textReveal}>
+            PLP Apps
+          </motion.p>
+          <motion.h2 variants={textReveal}>SISTEM KOMUNITAS YANG TERASA RAPI.</motion.h2>
+          <motion.p variants={textReveal}>
             PLP Apps bukan dashboard kosong. Ini tempat member masuk room, lihat jadwal, cek map,
             baca announcement, dan mengikuti history turnamen komunitas.
-          </p>
-        </div>
+          </motion.p>
+        </motion.div>
         <div className="landing-app-layout">
           <motion.div
             className="landing-phone-card"
@@ -489,20 +503,22 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="E / Sebaran Member" className="landing-section-map">
-        <div className="landing-map-copy">
-          <p className="landing-kicker">Distribution map</p>
-          <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
-          <p>
+        <motion.div className="landing-map-copy" variants={staggerContainer}>
+          <motion.p className="landing-kicker" variants={textReveal}>
+            Distribution map
+          </motion.p>
+          <motion.h2 variants={textReveal}>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</motion.h2>
+          <motion.p variants={textReveal}>
             Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
             provinsi yang mulai ramai, tetap aman untuk member.
-          </p>
-          <motion.div className="landing-map-actions" {...buttonMotion}>
+          </motion.p>
+          <motion.div className="landing-map-actions" variants={cardReveal} {...interactiveMotion}>
             <Link to="/distribution-map" className="landing-button landing-button-dark">
               Lihat Distribution Map
               <ChevronRight className="h-4 w-4" />
             </Link>
           </motion.div>
-        </div>
+        </motion.div>
         <motion.div
           className="landing-map-board"
           aria-label="Preview peta sebaran member PLP"
@@ -552,48 +568,48 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="F / Community Voice" className="landing-section-light">
-        <motion.div
-          className="landing-split-heading"
-          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <motion.div className="landing-split-heading" variants={staggerContainer}>
           <div>
-            <p className="landing-kicker">Suara komunitas</p>
-            <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
+            <motion.p className="landing-kicker" variants={textReveal}>
+              Suara komunitas
+            </motion.p>
+            <motion.h2 variants={textReveal}>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</motion.h2>
           </div>
         </motion.div>
-        <div
-          className="landing-review-marquee"
-          data-reduced-motion={reduceMotion ? "true" : "false"}
-          onMouseEnter={() => setPauseReviews(true)}
-          onMouseLeave={() => setPauseReviews(false)}
-        >
-          <ReviewMarqueeRow
-            items={marqueeRows.row1}
-            direction="left"
-            reduceMotion={Boolean(reduceMotion)}
-            paused={pauseReviews}
-            duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
-          />
-          <ReviewMarqueeRow
-            items={marqueeRows.row2}
-            direction="right"
-            reduceMotion={Boolean(reduceMotion)}
-            paused={pauseReviews}
-            duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
-          />
-        </div>
+        <motion.div className="landing-review-marquee-wrap" variants={imageReveal}>
+          <div
+            className="landing-review-marquee"
+            data-reduced-motion={reduceMotion ? "true" : "false"}
+            onMouseEnter={() => setPauseReviews(true)}
+            onMouseLeave={() => setPauseReviews(false)}
+          >
+            <ReviewMarqueeRow
+              items={marqueeRows.row1}
+              direction="left"
+              reduceMotion={Boolean(reduceMotion)}
+              paused={pauseReviews}
+              duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
+            />
+            <ReviewMarqueeRow
+              items={marqueeRows.row2}
+              direction="right"
+              reduceMotion={Boolean(reduceMotion)}
+              paused={pauseReviews}
+              duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
+            />
+          </div>
+        </motion.div>
       </SectionShell>
 
       <SectionShell marker="G / FAQ" className="landing-section-light landing-faq-section">
-        <div className="landing-split-heading">
+        <motion.div className="landing-split-heading" variants={staggerContainer}>
           <div>
-            <p className="landing-kicker">FAQ</p>
-            <h2>YANG SERING DITANYA SEBELUM LOGIN.</h2>
+            <motion.p className="landing-kicker" variants={textReveal}>
+              FAQ
+            </motion.p>
+            <motion.h2 variants={textReveal}>YANG SERING DITANYA SEBELUM LOGIN.</motion.h2>
           </div>
-        </div>
+        </motion.div>
         <motion.div className="landing-faq-list" variants={staggerContainer}>
           {faqItems.map((item) => (
             <motion.details key={item.q} className="landing-faq-row" variants={cardReveal}>
@@ -608,25 +624,27 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="H / Contact / CTA" className="landing-final-section">
-        <div className="landing-final-grid">
-          <div>
-            <p className="landing-kicker">Pak Login Pak</p>
-            <h2>SIAP LOGIN BARENG PLP?</h2>
-          </div>
-          <div className="landing-final-actions">
-            <motion.div {...buttonMotion}>
+        <motion.div className="landing-final-grid" variants={staggerContainer}>
+          <motion.div variants={staggerContainer}>
+            <motion.p className="landing-kicker" variants={textReveal}>
+              Pak Login Pak
+            </motion.p>
+            <motion.h2 variants={textReveal}>SIAP LOGIN BARENG PLP?</motion.h2>
+          </motion.div>
+          <motion.div className="landing-final-actions" variants={cardReveal}>
+            <motion.div {...interactiveMotion}>
               <Link to="/sign-in" className="landing-button landing-button-lime">
                 Masuk PLP Apps
                 <ChevronRight className="h-4 w-4" />
               </Link>
             </motion.div>
-            <motion.div {...buttonMotion}>
+            <motion.div {...interactiveMotion}>
               <Link to="/jadwal" className="landing-button landing-button-outline">
                 Lihat Jadwal
               </Link>
             </motion.div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
         <Footer socialLinks={socialLinks} />
       </SectionShell>
     </main>
@@ -641,6 +659,7 @@ function Hero({
   asset?: LandingImageAsset;
 }) {
   const reduceMotion = useReducedMotion();
+  const interactiveMotion = reduceMotion ? reducedButtonMotion : buttonMotion;
   return (
     <motion.section
       className="landing-hero landing-dotted"
@@ -687,13 +706,13 @@ function Hero({
             distribution map, history, dan announcement yang tertata.
           </motion.p>
           <motion.div className="landing-hero-actions" variants={cardReveal}>
-            <motion.div {...buttonMotion}>
+            <motion.div {...interactiveMotion}>
               <Link to="/sign-in" className="landing-button landing-button-lime">
                 Masuk PLP Apps
                 <ChevronRight className="h-4 w-4" />
               </Link>
             </motion.div>
-            <motion.div {...buttonMotion}>
+            <motion.div {...interactiveMotion}>
               <Link to="/jadwal" className="landing-button landing-button-outline">
                 Lihat Jadwal
               </Link>
@@ -885,6 +904,7 @@ function ActivityCard({
   time,
   body,
   to,
+  motionProps,
 }: {
   index: number;
   title: string;
@@ -892,6 +912,7 @@ function ActivityCard({
   time: string;
   body: string;
   to: string;
+  motionProps: typeof buttonMotion | typeof reducedButtonMotion;
 }) {
   return (
     <motion.article className="landing-activity-card" variants={cardReveal}>
@@ -902,7 +923,7 @@ function ActivityCard({
         <small>{time}</small>
       </div>
       <p>{body}</p>
-      <motion.div className="landing-activity-link-wrap" {...buttonMotion}>
+      <motion.div className="landing-activity-link-wrap" {...motionProps}>
         <Link to={to} aria-label={`Buka ${title}`}>
           <ArrowUpRight className="h-5 w-5" />
         </Link>
