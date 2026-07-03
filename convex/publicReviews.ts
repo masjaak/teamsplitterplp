@@ -3,13 +3,13 @@ import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
-import {
-  TEXT_LIMITS,
-  detectSuspiciousUserText,
-  normalizePlainText,
-  validateUsername,
-} from "./lib/securityText";
+import { TEXT_LIMITS, normalizePlainText, validateUsername } from "./lib/securityText";
 import { PUBLIC_REVIEW_ROLE_LABELS } from "./lib/publicReviewRoles";
+import {
+  detectReviewSecurity,
+  getAdminReviewStatus,
+  toPublicReviewPayload,
+} from "./lib/publicReviewModeration";
 
 const CURATED_ROLE_LABELS = new Set<string>(PUBLIC_REVIEW_ROLE_LABELS);
 const LEGACY_ROLE_LABELS = new Set([
@@ -37,25 +37,6 @@ function cleanAvatarUrl(value: string | undefined) {
   const raw = normalizePlainText(value ?? "", 300);
   if (!raw) return undefined;
   return /^https:\/\/[^\s<>"']+$/i.test(raw) ? raw : undefined;
-}
-
-function detectReviewSecurity(input: {
-  displayName: string;
-  publicTag?: string;
-  roleLabel: string;
-  reviewText: string;
-}) {
-  const checks = [
-    ["displayName", input.displayName],
-    ["publicTag", input.publicTag ?? ""],
-    ["roleLabel", input.roleLabel],
-    ["reviewText", input.reviewText],
-  ] as const;
-  for (const [field, value] of checks) {
-    const result = detectSuspiciousUserText(value);
-    if (result.suspicious) return `${field}: ${result.reason ?? "suspicious text"}`;
-  }
-  return undefined;
 }
 
 async function markProfileSecurityReview(ctx: MutationCtx, clerkUserId: string, now: number) {
@@ -114,14 +95,7 @@ export const listApproved = query({
           (a.approvedAt ?? a.updatedAt ?? a.createdAt),
       )
       .slice(0, 20)
-      .map((row) => ({
-        displayName: row.displayName,
-        username: row.publicTag,
-        avatarUrl: row.avatarUrl,
-        roleLabel: row.roleLabel,
-        reviewText: row.reviewText,
-        createdAt: row.createdAt,
-      }));
+      .map(toPublicReviewPayload);
   },
 });
 
@@ -154,28 +128,26 @@ export const listForAdmin = query({
     return withProfiles
       .sort((a, b) => b.row.updatedAt - a.row.updatedAt)
       .slice(0, 30)
-      .map(({ row, avatarUrl }) => ({
-        _id: String(row._id),
-        displayName: row.displayName,
-        publicTag: row.publicTag,
-        avatarUrl,
-        roleLabel: row.roleLabel,
-        reviewText: row.reviewText,
-        consentPublic: row.consentPublic,
-        status:
-          row.securityFlagged === true
-            ? ("security_flagged" as const)
-            : detectReviewSecurity(row)
-              ? ("security_flagged" as const)
-              : row.status,
-        isVisible: row.isVisible !== false,
-        securityFlagged: row.securityFlagged === true || Boolean(detectReviewSecurity(row)),
-        securityReason: row.securityReason ?? detectReviewSecurity(row),
-        clerkUserId: row.clerkUserId,
-        approvedAt: row.approvedAt,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      }));
+      .map(({ row, avatarUrl }) => {
+        const securityReason = detectReviewSecurity(row);
+        const status = getAdminReviewStatus(row);
+        return {
+          _id: String(row._id),
+          displayName: row.displayName,
+          publicTag: row.publicTag,
+          avatarUrl,
+          roleLabel: row.roleLabel,
+          reviewText: row.reviewText,
+          consentPublic: row.consentPublic,
+          status,
+          isVisible: row.isVisible !== false,
+          securityFlagged: status === "security_flagged",
+          securityReason: row.securityReason ?? securityReason,
+          approvedAt: row.approvedAt,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        };
+      });
   },
 });
 
@@ -209,7 +181,14 @@ export const setStatus = mutation({
     await ctx.db.patch(id, {
       status,
       securityFlagged: status === "security_flagged" ? true : row.securityFlagged,
-      ...(status === "rejected" ? { moderatedAt: now, moderatedBy: session.label ?? "admin" } : {}),
+      ...(status === "rejected"
+        ? {
+            isVisible: false,
+            moderatedAt: now,
+            moderatedBy: session.label ?? "admin",
+            rejectedReason: row.rejectedReason ?? "Rejected by moderation.",
+          }
+        : {}),
       updatedAt: now,
       ...(status === "approved" ? { approvedAt: now, isVisible: true } : {}),
       ...(status !== "approved" ? { isVisible: false } : {}),
@@ -282,7 +261,7 @@ export const setReviewerModerationStatus = mutation({
     ),
   },
   handler: async (ctx, { adminToken, id, moderationStatus }) => {
-    await requireAdmin(ctx, adminToken);
+    const session = await requireAdmin(ctx, adminToken);
     const review = await ctx.db.get(id);
     if (!review) throw new Error("Review tidak ditemukan.");
     const profile = await ctx.db
@@ -296,6 +275,26 @@ export const setReviewerModerationStatus = mutation({
       updatedAt: now,
       ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
     });
+    if (moderationStatus === "blocked") {
+      const reviews = await ctx.db
+        .query("publicReviews")
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
+        .collect();
+      await Promise.all(
+        reviews.map((row) =>
+          ctx.db.patch(row._id, {
+            status: "rejected",
+            isVisible: false,
+            securityFlagged: true,
+            securityReason: row.securityReason ?? "User blocked by moderation.",
+            moderatedAt: now,
+            moderatedBy: session.label ?? "admin",
+            rejectedReason: row.rejectedReason ?? "User blocked by moderation.",
+            updatedAt: now,
+          }),
+        ),
+      );
+    }
     return { id: String(profile._id), moderationStatus };
   },
 });
@@ -333,6 +332,13 @@ export const submit = mutation({
     });
     if (args.publicTag && !publicTag && !securityReason) {
       throw new Error("Username publik tidak valid.");
+    }
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+      .first();
+    if (profile?.moderationStatus === "blocked") {
+      throw new Error("User diblokir dari review publik.");
     }
     if (securityReason) await markProfileSecurityReview(ctx, clerkUserId, now);
     const existing = await ctx.db

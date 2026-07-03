@@ -59,7 +59,6 @@ type PublicReviewAdminRow = {
   isVisible: boolean;
   securityFlagged?: boolean;
   securityReason?: string;
-  clerkUserId?: string;
   createdAt: number;
   approvedAt?: number;
   updatedAt: number;
@@ -385,11 +384,6 @@ export function LandingContentAdminSection({
                       <div className="mt-3 rounded-xl border border-rose-500/25 bg-white/60 p-3 text-xs text-rose-800">
                         <p className="font-bold">Reason</p>
                         <p className="mt-1">{review.securityReason ?? "Suspicious user text"}</p>
-                        {review.clerkUserId ? (
-                          <p className="mt-2 break-all text-[11px] text-rose-700/80">
-                            User: {review.clerkUserId}
-                          </p>
-                        ) : null}
                       </div>
                     ) : null}
                     <div className="mt-3 grid grid-cols-2 gap-2">
