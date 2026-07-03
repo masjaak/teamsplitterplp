@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getAdminReviewStatus,
   isPublicReviewEligible,
+  toAdminReviewPayload,
   toPublicReviewPayload,
 } from "./lib/publicReviewModeration";
 
@@ -29,6 +30,31 @@ describe("public review moderation projection", () => {
     });
 
     expect(status).toBe("blocked");
+  });
+
+  it("keeps blocked rows out of the security flagged bucket", () => {
+    const shaped = toAdminReviewPayload(
+      {
+        _id: "review_1",
+        status: "rejected",
+        securityFlagged: true,
+        securityReason: "reviewText: script tag",
+        rejectedReason: "blocked_user",
+        consentPublic: true,
+        isVisible: false,
+        displayName: "Pak Review",
+        publicTag: "@pakreview",
+        roleLabel: "Member PLP",
+        reviewText: "<script>alert(1)</script>",
+        createdAt: 100,
+        updatedAt: 200,
+      },
+      { reviewerModerationStatus: "blocked" },
+    );
+
+    expect(shaped.adminStatus).toBe("blocked");
+    expect(shaped.securityFlagged).toBe(false);
+    expect(shaped.securityReason).toBeUndefined();
   });
 
   it("keeps approved reviews approved", () => {
@@ -102,6 +128,38 @@ describe("public review eligibility", () => {
 });
 
 describe("public review payload privacy", () => {
+  it("omits raw identifiers from the admin payload", () => {
+    const shaped = toAdminReviewPayload(
+      {
+        _id: "review_1",
+        clerkUserId: "user_secret",
+        displayName: "Pak Review",
+        publicTag: "@pakreview",
+        avatarUrl: "https://example.com/avatar.png",
+        roleLabel: "Member PLP",
+        reviewText: "Mabar jadi lebih rapi.",
+        consentPublic: true,
+        status: "rejected",
+        rejectedReason: "blocked_user",
+        isVisible: false,
+        createdAt: 123,
+        updatedAt: 456,
+      } as Parameters<typeof toAdminReviewPayload>[0] & { clerkUserId: string },
+      { reviewerModerationStatus: "blocked" },
+    );
+
+    expect(shaped).toMatchObject({
+      _id: "review_1",
+      id: "review_1",
+      reviewId: "review_1",
+      adminStatus: "blocked",
+      displayName: "Pak Review",
+      publicTag: "@pakreview",
+    });
+    expect(JSON.stringify(shaped)).not.toContain("user_secret");
+    expect("clerkUserId" in shaped).toBe(false);
+  });
+
   it("omits raw identifiers and moderation fields", () => {
     const shaped = toPublicReviewPayload({
       displayName: "Pak Review",

@@ -9,6 +9,7 @@ import {
   detectReviewSecurity,
   getAdminReviewStatus,
   isPublicReviewEligible,
+  toAdminReviewPayload,
   toPublicReviewPayload,
 } from "./lib/publicReviewModeration";
 
@@ -99,9 +100,20 @@ export const pendingCount = query({
     await requireAdmin(ctx, adminToken);
     const rows = await ctx.db
       .query("publicReviews")
-      .withIndex("by_status", (q) => q.eq("status", "pending"))
       .collect();
-    return rows.filter((row) => row.securityFlagged !== true).length;
+    const withProfiles = await Promise.all(
+      rows.map(async (row) => {
+        const profile = await ctx.db
+          .query("profiles")
+          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
+          .first();
+        return getAdminReviewStatus({
+          ...row,
+          reviewerModerationStatus: profile?.moderationStatus,
+        });
+      }),
+    );
+    return withProfiles.filter((status) => status === "pending").length;
   },
 });
 
@@ -126,34 +138,15 @@ export const listForAdmin = query({
     return withProfiles
       .sort((a, b) => b.row.updatedAt - a.row.updatedAt)
       .slice(0, 30)
-      .map(({ row, profile, avatarUrl }) => {
-        const securityReason = detectReviewSecurity(row);
-        const adminStatus = getAdminReviewStatus({
-          ...row,
-          reviewerModerationStatus: profile?.moderationStatus,
-        });
-        return {
-          _id: String(row._id),
-          id: String(row._id),
-          reviewId: String(row._id),
-          displayName: row.displayName,
-          publicTag: row.publicTag,
-          avatarUrl,
-          roleLabel: row.roleLabel,
-          reviewText: row.reviewText,
-          consentPublic: row.consentPublic,
-          status: row.status,
-          adminStatus,
-          isVisible: row.isVisible !== false,
-          securityFlagged: row.securityFlagged === true || Boolean(securityReason),
-          securityReason: row.securityReason ?? securityReason,
-          rejectedReason: row.rejectedReason,
-          moderatedAt: row.moderatedAt,
-          approvedAt: row.approvedAt,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-        };
-      });
+      .map(({ row, profile, avatarUrl }) =>
+        toAdminReviewPayload(
+          {
+            ...row,
+            avatarUrl,
+          },
+          { reviewerModerationStatus: profile?.moderationStatus },
+        ),
+      );
   },
 });
 
