@@ -1,18 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import {
-  buttonMotion,
-  cardReveal,
-  imageReveal,
-  landingViewport,
-  reducedButtonMotion,
-  sectionReveal,
-  staggerContainer,
-  textReveal,
-} from "@/features/landing/landingMotion";
+import { usePrefersReducedMotion, useRevealOnScroll } from "@/hooks/useRevealOnScroll";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -41,6 +31,8 @@ import {
   useMemo,
   useState,
   type CSSProperties,
+  type DetailsHTMLAttributes,
+  type HTMLAttributes,
   type ReactNode,
 } from "react";
 
@@ -338,8 +330,7 @@ export function PublicLandingContent({
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews, reviews === undefined);
   const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
-  const reduceMotion = useReducedMotion();
-  const interactiveMotion = reduceMotion ? reducedButtonMotion : buttonMotion;
+  const reduceMotion = usePrefersReducedMotion();
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const mapLoading = activeSnapshot === undefined && dist === undefined;
   const assetsLoading = assets === undefined;
@@ -397,17 +388,15 @@ export function PublicLandingContent({
       <Hero stats={proofStats} asset={assetMap.hero_visual} />
       <SectionShell marker="B / Community" className="landing-section-light">
         <div className="landing-community-grid">
-          <motion.div variants={staggerContainer}>
-            <motion.p className="landing-kicker" variants={textReveal}>
-              Komunitas bapak-bapak yang tetap niat
-            </motion.p>
-            <motion.h2 variants={textReveal}>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</motion.h2>
-            <motion.p variants={textReveal}>
+          <RevealDiv>
+            <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
+            <h2>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</h2>
+            <p>
               Pak Login Pak adalah komunitas MLBB bapak-bapak yang mainnya santai, komunikasinya
               rapi, tapi tetap kompetitif. Mabar jalan, turnamen hidup, dan data komunitas tetap
               tertata.
-            </motion.p>
-          </motion.div>
+            </p>
+          </RevealDiv>
           <ImageSlot
             className="landing-editorial-poster"
             icon={<Camera className="h-5 w-5" />}
@@ -417,28 +406,26 @@ export function PublicLandingContent({
             fallbackTitle="Community Visual"
             recommendedRatio="4:3"
           />
-          <motion.div className="landing-community-cards" variants={staggerContainer}>
+          <div className="landing-community-cards">
             {communityCards.map((card) => (
               <FeatureCard key={card.title} {...card} />
             ))}
-          </motion.div>
+          </div>
         </div>
       </SectionShell>
 
       <SectionShell marker="C / Mabar & Turnamen" className="landing-section-dark">
-        <motion.div className="landing-split-heading" variants={staggerContainer}>
+        <RevealDiv className="landing-split-heading">
           <div>
-            <motion.p className="landing-kicker" variants={textReveal}>
-              Aktivitas komunitas
-            </motion.p>
-            <motion.h2 variants={textReveal}>MABAR, SPARRING, DAN TURNAMEN TERTATA.</motion.h2>
+            <p className="landing-kicker">Aktivitas komunitas</p>
+            <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
           </div>
-          <motion.div variants={cardReveal} {...interactiveMotion}>
+          <div className="landing-button-motion">
             <Link to="/jadwal" className="landing-inline-link">
               Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
             </Link>
-          </motion.div>
-        </motion.div>
+          </div>
+        </RevealDiv>
         <ImageSlot
           className="landing-activity-image-slot"
           icon={<Trophy className="h-5 w-5" />}
@@ -448,35 +435,28 @@ export function PublicLandingContent({
           fallbackTitle="Tournament Visual"
           recommendedRatio="16:10"
         />
-        <motion.div className="landing-activity-list" variants={staggerContainer}>
+        <div className="landing-activity-list">
           {activityCards.map((card, index) => (
-            <ActivityCard
-              key={card.title}
-              index={index + 1}
-              motionProps={interactiveMotion}
-              {...card}
-            />
+            <ActivityCard key={card.title} index={index + 1} {...card} />
           ))}
-        </motion.div>
+        </div>
       </SectionShell>
 
       <SectionShell marker="D / Fitur Apps" className="landing-section-light landing-app-section">
-        <motion.div className="landing-app-copy" variants={staggerContainer}>
-          <motion.p className="landing-kicker" variants={textReveal}>
-            PLP Apps
-          </motion.p>
-          <motion.h2 variants={textReveal}>SISTEM KOMUNITAS YANG TERASA RAPI.</motion.h2>
-          <motion.p variants={textReveal}>
+        <RevealDiv className="landing-app-copy">
+          <p className="landing-kicker">PLP Apps</p>
+          <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
+          <p>
             PLP Apps bukan dashboard kosong. Ini tempat member masuk room, lihat jadwal, cek map,
             baca announcement, dan mengikuti history turnamen komunitas.
-          </motion.p>
-        </motion.div>
+          </p>
+        </RevealDiv>
         <div className="landing-app-layout">
-          <motion.div
+          <RevealDiv
             className="landing-phone-card"
             aria-label="Preview PLP Apps"
             role="img"
-            variants={imageReveal}
+            variant="reveal-image"
           >
             <div className="landing-phone-top">
               <span>PLP Apps</span>
@@ -496,7 +476,7 @@ export function PublicLandingContent({
               <span />
               <span />
             </div>
-          </motion.div>
+          </RevealDiv>
           <ImageSlot
             className="landing-app-image-slot"
             icon={<ImageIcon className="h-5 w-5" />}
@@ -506,36 +486,30 @@ export function PublicLandingContent({
             fallbackTitle="App Preview Visual"
             recommendedRatio="4:3"
           />
-          <motion.div className="landing-feature-grid" variants={staggerContainer}>
+          <div className="landing-feature-grid">
             {appFeatures.map((feature) => (
               <FeatureCard key={feature.title} {...feature} />
             ))}
-          </motion.div>
+          </div>
         </div>
       </SectionShell>
 
       <SectionShell marker="E / Sebaran Member" className="landing-section-map">
-        <motion.div className="landing-map-copy" variants={staggerContainer}>
-          <motion.p className="landing-kicker" variants={textReveal}>
-            Distribution map
-          </motion.p>
-          <motion.h2 variants={textReveal}>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</motion.h2>
-          <motion.p variants={textReveal}>
+        <RevealDiv className="landing-map-copy">
+          <p className="landing-kicker">Distribution map</p>
+          <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
+          <p>
             Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
             provinsi yang mulai ramai, tetap aman untuk member.
-          </motion.p>
-          <motion.div className="landing-map-actions" variants={cardReveal} {...interactiveMotion}>
+          </p>
+          <div className="landing-map-actions landing-button-motion">
             <Link to="/distribution-map" className="landing-button landing-button-dark">
               Lihat Distribution Map
               <ChevronRight className="h-4 w-4" />
             </Link>
-          </motion.div>
-        </motion.div>
-        <motion.div
-          className="landing-map-board"
-          aria-label="Preview peta sebaran member PLP"
-          variants={imageReveal}
-        >
+          </div>
+        </RevealDiv>
+        <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
           <div className="landing-map-board-head">
             <span>Public snapshot</span>
             <b>{activeSnapshot ? "Live aggregate" : "Waiting dataset"}</b>
@@ -575,22 +549,20 @@ export function PublicLandingContent({
               <strong>
                 {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
               </strong>
-              <span>Member Database</span>
+              <span>Member Terdata</span>
             </div>
           </div>
-        </motion.div>
+        </div>
       </SectionShell>
 
       <SectionShell marker="F / Community Voice" className="landing-section-light">
-        <motion.div className="landing-split-heading" variants={staggerContainer}>
+        <RevealDiv className="landing-split-heading">
           <div>
-            <motion.p className="landing-kicker" variants={textReveal}>
-              Suara komunitas
-            </motion.p>
-            <motion.h2 variants={textReveal}>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</motion.h2>
+            <p className="landing-kicker">Suara komunitas</p>
+            <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
           </div>
-        </motion.div>
-        <motion.div className="landing-review-marquee-wrap" variants={imageReveal}>
+        </RevealDiv>
+        <RevealDiv className="landing-review-marquee-wrap" variant="reveal-image">
           <div
             className="landing-review-marquee"
             data-reduced-motion={reduceMotion ? "true" : "false"}
@@ -608,53 +580,49 @@ export function PublicLandingContent({
               duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
             />
           </div>
-        </motion.div>
+        </RevealDiv>
       </SectionShell>
 
       <SectionShell marker="G / FAQ" className="landing-section-light landing-faq-section">
-        <motion.div className="landing-split-heading" variants={staggerContainer}>
+        <RevealDiv className="landing-split-heading">
           <div>
-            <motion.p className="landing-kicker" variants={textReveal}>
-              FAQ
-            </motion.p>
-            <motion.h2 variants={textReveal}>YANG SERING DITANYA SEBELUM LOGIN.</motion.h2>
+            <p className="landing-kicker">FAQ</p>
+            <h2>YANG SERING DITANYA SEBELUM LOGIN.</h2>
           </div>
-        </motion.div>
-        <motion.div className="landing-faq-list" variants={staggerContainer}>
+        </RevealDiv>
+        <div className="landing-faq-list">
           {faqItems.map((item) => (
-            <motion.details key={item.q} className="landing-faq-row" variants={cardReveal}>
+            <RevealDetails key={item.q} className="landing-faq-row" variant="reveal-card">
               <summary>
                 {item.q}
                 <ChevronRight className="h-5 w-5" aria-hidden />
               </summary>
               <p>{item.a}</p>
-            </motion.details>
+            </RevealDetails>
           ))}
-        </motion.div>
+        </div>
       </SectionShell>
 
       <SectionShell marker="H / Contact / CTA" className="landing-final-section">
-        <motion.div className="landing-final-grid" variants={staggerContainer}>
-          <motion.div variants={staggerContainer}>
-            <motion.p className="landing-kicker" variants={textReveal}>
-              Pak Login Pak
-            </motion.p>
-            <motion.h2 variants={textReveal}>SIAP LOGIN BARENG PLP?</motion.h2>
-          </motion.div>
-          <motion.div className="landing-final-actions" variants={cardReveal}>
-            <motion.div {...interactiveMotion}>
+        <RevealDiv className="landing-final-grid">
+          <div>
+            <p className="landing-kicker">Pak Login Pak</p>
+            <h2>SIAP LOGIN BARENG PLP?</h2>
+          </div>
+          <div className="landing-final-actions">
+            <div className="landing-button-motion">
               <Link to="/sign-in" className="landing-button landing-button-lime">
                 Masuk PLP Apps
                 <ChevronRight className="h-4 w-4" />
               </Link>
-            </motion.div>
-            <motion.div {...interactiveMotion}>
+            </div>
+            <div className="landing-button-motion">
               <Link to="/jadwal" className="landing-button landing-button-outline">
                 Lihat Jadwal
               </Link>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+            </div>
+          </div>
+        </RevealDiv>
         <Footer socialLinks={socialLinks} />
       </SectionShell>
     </main>
@@ -668,16 +636,8 @@ function Hero({
   stats: Array<{ label: string; value: string }>;
   asset?: LandingImageAsset;
 }) {
-  const reduceMotion = useReducedMotion();
-  const interactiveMotion = reduceMotion ? reducedButtonMotion : buttonMotion;
   return (
-    <motion.section
-      className="landing-hero landing-dotted"
-      aria-labelledby="landing-title"
-      initial={reduceMotion ? false : "hidden"}
-      animate="show"
-      variants={sectionReveal}
-    >
+    <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
       <img
         src={asset?.imageUrl ?? "/images/plp-hero-app.png"}
         alt=""
@@ -700,39 +660,37 @@ function Hero({
       </header>
 
       <div className="landing-hero-grid">
-        <motion.div className="landing-hero-copy" variants={staggerContainer}>
+        <RevealDiv className="landing-hero-copy">
           <SectionMarker label="A / Hero" />
-          <motion.p className="landing-kicker" variants={cardReveal}>
-            Komunitas MLBB bapak-bapak
-          </motion.p>
-          <motion.h1 id="landing-title" variants={cardReveal}>
+          <p className="landing-kicker">Komunitas MLBB bapak-bapak</p>
+          <h1 id="landing-title">
             <span>MABAR RAPI,</span>
             <span>TURNAMEN JALAN.</span>
             <span>BAPAK-BAPAK</span>
             <span>TETAP SOLID.</span>
-          </motion.h1>
-          <motion.p variants={cardReveal}>
+          </h1>
+          <p>
             PLP menggabungkan kultur mabar yang matang dengan room, team split, turnamen,
             distribution map, history, dan announcement yang tertata.
-          </motion.p>
-          <motion.div className="landing-hero-actions" variants={cardReveal}>
-            <motion.div {...interactiveMotion}>
+          </p>
+          <div className="landing-hero-actions">
+            <div className="landing-button-motion">
               <Link to="/sign-in" className="landing-button landing-button-lime">
                 Masuk PLP Apps
                 <ChevronRight className="h-4 w-4" />
               </Link>
-            </motion.div>
-            <motion.div {...interactiveMotion}>
+            </div>
+            <div className="landing-button-motion">
               <Link to="/jadwal" className="landing-button landing-button-outline">
                 Lihat Jadwal
               </Link>
-            </motion.div>
-          </motion.div>
-        </motion.div>
-        <motion.aside
+            </div>
+          </div>
+        </RevealDiv>
+        <RevealAside
           className="landing-hero-panel"
           aria-label="PLP match night preview"
-          variants={imageReveal}
+          variant="reveal-image"
         >
           <div className="landing-hero-panel-top">
             <img src="/plp-logo.png" alt="" />
@@ -751,24 +709,18 @@ function Hero({
             </span>
             <b>Ready</b>
           </div>
-        </motion.aside>
+        </RevealAside>
       </div>
 
-      <motion.div
-        className="landing-stat-strip"
-        aria-label="Ringkasan PLP"
-        variants={staggerContainer}
-        initial={reduceMotion ? false : "hidden"}
-        animate="show"
-      >
+      <RevealDiv className="landing-stat-strip" aria-label="Ringkasan PLP" variant="reveal-card">
         {stats.map((stat) => (
-          <motion.div key={stat.label} variants={cardReveal}>
+          <div key={stat.label}>
             <strong>{stat.value}</strong>
             <span>{stat.label}</span>
-          </motion.div>
+          </div>
         ))}
-      </motion.div>
-    </motion.section>
+      </RevealDiv>
+    </section>
   );
 }
 
@@ -781,21 +733,65 @@ function SectionShell({
   className: string;
   children: ReactNode;
 }) {
-  const reduceMotion = useReducedMotion();
   return (
-    <motion.section
-      className={`landing-section ${className}`}
-      initial={reduceMotion ? false : "hidden"}
-      whileInView="show"
-      viewport={landingViewport}
-      variants={sectionReveal}
-    >
+    <RevealSection className={`landing-section ${className}`}>
       <div className="landing-section-inner">
         <SectionMarker label={marker} />
         {children}
       </div>
-    </motion.section>
+    </RevealSection>
   );
+}
+
+type RevealVariant = "reveal-up" | "reveal-card" | "reveal-image";
+
+function revealClassName(className = "", variant: RevealVariant = "reveal-up") {
+  return ["reveal", variant, className].filter(Boolean).join(" ");
+}
+
+function RevealSection({
+  className,
+  variant = "reveal-up",
+  ...props
+}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
+  const ref = useRevealOnScroll<HTMLElement>();
+  return <section ref={ref} className={revealClassName(className, variant)} {...props} />;
+}
+
+function RevealDiv({
+  className,
+  variant = "reveal-up",
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { variant?: RevealVariant }) {
+  const ref = useRevealOnScroll<HTMLDivElement>();
+  return <div ref={ref} className={revealClassName(className, variant)} {...props} />;
+}
+
+function RevealAside({
+  className,
+  variant = "reveal-up",
+  ...props
+}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
+  const ref = useRevealOnScroll<HTMLElement>();
+  return <aside ref={ref} className={revealClassName(className, variant)} {...props} />;
+}
+
+function RevealArticle({
+  className,
+  variant = "reveal-up",
+  ...props
+}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
+  const ref = useRevealOnScroll<HTMLElement>();
+  return <article ref={ref} className={revealClassName(className, variant)} {...props} />;
+}
+
+function RevealDetails({
+  className,
+  variant = "reveal-up",
+  ...props
+}: DetailsHTMLAttributes<HTMLDetailsElement> & { variant?: RevealVariant }) {
+  const ref = useRevealOnScroll<HTMLDetailsElement>();
+  return <details ref={ref} className={revealClassName(className, variant)} {...props} />;
 }
 
 function SectionMarker({ label }: { label: string }) {
@@ -809,11 +805,11 @@ function SectionMarker({ label }: { label: string }) {
 
 function FeatureCard({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
-    <motion.article className="landing-feature-card" variants={cardReveal}>
+    <RevealArticle className="landing-feature-card" variant="reveal-card">
       <div>{icon}</div>
       <h3>{title}</h3>
       <p>{body}</p>
-    </motion.article>
+    </RevealArticle>
   );
 }
 
@@ -839,7 +835,7 @@ function ImageSlot({
   const hasImage = images.length > 0;
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const canSlide = images.length > 1 && !reduceMotion;
 
   useEffect(() => {
@@ -859,10 +855,10 @@ function ImageSlot({
   const activeImage = images[activeIndex] ?? images[0];
 
   return (
-    <motion.div
+    <RevealDiv
       className={`landing-image-slot ${className}`}
       aria-label={label}
-      variants={imageReveal}
+      variant="reveal-image"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -870,18 +866,11 @@ function ImageSlot({
     >
       {hasImage ? (
         <>
-          <AnimatePresence initial={false} mode="wait">
-            <motion.img
-              key={activeImage?.imageUrl ?? "image"}
-              src={activeImage?.imageUrl ?? ""}
-              alt={activeImage?.altText ?? asset?.altText ?? slotName}
-              loading="lazy"
-              initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-              animate={reduceMotion ? undefined : { opacity: 1, x: 0 }}
-              exit={reduceMotion ? undefined : { opacity: 0, x: -14 }}
-              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            />
-          </AnimatePresence>
+          <img
+            src={activeImage?.imageUrl ?? ""}
+            alt={activeImage?.altText ?? asset?.altText ?? slotName}
+            loading="lazy"
+          />
           {images.length > 1 ? (
             <div className="landing-image-slider-dots" aria-label="Kontrol slider visual">
               {images.map((image, index) => (
@@ -907,7 +896,7 @@ function ImageSlot({
           <span>{recommendedRatio}</span>
         </>
       )}
-    </motion.div>
+    </RevealDiv>
   );
 }
 
@@ -918,7 +907,6 @@ function ActivityCard({
   time,
   body,
   to,
-  motionProps,
 }: {
   index: number;
   title: string;
@@ -926,10 +914,9 @@ function ActivityCard({
   time: string;
   body: string;
   to: string;
-  motionProps: typeof buttonMotion | typeof reducedButtonMotion;
 }) {
   return (
-    <motion.article className="landing-activity-card" variants={cardReveal}>
+    <RevealArticle className="landing-activity-card" variant="reveal-card">
       <span>{String(index).padStart(2, "0")}</span>
       <div>
         <p>{meta}</p>
@@ -937,12 +924,12 @@ function ActivityCard({
         <small>{time}</small>
       </div>
       <p>{body}</p>
-      <motion.div className="landing-activity-link-wrap" {...motionProps}>
+      <div className="landing-activity-link-wrap landing-button-motion">
         <Link to={to} aria-label={`Buka ${title}`}>
           <ArrowUpRight className="h-5 w-5" />
         </Link>
-      </motion.div>
-    </motion.article>
+      </div>
+    </RevealArticle>
   );
 }
 
