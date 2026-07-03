@@ -562,25 +562,23 @@ export function PublicLandingContent({
             <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
           </div>
         </RevealDiv>
-        <RevealDiv className="landing-review-marquee-wrap" variant="reveal-image">
-          <div
-            className="landing-review-marquee"
-            data-reduced-motion={reduceMotion ? "true" : "false"}
-          >
-            <ReviewMarqueeRow
-              items={marqueeRows.row1}
-              direction="left"
-              reduceMotion={Boolean(reduceMotion)}
-              duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
-            />
-            <ReviewMarqueeRow
-              items={marqueeRows.row2}
-              direction="right"
-              reduceMotion={Boolean(reduceMotion)}
-              duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
-            />
-          </div>
-        </RevealDiv>
+        <div
+          className="landing-review-marquee"
+          data-reduced-motion={reduceMotion ? "true" : "false"}
+        >
+          <ReviewMarqueeRow
+            items={marqueeRows.row1}
+            direction="left"
+            reduceMotion={Boolean(reduceMotion)}
+            duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
+          />
+          <ReviewMarqueeRow
+            items={marqueeRows.row2}
+            direction="right"
+            reduceMotion={Boolean(reduceMotion)}
+            duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
+          />
+        </div>
       </SectionShell>
 
       <SectionShell marker="G / FAQ" className="landing-section-light landing-faq-section">
@@ -712,14 +710,14 @@ function Hero({
         </RevealAside>
       </div>
 
-      <RevealDiv className="landing-stat-strip" aria-label="Ringkasan PLP" variant="reveal-card">
+      <div className="landing-stat-strip" aria-label="Ringkasan PLP">
         {stats.map((stat) => (
           <div key={stat.label}>
             <strong>{stat.value}</strong>
             <span>{stat.label}</span>
           </div>
         ))}
-      </RevealDiv>
+      </div>
     </section>
   );
 }
@@ -734,12 +732,12 @@ function SectionShell({
   children: ReactNode;
 }) {
   return (
-    <RevealSection className={`landing-section ${className}`}>
+    <section className={`landing-section ${className}`}>
       <div className="landing-section-inner">
         <SectionMarker label={marker} />
         {children}
       </div>
-    </RevealSection>
+    </section>
   );
 }
 
@@ -747,15 +745,6 @@ type RevealVariant = "reveal-up" | "reveal-card" | "reveal-image";
 
 function revealClassName(className = "", variant: RevealVariant = "reveal-up") {
   return ["reveal", variant, className].filter(Boolean).join(" ");
-}
-
-function RevealSection({
-  className,
-  variant = "reveal-up",
-  ...props
-}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
-  const ref = useRevealOnScroll<HTMLElement>();
-  return <section ref={ref} className={revealClassName(className, variant)} {...props} />;
 }
 
 function RevealDiv({
@@ -855,10 +844,9 @@ function ImageSlot({
   const activeImage = images[activeIndex] ?? images[0];
 
   return (
-    <RevealDiv
+    <div
       className={`landing-image-slot ${className}`}
       aria-label={label}
-      variant="reveal-image"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -896,7 +884,7 @@ function ImageSlot({
           <span>{recommendedRatio}</span>
         </>
       )}
-    </RevealDiv>
+    </div>
   );
 }
 
@@ -916,7 +904,7 @@ function ActivityCard({
   to: string;
 }) {
   return (
-    <RevealArticle className="landing-activity-card" variant="reveal-card">
+    <article className="landing-activity-card">
       <span>{String(index).padStart(2, "0")}</span>
       <div>
         <p>{meta}</p>
@@ -929,7 +917,7 @@ function ActivityCard({
           <ArrowUpRight className="h-5 w-5" />
         </Link>
       </div>
-    </RevealArticle>
+    </article>
   );
 }
 
