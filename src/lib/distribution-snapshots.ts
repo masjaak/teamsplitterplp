@@ -60,6 +60,15 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
       members = null;
     }
   }
+  let data: SnapshotData = { cities: [], provinces: [] };
+  try {
+    const parsed = JSON.parse(r.data);
+    if (parsed && Array.isArray(parsed.cities) && Array.isArray(parsed.provinces)) {
+      data = parsed as SnapshotData;
+    }
+  } catch {
+    data = { cities: [], provinces: [] };
+  }
   return {
     id: r._id,
     name: r.name,
@@ -70,7 +79,7 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
     totalCities: r.totalCities,
     totalProvinces: r.totalProvinces,
     coverage: r.coverage,
-    data: JSON.parse(r.data) as SnapshotData,
+    data,
     members,
   };
 }

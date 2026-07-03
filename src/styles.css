@@ -3318,9 +3318,9 @@ select.dialog-input option {
 
 .landing-activity-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(160px, 0.8fr) minmax(0, 1fr) auto;
   gap: 20px;
-  align-items: start;
+  align-items: center;
   min-height: 118px;
   padding: 24px 0;
 }
@@ -3343,7 +3343,7 @@ select.dialog-input option {
 }
 
 .landing-activity-card > p:last-of-type {
-  grid-column: 2;
+  grid-column: 3;
   max-width: 520px;
   font-size: 0.9375rem;
   font-weight: 800;
@@ -3352,13 +3352,17 @@ select.dialog-input option {
 }
 
 .landing-activity-card a {
-  grid-column: 2;
   display: inline-grid;
   place-items: center;
   width: 56px;
   height: 56px;
   color: var(--landing-dark);
   background: var(--landing-blue);
+}
+
+.landing-activity-link-wrap {
+  grid-column: 4;
+  justify-self: end;
 }
 
 .landing-app-layout {
@@ -4738,17 +4742,34 @@ select.dialog-input option {
   }
 
   .landing-activity-card {
+    grid-template-columns: minmax(0, 1fr) 56px;
     min-height: 104px;
     padding: 20px 0;
   }
 
   .landing-activity-card > span {
+    grid-column: 1 / -1;
     font-size: 1.5rem;
+  }
+
+  .landing-activity-card > div {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .landing-activity-card > p:last-of-type {
+    grid-column: 1 / -1;
   }
 
   .landing-activity-card a {
     width: 48px;
     height: 48px;
+  }
+
+  .landing-activity-link-wrap {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
   }
 
   .landing-phone-card {
@@ -4921,7 +4942,7 @@ select.dialog-input option {
 }
 
 .landing-activity-link-wrap {
-  grid-column: 2;
+  grid-column: 4;
   justify-self: end;
 }
 
@@ -5236,6 +5257,26 @@ select.dialog-input option {
 
   .landing-app-image-slot {
     min-height: 240px;
+  }
+
+  .landing-activity-card {
+    grid-template-columns: minmax(0, 1fr) 56px;
+  }
+
+  .landing-activity-card > span,
+  .landing-activity-card > p:last-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .landing-activity-card > div {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .landing-activity-link-wrap {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
   }
 
   .landing-map-board {

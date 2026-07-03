@@ -36,13 +36,7 @@ function cleanPublicTag(value: string | undefined) {
 function cleanAvatarUrl(value: string | undefined) {
   const raw = normalizePlainText(value ?? "", 300);
   if (!raw) return undefined;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:") return undefined;
-    return url.toString();
-  } catch {
-    return undefined;
-  }
+  return /^https:\/\/[^\s<>"']+$/i.test(raw) ? raw : undefined;
 }
 
 function detectReviewSecurity(input: {
@@ -85,7 +79,7 @@ export const listApproved = query({
       .query("publicReviews")
       .withIndex("by_status", (q) => q.eq("status", "approved"))
       .order("desc")
-      .take(40);
+      .collect();
 
     const publicRows: Array<(typeof rows)[number] & { avatarUrl?: string }> = [];
     for (const row of rows) {
@@ -108,7 +102,7 @@ export const listApproved = query({
       ) {
         publicRows.push({
           ...row,
-          avatarUrl: row.avatarUrl ?? cleanAvatarUrl(profile?.avatar),
+          avatarUrl: cleanAvatarUrl(row.avatarUrl) ?? cleanAvatarUrl(profile?.avatar),
         });
       }
     }
@@ -148,14 +142,23 @@ export const listForAdmin = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
     const rows = await ctx.db.query("publicReviews").collect();
-    return rows
-      .sort((a, b) => b.updatedAt - a.updatedAt)
+    const withProfiles = await Promise.all(
+      rows.map(async (row) => {
+        const profile = await ctx.db
+          .query("profiles")
+          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
+          .first();
+        return { row, avatarUrl: cleanAvatarUrl(row.avatarUrl) ?? cleanAvatarUrl(profile?.avatar) };
+      }),
+    );
+    return withProfiles
+      .sort((a, b) => b.row.updatedAt - a.row.updatedAt)
       .slice(0, 30)
-      .map((row) => ({
+      .map(({ row, avatarUrl }) => ({
         _id: String(row._id),
         displayName: row.displayName,
         publicTag: row.publicTag,
-        avatarUrl: row.avatarUrl,
+        avatarUrl,
         roleLabel: row.roleLabel,
         reviewText: row.reviewText,
         consentPublic: row.consentPublic,

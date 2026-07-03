@@ -114,12 +114,34 @@ function cleanText(value: string, maxLength: number) {
 
 type LandingAssetImage = {
   storageId: Id<"_storage">;
+  imageUrl?: string;
+  resolvedUrl?: string;
   alt?: string;
   caption?: string;
   sortOrder: number;
   isActive: boolean;
   createdAt: number;
   updatedAt: number;
+};
+
+type LandingAssetRow = {
+  _id: Id<"landingImageAssets">;
+  slotKey: string;
+  label: string;
+  section?: string;
+  description?: string;
+  recommendedRatio?: string;
+  helperText?: string;
+  isRequired?: boolean;
+  altText: string;
+  caption?: string;
+  storageId?: Id<"_storage">;
+  imageUrl?: string;
+  resolvedUrl?: string;
+  images?: LandingAssetImage[];
+  isActive: boolean;
+  updatedAt: number;
+  createdAt: number;
 };
 
 function normalizeImageSlot(value: number | undefined) {
@@ -186,6 +208,108 @@ async function resolveAssetUrl(
   return storageId ? await ctx.storage.getUrl(storageId) : null;
 }
 
+function cleanDirectImageUrl(value: unknown) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") || trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  return null;
+}
+
+function rowHasImage(row: LandingAssetRow | undefined) {
+  if (!row) return false;
+  if (row.storageId || cleanDirectImageUrl(row.imageUrl) || cleanDirectImageUrl(row.resolvedUrl)) {
+    return true;
+  }
+  return Boolean(
+    row.images?.some(
+      (image) =>
+        image.isActive !== false &&
+        (image.storageId ||
+          cleanDirectImageUrl(image.imageUrl) ||
+          cleanDirectImageUrl(image.resolvedUrl)),
+    ),
+  );
+}
+
+function rowScore(row: LandingAssetRow, slotKey: (typeof LANDING_SLOT_KEYS)[number]) {
+  return (
+    (rowHasImage(row) ? 1000 : 0) +
+    (row.isActive ? 100 : 0) +
+    (row.slotKey === slotKey ? 10 : 0) +
+    Math.min(row.updatedAt ?? row.createdAt ?? 0, 9_999_999_999)
+  );
+}
+
+function pickBestSlotRow(
+  current: LandingAssetRow | undefined,
+  candidate: LandingAssetRow,
+  slotKey: (typeof LANDING_SLOT_KEYS)[number],
+) {
+  if (!current) return candidate;
+  return rowScore(candidate, slotKey) > rowScore(current, slotKey) ? candidate : current;
+}
+
+function buildSlotRowMap(rows: LandingAssetRow[]) {
+  const bySlot = new Map<(typeof LANDING_SLOT_KEYS)[number], LandingAssetRow>();
+  for (const row of rows) {
+    const normalized = normalizeSlotKey(row.slotKey);
+    if (!LANDING_SLOT_KEYS.includes(normalized as (typeof LANDING_SLOT_KEYS)[number])) continue;
+    const slotKey = normalized as (typeof LANDING_SLOT_KEYS)[number];
+    bySlot.set(slotKey, pickBestSlotRow(bySlot.get(slotKey), row, slotKey));
+  }
+  return bySlot;
+}
+
+async function buildPublicImages(
+  ctx: Parameters<typeof resolveAssetUrl>[0],
+  row: LandingAssetRow | undefined,
+  defaults: (typeof SLOT_DEFAULTS)[(typeof LANDING_SLOT_KEYS)[number]],
+) {
+  const rawImages = row?.images?.length
+    ? row.images
+    : row?.storageId || row?.imageUrl || row?.resolvedUrl
+      ? [
+          {
+            storageId: row.storageId,
+            imageUrl: row.imageUrl,
+            resolvedUrl: row.resolvedUrl,
+            alt: row.altText,
+            caption: row.caption,
+            sortOrder: 1,
+            isActive: true,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          } as LandingAssetImage,
+        ]
+      : [];
+
+  return (
+    await Promise.all(
+      rawImages
+        .filter((image) => image.isActive !== false)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .slice(0, 2)
+        .map(async (image) => {
+          const imageUrl =
+            cleanDirectImageUrl(image.imageUrl) ||
+            cleanDirectImageUrl(image.resolvedUrl) ||
+            (await resolveAssetUrl(ctx, image.storageId));
+          return {
+            imageUrl,
+            altText: image.alt || row?.altText || defaults.altText,
+            caption: image.caption ?? row?.caption ?? null,
+            sortOrder: image.sortOrder,
+            isActive: image.isActive !== false,
+            updatedAt: image.updatedAt,
+          };
+        }),
+    )
+  ).filter((image) => image.imageUrl);
+}
+
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
@@ -194,46 +318,13 @@ export const listPublic = query({
       .withIndex("by_isActive", (q) => q.eq("isActive", true))
       .collect();
 
-    const bySlot = new Map<string, (typeof rows)[number]>();
-    for (const row of rows) {
-      const normalized = normalizeSlotKey(row.slotKey);
-      if (!bySlot.has(normalized)) bySlot.set(normalized, row);
-    }
+    const bySlot = buildSlotRowMap(rows as LandingAssetRow[]);
 
     const publicRows = await Promise.all(
       LANDING_SLOT_KEYS.map(async (slotKey) => {
         const row = bySlot.get(slotKey);
         const defaults = SLOT_DEFAULTS[slotKey];
-        const rawImages = row?.images?.length
-          ? row.images
-          : row?.storageId
-            ? [
-                {
-                  storageId: row.storageId,
-                  alt: row.altText,
-                  caption: row.caption,
-                  sortOrder: 1,
-                  isActive: true,
-                  createdAt: row.createdAt,
-                  updatedAt: row.updatedAt,
-                },
-              ]
-            : [];
-        const images = (
-          await Promise.all(
-            rawImages
-              .filter((image) => image.isActive)
-              .sort((a, b) => a.sortOrder - b.sortOrder)
-              .slice(0, 2)
-              .map(async (image) => ({
-                imageUrl: await resolveAssetUrl(ctx, image.storageId),
-                altText: image.alt || row?.altText || defaults.altText,
-                caption: image.caption ?? row?.caption ?? null,
-                sortOrder: image.sortOrder,
-                isActive: image.isActive,
-              })),
-          )
-        ).filter((image) => image.imageUrl);
+        const images = await buildPublicImages(ctx, row, defaults);
         if (images.length === 0) return null;
         if (!row) return null;
         return {
@@ -261,47 +352,13 @@ export const listAdmin = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
     const rows = await ctx.db.query("landingImageAssets").collect();
-    const bySlot = new Map<string, (typeof rows)[number]>();
-    for (const row of rows) {
-      const normalized = normalizeSlotKey(row.slotKey);
-      if (!bySlot.has(normalized)) bySlot.set(normalized, row);
-    }
+    const bySlot = buildSlotRowMap(rows as LandingAssetRow[]);
 
     return await Promise.all(
       LANDING_SLOT_KEYS.map(async (slotKey) => {
         const row = bySlot.get(slotKey);
         const defaults = SLOT_DEFAULTS[slotKey];
-        const rawImages = row?.images?.length
-          ? row.images
-          : row?.storageId
-            ? [
-                {
-                  storageId: row.storageId,
-                  alt: row.altText,
-                  caption: row.caption,
-                  sortOrder: 1,
-                  isActive: true,
-                  createdAt: row.createdAt,
-                  updatedAt: row.updatedAt,
-                },
-              ]
-            : [];
-        const images = (
-          await Promise.all(
-            rawImages
-              .filter((image) => image.isActive)
-              .sort((a, b) => a.sortOrder - b.sortOrder)
-              .slice(0, 2)
-              .map(async (image) => ({
-                imageUrl: await resolveAssetUrl(ctx, image.storageId),
-                altText: image.alt || row?.altText || defaults.altText,
-                caption: image.caption ?? row?.caption ?? null,
-                sortOrder: image.sortOrder,
-                isActive: image.isActive,
-                updatedAt: image.updatedAt,
-              })),
-          )
-        ).filter((image) => image.imageUrl);
+        const images = await buildPublicImages(ctx, row, defaults);
         return {
           _id: row ? String(row._id) : null,
           slotKey,
@@ -392,10 +449,13 @@ export const upsert = mutation({
     if (!label) throw new ConvexError("Label slot wajib diisi.");
     if (!altText) throw new ConvexError("Alt text wajib diisi.");
 
-    const existing = await ctx.db
-      .query("landingImageAssets")
-      .withIndex("by_slotKey", (q) => q.eq("slotKey", slotKey))
-      .unique();
+    const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
+    const existing = rows
+      .filter((row) => normalizeSlotKey(row.slotKey) === slotKey)
+      .reduce<LandingAssetRow | undefined>(
+        (current, row) => pickBestSlotRow(current, row, slotKey),
+        undefined,
+      );
     const now = Date.now();
     const images = buildStoredImages({
       existingImages: existing?.images as LandingAssetImage[] | undefined,
@@ -462,10 +522,13 @@ export const removeImage = mutation({
     const session = await requireAdmin(ctx, adminToken);
     const slotKey = normalizeSlotKey(rawSlotKey);
     assertSlotKey(slotKey);
-    const existing = await ctx.db
-      .query("landingImageAssets")
-      .withIndex("by_slotKey", (q) => q.eq("slotKey", slotKey))
-      .unique();
+    const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
+    const existing = rows
+      .filter((row) => normalizeSlotKey(row.slotKey) === slotKey)
+      .reduce<LandingAssetRow | undefined>(
+        (current, row) => pickBestSlotRow(current, row, slotKey),
+        undefined,
+      );
 
     if (!existing) return { removed: false };
     const imageSlot = rawImageSlot === undefined ? undefined : normalizeImageSlot(rawImageSlot);

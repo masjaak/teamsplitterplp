@@ -28,6 +28,8 @@ import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as landingAssets from "../landingAssets.js";
+import type * as landingStats from "../landingStats.js";
+import type * as lib_publicReviewRoles from "../lib/publicReviewRoles.js";
 import type * as lib_securityText from "../lib/securityText.js";
 import type * as manual_room_player from "../manual_room_player.js";
 import type * as memberDatabase from "../memberDatabase.js";
@@ -90,6 +92,8 @@ declare const fullApi: ApiFromModules<{
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
   landingAssets: typeof landingAssets;
+  landingStats: typeof landingStats;
+  "lib/publicReviewRoles": typeof lib_publicReviewRoles;
   "lib/securityText": typeof lib_securityText;
   manual_room_player: typeof manual_room_player;
   memberDatabase: typeof memberDatabase;
