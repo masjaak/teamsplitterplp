@@ -34,7 +34,15 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 const LandingDistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
@@ -328,12 +336,13 @@ export function PublicLandingContent({
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
-  const landingReviews = buildLandingReviews(reviews);
+  const landingReviews = buildLandingReviews(reviews, reviews === undefined);
   const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
   const reduceMotion = useReducedMotion();
   const interactiveMotion = reduceMotion ? reducedButtonMotion : buttonMotion;
-  const [pauseReviews, setPauseReviews] = useState(false);
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
+  const mapLoading = activeSnapshot === undefined && dist === undefined;
+  const assetsLoading = assets === undefined;
   const proofStats = [
     {
       label: "Member App",
@@ -404,6 +413,7 @@ export function PublicLandingContent({
             icon={<Camera className="h-5 w-5" />}
             label="IMAGE SLOT: MEMBER COMMUNITY"
             asset={assetMap.community_visual}
+            loading={assetsLoading}
             fallbackTitle="Community Visual"
             recommendedRatio="4:3"
           />
@@ -434,6 +444,7 @@ export function PublicLandingContent({
           icon={<Trophy className="h-5 w-5" />}
           label="IMAGE SLOT: TURNAMEN MOMENT"
           asset={assetMap.tournament_visual ?? assetMap.mabar_moment_visual}
+          loading={assetsLoading}
           fallbackTitle="Tournament Visual"
           recommendedRatio="16:10"
         />
@@ -491,6 +502,7 @@ export function PublicLandingContent({
             icon={<ImageIcon className="h-5 w-5" />}
             label="IMAGE SLOT: APP PREVIEW"
             asset={assetMap.app_preview_visual}
+            loading={assetsLoading}
             fallbackTitle="App Preview Visual"
             recommendedRatio="4:3"
           />
@@ -537,6 +549,8 @@ export function PublicLandingContent({
                   onSelectCity={() => {}}
                 />
               </Suspense>
+            ) : mapLoading ? (
+              <div className="landing-map-loading">Loading map...</div>
             ) : (
               <div className="landing-map-empty">
                 <strong>Dataset publik belum tersedia.</strong>
@@ -580,21 +594,17 @@ export function PublicLandingContent({
           <div
             className="landing-review-marquee"
             data-reduced-motion={reduceMotion ? "true" : "false"}
-            onMouseEnter={() => setPauseReviews(true)}
-            onMouseLeave={() => setPauseReviews(false)}
           >
             <ReviewMarqueeRow
               items={marqueeRows.row1}
               direction="left"
               reduceMotion={Boolean(reduceMotion)}
-              paused={pauseReviews}
               duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
             />
             <ReviewMarqueeRow
               items={marqueeRows.row2}
               direction="right"
               reduceMotion={Boolean(reduceMotion)}
-              paused={pauseReviews}
               duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
             />
           </div>
@@ -811,6 +821,7 @@ function ImageSlot({
   icon,
   label,
   asset,
+  loading = false,
   fallbackTitle,
   recommendedRatio,
   className = "",
@@ -818,6 +829,7 @@ function ImageSlot({
   icon: ReactNode;
   label: string;
   asset?: LandingImageAsset;
+  loading?: boolean;
   fallbackTitle: string;
   recommendedRatio: string;
   className?: string;
@@ -884,6 +896,8 @@ function ImageSlot({
             </div>
           ) : null}
         </>
+      ) : loading ? (
+        <div className="landing-image-slot-loading" aria-label="Memuat visual landing" />
       ) : (
         <>
           <span className="landing-image-slot-label">IMAGE SLOT</span>
@@ -958,35 +972,22 @@ function ReviewMarqueeRow({
   items,
   direction,
   reduceMotion,
-  paused,
   duration,
 }: {
   items: PublicReview[];
   direction: "left" | "right";
   reduceMotion: boolean;
-  paused: boolean;
   duration: number;
 }) {
-  const animate =
-    reduceMotion || paused
-      ? undefined
-      : direction === "left"
-        ? { x: ["0%", "-50%"] }
-        : { x: ["-50%", "0%"] };
-
   return (
-    <motion.div
+    <div
       className="landing-review-track"
       data-direction={direction}
-      animate={animate}
-      transition={
-        reduceMotion || paused
-          ? undefined
-          : {
-              duration,
-              ease: "linear",
-              repeat: Infinity,
-            }
+      style={
+        {
+          "--review-marquee-duration": `${duration}s`,
+          animationPlayState: reduceMotion ? "paused" : "running",
+        } as CSSProperties
       }
     >
       {items.map((item, index) => (
@@ -995,7 +996,7 @@ function ReviewMarqueeRow({
           review={item}
         />
       ))}
-    </motion.div>
+    </div>
   );
 }
 
@@ -1148,7 +1149,9 @@ function buildDistributionPreview(
   };
 }
 
-function buildLandingReviews(reviews: PublicReview[] | undefined): PublicReview[] {
+function buildLandingReviews(reviews: PublicReview[] | undefined, loading = false): PublicReview[] {
+  if (loading) return [];
+
   const safeReviews = (reviews ?? [])
     .filter(
       (review) =>
