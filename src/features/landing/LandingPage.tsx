@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { usePrefersReducedMotion, useRevealOnScroll } from "@/hooks/useRevealOnScroll";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -31,8 +30,6 @@ import {
   useMemo,
   useState,
   type CSSProperties,
-  type DetailsHTMLAttributes,
-  type HTMLAttributes,
   type ReactNode,
 } from "react";
 
@@ -95,11 +92,15 @@ type LandingImageAsset = {
   altText: string;
   caption: string | null;
   imageUrl: string | null;
+  resolvedUrl?: string | null;
+  storageId?: string | null;
   images?: LandingAssetImage[];
 };
 
 type LandingAssetImage = {
   imageUrl: string | null;
+  resolvedUrl?: string | null;
+  storageId?: string | null;
   altText: string;
   caption: string | null;
   sortOrder: number;
@@ -330,7 +331,6 @@ export function PublicLandingContent({
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews, reviews === undefined);
   const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
-  const reduceMotion = usePrefersReducedMotion();
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const mapLoading = activeSnapshot === undefined && dist === undefined;
   const assetsLoading = assets === undefined;
@@ -388,7 +388,7 @@ export function PublicLandingContent({
       <Hero stats={proofStats} asset={assetMap.hero_visual} />
       <SectionShell marker="B / Community" className="landing-section-light">
         <div className="landing-community-grid">
-          <RevealDiv>
+          <div>
             <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
             <h2>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</h2>
             <p>
@@ -396,7 +396,7 @@ export function PublicLandingContent({
               rapi, tapi tetap kompetitif. Mabar jalan, turnamen hidup, dan data komunitas tetap
               tertata.
             </p>
-          </RevealDiv>
+          </div>
           <ImageSlot
             className="landing-editorial-poster"
             icon={<Camera className="h-5 w-5" />}
@@ -415,17 +415,15 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="C / Mabar & Turnamen" className="landing-section-dark">
-        <RevealDiv className="landing-split-heading">
+        <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Aktivitas komunitas</p>
             <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
           </div>
-          <div className="landing-button-motion">
-            <Link to="/jadwal" className="landing-inline-link">
-              Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </RevealDiv>
+          <Link to="/jadwal" className="landing-inline-link">
+            Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
         <ImageSlot
           className="landing-activity-image-slot"
           icon={<Trophy className="h-5 w-5" />}
@@ -443,21 +441,16 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="D / Fitur Apps" className="landing-section-light landing-app-section">
-        <RevealDiv className="landing-app-copy">
+        <div className="landing-app-copy">
           <p className="landing-kicker">PLP Apps</p>
           <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
           <p>
             PLP Apps bukan dashboard kosong. Ini tempat member masuk room, lihat jadwal, cek map,
             baca announcement, dan mengikuti history turnamen komunitas.
           </p>
-        </RevealDiv>
+        </div>
         <div className="landing-app-layout">
-          <RevealDiv
-            className="landing-phone-card"
-            aria-label="Preview PLP Apps"
-            role="img"
-            variant="reveal-image"
-          >
+          <div className="landing-phone-card" aria-label="Preview PLP Apps" role="img">
             <div className="landing-phone-top">
               <span>PLP Apps</span>
               <RadioTower className="h-4 w-4" />
@@ -476,7 +469,7 @@ export function PublicLandingContent({
               <span />
               <span />
             </div>
-          </RevealDiv>
+          </div>
           <ImageSlot
             className="landing-app-image-slot"
             icon={<ImageIcon className="h-5 w-5" />}
@@ -495,20 +488,20 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="E / Sebaran Member" className="landing-section-map">
-        <RevealDiv className="landing-map-copy">
+        <div className="landing-map-copy">
           <p className="landing-kicker">Distribution map</p>
           <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
           <p>
             Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
             provinsi yang mulai ramai, tetap aman untuk member.
           </p>
-          <div className="landing-map-actions landing-button-motion">
+          <div className="landing-map-actions">
             <Link to="/distribution-map" className="landing-button landing-button-dark">
               Lihat Distribution Map
               <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
-        </RevealDiv>
+        </div>
         <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
           <div className="landing-map-board-head">
             <span>Public snapshot</span>
@@ -556,71 +549,62 @@ export function PublicLandingContent({
       </SectionShell>
 
       <SectionShell marker="F / Community Voice" className="landing-section-light">
-        <RevealDiv className="landing-split-heading">
+        <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Suara komunitas</p>
             <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
           </div>
-        </RevealDiv>
-        <div
-          className="landing-review-marquee"
-          data-reduced-motion={reduceMotion ? "true" : "false"}
-        >
+        </div>
+        <div className="landing-review-marquee">
           <ReviewMarqueeRow
             items={marqueeRows.row1}
             direction="left"
-            reduceMotion={Boolean(reduceMotion)}
             duration={Math.min(45, Math.max(28, marqueeRows.sourceCount * 4))}
           />
           <ReviewMarqueeRow
             items={marqueeRows.row2}
             direction="right"
-            reduceMotion={Boolean(reduceMotion)}
             duration={Math.min(48, Math.max(30, marqueeRows.sourceCount * 4.5))}
           />
         </div>
       </SectionShell>
 
       <SectionShell marker="G / FAQ" className="landing-section-light landing-faq-section">
-        <RevealDiv className="landing-split-heading">
+        <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">FAQ</p>
             <h2>YANG SERING DITANYA SEBELUM LOGIN.</h2>
           </div>
-        </RevealDiv>
+        </div>
         <div className="landing-faq-list">
           {faqItems.map((item) => (
-            <RevealDetails key={item.q} className="landing-faq-row" variant="reveal-card">
+            <details key={item.q} className="landing-faq-row">
               <summary>
                 {item.q}
                 <ChevronRight className="h-5 w-5" aria-hidden />
               </summary>
               <p>{item.a}</p>
-            </RevealDetails>
+            </details>
           ))}
         </div>
       </SectionShell>
 
       <SectionShell marker="H / Contact / CTA" className="landing-final-section">
-        <RevealDiv className="landing-final-grid">
+        <div className="landing-final-grid">
           <div>
             <p className="landing-kicker">Pak Login Pak</p>
             <h2>SIAP LOGIN BARENG PLP?</h2>
           </div>
           <div className="landing-final-actions">
-            <div className="landing-button-motion">
-              <Link to="/sign-in" className="landing-button landing-button-lime">
-                Masuk PLP Apps
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="landing-button-motion">
-              <Link to="/jadwal" className="landing-button landing-button-outline">
-                Lihat Jadwal
-              </Link>
-            </div>
+            <Link to="/sign-in" className="landing-button landing-button-lime">
+              Masuk PLP Apps
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link to="/jadwal" className="landing-button landing-button-outline">
+              Lihat Jadwal
+            </Link>
           </div>
-        </RevealDiv>
+        </div>
         <Footer socialLinks={socialLinks} />
       </SectionShell>
     </main>
@@ -637,7 +621,7 @@ function Hero({
   return (
     <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
       <img
-        src={asset?.imageUrl ?? "/images/plp-hero-app.png"}
+        src={getAssetUrl(asset) ?? "/images/plp-hero-app.png"}
         alt=""
         className="landing-hero-bg"
         loading="eager"
@@ -658,7 +642,7 @@ function Hero({
       </header>
 
       <div className="landing-hero-grid">
-        <RevealDiv className="landing-hero-copy">
+        <div className="landing-hero-copy">
           <SectionMarker label="A / Hero" />
           <p className="landing-kicker">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
@@ -672,24 +656,16 @@ function Hero({
             distribution map, history, dan announcement yang tertata.
           </p>
           <div className="landing-hero-actions">
-            <div className="landing-button-motion">
-              <Link to="/sign-in" className="landing-button landing-button-lime">
-                Masuk PLP Apps
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="landing-button-motion">
-              <Link to="/jadwal" className="landing-button landing-button-outline">
-                Lihat Jadwal
-              </Link>
-            </div>
+            <Link to="/sign-in" className="landing-button landing-button-lime">
+              Masuk PLP Apps
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link to="/jadwal" className="landing-button landing-button-outline">
+              Lihat Jadwal
+            </Link>
           </div>
-        </RevealDiv>
-        <RevealAside
-          className="landing-hero-panel"
-          aria-label="PLP match night preview"
-          variant="reveal-image"
-        >
+        </div>
+        <aside className="landing-hero-panel" aria-label="PLP match night preview">
           <div className="landing-hero-panel-top">
             <img src="/plp-logo.png" alt="" />
             <span>Match night</span>
@@ -707,7 +683,7 @@ function Hero({
             </span>
             <b>Ready</b>
           </div>
-        </RevealAside>
+        </aside>
       </div>
 
       <div className="landing-stat-strip" aria-label="Ringkasan PLP">
@@ -741,48 +717,6 @@ function SectionShell({
   );
 }
 
-type RevealVariant = "reveal-up" | "reveal-card" | "reveal-image";
-
-function revealClassName(className = "", variant: RevealVariant = "reveal-up") {
-  return ["reveal", variant, className].filter(Boolean).join(" ");
-}
-
-function RevealDiv({
-  className,
-  variant = "reveal-up",
-  ...props
-}: HTMLAttributes<HTMLDivElement> & { variant?: RevealVariant }) {
-  const ref = useRevealOnScroll<HTMLDivElement>();
-  return <div ref={ref} className={revealClassName(className, variant)} {...props} />;
-}
-
-function RevealAside({
-  className,
-  variant = "reveal-up",
-  ...props
-}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
-  const ref = useRevealOnScroll<HTMLElement>();
-  return <aside ref={ref} className={revealClassName(className, variant)} {...props} />;
-}
-
-function RevealArticle({
-  className,
-  variant = "reveal-up",
-  ...props
-}: HTMLAttributes<HTMLElement> & { variant?: RevealVariant }) {
-  const ref = useRevealOnScroll<HTMLElement>();
-  return <article ref={ref} className={revealClassName(className, variant)} {...props} />;
-}
-
-function RevealDetails({
-  className,
-  variant = "reveal-up",
-  ...props
-}: DetailsHTMLAttributes<HTMLDetailsElement> & { variant?: RevealVariant }) {
-  const ref = useRevealOnScroll<HTMLDetailsElement>();
-  return <details ref={ref} className={revealClassName(className, variant)} {...props} />;
-}
-
 function SectionMarker({ label }: { label: string }) {
   return (
     <div className="landing-marker" aria-label={label}>
@@ -794,11 +728,11 @@ function SectionMarker({ label }: { label: string }) {
 
 function FeatureCard({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
-    <RevealArticle className="landing-feature-card" variant="reveal-card">
+    <article className="landing-feature-card">
       <div>{icon}</div>
       <h3>{title}</h3>
       <p>{body}</p>
-    </RevealArticle>
+    </article>
   );
 }
 
@@ -822,57 +756,16 @@ function ImageSlot({
   const slotName = asset?.title || asset?.label || fallbackTitle;
   const images = getAssetImages(asset);
   const hasImage = images.length > 0;
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const reduceMotion = usePrefersReducedMotion();
-  const canSlide = images.length > 1 && !reduceMotion;
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [asset?.slotKey, images.length]);
-
-  useEffect(() => {
-    if (!canSlide || paused) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        setActiveIndex((current) => (current + 1) % images.length);
-      }
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [canSlide, images.length, paused]);
-
-  const activeImage = images[activeIndex] ?? images[0];
+  const activeImage = images[0];
 
   return (
-    <div
-      className={`landing-image-slot ${className}`}
-      aria-label={label}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-    >
+    <div className={`landing-image-slot ${className}`} aria-label={label}>
       {hasImage ? (
-        <>
-          <img
-            src={activeImage?.imageUrl ?? ""}
-            alt={activeImage?.altText ?? asset?.altText ?? slotName}
-            loading="lazy"
-          />
-          {images.length > 1 ? (
-            <div className="landing-image-slider-dots" aria-label="Kontrol slider visual">
-              {images.map((image, index) => (
-                <button
-                  key={`${image.imageUrl}-${index}`}
-                  type="button"
-                  aria-label={`Tampilkan image ${index + 1}`}
-                  aria-pressed={index === activeIndex}
-                  onClick={() => setActiveIndex(index)}
-                />
-              ))}
-            </div>
-          ) : null}
-        </>
+        <img
+          src={activeImage?.imageUrl ?? ""}
+          alt={activeImage?.altText ?? asset?.altText ?? slotName}
+          loading="lazy"
+        />
       ) : loading ? (
         <div className="landing-image-slot-loading" aria-label="Memuat visual landing" />
       ) : (
@@ -912,7 +805,7 @@ function ActivityCard({
         <small>{time}</small>
       </div>
       <p>{body}</p>
-      <div className="landing-activity-link-wrap landing-button-motion">
+      <div className="landing-activity-link-wrap">
         <Link to={to} aria-label={`Buka ${title}`}>
           <ArrowUpRight className="h-5 w-5" />
         </Link>
@@ -946,12 +839,10 @@ function ReviewCard({ review }: { review: PublicReview }) {
 function ReviewMarqueeRow({
   items,
   direction,
-  reduceMotion,
   duration,
 }: {
   items: PublicReview[];
   direction: "left" | "right";
-  reduceMotion: boolean;
   duration: number;
 }) {
   return (
@@ -961,7 +852,6 @@ function ReviewMarqueeRow({
       style={
         {
           "--review-marquee-duration": `${duration}s`,
-          animationPlayState: reduceMotion ? "paused" : "running",
         } as CSSProperties
       }
     >
@@ -1025,14 +915,17 @@ function buildAssetMap(assets: LandingImageAsset[] | undefined) {
 
 function getAssetImages(asset: LandingImageAsset | undefined): LandingAssetImage[] {
   const images = (asset?.images ?? [])
+    .map((image) => ({ ...image, imageUrl: getAssetUrl(image) }))
     .filter((image) => image.isActive && image.imageUrl)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .slice(0, 2);
   if (images.length > 0) return images;
-  return asset?.imageUrl
+  if (!asset) return [];
+  const imageUrl = getAssetUrl(asset);
+  return imageUrl
     ? [
         {
-          imageUrl: asset.imageUrl,
+          imageUrl,
           altText: asset.altText,
           caption: asset.caption,
           sortOrder: 1,
@@ -1040,6 +933,10 @@ function getAssetImages(asset: LandingImageAsset | undefined): LandingAssetImage
         },
       ]
     : [];
+}
+
+function getAssetUrl(asset: LandingImageAsset | LandingAssetImage | undefined) {
+  return asset?.imageUrl || asset?.resolvedUrl || null;
 }
 
 function formatPublicReviewerName(publicTag: string | undefined, displayName: string) {

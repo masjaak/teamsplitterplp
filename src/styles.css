@@ -2687,40 +2687,6 @@ select.dialog-input option {
   min-width: 0;
 }
 
-.landing-shell .reveal {
-  opacity: 0;
-  transform: translate3d(0, 24px, 0);
-  transition:
-    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.landing-shell .reveal-card {
-  transform: translate3d(0, 22px, 0) scale(0.98);
-}
-
-.landing-shell .reveal-image {
-  transform: translate3d(0, 24px, 0) scale(0.98);
-  transition-duration: 760ms;
-}
-
-.landing-shell .reveal.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-.landing-button-motion {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.landing-button-motion:hover {
-  transform: translateY(-2px) scale(1.01);
-}
-
-.landing-button-motion:active {
-  transform: scale(0.98);
-}
-
 .landing-dotted {
   background-image:
     linear-gradient(rgba(140, 207, 255, 0.1) 1px, transparent 1px),
@@ -4945,22 +4911,6 @@ select.dialog-input option {
   line-height: 1.45;
 }
 
-.landing-image-slot .landing-image-slider-dots {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  z-index: 3;
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  gap: 7px;
-  margin: 0;
-  border-radius: 999px;
-  background: rgba(6, 18, 33, 0.42);
-  padding: 6px;
-  backdrop-filter: blur(10px);
-}
-
 .landing-image-slot-loading {
   position: relative;
   z-index: 2;
@@ -4968,21 +4918,6 @@ select.dialog-input option {
   height: 44px;
   border-radius: 12px;
   background: rgba(248, 251, 255, 0.28);
-}
-
-.landing-image-slider-dots button {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(248, 251, 255, 0.5);
-  cursor: pointer;
-}
-
-.landing-image-slider-dots button[aria-pressed="true"] {
-  width: 18px;
-  background: var(--landing-blue);
 }
 
 .landing-activity-link-wrap {
@@ -5166,21 +5101,6 @@ select.dialog-input option {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-shell .reveal,
-  .landing-shell .reveal-card,
-  .landing-shell .reveal-image {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .landing-button-motion,
-  .landing-button-motion:hover,
-  .landing-button-motion:active {
-    transform: none;
-    transition: none;
-  }
-
   .landing-review-track {
     animation: none;
     transform: none;
