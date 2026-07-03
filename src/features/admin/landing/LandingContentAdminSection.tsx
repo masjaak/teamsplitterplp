@@ -49,6 +49,8 @@ type LandingAssetImage = {
 
 type PublicReviewAdminRow = {
   _id: string;
+  id?: string;
+  reviewId?: string;
   displayName: string;
   publicTag?: string;
   avatarUrl?: string;
@@ -56,13 +58,18 @@ type PublicReviewAdminRow = {
   reviewText: string;
   consentPublic: boolean;
   status: "pending" | "approved" | "rejected" | "security_flagged";
+  adminStatus: "pending" | "approved" | "rejected" | "security_flagged" | "blocked";
   isVisible: boolean;
   securityFlagged?: boolean;
   securityReason?: string;
+  rejectedReason?: string;
   createdAt: number;
+  moderatedAt?: number;
   approvedAt?: number;
   updatedAt: number;
 };
+
+type PublicReviewAdminStatus = PublicReviewAdminRow["adminStatus"];
 
 type LandingContentView = "landing-assets" | "review-approval";
 
@@ -88,25 +95,32 @@ export function LandingContentAdminSection({
   const setReviewVisibility = useMutation(anyApi.publicReviews.setVisibility);
   const setReviewRoleLabel = useMutation(anyApi.publicReviews.setRoleLabel);
   const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
-  const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminRow["status"] | "all">("all");
+  const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminStatus | "all">("all");
 
   const reviewCounts = useMemo(() => {
     const rows = reviews ?? [];
     return {
-      pending: rows.filter((row) => row.status === "pending").length,
-      approved: rows.filter((row) => row.status === "approved").length,
-      rejected: rows.filter((row) => row.status === "rejected").length,
-      securityFlagged: rows.filter((row) => row.status === "security_flagged").length,
+      pending: rows.filter((row) => row.adminStatus === "pending").length,
+      approved: rows.filter((row) => row.adminStatus === "approved").length,
+      rejected: rows.filter((row) => row.adminStatus === "rejected").length,
+      blocked: rows.filter((row) => row.adminStatus === "blocked").length,
+      securityFlagged: rows.filter((row) => row.adminStatus === "security_flagged").length,
     };
   }, [reviews]);
 
   const sortedReviews = useMemo(() => {
     const rows = (reviews ?? []).filter((row) =>
-      reviewFilter === "all" ? true : row.status === reviewFilter,
+      reviewFilter === "all" ? true : row.adminStatus === reviewFilter,
     );
     return [...rows].sort((a, b) => {
-      const statusRank = { security_flagged: 0, pending: 1, approved: 2, rejected: 3 };
-      const rankDelta = statusRank[a.status] - statusRank[b.status];
+      const statusRank = {
+        security_flagged: 0,
+        pending: 1,
+        approved: 2,
+        rejected: 3,
+        blocked: 4,
+      };
+      const rankDelta = statusRank[a.adminStatus] - statusRank[b.adminStatus];
       if (rankDelta !== 0) return rankDelta;
       return b.updatedAt - a.updatedAt;
     });
@@ -260,11 +274,12 @@ export function LandingContentAdminSection({
               ["security_flagged", `Security Flagged (${reviewCounts.securityFlagged})`],
               ["approved", `Approved (${reviewCounts.approved})`],
               ["rejected", `Rejected (${reviewCounts.rejected})`],
+              ["blocked", `Blocked (${reviewCounts.blocked})`],
             ].map(([value, label]) => (
               <button
                 key={value}
                 type="button"
-                onClick={() => setReviewFilter(value as PublicReviewAdminRow["status"] | "all")}
+                onClick={() => setReviewFilter(value as PublicReviewAdminStatus | "all")}
                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                   reviewFilter === value
                     ? "border-[var(--ink)] bg-[var(--ink)] text-white"
@@ -294,8 +309,7 @@ export function LandingContentAdminSection({
               </div>
             ) : (
               sortedReviews.map((review) => {
-                const isSecurityFlagged =
-                  review.status === "security_flagged" || review.securityFlagged === true;
+                const isSecurityFlagged = review.adminStatus === "security_flagged";
                 return (
                   <article
                     key={review._id}
@@ -338,8 +352,8 @@ export function LandingContentAdminSection({
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <StatusPill status={review.status} />
-                        {review.status === "approved" ? (
+                        <StatusPill status={review.adminStatus} />
+                        {review.adminStatus === "approved" ? (
                           <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
                             {review.isVisible ? "Visible" : "Hidden"}
                           </span>
@@ -400,7 +414,7 @@ export function LandingContentAdminSection({
                         <button
                           type="button"
                           onClick={() => void updateReviewStatus(review._id, "approved")}
-                          disabled={review.status === "approved"}
+                          disabled={review.adminStatus === "approved"}
                           className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50"
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -410,14 +424,16 @@ export function LandingContentAdminSection({
                       <button
                         type="button"
                         onClick={() => void updateReviewStatus(review._id, "rejected")}
-                        disabled={review.status === "rejected"}
+                        disabled={
+                          review.adminStatus === "rejected" || review.adminStatus === "blocked"
+                        }
                         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                         Reject
                       </button>
                     </div>
-                    {review.status === "approved" ? (
+                    {review.adminStatus === "approved" ? (
                       <button
                         type="button"
                         onClick={() => void updateReviewVisibility(review._id, !review.isVisible)}
@@ -827,13 +843,17 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function StatusPill({ status }: { status: PublicReviewAdminRow["status"] }) {
+function StatusPill({ status }: { status: PublicReviewAdminStatus }) {
   const className =
     status === "approved"
       ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700"
       : status === "rejected"
         ? "border-rose-500/25 bg-rose-500/10 text-rose-700"
-        : "border-amber-500/25 bg-amber-500/10 text-amber-700";
+        : status === "blocked"
+          ? "border-zinc-500/25 bg-zinc-500/10 text-zinc-700"
+          : status === "security_flagged"
+            ? "border-rose-500/25 bg-rose-500/10 text-rose-700"
+            : "border-amber-500/25 bg-amber-500/10 text-amber-700";
 
   return (
     <span

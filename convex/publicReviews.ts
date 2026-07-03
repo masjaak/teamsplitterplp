@@ -8,6 +8,7 @@ import { PUBLIC_REVIEW_ROLE_LABELS } from "./lib/publicReviewRoles";
 import {
   detectReviewSecurity,
   getAdminReviewStatus,
+  isPublicReviewEligible,
   toPublicReviewPayload,
 } from "./lib/publicReviewModeration";
 
@@ -68,18 +69,11 @@ export const listApproved = query({
         .query("profiles")
         .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
         .first();
-      const reason = detectReviewSecurity({
-        displayName: row.displayName,
-        publicTag: row.publicTag,
-        roleLabel: row.roleLabel,
-        reviewText: row.reviewText,
-      });
       if (
-        row.consentPublic &&
-        row.isVisible !== false &&
-        row.securityFlagged !== true &&
-        !reason &&
-        profile?.moderationStatus !== "blocked"
+        isPublicReviewEligible({
+          ...row,
+          reviewerModerationStatus: profile?.moderationStatus,
+        })
       ) {
         publicRows.push({
           ...row,
@@ -122,27 +116,39 @@ export const listForAdmin = query({
           .query("profiles")
           .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
           .first();
-        return { row, avatarUrl: cleanAvatarUrl(row.avatarUrl) ?? cleanAvatarUrl(profile?.avatar) };
+        return {
+          row,
+          profile,
+          avatarUrl: cleanAvatarUrl(row.avatarUrl) ?? cleanAvatarUrl(profile?.avatar),
+        };
       }),
     );
     return withProfiles
       .sort((a, b) => b.row.updatedAt - a.row.updatedAt)
       .slice(0, 30)
-      .map(({ row, avatarUrl }) => {
+      .map(({ row, profile, avatarUrl }) => {
         const securityReason = detectReviewSecurity(row);
-        const status = getAdminReviewStatus(row);
+        const adminStatus = getAdminReviewStatus({
+          ...row,
+          reviewerModerationStatus: profile?.moderationStatus,
+        });
         return {
           _id: String(row._id),
+          id: String(row._id),
+          reviewId: String(row._id),
           displayName: row.displayName,
           publicTag: row.publicTag,
           avatarUrl,
           roleLabel: row.roleLabel,
           reviewText: row.reviewText,
           consentPublic: row.consentPublic,
-          status,
+          status: row.status,
+          adminStatus,
           isVisible: row.isVisible !== false,
-          securityFlagged: status === "security_flagged",
+          securityFlagged: row.securityFlagged === true || Boolean(securityReason),
           securityReason: row.securityReason ?? securityReason,
+          rejectedReason: row.rejectedReason,
+          moderatedAt: row.moderatedAt,
           approvedAt: row.approvedAt,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
@@ -193,7 +199,7 @@ export const setStatus = mutation({
       ...(status === "approved" ? { approvedAt: now, isVisible: true } : {}),
       ...(status !== "approved" ? { isVisible: false } : {}),
     });
-    return { id: String(id), status };
+    return { id: String(id), reviewId: String(id), status, adminStatus: status };
   },
 });
 
@@ -275,27 +281,36 @@ export const setReviewerModerationStatus = mutation({
       updatedAt: now,
       ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
     });
+    const affectedReviews =
+      moderationStatus === "blocked"
+        ? await ctx.db
+            .query("publicReviews")
+            .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
+            .collect()
+        : [];
     if (moderationStatus === "blocked") {
-      const reviews = await ctx.db
-        .query("publicReviews")
-        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
-        .collect();
       await Promise.all(
-        reviews.map((row) =>
+        affectedReviews.map((row) =>
           ctx.db.patch(row._id, {
             status: "rejected",
             isVisible: false,
-            securityFlagged: true,
+            securityFlagged: row.securityFlagged,
             securityReason: row.securityReason ?? "User blocked by moderation.",
             moderatedAt: now,
             moderatedBy: session.label ?? "admin",
-            rejectedReason: row.rejectedReason ?? "User blocked by moderation.",
+            rejectedReason: "blocked_user",
             updatedAt: now,
           }),
         ),
       );
     }
-    return { id: String(profile._id), moderationStatus };
+    return {
+      id: String(profile._id),
+      moderationStatus,
+      blockedUser: moderationStatus === "blocked",
+      affectedReviewIds: affectedReviews.map((row) => String(row._id)),
+      adminStatus: moderationStatus === "blocked" ? "blocked" : undefined,
+    };
   },
 });
 
