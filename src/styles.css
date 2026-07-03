@@ -3906,6 +3906,12 @@ select.dialog-input option {
     grid-row: 2;
   }
 
+  .landing-activity-link-wrap {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+
   .landing-phone-card {
     min-height: 430px;
     padding: 24px;
@@ -4905,39 +4911,18 @@ select.dialog-input option {
   line-height: 1.45;
 }
 
-.landing-image-slot .landing-image-slider-dots {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  z-index: 3;
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  gap: 7px;
-  margin: 0;
-  border-radius: 999px;
-  background: rgba(6, 18, 33, 0.42);
-  padding: 6px;
-  backdrop-filter: blur(10px);
-}
-
-.landing-image-slider-dots button {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(248, 251, 255, 0.5);
-  cursor: pointer;
-}
-
-.landing-image-slider-dots button[aria-pressed="true"] {
-  width: 18px;
-  background: var(--landing-blue);
+.landing-image-slot-loading {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(248, 251, 255, 0.28);
 }
 
 .landing-activity-link-wrap {
   grid-column: 2;
+  justify-self: end;
 }
 
 .landing-image-slot-label {
@@ -5033,6 +5018,26 @@ select.dialog-input option {
   font-size: clamp(1.375rem, 1.7vw, 1.625rem);
 }
 
+@keyframes landing-review-marquee-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes landing-review-marquee-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .landing-review-marquee {
   position: relative;
   display: flex;
@@ -5068,10 +5073,12 @@ select.dialog-input option {
   display: flex;
   width: max-content;
   gap: 22px;
+  animation: landing-review-marquee-left var(--review-marquee-duration, 36s) linear infinite;
   will-change: transform;
 }
 
 .landing-review-track[data-direction="right"] {
+  animation-name: landing-review-marquee-right;
   margin-left: -22px;
 }
 
@@ -5083,6 +5090,7 @@ select.dialog-input option {
 }
 
 .landing-review-marquee[data-reduced-motion="true"] .landing-review-track {
+  animation: none;
   width: max-content;
   transform: none !important;
 }
@@ -5090,6 +5098,13 @@ select.dialog-input option {
 .landing-review-marquee[data-reduced-motion="true"]::before,
 .landing-review-marquee[data-reduced-motion="true"]::after {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-review-track {
+    animation: none;
+    transform: none;
+  }
 }
 
 .landing-quote-card {
@@ -5145,6 +5160,31 @@ select.dialog-input option {
 }
 
 @media (max-width: 767px) {
+  .landing-shell {
+    overflow-x: hidden;
+  }
+
+  .landing-hero-copy,
+  .landing-community-grid > :first-child,
+  .landing-app-copy,
+  .landing-map-copy,
+  .landing-split-heading > :first-child,
+  .landing-final-grid > :first-child {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .landing-hero-grid,
+  .landing-community-grid,
+  .landing-app-layout,
+  .landing-split-heading,
+  .landing-final-grid {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .landing-hero {
     padding-inline: 20px;
   }
@@ -5156,12 +5196,29 @@ select.dialog-input option {
   }
 
   .landing-hero h1 {
-    font-size: clamp(2.25rem, 10vw, 2.75rem);
+    max-width: 100%;
+    font-size: clamp(2.05rem, 9vw, 2.35rem);
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .landing-hero h1 span,
+  .landing-hero-copy > p:not(.landing-kicker),
+  .landing-section p:not(.landing-kicker) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .landing-section h2,
   .landing-final-section h2 {
-    font-size: clamp(1.875rem, 8vw, 2.125rem);
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(1.75rem, 7.4vw, 1.95rem);
+    overflow-wrap: anywhere;
+    word-break: normal;
   }
 
   .landing-editorial-poster,
@@ -5220,5 +5277,88 @@ select.dialog-input option {
 
   .landing-final-actions {
     justify-content: flex-start;
+  }
+
+  .landing-shell,
+  .landing-hero,
+  .landing-section,
+  .landing-section-inner,
+  .landing-hero-grid,
+  .landing-community-grid,
+  .landing-app-layout,
+  .landing-split-heading,
+  .landing-final-grid {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .landing-community-grid,
+  .landing-app-layout,
+  .landing-split-heading,
+  .landing-final-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-hero-copy,
+  .landing-community-grid > :first-child,
+  .landing-app-copy,
+  .landing-map-copy {
+    width: min(calc(100vw - 40px), 350px);
+    min-width: 0;
+    max-width: min(calc(100vw - 40px), 350px);
+  }
+
+  .landing-hero h1 {
+    width: min(calc(100vw - 40px), 350px);
+    max-width: min(calc(100vw - 40px), 350px);
+    font-size: clamp(1.9rem, 8.4vw, 2.25rem);
+    line-height: 1.08;
+  }
+
+  .landing-section h2,
+  .landing-final-section h2 {
+    width: min(calc(100vw - 40px), 350px);
+    max-width: min(calc(100vw - 40px), 350px);
+    font-size: clamp(1.45rem, 6.4vw, 1.7rem);
+    line-height: 1.14;
+  }
+
+  .landing-hero-copy > p:not(.landing-kicker),
+  .landing-section p:not(.landing-kicker) {
+    width: min(calc(100vw - 40px), 350px);
+    max-width: min(calc(100vw - 40px), 350px);
+  }
+
+  .landing-hero-actions,
+  .landing-final-actions {
+    width: min(calc(100vw - 40px), 350px);
+    max-width: min(calc(100vw - 40px), 350px);
+  }
+
+  .landing-button {
+    width: 100%;
+    max-width: 100%;
+    justify-content: center;
+  }
+
+  .landing-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(calc(100vw - 40px), 350px);
+    max-width: min(calc(100vw - 40px), 350px);
+    overflow: hidden;
+  }
+
+  .landing-stat-strip div {
+    min-width: 0;
+  }
+
+  .landing-stat-strip strong,
+  .landing-stat-strip span {
+    max-width: 100%;
+    font-size: 0.625rem;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }
