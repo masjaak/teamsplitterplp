@@ -113,21 +113,32 @@ Set up and run the project locally using `npm` (based on `package-lock.json`):
 
 ## Environment Variables
 
-The project uses environment files for local configuration (`.env.local`) and deployment setup:
+The project uses environment variables for local development and production deployment.
 
-### Client-Side Variables (Vite prefixed)
-- `VITE_CONVEX_URL`: Live URL of the Convex backend instance.
-- `VITE_CONVEX_SITE_URL`: Live URL of the Convex site backend for assets.
-- `VITE_CLERK_PUBLISHABLE_KEY`: Clerk publishable key for public member sessions.
-- `VITE_ADMIN_PIN`: Secret PIN gating access to admin routes.
-- `VITE_CLERK_SIGN_IN_URL` / `VITE_CLERK_SIGN_UP_URL`: Clerk auth route overrides.
+Only variable names are documented here. Real values must never be committed to the repository.
+
+### Public Client Variables
+
+These variables may be exposed to the browser when prefixed with `VITE_`, so they must not contain private secrets.
+
+- `VITE_CONVEX_URL` — Public Convex client URL.
+- `VITE_CONVEX_SITE_URL` — Public Convex site/backend asset URL.
+- `VITE_CLERK_PUBLISHABLE_KEY` — Public Clerk publishable key.
+- `VITE_CLERK_SIGN_IN_URL` — Optional Clerk sign-in route override.
+- `VITE_CLERK_SIGN_UP_URL` — Optional Clerk sign-up route override.
+- `VITE_ADMIN_PIN` — Secret PIN gating access to admin dashboard.
 
 ### Server-Side Variables
-- `CONVEX_DEPLOYMENT`: Identifies the target Convex instance.
-- `CONVEX_URL`: Same as `VITE_CONVEX_URL`, required by Vercel Edge middleware for OG queries.
-- `CLERK_SECRET_KEY`: Clerk secret key for backend authentication.
 
-*A template of required variables is available in `.env.example`.*
+These variables are used by backend/server-side processes and must be stored only in secure environment configuration.
+
+- `CONVEX_DEPLOYMENT` — Convex deployment identifier.
+- `CONVEX_URL` — Convex backend URL used by server-side integrations (e.g. Edge middleware).
+- `CLERK_SECRET_KEY` — Clerk backend secret key.
+
+A template of required variables may be available in `.env.example`.
+
+Never commit `.env.local`, production secrets, admin credentials, API keys, or private tokens.
 
 ---
 
