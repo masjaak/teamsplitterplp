@@ -364,9 +364,25 @@ export function PublicLandingContent({
         "@type": "Organization",
         name: "Pak Login Pak",
         alternateName: "PLP",
-        url: "https://pakloginpak.web.id",
+        url: "https://www.pakloginpak.web.id",
         description: "Komunitas MLBB bapak-bapak yang rapi, kompetitif, santai, dan solid.",
         sameAs: socialLinks.map((item) => item.url),
+      },
+      {
+        "@type": "WebSite",
+        name: "Pak Login Pak",
+        url: "https://www.pakloginpak.web.id",
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: "https://www.pakloginpak.web.id",
+          },
+        ],
       },
       {
         "@type": "FAQPage",

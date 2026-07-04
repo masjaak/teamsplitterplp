@@ -4,17 +4,26 @@ Allow: /about
 Allow: /distribution-map
 Allow: /turnamen
 Allow: /faq
+Allow: /komunitas-mobile-legends-bapak-bapak
+Allow: /turnamen-mlbb-komunitas
+Allow: /mabar-mlbb-malam
+Allow: /komunitas-mlbb-indonesia
+Allow: /jadwal-turnamen
+Allow: /sponsor-komunitas-gaming
 
 # App / member / admin areas are not for crawling (auth-gated anyway).
 Disallow: /admin
+Disallow: /dashboard
+Disallow: /auth
 Disallow: /home
 Disallow: /members
 Disallow: /map
 Disallow: /profile
-Disallow: /jadwal
 Disallow: /history
 Disallow: /complete-profile
 Disallow: /sign-in
 Disallow: /sign-up
+Disallow: /internal
+Disallow: /member
 
-Sitemap: https://pakloginpak.com/sitemap.xml
+Sitemap: https://www.pakloginpak.web.id/sitemap.xml

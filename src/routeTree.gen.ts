@@ -9,13 +9,19 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TurnamenMlbbKomunitasRouteImport } from './routes/turnamen-mlbb-komunitas'
 import { Route as TurnamenRouteImport } from './routes/turnamen'
 import { Route as TRouteImport } from './routes/t'
+import { Route as SponsorKomunitasGamingRouteImport } from './routes/sponsor-komunitas-gaming'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as MabarMlbbMalamRouteImport } from './routes/mabar-mlbb-malam'
+import { Route as KomunitasMobileLegendsBapakBapakRouteImport } from './routes/komunitas-mobile-legends-bapak-bapak'
+import { Route as KomunitasMlbbIndonesiaRouteImport } from './routes/komunitas-mlbb-indonesia'
+import { Route as JadwalTurnamenRouteImport } from './routes/jadwal-turnamen'
 import { Route as JadwalRouteImport } from './routes/jadwal'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as HistoryRouteImport } from './routes/history'
@@ -46,6 +52,11 @@ import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCod
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 
+const TurnamenMlbbKomunitasRoute = TurnamenMlbbKomunitasRouteImport.update({
+  id: '/turnamen-mlbb-komunitas',
+  path: '/turnamen-mlbb-komunitas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TurnamenRoute = TurnamenRouteImport.update({
   id: '/turnamen',
   path: '/turnamen',
@@ -54,6 +65,11 @@ const TurnamenRoute = TurnamenRouteImport.update({
 const TRoute = TRouteImport.update({
   id: '/t',
   path: '/t',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SponsorKomunitasGamingRoute = SponsorKomunitasGamingRouteImport.update({
+  id: '/sponsor-komunitas-gaming',
+  path: '/sponsor-komunitas-gaming',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignUpRoute = SignUpRouteImport.update({
@@ -79,6 +95,27 @@ const MembersRoute = MembersRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MabarMlbbMalamRoute = MabarMlbbMalamRouteImport.update({
+  id: '/mabar-mlbb-malam',
+  path: '/mabar-mlbb-malam',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KomunitasMobileLegendsBapakBapakRoute =
+  KomunitasMobileLegendsBapakBapakRouteImport.update({
+    id: '/komunitas-mobile-legends-bapak-bapak',
+    path: '/komunitas-mobile-legends-bapak-bapak',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const KomunitasMlbbIndonesiaRoute = KomunitasMlbbIndonesiaRouteImport.update({
+  id: '/komunitas-mlbb-indonesia',
+  path: '/komunitas-mlbb-indonesia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JadwalTurnamenRoute = JadwalTurnamenRouteImport.update({
+  id: '/jadwal-turnamen',
+  path: '/jadwal-turnamen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JadwalRoute = JadwalRouteImport.update({
@@ -238,13 +275,19 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
+  '/jadwal-turnamen': typeof JadwalTurnamenRoute
+  '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
+  '/komunitas-mobile-legends-bapak-bapak': typeof KomunitasMobileLegendsBapakBapakRoute
+  '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
+  '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
@@ -276,13 +319,19 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
+  '/jadwal-turnamen': typeof JadwalTurnamenRoute
+  '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
+  '/komunitas-mobile-legends-bapak-bapak': typeof KomunitasMobileLegendsBapakBapakRoute
+  '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
+  '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
@@ -315,13 +364,19 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
   '/jadwal': typeof JadwalRoute
+  '/jadwal-turnamen': typeof JadwalTurnamenRoute
+  '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
+  '/komunitas-mobile-legends-bapak-bapak': typeof KomunitasMobileLegendsBapakBapakRoute
+  '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
+  '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/analytics': typeof AdminAnalyticsRoute
   '/admin_/announcements': typeof AdminAnnouncementsRoute
@@ -355,13 +410,19 @@ export interface FileRouteTypes {
     | '/history'
     | '/home'
     | '/jadwal'
+    | '/jadwal-turnamen'
+    | '/komunitas-mlbb-indonesia'
+    | '/komunitas-mobile-legends-bapak-bapak'
+    | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
+    | '/turnamen-mlbb-komunitas'
     | '/admin/admins'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -393,13 +454,19 @@ export interface FileRouteTypes {
     | '/history'
     | '/home'
     | '/jadwal'
+    | '/jadwal-turnamen'
+    | '/komunitas-mlbb-indonesia'
+    | '/komunitas-mobile-legends-bapak-bapak'
+    | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
+    | '/turnamen-mlbb-komunitas'
     | '/admin/admins'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -431,13 +498,19 @@ export interface FileRouteTypes {
     | '/history'
     | '/home'
     | '/jadwal'
+    | '/jadwal-turnamen'
+    | '/komunitas-mlbb-indonesia'
+    | '/komunitas-mobile-legends-bapak-bapak'
+    | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
+    | '/turnamen-mlbb-komunitas'
     | '/admin_/admins'
     | '/admin_/analytics'
     | '/admin_/announcements'
@@ -470,13 +543,19 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   HomeRoute: typeof HomeRoute
   JadwalRoute: typeof JadwalRoute
+  JadwalTurnamenRoute: typeof JadwalTurnamenRoute
+  KomunitasMlbbIndonesiaRoute: typeof KomunitasMlbbIndonesiaRoute
+  KomunitasMobileLegendsBapakBapakRoute: typeof KomunitasMobileLegendsBapakBapakRoute
+  MabarMlbbMalamRoute: typeof MabarMlbbMalamRoute
   MapRoute: typeof MapRoute
   MembersRoute: typeof MembersRoute
   ProfileRoute: typeof ProfileRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  SponsorKomunitasGamingRoute: typeof SponsorKomunitasGamingRoute
   TRoute: typeof TRoute
   TurnamenRoute: typeof TurnamenRoute
+  TurnamenMlbbKomunitasRoute: typeof TurnamenMlbbKomunitasRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
@@ -499,6 +578,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/turnamen-mlbb-komunitas': {
+      id: '/turnamen-mlbb-komunitas'
+      path: '/turnamen-mlbb-komunitas'
+      fullPath: '/turnamen-mlbb-komunitas'
+      preLoaderRoute: typeof TurnamenMlbbKomunitasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/turnamen': {
       id: '/turnamen'
       path: '/turnamen'
@@ -511,6 +597,13 @@ declare module '@tanstack/react-router' {
       path: '/t'
       fullPath: '/t'
       preLoaderRoute: typeof TRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sponsor-komunitas-gaming': {
+      id: '/sponsor-komunitas-gaming'
+      path: '/sponsor-komunitas-gaming'
+      fullPath: '/sponsor-komunitas-gaming'
+      preLoaderRoute: typeof SponsorKomunitasGamingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-up': {
@@ -546,6 +639,34 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mabar-mlbb-malam': {
+      id: '/mabar-mlbb-malam'
+      path: '/mabar-mlbb-malam'
+      fullPath: '/mabar-mlbb-malam'
+      preLoaderRoute: typeof MabarMlbbMalamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/komunitas-mobile-legends-bapak-bapak': {
+      id: '/komunitas-mobile-legends-bapak-bapak'
+      path: '/komunitas-mobile-legends-bapak-bapak'
+      fullPath: '/komunitas-mobile-legends-bapak-bapak'
+      preLoaderRoute: typeof KomunitasMobileLegendsBapakBapakRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/komunitas-mlbb-indonesia': {
+      id: '/komunitas-mlbb-indonesia'
+      path: '/komunitas-mlbb-indonesia'
+      fullPath: '/komunitas-mlbb-indonesia'
+      preLoaderRoute: typeof KomunitasMlbbIndonesiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jadwal-turnamen': {
+      id: '/jadwal-turnamen'
+      path: '/jadwal-turnamen'
+      fullPath: '/jadwal-turnamen'
+      preLoaderRoute: typeof JadwalTurnamenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/jadwal': {
@@ -777,13 +898,19 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   HomeRoute: HomeRoute,
   JadwalRoute: JadwalRoute,
+  JadwalTurnamenRoute: JadwalTurnamenRoute,
+  KomunitasMlbbIndonesiaRoute: KomunitasMlbbIndonesiaRoute,
+  KomunitasMobileLegendsBapakBapakRoute: KomunitasMobileLegendsBapakBapakRoute,
+  MabarMlbbMalamRoute: MabarMlbbMalamRoute,
   MapRoute: MapRoute,
   MembersRoute: MembersRoute,
   ProfileRoute: ProfileRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  SponsorKomunitasGamingRoute: SponsorKomunitasGamingRoute,
   TRoute: TRoute,
   TurnamenRoute: TurnamenRoute,
+  TurnamenMlbbKomunitasRoute: TurnamenMlbbKomunitasRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,

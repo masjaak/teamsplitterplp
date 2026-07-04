@@ -341,6 +341,23 @@ Estimated when resumed: ~1-2hr user prep + 4-6hr implementation (token storage e
 
 ---
 
+## 🔍 Technical SEO, GEO & PSEO Setup
+
+The production domain is: `https://www.pakloginpak.web.id`
+
+- **Robots Configuration (`public/robots.txt`)**: Allows search engine crawlers to index the homepage and marketing landing pages (including PSEO routes), while blocking administrative (`/admin`), authentication (`/sign-in`, `/sign-up`), and member-only areas.
+- **Sitemap (`public/sitemap.xml`)**: Lists all indexable public pages including `/about`, `/turnamen`, `/faq`, `/distribution-map`, and the newly added PSEO pages.
+- **LLMs Discovery (`public/llms.txt`)**: Standard structured details for AI/LLM crawlers about the community, activities, and main public landing links.
+- **PSEO Pages**: SEO-optimized public landing routes built for search engines:
+  - `/komunitas-mobile-legends-bapak-bapak`
+  - `/turnamen-mlbb-komunitas`
+  - `/mabar-mlbb-malam`
+  - `/komunitas-mlbb-indonesia`
+  - `/jadwal-turnamen`
+  - `/sponsor-komunitas-gaming`
+- **JSON-LD Schema**: Organization, WebSite, FAQPage, and BreadcrumbList schemas are embedded programmatically.
+
+---
 
 ## 🤝 Contributing
 
