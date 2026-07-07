@@ -159,7 +159,7 @@ export const listForAdmin = query({
 export const setStatus = mutation({
   args: {
     adminToken: v.string(),
-    id: v.id("publicReviews"),
+    reviewId: v.id("publicReviews"),
     status: v.union(
       v.literal("pending"),
       v.literal("approved"),
@@ -167,9 +167,9 @@ export const setStatus = mutation({
       v.literal("security_flagged"),
     ),
   },
-  handler: async (ctx, { adminToken, id, status }) => {
+  handler: async (ctx, { adminToken, reviewId, status }) => {
     const session = await requireAdmin(ctx, adminToken);
-    const row = await ctx.db.get(id);
+    const row = await ctx.db.get(reviewId);
     if (!row) throw new Error("Review tidak ditemukan.");
     const profile = await ctx.db
       .query("profiles")
@@ -184,7 +184,7 @@ export const setStatus = mutation({
       throw new Error("User ini sedang diblokir. Buka blokir user dulu sebelum moderasi review.");
     }
     if (status === "approved" && (row.securityFlagged === true || Boolean(securityReason))) {
-      await ctx.db.patch(id, {
+      await ctx.db.patch(reviewId, {
         status: "security_flagged",
         securityFlagged: true,
         securityReason: securityReason ?? "suspicious text",
@@ -197,34 +197,64 @@ export const setStatus = mutation({
     const now = Date.now();
     if (status === "approved") {
       await ctx.db.patch(
-        id,
+        reviewId,
         buildApprovedReviewPatch({
           now,
           moderatedBy: session.label ?? "admin",
         }),
       );
-      return buildReviewMutationResult(String(id), "approved");
+      const updated = await ctx.db.get(reviewId);
+      const adminStatus = updated
+        ? getAdminReviewStatus({
+            ...updated,
+            reviewerModerationStatus: profile?.moderationStatus,
+          })
+        : undefined;
+      if (adminStatus !== "approved") {
+        throw new Error("Review belum masuk status approved.");
+      }
+      return buildReviewMutationResult(String(reviewId), "approved");
     }
     if (status === "rejected") {
       await ctx.db.patch(
-        id,
+        reviewId,
         buildRejectedReviewPatch({
           now,
           moderatedBy: session.label ?? "admin",
           rejectedReason: row.rejectedReason,
         }),
       );
-      return buildReviewMutationResult(String(id), "rejected");
+      const updated = await ctx.db.get(reviewId);
+      const adminStatus = updated
+        ? getAdminReviewStatus({
+            ...updated,
+            reviewerModerationStatus: profile?.moderationStatus,
+          })
+        : undefined;
+      if (adminStatus !== "rejected") {
+        throw new Error("Review belum masuk status rejected.");
+      }
+      return buildReviewMutationResult(String(reviewId), "rejected");
     }
     await ctx.db.patch(
-      id,
+      reviewId,
       buildSecurityFlaggedReviewPatch({
         now,
         moderatedBy: session.label ?? "admin",
         securityReason: securityReason ?? "suspicious text",
       }),
     );
-    return buildReviewMutationResult(String(id), "security_flagged");
+    const updated = await ctx.db.get(reviewId);
+    const adminStatus = updated
+      ? getAdminReviewStatus({
+          ...updated,
+          reviewerModerationStatus: profile?.moderationStatus,
+        })
+      : undefined;
+    if (adminStatus !== "security_flagged") {
+      throw new Error("Review belum masuk status security_flagged.");
+    }
+    return buildReviewMutationResult(String(reviewId), "security_flagged");
   },
 });
 

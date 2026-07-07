@@ -89,6 +89,21 @@ type ReviewMutationResult = {
   affectedReviewIds?: string[];
 };
 
+type ReviewStatusOverride = Partial<
+  Pick<
+    PublicReviewAdminRow,
+    | "status"
+    | "adminStatus"
+    | "isVisible"
+    | "active"
+    | "securityFlagged"
+    | "securityReason"
+    | "rejectedReason"
+    | "blockedReason"
+    | "updatedAt"
+  >
+>;
+
 type LandingContentView = "landing-assets" | "review-approval";
 type ReviewStatusMutationTarget = "pending" | "approved" | "rejected" | "security_flagged";
 
@@ -115,14 +130,70 @@ export function LandingContentAdminSection({
   const setReviewRoleLabel = useMutation(anyApi.publicReviews.setRoleLabel);
   const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
   const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminStatus | "all">("all");
+  const [reviewOverrides, setReviewOverrides] = useState<Record<string, ReviewStatusOverride>>({});
+
+  const effectiveReviews = useMemo(() => {
+    return (reviews ?? []).map((review) => {
+      const reviewId = review.reviewId ?? review.id ?? review._id;
+      const override = reviewOverrides[reviewId];
+      return override ? { ...review, ...override } : review;
+    });
+  }, [reviewOverrides, reviews]);
 
   const reviewCounts = useMemo(() => {
-    return countAdminReviews(reviews ?? []);
-  }, [reviews]);
+    return countAdminReviews(effectiveReviews);
+  }, [effectiveReviews]);
 
   const sortedReviews = useMemo(() => {
-    return filterAdminReviews(reviews ?? [], reviewFilter);
-  }, [reviewFilter, reviews]);
+    return filterAdminReviews(effectiveReviews, reviewFilter);
+  }, [effectiveReviews, reviewFilter]);
+
+  function getReviewId(review: PublicReviewAdminRow) {
+    return review.reviewId ?? review.id ?? review._id;
+  }
+
+  function applyReviewStatusOverride(
+    reviewIds: readonly string[],
+    adminStatus: PublicReviewAdminStatus,
+  ) {
+    const now = Date.now();
+    setReviewOverrides((current) => {
+      const next = { ...current };
+      for (const reviewId of reviewIds) {
+        next[reviewId] = {
+          ...next[reviewId],
+          adminStatus,
+          status: adminStatus,
+          updatedAt: now,
+          ...(adminStatus === "approved"
+            ? {
+                isVisible: true,
+                active: true,
+                securityFlagged: false,
+                securityReason: undefined,
+                rejectedReason: undefined,
+                blockedReason: undefined,
+              }
+            : {}),
+          ...(adminStatus === "rejected"
+            ? {
+                isVisible: false,
+                active: false,
+                rejectedReason: next[reviewId]?.rejectedReason ?? "Rejected by moderation.",
+              }
+            : {}),
+          ...(adminStatus === "blocked"
+            ? {
+                isVisible: false,
+                active: false,
+                blockedReason: next[reviewId]?.blockedReason ?? "Blocked by moderation.",
+              }
+            : {}),
+        };
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (view !== "review-approval" || !reviews) return;
@@ -143,16 +214,21 @@ export function LandingContentAdminSection({
     );
   }, [reviews, view]);
 
-  async function updateReviewStatus(id: string, status: ReviewStatusMutationTarget) {
+  async function updateReviewStatus(reviewId: string, status: ReviewStatusMutationTarget) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
       return;
     }
     try {
-      const result = (await setReviewStatus({ adminToken, id, status })) as ReviewMutationResult;
-      if (result.ok !== true || result.adminStatus !== status) {
+      const result = (await setReviewStatus({
+        adminToken,
+        reviewId,
+        status,
+      })) as ReviewMutationResult;
+      if (result.ok !== true || result.reviewId !== reviewId || result.adminStatus !== status) {
         throw new Error("Mutation selesai tapi status review tidak berubah.");
       }
+      applyReviewStatusOverride([reviewId], status);
       toast.success(status === "approved" ? "Review di-approve." : "Status review diubah.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal update review."));
@@ -207,6 +283,9 @@ export function LandingContentAdminSection({
           !result.affectedReviewIds?.includes(reviewId))
       ) {
         throw new Error("Mutation selesai tapi review belum masuk status blocked.");
+      }
+      if (moderationStatus === "blocked") {
+        applyReviewStatusOverride(result.affectedReviewIds ?? [reviewId], "blocked");
       }
       toast.success(
         moderationStatus === "blocked"
@@ -344,9 +423,10 @@ export function LandingContentAdminSection({
               sortedReviews.map((review) => {
                 const adminStatus = normalizeAdminStatus(review);
                 const isSecurityFlagged = adminStatus === "security_flagged";
+                const reviewId = getReviewId(review);
                 return (
                   <article
-                    key={review._id}
+                    key={reviewId}
                     className={`rounded-2xl border p-4 ${
                       isSecurityFlagged
                         ? "border-rose-500/35 bg-rose-500/10"
@@ -450,7 +530,7 @@ export function LandingContentAdminSection({
                       {isSecurityFlagged ? (
                         <button
                           type="button"
-                          onClick={() => void updateReviewerModeration(review._id, "blocked")}
+                          onClick={() => void updateReviewerModeration(reviewId, "blocked")}
                           className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700"
                         >
                           <Ban className="h-3.5 w-3.5" />
@@ -459,7 +539,7 @@ export function LandingContentAdminSection({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => void updateReviewStatus(review._id, "approved")}
+                          onClick={() => void updateReviewStatus(reviewId, "approved")}
                           disabled={adminStatus === "approved"}
                           className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50"
                         >
@@ -469,7 +549,7 @@ export function LandingContentAdminSection({
                       )}
                       <button
                         type="button"
-                        onClick={() => void updateReviewStatus(review._id, "rejected")}
+                        onClick={() => void updateReviewStatus(reviewId, "rejected")}
                         disabled={adminStatus === "rejected" || adminStatus === "blocked"}
                         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"
                       >

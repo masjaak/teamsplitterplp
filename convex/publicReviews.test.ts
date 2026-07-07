@@ -264,6 +264,18 @@ describe("public review moderation projection", () => {
       adminStatus: "blocked",
     });
   });
+
+  it("does not treat mismatched mutation status as a successful final state", () => {
+    expect(buildReviewMutationResult("review_approved", "approved")).not.toMatchObject({
+      adminStatus: "rejected",
+    });
+    expect(buildReviewMutationResult("review_rejected", "rejected")).not.toMatchObject({
+      adminStatus: "approved",
+    });
+    expect(buildReviewMutationResult("review_blocked", "blocked")).not.toMatchObject({
+      adminStatus: "security_flagged",
+    });
+  });
 });
 
 describe("public review eligibility", () => {
@@ -386,6 +398,21 @@ describe("review block flow contracts", () => {
     expect(blockMutation).toContain("affectedReviewIds");
   });
 
+  it("approve and reject mutation accepts reviewId and verifies projected status", () => {
+    const source = readFileSync(resolve(projectRoot, "convex/publicReviews.ts"), "utf8");
+    const mutationStart = source.indexOf("export const setStatus = mutation");
+    const mutationEnd = source.indexOf("export const setVisibility = mutation");
+    const setStatusMutation = source.slice(mutationStart, mutationEnd);
+
+    expect(setStatusMutation).toContain("reviewId: v.id(\"publicReviews\")");
+    expect(setStatusMutation).not.toContain("id: v.id(\"publicReviews\")");
+    expect(setStatusMutation).toContain("const row = await ctx.db.get(reviewId)");
+    expect(setStatusMutation).toContain('adminStatus !== "approved"');
+    expect(setStatusMutation).toContain('adminStatus !== "rejected"');
+    expect(setStatusMutation).toContain('return buildReviewMutationResult(String(reviewId), "approved")');
+    expect(setStatusMutation).toContain('return buildReviewMutationResult(String(reviewId), "rejected")');
+  });
+
   it("frontend block handler sends reviewId and validates the blocked result", () => {
     const source = readFileSync(
       resolve(projectRoot, "src/features/admin/landing/LandingContentAdminSection.tsx"),
@@ -401,5 +428,22 @@ describe("review block flow contracts", () => {
     expect(handler).toContain('result.adminStatus !== "blocked"');
     expect(handler).toContain("result.sourceReviewId !== reviewId");
     expect(handler).toContain("!result.affectedReviewIds?.includes(reviewId)");
+  });
+
+  it("frontend approve and reject handler sends reviewId and validates mutation result only", () => {
+    const source = readFileSync(
+      resolve(projectRoot, "src/features/admin/landing/LandingContentAdminSection.tsx"),
+      "utf8",
+    );
+    const handlerStart = source.indexOf("async function updateReviewStatus");
+    const handlerEnd = source.indexOf("async function updateReviewVisibility", handlerStart);
+    const handler = source.slice(handlerStart, handlerEnd);
+
+    expect(handler).toContain("reviewId: string");
+    expect(handler).toContain("reviewId,");
+    expect(handler).not.toContain("clerkUserId");
+    expect(handler).toContain("result.reviewId !== reviewId");
+    expect(handler).toContain("result.adminStatus !== status");
+    expect(handler).toContain("applyReviewStatusOverride([reviewId], status)");
   });
 });
