@@ -174,17 +174,18 @@ describe("public review moderation projection", () => {
   });
 
   it("builds block patches that hide and deactivate affected reviews", () => {
-    expect(buildBlockedReviewPatch({ now: 123, moderatedBy: "admin", blockedReason: "spam" }))
-      .toMatchObject({
-        status: "blocked",
-        isVisible: false,
-        active: false,
-        blockedAt: 123,
-        blockedReason: "spam",
-        moderatedAt: 123,
-        moderatedBy: "admin",
-        updatedAt: 123,
-      });
+    expect(
+      buildBlockedReviewPatch({ now: 123, moderatedBy: "admin", blockedReason: "spam" }),
+    ).toMatchObject({
+      status: "blocked",
+      isVisible: false,
+      active: false,
+      blockedAt: 123,
+      blockedReason: "spam",
+      moderatedAt: 123,
+      moderatedBy: "admin",
+      updatedAt: 123,
+    });
   });
 
   it("returns a concrete adminStatus for every admin payload", () => {
@@ -390,10 +391,10 @@ describe("review block flow contracts", () => {
     const submitStart = source.indexOf("export const submit = mutation");
     const blockMutation = source.slice(mutationStart, submitStart);
 
-    expect(blockMutation).toContain("reviewId: v.id(\"publicReviews\")");
+    expect(blockMutation).toContain('reviewId: v.id("publicReviews")');
     expect(blockMutation).not.toContain("clerkUserId: v.string()");
     expect(blockMutation).toContain("const review = await ctx.db.get(reviewId)");
-    expect(blockMutation).toContain("q.eq(\"clerkUserId\", review.clerkUserId)");
+    expect(blockMutation).toContain('q.eq("clerkUserId", review.clerkUserId)');
     expect(blockMutation).toContain("sourceReviewId: String(reviewId)");
     expect(blockMutation).toContain("affectedReviewIds");
   });
@@ -404,13 +405,17 @@ describe("review block flow contracts", () => {
     const mutationEnd = source.indexOf("export const setVisibility = mutation");
     const setStatusMutation = source.slice(mutationStart, mutationEnd);
 
-    expect(setStatusMutation).toContain("reviewId: v.id(\"publicReviews\")");
-    expect(setStatusMutation).not.toContain("id: v.id(\"publicReviews\")");
+    expect(setStatusMutation).toContain('reviewId: v.id("publicReviews")');
+    expect(setStatusMutation).not.toContain('id: v.id("publicReviews")');
     expect(setStatusMutation).toContain("const row = await ctx.db.get(reviewId)");
     expect(setStatusMutation).toContain('adminStatus !== "approved"');
     expect(setStatusMutation).toContain('adminStatus !== "rejected"');
-    expect(setStatusMutation).toContain('return buildReviewMutationResult(String(reviewId), "approved")');
-    expect(setStatusMutation).toContain('return buildReviewMutationResult(String(reviewId), "rejected")');
+    expect(setStatusMutation).toContain(
+      'return buildReviewMutationResult(String(reviewId), "approved")',
+    );
+    expect(setStatusMutation).toContain(
+      'return buildReviewMutationResult(String(reviewId), "rejected")',
+    );
   });
 
   it("frontend block handler sends reviewId and validates the blocked result", () => {

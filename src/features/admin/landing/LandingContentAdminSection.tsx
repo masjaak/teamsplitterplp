@@ -195,6 +195,19 @@ export function LandingContentAdminSection({
     });
   }
 
+  function logReviewActionError(
+    mutationName: "publicReviews.setStatus" | "publicReviews.setReviewerModerationStatus",
+    args: Record<string, unknown>,
+    err: unknown,
+  ) {
+    console.error("[review-approval] mutation failed", {
+      mutationName,
+      args,
+      message: err instanceof Error ? err.message : String(err),
+      error: err,
+    });
+  }
+
   useEffect(() => {
     if (view !== "review-approval" || !reviews) return;
     const invalidReviews = reviews.filter((review) => normalizeAdminStatus(review) === "unknown");
@@ -231,7 +244,13 @@ export function LandingContentAdminSection({
       applyReviewStatusOverride([reviewId], status);
       toast.success(status === "approved" ? "Review di-approve." : "Status review diubah.");
     } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal update review."));
+      logReviewActionError("publicReviews.setStatus", { reviewId, status }, err);
+      toast.error(
+        extractErrorMessage(
+          err,
+          status === "approved" ? "Gagal approve review." : "Gagal reject review.",
+        ),
+      );
     }
   }
 
@@ -293,7 +312,19 @@ export function LandingContentAdminSection({
           : "Status moderasi user diubah.",
       );
     } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal update status moderasi user."));
+      logReviewActionError(
+        "publicReviews.setReviewerModerationStatus",
+        { reviewId, moderationStatus },
+        err,
+      );
+      toast.error(
+        extractErrorMessage(
+          err,
+          moderationStatus === "blocked"
+            ? "Gagal block user."
+            : "Gagal update status moderasi user.",
+        ),
+      );
     }
   }
 

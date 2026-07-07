@@ -338,11 +338,19 @@ export const setReviewerModerationStatus = mutation({
       .first();
     const now = Date.now();
     if (profile) {
-      await ctx.db.patch(profile._id, {
-        moderationStatus,
-        updatedAt: now,
-        ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
-      });
+      try {
+        await ctx.db.patch(profile._id, {
+          moderationStatus,
+          updatedAt: now,
+          ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
+        });
+      } catch (err) {
+        console.warn("publicReviews.setReviewerModerationStatus profile patch failed", {
+          reviewId: String(reviewId),
+          profileId: String(profile._id),
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
     const affectedReviews =
       moderationStatus === "blocked"
