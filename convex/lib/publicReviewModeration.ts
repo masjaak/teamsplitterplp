@@ -12,7 +12,9 @@ type ReviewSafetyInput = {
 };
 
 type ReviewModerationInput = ReviewSafetyInput & {
+  adminStatus?: string;
   status?: string;
+  moderationStatus?: string;
   isVisible?: boolean;
   securityFlagged?: boolean;
   rejectedReason?: string;
@@ -35,7 +37,9 @@ export function detectReviewSecurity(input: ReviewSafetyInput) {
 }
 
 export function getStoredReviewStatus(row: ReviewModerationInput): ReviewStatus {
+  if (row.adminStatus === "blocked") return "blocked";
   if (row.reviewerModerationStatus === "blocked") return "blocked";
+  if (row.moderationStatus === "blocked") return "blocked";
   if (row.status === "blocked") return "blocked";
   if (row.status === "rejected") return "rejected";
   if (row.status === "approved") return "approved";
@@ -64,6 +68,8 @@ export function getAdminSecurityReason(
 export function isPublicReviewEligible(
   row: ReviewSafetyInput & {
     status: ReviewStatus | "blocked";
+    adminStatus?: string;
+    moderationStatus?: string;
     consentPublic?: boolean;
     isVisible?: boolean;
     active?: boolean;
@@ -106,6 +112,7 @@ export function toAdminReviewPayload(
     avatarUrl?: string;
     consentPublic: boolean;
     status?: string;
+    moderationStatus?: string;
     isVisible?: boolean;
     active?: boolean;
     securityFlagged?: boolean;

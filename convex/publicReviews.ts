@@ -291,28 +291,29 @@ export const setRoleLabel = mutation({
 export const setReviewerModerationStatus = mutation({
   args: {
     adminToken: v.string(),
-    id: v.id("publicReviews"),
+    reviewId: v.id("publicReviews"),
     moderationStatus: v.union(
       v.literal("normal"),
       v.literal("security_review"),
       v.literal("blocked"),
     ),
   },
-  handler: async (ctx, { adminToken, id, moderationStatus }) => {
+  handler: async (ctx, { adminToken, reviewId, moderationStatus }) => {
     const session = await requireAdmin(ctx, adminToken);
-    const review = await ctx.db.get(id);
+    const review = await ctx.db.get(reviewId);
     if (!review) throw new Error("Review tidak ditemukan.");
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
       .first();
-    if (!profile) throw new Error("Profil user tidak ditemukan.");
     const now = Date.now();
-    await ctx.db.patch(profile._id, {
-      moderationStatus,
-      updatedAt: now,
-      ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
-    });
+    if (profile) {
+      await ctx.db.patch(profile._id, {
+        moderationStatus,
+        updatedAt: now,
+        ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
+      });
+    }
     const affectedReviews =
       moderationStatus === "blocked"
         ? await ctx.db
@@ -321,26 +322,49 @@ export const setReviewerModerationStatus = mutation({
             .collect()
         : [];
     if (moderationStatus === "blocked") {
+      const reviewsToBlock = affectedReviews.length > 0 ? affectedReviews : [review];
       await Promise.all(
-        affectedReviews.map((row) =>
+        reviewsToBlock.map((row) =>
           ctx.db.patch(
             row._id,
             buildBlockedReviewPatch({
               now,
               moderatedBy: session.label ?? "admin",
-              blockedReason: row.blockedReason,
+              blockedReason: row.blockedReason ?? "Blocked by moderation.",
             }),
           ),
         ),
       );
+      const sourceAfter = await ctx.db.get(reviewId);
+      const sourceAdminStatus = sourceAfter
+        ? getAdminReviewStatus({
+            ...sourceAfter,
+            reviewerModerationStatus: profile ? moderationStatus : undefined,
+          })
+        : undefined;
+      const affectedReviewIds = reviewsToBlock.map((row) => String(row._id));
+      if (sourceAdminStatus !== "blocked" || !affectedReviewIds.includes(String(reviewId))) {
+        throw new Error("Review belum masuk status blocked.");
+      }
+      return {
+        ok: true as const,
+        sourceReviewId: String(reviewId),
+        reviewId: String(reviewId),
+        moderationStatus,
+        blockedUser: true,
+        affectedReviewIds,
+        adminStatus: "blocked" as const,
+      };
     }
     return {
       ok: true as const,
-      id: String(profile._id),
+      sourceReviewId: String(reviewId),
+      reviewId: String(reviewId),
+      id: profile ? String(profile._id) : String(reviewId),
       moderationStatus,
-      blockedUser: moderationStatus === "blocked",
+      blockedUser: false,
       affectedReviewIds: affectedReviews.map((row) => String(row._id)),
-      adminStatus: moderationStatus === "blocked" ? "blocked" : undefined,
+      adminStatus: undefined,
     };
   },
 });

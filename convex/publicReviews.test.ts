@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import {
   buildApprovedReviewPatch,
   buildBlockedReviewPatch,
@@ -31,6 +34,19 @@ describe("public review moderation projection", () => {
       status: "rejected",
       securityFlagged: true,
       reviewerModerationStatus: "blocked",
+      displayName: "Pak Review",
+      roleLabel: "Member PLP",
+      reviewText: "<script>alert(1)</script>",
+    });
+
+    expect(status).toBe("blocked");
+  });
+
+  it("prioritizes blocked review moderation status over suspicious text", () => {
+    const status = getAdminReviewStatus({
+      status: "pending",
+      moderationStatus: "blocked",
+      securityFlagged: true,
       displayName: "Pak Review",
       roleLabel: "Member PLP",
       reviewText: "<script>alert(1)</script>",
@@ -157,6 +173,20 @@ describe("public review moderation projection", () => {
     ).toBe("blocked");
   });
 
+  it("builds block patches that hide and deactivate affected reviews", () => {
+    expect(buildBlockedReviewPatch({ now: 123, moderatedBy: "admin", blockedReason: "spam" }))
+      .toMatchObject({
+        status: "blocked",
+        isVisible: false,
+        active: false,
+        blockedAt: 123,
+        blockedReason: "spam",
+        moderatedAt: 123,
+        moderatedBy: "admin",
+        updatedAt: 123,
+      });
+  });
+
   it("returns a concrete adminStatus for every admin payload", () => {
     const rows = [
       { status: "pending", securityFlagged: false },
@@ -255,6 +285,8 @@ describe("public review eligibility", () => {
     expect(isPublicReviewEligible({ ...approvedReview, status: "pending" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "rejected" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "blocked" })).toBe(false);
+    expect(isPublicReviewEligible({ ...approvedReview, adminStatus: "blocked" })).toBe(false);
+    expect(isPublicReviewEligible({ ...approvedReview, moderationStatus: "blocked" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "security_flagged" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, isVisible: false })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, active: false })).toBe(false);
@@ -334,5 +366,40 @@ describe("public review payload privacy", () => {
     expect("clerkUserId" in shaped).toBe(false);
     expect("securityReason" in shaped).toBe(false);
     expect("moderatedBy" in shaped).toBe(false);
+  });
+});
+
+describe("review block flow contracts", () => {
+  const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
+
+  it("block mutation accepts reviewId and does not accept frontend clerkUserId", () => {
+    const source = readFileSync(resolve(projectRoot, "convex/publicReviews.ts"), "utf8");
+    const mutationStart = source.indexOf("export const setReviewerModerationStatus = mutation");
+    const submitStart = source.indexOf("export const submit = mutation");
+    const blockMutation = source.slice(mutationStart, submitStart);
+
+    expect(blockMutation).toContain("reviewId: v.id(\"publicReviews\")");
+    expect(blockMutation).not.toContain("clerkUserId: v.string()");
+    expect(blockMutation).toContain("const review = await ctx.db.get(reviewId)");
+    expect(blockMutation).toContain("q.eq(\"clerkUserId\", review.clerkUserId)");
+    expect(blockMutation).toContain("sourceReviewId: String(reviewId)");
+    expect(blockMutation).toContain("affectedReviewIds");
+  });
+
+  it("frontend block handler sends reviewId and validates the blocked result", () => {
+    const source = readFileSync(
+      resolve(projectRoot, "src/features/admin/landing/LandingContentAdminSection.tsx"),
+      "utf8",
+    );
+    const handlerStart = source.indexOf("async function updateReviewerModeration");
+    const handlerEnd = source.indexOf("return (", handlerStart);
+    const handler = source.slice(handlerStart, handlerEnd);
+
+    expect(handler).toContain("reviewId: string");
+    expect(handler).toContain("reviewId,");
+    expect(handler).not.toContain("clerkUserId");
+    expect(handler).toContain('result.adminStatus !== "blocked"');
+    expect(handler).toContain("result.sourceReviewId !== reviewId");
+    expect(handler).toContain("!result.affectedReviewIds?.includes(reviewId)");
   });
 });

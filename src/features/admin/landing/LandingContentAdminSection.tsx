@@ -83,6 +83,7 @@ type PublicReviewAdminRow = {
 
 type ReviewMutationResult = {
   ok?: boolean;
+  sourceReviewId?: string;
   reviewId?: string;
   adminStatus?: string;
   affectedReviewIds?: string[];
@@ -185,7 +186,7 @@ export function LandingContentAdminSection({
   }
 
   async function updateReviewerModeration(
-    id: string,
+    reviewId: string,
     moderationStatus: "normal" | "security_review" | "blocked",
   ) {
     if (!adminToken) {
@@ -195,14 +196,15 @@ export function LandingContentAdminSection({
     try {
       const result = (await setReviewerModerationStatus({
         adminToken,
-        id,
+        reviewId,
         moderationStatus,
       })) as ReviewMutationResult;
       if (
         moderationStatus === "blocked" &&
         (result.ok !== true ||
           result.adminStatus !== "blocked" ||
-          !result.affectedReviewIds?.includes(id))
+          result.sourceReviewId !== reviewId ||
+          !result.affectedReviewIds?.includes(reviewId))
       ) {
         throw new Error("Mutation selesai tapi review belum masuk status blocked.");
       }
