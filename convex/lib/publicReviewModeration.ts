@@ -1,11 +1,6 @@
 import { detectSuspiciousUserText } from "./securityText";
 
-export type ReviewStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "security_flagged"
-  | "blocked";
+export type ReviewStatus = "pending" | "approved" | "rejected" | "security_flagged" | "blocked";
 export type AdminReviewStatus = ReviewStatus;
 export type ReviewerModerationStatus = "normal" | "security_review" | "blocked";
 

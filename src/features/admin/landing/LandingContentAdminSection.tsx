@@ -19,7 +19,9 @@ import { extractErrorMessage } from "@/lib/errors";
 import {
   countAdminReviews,
   filterAdminReviews,
+  normalizeAdminStatus,
   type PublicReviewAdminStatus,
+  type PublicReviewAdminStatusOrUnknown,
 } from "@/lib/public-review-admin";
 import { PUBLIC_REVIEW_ROLE_LABELS } from "@/lib/publicReviewRoles";
 
@@ -79,7 +81,15 @@ type PublicReviewAdminRow = {
   updatedAt: number;
 };
 
+type ReviewMutationResult = {
+  ok?: boolean;
+  reviewId?: string;
+  adminStatus?: string;
+  affectedReviewIds?: string[];
+};
+
 type LandingContentView = "landing-assets" | "review-approval";
+type ReviewStatusMutationTarget = "pending" | "approved" | "rejected" | "security_flagged";
 
 export function LandingContentAdminSection({
   view,
@@ -113,13 +123,35 @@ export function LandingContentAdminSection({
     return filterAdminReviews(reviews ?? [], reviewFilter);
   }, [reviewFilter, reviews]);
 
-  async function updateReviewStatus(id: string, status: PublicReviewAdminRow["status"]) {
+  useEffect(() => {
+    if (view !== "review-approval" || !reviews) return;
+    const invalidReviews = reviews.filter((review) => normalizeAdminStatus(review) === "unknown");
+    if (invalidReviews.length === 0) return;
+    console.warn(
+      "[review-approval] unknown adminStatus payload",
+      invalidReviews.map((review) => ({
+        reviewId: review.reviewId ?? review.id ?? review._id,
+        status: review.status,
+        adminStatus: review.adminStatus,
+        isVisible: review.isVisible,
+        active: review.active,
+        securityFlagged: review.securityFlagged,
+        rejectedReason: review.rejectedReason,
+        blockedReason: review.blockedReason,
+      })),
+    );
+  }, [reviews, view]);
+
+  async function updateReviewStatus(id: string, status: ReviewStatusMutationTarget) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
       return;
     }
     try {
-      await setReviewStatus({ adminToken, id, status });
+      const result = (await setReviewStatus({ adminToken, id, status })) as ReviewMutationResult;
+      if (result.ok !== true || result.adminStatus !== status) {
+        throw new Error("Mutation selesai tapi status review tidak berubah.");
+      }
       toast.success(status === "approved" ? "Review di-approve." : "Status review diubah.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal update review."));
@@ -161,7 +193,19 @@ export function LandingContentAdminSection({
       return;
     }
     try {
-      await setReviewerModerationStatus({ adminToken, id, moderationStatus });
+      const result = (await setReviewerModerationStatus({
+        adminToken,
+        id,
+        moderationStatus,
+      })) as ReviewMutationResult;
+      if (
+        moderationStatus === "blocked" &&
+        (result.ok !== true ||
+          result.adminStatus !== "blocked" ||
+          !result.affectedReviewIds?.includes(id))
+      ) {
+        throw new Error("Mutation selesai tapi review belum masuk status blocked.");
+      }
       toast.success(
         moderationStatus === "blocked"
           ? "User diblokir dari panel moderasi."
@@ -296,7 +340,8 @@ export function LandingContentAdminSection({
               </div>
             ) : (
               sortedReviews.map((review) => {
-                const isSecurityFlagged = review.adminStatus === "security_flagged";
+                const adminStatus = normalizeAdminStatus(review);
+                const isSecurityFlagged = adminStatus === "security_flagged";
                 return (
                   <article
                     key={review._id}
@@ -339,8 +384,8 @@ export function LandingContentAdminSection({
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <StatusPill status={review.adminStatus} />
-                        {review.adminStatus === "approved" ? (
+                        <StatusPill status={adminStatus} />
+                        {adminStatus === "approved" ? (
                           <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
                             {review.isVisible ? "Visible" : "Hidden"}
                           </span>
@@ -387,13 +432,13 @@ export function LandingContentAdminSection({
                         <p className="mt-1">{review.securityReason ?? "Suspicious user text"}</p>
                       </div>
                     ) : null}
-                    {review.adminStatus === "rejected" && review.rejectedReason ? (
+                    {adminStatus === "rejected" && review.rejectedReason ? (
                       <div className="mt-3 rounded-xl border border-rose-500/20 bg-white/60 p-3 text-xs text-rose-800">
                         <p className="font-bold">Rejected reason</p>
                         <p className="mt-1">{review.rejectedReason}</p>
                       </div>
                     ) : null}
-                    {review.adminStatus === "blocked" && review.blockedReason ? (
+                    {adminStatus === "blocked" && review.blockedReason ? (
                       <div className="mt-3 rounded-xl border border-zinc-500/20 bg-white/60 p-3 text-xs text-zinc-800">
                         <p className="font-bold">Blocked reason</p>
                         <p className="mt-1">{review.blockedReason}</p>
@@ -413,7 +458,7 @@ export function LandingContentAdminSection({
                         <button
                           type="button"
                           onClick={() => void updateReviewStatus(review._id, "approved")}
-                          disabled={review.adminStatus === "approved"}
+                          disabled={adminStatus === "approved"}
                           className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50"
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -423,16 +468,14 @@ export function LandingContentAdminSection({
                       <button
                         type="button"
                         onClick={() => void updateReviewStatus(review._id, "rejected")}
-                        disabled={
-                          review.adminStatus === "rejected" || review.adminStatus === "blocked"
-                        }
+                        disabled={adminStatus === "rejected" || adminStatus === "blocked"}
                         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                         Reject
                       </button>
                     </div>
-                    {review.adminStatus === "approved" ? (
+                    {adminStatus === "approved" ? (
                       <button
                         type="button"
                         onClick={() => void updateReviewVisibility(review._id, !review.isVisible)}
@@ -842,7 +885,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function StatusPill({ status }: { status: PublicReviewAdminStatus }) {
+function StatusPill({ status }: { status: PublicReviewAdminStatusOrUnknown }) {
   const className =
     status === "approved"
       ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700"
@@ -852,13 +895,15 @@ function StatusPill({ status }: { status: PublicReviewAdminStatus }) {
           ? "border-zinc-500/25 bg-zinc-500/10 text-zinc-700"
           : status === "security_flagged"
             ? "border-rose-500/25 bg-rose-500/10 text-rose-700"
-            : "border-amber-500/25 bg-amber-500/10 text-amber-700";
+            : status === "unknown"
+              ? "border-zinc-500/25 bg-zinc-500/10 text-zinc-700"
+              : "border-amber-500/25 bg-amber-500/10 text-amber-700";
 
   return (
     <span
       className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase ${className}`}
     >
-      {status}
+      {status === "unknown" ? "UNKNOWN" : status}
     </span>
   );
 }

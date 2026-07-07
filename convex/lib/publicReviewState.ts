@@ -36,7 +36,9 @@ export function buildSubmittedReviewPatch(input: {
     isVisible: false,
     active: false,
     securityFlagged: Boolean(input.securityReason),
-    ...(input.securityReason ? { securityReason: input.securityReason } : { securityReason: undefined }),
+    ...(input.securityReason
+      ? { securityReason: input.securityReason }
+      : { securityReason: undefined }),
     approvedAt: undefined,
     rejectedAt: undefined,
     blockedAt: undefined,
@@ -59,6 +61,8 @@ export function buildApprovedReviewPatch(input: {
     securityFlagged: false,
     securityReason: undefined,
     approvedAt: input.now,
+    rejectedAt: undefined,
+    blockedAt: undefined,
     moderatedAt: input.now,
     moderatedBy: input.moderatedBy,
     rejectedReason: undefined,
@@ -76,8 +80,10 @@ export function buildRejectedReviewPatch(input: {
     status: "rejected",
     isVisible: false,
     active: false,
+    approvedAt: undefined,
     rejectedAt: input.now,
     rejectedReason: input.rejectedReason ?? "Rejected by moderation.",
+    blockedReason: undefined,
     moderatedAt: input.now,
     moderatedBy: input.moderatedBy,
     updatedAt: input.now,
@@ -110,10 +116,22 @@ export function buildBlockedReviewPatch(input: {
     status: "blocked",
     isVisible: false,
     active: false,
+    approvedAt: undefined,
     blockedAt: input.now,
     blockedReason: input.blockedReason ?? "Blocked by moderation.",
+    rejectedReason: undefined,
     moderatedAt: input.now,
     moderatedBy: input.moderatedBy,
     updatedAt: input.now,
+  };
+}
+
+export function buildReviewMutationResult(id: string, adminStatus: ReviewStatus) {
+  return {
+    ok: true as const,
+    id,
+    reviewId: id,
+    status: adminStatus,
+    adminStatus,
   };
 }

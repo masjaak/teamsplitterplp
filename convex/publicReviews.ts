@@ -9,6 +9,7 @@ import {
   buildApprovedReviewPatch,
   buildBlockedReviewPatch,
   buildRejectedReviewPatch,
+  buildReviewMutationResult,
   buildSecurityFlaggedReviewPatch,
   buildSubmittedReviewPatch,
 } from "./lib/publicReviewState";
@@ -47,16 +48,6 @@ function cleanAvatarUrl(value: string | undefined) {
   const raw = normalizePlainText(value ?? "", 300);
   if (!raw) return undefined;
   return /^https:\/\/[^\s<>"']+$/i.test(raw) ? raw : undefined;
-}
-
-function buildReviewMutationResult(id: string, adminStatus: string) {
-  return {
-    ok: true as const,
-    id,
-    reviewId: id,
-    status: adminStatus,
-    adminStatus,
-  };
 }
 
 async function markProfileSecurityReview(ctx: MutationCtx, clerkUserId: string, now: number) {
@@ -116,9 +107,7 @@ export const pendingCount = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
-    const rows = await ctx.db
-      .query("publicReviews")
-      .collect();
+    const rows = await ctx.db.query("publicReviews").collect();
     const withProfiles = await Promise.all(
       rows.map(async (row) => {
         const profile = await ctx.db

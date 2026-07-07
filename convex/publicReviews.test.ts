@@ -3,6 +3,7 @@ import {
   buildApprovedReviewPatch,
   buildBlockedReviewPatch,
   buildRejectedReviewPatch,
+  buildReviewMutationResult,
   buildSubmittedReviewPatch,
 } from "./lib/publicReviewState";
 import {
@@ -155,6 +156,84 @@ describe("public review moderation projection", () => {
       }),
     ).toBe("blocked");
   });
+
+  it("returns a concrete adminStatus for every admin payload", () => {
+    const rows = [
+      { status: "pending", securityFlagged: false },
+      { status: "pending", securityFlagged: true },
+      { status: "security_flagged", securityFlagged: true },
+      { status: "approved", securityFlagged: false },
+      { status: "rejected", securityFlagged: true },
+      { status: "blocked", securityFlagged: true },
+    ];
+
+    const shaped = rows.map((row, index) =>
+      toAdminReviewPayload({
+        _id: `review_${index}`,
+        displayName: "Pak Review",
+        publicTag: "@pakreview",
+        roleLabel: "Member PLP",
+        reviewText: "Mabar jadi lebih rapi dan jelas.",
+        consentPublic: true,
+        isVisible: row.status === "approved",
+        createdAt: 100,
+        updatedAt: 200,
+        ...row,
+      }),
+    );
+
+    expect(shaped.map((row) => row.adminStatus)).toEqual([
+      "pending",
+      "security_flagged",
+      "security_flagged",
+      "approved",
+      "rejected",
+      "blocked",
+    ]);
+    expect(shaped.every((row) => typeof row.adminStatus === "string")).toBe(true);
+  });
+
+  it("projects submitted reviews into the admin queue payload", () => {
+    const submitted = buildSubmittedReviewPatch({
+      displayName: "Pak Review",
+      publicTag: "@pakreview",
+      roleLabel: "MEMBER PLP",
+      reviewText: "Mabar jadi lebih rapi dan enak dipantau admin.",
+      now: 123,
+    });
+
+    const shaped = toAdminReviewPayload({
+      _id: "review_submit",
+      createdAt: 123,
+      ...submitted,
+    });
+
+    expect(shaped).toMatchObject({
+      reviewId: "review_submit",
+      adminStatus: "pending",
+      reviewText: "Mabar jadi lebih rapi dan enak dipantau admin.",
+      consentPublic: true,
+      isVisible: false,
+    });
+  });
+
+  it("builds mutation results with ok and the final adminStatus", () => {
+    expect(buildReviewMutationResult("review_approved", "approved")).toMatchObject({
+      ok: true,
+      reviewId: "review_approved",
+      adminStatus: "approved",
+    });
+    expect(buildReviewMutationResult("review_rejected", "rejected")).toMatchObject({
+      ok: true,
+      reviewId: "review_rejected",
+      adminStatus: "rejected",
+    });
+    expect(buildReviewMutationResult("review_blocked", "blocked")).toMatchObject({
+      ok: true,
+      reviewId: "review_blocked",
+      adminStatus: "blocked",
+    });
+  });
 });
 
 describe("public review eligibility", () => {
@@ -181,9 +260,9 @@ describe("public review eligibility", () => {
     expect(isPublicReviewEligible({ ...approvedReview, active: false })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, isActive: false })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, securityFlagged: true })).toBe(false);
-    expect(
-      isPublicReviewEligible({ ...approvedReview, reviewerModerationStatus: "blocked" }),
-    ).toBe(false);
+    expect(isPublicReviewEligible({ ...approvedReview, reviewerModerationStatus: "blocked" })).toBe(
+      false,
+    );
     expect(
       isPublicReviewEligible({
         ...approvedReview,

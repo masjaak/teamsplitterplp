@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countAdminReviews, filterAdminReviews } from "./public-review-admin";
+import { countAdminReviews, filterAdminReviews, normalizeAdminStatus } from "./public-review-admin";
 
 describe("public review admin helpers", () => {
   const rows = [
@@ -18,6 +18,7 @@ describe("public review admin helpers", () => {
       approved: 1,
       rejected: 2,
       blocked: 1,
+      unknown: 0,
     });
   });
 
@@ -31,5 +32,11 @@ describe("public review admin helpers", () => {
       "blocked",
     ]);
     expect(filterAdminReviews(rows, "rejected").map((row) => row.updatedAt)).toEqual([600, 200]);
+  });
+
+  it("does not produce a blank badge when adminStatus is missing", () => {
+    expect(normalizeAdminStatus({ status: "approved" })).toBe("approved");
+    expect(normalizeAdminStatus({ adminStatus: undefined, status: undefined })).toBe("unknown");
+    expect(countAdminReviews([{ updatedAt: 1 }])).toMatchObject({ unknown: 1 });
   });
 });
