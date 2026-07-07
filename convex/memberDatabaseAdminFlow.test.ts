@@ -25,6 +25,41 @@ describe("database member admin flow wiring", () => {
     expect(source).toContain('q.eq("status", "pending")');
   });
 
+  it("claimed member query uses the same status source as the Claimed stat", () => {
+    const start = memberLink.indexOf("export const listClaimedMemberRows");
+    const end = memberLink.indexOf(
+      "// ---------------------------------------------------------------------------",
+      start + 1,
+    );
+    const source = memberLink.slice(start, end);
+
+    expect(memberDatabase).toContain('claimed: byStatus["claimed"] ?? 0');
+    expect(source).toContain('.withIndex("by_status"');
+    expect(source).toContain('q.eq("status", "claimed")');
+    expect(source).not.toContain("clerkUserId:");
+  });
+
+  it("rejected claim query returns only rejected claims", () => {
+    const start = memberLink.indexOf("export const listRejectedMemberClaims");
+    const end = memberLink.indexOf(
+      "// ---------------------------------------------------------------------------",
+      start + 1,
+    );
+    const source = memberLink.slice(start, end);
+
+    expect(source).toContain('.withIndex("by_status"');
+    expect(source).toContain('q.eq("status", "rejected")');
+  });
+
+  it("claim tab has separate pending, claimed, and rejected visibility", () => {
+    expect(databaseMemberRoute).toContain('type ClaimSubtab = "pending" | "claimed" | "rejected"');
+    expect(databaseMemberRoute).toContain("listPendingMemberClaims");
+    expect(databaseMemberRoute).toContain("listClaimedMemberRows");
+    expect(databaseMemberRoute).toContain("listRejectedMemberClaims");
+    expect(databaseMemberRoute).toContain("Belum ada klaim yang menunggu.");
+    expect(databaseMemberRoute).toContain("Belum ada member yang terhubung.");
+  });
+
   it("approve claim changes the claim to approved and the member row to claimed", () => {
     const start = memberLink.indexOf('if (args.decision === "rejected")');
     const source = memberLink.slice(start);

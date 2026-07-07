@@ -87,6 +87,24 @@ function computeSearchText(f: MemberFields): string {
     .toLowerCase();
 }
 
+function maskDuplicateGroupKey(groupKey: string): string {
+  const separator = groupKey.indexOf(":");
+  const type = separator >= 0 ? groupKey.slice(0, separator) : "";
+  const value = separator >= 0 ? groupKey.slice(separator + 1) : groupKey;
+  if (!value) return "—";
+  if (type === "email") {
+    const at = value.indexOf("@");
+    if (at <= 0) return value;
+    return `${value[0]}***${value.slice(at)}`;
+  }
+  if (type === "phone") {
+    if (value.length <= 4) return "***";
+    return `${value.slice(0, 3)}***${value.slice(-2)}`;
+  }
+  if (value.length <= 6) return value;
+  return `${value.slice(0, 3)}***${value.slice(-2)}`;
+}
+
 const MAX_SCAN = 5000;
 
 const memberStatusValidator = v.union(
@@ -302,7 +320,10 @@ export const listDuplicateMemberGroups = query({
       duplicateRows: groups.reduce((sum, group) => sum + group.rows.length, 0),
       capped: rows.length >= MAX_SCAN,
       groups: groups.slice(0, limit).map((group) => ({
+        groupId: group.groupKey,
         groupKey: group.groupKey,
+        groupKeyMasked: maskDuplicateGroupKey(group.groupKey),
+        count: group.rows.length,
         groupType: group.groupType,
         confidence: group.confidence,
         suggestedCanonicalId: group.suggestedCanonicalId,

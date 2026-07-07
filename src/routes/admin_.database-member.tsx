@@ -136,7 +136,7 @@ class AdminAwareBoundary extends Component<
     if (isAdminSessionError(this.state.error)) return <AdminSessionExpiredNotice />;
     return (
       <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
-        {this.props.label} gagal dimuat, pak. Coba refresh atau cek data admin.
+        Data gagal dimuat. Cek console atau refresh.
       </section>
     );
   }
@@ -1124,6 +1124,8 @@ type ClaimRowDto = {
   mlbbId: string | null;
   role: string | null;
   rank: string | null;
+  city?: string | null;
+  province?: string | null;
   status: MemberStatus;
   emailMasked: string | null;
   email: string | null;
@@ -1131,7 +1133,6 @@ type ClaimRowDto = {
 
 type PendingClaim = {
   _id: string;
-  clerkUserId: string;
   requesterName: string | null;
   requesterEmailMasked: string | null;
   matchReason: string;
@@ -1141,17 +1142,69 @@ type PendingClaim = {
   row: ClaimRowDto | null;
 };
 
+type ClaimedMember = {
+  memberRowId: string;
+  memberName: string | null;
+  plpUsername: string | null;
+  mlbbName: string | null;
+  mlbbId: string | null;
+  city: string | null;
+  province: string | null;
+  claimedAt: number | null;
+  claimedByDisplayName: string;
+  claimedByUsername: string | null;
+  claimedByAvatarUrl: string | null;
+  claimMethod: "auto_match" | "admin_approved" | "manual_claim" | "legacy/imported";
+  status: "claimed";
+};
+
+type ClaimedMembersResult = {
+  total: number;
+  capped: boolean;
+  rows: ClaimedMember[];
+};
+
+type RejectedClaim = {
+  _id: string;
+  requesterName: string | null;
+  requesterEmailMasked: string | null;
+  claimedByDisplayName: string;
+  claimedByUsername: string | null;
+  claimedByAvatarUrl: string | null;
+  matchReason: string;
+  confidence: string | null;
+  note: string | null;
+  adminNote: string | null;
+  requestedAt: number;
+  rejectedAt: number | null;
+  row: ClaimRowDto | null;
+};
+
+type ClaimSubtab = "pending" | "claimed" | "rejected";
+
 function PendingClaimsSection() {
   const adminToken = getAdminToken();
   const claims = useQuery(
     anyApi.memberLink.listPendingMemberClaims,
     adminToken ? { adminToken } : "skip",
   ) as PendingClaim[] | undefined;
+  const claimed = useQuery(
+    anyApi.memberLink.listClaimedMemberRows,
+    adminToken ? { adminToken, limit: 5000 } : "skip",
+  ) as ClaimedMembersResult | undefined;
+  const rejected = useQuery(
+    anyApi.memberLink.listRejectedMemberClaims,
+    adminToken ? { adminToken, limit: 200 } : "skip",
+  ) as RejectedClaim[] | undefined;
   const review = useAdminMutation(anyApi.memberLink.reviewMemberClaim);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [subtab, setSubtab] = useState<ClaimSubtab>("pending");
 
-  const loading = claims === undefined;
+  const loading = claims === undefined || claimed === undefined || rejected === undefined;
   const slowLoading = useSlowLoading(loading);
+  const pendingRows = claims ?? [];
+  const claimedRows = claimed?.rows ?? [];
+  const rejectedRows = rejected ?? [];
 
   async function decide(claimId: string, decision: "approved" | "rejected") {
     if (decision === "rejected" && !confirm("Tolak klaim ini?")) return;
@@ -1180,75 +1233,223 @@ function PendingClaimsSection() {
         Cek apakah akun ini benar milik member yang dipilih.
       </p>
 
+      <div className="mt-4 flex flex-wrap gap-2">
+        {(
+          [
+            ["pending", "Pending", pendingRows.length],
+            ["claimed", "Claimed", claimed?.total ?? claimedRows.length],
+            ["rejected", "Rejected", rejectedRows.length],
+          ] as const
+        ).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubtab(id)}
+            className={
+              "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+              (subtab === id
+                ? "bg-[var(--ink)] text-[var(--surface)]"
+                : "border border-[var(--line)] text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
+            }
+          >
+            {label} ({count})
+          </button>
+        ))}
+      </div>
+
       {loading && slowLoading && (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat klaim…</p>
       )}
-      {!loading && (claims?.length ?? 0) === 0 && (
-        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada klaim yang menunggu.</p>
-      )}
 
-      <div className="mt-4 space-y-3">
-        {(claims ?? []).map((claim) => (
-          <div
-            key={claim._id}
-            className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="text-sm">
-                <p className="font-semibold text-[var(--ink)]">
-                  {claim.requesterName ?? "Member"}{" "}
-                  <span className="text-[var(--ink-muted)]">
-                    ({claim.requesterEmailMasked ?? "akun login tersimpan"})
-                  </span>
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                  Alasan: {claim.matchReason}
-                  {claim.confidence ? ` · ${claim.confidence}` : ""} ·{" "}
-                  {new Date(claim.requestedAt).toLocaleString("id-ID")}
-                </p>
-                {claim.note && (
-                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">"{claim.note}"</p>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busyId === claim._id}
-                  onClick={() => decide(claim._id, "approved")}
-                  className="soft-button-primary gap-1.5 text-xs disabled:opacity-50"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === claim._id}
-                  onClick={() => decide(claim._id, "rejected")}
-                  className="soft-button-secondary gap-1.5 text-xs disabled:opacity-50"
-                >
-                  <X className="h-3.5 w-3.5" /> Reject
-                </button>
-              </div>
-            </div>
-            {claim.row && (
-              <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs">
-                <p className="font-semibold text-[var(--ink)]">Data member yang diklaim:</p>
-                <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[var(--ink-secondary)]">
-                  <span>Nama: {claim.row.displayName ?? "—"}</span>
-                  <span>Nickname: {claim.row.mlbbNickname ?? "—"}</span>
-                  <span>ID MLBB: {claim.row.mlbbId ?? "—"}</span>
-                  <span>
-                    Role/Rank: {claim.row.role ?? "—"} / {claim.row.rank ?? "—"}
-                  </span>
-                  <span>Email: {claim.row.email ?? "—"}</span>
-                  <span>Status: {claim.row.status}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      {!loading && subtab === "pending" && (
+        <PendingClaimsList claims={pendingRows} busyId={busyId} onDecide={decide} />
+      )}
+      {!loading && subtab === "claimed" && <ClaimedMembersList rows={claimedRows} />}
+      {!loading && subtab === "rejected" && <RejectedClaimsList claims={rejectedRows} />}
     </section>
   );
+}
+
+function PendingClaimsList({
+  claims,
+  busyId,
+  onDecide,
+}: {
+  claims: PendingClaim[];
+  busyId: string | null;
+  onDecide: (claimId: string, decision: "approved" | "rejected") => void;
+}) {
+  if (claims.length === 0) {
+    return <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada klaim yang menunggu.</p>;
+  }
+
+  return (
+    <div className="mt-4 space-y-3">
+      {claims.map((claim) => (
+        <div
+          key={claim._id}
+          className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <ClaimRequesterSummary
+              name={claim.requesterName}
+              emailMasked={claim.requesterEmailMasked}
+              matchReason={claim.matchReason}
+              confidence={claim.confidence}
+              timestamp={claim.requestedAt}
+              note={claim.note}
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={busyId === claim._id}
+                onClick={() => onDecide(claim._id, "approved")}
+                className="soft-button-primary gap-1.5 text-xs disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+              </button>
+              <button
+                type="button"
+                disabled={busyId === claim._id}
+                onClick={() => onDecide(claim._id, "rejected")}
+                className="soft-button-secondary gap-1.5 text-xs disabled:opacity-50"
+              >
+                <X className="h-3.5 w-3.5" /> Reject
+              </button>
+            </div>
+          </div>
+          <ClaimMemberPreview row={claim.row} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClaimedMembersList({ rows }: { rows: ClaimedMember[] }) {
+  if (rows.length === 0) {
+    return <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member yang terhubung.</p>;
+  }
+
+  return (
+    <div className="mt-4 space-y-3">
+      {rows.map((row) => (
+        <div
+          key={row.memberRowId}
+          className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-[var(--ink)]">
+                {row.memberName ?? row.mlbbName ?? row.plpUsername ?? "Member"}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                {row.plpUsername ?? "username PLP kosong"} · {row.mlbbName ?? "MLBB kosong"} ·{" "}
+                {row.city ?? "kota kosong"}
+                {row.province ? `, ${row.province}` : ""}
+              </p>
+            </div>
+            <StatusBadge status={row.status} />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs">
+            {row.claimedByAvatarUrl && (
+              <img
+                src={row.claimedByAvatarUrl}
+                alt=""
+                className="h-8 w-8 rounded-full object-cover"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="font-semibold text-[var(--ink)]">{row.claimedByDisplayName}</p>
+              <p className="text-[var(--ink-muted)]">
+                {row.claimedByUsername ?? "akun profile tersambung"} · {row.claimMethod} ·{" "}
+                {formatOptionalDate(row.claimedAt)}
+              </p>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RejectedClaimsList({ claims }: { claims: RejectedClaim[] }) {
+  if (claims.length === 0) {
+    return <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada klaim ditolak.</p>;
+  }
+
+  return (
+    <div className="mt-4 space-y-3">
+      {claims.map((claim) => (
+        <div
+          key={claim._id}
+          className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
+        >
+          <ClaimRequesterSummary
+            name={claim.requesterName}
+            emailMasked={claim.requesterEmailMasked}
+            matchReason={claim.matchReason}
+            confidence={claim.confidence}
+            timestamp={claim.rejectedAt ?? claim.requestedAt}
+            note={claim.adminNote ?? claim.note}
+          />
+          <ClaimMemberPreview row={claim.row} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClaimRequesterSummary({
+  name,
+  emailMasked,
+  matchReason,
+  confidence,
+  timestamp,
+  note,
+}: {
+  name: string | null;
+  emailMasked: string | null;
+  matchReason: string;
+  confidence: string | null;
+  timestamp: number;
+  note: string | null;
+}) {
+  return (
+    <div className="text-sm">
+      <p className="font-semibold text-[var(--ink)]">
+        {name ?? "Member"}{" "}
+        <span className="text-[var(--ink-muted)]">({emailMasked ?? "akun login tersimpan"})</span>
+      </p>
+      <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+        Alasan: {matchReason}
+        {confidence ? ` · ${confidence}` : ""} · {new Date(timestamp).toLocaleString("id-ID")}
+      </p>
+      {note && <p className="mt-1 text-xs text-[var(--ink-secondary)]">"{note}"</p>}
+    </div>
+  );
+}
+
+function ClaimMemberPreview({ row }: { row: ClaimRowDto | null }) {
+  if (!row) return null;
+  return (
+    <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs">
+      <p className="font-semibold text-[var(--ink)]">Data member:</p>
+      <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[var(--ink-secondary)]">
+        <span>Nama: {row.displayName ?? "—"}</span>
+        <span>Nickname: {row.mlbbNickname ?? "—"}</span>
+        <span>ID MLBB: {row.mlbbId ?? "—"}</span>
+        <span>
+          Role/Rank: {row.role ?? "—"} / {row.rank ?? "—"}
+        </span>
+        <span>Email: {row.email ?? row.emailMasked ?? "—"}</span>
+        <span>Status: {row.status}</span>
+      </div>
+    </div>
+  );
+}
+
+function formatOptionalDate(value: number | null): string {
+  return value ? new Date(value).toLocaleString("id-ID") : "waktu claim tidak tersimpan";
 }
 
 // ---------------------------------------------------------------------------
@@ -1485,7 +1686,10 @@ function safeJson(s: string): unknown {
 // ---------------------------------------------------------------------------
 
 type DuplicateResolverGroup = {
+  groupId: string;
   groupKey: string;
+  groupKeyMasked: string;
+  count: number;
   groupType: DuplicateReasonLocal;
   confidence: "strong" | "medium";
   suggestedCanonicalId: string | null;
@@ -1566,7 +1770,7 @@ function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
       <div className="mt-4 space-y-4">
         {groups.map((group) => (
           <DuplicateGroupCard
-            key={group.groupKey}
+            key={group.groupId}
             group={group}
             busy={busy}
             onResolve={resolveGroup}
@@ -1602,7 +1806,8 @@ function DuplicateGroupCard({
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
       <p className="text-xs font-bold tracking-wider text-amber-700 uppercase">
-        {reasonLabel[group.groupType]} · {group.confidence} · {group.rows.length} baris
+        {reasonLabel[group.groupType]} · {group.groupKeyMasked} · {group.confidence} · {group.count}{" "}
+        baris
       </p>
       <div className="mt-3 space-y-2">
         {group.rows.map((row) => {

@@ -36,6 +36,19 @@ describe("member database duplicate groups", () => {
     expect(groups).toEqual([]);
   });
 
+  it("returns an empty list instead of throwing for empty rows and non-string spreadsheet values", () => {
+    expect(() =>
+      buildUnresolvedDuplicateGroups([
+        row("a", { email: null, phone: undefined, mlbbId: 12345, plpUsername: null }),
+      ]),
+    ).not.toThrow();
+    expect(
+      buildUnresolvedDuplicateGroups([
+        row("a", { email: null, phone: undefined, mlbbId: 12345, plpUsername: null }),
+      ]),
+    ).toEqual([]);
+  });
+
   it("normalizes phone and mlbbId before grouping", () => {
     const groups = buildUnresolvedDuplicateGroups([
       row("phone-a", { phone: "0812 345" }),

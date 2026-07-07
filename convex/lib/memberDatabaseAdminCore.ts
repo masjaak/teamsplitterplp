@@ -7,12 +7,12 @@ export type DuplicateCandidateStatus =
 
 export type DuplicateCandidateRow = {
   _id: unknown;
-  displayName?: string | null;
-  plpUsername?: string | null;
-  mlbbNickname?: string | null;
-  mlbbId?: string | null;
-  email?: string | null;
-  phone?: string | null;
+  displayName?: unknown;
+  plpUsername?: unknown;
+  mlbbNickname?: unknown;
+  mlbbId?: unknown;
+  email?: unknown;
+  phone?: unknown;
   status: DuplicateCandidateStatus;
   matchedClerkUserId?: string | null;
   createdAt?: number | null;
@@ -40,23 +40,26 @@ const DUPLICATE_FIELDS: Array<{
   { type: "phone", confidence: "strong", value: (row) => normalizePhone(row.phone) },
 ];
 
-function normalizeText(value: string | null | undefined): string {
-  return (value ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+function normalizeText(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-export function normalizeEmail(value: string | null | undefined): string {
+export function normalizeEmail(value: unknown): string {
   return normalizeText(value).toLowerCase();
 }
 
-export function normalizeUsername(value: string | null | undefined): string {
+export function normalizeUsername(value: unknown): string {
   return normalizeText(value).toLowerCase();
 }
 
-export function normalizeCompact(value: string | null | undefined): string {
+export function normalizeCompact(value: unknown): string {
   return normalizeText(value).replace(/\s+/g, "").toLowerCase();
 }
 
-export function normalizePhone(value: string | null | undefined): string {
+export function normalizePhone(value: unknown): string {
   let digits = String(value ?? "").replace(/[^\d]/g, "");
   if (!digits) return "";
   if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;

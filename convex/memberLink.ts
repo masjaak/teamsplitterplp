@@ -83,9 +83,13 @@ type MemberRowDoc = {
   mlbbId?: string;
   role?: string;
   rank?: string;
+  city?: string;
+  province?: string;
   email?: string;
   status: string;
   matchedClerkUserId?: string;
+  matchedProfileId?: Id<"profiles">;
+  updatedAt?: number;
 };
 
 // Server-side STRONG exact match re-verification (auto-link gate).
@@ -117,17 +121,65 @@ function safeMemberRow(row: MemberRowDoc) {
   };
 }
 
+function safeProfile(profile: ProfileDoc | null) {
+  if (!profile) {
+    return {
+      displayName: "Akun terhubung",
+      username: null,
+      avatarUrl: null,
+    };
+  }
+  return {
+    displayName:
+      profile.whatsappName?.trim() ||
+      profile.ingameNicknameDisplay?.trim() ||
+      profile.ingameNickname?.trim() ||
+      "Akun terhubung",
+    username: profile.ingameNicknameDisplay ?? profile.ingameNickname ?? null,
+    avatarUrl: profile.avatar ?? null,
+  };
+}
+
+function safeClaimRow(row: MemberRowDoc | null) {
+  if (!row) return null;
+  return {
+    ...safeMemberRow(row),
+    city: row.city ?? null,
+    province: row.province ?? null,
+    email: row.email ?? null,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function getProfileForClaimedRow(ctx: any, row: MemberRowDoc): Promise<ProfileDoc | null> {
+  if (row.matchedProfileId) {
+    const profile = (await ctx.db.get(row.matchedProfileId)) as ProfileDoc | null;
+    if (profile) return profile;
+  }
+  if (!row.matchedClerkUserId) return null;
+  return (
+    (await ctx.db
+      .query("profiles")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .withIndex("by_clerkUserId", (q: any) => q.eq("clerkUserId", row.matchedClerkUserId!))
+      .unique()) as ProfileDoc | null
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Profile prefill (only fills EMPTY fields — never overwrites)
 // ---------------------------------------------------------------------------
 
 type ProfileDoc = {
   _id: Id<"profiles">;
+  clerkUserId: string;
   whatsappName?: string;
   ingameNickname?: string;
+  ingameNicknameDisplay?: string;
   mobileLegendId?: string;
   mainRole?: string;
   currentRank?: string;
+  avatar?: string;
 };
 
 function isEmpty(v: string | undefined): boolean {
@@ -447,7 +499,6 @@ export const listPendingMemberClaims = query({
       const row = (await ctx.db.get(claim.memberDatabaseRowId)) as MemberRowDoc | null;
       out.push({
         _id: claim._id,
-        clerkUserId: claim.clerkUserId,
         requesterName: claim.requesterName ?? null,
         requesterEmailMasked: claim.requesterEmailMasked ?? null,
         matchReason: claim.matchReason,
@@ -455,7 +506,108 @@ export const listPendingMemberClaims = query({
         note: claim.note ?? null,
         requestedAt: claim.requestedAt,
         // Admin context: safe preview + (admin-only) email of the row.
-        row: row ? { ...safeMemberRow(row), email: row.email ?? null } : null,
+        row: safeClaimRow(row),
+      });
+    }
+    return out;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Admin query: claimed rows, using the same source of truth as the Claimed stat
+// ---------------------------------------------------------------------------
+
+export const listClaimedMemberRows = query({
+  args: { adminToken: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const limit = Math.min(Math.max(args.limit ?? 5000, 1), 5000);
+    const rows = (await ctx.db
+      .query("memberDatabaseRows")
+      .withIndex("by_status", (q) => q.eq("status", "claimed"))
+      .take(limit)) as MemberRowDoc[];
+
+    const out = [];
+    for (const row of rows) {
+      const profile = await getProfileForClaimedRow(ctx, row);
+      const claims = await ctx.db
+        .query("memberClaims")
+        .withIndex("by_memberDatabaseRowId", (q) => q.eq("memberDatabaseRowId", row._id as never))
+        .collect();
+      const approvedClaim =
+        claims
+          .filter((claim) => claim.status === "approved" || claim.status === "auto_approved")
+          .sort((a, b) => (b.reviewedAt ?? b.updatedAt) - (a.reviewedAt ?? a.updatedAt))[0] ?? null;
+      const profileInfo = safeProfile(profile);
+
+      out.push({
+        memberRowId: row._id,
+        memberName: row.displayName ?? null,
+        plpUsername: row.plpUsername ?? null,
+        mlbbName: row.mlbbNickname ?? null,
+        mlbbId: row.mlbbId ?? null,
+        city: row.city ?? null,
+        province: row.province ?? null,
+        claimedAt: approvedClaim?.reviewedAt ?? row.updatedAt ?? null,
+        claimedByDisplayName: profileInfo.displayName,
+        claimedByUsername: profileInfo.username,
+        claimedByAvatarUrl: profileInfo.avatarUrl,
+        claimMethod:
+          approvedClaim?.status === "auto_approved"
+            ? "auto_match"
+            : approvedClaim?.status === "approved"
+              ? "admin_approved"
+              : "legacy/imported",
+        status: "claimed" as const,
+      });
+    }
+
+    return {
+      total: rows.length,
+      capped: rows.length >= limit,
+      rows: out,
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Admin query: rejected claims history
+// ---------------------------------------------------------------------------
+
+export const listRejectedMemberClaims = query({
+  args: { adminToken: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
+    const claims = await ctx.db
+      .query("memberClaims")
+      .withIndex("by_status", (q) => q.eq("status", "rejected"))
+      .order("desc")
+      .take(limit);
+
+    const out = [];
+    for (const claim of claims) {
+      const row = (await ctx.db.get(claim.memberDatabaseRowId)) as MemberRowDoc | null;
+      const profile = await getProfileForClaimedRow(ctx, {
+        _id: claim.memberDatabaseRowId,
+        status: "claimed",
+        matchedClerkUserId: claim.clerkUserId,
+      });
+      const profileInfo = safeProfile(profile);
+      out.push({
+        _id: claim._id,
+        requesterName: claim.requesterName ?? profileInfo.displayName,
+        requesterEmailMasked: claim.requesterEmailMasked ?? null,
+        claimedByDisplayName: profileInfo.displayName,
+        claimedByUsername: profileInfo.username,
+        claimedByAvatarUrl: profileInfo.avatarUrl,
+        matchReason: claim.matchReason,
+        confidence: claim.confidence ?? null,
+        note: claim.note ?? null,
+        adminNote: claim.adminNote ?? null,
+        requestedAt: claim.requestedAt,
+        rejectedAt: claim.reviewedAt ?? null,
+        row: safeClaimRow(row),
       });
     }
     return out;
