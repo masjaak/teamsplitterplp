@@ -42,15 +42,7 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { useSlowLoading } from "@/lib/use-slow-loading";
-import {
-  EXPORT_COLUMNS,
-  toCsv,
-  buildExportFilename,
-  groupDuplicateRows,
-  type ExportMode,
-  type DuplicateRow,
-  type DuplicateGroup,
-} from "@/lib/member-admin";
+import { EXPORT_COLUMNS, toCsv, buildExportFilename, type ExportMode } from "@/lib/member-admin";
 import {
   autoMapColumns,
   classifyImport,
@@ -135,6 +127,9 @@ class AdminAwareBoundary extends Component<
   state: { error: unknown } = { error: null };
   static getDerivedStateFromError(error: unknown) {
     return { error };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(`[Database Member] ${this.props.label} failed`, error);
   }
   render() {
     if (this.state.error == null) return this.props.children;
@@ -1203,7 +1198,7 @@ function PendingClaimsSection() {
                 <p className="font-semibold text-[var(--ink)]">
                   {claim.requesterName ?? "Member"}{" "}
                   <span className="text-[var(--ink-muted)]">
-                    ({claim.requesterEmailMasked ?? claim.clerkUserId.slice(0, 12)})
+                    ({claim.requesterEmailMasked ?? "akun login tersimpan"})
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
@@ -1288,18 +1283,14 @@ function TopStats() {
         unclaimed: number;
         claimed: number;
         duplicate: number;
+        duplicateRows: number;
+        duplicateStatusRows: number;
         needsReview: number;
         inactive: number;
+        totalImports: number;
+        pendingClaims: number;
       }
     | undefined;
-  const imports = useQuery(
-    anyApi.memberDatabase.listMemberImports,
-    adminToken ? { adminToken } : "skip",
-  ) as unknown[] | undefined;
-  const claims = useQuery(
-    anyApi.memberLink.listPendingMemberClaims,
-    adminToken ? { adminToken } : "skip",
-  ) as unknown[] | undefined;
 
   const cards: { label: string; value: number; tone?: "emerald" | "amber" | "sky" | "rose" }[] = [
     { label: "Total rows", value: stats?.total ?? 0 },
@@ -1308,8 +1299,8 @@ function TopStats() {
     { label: "Duplicate", value: stats?.duplicate ?? 0, tone: "amber" },
     { label: "Needs review", value: stats?.needsReview ?? 0, tone: "sky" },
     { label: "Inactive", value: stats?.inactive ?? 0 },
-    { label: "Total imports", value: imports?.length ?? 0 },
-    { label: "Pending claims", value: claims?.length ?? 0, tone: "rose" },
+    { label: "Total imports", value: stats?.totalImports ?? 0 },
+    { label: "Pending claims", value: stats?.pendingClaims ?? 0, tone: "rose" },
   ];
 
   return (
@@ -1493,44 +1484,43 @@ function safeJson(s: string): unknown {
 // Duplicate Resolver tab
 // ---------------------------------------------------------------------------
 
+type DuplicateResolverGroup = {
+  groupKey: string;
+  groupType: DuplicateReasonLocal;
+  confidence: "strong" | "medium";
+  suggestedCanonicalId: string | null;
+  rows: MemberRowDto[];
+};
+
+type DuplicateResolverResult = {
+  total: number;
+  duplicateRows: number;
+  capped: boolean;
+  groups: DuplicateResolverGroup[];
+};
+
 function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
   const adminToken = getAdminToken();
   const result = useQuery(
-    anyApi.memberDatabaseAdmin.listMemberRowsForExport,
-    adminToken ? { adminToken } : "skip",
-  ) as { rows: MemberRowDto[]; total: number; capped: boolean } | undefined;
+    anyApi.memberDatabaseAdmin.listDuplicateMemberGroups,
+    adminToken ? { adminToken, limit: 100 } : "skip",
+  ) as DuplicateResolverResult | undefined;
   const resolveDuplicate = useAdminMutation(anyApi.memberDatabaseAdmin.resolveMemberDuplicate);
   const markStatus = useAdminMutation(anyApi.memberDatabaseAdmin.markMemberRowStatus);
   const [busy, setBusy] = useState(false);
 
   const loading = result === undefined;
   const slowLoading = useSlowLoading(loading);
+  const groups = result?.groups ?? [];
 
-  const groups: DuplicateGroup[] = useMemo(() => {
-    const rows = (result?.rows ?? []).map(
-      (r): DuplicateRow => ({
-        id: r._id,
-        displayName: r.displayName ?? undefined,
-        plpUsername: r.plpUsername ?? undefined,
-        mlbbNickname: r.mlbbNickname ?? undefined,
-        mlbbId: r.mlbbId ?? undefined,
-        email: r.email ?? undefined,
-        phone: r.phone ?? undefined,
-        status: r.status,
-        matchedClerkUserId: undefined,
-      }),
-    );
-    return groupDuplicateRows(rows);
-  }, [result]);
-
-  async function resolveGroup(group: DuplicateGroup, canonicalId: string) {
+  async function resolveGroup(group: DuplicateResolverGroup, canonicalId: string) {
     setBusy(true);
     try {
       for (const row of group.rows) {
-        if (row.id === canonicalId) continue;
+        if (row._id === canonicalId) continue;
         await resolveDuplicate({
           canonicalRowId: canonicalId as never,
-          duplicateRowId: row.id as never,
+          duplicateRowId: row._id as never,
           mergeEmptyFields: true,
         });
       }
@@ -1570,17 +1560,14 @@ function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Mencari duplicate…</p>
       )}
       {!loading && groups.length === 0 && (
-        <p className="mt-4 text-sm text-[var(--ink-muted)]">
-          Gak ada duplicate yang kebaca. Aman, pak.
-        </p>
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Tidak ada duplicate terdeteksi.</p>
       )}
 
       <div className="mt-4 space-y-4">
         {groups.map((group) => (
           <DuplicateGroupCard
-            key={group.key}
+            key={group.groupKey}
             group={group}
-            rowsById={result?.rows ?? []}
             busy={busy}
             onResolve={resolveGroup}
             onSetStatus={setRowStatus}
@@ -1593,19 +1580,18 @@ function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
 
 function DuplicateGroupCard({
   group,
-  rowsById,
   busy,
   onResolve,
   onSetStatus,
 }: {
-  group: DuplicateGroup;
-  rowsById: MemberRowDto[];
+  group: DuplicateResolverGroup;
   busy: boolean;
-  onResolve: (group: DuplicateGroup, canonicalId: string) => void;
+  onResolve: (group: DuplicateResolverGroup, canonicalId: string) => void;
   onSetStatus: (rowId: string, status: MemberStatus) => void;
 }) {
-  const [canonicalId, setCanonicalId] = useState(group.rows[0]?.id ?? "");
-  const detailFor = (id: string) => rowsById.find((r) => r._id === id);
+  const [canonicalId, setCanonicalId] = useState(
+    group.suggestedCanonicalId ?? group.rows[0]?._id ?? "",
+  );
   const reasonLabel: Record<DuplicateReasonLocal, string> = {
     email: "Duplicate by email",
     mlbbId: "Duplicate by MLBB ID",
@@ -1616,29 +1602,28 @@ function DuplicateGroupCard({
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
       <p className="text-xs font-bold tracking-wider text-amber-700 uppercase">
-        {reasonLabel[group.reason]} · {group.rows.length} baris
+        {reasonLabel[group.groupType]} · {group.confidence} · {group.rows.length} baris
       </p>
       <div className="mt-3 space-y-2">
         {group.rows.map((row) => {
-          const d = detailFor(row.id);
           return (
             <div
-              key={row.id}
+              key={row._id}
               className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
             >
               <div className="flex items-start justify-between gap-2">
                 <label className="flex items-center gap-2">
                   <input
                     type="radio"
-                    name={`canonical-${group.key}`}
-                    checked={canonicalId === row.id}
-                    onChange={() => setCanonicalId(row.id)}
+                    name={`canonical-${group.groupKey}`}
+                    checked={canonicalId === row._id}
+                    onChange={() => setCanonicalId(row._id)}
                   />
                   <span className="font-semibold text-[var(--ink)]">
                     {row.displayName ?? row.mlbbNickname ?? "—"}
                   </span>
                   <StatusBadge status={row.status} />
-                  {d?.matchedClerkUserId && (
+                  {row.matchedClerkUserId && (
                     <span className="text-[10px] text-indigo-600">linked</span>
                   )}
                 </label>
@@ -1646,7 +1631,7 @@ function DuplicateGroupCard({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onSetStatus(row.id, "needs_review")}
+                    onClick={() => onSetStatus(row._id, "needs_review")}
                     className="rounded-md border border-[var(--line)] px-2 py-1 hover:bg-[var(--surface-frame)] disabled:opacity-50"
                   >
                     Needs review
@@ -1654,7 +1639,7 @@ function DuplicateGroupCard({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onSetStatus(row.id, "inactive")}
+                    onClick={() => onSetStatus(row._id, "inactive")}
                     className="rounded-md border border-[var(--line)] px-2 py-1 hover:bg-[var(--surface-frame)] disabled:opacity-50"
                   >
                     Inactive
@@ -1664,9 +1649,9 @@ function DuplicateGroupCard({
               <div className="mt-1 grid grid-cols-2 gap-x-4 text-[var(--ink-secondary)] sm:grid-cols-3">
                 <span>Username: {row.plpUsername ?? "—"}</span>
                 <span>ID MLBB: {row.mlbbId ?? "—"}</span>
-                <span>Role: {d?.role ?? "—"}</span>
-                <span>Rank: {d?.rank ?? "—"}</span>
-                <span>Kota: {d?.city ?? "—"}</span>
+                <span>Role: {row.role ?? "—"}</span>
+                <span>Rank: {row.rank ?? "—"}</span>
+                <span>Kota: {row.city ?? "—"}</span>
                 <span>Email: {row.email ?? "—"}</span>
               </div>
             </div>

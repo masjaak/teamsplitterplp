@@ -18,6 +18,10 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import {
+  buildUnresolvedDuplicateGroups,
+  type DuplicateCandidateStatus,
+} from "./lib/memberDatabaseAdminCore";
 
 // ---------------------------------------------------------------------------
 // Inline normalization (mirror of src/lib/member-import + member-admin)
@@ -95,6 +99,7 @@ const memberStatusValidator = v.union(
 
 const auditActionValidator = v.union(
   v.literal("import_created"),
+  v.literal("csv_imported"),
   v.literal("row_updated"),
   v.literal("row_status_changed"),
   v.literal("duplicate_marked"),
@@ -111,6 +116,7 @@ const auditActionValidator = v.union(
 type AuditInput = {
   action:
     | "import_created"
+    | "csv_imported"
     | "row_updated"
     | "row_status_changed"
     | "duplicate_marked"
@@ -146,7 +152,7 @@ export async function logMemberDatabaseAudit(ctx: any, input: AuditInput): Promi
 // Admin-safe full row projection (admin sees email/phone; rawRow only on detail).
 type RowDoc = Record<string, unknown> & {
   _id: Id<"memberDatabaseRows">;
-  status: string;
+  status: DuplicateCandidateStatus;
 };
 
 function adminRow(row: RowDoc) {
@@ -268,6 +274,40 @@ export const listMemberRowsForExport = query({
       total: filtered.length,
       capped: rows.length >= MAX_SCAN,
       rows: filtered.map(adminRow),
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Duplicate Resolver source of truth
+// ---------------------------------------------------------------------------
+
+export const listDuplicateMemberGroups = query({
+  args: {
+    adminToken: v.string(),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
+    const rows = (await ctx.db
+      .query("memberDatabaseRows")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(MAX_SCAN)) as RowDoc[];
+
+    const groups = buildUnresolvedDuplicateGroups(rows);
+    return {
+      total: groups.length,
+      duplicateRows: groups.reduce((sum, group) => sum + group.rows.length, 0),
+      capped: rows.length >= MAX_SCAN,
+      groups: groups.slice(0, limit).map((group) => ({
+        groupKey: group.groupKey,
+        groupType: group.groupType,
+        confidence: group.confidence,
+        suggestedCanonicalId: group.suggestedCanonicalId,
+        rows: group.rows.map(adminRow),
+      })),
     };
   },
 });
@@ -513,7 +553,7 @@ export const listMemberDatabaseAuditLogs = query({
           .order("desc")
           .take(limit);
 
-    return logs.map((log) => ({
+    const logRows = logs.map((log) => ({
       _id: log._id,
       action: log.action,
       actorLabel: log.actorLabel ?? null,
@@ -525,5 +565,50 @@ export const listMemberDatabaseAuditLogs = query({
       metadata: log.metadata ?? null,
       createdAt: log.createdAt,
     }));
+
+    if (args.action && args.action !== "csv_imported" && args.action !== "import_created") {
+      return logRows;
+    }
+
+    const auditedImportIds = new Set(
+      logs
+        .filter(
+          (log) =>
+            log.importId && (log.action === "csv_imported" || log.action === "import_created"),
+        )
+        .map((log) => String(log.importId)),
+    );
+    const imports = await ctx.db
+      .query("memberImports")
+      .withIndex("by_uploadedAt")
+      .order("desc")
+      .take(limit);
+    const importFallbacks = imports
+      .filter((imp) => !auditedImportIds.has(String(imp._id)))
+      .map((imp) => ({
+        _id: `import:${String(imp._id)}`,
+        action: "csv_imported",
+        actorLabel: imp.uploadedBy ?? null,
+        memberDatabaseRowId: null,
+        importId: imp._id,
+        claimId: null,
+        before: null,
+        after: null,
+        metadata: JSON.stringify({
+          fallbackSource: "memberImports",
+          fileName: imp.fileName,
+          rowCount: imp.rowCount,
+          importedCount: imp.importedCount ?? 0,
+          duplicateCount: imp.duplicateCount ?? 0,
+          needsReviewCount: imp.needsReviewCount ?? 0,
+          invalidCount: imp.invalidCount ?? 0,
+          status: imp.status,
+        }),
+        createdAt: imp.uploadedAt,
+      }));
+
+    return [...logRows, ...importFallbacks]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, limit);
   },
 });

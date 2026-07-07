@@ -20,6 +20,8 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
+import { buildUnresolvedDuplicateGroups } from "./lib/memberDatabaseAdminCore";
 
 // Hard cap on how many rows we scan/return in one query. A community
 // spreadsheet is hundreds → low thousands of rows; this keeps a single
@@ -155,7 +157,7 @@ export const finalizeMemberImport = mutation({
     invalidCount: v.number(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdmin(ctx, args.adminToken);
     const parent = await ctx.db.get(args.importId);
     if (!parent) throw new ConvexError("Import tidak ditemukan.");
 
@@ -168,6 +170,19 @@ export const finalizeMemberImport = mutation({
       invalidCount: args.invalidCount,
       skippedCount,
       updatedAt: Date.now(),
+    });
+    await logMemberDatabaseAudit(ctx, {
+      action: "csv_imported",
+      actorLabel: session.label,
+      importId: args.importId,
+      metadata: {
+        fileName: parent.fileName,
+        rowCount: parent.rowCount,
+        importedCount: args.importedCount,
+        duplicateCount: args.duplicateCount,
+        needsReviewCount: args.needsReviewCount,
+        invalidCount: args.invalidCount,
+      },
     });
     return { ok: true };
   },
@@ -234,14 +249,28 @@ export const getMemberDatabaseStats = query({
     for (const row of rows) {
       byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
     }
+    const duplicateGroups = buildUnresolvedDuplicateGroups(rows);
+    const imports = await ctx.db
+      .query("memberImports")
+      .withIndex("by_uploadedAt")
+      .order("desc")
+      .take(MAX_SCAN);
+    const pendingClaims = await ctx.db
+      .query("memberClaims")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .take(MAX_SCAN);
     return {
       total: rows.length,
       capped: rows.length >= MAX_SCAN,
       unclaimed: byStatus["unclaimed"] ?? 0,
-      duplicate: byStatus["duplicate"] ?? 0,
+      duplicate: duplicateGroups.length,
+      duplicateRows: duplicateGroups.reduce((sum, group) => sum + group.rows.length, 0),
+      duplicateStatusRows: byStatus["duplicate"] ?? 0,
       needsReview: byStatus["needs_review"] ?? 0,
       claimed: byStatus["claimed"] ?? 0,
       inactive: byStatus["inactive"] ?? 0,
+      totalImports: imports.length,
+      pendingClaims: pendingClaims.length,
     };
   },
 });

@@ -831,6 +831,7 @@ export default defineSchema({
   memberDatabaseAuditLogs: defineTable({
     action: v.union(
       v.literal("import_created"),
+      v.literal("csv_imported"),
       v.literal("row_updated"),
       v.literal("row_status_changed"),
       v.literal("duplicate_marked"),
