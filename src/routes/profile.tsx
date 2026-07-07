@@ -481,7 +481,7 @@ function ProfileReviewCard({
     roleLabel: string;
     reviewText: string;
     consentPublic: boolean;
-  }) => Promise<unknown>;
+  }) => Promise<{ adminStatus?: string; status?: string }>;
 }) {
   const [displayName, setDisplayName] = useState(defaultDisplayName);
   const [roleLabel, setRoleLabel] = useState<PublicReviewRoleLabel>("MEMBER PLP");
@@ -504,7 +504,7 @@ function ProfileReviewCard({
     }
     setSubmitting(true);
     try {
-      await submitReview({
+      const result = await submitReview({
         clerkUserId,
         displayName,
         ...(publicTag ? { publicTag } : {}),
@@ -515,7 +515,11 @@ function ProfileReviewCard({
       });
       setReviewText("");
       setConsentPublic(false);
-      toast.success("Review terkirim. Admin bisa approve sebelum tampil di landing.");
+      toast.success(
+        result.adminStatus === "security_flagged"
+          ? "Review masuk queue security review admin."
+          : "Review terkirim dan masuk queue approval admin.",
+      );
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal kirim review."));
     } finally {

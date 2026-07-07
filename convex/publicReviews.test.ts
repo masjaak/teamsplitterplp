@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildApprovedReviewPatch,
+  buildBlockedReviewPatch,
+  buildRejectedReviewPatch,
+  buildSubmittedReviewPatch,
+} from "./lib/publicReviewState";
+import {
   getAdminReviewStatus,
   isPublicReviewEligible,
   toAdminReviewPayload,
@@ -53,7 +59,7 @@ describe("public review moderation projection", () => {
     );
 
     expect(shaped.adminStatus).toBe("blocked");
-    expect(shaped.securityFlagged).toBe(false);
+    expect(shaped.securityFlagged).toBe(true);
     expect(shaped.securityReason).toBeUndefined();
   });
 
@@ -91,6 +97,64 @@ describe("public review moderation projection", () => {
 
     expect(status).toBe("security_flagged");
   });
+
+  it("projects clean submitted reviews to pending", () => {
+    const submitted = buildSubmittedReviewPatch({
+      displayName: "Pak Review",
+      publicTag: "@pakreview",
+      roleLabel: "MEMBER PLP",
+      reviewText: "Mabar jadi lebih rapi dan enak dipantau admin.",
+      now: 123,
+    });
+
+    expect(getAdminReviewStatus(submitted)).toBe("pending");
+  });
+
+  it("projects suspicious submitted reviews to security_flagged", () => {
+    const submitted = buildSubmittedReviewPatch({
+      displayName: "Pak Review",
+      publicTag: "@pakreview",
+      roleLabel: "MEMBER PLP",
+      reviewText: "<img src=x onerror=alert(1)>",
+      securityReason: "reviewText: html tag",
+      now: 123,
+    });
+
+    expect(getAdminReviewStatus(submitted)).toBe("security_flagged");
+  });
+
+  it("projects approve mutation results to approved", () => {
+    expect(
+      getAdminReviewStatus({
+        ...buildApprovedReviewPatch({ now: 123, moderatedBy: "admin" }),
+        displayName: "Pak Review",
+        roleLabel: "Member PLP",
+        reviewText: "Mabar jadi lebih rapi dan jelas.",
+      }),
+    ).toBe("approved");
+  });
+
+  it("projects reject mutation results to rejected", () => {
+    expect(
+      getAdminReviewStatus({
+        ...buildRejectedReviewPatch({ now: 123, moderatedBy: "admin" }),
+        displayName: "Pak Review",
+        roleLabel: "Member PLP",
+        reviewText: "Mabar jadi lebih rapi dan jelas.",
+      }),
+    ).toBe("rejected");
+  });
+
+  it("projects block mutation results to blocked", () => {
+    expect(
+      getAdminReviewStatus({
+        ...buildBlockedReviewPatch({ now: 123, moderatedBy: "admin" }),
+        displayName: "Pak Review",
+        roleLabel: "Member PLP",
+        reviewText: "Mabar jadi lebih rapi dan jelas.",
+      }),
+    ).toBe("blocked");
+  });
 });
 
 describe("public review eligibility", () => {
@@ -109,8 +173,10 @@ describe("public review eligibility", () => {
   });
 
   it("excludes rejected, blocked, hidden, inactive, and security flagged reviews", () => {
+    expect(isPublicReviewEligible({ ...approvedReview, status: "pending" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "rejected" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "blocked" })).toBe(false);
+    expect(isPublicReviewEligible({ ...approvedReview, status: "security_flagged" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, isVisible: false })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, active: false })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, isActive: false })).toBe(false);

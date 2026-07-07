@@ -16,6 +16,11 @@ import {
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import {
+  countAdminReviews,
+  filterAdminReviews,
+  type PublicReviewAdminStatus,
+} from "@/lib/public-review-admin";
 import { PUBLIC_REVIEW_ROLE_LABELS } from "@/lib/publicReviewRoles";
 
 type LandingAssetRow = {
@@ -52,24 +57,27 @@ type PublicReviewAdminRow = {
   id?: string;
   reviewId?: string;
   displayName: string;
+  username?: string;
   publicTag?: string;
   avatarUrl?: string;
   roleLabel: string;
   reviewText: string;
   consentPublic: boolean;
-  status: "pending" | "approved" | "rejected" | "security_flagged";
-  adminStatus: "pending" | "approved" | "rejected" | "security_flagged" | "blocked";
+  status: "pending" | "approved" | "rejected" | "security_flagged" | "blocked";
+  adminStatus: PublicReviewAdminStatus;
   isVisible: boolean;
+  active?: boolean;
   securityFlagged?: boolean;
   securityReason?: string;
   rejectedReason?: string;
+  blockedReason?: string;
   createdAt: number;
   moderatedAt?: number;
   approvedAt?: number;
+  rejectedAt?: number;
+  blockedAt?: number;
   updatedAt: number;
 };
-
-type PublicReviewAdminStatus = PublicReviewAdminRow["adminStatus"];
 
 type LandingContentView = "landing-assets" | "review-approval";
 
@@ -98,32 +106,11 @@ export function LandingContentAdminSection({
   const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminStatus | "all">("all");
 
   const reviewCounts = useMemo(() => {
-    const rows = reviews ?? [];
-    return {
-      pending: rows.filter((row) => row.adminStatus === "pending").length,
-      approved: rows.filter((row) => row.adminStatus === "approved").length,
-      rejected: rows.filter((row) => row.adminStatus === "rejected").length,
-      blocked: rows.filter((row) => row.adminStatus === "blocked").length,
-      securityFlagged: rows.filter((row) => row.adminStatus === "security_flagged").length,
-    };
+    return countAdminReviews(reviews ?? []);
   }, [reviews]);
 
   const sortedReviews = useMemo(() => {
-    const rows = (reviews ?? []).filter((row) =>
-      reviewFilter === "all" ? true : row.adminStatus === reviewFilter,
-    );
-    return [...rows].sort((a, b) => {
-      const statusRank = {
-        security_flagged: 0,
-        pending: 1,
-        approved: 2,
-        rejected: 3,
-        blocked: 4,
-      };
-      const rankDelta = statusRank[a.adminStatus] - statusRank[b.adminStatus];
-      if (rankDelta !== 0) return rankDelta;
-      return b.updatedAt - a.updatedAt;
-    });
+    return filterAdminReviews(reviews ?? [], reviewFilter);
   }, [reviewFilter, reviews]);
 
   async function updateReviewStatus(id: string, status: PublicReviewAdminRow["status"]) {
@@ -341,7 +328,7 @@ export function LandingContentAdminSection({
                             </span>
                           ) : null}
                           <p className="truncate text-sm font-normal text-[var(--ink)]">
-                            {review.publicTag ?? review.displayName}
+                            {review.username ?? review.publicTag ?? review.displayName}
                           </p>
                           <p className="text-xs text-[var(--ink-muted)]">
                             {review.roleLabel}
@@ -398,6 +385,18 @@ export function LandingContentAdminSection({
                       <div className="mt-3 rounded-xl border border-rose-500/25 bg-white/60 p-3 text-xs text-rose-800">
                         <p className="font-bold">Reason</p>
                         <p className="mt-1">{review.securityReason ?? "Suspicious user text"}</p>
+                      </div>
+                    ) : null}
+                    {review.adminStatus === "rejected" && review.rejectedReason ? (
+                      <div className="mt-3 rounded-xl border border-rose-500/20 bg-white/60 p-3 text-xs text-rose-800">
+                        <p className="font-bold">Rejected reason</p>
+                        <p className="mt-1">{review.rejectedReason}</p>
+                      </div>
+                    ) : null}
+                    {review.adminStatus === "blocked" && review.blockedReason ? (
+                      <div className="mt-3 rounded-xl border border-zinc-500/20 bg-white/60 p-3 text-xs text-zinc-800">
+                        <p className="font-bold">Blocked reason</p>
+                        <p className="mt-1">{review.blockedReason}</p>
                       </div>
                     ) : null}
                     <div className="mt-3 grid grid-cols-2 gap-2">
