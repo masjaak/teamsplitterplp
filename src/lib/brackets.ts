@@ -2,6 +2,7 @@
 import { anyApi } from "convex/server";
 import { getConvexClient } from "./convex";
 import { adminMutation } from "./admin-auth";
+import { getTournamentFormat, type TournamentFormat } from "./tournament-format";
 
 const api = anyApi;
 
@@ -14,13 +15,27 @@ export type BracketRow = {
   championTeamName?: string;
   createdAt: number;
   updatedAt: number;
-  /** Phase 8 — "single_elimination" | "double_elimination" (absent = single). */
+  /** Legacy mirror of tournamentFormat. Missing legacy rows default via getTournamentFormat(). */
   bracketMode?: string;
+  /** Canonical tournament format. Missing legacy rows default through getTournamentFormat(). */
+  tournamentFormat?: string;
   /** "random" | "manual" | "seeded" */
   creationMode?: string;
   /** Phase 8.1 — Tournament Builder. */
   teamCount?: number;
   slotCount?: number;
+};
+
+export type RoundRobinStandingRow = {
+  teamName: string;
+  played: number;
+  win: number;
+  loss: number;
+  points: number;
+  gameWin: number;
+  gameLoss: number;
+  scoreDiff: number;
+  rank: number;
 };
 
 export type BracketMatchRow = {
@@ -71,10 +86,15 @@ function client() {
 
 export async function getBracketBoard(
   roomCode: string,
-): Promise<{ bracket: BracketRow | null; matches: BracketMatchRow[] }> {
+): Promise<{
+  bracket: BracketRow | null;
+  matches: BracketMatchRow[];
+  standings: RoundRobinStandingRow[];
+}> {
   return (await client().query(api.brackets.getBracketBoard, { roomCode })) as {
     bracket: BracketRow | null;
     matches: BracketMatchRow[];
+    standings: RoundRobinStandingRow[];
   };
 }
 
@@ -82,10 +102,12 @@ export async function createBracketFromGeneratedTeams(input: {
   roomCode: string;
   title: string;
   teamNames: string[];
-  /** Phase 8 — "single_elimination" | "double_elimination". Default single. */
-  bracketMode?: "single_elimination" | "double_elimination";
+  /** Legacy mirror of tournamentFormat. */
+  bracketMode?: TournamentFormat;
+  tournamentFormat?: TournamentFormat;
   /** "random" | "manual" — `teamNames` order IS the seeding for manual. */
   creationMode?: "random" | "manual";
+  replaceExisting?: boolean;
 }): Promise<{ bracketId: string }> {
   return (await adminMutation(
     api.brackets.createBracketFromGeneratedTeams,
@@ -105,8 +127,10 @@ export async function createTournamentStructure(input: {
   roomCode: string;
   title: string;
   teamCount: number;
-  bracketMode?: "single_elimination" | "double_elimination";
+  bracketMode?: Exclude<TournamentFormat, "round_robin">;
+  tournamentFormat?: Exclude<TournamentFormat, "round_robin">;
   creationMode?: "random" | "manual" | "seeded";
+  replaceExisting?: boolean;
 }): Promise<{ bracketId: string; slotCount: number; byeCount: number }> {
   return (await adminMutation(api.brackets.createTournamentStructure, input)) as {
     bracketId: string;
@@ -233,9 +257,10 @@ export function formatBracketWhatsApp(
   }
   const grouped = groupByRound(matches);
   const totalRounds = Math.max(...grouped.keys());
+  const isRoundRobin = getTournamentFormat(bracket) === "round_robin";
   const sortedRounds = [...grouped.keys()].sort((a, b) => a - b);
   for (const r of sortedRounds) {
-    lines.push(roundLabel(r, totalRounds));
+    lines.push(isRoundRobin ? `Round ${r}` : roundLabel(r, totalRounds));
     const list = grouped.get(r) ?? [];
     for (const m of list) {
       if (m.status === "Bye") {

@@ -5,6 +5,7 @@ import { anyApi } from "convex/server";
 import { Crown, Trophy } from "lucide-react";
 import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import type { BracketRow } from "@/lib/brackets";
+import { getTournamentFormat, tournamentFormatShortLabel } from "@/lib/tournament-format";
 
 export const Route = createFileRoute("/t")({
   head: () => ({
@@ -86,7 +87,7 @@ function TournamentPortal() {
                       </span>
                       {bracket && (
                         <span className="rounded-full border border-[var(--line-strong)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink-secondary)]">
-                          {bracket.bracketMode === "double_elimination" ? "Double Elim" : "Single Elim"}
+                          {tournamentFormatShortLabel(getTournamentFormat(bracket))}
                         </span>
                       )}
                     </div>

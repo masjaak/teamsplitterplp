@@ -203,9 +203,10 @@ export default defineSchema({
     championTeamName: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
-    // Phase 8 — tournament engine. Optional so every existing bracket
-    // (which has none of these) keeps working as single-elimination.
+    // Tournament engine. Optional so existing rows without a format
+    // resolve through getTournamentFormat() as double-elimination.
     bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    tournamentFormat: v.optional(v.string()), // "double_elimination" | "single_elimination" | "round_robin"
     creationMode: v.optional(v.string()), // "random" | "manual" | "seeded"
     // Phase 8.1 — Tournament Builder. Optional; legacy brackets omit these.
     teamCount: v.optional(v.number()), // intended team count (e.g. 10)

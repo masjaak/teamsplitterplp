@@ -7,6 +7,14 @@ import {
   buildDoubleEliminationStructure,
   isPowerOfTwo,
 } from "./double_elim_builder";
+import { buildRoundRobinStructure } from "./round_robin_builder";
+import { computeRoundRobinStandings } from "./round_robin_standings";
+import {
+  getTournamentFormat,
+  isTournamentFormat,
+  tournamentFormatLabel,
+  type TournamentFormat,
+} from "./tournament_format";
 import { nextPow2, seedPositions, isPow2 } from "./seed_positions";
 import { canSwapMatchTeam } from "./swap_match_team_guard";
 import { validateTeamName } from "../src/lib/team-name-validation";
@@ -47,6 +55,33 @@ const MATCH_STATUS = {
 } as const;
 
 type Doc = { _id: unknown };
+
+function normalizeRequestedFormat(value: unknown): TournamentFormat {
+  if (isTournamentFormat(value)) return value;
+  return "double_elimination";
+}
+
+async function finishRoundRobinIfComplete(
+  ctx: { db: any },
+  bracketId: unknown,
+): Promise<void> {
+  const bracket = await ctx.db.get(bracketId);
+  if (!bracket) return;
+  const matches = await ctx.db
+    .query("bracketMatches")
+    .withIndex("by_bracketId", (q: any) => q.eq("bracketId", bracketId))
+    .collect();
+  if (matches.length === 0) return;
+  const allFinished = matches.every(
+    (m: any) => m.status === MATCH_STATUS.Finished || m.status === MATCH_STATUS.Bye,
+  );
+  const standings = computeRoundRobinStandings(matches);
+  await ctx.db.patch(bracket._id, {
+    status: allFinished ? BRACKET_STATUS.Finished : BRACKET_STATUS.Active,
+    championTeamName: allFinished ? standings[0]?.teamName : undefined,
+    updatedAt: Date.now(),
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -107,7 +142,14 @@ export const getBracketBoard = query({
       if (a.round !== b.round) return a.round - b.round;
       return a.matchNumber - b.matchNumber;
     });
-    return { bracket, matches };
+    return {
+      bracket,
+      matches,
+      standings:
+        getTournamentFormat(bracket) === "round_robin"
+          ? computeRoundRobinStandings(matches)
+          : [],
+    };
   },
 });
 
@@ -145,31 +187,54 @@ export const createBracketFromGeneratedTeams = mutation({
     roomCode: v.string(),
     title: v.string(),
     teamNames: v.array(v.string()),
-    // Phase 8 — optional. Omitted → single elimination (unchanged path).
-    bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    // Tournament format. Omitted → double_elimination for legacy compatibility.
+    bracketMode: v.optional(v.string()), // legacy mirror of tournamentFormat
+    tournamentFormat: v.optional(v.string()),
     creationMode: v.optional(v.string()), // "random" | "manual"
+    replaceExisting: v.optional(v.boolean()),
   },
-  handler: async (ctx, { adminToken, roomCode, title, teamNames, bracketMode, creationMode }) => {
+  handler: async (
+    ctx,
+    {
+      adminToken,
+      roomCode,
+      title,
+      teamNames,
+      bracketMode,
+      tournamentFormat,
+      creationMode,
+      replaceExisting,
+    },
+  ) => {
     await requireAdmin(ctx, adminToken);
     if (teamNames.length < 2) {
       throw new ConvexError("Butuh minimal 2 team untuk generate bracket.");
     }
-    const isDouble = bracketMode === "double_elimination";
-    if (isDouble && !isPowerOfTwo(teamNames.length)) {
+    const requestedFormat = normalizeRequestedFormat(tournamentFormat ?? bracketMode);
+    if (requestedFormat === "double_elimination" && !isPowerOfTwo(teamNames.length)) {
       throw new ConvexError(
         "Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).",
       );
     }
 
-    // Reset any prior bracket for this room.
+    const existing = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (existing && !replaceExisting) {
+      throw new ConvexError(
+        "Bracket sudah dibuat. Reset bracket dulu kalau memang mau generate ulang.",
+      );
+    }
     await deleteAllBracketsForRoom(ctx, roomCode);
 
     const now = Date.now();
     const bracketId = await ctx.db.insert("brackets", {
       roomCode,
       title: title.trim() || "Bracket Mabar",
-      mode: isDouble ? "Double Elimination" : "Single Elimination",
-      bracketMode: isDouble ? "double_elimination" : "single_elimination",
+      mode: tournamentFormatLabel(requestedFormat),
+      tournamentFormat: requestedFormat,
+      bracketMode: requestedFormat,
       creationMode: creationMode === "manual" ? "manual" : "random",
       status: BRACKET_STATUS.Active,
       createdAt: now,
@@ -190,9 +255,12 @@ export const createBracketFromGeneratedTeams = mutation({
       loserNextMatchNumber?: number;
       loserNextSlot?: "A" | "B";
     };
-    const seeds: Seed[] = isDouble
-      ? buildDoubleEliminationStructure(teamNames).matches
-      : buildSingleEliminationStructure(teamNames).matches;
+    const seeds: Seed[] =
+      requestedFormat === "double_elimination"
+        ? buildDoubleEliminationStructure(teamNames).matches
+        : requestedFormat === "round_robin"
+          ? buildRoundRobinStructure(teamNames).matches
+          : buildSingleEliminationStructure(teamNames).matches;
 
     const idByMatchNumber = new Map<number, unknown>();
     for (const seed of seeds) {
@@ -204,7 +272,8 @@ export const createBracketFromGeneratedTeams = mutation({
         teamAName: seed.teamA,
         teamBName: seed.teamB,
         status: MATCH_STATUS.Upcoming,
-        bracketSection: seed.section,
+        bracketSection:
+          requestedFormat === "round_robin" ? "round_robin" : seed.section,
         createdAt: now,
         updatedAt: now,
       });
@@ -265,6 +334,8 @@ export const updateMatchResult = mutation({
     if (winnerTeamName !== match.teamAName && winnerTeamName !== match.teamBName) {
       throw new ConvexError("Winner harus salah satu dari Team A atau Team B.");
     }
+    const matchBracket = await ctx.db.get(match.bracketId);
+    const format = getTournamentFormat(matchBracket);
     const loser =
       winnerTeamName === match.teamAName ? match.teamBName : match.teamAName;
 
@@ -276,6 +347,11 @@ export const updateMatchResult = mutation({
       status: MATCH_STATUS.Finished,
       updatedAt: Date.now(),
     });
+
+    if (format === "round_robin") {
+      await finishRoundRobinIfComplete(ctx, match.bracketId);
+      return null;
+    }
 
     await propagateWinner(ctx, matchId, winnerTeamName);
     if (loser) await propagateLoser(ctx, matchId, loser);
@@ -292,6 +368,8 @@ export const resetMatchResult = mutation({
     if (match.status === MATCH_STATUS.Bye) {
       throw new ConvexError("BYE tidak bisa di-reset.");
     }
+    const matchBracket = await ctx.db.get(match.bracketId);
+    const format = getTournamentFormat(matchBracket);
     const oldWinner = match.winnerTeamName;
     const oldLoser = match.loserTeamName;
     await ctx.db.patch(matchId, {
@@ -302,6 +380,16 @@ export const resetMatchResult = mutation({
       status: MATCH_STATUS.Upcoming,
       updatedAt: Date.now(),
     });
+    if (format === "round_robin") {
+      if (matchBracket) {
+        await ctx.db.patch(matchBracket._id, {
+          status: BRACKET_STATUS.Active,
+          championTeamName: undefined,
+          updatedAt: Date.now(),
+        });
+      }
+      return null;
+    }
     // Cascade-clear: this match's winner had been propagated into a
     // pre-existing downstream slot; we need to remove it (and revert
     // any further-downstream matches that already finished using it
@@ -835,26 +923,53 @@ export const createTournamentStructure = mutation({
     roomCode: v.string(),
     title: v.string(),
     teamCount: v.number(),
-    bracketMode: v.optional(v.string()), // "single_elimination" | "double_elimination"
+    bracketMode: v.optional(v.string()), // legacy mirror of tournamentFormat
+    tournamentFormat: v.optional(v.string()),
     creationMode: v.optional(v.string()), // "random" | "manual" | "seeded"
+    replaceExisting: v.optional(v.boolean()),
   },
-  handler: async (ctx, { adminToken, roomCode, title, teamCount, bracketMode, creationMode }) => {
+  handler: async (
+    ctx,
+    {
+      adminToken,
+      roomCode,
+      title,
+      teamCount,
+      bracketMode,
+      tournamentFormat,
+      creationMode,
+      replaceExisting,
+    },
+  ) => {
     await requireAdmin(ctx, adminToken);
     if (teamCount < 2) throw new ConvexError("Butuh minimal 2 team.");
-    const isDouble = bracketMode === "double_elimination";
-    if (isDouble && !isPowerOfTwo(teamCount)) {
+    const requestedFormat = normalizeRequestedFormat(tournamentFormat ?? bracketMode);
+    if (requestedFormat === "round_robin") {
+      throw new ConvexError("Round robin harus dibuat dari daftar team, bukan struktur slot.");
+    }
+    if (requestedFormat === "double_elimination" && !isPowerOfTwo(teamCount)) {
       throw new ConvexError("Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).");
     }
-    const B = isDouble ? teamCount : nextPow2(teamCount);
+    const B = requestedFormat === "double_elimination" ? teamCount : nextPow2(teamCount);
     const byeCount = B - teamCount;
 
+    const existing = await ctx.db
+      .query("brackets")
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
+      .unique();
+    if (existing && !replaceExisting) {
+      throw new ConvexError(
+        "Bracket sudah dibuat. Reset bracket dulu kalau memang mau generate ulang.",
+      );
+    }
     await deleteAllBracketsForRoom(ctx, roomCode);
     const now = Date.now();
     const bracketId = await ctx.db.insert("brackets", {
       roomCode,
       title: title.trim() || "Bracket Mabar",
-      mode: isDouble ? "Double Elimination" : "Single Elimination",
-      bracketMode: isDouble ? "double_elimination" : "single_elimination",
+      mode: tournamentFormatLabel(requestedFormat),
+      tournamentFormat: requestedFormat,
+      bracketMode: requestedFormat,
       creationMode: creationMode ?? "manual",
       teamCount,
       slotCount: B,
@@ -864,10 +979,10 @@ export const createTournamentStructure = mutation({
     });
 
     const placeholders = Array.from({ length: B }, (_, i) => `__s${i}__`);
-    const seeds: BuilderSeed[] = isDouble
+    const seeds: BuilderSeed[] = requestedFormat === "double_elimination"
       ? buildDoubleEliminationStructure(placeholders).matches
       : buildSingleEliminationStructure(placeholders).matches;
-    const sp = !isDouble && byeCount > 0 ? seedPositions(B) : null;
+    const sp = requestedFormat === "single_elimination" && byeCount > 0 ? seedPositions(B) : null;
 
     const idByMatchNumber = new Map<number, unknown>();
     let r1Index = 0;

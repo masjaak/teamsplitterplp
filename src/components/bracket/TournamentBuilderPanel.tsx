@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Trophy, Shuffle, ListOrdered, Play, RotateCcw, Plus, Sparkles } from "lucide-react";
 import type { Player } from "@/lib/players";
 import {
+  createBracketFromGeneratedTeams,
   createTournamentStructure,
   assignTeamToSlot,
   autoAssignTeams,
@@ -11,6 +12,11 @@ import {
   type BracketRow,
   type BracketMatchRow,
 } from "@/lib/brackets";
+import {
+  getTournamentFormat,
+  tournamentFormatLabel,
+  type TournamentFormat,
+} from "@/lib/tournament-format";
 import { groupRegisteredTeams } from "@/lib/team-registration";
 import { extractErrorMessage } from "@/lib/errors";
 import { readManualPool, writeManualPool, clearManualPool } from "@/lib/manual-pool-store";
@@ -64,33 +70,95 @@ export function TournamentBuilderPanel({
       onChanged={onChanged}
     />
   ) : (
-    <CreatePanel roomCode={roomCode} roomTitle={roomTitle} onChanged={onChanged} />
+    <CreatePanel
+      roomCode={roomCode}
+      roomTitle={roomTitle}
+      players={players}
+      brandedTeamNames={brandedTeamNames}
+      onChanged={onChanged}
+    />
   );
 }
 
 function CreatePanel({
   roomCode,
   roomTitle,
+  players,
+  brandedTeamNames,
   onChanged,
 }: {
   roomCode: string;
   roomTitle: string;
+  players: Player[];
+  brandedTeamNames: string[];
   onChanged: () => void;
 }) {
   const [count, setCount] = useState(8);
+  const [format, setFormat] = useState<TournamentFormat>("double_elimination");
   const [busy, setBusy] = useState(false);
+  const [manualName, setManualName] = useState("");
+  const [manualPool, setManualPool] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    return readManualPool(`${roomCode}-create`, window.localStorage);
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    writeManualPool(`${roomCode}-create`, manualPool, window.localStorage);
+  }, [roomCode, manualPool]);
+
+  const registeredNames = useMemo(
+    () => groupRegisteredTeams(players).map((t) => t.teamName),
+    [players],
+  );
+  const pool = useMemo(() => {
+    const set = new Set<string>();
+    [...registeredNames, ...brandedTeamNames, ...manualPool].forEach((n) => {
+      const t = n.trim();
+      if (t) set.add(t);
+    });
+    return [...set];
+  }, [registeredNames, brandedTeamNames, manualPool]);
+
+  const isDoubleInvalid =
+    format === "double_elimination" && !(count >= 4 && (count & (count - 1)) === 0);
 
   const create = async () => {
+    if (isDoubleInvalid) {
+      toast.error("Double Elimination butuh 4, 8, 16, 32, atau 64 team.");
+      return;
+    }
     setBusy(true);
     try {
-      await createTournamentStructure({
-        roomCode,
-        title: `Bracket ${roomTitle}`,
-        teamCount: count,
-        bracketMode: "double_elimination",
-        creationMode: "manual",
-      });
-      toast.success("Struktur Double Elimination dibuat. Assign team ke slot.");
+      if (format === "round_robin") {
+        if (pool.length < 2) {
+          toast.error("Round Robin butuh minimal 2 team di pool.");
+          return;
+        }
+        await createBracketFromGeneratedTeams({
+          roomCode,
+          title: `Bracket ${roomTitle}`,
+          teamNames: pool,
+          tournamentFormat: "round_robin",
+          bracketMode: "round_robin",
+          creationMode: "manual",
+        });
+        if (typeof window !== "undefined") {
+          clearManualPool(`${roomCode}-create`, window.localStorage);
+        }
+        setManualPool([]);
+        toast.success("Jadwal Round Robin dibuat.");
+      } else {
+        await createTournamentStructure({
+          roomCode,
+          title: `Bracket ${roomTitle}`,
+          teamCount: count,
+          tournamentFormat: format,
+          bracketMode: format,
+          creationMode: "manual",
+        });
+        toast.success(`Struktur ${tournamentFormatLabel(format)} dibuat. Assign team ke slot.`);
+      }
       onChanged();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal buat struktur."));
@@ -109,30 +177,114 @@ function CreatePanel({
         Buat struktur bracket sebelum team siap. Slot kosong (TBD) bisa diisi belakangan.
       </p>
 
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <div>
+          <label className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Format Turnamen
+          </label>
+          <SoftSelect
+            value={format}
+            onValueChange={(v) => setFormat(v as TournamentFormat)}
+            size="sm"
+          >
+            <SoftSelectItem value="double_elimination">Double Elimination</SoftSelectItem>
+            <SoftSelectItem value="single_elimination">Single Elimination</SoftSelectItem>
+            <SoftSelectItem value="round_robin">Round Robin</SoftSelectItem>
+          </SoftSelect>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Jumlah Team
+          </label>
+          <SoftSelect
+            value={String(count)}
+            onValueChange={(v) => setCount(Number(v))}
+            size="sm"
+          >
+            {COUNTS.map((n) => (
+              <SoftSelectItem key={n} value={String(n)}>
+                {n}
+              </SoftSelectItem>
+            ))}
+          </SoftSelect>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          Jumlah Team
+          Preview
         </span>
-        <SoftSelect value={String(count)} onValueChange={(v) => setCount(Number(v))} size="sm">
-          {COUNTS.map((n) => (
-            <SoftSelectItem key={n} value={String(n)}>
-              {n}
-            </SoftSelectItem>
-          ))}
-        </SoftSelect>
-        <span className="text-xs text-[var(--ink-muted)]">→ {count} slot · Double Elimination</span>
+        <span className="text-xs text-[var(--ink-muted)]">
+          {format === "round_robin"
+            ? `${pool.length} team dari pool · ${Math.max(0, (pool.length * (pool.length - 1)) / 2)} match`
+            : `→ ${format === "single_elimination" ? nextPowerOfTwoLabel(count) : count} slot · ${tournamentFormatLabel(format)}`}
+        </span>
       </div>
+
+      {isDoubleInvalid && (
+        <p className="rounded-[10px] border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Double Elimination butuh jumlah team 4, 8, 16, 32, atau 64.
+        </p>
+      )}
+
+      {format === "round_robin" && (
+        <div className="space-y-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-3">
+          <div className="text-xs text-[var(--ink-muted)]">
+            Pool: {pool.length} team. Semua team akan bertemu sekali. Tidak ada bracket
+            eliminasi.
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              value={manualName}
+              onChange={(e) => setManualName(e.target.value)}
+              maxLength={TEAM_NAME_MAX_LENGTH}
+              placeholder="Tambah nama team ke pool"
+              className="soft-select h-8 flex-1 rounded-[8px] border border-[var(--line-strong)] bg-[var(--surface-frame)] px-2 text-xs text-[var(--ink)]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const result = validateTeamName(manualName);
+                if (!result.ok) {
+                  toast.error(result.message);
+                  return;
+                }
+                const cleaned = result.cleaned;
+                if (pool.some((p) => p.toLowerCase() === cleaned.toLowerCase())) {
+                  toast.error("Team sudah ada di pool.");
+                  return;
+                }
+                setManualPool((p) => [...p, cleaned]);
+                setManualName("");
+              }}
+              className="soft-button-secondary gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" /> Tambah
+            </button>
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
         onClick={create}
-        disabled={busy}
+        disabled={busy || isDoubleInvalid}
         className="inline-flex w-full items-center justify-center rounded-[10px] border border-[var(--ink)] bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:border-[var(--ink-secondary)] hover:bg-[var(--ink-secondary)] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >
-        {busy ? "Membuat..." : "Buat Struktur Bracket"}
+        {busy
+          ? "Membuat..."
+          : format === "round_robin"
+            ? "Generate Round Robin"
+            : "Buat Struktur Bracket"}
       </button>
     </div>
   );
+}
+
+function nextPowerOfTwoLabel(n: number): number {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
 }
 
 function AssignmentPanel({
@@ -338,7 +490,8 @@ function AssignmentPanel({
         <div className="flex items-center gap-2 text-[var(--ink-muted)]">
           <Trophy className="h-4 w-4" />
           <span className="text-xs font-semibold tracking-wider uppercase">
-            Assign Teams — {bracket.teamCount} team / {bracket.slotCount} slot
+            Assign Teams — {tournamentFormatLabel(getTournamentFormat(bracket))} ·{" "}
+            {bracket.teamCount} team / {bracket.slotCount} slot
           </span>
         </div>
         <button onClick={reset} disabled={busy} className="soft-button-secondary gap-1.5">

@@ -21,7 +21,13 @@ import { MOODS, type Mood } from "@/lib/mood";
 import { getRoomByCode, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { formatRoomSchedule, formatTimeInTz, getRoomEffectiveStatus } from "@/lib/roomTime";
 import { detectViewerTz } from "@/lib/viewer-tz";
-import { groupByRound, roundLabel, type BracketRow, type BracketMatchRow } from "@/lib/brackets";
+import {
+  groupByRound,
+  roundLabel,
+  type BracketRow,
+  type BracketMatchRow,
+  type RoundRobinStandingRow,
+} from "@/lib/brackets";
 import {
   computeBracketPublicDisplay,
   type BracketPublicDisplay,
@@ -73,6 +79,7 @@ import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { canAccessMemberFeature, getCanonicalMemberStatus } from "@/lib/member-status";
+import { getTournamentFormat } from "@/lib/tournament-format";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -173,7 +180,13 @@ function RoomFormInner() {
   const bracketRaw = useQuery(
     anyApi.brackets.getBracketBoard,
     queryArgs as { roomCode: string },
-  ) as { bracket: BracketRow | null; matches: BracketMatchRow[] } | undefined;
+  ) as
+    | {
+        bracket: BracketRow | null;
+        matches: BracketMatchRow[];
+        standings?: RoundRobinStandingRow[];
+      }
+    | undefined;
   const teamSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
@@ -628,6 +641,7 @@ function RoomFormInner() {
                 <PublicBracketSection
                   bracket={bracket.bracket}
                   matches={bracket.matches}
+                  standings={bracket.standings ?? []}
                   players={players}
                   roomTitle={room.title}
                   roomCode={roomCode}
@@ -1785,6 +1799,7 @@ function PlayerCompactRow({ player }: { player: Player }) {
 function PublicBracketSectionImpl({
   bracket,
   matches,
+  standings,
   players,
   roomTitle,
   roomCode,
@@ -1795,6 +1810,7 @@ function PublicBracketSectionImpl({
 }: {
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
+  standings: RoundRobinStandingRow[];
   players: Player[];
   roomTitle: string;
   roomCode: string;
@@ -1856,7 +1872,9 @@ function PublicBracketSectionImpl({
   // Legacy data → list view is more useful (no progression to draw).
   // Memoised so the effect below stabilises and doesn't loop.
   const legacy = useMemo(() => isLegacyBracket(matches), [matches]);
-  const isDE = bracket?.bracketMode === "double_elimination";
+  const tournamentFormat = getTournamentFormat(bracket);
+  const isDE = tournamentFormat === "double_elimination";
+  const isRoundRobin = tournamentFormat === "round_robin";
   // One-time switch: if the bracket is legacy, flip the toggle to
   // List so the default render is the existing card schedule. Admin
   // can still flip to Board (will show the legacy warning banner).
@@ -1931,7 +1949,7 @@ function PublicBracketSectionImpl({
       {/* Board / List toggle. Two-button pill, NOT a native select.
        *  Board is the default for true tournament data; List is the
        *  default + only useful view for legacy single-round data. */}
-      {!legacy && (
+      {!legacy && !isRoundRobin && (
         <div
           role="tablist"
           aria-label="Tampilan jadwal"
@@ -2007,7 +2025,13 @@ function PublicBracketSectionImpl({
             </button>
           </div>
         ))}
-      {viewMode === "board" && !legacy ? (
+      {isRoundRobin ? (
+        <RoundRobinEmbeddedPublic
+          matches={matches}
+          standings={standings}
+          onTeamClick={setLineupTeam}
+        />
+      ) : viewMode === "board" && !legacy ? (
         <div className="mt-3">
           {isDE ? (
             <DoubleElimBoard
@@ -2373,4 +2397,100 @@ function RosterColumn({ name, players }: { name?: string; players: Player[] }) {
 // `players`, `bracket.matches`, `roomTitle`, `roomCode` — so the
 // default shallow-equality bail-out is safe and effective.
 const PublicBracketSection = memo(PublicBracketSectionImpl);
+
+function RoundRobinEmbeddedPublic({
+  matches,
+  standings,
+  onTeamClick,
+}: {
+  matches: BracketMatchRow[];
+  standings: RoundRobinStandingRow[];
+  onTeamClick: (teamName: string) => void;
+}) {
+  const grouped = useMemo(() => groupByRound(matches), [matches]);
+  return (
+    <div className="mt-3 space-y-3">
+      <div className="soft-card overflow-x-auto">
+        <h3 className="text-sm font-semibold text-[var(--ink)]">Standings</h3>
+        <table className="mt-3 w-full min-w-[520px] text-sm">
+          <thead className="text-left text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <tr>
+              <th className="py-2 pr-3">Rank</th>
+              <th className="py-2 pr-3">Team</th>
+              <th className="py-2 pr-3 text-right">P</th>
+              <th className="py-2 pr-3 text-right">W</th>
+              <th className="py-2 pr-3 text-right">L</th>
+              <th className="py-2 pr-3 text-right">Pts</th>
+              <th className="py-2 text-right">Diff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {standings.map((row) => (
+              <tr key={row.teamName} className="border-t border-[var(--line)]">
+                <td className="py-2 pr-3 font-semibold">{row.rank}</td>
+                <td className="py-2 pr-3">
+                  <button
+                    type="button"
+                    onClick={() => onTeamClick(row.teamName)}
+                    className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                    title="Lihat lineup tim"
+                  >
+                    <TeamBadge team={row.teamName} size="sm" />
+                  </button>
+                </td>
+                <td className="py-2 pr-3 text-right">{row.played}</td>
+                <td className="py-2 pr-3 text-right">{row.win}</td>
+                <td className="py-2 pr-3 text-right">{row.loss}</td>
+                <td className="py-2 pr-3 text-right font-semibold">{row.points}</td>
+                <td className="py-2 text-right">{row.scoreDiff}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {[...grouped.keys()]
+        .sort((a, b) => a - b)
+        .map((round) => (
+          <div key={round} className="soft-card">
+            <h3 className="text-sm font-semibold text-[var(--ink)]">Round {round}</h3>
+            <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
+              {(grouped.get(round) ?? []).map((m) => (
+                <li key={m._id} className="py-3 first:pt-0 last:pb-0">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                    {m.teamAName ? (
+                      <button
+                        type="button"
+                        onClick={() => onTeamClick(m.teamAName!)}
+                        className="min-w-0 rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                      >
+                        <TeamBadge team={m.teamAName} size="sm" />
+                      </button>
+                    ) : (
+                      <span className="text-[var(--ink-muted)]">—</span>
+                    )}
+                    <span className="text-xs text-[var(--ink-muted)]">
+                      {m.status === "Finished"
+                        ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
+                        : "vs"}
+                    </span>
+                    {m.teamBName ? (
+                      <button
+                        type="button"
+                        onClick={() => onTeamClick(m.teamBName!)}
+                        className="min-w-0 rounded-md p-0.5 text-right transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
+                      >
+                        <TeamBadge team={m.teamBName} size="sm" />
+                      </button>
+                    ) : (
+                      <span className="text-right text-[var(--ink-muted)]">—</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </div>
+  );
+}
 const PublicParticipantList = memo(PublicParticipantListImpl);

@@ -13,10 +13,12 @@ import {
   roundLabel,
   type BracketRow,
   type BracketMatchRow,
+  type RoundRobinStandingRow,
 } from "@/lib/brackets";
 import { computeBracketPublicDisplay } from "@/lib/bracket-public-display";
 import { TeamLineupSheet } from "@/components/bracket/TeamLineupSheet";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { getTournamentFormat } from "@/lib/tournament-format";
 
 export const Route = createFileRoute("/room/$roomCode/bracket")({
   head: () => ({
@@ -43,7 +45,11 @@ function PublicBracket() {
     anyApi.brackets.getBracketBoard,
     queryArgs as { roomCode: string },
   ) as
-    | { bracket: BracketRow | null; matches: BracketMatchRow[] }
+    | {
+        bracket: BracketRow | null;
+        matches: BracketMatchRow[];
+        standings?: RoundRobinStandingRow[];
+      }
     | undefined;
   // Players list — needed so the public TeamLineupSheet can render
   // each team's roster on tap. Same reactive subscription pattern as
@@ -65,6 +71,7 @@ function PublicBracket() {
   const slowLoading = useSlowLoading(loading);
   const bracket = board?.bracket ?? null;
   const matches = board?.matches ?? [];
+  const standings = board?.standings ?? [];
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   const totalRounds =
@@ -117,6 +124,13 @@ function PublicBracket() {
               <div className="soft-card p-5 text-sm">
                 Bracket belum dibuat admin.
               </div>
+            ) : getTournamentFormat(bracket) === "round_robin" ? (
+              <RoundRobinPublicBoard
+                bracket={bracket}
+                matches={matches}
+                standings={standings}
+                onTeamClick={setLineupTeam}
+              />
             ) : (
               <div className="space-y-4">
                 {isDraftPublic && publicDisplay.kind === "draft" && (
@@ -236,6 +250,103 @@ function PublicBracket() {
         )}
       </div>
     </main>
+  );
+}
+
+function RoundRobinPublicBoard({
+  bracket,
+  matches,
+  standings,
+  onTeamClick,
+}: {
+  bracket: BracketRow;
+  matches: BracketMatchRow[];
+  standings: RoundRobinStandingRow[];
+  onTeamClick: (teamName: string) => void;
+}) {
+  const grouped = useMemo(() => groupByRound(matches), [matches]);
+  return (
+    <div className="space-y-4">
+      {bracket.status === "Finished" && bracket.championTeamName && (
+        <div className="soft-card bg-secondary/40 p-4">
+          <div className="text-xs uppercase tracking-wide text-muted-foreground">
+            Peringkat 1
+          </div>
+          <button
+            type="button"
+            onClick={() => onTeamClick(bracket.championTeamName ?? "")}
+            className="mt-1 inline-block text-lg font-semibold underline-offset-4 hover:underline"
+          >
+            {bracket.championTeamName}
+          </button>
+        </div>
+      )}
+      <div className="soft-card overflow-x-auto p-4">
+        <h2 className="mb-3 text-base font-semibold">Standings</h2>
+        <table className="w-full min-w-[520px] text-sm">
+          <thead className="text-left text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <tr>
+              <th className="py-2 pr-3">Rank</th>
+              <th className="py-2 pr-3">Team</th>
+              <th className="py-2 pr-3 text-right">P</th>
+              <th className="py-2 pr-3 text-right">W</th>
+              <th className="py-2 pr-3 text-right">L</th>
+              <th className="py-2 pr-3 text-right">Pts</th>
+              <th className="py-2 text-right">Diff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {standings.map((row) => (
+              <tr key={row.teamName} className="border-t border-[var(--line)]">
+                <td className="py-2 pr-3 font-semibold">{row.rank}</td>
+                <td className="py-2 pr-3">
+                  <TeamNameButton name={row.teamName} onClick={onTeamClick} bold />
+                </td>
+                <td className="py-2 pr-3 text-right">{row.played}</td>
+                <td className="py-2 pr-3 text-right">{row.win}</td>
+                <td className="py-2 pr-3 text-right">{row.loss}</td>
+                <td className="py-2 pr-3 text-right font-semibold">{row.points}</td>
+                <td className="py-2 text-right">{row.scoreDiff}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {[...grouped.keys()]
+        .sort((a, b) => a - b)
+        .map((round) => (
+          <div key={round} className="soft-card p-4">
+            <h2 className="mb-3 text-base font-semibold">Round {round}</h2>
+            <ul className="space-y-2 text-sm">
+              {(grouped.get(round) ?? []).map((m) => (
+                <li key={m._id} className="rounded-md border border-border p-2">
+                  {m.status === "Finished" && m.winnerTeamName ? (
+                    <>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <TeamNameButton name={m.teamAName} onClick={onTeamClick} />
+                        <span className="text-xs text-muted-foreground">
+                          {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
+                        </span>
+                        <TeamNameButton name={m.teamBName} onClick={onTeamClick} align="right" />
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Pemenang:{" "}
+                        <TeamNameButton name={m.winnerTeamName} onClick={onTeamClick} bold />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <TeamNameButton name={m.teamAName} onClick={onTeamClick} />
+                      <span className="text-xs text-muted-foreground">vs</span>
+                      <TeamNameButton name={m.teamBName} onClick={onTeamClick} align="right" />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </div>
   );
 }
 

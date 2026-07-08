@@ -193,6 +193,24 @@ describe("buildSingleEliminationStructure", () => {
     expect(playIn.nextSlot).toBe("B");
   });
 
+  it("6 teams → BYE teams start in the main bracket and 5 total matches are generated", () => {
+    const out = buildSingleEliminationStructure(["A", "B", "C", "D", "E", "F"]);
+    expect(out.totalRounds).toBe(3);
+    expect(out.matches).toHaveLength(5);
+
+    const r1 = out.matches.filter((m) => m.round === 1);
+    const r2 = out.matches.filter((m) => m.round === 2);
+    const final = out.matches.find((m) => m.round === 3)!;
+    expect(r1).toHaveLength(2);
+    expect(r2).toHaveLength(2);
+    expect(final).toBeDefined();
+    expect(r1[0]).toMatchObject({ teamA: "C", teamB: "D" });
+    expect(r1[1]).toMatchObject({ teamA: "E", teamB: "F" });
+    expect(r2[0]).toMatchObject({ teamA: "A", teamB: "B" });
+    expect(r2[1].teamA).toBeUndefined();
+    expect(r2[1].teamB).toBeUndefined();
+  });
+
   it("does not mutate input team list", () => {
     const teams = ["A", "B", "C", "D"];
     const before = [...teams];
