@@ -19,6 +19,7 @@ import {
   Shield,
   ShieldCheck,
   Trophy,
+  UserCheck,
   UserRound,
   Users,
 } from "lucide-react";
@@ -53,6 +54,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   DatabaseBackup,
   MessageSquareText,
   ImageIcon,
+  UserCheck,
 };
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
@@ -67,6 +69,10 @@ const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin/database-member": {
     title: "Database Member",
     subtitle: "Kelola data member, profile, dan export data user.",
+  },
+  "/admin/member-verification": {
+    title: "Verifikasi Member",
+    subtitle: "Kurasi dan approve member baru sebelum akses fitur internal dibuka.",
   },
   "/admin/player-badges": {
     title: "Player Badges",

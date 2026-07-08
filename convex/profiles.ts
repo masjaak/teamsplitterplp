@@ -102,6 +102,56 @@ type ProfileDoc = {
   updatedAt: number;
 };
 
+export type MemberVerificationAdminProfile = {
+  profileId: unknown;
+  displayName: string | null;
+  plpUsername: string | null;
+  discordUsername: string | null;
+  whatsappDisplayName: string | null;
+  mlbbNickname: string | null;
+  mlbbIdMasked: string;
+  mlbbServer: string | null;
+  mainRole: string | null;
+  currentRank: string | null;
+  usualPlayTime: string | null;
+  province: string | null;
+  cityOrRegency: string | null;
+  district: string | null;
+  alreadyJoinedCommunityGroup: string | null;
+  referralName: string | null;
+  reasonToJoin: string | null;
+  cultureConsent: boolean;
+  memberStatus: MemberStatus;
+  moderationStatus: string | null;
+  submittedAt: number | null;
+  updatedAt: number | null;
+  approvedAt: number | null;
+  rejectedAt: number | null;
+  bannedAt: number | null;
+  needsReviewReason: string | null;
+  rejectedReason: string | null;
+  bannedReason: string | null;
+};
+
+export type MemberVerificationCounts = {
+  pendingReview: number;
+  needsReview: number;
+  verified: number;
+  rejected: number;
+  banned: number;
+  legacyWithoutStatus: number;
+};
+
+type MemberVerificationDashboard = {
+  counts: MemberVerificationCounts;
+  pendingReview: MemberVerificationAdminProfile[];
+  needsReview: MemberVerificationAdminProfile[];
+  verified: MemberVerificationAdminProfile[];
+  rejected: MemberVerificationAdminProfile[];
+  banned: MemberVerificationAdminProfile[];
+  rolloutReport: ReturnType<typeof getExistingUserImpact>;
+};
+
 function canonicalMemberStatus(row: { memberStatus?: string | null }): MemberStatus {
   if (row.memberStatus && (MEMBER_STATUSES as readonly string[]).includes(row.memberStatus)) {
     return row.memberStatus as MemberStatus;
@@ -230,50 +280,139 @@ function publicSafeAdminProfile(row: ProfileDoc) {
   };
 }
 
+function maskMlbbId(value: string | null | undefined): string {
+  if (!value) return "-";
+  if (value.length <= 4) return "***";
+  return `${value.slice(0, 3)}***${value.slice(-2)}`;
+}
+
+function publicSafeMemberVerificationProfile(row: ProfileDoc): MemberVerificationAdminProfile {
+  return {
+    profileId: row._id,
+    displayName: row.displayName ?? row.whatsappName ?? null,
+    plpUsername: row.plpUsername ?? null,
+    discordUsername: row.discordUsername ?? null,
+    whatsappDisplayName: row.whatsappName ?? null,
+    mlbbNickname: row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
+    mlbbIdMasked: maskMlbbId(row.mobileLegendId),
+    mlbbServer: row.mlbbServer ?? null,
+    mainRole: row.mainRole ?? null,
+    currentRank: row.currentRank ?? null,
+    usualPlayTime: row.usualPlayTime ?? null,
+    province: row.province ?? null,
+    cityOrRegency: row.cityOrRegency ?? null,
+    district: row.district ?? null,
+    alreadyJoinedCommunityGroup: row.alreadyJoinedCommunityGroup ?? null,
+    referralName: row.referralName ?? null,
+    reasonToJoin: row.reasonToJoin ?? null,
+    cultureConsent: row.cultureConsent === true,
+    memberStatus: canonicalMemberStatus(row),
+    moderationStatus: row.moderationStatus ?? null,
+    submittedAt: row.submittedAt ?? row.createdAt ?? null,
+    updatedAt: row.updatedAt ?? row.createdAt ?? null,
+    approvedAt: row.approvedAt ?? null,
+    rejectedAt: row.rejectedAt ?? null,
+    bannedAt: row.bannedAt ?? null,
+    needsReviewReason: row.needsReviewReason ?? null,
+    rejectedReason: row.rejectedReason ?? null,
+    bannedReason: row.bannedReason ?? null,
+  };
+}
+
+function matchesVerificationSearch(row: ProfileDoc, search: string): boolean {
+  if (!search) return true;
+  return [
+    row.displayName,
+    row.plpUsername,
+    row.discordUsername,
+    row.whatsappName,
+    row.ingameNicknameDisplay,
+    row.ingameNickname,
+    row.mobileLegendId,
+    row.mlbbServer,
+    row.mainRole,
+    row.currentRank,
+    row.usualPlayTime,
+    row.province,
+    row.cityOrRegency,
+    row.district,
+    row.referralName,
+    row.reasonToJoin,
+  ]
+    .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+    .join(" ")
+    .toLowerCase()
+    .includes(search);
+}
+
+export function buildMemberVerificationDashboard(
+  rows: ProfileDoc[],
+  options: { search?: string; limit?: number } = {},
+): MemberVerificationDashboard {
+  const search = (options.search ?? "").trim().toLowerCase();
+  const limit = Math.min(Math.max(options.limit ?? 1000, 1), 2000);
+  const filtered = rows.filter((row) => matchesVerificationSearch(row, search)).slice(0, limit);
+  const dashboard: MemberVerificationDashboard = {
+    counts: {
+      pendingReview: 0,
+      needsReview: 0,
+      verified: 0,
+      rejected: 0,
+      banned: 0,
+      legacyWithoutStatus: rows.filter((row) => !row.memberStatus).length,
+    },
+    pendingReview: [],
+    needsReview: [],
+    verified: [],
+    rejected: [],
+    banned: [],
+    rolloutReport: getExistingUserImpact(rows),
+  };
+
+  for (const row of filtered) {
+    const profile = publicSafeMemberVerificationProfile(row);
+    if (row.moderationStatus === "blocked" || profile.memberStatus === "banned") {
+      dashboard.banned.push(profile);
+      continue;
+    }
+    if (profile.memberStatus === "pending_review") {
+      dashboard.pendingReview.push(profile);
+      continue;
+    }
+    if (profile.memberStatus === "needs_review") {
+      dashboard.needsReview.push(profile);
+      continue;
+    }
+    if (profile.memberStatus === "verified_member") {
+      dashboard.verified.push(profile);
+      continue;
+    }
+    if (profile.memberStatus === "rejected") {
+      dashboard.rejected.push(profile);
+    }
+  }
+
+  dashboard.counts.pendingReview = dashboard.pendingReview.length;
+  dashboard.counts.needsReview = dashboard.needsReview.length;
+  dashboard.counts.verified = dashboard.verified.length;
+  dashboard.counts.rejected = dashboard.rejected.length;
+  dashboard.counts.banned = dashboard.banned.length;
+  return dashboard;
+}
+
 export const listMemberVerificationProfiles = query({
   args: {
     adminToken: v.string(),
-    status: v.optional(reviewStatusValidator),
     search: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    const limit = Math.min(Math.max(args.limit ?? 200, 1), 1000);
     const allRows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
-    const rows = allRows
-      .filter((row) => !args.status || canonicalMemberStatus(row) === args.status)
-      .slice(0, limit);
-    const search = (args.search ?? "").trim().toLowerCase();
-    const projected = rows.map(publicSafeAdminProfile).filter((row) => {
-      if (!search) return true;
-      return [
-        row.displayName,
-        row.plpUsername,
-        row.mlbbNickname,
-        row.mlbbId,
-        row.mainRole,
-        row.currentRank,
-        row.province,
-        row.cityOrRegency,
-        row.referralName,
-      ]
-        .filter((part): part is string => Boolean(part))
-        .join(" ")
-        .toLowerCase()
-        .includes(search);
+    return buildMemberVerificationDashboard(allRows, {
+      search: args.search,
+      limit: args.limit,
     });
-
-    const counts = {
-      pending_review: 0,
-      verified_member: 0,
-      needs_review: 0,
-      rejected: 0,
-      banned: 0,
-    } satisfies Record<MemberStatus, number>;
-    for (const row of allRows) counts[canonicalMemberStatus(row)] += 1;
-
-    return { rows: projected, counts };
   },
 });
 
@@ -854,6 +993,156 @@ export const updateMemberVerificationStatus = mutation({
     });
 
     return { memberStatus: nextStatus };
+  },
+});
+
+function verificationReason(defaultReason: string): string {
+  return defaultReason.slice(0, 500);
+}
+
+export function buildMemberVerificationPatch(input: {
+  beforeStatus: MemberStatus;
+  nextStatus: MemberStatus;
+  adminLabel?: string;
+  now: number;
+  moderationStatus?: string | null;
+}): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    memberStatus: input.nextStatus,
+    updatedAt: input.now,
+  };
+
+  if (input.nextStatus === "verified_member") {
+    patch.approvedAt = input.now;
+    patch.approvedBy = input.adminLabel ?? "Admin PLP";
+    patch.needsReviewReason = undefined;
+    patch.rejectedReason = undefined;
+    patch.bannedReason = undefined;
+    if (input.moderationStatus === "blocked") patch.moderationStatus = "normal";
+  }
+  if (input.nextStatus === "needs_review") {
+    patch.needsReviewReason = verificationReason("Butuh review ulang dari admin PLP.");
+  }
+  if (input.nextStatus === "rejected") {
+    patch.rejectedReason = verificationReason("Rejected by admin PLP.");
+    patch.rejectedAt = input.now;
+  }
+  if (input.nextStatus === "banned") {
+    patch.bannedReason = verificationReason("Banned by admin PLP.");
+    patch.bannedAt = input.now;
+    patch.moderationStatus = "blocked";
+  }
+  if (input.nextStatus === "pending_review") {
+    patch.needsReviewReason = undefined;
+    patch.rejectedReason = undefined;
+    patch.bannedReason = undefined;
+    if (input.beforeStatus === "banned") patch.moderationStatus = "normal";
+  }
+
+  return patch;
+}
+
+async function applyMemberVerificationAction(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ctx: any,
+  args: { adminToken: string; profileId: never },
+  nextStatus: MemberStatus,
+  admin: { label?: string },
+) {
+  const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
+  if (!row) throw new ConvexError("Profil tidak ditemukan.");
+  const beforeStatus = canonicalMemberStatus(row);
+  if (beforeStatus === nextStatus) {
+    throw new ConvexError("Status member tidak berubah.");
+  }
+  if (
+    nextStatus === "pending_review" &&
+    row.moderationStatus === "blocked" &&
+    beforeStatus !== "banned"
+  ) {
+    throw new ConvexError("Blocked moderation profile tidak aman untuk restore pending.");
+  }
+
+  const now = Date.now();
+  const patch = buildMemberVerificationPatch({
+    beforeStatus,
+    nextStatus,
+    adminLabel: admin.label,
+    now,
+    moderationStatus: row.moderationStatus,
+  });
+  await ctx.db.patch(args.profileId, patch);
+  await ctx.db.insert("profileVerificationAuditLogs", {
+    profileId: args.profileId,
+    action: "member_status_changed",
+    actorLabel: admin.label ?? "Admin PLP",
+    beforeStatus,
+    afterStatus: nextStatus,
+    reason:
+      typeof patch.needsReviewReason === "string"
+        ? patch.needsReviewReason
+        : typeof patch.rejectedReason === "string"
+          ? patch.rejectedReason
+          : typeof patch.bannedReason === "string"
+            ? patch.bannedReason
+            : undefined,
+    createdAt: now,
+  });
+  return { ok: true, profileId: args.profileId, memberStatus: nextStatus };
+}
+
+export const approveMemberVerificationProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    return applyMemberVerificationAction(ctx, args as never, "verified_member", admin);
+  },
+});
+
+export const markMemberVerificationNeedsReview = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    return applyMemberVerificationAction(ctx, args as never, "needs_review", admin);
+  },
+});
+
+export const rejectMemberVerificationProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    return applyMemberVerificationAction(ctx, args as never, "rejected", admin);
+  },
+});
+
+export const banMemberVerificationProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    return applyMemberVerificationAction(ctx, args as never, "banned", admin);
+  },
+});
+
+export const restoreMemberVerificationPending = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    return applyMemberVerificationAction(ctx, args as never, "pending_review", admin);
   },
 });
 

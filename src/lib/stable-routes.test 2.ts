@@ -27,6 +27,7 @@ const ADMIN_ROUTES = [
   "/admin/teams",
   "/admin/distribution",
   "/admin/database-member",
+  "/admin/member-verification",
   "/admin/bracket/season2",
 ] as const;
 

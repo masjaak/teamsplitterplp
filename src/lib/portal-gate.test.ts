@@ -140,6 +140,7 @@ describe("shouldBypassPortalGate", () => {
     for (const p of [
       "/admin",
       "/admin/database-member",
+      "/admin/member-verification",
       "/admin/announcements",
       "/sign-in",
       "/sign-up",
@@ -187,6 +188,7 @@ describe("shouldHoldPortalGateWhileLoading", () => {
       "/distribution-map",
       "/admin",
       "/admin/database-member",
+      "/admin/member-verification",
       "/sign-in",
       "/sign-up",
       "/auth-callback",

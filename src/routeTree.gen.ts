@@ -37,6 +37,7 @@ import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
 import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
 import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
+import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
 import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
@@ -193,6 +194,11 @@ const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
   path: '/admin/player-badges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminMemberVerificationRoute = AdminMemberVerificationRouteImport.update({
+  id: '/admin_/member-verification',
+  path: '/admin/member-verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
   id: '/admin_/landing-assets',
   path: '/admin/landing-assets',
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
@@ -343,6 +350,7 @@ export interface FileRoutesByTo {
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/landing-assets': typeof AdminLandingAssetsRoute
+  '/admin_/member-verification': typeof AdminMemberVerificationRoute
   '/admin_/player-badges': typeof AdminPlayerBadgesRoute
   '/admin_/review-approval': typeof AdminReviewApprovalRoute
   '/admin_/team-management': typeof AdminTeamManagementRoute
@@ -434,6 +443,7 @@ export interface FileRouteTypes {
     | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/landing-assets'
+    | '/admin/member-verification'
     | '/admin/player-badges'
     | '/admin/review-approval'
     | '/admin/team-management'
@@ -478,6 +488,7 @@ export interface FileRouteTypes {
     | '/admin/database-member'
     | '/admin/distribution'
     | '/admin/landing-assets'
+    | '/admin/member-verification'
     | '/admin/player-badges'
     | '/admin/review-approval'
     | '/admin/team-management'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/admin_/database-member'
     | '/admin_/distribution'
     | '/admin_/landing-assets'
+    | '/admin_/member-verification'
     | '/admin_/player-badges'
     | '/admin_/review-approval'
     | '/admin_/team-management'
@@ -567,6 +579,7 @@ export interface RootRouteChildren {
   AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminLandingAssetsRoute: typeof AdminLandingAssetsRoute
+  AdminMemberVerificationRoute: typeof AdminMemberVerificationRoute
   AdminPlayerBadgesRoute: typeof AdminPlayerBadgesRoute
   AdminReviewApprovalRoute: typeof AdminReviewApprovalRoute
   AdminTeamManagementRoute: typeof AdminTeamManagementRoute
@@ -774,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlayerBadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/member-verification': {
+      id: '/admin_/member-verification'
+      path: '/admin/member-verification'
+      fullPath: '/admin/member-verification'
+      preLoaderRoute: typeof AdminMemberVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/landing-assets': {
       id: '/admin_/landing-assets'
       path: '/admin/landing-assets'
@@ -922,6 +942,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
   AdminLandingAssetsRoute: AdminLandingAssetsRoute,
+  AdminMemberVerificationRoute: AdminMemberVerificationRoute,
   AdminPlayerBadgesRoute: AdminPlayerBadgesRoute,
   AdminReviewApprovalRoute: AdminReviewApprovalRoute,
   AdminTeamManagementRoute: AdminTeamManagementRoute,

@@ -43,6 +43,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // is verified server-side later when we wire the official Convex+
   // Clerk JWT integration.
   "profiles.ts:createProfile": "Phase 2 — user creates own profile post Clerk signup.",
+  "profiles.ts:submitOnboarding":
+    "Member onboarding upsert; Convex derives the current Clerk user and writes only that user's profile.",
   "profiles.ts:updateProfile": "Phase 2 — user edits own profile (clerkUserId enforced).",
   "tournamentResponses.ts:setMyResponse":
     "Phase 3 — member RSVPs own availability (clerkUserId enforced).",

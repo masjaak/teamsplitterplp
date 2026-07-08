@@ -1,0 +1,598 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import { Search, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { getAdminToken } from "@/lib/admin-auth";
+import { extractErrorMessage } from "@/lib/errors";
+import { useAdminMutation } from "@/lib/use-admin-mutation";
+import { useSlowLoading } from "@/lib/use-slow-loading";
+
+type VerificationStatus =
+  | "pending_review"
+  | "verified_member"
+  | "needs_review"
+  | "rejected"
+  | "banned";
+
+type VerificationProfile = {
+  profileId: string;
+  displayName: string | null;
+  plpUsername: string | null;
+  discordUsername: string | null;
+  whatsappDisplayName: string | null;
+  mlbbNickname: string | null;
+  mlbbIdMasked: string;
+  mlbbServer: string | null;
+  mainRole: string | null;
+  currentRank: string | null;
+  usualPlayTime: string | null;
+  province: string | null;
+  cityOrRegency: string | null;
+  district: string | null;
+  alreadyJoinedCommunityGroup: string | null;
+  referralName: string | null;
+  reasonToJoin: string | null;
+  cultureConsent: boolean;
+  memberStatus: VerificationStatus;
+  moderationStatus: string | null;
+  submittedAt: number | null;
+  updatedAt: number | null;
+  approvedAt: number | null;
+  rejectedAt: number | null;
+  bannedAt: number | null;
+  needsReviewReason: string | null;
+  rejectedReason: string | null;
+  bannedReason: string | null;
+};
+
+type RolloutReport = {
+  totalProfiles: number;
+  profilesWithMemberStatus: number;
+  profilesWithoutMemberStatus: number;
+  eligibleForBulkVerify: number;
+  excludedBlocked: number;
+  excludedIncomplete: number;
+  alreadyVerified: number;
+  alreadyRejectedBannedNeedsReview: number;
+  legacyFallbackActive: boolean;
+};
+
+type VerificationDashboard = {
+  counts: {
+    pendingReview: number;
+    needsReview: number;
+    verified: number;
+    rejected: number;
+    banned: number;
+    legacyWithoutStatus: number;
+  };
+  pendingReview: VerificationProfile[];
+  needsReview: VerificationProfile[];
+  verified: VerificationProfile[];
+  rejected: VerificationProfile[];
+  banned: VerificationProfile[];
+  rolloutReport: RolloutReport;
+};
+
+type SectionId = "pending" | "needs" | "verified" | "rejected" | "banned" | "legacy";
+
+const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
+  {
+    id: "pending",
+    label: "Pending Review",
+    empty: "Belum ada member baru yang menunggu review.",
+  },
+  {
+    id: "needs",
+    label: "Needs Review",
+    empty: "Belum ada member yang butuh review ulang.",
+  },
+  {
+    id: "verified",
+    label: "Verified Members",
+    empty: "Belum ada member verified.",
+  },
+  { id: "rejected", label: "Rejected", empty: "Belum ada member rejected." },
+  { id: "banned", label: "Banned", empty: "Belum ada member banned." },
+  { id: "legacy", label: "Legacy Rollout", empty: "" },
+];
+
+type MutationResult = { ok: true; profileId: string; memberStatus: VerificationStatus };
+
+export function MemberVerificationAdminSection() {
+  const adminToken = getAdminToken();
+  const [search, setSearch] = useState("");
+  const [section, setSection] = useState<SectionId>("pending");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const approve = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.approveMemberVerificationProfile,
+  );
+  const markNeedsReview = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.markMemberVerificationNeedsReview,
+  );
+  const reject = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.rejectMemberVerificationProfile,
+  );
+  const ban = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.banMemberVerificationProfile,
+  );
+  const restorePending = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.restoreMemberVerificationPending,
+  );
+  const bulkVerifyExisting = useAdminMutation<
+    { dryRun: false },
+    {
+      ok: true;
+      verifiedCount: number;
+      skippedBlockedCount: number;
+      skippedIncompleteCount: number;
+      skippedAlreadyStatusedCount: number;
+      remainingEligible: number;
+    }
+  >(anyApi.profiles.bulkVerifyExistingProfiles);
+
+  const result = useQuery(
+    anyApi.profiles.listMemberVerificationProfiles,
+    adminToken
+      ? {
+          adminToken,
+          search: search.trim() || undefined,
+          limit: 1000,
+        }
+      : "skip",
+  ) as VerificationDashboard | undefined;
+
+  const loading = result === undefined;
+  const slowLoading = useSlowLoading(loading);
+  const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
+  const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+
+  async function runAction(
+    profileId: string,
+    action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
+  ) {
+    setBusyId(profileId);
+    try {
+      const config = actionConfig(action);
+      const res = await config.run(profileId);
+      if (res.ok === true && res.memberStatus === config.expectedStatus) {
+        toast.success(config.success);
+        return;
+      }
+      console.error("[Member Verification] Unexpected mutation result", res);
+      toast.error(config.error);
+    } catch (error) {
+      console.error(`[Member Verification] ${action} failed`, error);
+      toast.error(actionConfig(action).error);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function actionConfig(action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending") {
+    const configs = {
+      approve: {
+        expectedStatus: "verified_member" as const,
+        success: "Member berhasil diapprove.",
+        error: "Gagal approve member.",
+        run: (profileId: string) => approve({ profileId }),
+      },
+      needs_review: {
+        expectedStatus: "needs_review" as const,
+        success: "Member dipindah ke needs review.",
+        error: "Gagal ubah ke needs review.",
+        run: (profileId: string) => markNeedsReview({ profileId }),
+      },
+      reject: {
+        expectedStatus: "rejected" as const,
+        success: "Member berhasil direject.",
+        error: "Gagal reject member.",
+        run: (profileId: string) => reject({ profileId }),
+      },
+      ban: {
+        expectedStatus: "banned" as const,
+        success: "Member berhasil diban.",
+        error: "Gagal ban member.",
+        run: (profileId: string) => ban({ profileId }),
+      },
+      restore_pending: {
+        expectedStatus: "pending_review" as const,
+        success: "Member dikembalikan ke pending review.",
+        error: "Gagal restore member.",
+        run: (profileId: string) => restorePending({ profileId }),
+      },
+    };
+    return configs[action];
+  }
+
+  async function handleBulkVerifyExistingProfiles() {
+    const report = result?.rolloutReport;
+    if (!report || report.eligibleForBulkVerify <= 0) return;
+    const confirmationText = "VERIFY EXISTING PLP MEMBERS";
+    const typed = window.prompt(
+      `Ketik "${confirmationText}" untuk bulk verify ${report.eligibleForBulkVerify} existing member valid. ` +
+        "Blocked, incomplete, dan profile yang sudah punya memberStatus akan dilewati.",
+    );
+    if (typed !== confirmationText) {
+      toast.error("Bulk verify dibatalkan: teks konfirmasi tidak cocok.");
+      return;
+    }
+    setBusyId("__bulk_verify_existing__");
+    try {
+      const res = await bulkVerifyExisting({ dryRun: false });
+      if (res.ok === true) {
+        toast.success(
+          `Verified ${res.verifiedCount} existing profiles. Skipped: ${res.skippedBlockedCount} blocked, ${res.skippedIncompleteCount} incomplete, ${res.skippedAlreadyStatusedCount} already statused.${
+            res.remainingEligible > 0 ? ` ${res.remainingEligible} remaining.` : ""
+          }`,
+        );
+      }
+    } catch (error) {
+      console.error("[Member Verification] bulk verify failed", error);
+      toast.error(extractErrorMessage(error, "Gagal bulk verify profile existing."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-[var(--ink)]" />
+            <h2 className="text-base font-bold text-[var(--ink)]">Verifikasi Member</h2>
+          </div>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Kurasi onboarding member baru sebelum akses room dan fitur internal dibuka.
+          </p>
+        </div>
+        {result ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
+            <Stat label="Needs Review" value={result.counts.needsReview} tone="sky" />
+            <Stat label="Verified" value={result.counts.verified} tone="emerald" />
+            <Stat label="Rejected" value={result.counts.rejected} tone="rose" />
+            <Stat label="Banned" value={result.counts.banned} />
+            <Stat label="Legacy" value={result.counts.legacyWithoutStatus} />
+          </div>
+        ) : null}
+      </div>
+
+      <label className="relative mt-4 block">
+        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Cari nama, username, Discord, MLBB, kota, referral..."
+          className="soft-input w-full pl-10!"
+        />
+      </label>
+
+      <div className="mt-4 flex flex-wrap gap-1.5 border-b border-[var(--line)] pb-1">
+        {SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSection(item.id)}
+            className={
+              "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+              (section === item.id
+                ? "bg-[var(--ink)] text-[var(--surface)]"
+                : "text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {loading && slowLoading ? (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat data verifikasi member...</p>
+      ) : null}
+
+      {!loading && section !== "legacy" && activeRows.length === 0 ? (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
+      ) : null}
+
+      {!loading && section !== "legacy" && activeRows.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          {activeRows.map((row) => (
+            <VerificationProfileCard
+              key={row.profileId}
+              row={row}
+              section={section}
+              busy={busyId === row.profileId}
+              onAction={runAction}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && section === "legacy" && result ? (
+        <LegacyRolloutPanel
+          report={result.rolloutReport}
+          busy={busyId === "__bulk_verify_existing__"}
+          onBulkVerify={handleBulkVerifyExistingProfiles}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function getSectionRows(result: VerificationDashboard | undefined, section: SectionId) {
+  if (!result) return [];
+  if (section === "pending") return result.pendingReview;
+  if (section === "needs") return result.needsReview;
+  if (section === "verified") return result.verified;
+  if (section === "rejected") return result.rejected;
+  if (section === "banned") return result.banned;
+  return [];
+}
+
+function VerificationProfileCard({
+  row,
+  section,
+  busy,
+  onAction,
+}: {
+  row: VerificationProfile;
+  section: SectionId;
+  busy: boolean;
+  onAction: (
+    profileId: string,
+    action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
+  ) => void;
+}) {
+  const actions = getActionsForSection(section, row);
+  return (
+    <article className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-bold text-[var(--ink)]">
+              {row.displayName || row.mlbbNickname || "Member"}
+            </h3>
+            <VerificationStatusBadge status={row.memberStatus} blocked={row.moderationStatus === "blocked"} />
+          </div>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            @{row.plpUsername || "-"} / {row.discordUsername || "Discord -"} /{" "}
+            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {actions.map((action) => (
+            <StatusAction
+              key={action.action}
+              label={action.label}
+              disabled={busy}
+              onClick={() => onAction(row.profileId, action.action)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <DetailRow label="WhatsApp" value={row.whatsappDisplayName ?? "-"} />
+        <DetailRow label="Role / Rank" value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`} />
+        <DetailRow
+          label="Domisili"
+          value={`${row.cityOrRegency ?? "-"}, ${row.province ?? "-"}${
+            row.district ? ` / ${row.district}` : ""
+          }`}
+        />
+        <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
+        <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
+        <DetailRow label="Referral" value={row.referralName ?? "-"} />
+        <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
+        <DetailRow label="Submitted" value={formatVerificationTs(row.submittedAt)} />
+        <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
+        <DetailRow label="Approved" value={formatVerificationTs(row.approvedAt)} />
+        <DetailRow label="Rejected" value={formatVerificationTs(row.rejectedAt)} />
+        <DetailRow label="Banned" value={formatVerificationTs(row.bannedAt)} />
+      </div>
+      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <Note label="Alasan join" value={row.reasonToJoin} />
+        <Note
+          label="Catatan status"
+          value={row.needsReviewReason || row.rejectedReason || row.bannedReason}
+        />
+      </div>
+    </article>
+  );
+}
+
+function getActionsForSection(section: SectionId, row: VerificationProfile) {
+  if (section === "pending") {
+    return [
+      { label: "Approve", action: "approve" as const },
+      { label: "Needs Review", action: "needs_review" as const },
+      { label: "Reject", action: "reject" as const },
+      { label: "Ban", action: "ban" as const },
+    ];
+  }
+  if (section === "needs") {
+    return [
+      { label: "Approve", action: "approve" as const },
+      { label: "Restore Pending", action: "restore_pending" as const },
+      { label: "Reject", action: "reject" as const },
+      { label: "Ban", action: "ban" as const },
+    ];
+  }
+  if (section === "verified") {
+    return [
+      { label: "Needs Review", action: "needs_review" as const },
+      { label: "Ban", action: "ban" as const },
+    ];
+  }
+  if (section === "rejected") {
+    return [
+      { label: "Restore Pending", action: "restore_pending" as const },
+      { label: "Ban", action: "ban" as const },
+    ];
+  }
+  if (section === "banned" && row.memberStatus === "banned") {
+    return [{ label: "Restore Pending", action: "restore_pending" as const }];
+  }
+  return [];
+}
+
+function LegacyRolloutPanel({
+  report,
+  busy,
+  onBulkVerify,
+}: {
+  report: RolloutReport;
+  busy: boolean;
+  onBulkVerify: () => void;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-3xl">
+          <p className="font-bold">Production memberStatus rollout panel</p>
+          <p className="mt-1 leading-relaxed">
+            {report.profilesWithoutMemberStatus > 0
+              ? `${report.profilesWithoutMemberStatus} profile belum punya memberStatus. Jangan aktifkan strict gate sebelum eligible existing member diverifikasi.`
+              : "Semua profile sudah punya memberStatus atau tidak ada legacy row yang perlu dimigrasi."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onBulkVerify}
+          disabled={busy || report.eligibleForBulkVerify <= 0}
+          className="soft-button-secondary bg-white text-xs disabled:opacity-50"
+        >
+          {busy ? "Verifying..." : "Bulk Verify Existing Valid Members"}
+        </button>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <RolloutStat label="Total profiles" value={report.totalProfiles} />
+        <RolloutStat label="With memberStatus" value={report.profilesWithMemberStatus} />
+        <RolloutStat label="Without memberStatus" value={report.profilesWithoutMemberStatus} />
+        <RolloutStat label="Eligible bulk verify" value={report.eligibleForBulkVerify} />
+        <RolloutStat label="Skipped blocked" value={report.excludedBlocked} />
+        <RolloutStat label="Skipped incomplete" value={report.excludedIncomplete} />
+        <RolloutStat label="Already statused" value={report.profilesWithMemberStatus} />
+        <RolloutStat label="Already verified" value={report.alreadyVerified} />
+      </div>
+      <div className="mt-3 grid gap-1.5 text-[11px] text-amber-900 sm:grid-cols-2">
+        <p>
+          Rejected/banned/needs review:{" "}
+          <strong>{report.alreadyRejectedBannedNeedsReview}</strong>
+        </p>
+        <p>
+          Legacy fallback active: <strong>{report.legacyFallbackActive ? "yes" : "no"}</strong>
+        </p>
+      </div>
+      {report.profilesWithoutMemberStatus > 0 ? (
+        <p className="mt-3 rounded-lg border border-amber-300 bg-white/70 px-3 py-2 font-semibold">
+          Warning: profiles without memberStatus still exist. The bulk action requires typing
+          VERIFY EXISTING PLP MEMBERS and will not run automatically.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function StatusAction({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="soft-button-secondary px-2.5 py-1.5 text-[11px] disabled:opacity-50"
+    >
+      {disabled ? "..." : label}
+    </button>
+  );
+}
+
+function VerificationStatusBadge({ status, blocked }: { status: VerificationStatus; blocked: boolean }) {
+  const cls =
+    status === "verified_member"
+      ? "bg-emerald-500/15 text-emerald-700"
+      : status === "pending_review" || status === "needs_review"
+        ? "bg-amber-500/15 text-amber-700"
+        : "bg-rose-500/15 text-rose-700";
+  return (
+    <span className={"rounded-full px-2 py-0.5 text-[10px] font-semibold " + cls}>
+      {blocked ? "blocked / " : ""}
+      {status.replace(/_/g, " ")}
+    </span>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone?: "emerald" | "amber" | "sky" | "rose";
+}) {
+  const toneClass =
+    tone === "emerald"
+      ? "text-emerald-600"
+      : tone === "amber"
+        ? "text-amber-600"
+        : tone === "sky"
+          ? "text-sky-600"
+          : tone === "rose"
+            ? "text-rose-600"
+            : "text-[var(--ink)]";
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2">
+      <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">{label}</p>
+      <p className={"text-lg font-bold " + toneClass}>{value}</p>
+    </div>
+  );
+}
+
+function RolloutStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border border-amber-200 bg-white/70 px-3 py-2">
+      <p className="text-[10px] tracking-wider text-amber-800 uppercase">{label}</p>
+      <p className="mt-0.5 text-base font-bold text-amber-950">{value}</p>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">{label}</p>
+      <p className="mt-0.5 font-medium text-[var(--ink)]">{value}</p>
+    </div>
+  );
+}
+
+function Note({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-[var(--ink-secondary)]">
+      <span className="font-semibold text-[var(--ink)]">{label}: </span>
+      {value || "-"}
+    </div>
+  );
+}
+
+function formatVerificationTs(value: number | null): string {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

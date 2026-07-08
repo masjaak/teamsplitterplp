@@ -70,6 +70,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: "Users",
       },
       {
+        label: "Verifikasi Member",
+        description: "Approve onboarding member baru.",
+        href: "/admin/member-verification",
+        icon: "UserCheck",
+      },
+      {
         label: "Player Badges",
         description: "Achievement + champion auto-award.",
         href: "/admin/player-badges",

@@ -25,6 +25,7 @@ const STABLE_ROUTE_FILES = [
   // Admin routes that must keep loading (own AdminLoginGate auth).
   "src/routes/admin.tsx", // /admin
   "src/routes/admin_.database-member.tsx", // /admin/database-member
+  "src/routes/admin_.member-verification.tsx", // /admin/member-verification
   "src/routes/admin_.backup.tsx", // /admin/backup (Backup Center)
   // Shell + gate that wrap member routes.
   "src/components/MobileShell.tsx",

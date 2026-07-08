@@ -96,4 +96,9 @@ describe("ADMIN_NAV_GROUPS catalog", () => {
     const allItems = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
     expect(allItems.some((i) => i.href === "/admin/database-member")).toBe(true);
   });
+
+  it("Member Verification has a dedicated admin menu item", () => {
+    const allItems = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
+    expect(allItems.some((i) => i.href === "/admin/member-verification")).toBe(true);
+  });
 });
