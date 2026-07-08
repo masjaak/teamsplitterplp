@@ -613,7 +613,6 @@ function SignedInWithProfileGate() {
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
   const onAuthCallbackPath = isAuthCallbackPath(pathname);
-  const onPublicRoomPath = pathname.startsWith("/room/");
   // Admin paths run their own AdminLoginGate; they must not be
   // diverted to /complete-profile when a Clerk user happens to
   // visit /admin without first filling out a member profile.
@@ -680,7 +679,7 @@ function SignedInWithProfileGate() {
   }
 
   // Profile not yet created — force onboarding.
-  if (profile === null && !onCompleteProfilePath && !onPublicRoomPath && !onAdminPath) {
+  if (profile === null && !onCompleteProfilePath && !onAdminPath) {
     if (typeof window !== "undefined") {
       // Hard redirect since TanStack Router navigation here might
       // bounce due to render order. Hard nav is reliable + fast.
