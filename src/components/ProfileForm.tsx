@@ -29,13 +29,25 @@ export const PROFILE_RANKS = [
 const NONE_VALUE = "__none__";
 
 export type ProfileFormValues = {
+  displayName: string;
+  plpUsername: string;
+  discordUsername: string;
   whatsappName: string;
   ingameNickname: string;
   mobileLegendId: string;
+  mlbbServer: string;
   mainRole: string;
   secondaryRole: string;
   currentRank: string;
   currentRankStars?: number;
+  usualPlayTime: string;
+  province: string;
+  cityOrRegency: string;
+  district: string;
+  alreadyJoinedCommunityGroup: "yes" | "no";
+  referralName: string;
+  reasonToJoin: string;
+  cultureConsent: boolean;
   registrationMode: "solo" | "team";
   allowNotifications: boolean;
 };
@@ -55,9 +67,13 @@ export function ProfileForm({
   submitLabel = "Selesai, masuk dashboard",
   submittingLabel = "Saving...",
 }: ProfileFormProps) {
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
+  const [plpUsername, setPlpUsername] = useState(initial?.plpUsername ?? "");
+  const [discordUsername, setDiscordUsername] = useState(initial?.discordUsername ?? "");
   const [whatsappName, setWhatsappName] = useState(initial?.whatsappName ?? "");
   const [ingameNickname, setIngameNickname] = useState(initial?.ingameNickname ?? "");
   const [mobileLegendId, setMobileLegendId] = useState(initial?.mobileLegendId ?? "");
+  const [mlbbServer, setMlbbServer] = useState(initial?.mlbbServer ?? "");
   const [mainRole, setMainRole] = useState(initial?.mainRole ?? "");
   const [secondaryRole, setSecondaryRole] = useState(initial?.secondaryRole ?? "");
   const [currentRank, setCurrentRank] = useState(initial?.currentRank ?? "");
@@ -67,11 +83,33 @@ export function ProfileForm({
   const [registrationMode, setRegistrationMode] = useState<"solo" | "team">(
     (initial?.registrationMode as "solo" | "team") ?? "solo",
   );
+  const [usualPlayTime, setUsualPlayTime] = useState(initial?.usualPlayTime ?? "");
+  const [province, setProvince] = useState(initial?.province ?? "");
+  const [cityOrRegency, setCityOrRegency] = useState(initial?.cityOrRegency ?? "");
+  const [district, setDistrict] = useState(initial?.district ?? "");
+  const [alreadyJoinedCommunityGroup, setAlreadyJoinedCommunityGroup] = useState<"yes" | "no">(
+    initial?.alreadyJoinedCommunityGroup ?? "no",
+  );
+  const [referralName, setReferralName] = useState(initial?.referralName ?? "");
+  const [reasonToJoin, setReasonToJoin] = useState(initial?.reasonToJoin ?? "");
+  const [cultureConsent, setCultureConsent] = useState(initial?.cultureConsent ?? false);
   const [allowNotifications, setAllowNotifications] = useState(initial?.allowNotifications ?? true);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!displayName.trim()) {
+      toast.error("Nama panggilan wajib diisi.");
+      return;
+    }
+    if (!plpUsername.trim()) {
+      toast.error("Username PLP wajib diisi.");
+      return;
+    }
+    if (!mlbbServer.trim()) {
+      toast.error("Server MLBB wajib diisi.");
+      return;
+    }
     if (!mainRole) {
       toast.error("Main role wajib dipilih.");
       return;
@@ -86,16 +124,44 @@ export function ProfileForm({
       toast.error("Jumlah Bintang wajib angka 0-9999.");
       return;
     }
+    if (!usualPlayTime.trim()) {
+      toast.error("Jam main biasa wajib diisi.");
+      return;
+    }
+    if (!province.trim() || !cityOrRegency.trim()) {
+      toast.error("Provinsi dan Kota/Kabupaten wajib diisi.");
+      return;
+    }
+    if (!reasonToJoin.trim()) {
+      toast.error("Alasan join wajib diisi.");
+      return;
+    }
+    if (!cultureConsent) {
+      toast.error("Consent kultur PLP wajib dicentang.");
+      return;
+    }
     setSubmitting(true);
     try {
       await onSubmit({
+        displayName: displayName.trim(),
+        plpUsername: plpUsername.trim(),
+        discordUsername: discordUsername.trim(),
         whatsappName: whatsappName.trim(),
         ingameNickname: ingameNickname.trim(),
         mobileLegendId: mobileLegendId.trim(),
+        mlbbServer: mlbbServer.trim(),
         mainRole,
         secondaryRole,
         currentRank,
         currentRankStars: mythicRank ? parsedRankStars : undefined,
+        usualPlayTime: usualPlayTime.trim(),
+        province: province.trim(),
+        cityOrRegency: cityOrRegency.trim(),
+        district: district.trim(),
+        alreadyJoinedCommunityGroup,
+        referralName: referralName.trim(),
+        reasonToJoin: reasonToJoin.trim(),
+        cultureConsent,
         registrationMode,
         allowNotifications,
       });
@@ -106,18 +172,54 @@ export function ProfileForm({
 
   return (
     <form onSubmit={submit} className="soft-card space-y-5 p-6 sm:p-7">
-      <Field label="Nama (untuk WhatsApp grup)" required>
+      <Field label="Nama panggilan" required>
         <input
           className="soft-input"
-          placeholder="Contoh: Reza Pahlevi"
-          value={whatsappName}
-          onChange={(e) => setWhatsappName(e.target.value)}
+          placeholder="Contoh: Reza"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
           maxLength={80}
           required
         />
       </Field>
 
-      <Field label="Nickname in-game (Mobile Legends)" required>
+      <Field label="Username PLP" required>
+        <input
+          className="soft-input"
+          placeholder="Contoh: reza.plp"
+          value={plpUsername}
+          onChange={(e) => setPlpUsername(e.target.value)}
+          maxLength={24}
+          required
+        />
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Huruf, angka, titik, underscore, atau dash. Dipakai buat identitas komunitas.
+        </p>
+      </Field>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Discord username (opsional)">
+          <input
+            className="soft-input"
+            placeholder="Contoh: reza.plp"
+            value={discordUsername}
+            onChange={(e) => setDiscordUsername(e.target.value)}
+            maxLength={80}
+          />
+        </Field>
+
+        <Field label="Nama WhatsApp (opsional)">
+          <input
+            className="soft-input"
+            placeholder="Kalau beda dari nama panggilan"
+            value={whatsappName}
+            onChange={(e) => setWhatsappName(e.target.value)}
+            maxLength={80}
+          />
+        </Field>
+      </div>
+
+      <Field label="Nickname MLBB" required>
         <input
           className="soft-input"
           placeholder="Contoh: SenjataRahasia"
@@ -131,15 +233,66 @@ export function ProfileForm({
         </p>
       </Field>
 
-      <Field label="Mobile Legends ID" required>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="ID MLBB" required>
+          <input
+            className="soft-input"
+            placeholder="Contoh: 12345678"
+            value={mobileLegendId}
+            onChange={(e) => setMobileLegendId(e.target.value)}
+            maxLength={32}
+            required
+          />
+        </Field>
+
+        <Field label="Server MLBB" required>
+          <input
+            className="soft-input"
+            placeholder="Contoh: 1234"
+            value={mlbbServer}
+            onChange={(e) => setMlbbServer(e.target.value)}
+            maxLength={8}
+            inputMode="numeric"
+            required
+          />
+        </Field>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Provinsi" required>
+          <input
+            className="soft-input"
+            placeholder="Contoh: Jawa Barat"
+            value={province}
+            onChange={(e) => setProvince(e.target.value)}
+            maxLength={80}
+            required
+          />
+        </Field>
+
+        <Field label="Kota/Kabupaten" required>
+          <input
+            className="soft-input"
+            placeholder="Contoh: Kota Bekasi"
+            value={cityOrRegency}
+            onChange={(e) => setCityOrRegency(e.target.value)}
+            maxLength={80}
+            required
+          />
+        </Field>
+      </div>
+
+      <Field label="Kecamatan (opsional)">
         <input
           className="soft-input"
-          placeholder="Contoh: 12345678 (Server 1234)"
-          value={mobileLegendId}
-          onChange={(e) => setMobileLegendId(e.target.value)}
-          maxLength={32}
-          required
+          placeholder="Contoh: Rawalumbu"
+          value={district}
+          onChange={(e) => setDistrict(e.target.value)}
+          maxLength={80}
         />
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Cukup domisili umum. Jangan isi alamat rumah, nomor rumah, atau titik koordinat.
+        </p>
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -186,6 +339,55 @@ export function ProfileForm({
         </SoftSelect>
       </Field>
 
+      <Field label="Biasanya login jam berapa?" required>
+        <input
+          className="soft-input"
+          placeholder="Contoh: 21.00-23.00 WIB"
+          value={usualPlayTime}
+          onChange={(e) => setUsualPlayTime(e.target.value)}
+          maxLength={80}
+          required
+        />
+      </Field>
+
+      <Field label="Sudah join grup komunitas?" required>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <RadioCard
+            checked={alreadyJoinedCommunityGroup === "yes"}
+            onSelect={() => setAlreadyJoinedCommunityGroup("yes")}
+            title="Sudah"
+            desc="Pernah/sudah ada di grup komunitas PLP."
+          />
+          <RadioCard
+            checked={alreadyJoinedCommunityGroup === "no"}
+            onSelect={() => setAlreadyJoinedCommunityGroup("no")}
+            title="Belum"
+            desc="Baru daftar lewat app, tunggu review admin dulu."
+          />
+        </div>
+      </Field>
+
+      <Field label="Nama referral (opsional)">
+        <input
+          className="soft-input"
+          placeholder="Siapa yang ngajak/kenal dari mana"
+          value={referralName}
+          onChange={(e) => setReferralName(e.target.value)}
+          maxLength={80}
+        />
+      </Field>
+
+      <Field label="Kenapa mau join PLP?" required>
+        <textarea
+          className="soft-input min-h-28 resize-none"
+          placeholder="Tulis singkat aja pak..."
+          value={reasonToJoin}
+          onChange={(e) => setReasonToJoin(e.target.value)}
+          maxLength={500}
+          required
+        />
+      </Field>
+
       {isMythicRank(currentRank) ? (
         <Field label="Jumlah Bintang" required>
           <input
@@ -221,6 +423,20 @@ export function ProfileForm({
           />
         </div>
       </Field>
+
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={cultureConsent}
+          onChange={(e) => setCultureConsent(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)]"
+          required
+        />
+        <span className="text-sm text-[var(--ink-secondary)]">
+          Saya siap mengikuti kultur PLP: dewasa, santai, anti toxic, dan menghargai waktu
+          keluarga/member lain.
+        </span>
+      </label>
 
       <label className="flex items-start gap-3">
         <input

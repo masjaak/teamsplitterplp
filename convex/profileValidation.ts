@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "./lib/securityText";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
 export const PROFILE_RANKS = [
@@ -15,65 +16,135 @@ export const PROFILE_RANKS = [
 ] as const;
 export const PROFILE_PARTICIPATION_STATUSES = ["active", "paused"] as const;
 export const PROFILE_REGISTRATION_MODES = ["solo", "team"] as const;
+export const MEMBER_STATUSES = [
+  "pending_review",
+  "verified_member",
+  "needs_review",
+  "rejected",
+  "banned",
+] as const;
+export const COMMUNITY_GROUP_OPTIONS = ["yes", "no"] as const;
 
 const NICKNAME_MAX = 32;
 const NAME_MAX = 80;
 const ML_ID_MAX = 32;
+const SERVER_MAX = 8;
+const REGION_MAX = 80;
+const USERNAME_MAX = 24;
+const SHORT_TEXT_MAX = 80;
+const REASON_MAX = 500;
 const AVATAR_MAX = 2048;
 const MLBB_ID_PATTERN = /^\d{4,16}(?:\s*(?:\(\s*(?:server\s*)?\d{1,6}\s*\)|-\s*\d{1,6}))?$/i;
+const MLBB_SERVER_PATTERN = /^\d{1,6}$/;
 
 type ProfileRole = (typeof PROFILE_ROLES)[number];
 type ProfileRank = (typeof PROFILE_RANKS)[number];
 type ParticipationStatus = (typeof PROFILE_PARTICIPATION_STATUSES)[number];
 type RegistrationMode = (typeof PROFILE_REGISTRATION_MODES)[number];
+export type MemberStatus = (typeof MEMBER_STATUSES)[number];
+type CommunityGroupOption = (typeof COMMUNITY_GROUP_OPTIONS)[number];
 
 export type CreateProfileInput = {
+  displayName: string;
+  plpUsername: string;
+  discordUsername?: string;
   whatsappName: string;
   ingameNickname: string;
   mobileLegendId: string;
+  mlbbServer: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
   currentRankStars?: number;
+  usualPlayTime: string;
+  province: string;
+  cityOrRegency: string;
+  district?: string;
+  alreadyJoinedCommunityGroup: string;
+  referralName?: string;
+  reasonToJoin: string;
+  cultureConsent: boolean;
   registrationMode: string;
   avatar?: string;
 };
 
 export type ValidatedCreateProfileInput = {
+  displayName: string;
+  plpUsername: string;
+  discordUsername?: string;
   whatsappName: string;
   ingameNickname: string;
   ingameNicknameDisplay: string;
   mobileLegendId: string;
+  mlbbServer: string;
   mainRole: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank: ProfileRank;
   currentRankStars?: number;
+  usualPlayTime: string;
+  province: string;
+  provinceNormalized: string;
+  cityOrRegency: string;
+  cityOrRegencyNormalized: string;
+  district?: string;
+  districtNormalized?: string;
+  alreadyJoinedCommunityGroup: CommunityGroupOption;
+  referralName?: string;
+  reasonToJoin: string;
+  cultureConsent: true;
   registrationMode: RegistrationMode;
   avatar?: string;
 };
 
 export type ProfilePatchInput = {
+  displayName?: string;
+  plpUsername?: string;
+  discordUsername?: string;
   whatsappName?: string;
   ingameNickname?: string;
   mobileLegendId?: string;
+  mlbbServer?: string;
   mainRole?: string;
   secondaryRole?: string;
   currentRank?: string;
   currentRankStars?: number;
+  usualPlayTime?: string;
+  province?: string;
+  cityOrRegency?: string;
+  district?: string;
+  alreadyJoinedCommunityGroup?: string;
+  referralName?: string;
+  reasonToJoin?: string;
+  cultureConsent?: boolean;
   participationStatus?: string;
   registrationMode?: string;
   avatar?: string;
 };
 
 export type ValidatedProfilePatch = {
+  displayName?: string;
+  plpUsername?: string;
+  discordUsername?: string;
   whatsappName?: string;
   ingameNickname?: string;
   ingameNicknameDisplay?: string;
   mobileLegendId?: string;
+  mlbbServer?: string;
   mainRole?: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank?: ProfileRank;
   currentRankStars?: number;
+  usualPlayTime?: string;
+  province?: string;
+  provinceNormalized?: string;
+  cityOrRegency?: string;
+  cityOrRegencyNormalized?: string;
+  district?: string;
+  districtNormalized?: string;
+  alreadyJoinedCommunityGroup?: CommunityGroupOption;
+  referralName?: string;
+  reasonToJoin?: string;
+  cultureConsent?: true;
   participationStatus?: ParticipationStatus;
   registrationMode?: RegistrationMode;
   avatar?: string;
@@ -97,6 +168,9 @@ function cleanRequiredText(input: string, fieldLabel: string, max: number): stri
   if (hasControlCharacter(value)) {
     throw new ConvexError(`${fieldLabel} mengandung karakter tidak valid.`);
   }
+  if (detectSuspiciousUserText(value).suspicious) {
+    throw new ConvexError(`${fieldLabel} mengandung karakter tidak valid.`);
+  }
   if (value.length > max) {
     throw new ConvexError(`${fieldLabel} terlalu panjang (max ${max} karakter).`);
   }
@@ -114,16 +188,63 @@ function cleanOptionalText(
   if (hasControlCharacter(value)) {
     throw new ConvexError(`${fieldLabel} mengandung karakter tidak valid.`);
   }
+  if (detectSuspiciousUserText(value).suspicious) {
+    throw new ConvexError(`${fieldLabel} mengandung karakter tidak valid.`);
+  }
   if (value.length > max) {
     throw new ConvexError(`${fieldLabel} terlalu panjang (max ${max} karakter).`);
   }
   return value;
 }
 
+function cleanLongText(input: string | undefined, fieldLabel: string, max: number): string {
+  const value = normalizePlainText(input ?? "", max);
+  if (!value) throw new ConvexError(`${fieldLabel} wajib diisi.`);
+  if (detectSuspiciousUserText(value).suspicious) {
+    throw new ConvexError(`${fieldLabel} mengandung karakter tidak valid.`);
+  }
+  return value;
+}
+
+function normalizeRegionValue(value: string): string {
+  return value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function cleanRegion(input: string, fieldLabel: string): { label: string; normalized: string } {
+  const label = cleanRequiredText(input, fieldLabel, REGION_MAX);
+  return { label, normalized: normalizeRegionValue(label) };
+}
+
+function cleanOptionalRegion(
+  input: string | undefined,
+  fieldLabel: string,
+): { label?: string; normalized?: string } {
+  const label = cleanOptionalText(input, fieldLabel, REGION_MAX);
+  if (!label) return {};
+  return { label, normalized: normalizeRegionValue(label) };
+}
+
+function validatePlpUsername(value: string): string {
+  const result = validateUsername(value);
+  if (!result.ok) throw new ConvexError(result.error);
+  if (result.value.length > USERNAME_MAX) {
+    throw new ConvexError(`Username PLP terlalu panjang (max ${USERNAME_MAX} karakter).`);
+  }
+  return result.value;
+}
+
 export function validateMlbbId(input: string): string {
   const value = cleanRequiredText(input, "Mobile Legends ID", ML_ID_MAX);
   if (!MLBB_ID_PATTERN.test(value)) {
     throw new ConvexError("Mobile Legends ID tidak valid.");
+  }
+  return value;
+}
+
+export function validateMlbbServer(input: string): string {
+  const value = cleanRequiredText(input, "Server MLBB", SERVER_MAX);
+  if (!MLBB_SERVER_PATTERN.test(value)) {
+    throw new ConvexError("Server MLBB tidak valid.");
   }
   return value;
 }
@@ -168,6 +289,22 @@ function validateRegistrationMode(value: string): RegistrationMode {
   return mode;
 }
 
+function validateCommunityGroupOption(value: string): CommunityGroupOption {
+  const option = value.trim();
+  if (!isOneOf(option, COMMUNITY_GROUP_OPTIONS)) {
+    throw new ConvexError("Status join grup komunitas tidak valid.");
+  }
+  return option;
+}
+
+export function validateMemberStatus(value: string): MemberStatus {
+  const status = value.trim();
+  if (!isOneOf(status, MEMBER_STATUSES)) {
+    throw new ConvexError("Status member tidak valid.");
+  }
+  return status;
+}
+
 function validateParticipationStatus(value: string): ParticipationStatus {
   const status = value.trim();
   if (!isOneOf(status, PROFILE_PARTICIPATION_STATUSES)) {
@@ -197,15 +334,38 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
   assertDistinctRoles(mainRole, validatedSecondaryRole);
 
   const currentRank = validateRank(input.currentRank);
+  const province = cleanRegion(input.province, "Provinsi");
+  const city = cleanRegion(input.cityOrRegency, "Kota/Kabupaten");
+  const district = cleanOptionalRegion(input.district, "Kecamatan");
+  if (!input.cultureConsent) {
+    throw new ConvexError("Consent kultur PLP wajib dicentang.");
+  }
   return {
-    whatsappName: cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX),
+    displayName: cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX),
+    plpUsername: validatePlpUsername(input.plpUsername),
+    discordUsername: cleanOptionalText(input.discordUsername, "Username Discord", SHORT_TEXT_MAX),
+    whatsappName:
+      cleanOptionalText(input.whatsappName, "Nama WhatsApp", NAME_MAX) ??
+      cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX),
     ingameNickname: ingameNicknameDisplay.toLowerCase(),
     ingameNicknameDisplay,
     mobileLegendId: validateMlbbId(input.mobileLegendId),
+    mlbbServer: validateMlbbServer(input.mlbbServer),
     mainRole,
     secondaryRole: validatedSecondaryRole,
     currentRank,
     currentRankStars: validateRankStars(input.currentRankStars, currentRank),
+    usualPlayTime: cleanRequiredText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX),
+    province: province.label,
+    provinceNormalized: province.normalized,
+    cityOrRegency: city.label,
+    cityOrRegencyNormalized: city.normalized,
+    district: district.label,
+    districtNormalized: district.normalized,
+    alreadyJoinedCommunityGroup: validateCommunityGroupOption(input.alreadyJoinedCommunityGroup),
+    referralName: cleanOptionalText(input.referralName, "Nama referral", NAME_MAX),
+    reasonToJoin: cleanLongText(input.reasonToJoin, "Alasan join", REASON_MAX),
+    cultureConsent: true,
     registrationMode: validateRegistrationMode(input.registrationMode),
     avatar: cleanOptionalText(input.avatar, "Avatar", AVATAR_MAX),
   };
@@ -214,8 +374,21 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
 export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfilePatch {
   const patch: ValidatedProfilePatch = {};
 
+  if (input.displayName !== undefined) {
+    patch.displayName = cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX);
+  }
+  if (input.plpUsername !== undefined) {
+    patch.plpUsername = validatePlpUsername(input.plpUsername);
+  }
+  if (input.discordUsername !== undefined) {
+    patch.discordUsername = cleanOptionalText(
+      input.discordUsername,
+      "Username Discord",
+      SHORT_TEXT_MAX,
+    );
+  }
   if (input.whatsappName !== undefined) {
-    patch.whatsappName = cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX);
+    patch.whatsappName = cleanOptionalText(input.whatsappName, "Nama WhatsApp", NAME_MAX);
   }
   if (input.ingameNickname !== undefined) {
     const display = cleanRequiredText(input.ingameNickname, "Nickname in-game", NICKNAME_MAX);
@@ -224,6 +397,9 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
   }
   if (input.mobileLegendId !== undefined) {
     patch.mobileLegendId = validateMlbbId(input.mobileLegendId);
+  }
+  if (input.mlbbServer !== undefined) {
+    patch.mlbbServer = validateMlbbServer(input.mlbbServer);
   }
   if (input.mainRole !== undefined) {
     patch.mainRole = validateRole(input.mainRole, "Main role");
@@ -242,6 +418,39 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     } else if (input.currentRankStars !== undefined) {
       patch.currentRankStars = validateRankStars(input.currentRankStars, "Mythic");
     }
+  }
+  if (input.usualPlayTime !== undefined) {
+    patch.usualPlayTime = cleanRequiredText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX);
+  }
+  if (input.province !== undefined) {
+    const province = cleanRegion(input.province, "Provinsi");
+    patch.province = province.label;
+    patch.provinceNormalized = province.normalized;
+  }
+  if (input.cityOrRegency !== undefined) {
+    const city = cleanRegion(input.cityOrRegency, "Kota/Kabupaten");
+    patch.cityOrRegency = city.label;
+    patch.cityOrRegencyNormalized = city.normalized;
+  }
+  if (input.district !== undefined) {
+    const district = cleanOptionalRegion(input.district, "Kecamatan");
+    patch.district = district.label;
+    patch.districtNormalized = district.normalized;
+  }
+  if (input.alreadyJoinedCommunityGroup !== undefined) {
+    patch.alreadyJoinedCommunityGroup = validateCommunityGroupOption(
+      input.alreadyJoinedCommunityGroup,
+    );
+  }
+  if (input.referralName !== undefined) {
+    patch.referralName = cleanOptionalText(input.referralName, "Nama referral", NAME_MAX);
+  }
+  if (input.reasonToJoin !== undefined) {
+    patch.reasonToJoin = cleanLongText(input.reasonToJoin, "Alasan join", REASON_MAX);
+  }
+  if (input.cultureConsent !== undefined) {
+    if (!input.cultureConsent) throw new ConvexError("Consent kultur PLP wajib dicentang.");
+    patch.cultureConsent = true;
   }
   if (input.participationStatus !== undefined) {
     patch.participationStatus = validateParticipationStatus(input.participationStatus);

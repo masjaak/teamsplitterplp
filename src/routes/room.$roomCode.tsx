@@ -72,6 +72,7 @@ import { RsvpCard } from "@/components/RsvpCard";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { canAccessMemberFeature, getCanonicalMemberStatus } from "@/lib/member-status";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -140,7 +141,7 @@ function RoomForm() {
 
 function RoomFormInner() {
   const { roomCode } = Route.useParams();
-  const { user } = useUser();
+  const { user, isLoaded: userLoaded } = useUser();
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -176,6 +177,10 @@ function RoomFormInner() {
   const teamSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
+  const profile = useQuery(
+    anyApi.profiles.getMyProfile,
+    userLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as { memberStatus?: string | null } | null | undefined;
 
   const room = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),
@@ -285,6 +290,53 @@ function RoomFormInner() {
   const state = room ? getRoomEffectiveStatus(room, playerCount, now) : null;
   const formOpen = state?.effectiveStatus === "Open";
   const submittedLockForGuest = user ? null : submittedLock;
+
+  if (user && profile === undefined) {
+    return (
+      <main className="page-shell calm flex min-h-[70vh] items-center justify-center">
+        <p className="text-sm text-[var(--ink-muted)]">Cek status member dulu pak...</p>
+      </main>
+    );
+  }
+  if (user && profile === null) {
+    return (
+      <main className="page-shell calm flex min-h-[70vh] items-center justify-center px-4">
+        <section className="soft-card max-w-md p-6 text-center">
+          <p className="eyebrow">Lengkapi Profil</p>
+          <h1 className="hero-display-md mt-1">Verifikasi dulu pak</h1>
+          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+            Isi data member dulu sebelum akses room dari akun login ini.
+          </p>
+          <a
+            href={`/complete-profile?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
+            className="soft-button-primary mt-5 inline-flex justify-center"
+          >
+            Lengkapi Profil
+          </a>
+        </section>
+      </main>
+    );
+  }
+  if (user && profile && !canAccessMemberFeature(profile)) {
+    const status = getCanonicalMemberStatus(profile);
+    return (
+      <main className="page-shell calm flex min-h-[70vh] items-center justify-center px-4">
+        <section className="soft-card max-w-md p-6 text-center">
+          <p className="eyebrow">Verifikasi Member</p>
+          <h1 className="hero-display-md mt-1">
+            {status === "pending_review" ? "Pending Review" : "Akses Belum Dibuka"}
+          </h1>
+          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+            Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member
+            dibuka.
+          </p>
+          <a href="/profile" className="soft-button-primary mt-5 inline-flex justify-center">
+            Buka Profil
+          </a>
+        </section>
+      </main>
+    );
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

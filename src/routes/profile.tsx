@@ -42,6 +42,7 @@ import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
 import { PUBLIC_REVIEW_ROLE_LABELS, type PublicReviewRoleLabel } from "@/lib/publicReviewRoles";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { getCanonicalMemberStatus } from "@/lib/member-status";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profil — Pak Login Pak" }] }),
@@ -51,14 +52,30 @@ export const Route = createFileRoute("/profile")({
 type ProfileRow = {
   _id: string;
   clerkUserId: string;
+  displayName?: string;
+  plpUsername?: string;
+  discordUsername?: string | null;
   whatsappName: string;
   ingameNickname: string;
   ingameNicknameDisplay?: string | null;
   mobileLegendId: string;
+  mlbbServer?: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
   currentRankStars?: number;
+  usualPlayTime?: string;
+  province?: string;
+  cityOrRegency?: string;
+  district?: string | null;
+  alreadyJoinedCommunityGroup?: "yes" | "no";
+  referralName?: string | null;
+  reasonToJoin?: string;
+  cultureConsent?: boolean;
+  memberStatus?: string | null;
+  needsReviewReason?: string | null;
+  rejectedReason?: string | null;
+  bannedReason?: string | null;
   participationStatus: string;
   allowNotifications: boolean;
   calendarConnected: boolean;
@@ -182,6 +199,7 @@ function ProfilePage() {
   // Display nickname with original casing; falls back to the legacy
   // lowercased value for rows created before ingameNicknameDisplay.
   const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname;
+  const memberStatus = getCanonicalMemberStatus(profile);
 
   const linkedRow =
     memberLinkStatus?.state === "already_linked" ? memberLinkStatus.linkedRow : null;
@@ -278,13 +296,25 @@ function ProfilePage() {
             <div className="space-y-3">
               <ProfileForm
                 initial={{
+                  displayName: profile.displayName ?? profile.whatsappName,
+                  plpUsername: profile.plpUsername ?? "",
+                  discordUsername: profile.discordUsername ?? "",
                   whatsappName: profile.whatsappName,
                   ingameNickname: nickDisplay,
                   mobileLegendId: profile.mobileLegendId,
+                  mlbbServer: profile.mlbbServer ?? "",
                   mainRole: profile.mainRole,
                   secondaryRole: profile.secondaryRole ?? "",
                   currentRank: profile.currentRank,
                   currentRankStars: profile.currentRankStars,
+                  usualPlayTime: profile.usualPlayTime ?? "",
+                  province: profile.province ?? "",
+                  cityOrRegency: profile.cityOrRegency ?? "",
+                  district: profile.district ?? "",
+                  alreadyJoinedCommunityGroup: profile.alreadyJoinedCommunityGroup ?? "no",
+                  referralName: profile.referralName ?? "",
+                  reasonToJoin: profile.reasonToJoin ?? "",
+                  cultureConsent: profile.cultureConsent ?? false,
                   registrationMode: profile.registrationMode as "solo" | "team",
                   allowNotifications: profile.allowNotifications,
                 }}
@@ -293,13 +323,25 @@ function ProfilePage() {
                     await updateProfile({
                       clerkUserId: user.id,
                       patch: {
-                        whatsappName: values.whatsappName,
+                        displayName: values.displayName,
+                        plpUsername: values.plpUsername,
+                        discordUsername: values.discordUsername || undefined,
+                        whatsappName: values.whatsappName || values.displayName,
                         ingameNickname: values.ingameNickname,
                         mobileLegendId: values.mobileLegendId,
+                        mlbbServer: values.mlbbServer,
                         mainRole: values.mainRole,
                         secondaryRole: values.secondaryRole,
                         currentRank: values.currentRank,
                         currentRankStars: values.currentRankStars,
+                        usualPlayTime: values.usualPlayTime,
+                        province: values.province,
+                        cityOrRegency: values.cityOrRegency,
+                        district: values.district || undefined,
+                        alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                        referralName: values.referralName || undefined,
+                        reasonToJoin: values.reasonToJoin,
+                        cultureConsent: values.cultureConsent,
                         registrationMode: values.registrationMode,
                         allowNotifications: values.allowNotifications,
                       },
@@ -328,8 +370,14 @@ function ProfilePage() {
                 <p className="eyebrow">Akun / Profil Mabar</p>
                 <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Update profil</h2>
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                  Ganti role, rank, mode registrasi, dan data mabar.
+                  Ganti role, rank, domisili, mode registrasi, dan data verifikasi.
                 </p>
+                <MemberStatusNotice
+                  status={memberStatus}
+                  reason={
+                    profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
+                  }
+                />
                 {display.linkedBadge && (
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> {display.linkedBadge}
@@ -337,10 +385,22 @@ function ProfilePage() {
                 )}
               </div>
               <Row label="Nama (WhatsApp grup)" value={display.whatsappName} />
+              <Row label="Nama panggilan" value={profile.displayName ?? display.whatsappName} />
+              <Row label="Username PLP" value={profile.plpUsername ?? "—"} />
+              <Row label="Discord" value={profile.discordUsername ?? "—"} />
               <Row label="Nickname MLBB" value={display.nickname} />
-              <Row label="ID MLBB" value={display.mlbbId} />
+              <Row
+                label="ID MLBB"
+                value={`${display.mlbbId}${profile.mlbbServer ? ` (${profile.mlbbServer})` : ""}`}
+              />
               <Row label="Role" value={display.role} />
               <Row label="Rank" value={display.rank} />
+              <Row
+                label="Domisili"
+                value={`${profile.cityOrRegency ?? "—"}, ${profile.province ?? "—"}`}
+              />
+              <Row label="Jam main biasa" value={profile.usualPlayTime ?? "—"} />
+              <Row label="Status verifikasi" value={memberStatus.replace(/_/g, " ")} />
               <Row
                 label="Mode registrasi"
                 value={
@@ -380,7 +440,7 @@ function ProfilePage() {
           </RouteErrorBoundary>
         )}
 
-        {!editing && (
+        {!editing && memberStatus === "verified_member" && (
           <ProfileReviewCard
             clerkUserId={user.id}
             defaultDisplayName={nickDisplay}
@@ -630,6 +690,24 @@ function ProfileReviewCard({
       </form>
     </section>
   );
+}
+
+function MemberStatusNotice({ status, reason }: { status: string; reason?: string | null }) {
+  const text =
+    status === "verified_member"
+      ? "Verified Member. Akses room dan fitur member sudah terbuka."
+      : status === "pending_review"
+        ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
+        : status === "needs_review"
+          ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
+          : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
+  const cls =
+    status === "verified_member"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      : status === "pending_review" || status === "needs_review"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-rose-200 bg-rose-50 text-rose-800";
+  return <p className={"mt-3 rounded-xl border px-3 py-2 text-xs font-medium " + cls}>{text}</p>;
 }
 
 function normalizePublicTagForSubmit(value: string): string | undefined {

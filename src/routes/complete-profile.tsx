@@ -59,8 +59,7 @@ type LinkStatus =
 function CompleteProfile() {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
-  const createProfile = useMutation(anyApi.profiles.createProfile);
-  const updateProfile = useMutation(anyApi.profiles.updateProfile);
+  const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
 
@@ -72,14 +71,26 @@ function CompleteProfile() {
     isLoaded && user ? { clerkUserId: user.id } : "skip",
   ) as
     | {
+        displayName?: string;
+        plpUsername?: string;
+        discordUsername?: string | null;
         whatsappName?: string;
         ingameNickname?: string;
         ingameNicknameDisplay?: string | null;
         mobileLegendId?: string;
+        mlbbServer?: string;
         mainRole?: string;
         secondaryRole?: string | null;
         currentRank?: string;
         currentRankStars?: number;
+        usualPlayTime?: string;
+        province?: string;
+        cityOrRegency?: string;
+        district?: string | null;
+        alreadyJoinedCommunityGroup?: "yes" | "no";
+        referralName?: string | null;
+        reasonToJoin?: string;
+        cultureConsent?: boolean;
         registrationMode?: string;
         allowNotifications?: boolean;
       }
@@ -137,34 +148,56 @@ function CompleteProfile() {
           </header>
           <ProfileForm
             initial={{
+              displayName: existingProfile.displayName ?? existingProfile.whatsappName ?? "",
+              plpUsername: existingProfile.plpUsername ?? "",
+              discordUsername: existingProfile.discordUsername ?? "",
               whatsappName: existingProfile.whatsappName ?? "",
               ingameNickname: nickDisplay,
               mobileLegendId: existingProfile.mobileLegendId ?? "",
+              mlbbServer: existingProfile.mlbbServer ?? "",
               mainRole: existingProfile.mainRole ?? "",
               secondaryRole: existingProfile.secondaryRole ?? "",
               currentRank: existingProfile.currentRank ?? "",
               currentRankStars: existingProfile.currentRankStars ?? undefined,
+              usualPlayTime: existingProfile.usualPlayTime ?? "",
+              province: existingProfile.province ?? "",
+              cityOrRegency: existingProfile.cityOrRegency ?? "",
+              district: existingProfile.district ?? "",
+              alreadyJoinedCommunityGroup: existingProfile.alreadyJoinedCommunityGroup ?? "no",
+              referralName: existingProfile.referralName ?? "",
+              reasonToJoin: existingProfile.reasonToJoin ?? "",
+              cultureConsent: existingProfile.cultureConsent ?? false,
               registrationMode: (existingProfile.registrationMode as "solo" | "team") ?? "solo",
               allowNotifications: existingProfile.allowNotifications ?? true,
             }}
             submitLabel="Simpan perubahan, masuk dashboard"
             submittingLabel="Menyimpan..."
             onSubmit={async (values) => {
-              await updateProfile({
+              await submitOnboarding({
                 clerkUserId: user.id,
-                patch: {
-                  whatsappName: values.whatsappName,
-                  ingameNickname: values.ingameNickname,
-                  mobileLegendId: values.mobileLegendId,
-                  mainRole: values.mainRole,
-                  secondaryRole: values.secondaryRole || undefined,
-                  currentRank: values.currentRank,
-                  currentRankStars: values.currentRankStars,
-                  registrationMode: values.registrationMode,
-                  allowNotifications: values.allowNotifications,
-                },
+                displayName: values.displayName,
+                plpUsername: values.plpUsername,
+                discordUsername: values.discordUsername || undefined,
+                whatsappName: values.whatsappName || values.displayName,
+                ingameNickname: values.ingameNickname,
+                mobileLegendId: values.mobileLegendId,
+                mlbbServer: values.mlbbServer,
+                mainRole: values.mainRole,
+                secondaryRole: values.secondaryRole || undefined,
+                currentRank: values.currentRank,
+                currentRankStars: values.currentRankStars,
+                usualPlayTime: values.usualPlayTime,
+                province: values.province,
+                cityOrRegency: values.cityOrRegency,
+                district: values.district || undefined,
+                alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                referralName: values.referralName || undefined,
+                reasonToJoin: values.reasonToJoin,
+                cultureConsent: values.cultureConsent,
+                registrationMode: values.registrationMode,
+                allowNotifications: values.allowNotifications,
               });
-              toast.success("Profil di-update. Masuk dashboard pak.");
+              toast.success("Data lu sudah masuk. Admin PLP akan review dulu.");
               if (typeof window !== "undefined") {
                 window.location.replace(redirectTo);
               }
@@ -208,15 +241,27 @@ function CompleteProfile() {
           fullName={user.fullName ?? user.firstName ?? undefined}
           avatar={user.imageUrl || undefined}
           onCreateProfile={async (values) => {
-            await createProfile({
+            await submitOnboarding({
               clerkUserId: user.id,
-              whatsappName: values.whatsappName,
+              displayName: values.displayName,
+              plpUsername: values.plpUsername,
+              discordUsername: values.discordUsername || undefined,
+              whatsappName: values.whatsappName || values.displayName,
               ingameNickname: values.ingameNickname,
               mobileLegendId: values.mobileLegendId,
+              mlbbServer: values.mlbbServer,
               mainRole: values.mainRole,
               secondaryRole: values.secondaryRole || undefined,
               currentRank: values.currentRank,
               currentRankStars: values.currentRankStars,
+              usualPlayTime: values.usualPlayTime,
+              province: values.province,
+              cityOrRegency: values.cityOrRegency,
+              district: values.district || undefined,
+              alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+              referralName: values.referralName || undefined,
+              reasonToJoin: values.reasonToJoin,
+              cultureConsent: values.cultureConsent,
               registrationMode: values.registrationMode,
               allowNotifications: values.allowNotifications,
               avatar: user.imageUrl || undefined,
@@ -263,7 +308,7 @@ function OnboardingFlow({
   const slowLoading = useSlowLoading(status === undefined);
 
   const formInitial = useMemo<Partial<ProfileFormValues>>(
-    () => ({ whatsappName: fullName ?? "", ...prefill }),
+    () => ({ displayName: fullName ?? "", whatsappName: "", ...prefill }),
     [fullName, prefill],
   );
 
@@ -332,8 +377,8 @@ function OnboardingFlow({
       onSubmit={async (values) => {
         try {
           await onCreateProfile(values);
-          toast.success("Profil saved! Welcome aboard 🎉");
-          if (typeof window !== "undefined") window.location.replace(redirectTo);
+          toast.success("Data lu sudah masuk. Admin PLP akan review dulu.");
+          if (typeof window !== "undefined") window.location.replace("/profile");
         } catch (err) {
           toast.error(extractErrorMessage(err, "Gagal save profil."));
           throw err;

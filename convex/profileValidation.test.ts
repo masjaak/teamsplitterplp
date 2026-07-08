@@ -7,12 +7,24 @@ import {
 } from "./profileValidation";
 
 const validCreateInput = {
+  displayName: "Reza",
+  plpUsername: "reza.plp",
+  discordUsername: "reza.plp",
   whatsappName: "Reza Pahlevi",
   ingameNickname: "DaddyMissWar",
   mobileLegendId: "28844695 (1234)",
+  mlbbServer: "1234",
   mainRole: "Gold",
   secondaryRole: "Roam",
   currentRank: "Mythical Glory",
+  usualPlayTime: "21.00-23.00 WIB",
+  province: "Jawa Barat",
+  cityOrRegency: "Kota Bekasi",
+  district: "Rawalumbu",
+  alreadyJoinedCommunityGroup: "no",
+  referralName: "Admin",
+  reasonToJoin: "Mau mabar santai anti toxic.",
+  cultureConsent: true,
   registrationMode: "solo",
   avatar: "https://img.clerk.com/avatar.png",
 };
@@ -27,12 +39,20 @@ describe("profile backend validation", () => {
 
     expect(result).toMatchObject({
       whatsappName: "Reza Pahlevi",
+      displayName: "Reza",
+      plpUsername: "reza.plp",
       ingameNicknameDisplay: "DaddyMissWar",
       ingameNickname: "daddymisswar",
       mobileLegendId: "28844695 (1234)",
+      mlbbServer: "1234",
       mainRole: "Gold",
       secondaryRole: "Roam",
       currentRank: "Mythical Glory",
+      province: "Jawa Barat",
+      provinceNormalized: "jawa barat",
+      cityOrRegency: "Kota Bekasi",
+      cityOrRegencyNormalized: "kota bekasi",
+      cultureConsent: true,
       registrationMode: "solo",
       avatar: "https://img.clerk.com/avatar.png",
     });
@@ -58,8 +78,8 @@ describe("profile backend validation", () => {
 
   it("rejects empty required fields after trimming", () => {
     expectInvalid(
-      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "   " }),
-      "Nama WhatsApp wajib diisi.",
+      () => validateCreateProfileInput({ ...validCreateInput, displayName: "   " }),
+      "Nama panggilan wajib diisi.",
     );
     expectInvalid(
       () => validateCreateProfileInput({ ...validCreateInput, ingameNickname: "   " }),
@@ -68,6 +88,14 @@ describe("profile backend validation", () => {
     expectInvalid(
       () => validateCreateProfileInput({ ...validCreateInput, mobileLegendId: "   " }),
       "Mobile Legends ID wajib diisi.",
+    );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, province: "   " }),
+      "Provinsi wajib diisi.",
+    );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, cityOrRegency: "   " }),
+      "Kota/Kabupaten wajib diisi.",
     );
   });
 
@@ -188,6 +216,28 @@ describe("profile backend validation", () => {
       () => validateCreateProfileInput({ ...validCreateInput, ingameNickname: "Daddy\nWar" }),
       "Nickname in-game mengandung karakter tidak valid.",
     );
+  });
+
+  it("rejects suspicious html/script payloads in onboarding text", () => {
+    expectInvalid(
+      () =>
+        validateCreateProfileInput({
+          ...validCreateInput,
+          reasonToJoin: "<script>alert(1)</script>",
+        }),
+      "Alasan join mengandung karakter tidak valid.",
+    );
+  });
+
+  it("does not require exact address fields", () => {
+    const result = validateCreateProfileInput({
+      ...validCreateInput,
+      district: undefined,
+    });
+
+    expect(result.province).toBe("Jawa Barat");
+    expect(result.cityOrRegency).toBe("Kota Bekasi");
+    expect(result.district).toBeUndefined();
   });
 
   it("keeps normalized nickname behavior compatible in patches", () => {

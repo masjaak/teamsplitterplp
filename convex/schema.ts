@@ -375,6 +375,10 @@ export default defineSchema({
   profiles: defineTable({
     // Foreign key to Clerk's user.id (e.g. "user_2abc...")
     clerkUserId: v.string(),
+    // Community identity fields collected during member verification.
+    displayName: v.optional(v.string()),
+    plpUsername: v.optional(v.string()),
+    discordUsername: v.optional(v.string()),
     // Display name in the WhatsApp group, what other admins see
     whatsappName: v.string(),
     // Mobile Legends in-game nickname — stored LOWERCASED; used as the
@@ -386,6 +390,7 @@ export default defineSchema({
     ingameNicknameDisplay: v.optional(v.string()),
     // ML ID (numeric, e.g. "12345678") — string for leading zeros + length
     mobileLegendId: v.string(),
+    mlbbServer: v.optional(v.string()),
     // Role enum — "EXP" | "Mid" | "Jungle" | "Gold" | "Roam"
     mainRole: v.string(),
     // Optional secondary role; same enum
@@ -395,6 +400,37 @@ export default defineSchema({
     currentRank: v.string(),
     // Optional Mythic-level star count. Legacy/below-Mythic profiles omit this.
     currentRankStars: v.optional(v.number()),
+    usualPlayTime: v.optional(v.string()),
+    // Domisili for safe aggregate map exports. No exact address/coords.
+    province: v.optional(v.string()),
+    provinceNormalized: v.optional(v.string()),
+    cityOrRegency: v.optional(v.string()),
+    cityOrRegencyNormalized: v.optional(v.string()),
+    district: v.optional(v.string()),
+    districtNormalized: v.optional(v.string()),
+    // Community guardrail answers.
+    alreadyJoinedCommunityGroup: v.optional(v.string()), // "yes" | "no"
+    referralName: v.optional(v.string()),
+    reasonToJoin: v.optional(v.string()),
+    cultureConsent: v.optional(v.boolean()),
+    // Canonical registration/member approval gate.
+    memberStatus: v.optional(
+      v.union(
+        v.literal("pending_review"),
+        v.literal("verified_member"),
+        v.literal("needs_review"),
+        v.literal("rejected"),
+        v.literal("banned"),
+      ),
+    ),
+    needsReviewReason: v.optional(v.string()),
+    rejectedReason: v.optional(v.string()),
+    bannedReason: v.optional(v.string()),
+    submittedAt: v.optional(v.number()),
+    approvedAt: v.optional(v.number()),
+    approvedBy: v.optional(v.string()),
+    rejectedAt: v.optional(v.number()),
+    bannedAt: v.optional(v.number()),
     // "active" | "paused" — paused = opt out of tournament invites
     participationStatus: v.string(),
     // Phase 5 — opt in to push notification triggers
@@ -415,7 +451,20 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_clerkUserId", ["clerkUserId"])
-    .index("by_ingameNickname", ["ingameNickname"]),
+    .index("by_ingameNickname", ["ingameNickname"])
+    .index("by_memberStatus", ["memberStatus"]),
+
+  profileVerificationAuditLogs: defineTable({
+    profileId: v.id("profiles"),
+    action: v.string(),
+    actorLabel: v.optional(v.string()),
+    beforeStatus: v.optional(v.string()),
+    afterStatus: v.optional(v.string()),
+    reason: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_profileId_createdAt", ["profileId", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
 
   // Public-safe community reviews for the landing page.
   // Stores only user-approved display fields and Clerk user id. No email,

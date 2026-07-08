@@ -44,6 +44,11 @@ import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
 import { GlobalPortalGate } from "../components/PortalGate";
 import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
+import {
+  canAccessMemberFeature,
+  getCanonicalMemberStatus,
+  type MemberStatus,
+} from "../lib/member-status";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
 // hides its built-in header, so the <SignIn>/<SignUp> form blends into
@@ -637,6 +642,12 @@ function SignedInWithProfileGate() {
         whatsappName: string;
         ingameNickname: string;
         registrationMode: string;
+        memberStatus?: string | null;
+        needsReviewReason?: string | null;
+        rejectedReason?: string | null;
+        bannedReason?: string | null;
+        province?: string | null;
+        cityOrRegency?: string | null;
       }
     | null
     | undefined;
@@ -686,6 +697,14 @@ function SignedInWithProfileGate() {
     return <PlpLoadingScreen message="Mengarahkan..." />;
   }
 
+  const allowedForUnverified =
+    onCompleteProfilePath || pathname === "/profile" || pathname.startsWith("/profile/");
+  if (profile !== null && !canAccessMemberFeature(profile) && !allowedForUnverified) {
+    return (
+      <MemberVerificationStateScreen status={getCanonicalMemberStatus(profile)} profile={profile} />
+    );
+  }
+
   // Member routes get the PWA shell (5-tab bottom nav). Admin routes
   // stay desktop-only — bracket editor etc. need wider screens.
   const memberShellRoutes = ["/home", "/jadwal", "/map", "/history", "/profile"];
@@ -711,5 +730,57 @@ function SignedInWithProfileGate() {
         </RouteErrorBoundary>
       )}
     </>
+  );
+}
+
+function MemberVerificationStateScreen({
+  status,
+  profile,
+}: {
+  status: MemberStatus;
+  profile: {
+    needsReviewReason?: string | null;
+    rejectedReason?: string | null;
+    bannedReason?: string | null;
+  };
+}) {
+  const meta =
+    status === "pending_review"
+      ? {
+          title: "Pending Review",
+          body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+          cta: "Lihat / edit data",
+          href: "/profile",
+        }
+      : status === "needs_review"
+        ? {
+            title: "Perlu Dicek Lagi",
+            body:
+              profile.needsReviewReason ||
+              "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu.",
+            cta: "Lengkapi data",
+            href: "/complete-profile",
+          }
+        : {
+            title: status === "banned" ? "Akses Diblokir" : "Belum Bisa Diapprove",
+            body:
+              profile.bannedReason ||
+              profile.rejectedReason ||
+              "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.",
+            cta: "Buka profil",
+            href: "/profile",
+          };
+
+  return (
+    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+      <section className="soft-card w-full max-w-md p-6 text-center sm:p-7">
+        <p className="eyebrow">Verifikasi Member</p>
+        <h1 className="hero-display-md mt-1">{meta.title}</h1>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">{meta.body}</p>
+        <a href={meta.href} className="soft-button-primary mt-5 inline-flex justify-center">
+          {meta.cta}
+        </a>
+      </section>
+    </main>
   );
 }
