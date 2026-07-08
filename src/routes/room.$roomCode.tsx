@@ -180,7 +180,20 @@ function RoomFormInner() {
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
     userLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as { memberStatus?: string | null } | null | undefined;
+  ) as
+    | {
+        memberStatus?: string | null;
+        clerkUserId?: string | null;
+        whatsappName?: string | null;
+        ingameNickname?: string | null;
+        mobileLegendId?: string | null;
+        mainRole?: string | null;
+        currentRank?: string | null;
+        participationStatus?: string | null;
+        moderationStatus?: string | null;
+      }
+    | null
+    | undefined;
 
   const room = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),

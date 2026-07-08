@@ -643,6 +643,11 @@ function SignedInWithProfileGate() {
         ingameNickname: string;
         registrationMode: string;
         memberStatus?: string | null;
+        mainRole?: string | null;
+        currentRank?: string | null;
+        mobileLegendId?: string | null;
+        participationStatus?: string | null;
+        moderationStatus?: string | null;
         needsReviewReason?: string | null;
         rejectedReason?: string | null;
         bannedReason?: string | null;

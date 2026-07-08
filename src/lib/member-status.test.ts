@@ -1,17 +1,50 @@
 import { describe, expect, it } from "vitest";
 
-import { canAccessMemberFeature, getCanonicalMemberStatus, needsDomisili } from "./member-status";
+import {
+  canAccessMemberFeature,
+  getCanonicalMemberStatus,
+  isLegacyVerifiedProfile,
+  needsDomisili,
+} from "./member-status";
+
+const legacyActiveProfile = {
+  clerkUserId: "user_123",
+  whatsappName: "Reza Pahlevi",
+  ingameNickname: "daddymisswar",
+  mobileLegendId: "28844695",
+  mainRole: "Gold",
+  currentRank: "Mythical Glory",
+  participationStatus: "active",
+};
 
 describe("member status gating", () => {
   it("allows only verified_member into member features", () => {
     expect(canAccessMemberFeature({ memberStatus: "verified_member" })).toBe(true);
+    expect(canAccessMemberFeature({ memberStatus: "verified_member", moderationStatus: "blocked" }))
+      .toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "pending_review" })).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "needs_review" })).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "rejected" })).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "banned" })).toBe(false);
   });
 
-  it("treats missing legacy status as pending_review", () => {
+  it("temporarily allows trusted active legacy profiles without memberStatus", () => {
+    expect(getCanonicalMemberStatus(legacyActiveProfile)).toBe("pending_review");
+    expect(isLegacyVerifiedProfile(legacyActiveProfile)).toBe(true);
+    expect(canAccessMemberFeature(legacyActiveProfile)).toBe(true);
+  });
+
+  it("does not treat blocked or incomplete legacy profiles as verified", () => {
+    expect(
+      canAccessMemberFeature({ ...legacyActiveProfile, moderationStatus: "blocked" }),
+    ).toBe(false);
+    expect(canAccessMemberFeature({ ...legacyActiveProfile, mobileLegendId: "" })).toBe(false);
+    expect(canAccessMemberFeature({ ...legacyActiveProfile, participationStatus: "paused" })).toBe(
+      false,
+    );
+  });
+
+  it("treats missing untrusted legacy status as pending_review", () => {
     expect(getCanonicalMemberStatus({})).toBe("pending_review");
     expect(canAccessMemberFeature({})).toBe(false);
   });

@@ -682,6 +682,15 @@ function Stat({
   );
 }
 
+function RolloutStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border border-amber-200 bg-white/70 px-3 py-2">
+      <p className="text-[10px] tracking-wider text-amber-800 uppercase">{label}</p>
+      <p className="mt-0.5 text-base font-bold text-amber-950">{value}</p>
+    </div>
+  );
+}
+
 function PreviewTable({ rows, total }: { rows: ClassifiedRow[]; total: number }) {
   return (
     <div>
@@ -1458,11 +1467,19 @@ type ExistingUserImpactReport = {
   totalProfiles: number;
   profilesWithMemberStatus: number;
   profilesWithoutMemberStatus: number;
+  statusCounts: Record<VerificationStatus, number>;
   existingActiveMembersWithoutStatus: number;
   usersThatWouldBecomePendingReview: number;
   safeBulkVerifyEligible: number;
   missingStatusBlockedByModeration: number;
   missingStatusIncompleteOrUnknown: number;
+  eligibleForBulkVerify: number;
+  excludedBlocked: number;
+  excludedIncomplete: number;
+  alreadyVerified: number;
+  alreadyRejectedBannedNeedsReview: number;
+  adminLockoutRisk: string;
+  legacyFallbackActive: boolean;
 };
 
 const VERIFICATION_STATUS_FILTERS: { value: "" | VerificationStatus; label: string }[] = [
@@ -1550,19 +1567,27 @@ function MemberVerificationAdminTab() {
 
   async function handleBulkVerifyExistingProfiles() {
     if (!impact || impact.safeBulkVerifyEligible <= 0) return;
-    const ok = window.confirm(
-      `Verify ${impact.safeBulkVerifyEligible} legacy active profiles? ` +
-        "Only profiles with trusted existing MLBB/member data and no blocked moderation status will be verified.",
+    const confirmationText = "VERIFY EXISTING PLP MEMBERS";
+    const typed = window.prompt(
+      `Ketik "${confirmationText}" untuk bulk verify ${impact.safeBulkVerifyEligible} existing member valid. ` +
+        "Blocked, incomplete, dan profile yang sudah punya memberStatus akan dilewati.",
     );
-    if (!ok) return;
+    if (typed !== confirmationText) {
+      toast.error("Bulk verify dibatalkan: teks konfirmasi tidak cocok.");
+      return;
+    }
     setBusyId("__bulk_verify_existing__");
     try {
       const res = (await bulkVerifyExisting({ dryRun: false })) as {
-        processed: number;
+        ok: true;
+        verifiedCount: number;
+        skippedBlockedCount: number;
+        skippedIncompleteCount: number;
+        skippedAlreadyStatusedCount: number;
         remainingEligible: number;
       };
       toast.success(
-        `Verified ${res.processed} legacy profiles.${
+        `Verified ${res.verifiedCount} existing profiles. Skipped: ${res.skippedBlockedCount} blocked, ${res.skippedIncompleteCount} incomplete, ${res.skippedAlreadyStatusedCount} already statused.${
           res.remainingEligible > 0 ? ` ${res.remainingEligible} remaining.` : ""
         }`,
       );
@@ -1663,16 +1688,15 @@ function MemberVerificationAdminTab() {
         </div>
       )}
 
-      {impact && impact.profilesWithoutMemberStatus > 0 && (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+      {impact && (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="font-bold">Existing user safety check</p>
+            <div className="max-w-3xl">
+              <p className="font-bold">Production memberStatus rollout panel</p>
               <p className="mt-1 leading-relaxed">
-                {impact.profilesWithoutMemberStatus} profile belum punya memberStatus.{" "}
-                {impact.safeBulkVerifyEligible} eligible untuk safe bulk verify;{" "}
-                {impact.missingStatusBlockedByModeration} blocked;{" "}
-                {impact.missingStatusIncompleteOrUnknown} incomplete/unknown tetap pending.
+                {impact.profilesWithoutMemberStatus > 0
+                  ? `${impact.profilesWithoutMemberStatus} profile belum punya memberStatus. Jangan aktifkan strict gate sebelum eligible existing member diverifikasi.`
+                  : "Semua profile sudah punya memberStatus atau tidak ada legacy row yang perlu dimigrasi."}
               </p>
             </div>
             <button
@@ -1683,9 +1707,42 @@ function MemberVerificationAdminTab() {
             >
               {busyId === "__bulk_verify_existing__"
                 ? "Verifying..."
-                : "Bulk Verify Legacy Active"}
+                : "Bulk Verify Existing Valid Members"}
             </button>
           </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+            <RolloutStat label="Total profiles" value={impact.totalProfiles} />
+            <RolloutStat label="With memberStatus" value={impact.profilesWithMemberStatus} />
+            <RolloutStat label="Without memberStatus" value={impact.profilesWithoutMemberStatus} />
+            <RolloutStat label="Eligible bulk verify" value={impact.eligibleForBulkVerify} />
+            <RolloutStat label="Excluded blocked" value={impact.excludedBlocked} />
+            <RolloutStat label="Excluded incomplete" value={impact.excludedIncomplete} />
+            <RolloutStat label="Already verified" value={impact.alreadyVerified} />
+            <RolloutStat
+              label="Rejected/banned/needs review"
+              value={impact.alreadyRejectedBannedNeedsReview}
+            />
+          </div>
+          <div className="mt-3 grid gap-1.5 text-[11px] text-amber-900 sm:grid-cols-2">
+            <p>
+              Admin lockout risk:{" "}
+              <strong>
+                {impact.adminLockoutRisk === "none_admin_routes_are_not_member_gated"
+                  ? "none, admin routes are not member-gated"
+                  : impact.adminLockoutRisk}
+              </strong>
+            </p>
+            <p>
+              Legacy fallback:{" "}
+              <strong>{impact.legacyFallbackActive ? "active" : "inactive"}</strong>
+            </p>
+          </div>
+          {impact.profilesWithoutMemberStatus > 0 && (
+            <p className="mt-3 rounded-lg border border-amber-300 bg-white/70 px-3 py-2 font-semibold">
+              Warning: profiles without memberStatus still exist. The bulk action requires typing
+              VERIFY EXISTING PLP MEMBERS and will not run automatically.
+            </p>
+          )}
         </div>
       )}
 

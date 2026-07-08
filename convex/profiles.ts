@@ -139,7 +139,7 @@ export function isTrustedExistingMemberProfile(row: {
   return true;
 }
 
-function getExistingUserImpact(rows: ProfileDoc[]) {
+export function getExistingUserImpact(rows: ProfileDoc[]) {
   const counts = {
     pending_review: 0,
     verified_member: 0,
@@ -153,11 +153,16 @@ function getExistingUserImpact(rows: ProfileDoc[]) {
   let safeBulkVerifyEligible = 0;
   let missingStatusBlockedByModeration = 0;
   let missingStatusIncompleteOrUnknown = 0;
+  let alreadyRejectedBannedNeedsReview = 0;
 
   for (const row of rows) {
     if (row.memberStatus) {
       profilesWithMemberStatus += 1;
-      counts[canonicalMemberStatus(row)] += 1;
+      const status = canonicalMemberStatus(row);
+      counts[status] += 1;
+      if (status === "rejected" || status === "banned" || status === "needs_review") {
+        alreadyRejectedBannedNeedsReview += 1;
+      }
       continue;
     }
     profilesWithoutMemberStatus += 1;
@@ -181,6 +186,13 @@ function getExistingUserImpact(rows: ProfileDoc[]) {
     safeBulkVerifyEligible,
     missingStatusBlockedByModeration,
     missingStatusIncompleteOrUnknown,
+    eligibleForBulkVerify: safeBulkVerifyEligible,
+    excludedBlocked: missingStatusBlockedByModeration,
+    excludedIncomplete: missingStatusIncompleteOrUnknown,
+    alreadyVerified: counts.verified_member,
+    alreadyRejectedBannedNeedsReview,
+    adminLockoutRisk: "none_admin_routes_are_not_member_gated",
+    legacyFallbackActive: true,
   };
 }
 
@@ -854,10 +866,27 @@ export const bulkVerifyExistingProfiles = mutation({
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
     const rows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
-    const eligible = rows.filter(isTrustedExistingMemberProfile);
+    const eligible: ProfileDoc[] = [];
+    let skippedBlockedCount = 0;
+    let skippedIncompleteCount = 0;
+    let skippedAlreadyStatusedCount = 0;
+
+    for (const row of rows) {
+      if (row.memberStatus) {
+        skippedAlreadyStatusedCount += 1;
+      } else if (row.moderationStatus === "blocked") {
+        skippedBlockedCount += 1;
+      } else if (isTrustedExistingMemberProfile(row)) {
+        eligible.push(row);
+      } else {
+        skippedIncompleteCount += 1;
+      }
+    }
+
     const limit = Math.min(Math.max(args.limit ?? 500, 1), 1000);
     const selected = eligible.slice(0, limit);
     const now = Date.now();
+    const affectedProfileIds: unknown[] = [];
 
     if (!args.dryRun) {
       for (const row of selected) {
@@ -876,11 +905,18 @@ export const bulkVerifyExistingProfiles = mutation({
           reason: "Verified via legacy active profile safety migration.",
           createdAt: now,
         });
+        affectedProfileIds.push(row._id);
       }
     }
 
     return {
+      ok: true,
       dryRun: args.dryRun !== false,
+      verifiedCount: args.dryRun === false ? selected.length : 0,
+      skippedBlockedCount,
+      skippedIncompleteCount,
+      skippedAlreadyStatusedCount,
+      affectedProfileIds,
       eligible: eligible.length,
       processed: selected.length,
       remainingEligible: Math.max(eligible.length - selected.length, 0),
