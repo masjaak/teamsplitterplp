@@ -51,13 +51,15 @@ describe("database member admin flow wiring", () => {
     expect(source).toContain('q.eq("status", "rejected")');
   });
 
-  it("claim tab has separate pending, claimed, and rejected visibility", () => {
-    expect(databaseMemberRoute).toContain('type ClaimSubtab = "pending" | "claimed" | "rejected"');
+  it("claim tab renders pending and claimed sections without raw Clerk IDs", () => {
     expect(databaseMemberRoute).toContain("listPendingMemberClaims");
-    expect(databaseMemberRoute).toContain("listClaimedMemberRows");
-    expect(databaseMemberRoute).toContain("listRejectedMemberClaims");
+    expect(databaseMemberRoute).toContain("listMemberDatabaseRows");
+    expect(databaseMemberRoute).toContain("Pending Claims");
+    expect(databaseMemberRoute).toContain("Claimed Members");
     expect(databaseMemberRoute).toContain("Belum ada klaim yang menunggu.");
     expect(databaseMemberRoute).toContain("Belum ada member yang terhubung.");
+    expect(databaseMemberRoute).toContain('claimedByDisplayName: "Akun terhubung"');
+    expect(databaseMemberRoute).not.toContain("claimedByDisplayName: row.matchedClerkUserId");
   });
 
   it("approve claim changes the claim to approved and the member row to claimed", () => {
@@ -95,10 +97,12 @@ describe("database member admin flow wiring", () => {
     expect(source).toContain('action: "csv_imported"');
   });
 
-  it("stats and Duplicate Resolver use the same duplicate grouping source", () => {
+  it("stats and Duplicate Resolver use safe unresolved duplicate grouping", () => {
     expect(memberDatabase).toContain("buildUnresolvedDuplicateGroups(rows)");
     expect(memberDatabaseAdmin).toContain("buildUnresolvedDuplicateGroups(rows)");
-    expect(databaseMemberRoute).toContain("listDuplicateMemberGroups");
+    expect(databaseMemberRoute).toContain("listMemberRowsForExport");
+    expect(databaseMemberRoute).toContain("groupDuplicateRows");
+    expect(databaseMemberRoute).toContain("Tidak ada duplicate terdeteksi.");
   });
 
   it("admin-only member data is not exposed through public member link projections", () => {

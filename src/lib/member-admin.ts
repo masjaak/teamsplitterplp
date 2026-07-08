@@ -95,14 +95,31 @@ export interface DuplicateGroup {
   rows: DuplicateRow[];
 }
 
-const normKey = (v: string | undefined): string => (v ?? "").normalize("NFKC").trim().toLowerCase();
+const normText = (v: string | undefined): string =>
+  (v ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+
+const normKey = (v: string | undefined): string => normText(v).toLowerCase();
+
+const normCompactKey = (v: string | undefined): string =>
+  normText(v).replace(/\s+/g, "").toLowerCase();
+
+const normPhoneKey = (v: string | undefined): string => {
+  let digits = (v ?? "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  return digits;
+};
 
 // Priority order: a row joins only its highest-priority shared group.
-const DUP_FIELDS: { field: keyof DuplicateRow; reason: DuplicateReason }[] = [
-  { field: "email", reason: "email" },
-  { field: "mlbbId", reason: "mlbbId" },
-  { field: "plpUsername", reason: "plpUsername" },
-  { field: "phone", reason: "phone" },
+const DUP_FIELDS: {
+  field: keyof DuplicateRow;
+  reason: DuplicateReason;
+  normalize: (v: string | undefined) => string;
+}[] = [
+  { field: "email", reason: "email", normalize: normKey },
+  { field: "mlbbId", reason: "mlbbId", normalize: normCompactKey },
+  { field: "plpUsername", reason: "plpUsername", normalize: normKey },
+  { field: "phone", reason: "phone", normalize: normPhoneKey },
 ];
 
 /**
@@ -112,14 +129,15 @@ const DUP_FIELDS: { field: keyof DuplicateRow; reason: DuplicateReason }[] = [
  * reconsidered. Read-only: never mutates row status.
  */
 export function groupDuplicateRows(rows: DuplicateRow[]): DuplicateGroup[] {
+  const candidates = rows.filter((row) => row.status !== "duplicate" && row.status !== "inactive");
   const assigned = new Set<string>();
   const groups: DuplicateGroup[] = [];
 
-  for (const { field, reason } of DUP_FIELDS) {
+  for (const { field, reason, normalize } of DUP_FIELDS) {
     const buckets = new Map<string, DuplicateRow[]>();
-    for (const row of rows) {
+    for (const row of candidates) {
       if (assigned.has(row.id)) continue;
-      const value = normKey(row[field] as string | undefined);
+      const value = normalize(row[field] as string | undefined);
       if (!value) continue;
       const bucket = buckets.get(value) ?? [];
       bucket.push(row);

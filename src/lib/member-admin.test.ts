@@ -116,6 +116,31 @@ describe("groupDuplicateRows", () => {
     expect(groupDuplicateRows(rows)).toEqual([]);
   });
 
+  it("normalizes MLBB IDs and phones before grouping", () => {
+    expect(
+      groupDuplicateRows([
+        mk({ id: "a", mlbbId: "288 446 95" }),
+        mk({ id: "b", mlbbId: "28844695" }),
+      ])[0].reason,
+    ).toBe("mlbbId");
+
+    expect(
+      groupDuplicateRows([
+        mk({ id: "a", phone: "0812-3456" }),
+        mk({ id: "b", phone: "+62 812 3456" }),
+      ])[0].reason,
+    ).toBe("phone");
+  });
+
+  it("ignores rows already resolved as duplicate or inactive", () => {
+    const rows = [
+      mk({ id: "a", email: "dup@mail.com", status: "duplicate" }),
+      mk({ id: "b", email: "dup@mail.com", status: "unclaimed" }),
+      mk({ id: "c", email: "dup@mail.com", status: "inactive" }),
+    ];
+    expect(groupDuplicateRows(rows)).toEqual([]);
+  });
+
   it("prefers email over mlbbId so a row joins only one group", () => {
     const rows = [
       mk({ id: "a", email: "same@mail.com", mlbbId: "100" }),

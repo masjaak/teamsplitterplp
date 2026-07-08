@@ -42,7 +42,14 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { useSlowLoading } from "@/lib/use-slow-loading";
-import { EXPORT_COLUMNS, toCsv, buildExportFilename, type ExportMode } from "@/lib/member-admin";
+import {
+  EXPORT_COLUMNS,
+  toCsv,
+  buildExportFilename,
+  groupDuplicateRows,
+  type DuplicateRow,
+  type ExportMode,
+} from "@/lib/member-admin";
 import {
   autoMapColumns,
   classifyImport,
@@ -1158,53 +1165,25 @@ type ClaimedMember = {
   status: "claimed";
 };
 
-type ClaimedMembersResult = {
-  total: number;
-  capped: boolean;
-  rows: ClaimedMember[];
-};
-
-type RejectedClaim = {
-  _id: string;
-  requesterName: string | null;
-  requesterEmailMasked: string | null;
-  claimedByDisplayName: string;
-  claimedByUsername: string | null;
-  claimedByAvatarUrl: string | null;
-  matchReason: string;
-  confidence: string | null;
-  note: string | null;
-  adminNote: string | null;
-  requestedAt: number;
-  rejectedAt: number | null;
-  row: ClaimRowDto | null;
-};
-
-type ClaimSubtab = "pending" | "claimed" | "rejected";
-
 function PendingClaimsSection() {
   const adminToken = getAdminToken();
   const claims = useQuery(
     anyApi.memberLink.listPendingMemberClaims,
     adminToken ? { adminToken } : "skip",
   ) as PendingClaim[] | undefined;
-  const claimed = useQuery(
-    anyApi.memberLink.listClaimedMemberRows,
-    adminToken ? { adminToken, limit: 5000 } : "skip",
-  ) as ClaimedMembersResult | undefined;
-  const rejected = useQuery(
-    anyApi.memberLink.listRejectedMemberClaims,
-    adminToken ? { adminToken, limit: 200 } : "skip",
-  ) as RejectedClaim[] | undefined;
+  const claimedResult = useQuery(
+    anyApi.memberDatabase.listMemberDatabaseRows,
+    adminToken ? { adminToken, status: "claimed", limit: 1000 } : "skip",
+  ) as ListResult | undefined;
   const review = useAdminMutation(anyApi.memberLink.reviewMemberClaim);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [subtab, setSubtab] = useState<ClaimSubtab>("pending");
 
-  const loading = claims === undefined || claimed === undefined || rejected === undefined;
+  const loading = claims === undefined || claimedResult === undefined;
   const slowLoading = useSlowLoading(loading);
   const pendingRows = claims ?? [];
-  const claimedRows = claimed?.rows ?? [];
-  const rejectedRows = rejected ?? [];
+  const claimedRows = useMemo(() => {
+    return (claimedResult?.rows ?? []).map(claimedMemberFromRow);
+  }, [claimedResult?.rows]);
 
   async function decide(claimId: string, decision: "approved" | "rejected") {
     if (decision === "rejected" && !confirm("Tolak klaim ini?")) return;
@@ -1233,41 +1212,51 @@ function PendingClaimsSection() {
         Cek apakah akun ini benar milik member yang dipilih.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {(
-          [
-            ["pending", "Pending", pendingRows.length],
-            ["claimed", "Claimed", claimed?.total ?? claimedRows.length],
-            ["rejected", "Rejected", rejectedRows.length],
-          ] as const
-        ).map(([id, label, count]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubtab(id)}
-            className={
-              "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
-              (subtab === id
-                ? "bg-[var(--ink)] text-[var(--surface)]"
-                : "border border-[var(--line)] text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
-            }
-          >
-            {label} ({count})
-          </button>
-        ))}
+      <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+        <span className="rounded-full border border-[var(--line)] px-3 py-1.5">
+          Pending ({pendingRows.length})
+        </span>
+        <span className="rounded-full border border-[var(--line)] px-3 py-1.5">
+          Claimed ({claimedResult?.total ?? claimedRows.length})
+        </span>
       </div>
 
       {loading && slowLoading && (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat klaim…</p>
       )}
 
-      {!loading && subtab === "pending" && (
-        <PendingClaimsList claims={pendingRows} busyId={busyId} onDecide={decide} />
+      {!loading && (
+        <div className="mt-5 space-y-6">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">Pending Claims</h3>
+            <PendingClaimsList claims={pendingRows} busyId={busyId} onDecide={decide} />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">Claimed Members</h3>
+            <ClaimedMembersList rows={claimedRows} />
+          </div>
+        </div>
       )}
-      {!loading && subtab === "claimed" && <ClaimedMembersList rows={claimedRows} />}
-      {!loading && subtab === "rejected" && <RejectedClaimsList claims={rejectedRows} />}
     </section>
   );
+}
+
+function claimedMemberFromRow(row: MemberRowDto): ClaimedMember {
+  return {
+    memberRowId: row._id,
+    memberName: row.displayName ?? null,
+    plpUsername: row.plpUsername ?? null,
+    mlbbName: row.mlbbNickname ?? null,
+    mlbbId: row.mlbbId ?? null,
+    city: row.city ?? null,
+    province: row.province ?? null,
+    claimedAt: row.updatedAt ?? null,
+    claimedByDisplayName: "Akun terhubung",
+    claimedByUsername: null,
+    claimedByAvatarUrl: null,
+    claimMethod: "legacy/imported",
+    status: "claimed",
+  };
 }
 
 function PendingClaimsList({
@@ -1366,33 +1355,6 @@ function ClaimedMembersList({ rows }: { rows: ClaimedMember[] }) {
               </p>
             </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function RejectedClaimsList({ claims }: { claims: RejectedClaim[] }) {
-  if (claims.length === 0) {
-    return <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada klaim ditolak.</p>;
-  }
-
-  return (
-    <div className="mt-4 space-y-3">
-      {claims.map((claim) => (
-        <div
-          key={claim._id}
-          className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
-        >
-          <ClaimRequesterSummary
-            name={claim.requesterName}
-            emailMasked={claim.requesterEmailMasked}
-            matchReason={claim.matchReason}
-            confidence={claim.confidence}
-            timestamp={claim.rejectedAt ?? claim.requestedAt}
-            note={claim.adminNote ?? claim.note}
-          />
-          <ClaimMemberPreview row={claim.row} />
         </div>
       ))}
     </div>
@@ -1696,26 +1658,32 @@ type DuplicateResolverGroup = {
   rows: MemberRowDto[];
 };
 
-type DuplicateResolverResult = {
-  total: number;
-  duplicateRows: number;
-  capped: boolean;
-  groups: DuplicateResolverGroup[];
-};
-
 function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
   const adminToken = getAdminToken();
   const result = useQuery(
-    anyApi.memberDatabaseAdmin.listDuplicateMemberGroups,
-    adminToken ? { adminToken, limit: 100 } : "skip",
-  ) as DuplicateResolverResult | undefined;
+    anyApi.memberDatabaseAdmin.listMemberRowsForExport,
+    adminToken ? { adminToken } : "skip",
+  ) as { total: number; capped: boolean; rows: MemberRowDto[] } | undefined;
   const resolveDuplicate = useAdminMutation(anyApi.memberDatabaseAdmin.resolveMemberDuplicate);
   const markStatus = useAdminMutation(anyApi.memberDatabaseAdmin.markMemberRowStatus);
   const [busy, setBusy] = useState(false);
 
   const loading = result === undefined;
   const slowLoading = useSlowLoading(loading);
-  const groups = result?.groups ?? [];
+  const groups = useMemo(() => {
+    return groupDuplicateRows((result?.rows ?? []).map(toDuplicateRow)).map((group) => ({
+      groupId: group.key,
+      groupKey: group.key,
+      groupKeyMasked: maskDuplicateGroupKey(group.key),
+      count: group.rows.length,
+      groupType: group.reason,
+      confidence: group.reason === "plpUsername" ? ("medium" as const) : ("strong" as const),
+      suggestedCanonicalId: suggestDuplicateCanonicalId(group.rows),
+      rows: group.rows
+        .map((row) => (result?.rows ?? []).find((source) => source._id === row.id))
+        .filter((row): row is MemberRowDto => Boolean(row)),
+    }));
+  }, [result?.rows]);
 
   async function resolveGroup(group: DuplicateResolverGroup, canonicalId: string) {
     setBusy(true);
@@ -1780,6 +1748,43 @@ function DuplicateResolverTab({ onResolved }: { onResolved: () => void }) {
       </div>
     </section>
   );
+}
+
+function toDuplicateRow(row: MemberRowDto): DuplicateRow {
+  return {
+    id: row._id,
+    displayName: row.displayName ?? undefined,
+    plpUsername: row.plpUsername ?? undefined,
+    mlbbNickname: row.mlbbNickname ?? undefined,
+    mlbbId: row.mlbbId ?? undefined,
+    email: row.email ?? undefined,
+    phone: row.phone ?? undefined,
+    status: row.status,
+    matchedClerkUserId: row.matchedClerkUserId ?? undefined,
+  };
+}
+
+function suggestDuplicateCanonicalId(rows: DuplicateRow[]): string | null {
+  const claimed = rows.filter((row) => row.status === "claimed" || row.matchedClerkUserId);
+  return claimed.length === 1 ? claimed[0].id : null;
+}
+
+function maskDuplicateGroupKey(groupKey: string): string {
+  const separator = groupKey.indexOf(":");
+  const type = separator >= 0 ? groupKey.slice(0, separator) : "";
+  const value = separator >= 0 ? groupKey.slice(separator + 1) : groupKey;
+  if (!value) return "—";
+  if (type === "email") {
+    const at = value.indexOf("@");
+    if (at <= 0) return value;
+    return `${value[0]}***${value.slice(at)}`;
+  }
+  if (type === "phone") {
+    if (value.length <= 4) return "***";
+    return `${value.slice(0, 3)}***${value.slice(-2)}`;
+  }
+  if (value.length <= 6) return value;
+  return `${value.slice(0, 3)}***${value.slice(-2)}`;
 }
 
 function DuplicateGroupCard({
