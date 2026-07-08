@@ -3,6 +3,10 @@ import { Component, useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { MemberVerificationAdminSection } from "@/features/admin/member-verification/MemberVerificationAdminSection";
+import {
+  getLatestMemberVerificationDebugState,
+  MEMBER_VERIFICATION_ERROR_MESSAGE,
+} from "@/features/admin/member-verification/memberVerificationState";
 import { getAdminToken } from "@/lib/admin-auth";
 
 export const Route = createFileRoute("/admin_/member-verification")({
@@ -41,15 +45,20 @@ class MemberVerificationErrorBoundary extends Component<
     return { error };
   }
 
-  componentDidCatch(error: unknown) {
-    console.error("[Member Verification] query/render failed", error);
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    console.error("[Member Verification] profiles.listMemberVerificationProfiles query/render failed", {
+      error,
+      stack: error instanceof Error ? error.stack : undefined,
+      componentStack: info.componentStack,
+      dataState: getLatestMemberVerificationDebugState(),
+    });
   }
 
   render() {
     if (this.state.error == null) return this.props.children;
     return (
       <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
-        Data verifikasi member gagal dimuat. Cek console atau refresh.
+        {MEMBER_VERIFICATION_ERROR_MESSAGE}
       </section>
     );
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Search, ShieldCheck } from "lucide-react";
@@ -6,76 +6,17 @@ import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
-import { useSlowLoading } from "@/lib/use-slow-loading";
-
-type VerificationStatus =
-  | "pending_review"
-  | "verified_member"
-  | "needs_review"
-  | "rejected"
-  | "banned";
-
-type VerificationProfile = {
-  profileId: string;
-  displayName: string | null;
-  plpUsername: string | null;
-  discordUsername: string | null;
-  whatsappDisplayName: string | null;
-  mlbbNickname: string | null;
-  mlbbIdMasked: string;
-  mlbbServer: string | null;
-  mainRole: string | null;
-  currentRank: string | null;
-  usualPlayTime: string | null;
-  province: string | null;
-  cityOrRegency: string | null;
-  district: string | null;
-  alreadyJoinedCommunityGroup: string | null;
-  referralName: string | null;
-  reasonToJoin: string | null;
-  cultureConsent: boolean;
-  memberStatus: VerificationStatus;
-  moderationStatus: string | null;
-  submittedAt: number | null;
-  updatedAt: number | null;
-  approvedAt: number | null;
-  rejectedAt: number | null;
-  bannedAt: number | null;
-  needsReviewReason: string | null;
-  rejectedReason: string | null;
-  bannedReason: string | null;
-};
-
-type RolloutReport = {
-  totalProfiles: number;
-  profilesWithMemberStatus: number;
-  profilesWithoutMemberStatus: number;
-  eligibleForBulkVerify: number;
-  excludedBlocked: number;
-  excludedIncomplete: number;
-  alreadyVerified: number;
-  alreadyRejectedBannedNeedsReview: number;
-  legacyFallbackActive: boolean;
-};
-
-type VerificationDashboard = {
-  counts: {
-    pendingReview: number;
-    needsReview: number;
-    verified: number;
-    rejected: number;
-    banned: number;
-    legacyWithoutStatus: number;
-  };
-  pendingReview: VerificationProfile[];
-  needsReview: VerificationProfile[];
-  verified: VerificationProfile[];
-  rejected: VerificationProfile[];
-  banned: VerificationProfile[];
-  rolloutReport: RolloutReport;
-};
-
-type SectionId = "pending" | "needs" | "verified" | "rejected" | "banned" | "legacy";
+import {
+  getSectionRows,
+  normalizeVerificationDashboard,
+  resolveVerificationDashboardView,
+  setLatestMemberVerificationDebugState,
+  type RolloutReport,
+  type SectionId,
+  type VerificationDashboard,
+  type VerificationProfile,
+  type VerificationStatus,
+} from "./memberVerificationState";
 
 const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   {
@@ -105,6 +46,7 @@ export function MemberVerificationAdminSection() {
   const [search, setSearch] = useState("");
   const [section, setSection] = useState<SectionId>("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const lastSuccessfulResultRef = useRef<VerificationDashboard | null>(null);
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
     anyApi.profiles.approveMemberVerificationProfile,
   );
@@ -132,7 +74,7 @@ export function MemberVerificationAdminSection() {
     }
   >(anyApi.profiles.bulkVerifyExistingProfiles);
 
-  const result = useQuery(
+  const queryResult = useQuery(
     anyApi.profiles.listMemberVerificationProfiles,
     adminToken
       ? {
@@ -141,12 +83,41 @@ export function MemberVerificationAdminSection() {
           limit: 1000,
         }
       : "skip",
-  ) as VerificationDashboard | undefined;
-
-  const loading = result === undefined;
-  const slowLoading = useSlowLoading(loading);
+  ) as unknown;
+  const normalizedQueryResult = useMemo(
+    () => normalizeVerificationDashboard(queryResult),
+    [queryResult],
+  );
+  useEffect(() => {
+    if (normalizedQueryResult) {
+      lastSuccessfulResultRef.current = normalizedQueryResult;
+    }
+  }, [normalizedQueryResult]);
+  const view = resolveVerificationDashboardView({
+    adminToken,
+    queryResult,
+    lastGoodDashboard: normalizedQueryResult ?? lastSuccessfulResultRef.current,
+  });
+  const result = view.dashboard;
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
   const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+
+  useEffect(() => {
+    setLatestMemberVerificationDebugState({
+      functionName: "profiles.listMemberVerificationProfiles",
+      queryState: view.authLoading
+        ? "auth-loading"
+        : view.refetching
+          ? "refetching"
+          : view.initialLoading
+            ? "query-loading"
+            : "ready",
+      hasDashboard: result !== null,
+      counts: result?.counts ?? null,
+      section,
+      searchState: search.trim() ? "set" : "empty",
+    });
+  }, [result, search, section, view.authLoading, view.initialLoading, view.refetching]);
 
   async function runAction(
     profileId: string,
@@ -288,15 +259,21 @@ export function MemberVerificationAdminSection() {
         ))}
       </div>
 
-      {loading && slowLoading ? (
-        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat data verifikasi member...</p>
+      {view.refetching ? (
+        <p className="mt-4 text-xs font-semibold text-[var(--ink-muted)]">
+          Memperbarui data verifikasi member...
+        </p>
       ) : null}
 
-      {!loading && section !== "legacy" && activeRows.length === 0 ? (
+      {view.initialLoading ? (
+        <VerificationLoadingState authLoading={view.authLoading} />
+      ) : null}
+
+      {!view.initialLoading && result && section !== "legacy" && activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
       ) : null}
 
-      {!loading && section !== "legacy" && activeRows.length > 0 ? (
+      {!view.initialLoading && result && section !== "legacy" && activeRows.length > 0 ? (
         <div className="mt-4 space-y-3">
           {activeRows.map((row) => (
             <VerificationProfileCard
@@ -310,7 +287,7 @@ export function MemberVerificationAdminSection() {
         </div>
       ) : null}
 
-      {!loading && section === "legacy" && result ? (
+      {!view.initialLoading && section === "legacy" && result ? (
         <LegacyRolloutPanel
           report={result.rolloutReport}
           busy={busyId === "__bulk_verify_existing__"}
@@ -319,16 +296,6 @@ export function MemberVerificationAdminSection() {
       ) : null}
     </section>
   );
-}
-
-function getSectionRows(result: VerificationDashboard | undefined, section: SectionId) {
-  if (!result) return [];
-  if (section === "pending") return result.pendingReview;
-  if (section === "needs") return result.needsReview;
-  if (section === "verified") return result.verified;
-  if (section === "rejected") return result.rejected;
-  if (section === "banned") return result.banned;
-  return [];
 }
 
 function VerificationProfileCard({
@@ -438,15 +405,42 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
   return [];
 }
 
+function VerificationLoadingState({ authLoading }: { authLoading: boolean }) {
+  return (
+    <div className="mt-4 space-y-3" aria-busy="true">
+      <p className="text-sm text-[var(--ink-muted)]">
+        {authLoading ? "Menunggu sesi admin..." : "Memuat data verifikasi member..."}
+      </p>
+      <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+        <div className="h-4 w-48 animate-pulse rounded bg-[var(--line)]" />
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
+          <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
+          <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
+          <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LegacyRolloutPanel({
   report,
   busy,
   onBulkVerify,
 }: {
-  report: RolloutReport;
+  report: RolloutReport | null;
   busy: boolean;
   onBulkVerify: () => void;
 }) {
+  if (!report) {
+    return (
+      <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-muted)]">
+        Rollout report belum tersedia.
+      </div>
+    );
+  }
+
   return (
     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
       <div className="flex flex-wrap items-start justify-between gap-3">

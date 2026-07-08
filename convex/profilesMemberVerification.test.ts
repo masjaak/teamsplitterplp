@@ -77,6 +77,56 @@ describe("member verification admin dashboard shape", () => {
     });
   });
 
+  it("returns a stable empty dashboard when there are no profiles", () => {
+    const dashboard = buildMemberVerificationDashboard([]);
+
+    expect(dashboard).toMatchObject({
+      counts: {
+        pendingReview: 0,
+        needsReview: 0,
+        verified: 0,
+        rejected: 0,
+        banned: 0,
+        legacyWithoutStatus: 0,
+      },
+      pendingReview: [],
+      needsReview: [],
+      verified: [],
+      rejected: [],
+      banned: [],
+      rolloutReport: {
+        totalProfiles: 0,
+      },
+    });
+  });
+
+  it("does not throw when optional profile fields are missing", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      {
+        _id: "profile_missing_optional_fields",
+        clerkUserId: "user_missing_optional_fields",
+        whatsappName: "Pak Minimal",
+        ingameNickname: "minimalhero",
+        mobileLegendId: "1",
+        mainRole: "Gold",
+        currentRank: "Mythical Glory",
+        participationStatus: "active",
+        allowNotifications: false,
+        calendarConnected: false,
+        registrationMode: "solo",
+        createdAt: 100,
+        updatedAt: 100,
+      },
+    ] as never);
+
+    expect(dashboard.pendingReview[0]).toMatchObject({
+      profileId: "profile_missing_optional_fields",
+      memberStatus: "pending_review",
+      discordUsername: null,
+      mlbbIdMasked: "***",
+    });
+  });
+
   it("keeps blocked moderation rows in the banned section", () => {
     const dashboard = buildMemberVerificationDashboard([
       { ...baseProfile, memberStatus: "verified_member", moderationStatus: "blocked" },
