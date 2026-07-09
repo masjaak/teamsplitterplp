@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ChevronRight } from "lucide-react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
   buildLandingAssetMap,
@@ -105,10 +104,9 @@ export function UpcomingEventPageContent({
                 </ul>
 
                 <div className="upcoming-detail-actions">
-                  <Link to="/turnamen" className="upcoming-detail-cta">
-                    {event.ctaLabel}
-                    <ChevronRight className="h-4 w-4" />
-                  </Link>
+                  <span className="upcoming-detail-status-badge">
+                    Coming Soon
+                  </span>
                 </div>
               </article>
             ))}
