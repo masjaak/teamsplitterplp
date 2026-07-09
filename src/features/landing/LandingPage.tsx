@@ -2,6 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import {
+  buildLandingAssetMap,
+  getLandingAssetImages,
+  getLandingAssetUrl,
+  type LandingImageAsset,
+} from "@/features/landing/landingAssetUtils";
+import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -82,39 +89,6 @@ type PublicReview = {
   reviewText: string;
   createdAt?: number;
 };
-
-type LandingImageAsset = {
-  slotKey: string;
-  legacySlotKey?: string;
-  title?: string;
-  label: string;
-  section?: string;
-  altText: string;
-  caption: string | null;
-  imageUrl: string | null;
-  resolvedUrl?: string | null;
-  storageId?: string | null;
-  images?: LandingAssetImage[];
-};
-
-type LandingAssetImage = {
-  imageUrl: string | null;
-  resolvedUrl?: string | null;
-  storageId?: string | null;
-  altText: string;
-  caption: string | null;
-  sortOrder: number;
-  isActive: boolean;
-};
-
-const navItems = [
-  { label: "Home", to: "/" },
-  { label: "Mabar", to: "/jadwal" },
-  { label: "Turnamen", to: "/turnamen" },
-  { label: "Map", to: "/distribution-map" },
-  { label: "History", to: "/history" },
-  { label: "Apps", to: "/sign-in" },
-] as const;
 
 const communityCards = [
   {
@@ -330,7 +304,7 @@ export function PublicLandingContent({
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews, reviews === undefined);
-  const assetMap = useMemo(() => buildAssetMap(assets), [assets]);
+  const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const mapLoading = activeSnapshot === undefined && dist === undefined;
   const assetsLoading = assets === undefined;
@@ -637,7 +611,7 @@ function Hero({
   return (
     <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
       <img
-        src={getAssetUrl(asset) ?? "/images/plp-hero-app.png"}
+        src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
         alt=""
         className="landing-hero-bg"
         loading="eager"
@@ -649,7 +623,7 @@ function Hero({
           <span>Pak Login Pak</span>
         </Link>
         <nav aria-label="Navigasi utama">
-          {navItems.map((item) => (
+          {PUBLIC_MARKETING_NAV_ITEMS.map((item) => (
             <Link key={item.label} to={item.to}>
               {item.label}
             </Link>
@@ -770,7 +744,7 @@ function ImageSlot({
   className?: string;
 }) {
   const slotName = asset?.title || asset?.label || fallbackTitle;
-  const images = getAssetImages(asset);
+  const images = getLandingAssetImages(asset);
   const hasImage = images.length > 0;
   const activeImage = images[0];
 
@@ -919,40 +893,6 @@ function buildSocialLinks(settingsLinks: CommunitySettings["sosmedLinks"]) {
       url: fromSettings?.url ?? fallbackSocialUrl(platform),
     };
   });
-}
-
-function buildAssetMap(assets: LandingImageAsset[] | undefined) {
-  return (assets ?? []).reduce<Record<string, LandingImageAsset>>((acc, asset) => {
-    acc[asset.slotKey] = asset;
-    if (asset.legacySlotKey) acc[asset.legacySlotKey] = asset;
-    return acc;
-  }, {});
-}
-
-function getAssetImages(asset: LandingImageAsset | undefined): LandingAssetImage[] {
-  const images = (asset?.images ?? [])
-    .map((image) => ({ ...image, imageUrl: getAssetUrl(image) }))
-    .filter((image) => image.isActive && image.imageUrl)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 2);
-  if (images.length > 0) return images;
-  if (!asset) return [];
-  const imageUrl = getAssetUrl(asset);
-  return imageUrl
-    ? [
-        {
-          imageUrl,
-          altText: asset.altText,
-          caption: asset.caption,
-          sortOrder: 1,
-          isActive: true,
-        },
-      ]
-    : [];
-}
-
-function getAssetUrl(asset: LandingImageAsset | LandingAssetImage | undefined) {
-  return asset?.imageUrl || asset?.resolvedUrl || null;
 }
 
 function formatPublicReviewerName(publicTag: string | undefined, displayName: string) {

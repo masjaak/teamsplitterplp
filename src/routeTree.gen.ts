@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UpcomingEventRouteImport } from './routes/upcoming-event'
 import { Route as TurnamenMlbbKomunitasRouteImport } from './routes/turnamen-mlbb-komunitas'
 import { Route as TurnamenRouteImport } from './routes/turnamen'
 import { Route as TRouteImport } from './routes/t'
@@ -53,6 +54,11 @@ import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCod
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 
+const UpcomingEventRoute = UpcomingEventRouteImport.update({
+  id: '/upcoming-event',
+  path: '/upcoming-event',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TurnamenMlbbKomunitasRoute = TurnamenMlbbKomunitasRouteImport.update({
   id: '/turnamen-mlbb-komunitas',
   path: '/turnamen-mlbb-komunitas',
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
+  '/upcoming-event': typeof UpcomingEventRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
@@ -339,6 +346,7 @@ export interface FileRoutesByTo {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
+  '/upcoming-event': typeof UpcomingEventRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
@@ -385,6 +393,7 @@ export interface FileRoutesById {
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
   '/turnamen-mlbb-komunitas': typeof TurnamenMlbbKomunitasRoute
+  '/upcoming-event': typeof UpcomingEventRoute
   '/admin_/admins': typeof AdminAdminsRoute
   '/admin_/analytics': typeof AdminAnalyticsRoute
   '/admin_/announcements': typeof AdminAnnouncementsRoute
@@ -432,6 +441,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/turnamen-mlbb-komunitas'
+    | '/upcoming-event'
     | '/admin/admins'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -477,6 +487,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/turnamen-mlbb-komunitas'
+    | '/upcoming-event'
     | '/admin/admins'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/t'
     | '/turnamen'
     | '/turnamen-mlbb-komunitas'
+    | '/upcoming-event'
     | '/admin_/admins'
     | '/admin_/analytics'
     | '/admin_/announcements'
@@ -568,6 +580,7 @@ export interface RootRouteChildren {
   TRoute: typeof TRoute
   TurnamenRoute: typeof TurnamenRoute
   TurnamenMlbbKomunitasRoute: typeof TurnamenMlbbKomunitasRoute
+  UpcomingEventRoute: typeof UpcomingEventRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
@@ -591,6 +604,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/upcoming-event': {
+      id: '/upcoming-event'
+      path: '/upcoming-event'
+      fullPath: '/upcoming-event'
+      preLoaderRoute: typeof UpcomingEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/turnamen-mlbb-komunitas': {
       id: '/turnamen-mlbb-komunitas'
       path: '/turnamen-mlbb-komunitas'
@@ -931,6 +951,7 @@ const rootRouteChildren: RootRouteChildren = {
   TRoute: TRoute,
   TurnamenRoute: TurnamenRoute,
   TurnamenMlbbKomunitasRoute: TurnamenMlbbKomunitasRoute,
+  UpcomingEventRoute: UpcomingEventRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,

@@ -5,6 +5,7 @@ const source = readFileSync(
   new URL("../features/landing/LandingPage.tsx", import.meta.url),
   "utf8",
 );
+const navSource = readFileSync(new URL("../features/landing/publicNav.ts", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), "utf8");
 
@@ -27,7 +28,8 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain('to="/jadwal"');
     expect(source).toContain('to="/distribution-map"');
     expect(source).toContain('to: "/turnamen"');
-    expect(source).toContain('to: "/history"');
+    expect(navSource).toContain('to: "/history"');
+    expect(navSource).toContain('to: "/upcoming-event"');
     expect(source).not.toContain('to="/admin"');
   });
 
@@ -129,11 +131,11 @@ describe("PublicLanding content contract", () => {
   });
 
   it("uses production-safe PLP community social preview metadata", () => {
-    expect(homeRoute).toContain("Pak Login Pak — Mabar Rapi, Turnamen Jalan");
+    expect(homeRoute).toContain("Pak Login Pak — Komunitas Mobile Legends Bapak-Bapak Indonesia");
     expect(homeRoute).toContain(
-      "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
+      "Pak Login Pak adalah komunitas Mobile Legends untuk bapak-bapak yang ingin mabar rapi, ikut turnamen komunitas, cari teman push rank malam, dan menikmati esports dengan suasana dewasa, santai, tapi tetap kompetitif.",
     );
-    expect(homeRoute).toContain("https://pakloginpak.web.id/images/og-pakloginpak.png");
+    expect(homeRoute).toContain("https://www.pakloginpak.web.id/og-image.png");
     expect(homeRoute).toContain("summary_large_image");
   });
 

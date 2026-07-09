@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { TEXT_LIMITS, normalizePlainText, validateUsername } from "./lib/securityText";
@@ -170,7 +170,7 @@ export const setStatus = mutation({
   handler: async (ctx, { adminToken, reviewId, status }) => {
     const session = await requireAdmin(ctx, adminToken);
     const row = await ctx.db.get(reviewId);
-    if (!row) throw new Error("Review tidak ditemukan.");
+    if (!row) throw new ConvexError("Review tidak ditemukan.");
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", row.clerkUserId))
@@ -181,7 +181,9 @@ export const setStatus = mutation({
       reviewerModerationStatus: profile?.moderationStatus,
     });
     if (currentAdminStatus === "blocked") {
-      throw new Error("User ini sedang diblokir. Buka blokir user dulu sebelum moderasi review.");
+      throw new ConvexError(
+        "User ini sedang diblokir. Buka blokir user dulu sebelum moderasi review.",
+      );
     }
     if (status === "approved" && (row.securityFlagged === true || Boolean(securityReason))) {
       await ctx.db.patch(reviewId, {
@@ -192,7 +194,7 @@ export const setStatus = mutation({
         active: false,
         updatedAt: Date.now(),
       });
-      throw new Error("Review ini terdeteksi berisiko dan tidak bisa di-approve.");
+      throw new ConvexError("Review ini terdeteksi berisiko dan tidak bisa di-approve.");
     }
     const now = Date.now();
     if (status === "approved") {
@@ -211,7 +213,7 @@ export const setStatus = mutation({
           })
         : undefined;
       if (adminStatus !== "approved") {
-        throw new Error("Review belum masuk status approved.");
+        throw new ConvexError("Review belum masuk status approved.");
       }
       return buildReviewMutationResult(String(reviewId), "approved");
     }
@@ -232,7 +234,7 @@ export const setStatus = mutation({
           })
         : undefined;
       if (adminStatus !== "rejected") {
-        throw new Error("Review belum masuk status rejected.");
+        throw new ConvexError("Review belum masuk status rejected.");
       }
       return buildReviewMutationResult(String(reviewId), "rejected");
     }
@@ -252,7 +254,7 @@ export const setStatus = mutation({
         })
       : undefined;
     if (adminStatus !== "security_flagged") {
-      throw new Error("Review belum masuk status security_flagged.");
+      throw new ConvexError("Review belum masuk status security_flagged.");
     }
     return buildReviewMutationResult(String(reviewId), "security_flagged");
   },
@@ -267,12 +269,12 @@ export const setVisibility = mutation({
   handler: async (ctx, { adminToken, id, isVisible }) => {
     await requireAdmin(ctx, adminToken);
     const row = await ctx.db.get(id);
-    if (!row) throw new Error("Review tidak ditemukan.");
+    if (!row) throw new ConvexError("Review tidak ditemukan.");
     if (isVisible && (row.securityFlagged === true || detectReviewSecurity(row))) {
-      throw new Error("Review ini terdeteksi berisiko dan tidak bisa ditampilkan.");
+      throw new ConvexError("Review ini terdeteksi berisiko dan tidak bisa ditampilkan.");
     }
     if (isVisible && getStoredReviewStatus(row) !== "approved") {
-      throw new Error("Hanya review approved yang boleh ditampilkan.");
+      throw new ConvexError("Hanya review approved yang boleh ditampilkan.");
     }
     await ctx.db.patch(id, {
       isVisible,
@@ -292,9 +294,11 @@ export const setRoleLabel = mutation({
   handler: async (ctx, { adminToken, id, roleLabel }) => {
     await requireAdmin(ctx, adminToken);
     const row = await ctx.db.get(id);
-    if (!row) throw new Error("Review tidak ditemukan.");
+    if (!row) throw new ConvexError("Review tidak ditemukan.");
     const cleanRoleLabel = normalizePlainText(roleLabel, TEXT_LIMITS.roleLabel);
-    if (!isAllowedRoleLabel(cleanRoleLabel)) throw new Error("Role label tidak valid.");
+    if (!isAllowedRoleLabel(cleanRoleLabel)) {
+      throw new ConvexError("Role label tidak valid.");
+    }
     const securityReason = detectReviewSecurity({ ...row, roleLabel: cleanRoleLabel });
     if (securityReason) {
       const nextStatus =
@@ -308,7 +312,7 @@ export const setRoleLabel = mutation({
         active: false,
         updatedAt: Date.now(),
       });
-      throw new Error("Role label terdeteksi berisiko dan review disembunyikan.");
+      throw new ConvexError("Role label terdeteksi berisiko dan review disembunyikan.");
     }
     await ctx.db.patch(id, {
       roleLabel: cleanRoleLabel,
@@ -331,7 +335,7 @@ export const setReviewerModerationStatus = mutation({
   handler: async (ctx, { adminToken, reviewId, moderationStatus }) => {
     const session = await requireAdmin(ctx, adminToken);
     const review = await ctx.db.get(reviewId);
-    if (!review) throw new Error("Review tidak ditemukan.");
+    if (!review) throw new ConvexError("Review tidak ditemukan.");
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", review.clerkUserId))
@@ -379,7 +383,7 @@ export const setReviewerModerationStatus = mutation({
         : undefined;
       const affectedReviewIds = reviewsToBlock.map((row) => String(row._id));
       if (sourceAdminStatus !== "blocked" || !affectedReviewIds.includes(String(reviewId))) {
-        throw new Error("Review belum masuk status blocked.");
+        throw new ConvexError("Review belum masuk status blocked.");
       }
       return {
         ok: true as const,
@@ -422,11 +426,11 @@ export const submit = mutation({
     const roleLabel = normalizePlainText(args.roleLabel, TEXT_LIMITS.roleLabel);
     const reviewText = normalizePlainText(args.reviewText, TEXT_LIMITS.reviewText);
 
-    if (!clerkUserId) throw new Error("User tidak valid.");
-    if (!displayName) throw new Error("Display name wajib diisi.");
-    if (!CURATED_ROLE_LABELS.has(roleLabel)) throw new Error("Role label tidak valid.");
-    if (reviewText.length < 12) throw new Error("Review minimal 12 karakter.");
-    if (!args.consentPublic) throw new Error("Consent publik wajib dicentang.");
+    if (!clerkUserId) throw new ConvexError("User tidak valid.");
+    if (!displayName) throw new ConvexError("Display name wajib diisi.");
+    if (!CURATED_ROLE_LABELS.has(roleLabel)) throw new ConvexError("Role label tidak valid.");
+    if (reviewText.length < 12) throw new ConvexError("Review minimal 12 karakter.");
+    if (!args.consentPublic) throw new ConvexError("Consent publik wajib dicentang.");
 
     const now = Date.now();
     const securityReason = detectReviewSecurity({
@@ -436,14 +440,14 @@ export const submit = mutation({
       reviewText,
     });
     if (args.publicTag && !publicTag && !securityReason) {
-      throw new Error("Username publik tidak valid.");
+      throw new ConvexError("Username publik tidak valid.");
     }
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .first();
     if (profile?.moderationStatus === "blocked") {
-      throw new Error("User diblokir dari review publik.");
+      throw new ConvexError("User diblokir dari review publik.");
     }
     if (securityReason) await markProfileSecurityReview(ctx, clerkUserId, now);
     const existing = await ctx.db

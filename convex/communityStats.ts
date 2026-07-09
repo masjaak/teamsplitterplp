@@ -12,6 +12,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { LANDING_SLOT_KEYS, normalizeSlotKey } from "./landingAssets";
 import { detectSuspiciousUserText } from "./lib/securityText";
 
 // Status values used by `rooms.status` field. Keep aligned with
@@ -201,6 +202,18 @@ export const getAdminDashboardStats = query({
         review.isVisible !== false &&
         !isSuspiciousReview(review),
     ).length;
+    const activeLandingSlots = new Set(
+      landingAssets
+        .filter(
+          (asset) =>
+            asset.isActive &&
+            (asset.storageId || asset.images?.some((image) => image.isActive !== false)),
+        )
+        .map((asset) => normalizeSlotKey(asset.slotKey))
+        .filter((slotKey) =>
+          LANDING_SLOT_KEYS.includes(slotKey as (typeof LANDING_SLOT_KEYS)[number]),
+        ),
+    );
     const latestPendingReviews = allReviews
       .filter((review) => review.status === "pending" && !isSuspiciousReview(review))
       .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -270,9 +283,9 @@ export const getAdminDashboardStats = query({
         latestPending: latestPendingReviews,
       },
       landingAssets: {
-        totalSlots: 5,
-        activeSlots: landingAssets.filter((asset) => asset.isActive && asset.storageId).length,
-        emptySlots: Math.max(0, 5 - landingAssets.filter((asset) => asset.storageId).length),
+        totalSlots: LANDING_SLOT_KEYS.length,
+        activeSlots: activeLandingSlots.size,
+        emptySlots: Math.max(0, LANDING_SLOT_KEYS.length - activeLandingSlots.size),
         emptyRequiredSlots: landingAssets.some(
           (asset) => asset.slotKey === "hero_visual" && asset.storageId,
         )

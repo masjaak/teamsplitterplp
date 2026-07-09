@@ -107,6 +107,14 @@ type ReviewStatusOverride = Partial<
 type LandingContentView = "landing-assets" | "review-approval";
 type ReviewStatusMutationTarget = "pending" | "approved" | "rejected" | "security_flagged";
 
+const LANDING_SECTION_COPY: Record<string, string> = {
+  Hero: "Visual utama untuk first impression landing page.",
+  Community: "Foto dan visual komunitas yang membangun rasa kebersamaan.",
+  "Mabar / Turnamen": "Asset visual untuk highlight sparring, mabar, dan momen kompetitif.",
+  "PLP Apps": "Preview interface dan showcase experience aplikasi PLP.",
+  "Upcoming Event": "Banner public untuk halaman upcoming event.",
+};
+
 export function LandingContentAdminSection({
   view,
   onViewChange,
@@ -143,6 +151,25 @@ export function LandingContentAdminSection({
   const reviewCounts = useMemo(() => {
     return countAdminReviews(effectiveReviews);
   }, [effectiveReviews]);
+
+  const groupedAssets = useMemo(() => {
+    if (!assets) return [];
+    const order: string[] = [];
+    const map = new Map<string, LandingAssetRow[]>();
+    for (const asset of assets) {
+      const section = asset.section || "Landing Asset";
+      if (!map.has(section)) {
+        map.set(section, []);
+        order.push(section);
+      }
+      map.get(section)?.push(asset);
+    }
+    return order.map((section) => ({
+      section,
+      helper: LANDING_SECTION_COPY[section] ?? "Kelola asset visual pada section ini.",
+      assets: map.get(section) ?? [],
+    }));
+  }, [assets]);
 
   const sortedReviews = useMemo(() => {
     return filterAdminReviews(effectiveReviews, reviewFilter);
@@ -392,9 +419,26 @@ export function LandingContentAdminSection({
               Memuat slot landing...
             </div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
-              {assets.map((asset) => (
-                <LandingAssetEditor key={asset.slotKey} adminToken={adminToken} asset={asset} />
+            <div className="space-y-5">
+              {groupedAssets.map((group) => (
+                <section key={group.section} className="space-y-3">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                    <p className="eyebrow">Landing Section</p>
+                    <h3 className="mt-1 text-base font-bold text-[var(--ink)]">{group.section}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {group.helper}
+                    </p>
+                  </div>
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    {group.assets.map((asset) => (
+                      <LandingAssetEditor
+                        key={asset.slotKey}
+                        adminToken={adminToken}
+                        asset={asset}
+                      />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           )}
@@ -649,6 +693,10 @@ function LandingAssetEditor({
 
   const supportsSlider =
     asset.slotKey === "tournament_visual" || asset.slotKey === "mabar_moment_visual";
+  const primaryImageLabel = supportsSlider ? "Image 1" : asset.label;
+  const primaryImageButtonLabel = asset.hasImage
+    ? `Replace ${supportsSlider ? "Image 1" : asset.label}`
+    : `Upload ${supportsSlider ? "Image 1" : asset.label}`;
 
   async function save(storageId?: string, imageSlot: 1 | 2 = 1) {
     if (!adminToken) {
@@ -743,7 +791,7 @@ function LandingAssetEditor({
       <div className="grid gap-4 sm:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
         <div className={supportsSlider ? "grid gap-2" : ""}>
           <AssetImagePreview
-            label="Image 1"
+            label={primaryImageLabel}
             imageUrl={
               asset.images.find((image) => image.sortOrder === 1)?.imageUrl ?? asset.imageUrl
             }
@@ -793,7 +841,7 @@ function LandingAssetEditor({
             ) : null}
           </div>
 
-          <Field label="Title">
+          <Field label="Slot label">
             <input
               value={label}
               onChange={(event) => setLabel(event.target.value)}
@@ -879,7 +927,7 @@ function LandingAssetEditor({
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          {asset.hasImage ? "Replace Image 1" : "Upload Image 1"}
+          {primaryImageButtonLabel}
         </button>
         {supportsSlider ? (
           <button
@@ -923,7 +971,7 @@ function LandingAssetEditor({
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-sm font-semibold text-rose-700 disabled:opacity-50"
         >
           <Trash2 className="h-4 w-4" />
-          Remove
+          {supportsSlider ? "Remove" : `Remove ${asset.label}`}
         </button>
         {supportsSlider ? (
           <button

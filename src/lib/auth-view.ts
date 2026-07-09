@@ -84,7 +84,14 @@ export function isAdminPath(pathname: string): boolean {
  */
 export function isPublicMarketingPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  const publicRoots = ["/about", "/turnamen", "/faq", "/distribution-map", "/team"];
+  const publicRoots = [
+    "/about",
+    "/upcoming-event",
+    "/turnamen",
+    "/faq",
+    "/distribution-map",
+    "/team",
+  ];
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 

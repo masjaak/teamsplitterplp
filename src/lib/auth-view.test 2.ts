@@ -362,6 +362,7 @@ describe("isPublicMarketingPath", () => {
   it("treats the public landing + marketing/public-safe routes as public", () => {
     expect(isPublicMarketingPath("/")).toBe(true);
     expect(isPublicMarketingPath("/about")).toBe(true);
+    expect(isPublicMarketingPath("/upcoming-event")).toBe(true);
     expect(isPublicMarketingPath("/faq")).toBe(true);
     expect(isPublicMarketingPath("/map")).toBe(true);
     expect(isPublicMarketingPath("/turnamen")).toBe(true);
