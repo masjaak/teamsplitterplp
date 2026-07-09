@@ -43,26 +43,16 @@ type MatchHistoryItem = {
   result: "win" | "loss" | "draw";
 };
 
-type HistoryData = {
-  tournamentsParticipated: number;
-  tournamentsWon: number;
-  rsvpYesCount: number;
-  attendancePresentCount: number;
-  mostPlayedRole: string | null;
-  tournamentHistory: TournamentHistoryItem[];
-  matchHistory: MatchHistoryItem[];
-};
-
 function HistoryPage() {
   const { user, isLoaded } = useUser();
-  const historyData = useQuery(
+  const queryResult = useQuery(
     anyApi.playerHistory.getPlayerHistory,
     isLoaded && user ? { clerkUserId: user.id } : "skip"
-  ) as HistoryData | undefined;
+  );
 
   const [activeTab, setActiveTab] = useState<"tournaments" | "matches">("tournaments");
 
-  if (!isLoaded || historyData === undefined) {
+  if (!isLoaded || queryResult === undefined) {
     return (
       <main className="page-shell calm">
         <div className="page-frame mx-auto max-w-2xl py-8">
@@ -80,8 +70,19 @@ function HistoryPage() {
     );
   }
 
-  const hasHistory =
-    historyData.tournamentHistory.length > 0 || historyData.matchHistory.length > 0;
+  // Normalize data — deployed Convex may still return the old shape
+  // without tournamentHistory/matchHistory arrays. Default to empty
+  // so the UI never crashes on undefined.length.
+  const raw = queryResult as Record<string, unknown> | null | undefined;
+  const tournamentHistory: TournamentHistoryItem[] = Array.isArray(raw?.tournamentHistory) ? raw.tournamentHistory as TournamentHistoryItem[] : [];
+  const matchHistory: MatchHistoryItem[] = Array.isArray(raw?.matchHistory) ? raw.matchHistory as MatchHistoryItem[] : [];
+  const tournamentsParticipated = typeof raw?.tournamentsParticipated === "number" ? raw.tournamentsParticipated : 0;
+  const tournamentsWon = typeof raw?.tournamentsWon === "number" ? raw.tournamentsWon : 0;
+  const rsvpYesCount = typeof raw?.rsvpYesCount === "number" ? raw.rsvpYesCount : 0;
+  const attendancePresentCount = typeof raw?.attendancePresentCount === "number" ? raw.attendancePresentCount : 0;
+  const mostPlayedRole = typeof raw?.mostPlayedRole === "string" ? raw.mostPlayedRole : null;
+
+  const hasHistory = tournamentHistory.length > 0 || matchHistory.length > 0;
 
   const formatDate = (dateMs?: number) => {
     if (!dateMs) return "";
@@ -125,27 +126,27 @@ function HistoryPage() {
               <div className="soft-card p-4 text-center">
                 <p className="text-xs font-semibold text-[var(--ink-secondary)]">Ikut Turnamen</p>
                 <p className="mt-2 text-2xl font-bold text-[var(--ink)]">
-                  {historyData.tournamentsParticipated}
+                  {tournamentsParticipated}
                 </p>
               </div>
               <div className="soft-card p-4 text-center border-amber-500/20 bg-amber-50/10">
                 <p className="text-xs font-semibold text-amber-700/80">Total Juara 1</p>
                 <p className="mt-2 text-2xl font-bold text-amber-600">
-                  {historyData.tournamentsWon}
+                  {tournamentsWon}
                 </p>
               </div>
               <div className="soft-card p-4 text-center">
                 <p className="text-xs font-semibold text-[var(--ink-secondary)]">Role Terbanyak</p>
                 <p className="mt-2 text-lg font-bold text-[var(--ink)] truncate">
-                  {historyData.mostPlayedRole || "—"}
+                  {mostPlayedRole || "—"}
                 </p>
               </div>
               <div className="soft-card p-4 text-center">
                 <p className="text-xs font-semibold text-[var(--ink-secondary)]">Kehadiran Mabar</p>
                 <p className="mt-2 text-2xl font-bold text-[var(--ink)]">
-                  {historyData.rsvpYesCount > 0
+                  {rsvpYesCount > 0
                     ? `${Math.round(
-                        (historyData.attendancePresentCount / historyData.rsvpYesCount) * 100
+                        (attendancePresentCount / rsvpYesCount) * 100
                       )}%`
                     : "—"}
                 </p>
@@ -162,7 +163,7 @@ function HistoryPage() {
                     : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 }`}
               >
-                Turnamen ({historyData.tournamentHistory.length})
+                Turnamen ({tournamentHistory.length})
               </button>
               <button
                 onClick={() => setActiveTab("matches")}
@@ -172,14 +173,14 @@ function HistoryPage() {
                     : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 }`}
               >
-                Match Detail ({historyData.matchHistory.length})
+                Match Detail ({matchHistory.length})
               </button>
             </div>
 
             {/* Tab Content */}
             {activeTab === "tournaments" ? (
               <div className="space-y-4">
-                {historyData.tournamentHistory.map((item) => {
+                {tournamentHistory.map((item) => {
                   const isChampion = item.placement === 1 || item.resultLabel === "Champion";
                   const isRunnerUp = item.placement === 2 || item.resultLabel === "Runner-up";
 
@@ -283,7 +284,7 @@ function HistoryPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {historyData.matchHistory.map((match) => {
+                {matchHistory.map((match) => {
                   const isWin = match.result === "win";
                   const isLoss = match.result === "loss";
 
@@ -307,7 +308,7 @@ function HistoryPage() {
                             </span>
                             <span className="h-1 w-1 rounded-full bg-[var(--ink-muted)]"></span>
                             <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--ink-muted)]">
-                              {match.bracketStage} bracket
+                              {match.bracketStage || "—"} bracket
                             </span>
                           </div>
                           <div className="mt-0.5 text-sm">
