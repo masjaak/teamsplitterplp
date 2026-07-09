@@ -46,17 +46,17 @@ type CommunityGroupOption = (typeof COMMUNITY_GROUP_OPTIONS)[number];
 
 export type CreateProfileInput = {
   displayName: string;
-  plpUsername: string;
+  plpUsername?: string;
   discordUsername?: string;
   whatsappName: string;
   ingameNickname: string;
   mobileLegendId: string;
-  mlbbServer: string;
+  mlbbServer?: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
   currentRankStars?: number;
-  usualPlayTime: string;
+  usualPlayTime?: string;
   province: string;
   cityOrRegency: string;
   district?: string;
@@ -70,18 +70,18 @@ export type CreateProfileInput = {
 
 export type ValidatedCreateProfileInput = {
   displayName: string;
-  plpUsername: string;
+  plpUsername?: string;
   discordUsername?: string;
   whatsappName: string;
   ingameNickname: string;
   ingameNicknameDisplay: string;
   mobileLegendId: string;
-  mlbbServer: string;
+  mlbbServer?: string;
   mainRole: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank: ProfileRank;
   currentRankStars?: number;
-  usualPlayTime: string;
+  usualPlayTime?: string;
   province: string;
   provinceNormalized: string;
   cityOrRegency: string;
@@ -233,6 +233,12 @@ function validatePlpUsername(value: string): string {
   return result.value;
 }
 
+function validateOptionalPlpUsername(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (!value.trim()) return undefined;
+  return validatePlpUsername(value);
+}
+
 export function validateMlbbId(input: string): string {
   const value = cleanRequiredText(input, "Mobile Legends ID", ML_ID_MAX);
   if (!MLBB_ID_PATTERN.test(value)) {
@@ -247,6 +253,12 @@ export function validateMlbbServer(input: string): string {
     throw new ConvexError("Server MLBB tidak valid.");
   }
   return value;
+}
+
+function validateOptionalMlbbServer(input: string | undefined): string | undefined {
+  if (input === undefined) return undefined;
+  if (!input.trim()) return undefined;
+  return validateMlbbServer(input);
 }
 
 function validateRole(value: string, fieldLabel: "Main role" | "Secondary role"): ProfileRole {
@@ -342,20 +354,18 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
   }
   return {
     displayName: cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX),
-    plpUsername: validatePlpUsername(input.plpUsername),
+    plpUsername: validateOptionalPlpUsername(input.plpUsername),
     discordUsername: cleanOptionalText(input.discordUsername, "Username Discord", SHORT_TEXT_MAX),
-    whatsappName:
-      cleanOptionalText(input.whatsappName, "Nama WhatsApp", NAME_MAX) ??
-      cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX),
+    whatsappName: cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX),
     ingameNickname: ingameNicknameDisplay.toLowerCase(),
     ingameNicknameDisplay,
     mobileLegendId: validateMlbbId(input.mobileLegendId),
-    mlbbServer: validateMlbbServer(input.mlbbServer),
+    mlbbServer: validateOptionalMlbbServer(input.mlbbServer),
     mainRole,
     secondaryRole: validatedSecondaryRole,
     currentRank,
     currentRankStars: validateRankStars(input.currentRankStars, currentRank),
-    usualPlayTime: cleanRequiredText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX),
+    usualPlayTime: cleanOptionalText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX),
     province: province.label,
     provinceNormalized: province.normalized,
     cityOrRegency: city.label,
@@ -378,7 +388,7 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     patch.displayName = cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX);
   }
   if (input.plpUsername !== undefined) {
-    patch.plpUsername = validatePlpUsername(input.plpUsername);
+    patch.plpUsername = validateOptionalPlpUsername(input.plpUsername);
   }
   if (input.discordUsername !== undefined) {
     patch.discordUsername = cleanOptionalText(
@@ -388,7 +398,7 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     );
   }
   if (input.whatsappName !== undefined) {
-    patch.whatsappName = cleanOptionalText(input.whatsappName, "Nama WhatsApp", NAME_MAX);
+    patch.whatsappName = cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX);
   }
   if (input.ingameNickname !== undefined) {
     const display = cleanRequiredText(input.ingameNickname, "Nickname in-game", NICKNAME_MAX);
@@ -399,7 +409,7 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     patch.mobileLegendId = validateMlbbId(input.mobileLegendId);
   }
   if (input.mlbbServer !== undefined) {
-    patch.mlbbServer = validateMlbbServer(input.mlbbServer);
+    patch.mlbbServer = validateOptionalMlbbServer(input.mlbbServer);
   }
   if (input.mainRole !== undefined) {
     patch.mainRole = validateRole(input.mainRole, "Main role");
@@ -420,7 +430,7 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     }
   }
   if (input.usualPlayTime !== undefined) {
-    patch.usualPlayTime = cleanRequiredText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX);
+    patch.usualPlayTime = cleanOptionalText(input.usualPlayTime, "Jam main biasa", SHORT_TEXT_MAX);
   }
   if (input.province !== undefined) {
     const province = cleanRegion(input.province, "Provinsi");

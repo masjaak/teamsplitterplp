@@ -12,7 +12,15 @@ describe("/profile route UI", () => {
   });
 
   it("keeps the core profile fields and edit action visible", () => {
-    expect(profileSrc).toContain('<Row label="ID MLBB" value={display.mlbbId} />');
+    expect(profileSrc).toContain('label="ID MLBB"');
     expect(profileSrc).toContain("Edit profil");
+  });
+
+  it("prompts incomplete members to complete verification data and routes non-verified edits through submitOnboarding", () => {
+    expect(profileSrc).toContain("Lengkapi data member dulu, pak.");
+    expect(profileSrc).toContain("Lengkapi Data Member");
+    expect(profileSrc).toContain("const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);");
+    expect(profileSrc).toContain("memberStatus === \"verified_member\"");
+    expect(profileSrc).toContain("await submitOnboarding({");
   });
 });

@@ -111,8 +111,27 @@ type SignedUserDoc = {
 
 type AdminVerificationStatus = MemberStatus | "needs_completion" | "legacy_without_status";
 
+type ProfileUpdateRequestStatus = "pending" | "approved" | "rejected";
+
+type ProfileUpdateRequestDoc = {
+  _id: unknown;
+  profileId: unknown;
+  requestedByProfileId?: unknown;
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+  status: ProfileUpdateRequestStatus;
+  submittedAt: number;
+  reviewedAt?: number;
+  reviewedBy?: string;
+  rejectionReason?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
 export type MemberVerificationAdminProfile = {
   profileId: unknown;
+  bucket: AdminVerificationStatus;
   displayName: string | null;
   plpUsername: string | null;
   discordUsername: string | null;
@@ -131,7 +150,10 @@ export type MemberVerificationAdminProfile = {
   reasonToJoin: string | null;
   cultureConsent: boolean;
   memberStatus: AdminVerificationStatus;
+  currentMemberStatus: MemberStatus | null;
   moderationStatus: string | null;
+  missingRequiredFields: string[];
+  approvable: boolean;
   submittedAt: number | null;
   updatedAt: number | null;
   approvedAt: number | null;
@@ -142,9 +164,24 @@ export type MemberVerificationAdminProfile = {
   bannedReason: string | null;
 };
 
+export type MemberVerificationProfileUpdateRequest = {
+  requestId: unknown;
+  profileId: unknown;
+  profile: MemberVerificationAdminProfile;
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+  status: ProfileUpdateRequestStatus;
+  submittedAt: number;
+  reviewedAt: number | null;
+  reviewedBy: string | null;
+  rejectionReason: string | null;
+};
+
 export type MemberVerificationCounts = {
   needsCompletion: number;
   pendingReview: number;
+  profileUpdates: number;
   needsReview: number;
   verified: number;
   rejected: number;
@@ -156,6 +193,7 @@ type MemberVerificationDashboard = {
   counts: MemberVerificationCounts;
   needsCompletion: MemberVerificationAdminProfile[];
   pendingReview: MemberVerificationAdminProfile[];
+  profileUpdates: MemberVerificationProfileUpdateRequest[];
   needsReview: MemberVerificationAdminProfile[];
   verified: MemberVerificationAdminProfile[];
   rejected: MemberVerificationAdminProfile[];
@@ -201,6 +239,56 @@ function hasText(value: string | null | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+const REQUIRED_VERIFICATION_FIELDS = [
+  { key: "displayName", label: "Display name" },
+  { key: "whatsappName", label: "Nama WhatsApp" },
+  { key: "ingameNickname", label: "Nickname MLBB" },
+  { key: "mobileLegendId", label: "ID MLBB" },
+  { key: "mainRole", label: "Role" },
+  { key: "currentRank", label: "Rank" },
+  { key: "province", label: "Provinsi" },
+  { key: "cityOrRegency", label: "Kota/Kabupaten" },
+  { key: "reasonToJoin", label: "Alasan join" },
+] as const;
+
+type VerificationFieldKey = (typeof REQUIRED_VERIFICATION_FIELDS)[number]["key"];
+
+type VerificationRowShape = {
+  displayName?: string | null;
+  whatsappName?: string | null;
+  ingameNickname?: string | null;
+  ingameNicknameDisplay?: string | null;
+  mobileLegendId?: string | null;
+  mainRole?: string | null;
+  currentRank?: string | null;
+  province?: string | null;
+  cityOrRegency?: string | null;
+  reasonToJoin?: string | null;
+  cultureConsent?: boolean | null;
+  memberStatus?: string | null;
+  createdAt?: number | null;
+  updatedAt?: number | null;
+  submittedAt?: number | null;
+  participationStatus?: string | null;
+  moderationStatus?: string | null;
+  clerkUserId?: string | null;
+};
+
+export function getMissingVerificationFields(row: VerificationRowShape): string[] {
+  const missing: string[] = REQUIRED_VERIFICATION_FIELDS.filter(({ key }) => {
+    if (key === "ingameNickname") {
+      return !hasText(row.ingameNicknameDisplay) && !hasText(row.ingameNickname);
+    }
+    return !hasText(row[key as VerificationFieldKey] as string | null | undefined);
+  }).map(({ label }) => label);
+
+  if (row.cultureConsent !== true) {
+    missing.push("Consent kultur PLP");
+  }
+
+  return missing;
+}
+
 export function hasCompleteVerificationSubmission(row: {
   displayName?: string | null;
   plpUsername?: string | null;
@@ -208,7 +296,6 @@ export function hasCompleteVerificationSubmission(row: {
   ingameNickname?: string | null;
   ingameNicknameDisplay?: string | null;
   mobileLegendId?: string | null;
-  mlbbServer?: string | null;
   mainRole?: string | null;
   currentRank?: string | null;
   province?: string | null;
@@ -216,22 +303,7 @@ export function hasCompleteVerificationSubmission(row: {
   reasonToJoin?: string | null;
   cultureConsent?: boolean | null;
 }): boolean {
-  return (
-    hasText(row.displayName) &&
-    (hasText(row.plpUsername) ||
-      hasText(row.whatsappName) ||
-      hasText(row.ingameNicknameDisplay) ||
-      hasText(row.ingameNickname)) &&
-    (hasText(row.ingameNicknameDisplay) || hasText(row.ingameNickname)) &&
-    hasText(row.mobileLegendId) &&
-    hasText(row.mlbbServer) &&
-    hasText(row.mainRole) &&
-    hasText(row.currentRank) &&
-    hasText(row.province) &&
-    hasText(row.cityOrRegency) &&
-    hasText(row.reasonToJoin) &&
-    row.cultureConsent === true
-  );
+  return getMissingVerificationFields(row).length === 0;
 }
 
 export function isTrustedExistingMemberProfile(row: {
@@ -262,6 +334,99 @@ export function isTrustedExistingMemberProfile(row: {
   if (!(PROFILE_ROLES as readonly string[]).includes(row.mainRole!)) return false;
   if (!(PROFILE_RANKS as readonly string[]).includes(row.currentRank!)) return false;
   return true;
+}
+
+function hasVerificationSubmissionSignals(row: VerificationRowShape): boolean {
+  const createdAt = row.createdAt ?? 0;
+  const updatedAt = row.updatedAt ?? createdAt;
+  return (
+    updatedAt > createdAt ||
+    hasText(row.displayName) ||
+    hasText(row.province) ||
+    hasText(row.cityOrRegency) ||
+    hasText(row.reasonToJoin) ||
+    row.cultureConsent === true ||
+    (row.submittedAt ?? 0) > 0
+  );
+}
+
+function classifyMemberVerificationRow(row: ProfileDoc): {
+  bucket: AdminVerificationStatus;
+  currentMemberStatus: MemberStatus | null;
+  missingRequiredFields: string[];
+  approvable: boolean;
+} {
+  const currentMemberStatus = storedMemberStatus(row);
+  const missingRequiredFields = getMissingVerificationFields(row);
+  const complete = missingRequiredFields.length === 0;
+  const hasVerificationActivity = hasVerificationSubmissionSignals(row);
+
+  if (row.moderationStatus === "blocked" || currentMemberStatus === "banned") {
+    return {
+      bucket: "banned",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: false,
+    };
+  }
+  if (currentMemberStatus === "rejected") {
+    return {
+      bucket: "rejected",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: false,
+    };
+  }
+  if (currentMemberStatus === "verified_member") {
+    return {
+      bucket: "verified_member",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: false,
+    };
+  }
+  if (currentMemberStatus === "needs_review") {
+    return {
+      bucket: "needs_review",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: false,
+    };
+  }
+  if (currentMemberStatus === "pending_review") {
+    return {
+      bucket: complete ? "pending_review" : "needs_completion",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: complete,
+    };
+  }
+  if (!currentMemberStatus && complete && hasVerificationActivity) {
+    return {
+      bucket: "pending_review",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: true,
+    };
+  }
+  if (
+    !currentMemberStatus &&
+    isTrustedExistingMemberProfile(row) &&
+    !hasVerificationActivity
+  ) {
+    return {
+      bucket: "legacy_without_status",
+      currentMemberStatus,
+      missingRequiredFields,
+      approvable: false,
+    };
+  }
+  return {
+    bucket: "needs_completion",
+    currentMemberStatus,
+    missingRequiredFields,
+    approvable: false,
+  };
 }
 
 export function getExistingUserImpact(rows: ProfileDoc[]) {
@@ -365,8 +530,10 @@ function publicSafeMemberVerificationProfile(
   row: ProfileDoc,
   memberStatus: AdminVerificationStatus,
 ): MemberVerificationAdminProfile {
+  const classification = classifyMemberVerificationRow(row);
   return {
     profileId: row._id,
+    bucket: memberStatus,
     displayName: row.displayName ?? row.whatsappName ?? null,
     plpUsername: row.plpUsername ?? null,
     discordUsername: row.discordUsername ?? null,
@@ -385,7 +552,10 @@ function publicSafeMemberVerificationProfile(
     reasonToJoin: row.reasonToJoin ?? null,
     cultureConsent: row.cultureConsent === true,
     memberStatus,
+    currentMemberStatus: classification.currentMemberStatus,
     moderationStatus: row.moderationStatus ?? null,
+    missingRequiredFields: classification.missingRequiredFields,
+    approvable: classification.approvable,
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
     approvedAt: row.approvedAt ?? null,
@@ -394,6 +564,168 @@ function publicSafeMemberVerificationProfile(
     needsReviewReason: row.needsReviewReason ?? null,
     rejectedReason: row.rejectedReason ?? null,
     bannedReason: row.bannedReason ?? null,
+  };
+}
+
+const REVIEWABLE_PROFILE_UPDATE_FIELDS = [
+  "displayName",
+  "discordUsername",
+  "whatsappName",
+  "ingameNickname",
+  "ingameNicknameDisplay",
+  "mobileLegendId",
+  "mainRole",
+  "secondaryRole",
+  "currentRank",
+  "currentRankStars",
+  "usualPlayTime",
+  "province",
+  "provinceNormalized",
+  "cityOrRegency",
+  "cityOrRegencyNormalized",
+  "district",
+  "districtNormalized",
+  "alreadyJoinedCommunityGroup",
+  "referralName",
+  "reasonToJoin",
+  "cultureConsent",
+  "registrationMode",
+  "allowNotifications",
+  "avatar",
+] as const;
+
+type ReviewableProfileUpdateField = (typeof REVIEWABLE_PROFILE_UPDATE_FIELDS)[number];
+
+function profileSnapshot(row: ProfileDoc): Record<ReviewableProfileUpdateField, unknown> {
+  return Object.fromEntries(
+    REVIEWABLE_PROFILE_UPDATE_FIELDS.map((field) => [field, row[field as keyof ProfileDoc]]),
+  ) as Record<ReviewableProfileUpdateField, unknown>;
+}
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  return (a ?? undefined) === (b ?? undefined);
+}
+
+function pickReviewableProposedChanges(
+  row: ProfileDoc,
+  proposed: Record<string, unknown>,
+): { currentSnapshot: Record<string, unknown>; proposedChanges: Record<string, unknown>; changedFields: string[] } {
+  const currentSnapshot = profileSnapshot(row);
+  const proposedChanges: Record<string, unknown> = {};
+  const changedFields: string[] = [];
+
+  for (const field of REVIEWABLE_PROFILE_UPDATE_FIELDS) {
+    if (!(field in proposed)) continue;
+    const next = proposed[field];
+    if (valuesEqual(currentSnapshot[field], next)) continue;
+    proposedChanges[field] = next;
+    changedFields.push(field);
+  }
+
+  return { currentSnapshot, proposedChanges, changedFields };
+}
+
+export function buildProfileUpdateReviewRequest(input: {
+  row: ProfileDoc;
+  proposed: Record<string, unknown>;
+}) {
+  return pickReviewableProposedChanges(input.row, input.proposed);
+}
+
+export function buildProfileUpdateApprovalPatch(input: {
+  request: Pick<ProfileUpdateRequestDoc, "proposedChanges">;
+  now: number;
+}) {
+  const patch: Record<string, unknown> = { memberStatus: "verified_member", updatedAt: input.now };
+  for (const field of REVIEWABLE_PROFILE_UPDATE_FIELDS) {
+    if (field in input.request.proposedChanges) {
+      patch[field] = input.request.proposedChanges[field];
+    }
+  }
+  return patch;
+}
+
+function publicSafeProfileUpdateRequest(
+  request: ProfileUpdateRequestDoc,
+  profile: ProfileDoc,
+): MemberVerificationProfileUpdateRequest {
+  return {
+    requestId: request._id,
+    profileId: request.profileId,
+    profile: publicSafeMemberVerificationProfile(profile, "verified_member"),
+    currentSnapshot: request.currentSnapshot ?? {},
+    proposedChanges: request.proposedChanges ?? {},
+    changedFields: Array.isArray(request.changedFields) ? request.changedFields : [],
+    status: request.status,
+    submittedAt: request.submittedAt,
+    reviewedAt: request.reviewedAt ?? null,
+    reviewedBy: request.reviewedBy ?? null,
+    rejectionReason: request.rejectionReason ?? null,
+  };
+}
+
+async function createOrReplacePendingProfileUpdateRequest(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ctx: any,
+  row: ProfileDoc,
+  proposed: Record<string, unknown>,
+) {
+  const payload = pickReviewableProposedChanges(row, proposed);
+  if (payload.changedFields.length === 0) {
+    return {
+      ok: true,
+      id: row._id,
+      profileId: row._id,
+      memberStatus: "verified_member",
+      profileUpdateStatus: null,
+    };
+  }
+
+  const now = Date.now();
+  const existing = (await ctx.db
+    .query("profileUpdateRequests")
+    .withIndex("by_profileId_status", (q: any) =>
+      q.eq("profileId", row._id).eq("status", "pending"),
+    )
+    .first()) as ProfileUpdateRequestDoc | null;
+
+  if (existing) {
+    await ctx.db.patch(existing._id, {
+      currentSnapshot: payload.currentSnapshot,
+      proposedChanges: payload.proposedChanges,
+      changedFields: payload.changedFields,
+      submittedAt: now,
+      updatedAt: now,
+    });
+    return {
+      ok: true,
+      id: row._id,
+      profileId: row._id,
+      memberStatus: "verified_member",
+      profileUpdateStatus: "pending",
+      profileUpdateRequestId: existing._id,
+    };
+  }
+
+  const requestId = await ctx.db.insert("profileUpdateRequests", {
+    profileId: row._id,
+    requestedByProfileId: row._id,
+    currentSnapshot: payload.currentSnapshot,
+    proposedChanges: payload.proposedChanges,
+    changedFields: payload.changedFields,
+    status: "pending",
+    submittedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return {
+    ok: true,
+    id: row._id,
+    profileId: row._id,
+    memberStatus: "verified_member",
+    profileUpdateStatus: "pending",
+    profileUpdateRequestId: requestId,
   };
 }
 
@@ -425,7 +757,12 @@ function matchesVerificationSearch(row: ProfileDoc, search: string): boolean {
 
 export function buildMemberVerificationDashboard(
   rows: ProfileDoc[],
-  options: { search?: string; limit?: number; signedUsers?: SignedUserDoc[] } = {},
+  options: {
+    search?: string;
+    limit?: number;
+    signedUsers?: SignedUserDoc[];
+    profileUpdateRequests?: ProfileUpdateRequestDoc[];
+  } = {},
 ): MemberVerificationDashboard {
   const search = (options.search ?? "").trim().toLowerCase();
   const limit = Math.min(Math.max(options.limit ?? 1000, 1), 2000);
@@ -434,6 +771,7 @@ export function buildMemberVerificationDashboard(
     counts: {
       needsCompletion: 0,
       pendingReview: 0,
+      profileUpdates: 0,
       needsReview: 0,
       verified: 0,
       rejected: 0,
@@ -442,6 +780,7 @@ export function buildMemberVerificationDashboard(
     },
     needsCompletion: [],
     pendingReview: [],
+    profileUpdates: [],
     needsReview: [],
     verified: [],
     rejected: [],
@@ -452,44 +791,49 @@ export function buildMemberVerificationDashboard(
   };
 
   for (const row of filtered) {
-    const status = storedMemberStatus(row);
-    if (row.moderationStatus === "blocked" || status === "banned") {
-      const profile = publicSafeMemberVerificationProfile(row, "banned");
+    const classification = classifyMemberVerificationRow(row);
+    const profile = publicSafeMemberVerificationProfile(row, classification.bucket);
+    if (classification.bucket === "banned") {
       dashboard.banned.push(profile);
       continue;
     }
-    if (status === "rejected") {
-      dashboard.rejected.push(publicSafeMemberVerificationProfile(row, "rejected"));
+    if (classification.bucket === "rejected") {
+      dashboard.rejected.push(profile);
       continue;
     }
-    if (status === "verified_member") {
-      dashboard.verified.push(publicSafeMemberVerificationProfile(row, "verified_member"));
+    if (classification.bucket === "verified_member") {
+      dashboard.verified.push(profile);
       continue;
     }
-    if (status === "needs_review") {
-      dashboard.needsReview.push(publicSafeMemberVerificationProfile(row, "needs_review"));
+    if (classification.bucket === "needs_review") {
+      dashboard.needsReview.push(profile);
       continue;
     }
-    if (status === "pending_review" && hasCompleteVerificationSubmission(row)) {
-      const profile = publicSafeMemberVerificationProfile(row, "pending_review");
+    if (classification.bucket === "pending_review") {
       dashboard.pendingReview.push(profile);
       continue;
     }
-    if (status === "pending_review") {
-      dashboard.needsCompletion.push(publicSafeMemberVerificationProfile(row, "needs_completion"));
+    if (classification.bucket === "legacy_without_status") {
+      dashboard.legacy.push(profile);
       continue;
     }
-    if (!status && isTrustedExistingMemberProfile(row)) {
-      dashboard.legacy.push(publicSafeMemberVerificationProfile(row, "legacy_without_status"));
-      continue;
-    }
-    if (!status) {
-      dashboard.needsCompletion.push(publicSafeMemberVerificationProfile(row, "needs_completion"));
-    }
+    dashboard.needsCompletion.push(profile);
+  }
+
+  const rowsById = new Map(rows.map((row) => [String(row._id), row]));
+  for (const request of options.profileUpdateRequests ?? []) {
+    if (request.status !== "pending") continue;
+    const profile = rowsById.get(String(request.profileId));
+    if (!profile) continue;
+    if (search && !matchesVerificationSearch(profile, search)) continue;
+    if (storedMemberStatus(profile) !== "verified_member") continue;
+    if (profile.moderationStatus === "blocked") continue;
+    dashboard.profileUpdates.push(publicSafeProfileUpdateRequest(request, profile));
   }
 
   dashboard.counts.needsCompletion = dashboard.needsCompletion.length;
   dashboard.counts.pendingReview = dashboard.pendingReview.length;
+  dashboard.counts.profileUpdates = dashboard.profileUpdates.length;
   dashboard.counts.needsReview = dashboard.needsReview.length;
   dashboard.counts.verified = dashboard.verified.length;
   dashboard.counts.rejected = dashboard.rejected.length;
@@ -510,6 +854,7 @@ function buildMemberVerificationDiagnostics(
     MemberVerificationDashboard,
     | "needsCompletion"
     | "pendingReview"
+    | "profileUpdates"
     | "needsReview"
     | "verified"
     | "rejected"
@@ -569,10 +914,15 @@ export const listMemberVerificationProfiles = query({
     await requireAdmin(ctx, args.adminToken);
     const allRows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
     const signedUsers = (await ctx.db.query("signedUsers").collect()) as SignedUserDoc[];
+    const profileUpdateRequests = (await ctx.db
+      .query("profileUpdateRequests")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect()) as ProfileUpdateRequestDoc[];
     return buildMemberVerificationDashboard(allRows, {
       search: args.search,
       limit: args.limit,
       signedUsers,
+      profileUpdateRequests,
     });
   },
 });
@@ -719,17 +1069,17 @@ export const createProfile = mutation({
   args: {
     clerkUserId: v.string(),
     displayName: v.string(),
-    plpUsername: v.string(),
+    plpUsername: v.optional(v.string()),
     discordUsername: v.optional(v.string()),
     whatsappName: v.string(),
     ingameNickname: v.string(),
     mobileLegendId: v.string(),
-    mlbbServer: v.string(),
+    mlbbServer: v.optional(v.string()),
     mainRole: v.string(),
     secondaryRole: v.optional(v.string()),
     currentRank: v.string(),
     currentRankStars: v.optional(v.number()),
-    usualPlayTime: v.string(),
+    usualPlayTime: v.optional(v.string()),
     province: v.string(),
     cityOrRegency: v.string(),
     district: v.optional(v.string()),
@@ -813,17 +1163,17 @@ export const submitOnboarding = mutation({
   args: {
     clerkUserId: v.string(),
     displayName: v.string(),
-    plpUsername: v.string(),
+    plpUsername: v.optional(v.string()),
     discordUsername: v.optional(v.string()),
     whatsappName: v.string(),
     ingameNickname: v.string(),
     mobileLegendId: v.string(),
-    mlbbServer: v.string(),
+    mlbbServer: v.optional(v.string()),
     mainRole: v.string(),
     secondaryRole: v.optional(v.string()),
     currentRank: v.string(),
     currentRankStars: v.optional(v.number()),
-    usualPlayTime: v.string(),
+    usualPlayTime: v.optional(v.string()),
     province: v.string(),
     cityOrRegency: v.string(),
     district: v.optional(v.string()),
@@ -895,16 +1245,47 @@ export const submitOnboarding = mutation({
 
     const now = Date.now();
     const currentStatus = canonicalMemberStatus(row);
-    const nextStatus = currentStatus === "verified_member" ? "verified_member" : "pending_review";
-    await ctx.db.patch(row._id as never, {
+    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+      throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
+    }
+    const proposedProfileUpdate = {
       displayName: profileInput.displayName,
-      plpUsername: profileInput.plpUsername,
       discordUsername: profileInput.discordUsername,
       whatsappName: profileInput.whatsappName,
       ingameNickname: profileInput.ingameNickname,
       ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
       mobileLegendId: profileInput.mobileLegendId,
-      mlbbServer: profileInput.mlbbServer,
+      mainRole: profileInput.mainRole,
+      secondaryRole: profileInput.secondaryRole,
+      currentRank: profileInput.currentRank,
+      currentRankStars: profileInput.currentRankStars,
+      usualPlayTime: profileInput.usualPlayTime,
+      province: profileInput.province,
+      provinceNormalized: profileInput.provinceNormalized,
+      cityOrRegency: profileInput.cityOrRegency,
+      cityOrRegencyNormalized: profileInput.cityOrRegencyNormalized,
+      district: profileInput.district,
+      districtNormalized: profileInput.districtNormalized,
+      alreadyJoinedCommunityGroup: profileInput.alreadyJoinedCommunityGroup,
+      referralName: profileInput.referralName,
+      reasonToJoin: profileInput.reasonToJoin,
+      cultureConsent: profileInput.cultureConsent,
+      registrationMode: profileInput.registrationMode,
+      allowNotifications: args.allowNotifications ?? row.allowNotifications ?? true,
+      avatar: profileInput.avatar ?? row.avatar,
+    };
+    if (currentStatus === "verified_member") {
+      return createOrReplacePendingProfileUpdateRequest(ctx, row, proposedProfileUpdate);
+    }
+
+    const nextStatus = "pending_review";
+    const patch: Record<string, unknown> = {
+      displayName: profileInput.displayName,
+      discordUsername: profileInput.discordUsername,
+      whatsappName: profileInput.whatsappName,
+      ingameNickname: profileInput.ingameNickname,
+      ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
+      mobileLegendId: profileInput.mobileLegendId,
       mainRole: profileInput.mainRole,
       secondaryRole: profileInput.secondaryRole,
       currentRank: profileInput.currentRank,
@@ -931,7 +1312,10 @@ export const submitOnboarding = mutation({
       registrationMode: profileInput.registrationMode,
       avatar: profileInput.avatar ?? row.avatar,
       updatedAt: now,
-    });
+    };
+    if (profileInput.plpUsername !== undefined) patch.plpUsername = profileInput.plpUsername;
+    if (profileInput.mlbbServer !== undefined) patch.mlbbServer = profileInput.mlbbServer;
+    await ctx.db.patch(row._id as never, patch);
 
     return { ok: true, memberStatus: nextStatus, profileId: row._id };
   },
@@ -980,6 +1364,11 @@ export const updateProfile = mutation({
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique();
     if (!row) throw new ConvexError("Profil belum dibuat.");
+    const currentStatus = canonicalMemberStatus(row as ProfileDoc);
+    const currentStoredStatus = storedMemberStatus(row as ProfileDoc);
+    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+      throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
+    }
 
     const cleanPatch = validateProfilePatch({
       ...patch,
@@ -1003,7 +1392,7 @@ export const updateProfile = mutation({
       updates.discordUsername = cleanPatch.discordUsername;
     }
     if (patch.whatsappName !== undefined) {
-      updates.whatsappName = cleanPatch.whatsappName ?? cleanPatch.displayName ?? row.displayName;
+      updates.whatsappName = cleanPatch.whatsappName;
     }
     if (patch.ingameNickname !== undefined) {
       const display = cleanPatch.ingameNicknameDisplay!;
@@ -1088,9 +1477,128 @@ export const updateProfile = mutation({
       return { id: row._id };
     }
 
-    updates.updatedAt = Date.now();
+    if (currentStatus === "verified_member") {
+      return createOrReplacePendingProfileUpdateRequest(ctx, row as ProfileDoc, updates);
+    }
+
+    const now = Date.now();
+    const mergedRow = {
+      ...(row as ProfileDoc),
+      ...updates,
+    };
+    if (hasCompleteVerificationSubmission(mergedRow)) {
+      updates.memberStatus = "pending_review";
+      updates.submittedAt = row.submittedAt ?? now;
+      updates.needsReviewReason = undefined;
+      updates.rejectedReason = undefined;
+      updates.bannedReason = undefined;
+    } else if (currentStoredStatus === "pending_review") {
+      updates.memberStatus = "pending_review";
+    }
+
+    updates.updatedAt = now;
     await ctx.db.patch(row._id, updates);
     return { id: row._id, memberStatus: updates.memberStatus ?? row.memberStatus };
+  },
+});
+
+export const getMyPendingProfileUpdate = query({
+  args: { clerkUserId: v.string() },
+  handler: async (ctx) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const row = (await ctx.db
+      .query("profiles")
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique()) as ProfileDoc | null;
+    if (!row) return null;
+    const request = (await ctx.db
+      .query("profileUpdateRequests")
+      .withIndex("by_profileId_status", (q) =>
+        q.eq("profileId", row._id as never).eq("status", "pending"),
+      )
+      .first()) as ProfileUpdateRequestDoc | null;
+    if (!request) return null;
+    return {
+      requestId: request._id,
+      status: request.status,
+      changedFields: request.changedFields,
+      submittedAt: request.submittedAt,
+    };
+  },
+});
+
+export const approveProfileUpdateRequest = mutation({
+  args: {
+    adminToken: v.string(),
+    requestId: v.id("profileUpdateRequests"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
+    if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
+    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
+    if (!profile) throw new ConvexError("Profil tidak ditemukan.");
+    if (canonicalMemberStatus(profile) !== "verified_member") {
+      throw new ConvexError("Hanya update verified member yang bisa diapprove.");
+    }
+    if (profile.moderationStatus === "blocked") {
+      throw new ConvexError("Blocked member tidak bisa diapprove update profile.");
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(profile._id as never, buildProfileUpdateApprovalPatch({ request, now }));
+    await ctx.db.patch(args.requestId, {
+      status: "approved",
+      reviewedAt: now,
+      reviewedBy: admin.label ?? "Admin PLP",
+      updatedAt: now,
+    });
+    await ctx.db.insert("profileVerificationAuditLogs", {
+      profileId: profile._id as never,
+      action: "profile_update_approved",
+      actorLabel: admin.label ?? "Admin PLP",
+      beforeStatus: "verified_member",
+      afterStatus: "verified_member",
+      reason: request.changedFields.join(", ").slice(0, 500),
+      createdAt: now,
+    });
+    return { ok: true, requestId: args.requestId, profileId: profile._id, status: "approved" };
+  },
+});
+
+export const rejectProfileUpdateRequest = mutation({
+  args: {
+    adminToken: v.string(),
+    requestId: v.id("profileUpdateRequests"),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
+    if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
+    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
+    if (!profile) throw new ConvexError("Profil tidak ditemukan.");
+    const now = Date.now();
+    const rejectionReason = args.reason?.trim() ? args.reason.trim().slice(0, 500) : undefined;
+    await ctx.db.patch(args.requestId, {
+      status: "rejected",
+      reviewedAt: now,
+      reviewedBy: admin.label ?? "Admin PLP",
+      rejectionReason,
+      updatedAt: now,
+    });
+    await ctx.db.insert("profileVerificationAuditLogs", {
+      profileId: profile._id as never,
+      action: "profile_update_rejected",
+      actorLabel: admin.label ?? "Admin PLP",
+      beforeStatus: "verified_member",
+      afterStatus: "verified_member",
+      reason: rejectionReason ?? request.changedFields.join(", ").slice(0, 500),
+      createdAt: now,
+    });
+    return { ok: true, requestId: args.requestId, profileId: profile._id, status: "rejected" };
   },
 });
 
@@ -1221,6 +1729,9 @@ async function applyMemberVerificationAction(
     beforeStatus !== "banned"
   ) {
     throw new ConvexError("Blocked moderation profile tidak aman untuk restore pending.");
+  }
+  if (nextStatus === "verified_member" && !hasCompleteVerificationSubmission(row)) {
+    throw new ConvexError("Profil belum lengkap. Lengkapi data verifikasi dulu sebelum approve.");
   }
 
   const now = Date.now();

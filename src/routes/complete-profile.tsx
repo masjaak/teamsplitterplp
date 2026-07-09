@@ -173,15 +173,15 @@ function CompleteProfile() {
             submitLabel="Simpan perubahan, masuk dashboard"
             submittingLabel="Menyimpan..."
             onSubmit={async (values) => {
-              await submitOnboarding({
+              const result = (await submitOnboarding({
                 clerkUserId: user.id,
                 displayName: values.displayName,
-                plpUsername: values.plpUsername,
+                plpUsername: values.plpUsername || undefined,
                 discordUsername: values.discordUsername || undefined,
-                whatsappName: values.whatsappName || values.displayName,
+                whatsappName: values.whatsappName,
                 ingameNickname: values.ingameNickname,
                 mobileLegendId: values.mobileLegendId,
-                mlbbServer: values.mlbbServer,
+                mlbbServer: values.mlbbServer || undefined,
                 mainRole: values.mainRole,
                 secondaryRole: values.secondaryRole || undefined,
                 currentRank: values.currentRank,
@@ -196,8 +196,12 @@ function CompleteProfile() {
                 cultureConsent: values.cultureConsent,
                 registrationMode: values.registrationMode,
                 allowNotifications: values.allowNotifications,
-              });
-              toast.success("Data lu sudah masuk. Admin PLP akan review dulu.");
+              })) as { profileUpdateStatus?: "pending" | null };
+              toast.success(
+                result.profileUpdateStatus === "pending"
+                  ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
+                  : "Data lu sudah masuk. Admin PLP akan review dulu.",
+              );
               if (typeof window !== "undefined") {
                 window.location.replace(redirectTo);
               }
@@ -244,12 +248,12 @@ function CompleteProfile() {
             await submitOnboarding({
               clerkUserId: user.id,
               displayName: values.displayName,
-              plpUsername: values.plpUsername,
+              plpUsername: values.plpUsername || undefined,
               discordUsername: values.discordUsername || undefined,
-              whatsappName: values.whatsappName || values.displayName,
+              whatsappName: values.whatsappName,
               ingameNickname: values.ingameNickname,
               mobileLegendId: values.mobileLegendId,
-              mlbbServer: values.mlbbServer,
+              mlbbServer: values.mlbbServer || undefined,
               mainRole: values.mainRole,
               secondaryRole: values.secondaryRole || undefined,
               currentRank: values.currentRank,

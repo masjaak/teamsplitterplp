@@ -42,7 +42,7 @@ import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
 import { PUBLIC_REVIEW_ROLE_LABELS, type PublicReviewRoleLabel } from "@/lib/publicReviewRoles";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
-import { getCanonicalMemberStatus } from "@/lib/member-status";
+import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profil — Pak Login Pak" }] }),
@@ -96,6 +96,10 @@ function ProfilePage() {
     anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
   ) as ProfileRow | null | undefined;
+  const pendingProfileUpdate = useQuery(
+    anyApi.profiles.getMyPendingProfileUpdate,
+    isLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     | CommunitySettings
     | null
@@ -114,8 +118,10 @@ function ProfilePage() {
       : "skip",
   ) as LinkStatus | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
+  const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const submitReview = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
+  const [profileUpdateNotice, setProfileUpdateNotice] = useState(false);
   // Phase: logout — disabled-state for the "Keluar dari Akun" button.
   // Once signOut() resolves we hard-reload to /sign-up so the auth
   // gate in __root.tsx re-evaluates from scratch — no risk of stale
@@ -200,6 +206,12 @@ function ProfilePage() {
   // lowercased value for rows created before ingameNicknameDisplay.
   const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname;
   const memberStatus = getCanonicalMemberStatus(profile);
+  const missingVerificationFields = getMissingMemberVerificationFields({
+    ...profile,
+    ingameNicknameDisplay: nickDisplay,
+  });
+  const needsMemberCompletion =
+    memberStatus !== "verified_member" && missingVerificationFields.length > 0;
 
   const linkedRow =
     memberLinkStatus?.state === "already_linked" ? memberLinkStatus.linkedRow : null;
@@ -320,33 +332,71 @@ function ProfilePage() {
                 }}
                 onSubmit={async (values) => {
                   try {
-                    await updateProfile({
-                      clerkUserId: user.id,
-                      patch: {
-                        displayName: values.displayName,
-                        plpUsername: values.plpUsername,
-                        discordUsername: values.discordUsername || undefined,
-                        whatsappName: values.whatsappName || values.displayName,
-                        ingameNickname: values.ingameNickname,
-                        mobileLegendId: values.mobileLegendId,
-                        mlbbServer: values.mlbbServer,
-                        mainRole: values.mainRole,
-                        secondaryRole: values.secondaryRole,
-                        currentRank: values.currentRank,
-                        currentRankStars: values.currentRankStars,
-                        usualPlayTime: values.usualPlayTime,
-                        province: values.province,
-                        cityOrRegency: values.cityOrRegency,
-                        district: values.district || undefined,
-                        alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                        referralName: values.referralName || undefined,
-                        reasonToJoin: values.reasonToJoin,
-                        cultureConsent: values.cultureConsent,
-                        registrationMode: values.registrationMode,
-                        allowNotifications: values.allowNotifications,
-                      },
-                    });
-                    toast.success("Profil di-update.");
+                    const result =
+                      memberStatus === "verified_member"
+                        ? ((await updateProfile({
+                            clerkUserId: user.id,
+                            patch: {
+                              displayName: values.displayName,
+                              plpUsername: values.plpUsername || undefined,
+                              discordUsername: values.discordUsername || undefined,
+                              whatsappName: values.whatsappName,
+                              ingameNickname: values.ingameNickname,
+                              mobileLegendId: values.mobileLegendId,
+                              mlbbServer: values.mlbbServer || undefined,
+                              mainRole: values.mainRole,
+                              secondaryRole: values.secondaryRole,
+                              currentRank: values.currentRank,
+                              currentRankStars: values.currentRankStars,
+                              usualPlayTime: values.usualPlayTime,
+                              province: values.province,
+                              cityOrRegency: values.cityOrRegency,
+                              district: values.district || undefined,
+                              alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                              referralName: values.referralName || undefined,
+                              reasonToJoin: values.reasonToJoin,
+                              cultureConsent: values.cultureConsent,
+                              registrationMode: values.registrationMode,
+                              allowNotifications: values.allowNotifications,
+                            },
+                          })) as { profileUpdateStatus?: "pending" | null })
+                        : ((await submitOnboarding({
+                            clerkUserId: user.id,
+                            displayName: values.displayName,
+                            plpUsername: values.plpUsername || undefined,
+                            discordUsername: values.discordUsername || undefined,
+                            whatsappName: values.whatsappName,
+                            ingameNickname: values.ingameNickname,
+                            mobileLegendId: values.mobileLegendId,
+                            mlbbServer: values.mlbbServer || undefined,
+                            mainRole: values.mainRole,
+                            secondaryRole: values.secondaryRole || undefined,
+                            currentRank: values.currentRank,
+                            currentRankStars: values.currentRankStars,
+                            usualPlayTime: values.usualPlayTime,
+                            province: values.province,
+                            cityOrRegency: values.cityOrRegency,
+                            district: values.district || undefined,
+                            alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                            referralName: values.referralName || undefined,
+                            reasonToJoin: values.reasonToJoin,
+                            cultureConsent: values.cultureConsent,
+                            registrationMode: values.registrationMode,
+                            allowNotifications: values.allowNotifications,
+                            avatar: user.imageUrl || undefined,
+                          })) as { memberStatus?: "pending_review" | null });
+                    if (
+                      memberStatus === "verified_member" &&
+                      "profileUpdateStatus" in result &&
+                      result.profileUpdateStatus === "pending"
+                    ) {
+                      setProfileUpdateNotice(true);
+                      toast.success("Perubahan profile lu sudah dikirim dan menunggu review admin.");
+                    } else if (memberStatus === "verified_member") {
+                      toast.success("Tidak ada perubahan profile baru.");
+                    } else {
+                      toast.success("Data member lu sudah masuk, pak. Admin PLP akan review dulu.");
+                    }
                     setEditing(false);
                   } catch (err) {
                     toast.error(extractErrorMessage(err, "Gagal update profil."));
@@ -377,7 +427,26 @@ function ProfilePage() {
                   reason={
                     profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
                   }
+                  hasPendingProfileUpdate={
+                    profileUpdateNotice || pendingProfileUpdate?.status === "pending"
+                  }
                 />
+                {needsMemberCompletion ? (
+                  <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3 text-xs text-sky-900">
+                    <p className="font-semibold">
+                      Lengkapi data member dulu, pak. Data ini dipakai admin PLP untuk verifikasi
+                      dan map penyebaran member.
+                    </p>
+                    <p className="mt-1">Masih kurang: {missingVerificationFields.join(", ")}.</p>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(true)}
+                      className="soft-button-secondary mt-3"
+                    >
+                      Lengkapi Data Member
+                    </button>
+                  </div>
+                ) : null}
                 {display.linkedBadge && (
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> {display.linkedBadge}
@@ -386,7 +455,9 @@ function ProfilePage() {
               </div>
               <Row label="Nama (WhatsApp grup)" value={display.whatsappName} />
               <Row label="Nama panggilan" value={profile.displayName ?? display.whatsappName} />
-              <Row label="Username PLP" value={profile.plpUsername ?? "—"} />
+              {profile.plpUsername ? (
+                <Row label="Legacy username" value={profile.plpUsername} />
+              ) : null}
               <Row label="Discord" value={profile.discordUsername ?? "—"} />
               <Row label="Nickname MLBB" value={display.nickname} />
               <Row
@@ -692,9 +763,19 @@ function ProfileReviewCard({
   );
 }
 
-function MemberStatusNotice({ status, reason }: { status: string; reason?: string | null }) {
+function MemberStatusNotice({
+  status,
+  reason,
+  hasPendingProfileUpdate,
+}: {
+  status: string;
+  reason?: string | null;
+  hasPendingProfileUpdate?: boolean;
+}) {
   const text =
-    status === "verified_member"
+    status === "verified_member" && hasPendingProfileUpdate
+      ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
+      : status === "verified_member"
       ? "Verified Member. Akses room dan fitur member sudah terbuka."
       : status === "pending_review"
         ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
@@ -702,7 +783,9 @@ function MemberStatusNotice({ status, reason }: { status: string; reason?: strin
           ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
           : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
   const cls =
-    status === "verified_member"
+    status === "verified_member" && hasPendingProfileUpdate
+      ? "border-amber-200 bg-amber-50 text-amber-800"
+      : status === "verified_member"
       ? "border-emerald-200 bg-emerald-50 text-emerald-800"
       : status === "pending_review" || status === "needs_review"
         ? "border-amber-200 bg-amber-50 text-amber-800"

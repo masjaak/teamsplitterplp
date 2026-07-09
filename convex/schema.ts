@@ -467,6 +467,23 @@ export default defineSchema({
     .index("by_profileId_createdAt", ["profileId", "createdAt"])
     .index("by_createdAt", ["createdAt"]),
 
+  profileUpdateRequests: defineTable({
+    profileId: v.id("profiles"),
+    requestedByProfileId: v.optional(v.id("profiles")),
+    currentSnapshot: v.any(),
+    proposedChanges: v.any(),
+    changedFields: v.array(v.string()),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    submittedAt: v.number(),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    rejectionReason: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_profileId_status", ["profileId", "status"]),
+
   // Public-safe community reviews for the landing page.
   // Stores only user-approved display fields and Clerk user id. No email,
   // phone, MLBB id, or profile-private data is copied into this table.

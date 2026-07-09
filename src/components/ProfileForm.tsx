@@ -68,12 +68,10 @@ export function ProfileForm({
   submittingLabel = "Saving...",
 }: ProfileFormProps) {
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
-  const [plpUsername, setPlpUsername] = useState(initial?.plpUsername ?? "");
   const [discordUsername, setDiscordUsername] = useState(initial?.discordUsername ?? "");
   const [whatsappName, setWhatsappName] = useState(initial?.whatsappName ?? "");
   const [ingameNickname, setIngameNickname] = useState(initial?.ingameNickname ?? "");
   const [mobileLegendId, setMobileLegendId] = useState(initial?.mobileLegendId ?? "");
-  const [mlbbServer, setMlbbServer] = useState(initial?.mlbbServer ?? "");
   const [mainRole, setMainRole] = useState(initial?.mainRole ?? "");
   const [secondaryRole, setSecondaryRole] = useState(initial?.secondaryRole ?? "");
   const [currentRank, setCurrentRank] = useState(initial?.currentRank ?? "");
@@ -102,12 +100,8 @@ export function ProfileForm({
       toast.error("Nama panggilan wajib diisi.");
       return;
     }
-    if (!plpUsername.trim()) {
-      toast.error("Username PLP wajib diisi.");
-      return;
-    }
-    if (!mlbbServer.trim()) {
-      toast.error("Server MLBB wajib diisi.");
+    if (!whatsappName.trim()) {
+      toast.error("Nama WhatsApp wajib diisi.");
       return;
     }
     if (!mainRole) {
@@ -122,10 +116,6 @@ export function ProfileForm({
     const parsedRankStars = cleanRankStarsValue(currentRankStars, currentRank);
     if (parsedRankStars === null) {
       toast.error("Jumlah Bintang wajib angka 0-9999.");
-      return;
-    }
-    if (!usualPlayTime.trim()) {
-      toast.error("Jam main biasa wajib diisi.");
       return;
     }
     if (!province.trim() || !cityOrRegency.trim()) {
@@ -144,12 +134,12 @@ export function ProfileForm({
     try {
       await onSubmit({
         displayName: displayName.trim(),
-        plpUsername: plpUsername.trim(),
+        plpUsername: initial?.plpUsername?.trim() ?? "",
         discordUsername: discordUsername.trim(),
         whatsappName: whatsappName.trim(),
         ingameNickname: ingameNickname.trim(),
         mobileLegendId: mobileLegendId.trim(),
-        mlbbServer: mlbbServer.trim(),
+        mlbbServer: initial?.mlbbServer?.trim() ?? "",
         mainRole,
         secondaryRole,
         currentRank,
@@ -183,20 +173,6 @@ export function ProfileForm({
         />
       </Field>
 
-      <Field label="Username PLP" required>
-        <input
-          className="soft-input"
-          placeholder="Contoh: reza.plp"
-          value={plpUsername}
-          onChange={(e) => setPlpUsername(e.target.value)}
-          maxLength={24}
-          required
-        />
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Huruf, angka, titik, underscore, atau dash. Dipakai buat identitas komunitas.
-        </p>
-      </Field>
-
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Discord username (opsional)">
           <input
@@ -208,14 +184,18 @@ export function ProfileForm({
           />
         </Field>
 
-        <Field label="Nama WhatsApp (opsional)">
+        <Field label="Nama WhatsApp" required>
           <input
             className="soft-input"
-            placeholder="Kalau beda dari nama panggilan"
+            placeholder="Contoh: Reza Pahlevi"
             value={whatsappName}
             onChange={(e) => setWhatsappName(e.target.value)}
             maxLength={80}
+            required
           />
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Isi sesuai nama yang dipakai di grup PLP biar admin gampang verifikasi.
+          </p>
         </Field>
       </div>
 
@@ -233,30 +213,16 @@ export function ProfileForm({
         </p>
       </Field>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="ID MLBB" required>
-          <input
-            className="soft-input"
-            placeholder="Contoh: 12345678"
-            value={mobileLegendId}
-            onChange={(e) => setMobileLegendId(e.target.value)}
-            maxLength={32}
-            required
-          />
-        </Field>
-
-        <Field label="Server MLBB" required>
-          <input
-            className="soft-input"
-            placeholder="Contoh: 1234"
-            value={mlbbServer}
-            onChange={(e) => setMlbbServer(e.target.value)}
-            maxLength={8}
-            inputMode="numeric"
-            required
-          />
-        </Field>
-      </div>
+      <Field label="ID MLBB" required>
+        <input
+          className="soft-input"
+          placeholder="Contoh: 12345678"
+          value={mobileLegendId}
+          onChange={(e) => setMobileLegendId(e.target.value)}
+          maxLength={32}
+          required
+        />
+      </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Provinsi" required>
@@ -339,14 +305,13 @@ export function ProfileForm({
         </SoftSelect>
       </Field>
 
-      <Field label="Biasanya login jam berapa?" required>
+      <Field label="Biasanya login jam berapa? (opsional)">
         <input
           className="soft-input"
           placeholder="Contoh: 21.00-23.00 WIB"
           value={usualPlayTime}
           onChange={(e) => setUsualPlayTime(e.target.value)}
           maxLength={80}
-          required
         />
       </Field>
 

@@ -11,6 +11,7 @@ const emptyQueryResult = {
   counts: {
     needsCompletion: 0,
     pendingReview: 0,
+    profileUpdates: 0,
     needsReview: 0,
     verified: 0,
     rejected: 0,
@@ -19,6 +20,7 @@ const emptyQueryResult = {
   },
   needsCompletion: [],
   pendingReview: [],
+  profileUpdates: [],
   needsReview: [],
   verified: [],
   rejected: [],
@@ -65,6 +67,7 @@ describe("member verification admin view state", () => {
       counts: {
         needsCompletion: 0,
         pendingReview: 0,
+        profileUpdates: 0,
         needsReview: 0,
         verified: 0,
         rejected: 0,
@@ -73,6 +76,7 @@ describe("member verification admin view state", () => {
       },
       needsCompletion: [],
       pendingReview: [],
+      profileUpdates: [],
       needsReview: [],
       verified: [],
       rejected: [],
@@ -113,6 +117,35 @@ describe("member verification admin view state", () => {
     expect(dashboard?.counts.legacyWithoutStatus).toBe(1);
   });
 
+  it("routes Profile Updates section and derives its count from valid request rows", () => {
+    const dashboard = normalizeVerificationDashboard({
+      ...emptyQueryResult,
+      profileUpdates: [
+        {
+          requestId: "request_1",
+          profileId: "profile_1",
+          profile: {
+            profileId: "profile_1",
+            memberStatus: "verified_member",
+            whatsappDisplayName: "Pak WA",
+          },
+          currentSnapshot: { whatsappName: "Pak WA" },
+          proposedChanges: { whatsappName: "Pak Baru" },
+          changedFields: ["whatsappName"],
+          status: "pending",
+          submittedAt: 123,
+        },
+      ],
+    });
+
+    expect(getSectionRows(dashboard, "updates")[0]).toMatchObject({
+      requestId: "request_1",
+      changedFields: ["whatsappName"],
+      profile: { whatsappDisplayName: "Pak WA" },
+    });
+    expect(dashboard?.counts.profileUpdates).toBe(1);
+  });
+
   it("keeps last good dashboard visible while a refetch returns undefined", () => {
     const lastGoodDashboard = normalizeVerificationDashboard({
       ...emptyQueryResult,
@@ -151,6 +184,7 @@ describe("member verification admin view state", () => {
       counts: {
         needsCompletion: 99,
         pendingReview: 99,
+        profileUpdates: 99,
         needsReview: 99,
         verified: 99,
         rejected: 99,
@@ -158,6 +192,12 @@ describe("member verification admin view state", () => {
         legacyWithoutStatus: 3,
       },
       pendingReview: [{ profileId: "pending", memberStatus: "pending_review" }],
+      profileUpdates: [
+        {
+          requestId: "request_1",
+          profile: { profileId: "verified", memberStatus: "verified_member" },
+        },
+      ],
       needsCompletion: [{ profileId: "needs_completion", memberStatus: "needs_completion" }],
       needsReview: [],
       verified: [{ profileId: "verified", memberStatus: "verified_member" }],
@@ -166,6 +206,7 @@ describe("member verification admin view state", () => {
     });
 
     expect(dashboard?.counts.pendingReview).toBe(dashboard?.pendingReview.length);
+    expect(dashboard?.counts.profileUpdates).toBe(dashboard?.profileUpdates.length);
     expect(dashboard?.counts.needsCompletion).toBe(dashboard?.needsCompletion.length);
     expect(dashboard?.counts.verified).toBe(dashboard?.verified.length);
     expect(dashboard?.counts.legacyWithoutStatus).toBe(3);

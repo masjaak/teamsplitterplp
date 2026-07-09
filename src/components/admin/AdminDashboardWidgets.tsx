@@ -178,9 +178,9 @@ export function AdminDashboardWidgets() {
         <Link to="/admin/review-approval" className="block">
           <Widget
             icon={MessageSquareText}
-            label="Pending Approval"
+            label="Landing Review Pending"
             value={reviews.pending}
-            sub={`${reviews.approvedVisible} approved tampil di landing`}
+            sub="Review testimonial yang menunggu approval landing."
             trend={Array.from({ length: 7 }, () => reviews.pending)}
             tone="ink"
           />

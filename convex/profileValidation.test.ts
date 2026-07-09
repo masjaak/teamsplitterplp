@@ -97,6 +97,31 @@ describe("profile backend validation", () => {
       () => validateCreateProfileInput({ ...validCreateInput, cityOrRegency: "   " }),
       "Kota/Kabupaten wajib diisi.",
     );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "   " }),
+      "Nama WhatsApp wajib diisi.",
+    );
+  });
+
+  it("does not require legacy PLP username or MLBB server", () => {
+    const result = validateCreateProfileInput({
+      ...validCreateInput,
+      plpUsername: undefined,
+      mlbbServer: undefined,
+    });
+
+    expect(result.plpUsername).toBeUndefined();
+    expect(result.mlbbServer).toBeUndefined();
+    expect(result.whatsappName).toBe("Reza Pahlevi");
+  });
+
+  it("does not require usual play time", () => {
+    const result = validateCreateProfileInput({
+      ...validCreateInput,
+      usualPlayTime: undefined,
+    });
+
+    expect(result.usualPlayTime).toBeUndefined();
   });
 
   it("rejects too-long profile text", () => {

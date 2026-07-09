@@ -15,6 +15,7 @@ import {
   type SectionId,
   type VerificationDashboard,
   type VerificationProfile,
+  type VerificationProfileUpdateRequest,
   type VerificationStatus,
 } from "./memberVerificationState";
 
@@ -28,6 +29,11 @@ const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
     id: "pending",
     label: "Pending Review",
     empty: "Belum ada member baru yang menunggu review.",
+  },
+  {
+    id: "updates",
+    label: "Profile Updates",
+    empty: "Belum ada update profile verified member yang menunggu review.",
   },
   {
     id: "needs",
@@ -45,6 +51,12 @@ const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
 ];
 
 type MutationResult = { ok: true; profileId: string; memberStatus: VerificationStatus };
+type UpdateMutationResult = {
+  ok: true;
+  requestId: string;
+  profileId: string;
+  status: "approved" | "rejected";
+};
 
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
@@ -67,6 +79,13 @@ export function MemberVerificationAdminSection() {
   const restorePending = useAdminMutation<{ profileId: string }, MutationResult>(
     anyApi.profiles.restoreMemberVerificationPending,
   );
+  const approveProfileUpdate = useAdminMutation<{ requestId: string }, UpdateMutationResult>(
+    anyApi.profiles.approveProfileUpdateRequest,
+  );
+  const rejectProfileUpdate = useAdminMutation<
+    { requestId: string; reason?: string },
+    UpdateMutationResult
+  >(anyApi.profiles.rejectProfileUpdateRequest);
   const bulkVerifyExisting = useAdminMutation<
     { dryRun: false },
     {
@@ -108,6 +127,15 @@ export function MemberVerificationAdminSection() {
   const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
 
   useEffect(() => {
+    const term = search.trim();
+    if (!term || !result || activeRows.length > 0) return;
+    const firstSectionWithResults = SECTIONS.find((item) => getSectionRows(result, item.id).length > 0);
+    if (firstSectionWithResults && firstSectionWithResults.id !== section) {
+      setSection(firstSectionWithResults.id);
+    }
+  }, [activeRows.length, result, search, section]);
+
+  useEffect(() => {
     setLatestMemberVerificationDebugState({
       functionName: "profiles.listMemberVerificationProfiles",
       queryState: view.authLoading
@@ -141,6 +169,35 @@ export function MemberVerificationAdminSection() {
     } catch (error) {
       console.error(`[Member Verification] ${action} failed`, error);
       toast.error(actionConfig(action).error);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function runUpdateAction(requestId: string, action: "approve_update" | "reject_update") {
+    setBusyId(requestId);
+    try {
+      const reason =
+        action === "reject_update"
+          ? window.prompt("Alasan reject update profile? Kosongkan kalau tidak perlu.")?.trim() ||
+            undefined
+          : undefined;
+      const res =
+        action === "approve_update"
+          ? await approveProfileUpdate({ requestId })
+          : await rejectProfileUpdate({ requestId, reason });
+      if (res.ok === true) {
+        toast.success(
+          action === "approve_update"
+            ? "Update profile berhasil diapprove."
+            : "Update profile berhasil direject.",
+        );
+        return;
+      }
+      toast.error("Gagal memproses update profile.");
+    } catch (error) {
+      console.error(`[Member Verification] ${action} failed`, error);
+      toast.error("Gagal memproses update profile.");
     } finally {
       setBusyId(null);
     }
@@ -225,9 +282,10 @@ export function MemberVerificationAdminSection() {
           </p>
         </div>
         {result ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Needs Completion" value={result.counts.needsCompletion} tone="sky" />
             <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
+            <Stat label="Profile Updates" value={result.counts.profileUpdates} tone="amber" />
             <Stat label="Needs Review" value={result.counts.needsReview} tone="sky" />
             <Stat label="Verified" value={result.counts.verified} tone="emerald" />
             <Stat label="Rejected" value={result.counts.rejected} tone="rose" />
@@ -242,7 +300,7 @@ export function MemberVerificationAdminSection() {
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Cari nama, username, Discord, MLBB, kota, referral..."
+          placeholder="Cari WA, nickname MLBB, ID MLBB, display name, kota..."
           className="soft-input w-full pl-10!"
         />
       </label>
@@ -277,9 +335,26 @@ export function MemberVerificationAdminSection() {
         <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
       ) : null}
 
-      {!view.initialLoading && result && section !== "legacy" && activeRows.length > 0 ? (
+      {!view.initialLoading && result && section === "updates" && activeRows.length > 0 ? (
         <div className="mt-4 space-y-3">
-          {activeRows.map((row) => (
+          {(activeRows as VerificationProfileUpdateRequest[]).map((request) => (
+            <ProfileUpdateRequestCard
+              key={request.requestId}
+              request={request}
+              busy={busyId === request.requestId}
+              onAction={runUpdateAction}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {!view.initialLoading &&
+      result &&
+      section !== "legacy" &&
+      section !== "updates" &&
+      activeRows.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          {(activeRows as VerificationProfile[]).map((row) => (
             <VerificationProfileCard
               key={row.profileId}
               row={row}
@@ -301,6 +376,82 @@ export function MemberVerificationAdminSection() {
         />
       ) : null}
     </section>
+  );
+}
+
+function ProfileUpdateRequestCard({
+  request,
+  busy,
+  onAction,
+}: {
+  request: VerificationProfileUpdateRequest;
+  busy: boolean;
+  onAction: (requestId: string, action: "approve_update" | "reject_update") => void;
+}) {
+  const row = request.profile;
+  return (
+    <article className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-bold text-[var(--ink)]">
+              {row.displayName || row.whatsappDisplayName || row.mlbbNickname || "Member"}
+            </h3>
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+              profile update pending
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-amber-900">
+            WA {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
+            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked}
+          </p>
+          {row.plpUsername ? (
+            <p className="mt-1 text-[11px] text-amber-800">Legacy username: {row.plpUsername}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <StatusAction
+            label="Approve Update"
+            disabled={busy}
+            onClick={() => onAction(request.requestId, "approve_update")}
+          />
+          <StatusAction
+            label="Reject Update"
+            disabled={busy}
+            onClick={() => onAction(request.requestId, "reject_update")}
+          />
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <DetailRow label="Submitted" value={formatVerificationTs(request.submittedAt)} />
+        <DetailRow label="Changed fields" value={request.changedFields.join(", ") || "-"} />
+        <DetailRow label="Member status" value={row.memberStatus.replace(/_/g, " ")} />
+        <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-lg border border-amber-200 bg-white/80">
+        <div className="grid grid-cols-[0.8fr_1fr_1fr] gap-0 border-b border-amber-200 px-3 py-2 text-[10px] font-bold tracking-wider text-amber-900 uppercase">
+          <span>Field</span>
+          <span>Current</span>
+          <span>Proposed</span>
+        </div>
+        {request.changedFields.map((field) => (
+          <div
+            key={field}
+            className="grid grid-cols-[0.8fr_1fr_1fr] gap-0 border-b border-amber-100 px-3 py-2 text-xs last:border-b-0"
+          >
+            <span className="font-semibold text-amber-950">{field}</span>
+            <span className="break-words text-amber-900">
+              {formatUpdateValue(request.currentSnapshot[field])}
+            </span>
+            <span className="break-words font-semibold text-[var(--ink)]">
+              {formatUpdateValue(request.proposedChanges[field])}
+            </span>
+          </div>
+        ))}
+      </div>
+    </article>
   );
 }
 
@@ -333,9 +484,17 @@ function VerificationProfileCard({
             />
           </div>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            @{row.plpUsername || "-"} / {row.discordUsername || "Discord -"} /{" "}
+            WA {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
             {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked}
           </p>
+          <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            Bucket {formatBucketLabel(row.bucket)} / memberStatus {formatCurrentMemberStatus(row)}
+          </p>
+          {row.plpUsername ? (
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+              Legacy username: {row.plpUsername}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {actions.map((action) => (
@@ -350,7 +509,13 @@ function VerificationProfileCard({
       </div>
 
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <DetailRow label="Bucket" value={formatBucketLabel(row.bucket)} />
+        <DetailRow label="Approvable" value={row.approvable ? "Ya" : "Tidak"} />
         <DetailRow label="WhatsApp" value={row.whatsappDisplayName ?? "-"} />
+        <DetailRow label="Display name" value={row.displayName ?? "-"} />
+        <DetailRow label="Discord" value={row.discordUsername ?? "-"} />
+        <DetailRow label="MLBB nickname" value={row.mlbbNickname ?? "-"} />
+        <DetailRow label="MLBB ID" value={row.mlbbIdMasked} />
         <DetailRow
           label="Role / Rank"
           value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`}
@@ -367,11 +532,16 @@ function VerificationProfileCard({
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
         <DetailRow label="Submitted" value={formatVerificationTs(row.submittedAt)} />
         <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
+        <DetailRow label="Member status" value={formatCurrentMemberStatus(row)} />
         <DetailRow label="Approved" value={formatVerificationTs(row.approvedAt)} />
         <DetailRow label="Rejected" value={formatVerificationTs(row.rejectedAt)} />
         <DetailRow label="Banned" value={formatVerificationTs(row.bannedAt)} />
       </div>
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <Note
+          label="Missing required fields"
+          value={row.missingRequiredFields.length > 0 ? row.missingRequiredFields.join(", ") : null}
+        />
         <Note label="Alasan join" value={row.reasonToJoin} />
         <Note
           label="Catatan status"
@@ -527,7 +697,7 @@ function VerificationDiagnosticsPanel({
       </div>
       <div className="mt-3 space-y-1 text-[11px] leading-relaxed text-amber-900">
         <p>Dashboard Signed-in Users: {diagnostics.sources.dashboardSignedInUsers}</p>
-        <p>Dashboard Pending Approval: {diagnostics.sources.dashboardPendingApproval}</p>
+        <p>Dashboard Landing Review Pending: {diagnostics.sources.dashboardPendingApproval}</p>
         <p>Member Verification: {diagnostics.sources.memberVerification}</p>
       </div>
     </div>
@@ -578,6 +748,14 @@ function VerificationStatusBadge({
   );
 }
 
+function formatBucketLabel(status: VerificationStatus) {
+  return status.replace(/_/g, " ");
+}
+
+function formatCurrentMemberStatus(row: VerificationProfile) {
+  return row.currentMemberStatus ? row.currentMemberStatus.replace(/_/g, " ") : "none";
+}
+
 function Stat({
   label,
   value,
@@ -621,6 +799,14 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       <p className="mt-0.5 font-medium text-[var(--ink)]">{value}</p>
     </div>
   );
+}
+
+function formatUpdateValue(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "-";
+  if (typeof value === "boolean") return value ? "Ya" : "Tidak";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "-";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
 }
 
 function Note({ label, value }: { label: string; value: string | null }) {

@@ -12,6 +12,7 @@ export type VerificationStatus =
 
 export type VerificationProfile = {
   profileId: string;
+  bucket: VerificationStatus;
   displayName: string | null;
   plpUsername: string | null;
   discordUsername: string | null;
@@ -30,7 +31,10 @@ export type VerificationProfile = {
   reasonToJoin: string | null;
   cultureConsent: boolean;
   memberStatus: VerificationStatus;
+  currentMemberStatus: Exclude<VerificationStatus, "needs_completion" | "legacy_without_status"> | null;
   moderationStatus: string | null;
+  missingRequiredFields: string[];
+  approvable: boolean;
   submittedAt: number | null;
   updatedAt: number | null;
   approvedAt: number | null;
@@ -39,6 +43,20 @@ export type VerificationProfile = {
   needsReviewReason: string | null;
   rejectedReason: string | null;
   bannedReason: string | null;
+};
+
+export type VerificationProfileUpdateRequest = {
+  requestId: string;
+  profileId: string;
+  profile: VerificationProfile;
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+  status: "pending" | "approved" | "rejected";
+  submittedAt: number | null;
+  reviewedAt: number | null;
+  reviewedBy: string | null;
+  rejectionReason: string | null;
 };
 
 export type RolloutReport = {
@@ -57,6 +75,7 @@ export type VerificationDashboard = {
   counts: {
     needsCompletion: number;
     pendingReview: number;
+    profileUpdates: number;
     needsReview: number;
     verified: number;
     rejected: number;
@@ -65,6 +84,7 @@ export type VerificationDashboard = {
   };
   needsCompletion: VerificationProfile[];
   pendingReview: VerificationProfile[];
+  profileUpdates: VerificationProfileUpdateRequest[];
   needsReview: VerificationProfile[];
   verified: VerificationProfile[];
   rejected: VerificationProfile[];
@@ -95,6 +115,7 @@ export type VerificationDiagnostics = {
 export type SectionId =
   | "completion"
   | "pending"
+  | "updates"
   | "needs"
   | "verified"
   | "rejected"
@@ -142,6 +163,7 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
 
   const needsCompletion = normalizeProfileArray(input.needsCompletion);
   const pendingReview = normalizeProfileArray(input.pendingReview);
+  const profileUpdates = normalizeProfileUpdateArray(input.profileUpdates);
   const needsReview = normalizeProfileArray(input.needsReview);
   const verified = normalizeProfileArray(input.verified);
   const rejected = normalizeProfileArray(input.rejected);
@@ -153,6 +175,7 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
     counts: {
       needsCompletion: needsCompletion.length,
       pendingReview: pendingReview.length,
+      profileUpdates: profileUpdates.length,
       needsReview: needsReview.length,
       verified: verified.length,
       rejected: rejected.length,
@@ -161,6 +184,7 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
     },
     needsCompletion,
     pendingReview,
+    profileUpdates,
     needsReview,
     verified,
     rejected,
@@ -197,11 +221,20 @@ export function getSectionRows(result: VerificationDashboard | null, section: Se
   if (!result) return [];
   if (section === "completion") return result.needsCompletion;
   if (section === "pending") return result.pendingReview;
+  if (section === "updates") return result.profileUpdates;
   if (section === "needs") return result.needsReview;
   if (section === "verified") return result.verified;
   if (section === "rejected") return result.rejected;
   if (section === "banned") return result.banned;
   return result.legacy;
+}
+
+function normalizeProfileUpdateArray(input: unknown): VerificationProfileUpdateRequest[] {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((item) => {
+    const request = normalizeProfileUpdate(item);
+    return request ? [request] : [];
+  });
 }
 
 function normalizeProfileArray(input: unknown): VerificationProfile[] {
@@ -212,6 +245,31 @@ function normalizeProfileArray(input: unknown): VerificationProfile[] {
   });
 }
 
+function normalizeProfileUpdate(input: unknown): VerificationProfileUpdateRequest | null {
+  if (!isRecord(input)) return null;
+  const requestId = stringValue(input.requestId ?? input._id);
+  const profile = normalizeProfile(input.profile);
+  if (!requestId || !profile) return null;
+  return {
+    requestId,
+    profileId: stringValue(input.profileId) || profile.profileId,
+    profile,
+    currentSnapshot: isRecord(input.currentSnapshot) ? input.currentSnapshot : {},
+    proposedChanges: isRecord(input.proposedChanges) ? input.proposedChanges : {},
+    changedFields: Array.isArray(input.changedFields)
+      ? input.changedFields.map(stringValue).filter(Boolean)
+      : [],
+    status:
+      input.status === "approved" || input.status === "rejected" || input.status === "pending"
+        ? input.status
+        : "pending",
+    submittedAt: numberOrNull(input.submittedAt),
+    reviewedAt: numberOrNull(input.reviewedAt),
+    reviewedBy: stringOrNull(input.reviewedBy),
+    rejectionReason: stringOrNull(input.rejectionReason),
+  };
+}
+
 function normalizeProfile(input: unknown): VerificationProfile | null {
   if (!isRecord(input)) return null;
   const profileId = stringValue(input.profileId ?? input._id);
@@ -219,6 +277,7 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
 
   return {
     profileId,
+    bucket: normalizeStatus(input.bucket ?? input.memberStatus),
     displayName: stringOrNull(input.displayName),
     plpUsername: stringOrNull(input.plpUsername),
     discordUsername: stringOrNull(input.discordUsername),
@@ -237,7 +296,12 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
     reasonToJoin: stringOrNull(input.reasonToJoin),
     cultureConsent: input.cultureConsent === true,
     memberStatus: normalizeStatus(input.memberStatus),
+    currentMemberStatus: normalizeCurrentMemberStatus(input.currentMemberStatus),
     moderationStatus: stringOrNull(input.moderationStatus),
+    missingRequiredFields: Array.isArray(input.missingRequiredFields)
+      ? input.missingRequiredFields.map(stringValue).filter(Boolean)
+      : [],
+    approvable: input.approvable === true,
     submittedAt: numberOrNull(input.submittedAt),
     updatedAt: numberOrNull(input.updatedAt),
     approvedAt: numberOrNull(input.approvedAt),
@@ -291,6 +355,21 @@ function normalizeStatus(input: unknown): VerificationStatus {
     return input as VerificationStatus;
   }
   return "pending_review";
+}
+
+function normalizeCurrentMemberStatus(
+  input: unknown,
+): Exclude<VerificationStatus, "needs_completion" | "legacy_without_status"> | null {
+  if (
+    input === "pending_review" ||
+    input === "verified_member" ||
+    input === "needs_review" ||
+    input === "rejected" ||
+    input === "banned"
+  ) {
+    return input;
+  }
+  return null;
 }
 
 function isRecord(input: unknown): input is Record<string, unknown> {

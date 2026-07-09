@@ -11,8 +11,10 @@ export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 export type MemberStatusProfile = {
   memberStatus?: string | null;
   clerkUserId?: string | null;
+  displayName?: string | null;
   whatsappName?: string | null;
   ingameNickname?: string | null;
+  ingameNicknameDisplay?: string | null;
   mobileLegendId?: string | null;
   mainRole?: string | null;
   currentRank?: string | null;
@@ -20,6 +22,8 @@ export type MemberStatusProfile = {
   moderationStatus?: string | null;
   province?: string | null;
   cityOrRegency?: string | null;
+  reasonToJoin?: string | null;
+  cultureConsent?: boolean | null;
 };
 
 const TRUSTED_PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
@@ -76,4 +80,38 @@ export function canAccessMemberFeature(profile: MemberStatusProfile | null | und
 
 export function needsDomisili(profile: MemberStatusProfile | null | undefined): boolean {
   return !profile?.province?.trim() || !profile?.cityOrRegency?.trim();
+}
+
+export function getMissingMemberVerificationFields(
+  profile: MemberStatusProfile | null | undefined,
+): string[] {
+  if (!profile) {
+    return [
+      "Display name",
+      "Nama WhatsApp",
+      "Nickname MLBB",
+      "ID MLBB",
+      "Role",
+      "Rank",
+      "Provinsi",
+      "Kota/Kabupaten",
+      "Alasan join",
+      "Consent kultur PLP",
+    ];
+  }
+
+  const missing: string[] = [];
+  if (!profile.displayName?.trim()) missing.push("Display name");
+  if (!profile.whatsappName?.trim()) missing.push("Nama WhatsApp");
+  if (!profile.ingameNicknameDisplay?.trim() && !profile.ingameNickname?.trim()) {
+    missing.push("Nickname MLBB");
+  }
+  if (!profile.mobileLegendId?.trim()) missing.push("ID MLBB");
+  if (!profile.mainRole?.trim()) missing.push("Role");
+  if (!profile.currentRank?.trim()) missing.push("Rank");
+  if (!profile.province?.trim()) missing.push("Provinsi");
+  if (!profile.cityOrRegency?.trim()) missing.push("Kota/Kabupaten");
+  if (!profile.reasonToJoin?.trim()) missing.push("Alasan join");
+  if (profile.cultureConsent !== true) missing.push("Consent kultur PLP");
+  return missing;
 }

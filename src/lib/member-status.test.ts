@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
+  getMissingMemberVerificationFields,
   isLegacyVerifiedProfile,
   needsDomisili,
 } from "./member-status";
@@ -53,5 +54,25 @@ describe("member status gating", () => {
     expect(needsDomisili({ province: "Jawa Barat", cityOrRegency: "Kota Bekasi" })).toBe(false);
     expect(needsDomisili({ province: "Jawa Barat" })).toBe(true);
     expect(needsDomisili({ cityOrRegency: "Kota Bekasi" })).toBe(true);
+  });
+
+  it("lists missing required verification fields for incomplete profiles", () => {
+    expect(
+      getMissingMemberVerificationFields({
+        whatsappName: "Reza",
+        ingameNickname: "humblegod",
+        mobileLegendId: "81814987",
+        mainRole: "Gold",
+        currentRank: "Legend",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        "Display name",
+        "Provinsi",
+        "Kota/Kabupaten",
+        "Alasan join",
+        "Consent kultur PLP",
+      ]),
+    );
   });
 });

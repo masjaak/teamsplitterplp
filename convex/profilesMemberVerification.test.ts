@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildMemberVerificationDashboard,
   buildMemberVerificationPatch,
+  buildProfileUpdateApprovalPatch,
+  buildProfileUpdateReviewRequest,
   hasCompleteVerificationSubmission,
 } from "./profiles";
 
@@ -69,7 +71,9 @@ describe("member verification admin dashboard shape", () => {
   });
 
   it("keeps missing memberStatus out of pending review and tracks legacy count", () => {
-    const dashboard = buildMemberVerificationDashboard([{ ...baseProfile }] as never);
+    const dashboard = buildMemberVerificationDashboard([
+      { ...baseProfile, updatedAt: baseProfile.createdAt, displayName: undefined, province: undefined, cityOrRegency: undefined, reasonToJoin: undefined, cultureConsent: undefined },
+    ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(0);
     expect(dashboard.counts.legacyWithoutStatus).toBe(1);
@@ -109,7 +113,79 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.pendingReview[0]).toMatchObject({
       profileId: "complete_pending",
       memberStatus: "pending_review",
+      currentMemberStatus: "pending_review",
     });
+  });
+
+  it("moves edited legacy incomplete profiles into Needs Completion instead of Legacy", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      {
+        ...baseProfile,
+        _id: "legacy_edited_incomplete",
+        displayName: undefined,
+        province: undefined,
+        cityOrRegency: undefined,
+        reasonToJoin: undefined,
+        cultureConsent: false,
+        createdAt: 100,
+        updatedAt: 200,
+      },
+    ] as never);
+
+    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
+    expect(dashboard.counts.needsCompletion).toBe(1);
+    expect(dashboard.needsCompletion[0]).toMatchObject({
+      profileId: "legacy_edited_incomplete",
+      memberStatus: "needs_completion",
+      currentMemberStatus: null,
+      approvable: false,
+    });
+    expect(dashboard.needsCompletion[0]?.missingRequiredFields).toEqual(
+      expect.arrayContaining([
+        "Display name",
+        "Provinsi",
+        "Kota/Kabupaten",
+        "Alasan join",
+        "Consent kultur PLP",
+      ]),
+    );
+  });
+
+  it("treats complete no-status profiles with verification activity as Pending Review", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      {
+        ...baseProfile,
+        _id: "complete_no_status",
+        memberStatus: undefined,
+        updatedAt: 300,
+      },
+    ] as never);
+
+    expect(dashboard.counts.pendingReview).toBe(1);
+    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
+    expect(dashboard.pendingReview[0]).toMatchObject({
+      profileId: "complete_no_status",
+      memberStatus: "pending_review",
+      currentMemberStatus: null,
+      approvable: true,
+    });
+  });
+
+  it("does not require PLP username or MLBB server for completion", () => {
+    const completeWithoutLegacyFields = {
+      ...baseProfile,
+      plpUsername: "",
+      mlbbServer: "",
+    };
+
+    expect(hasCompleteVerificationSubmission(completeWithoutLegacyFields)).toBe(true);
+
+    const dashboard = buildMemberVerificationDashboard([
+      { ...completeWithoutLegacyFields, _id: "complete_without_legacy", memberStatus: "pending_review" },
+    ] as never);
+
+    expect(dashboard.counts.needsCompletion).toBe(0);
+    expect(dashboard.counts.pendingReview).toBe(1);
   });
 
   it("returns a stable empty dashboard when there are no profiles", () => {
@@ -119,6 +195,7 @@ describe("member verification admin dashboard shape", () => {
       counts: {
         needsCompletion: 0,
         pendingReview: 0,
+        profileUpdates: 0,
         needsReview: 0,
         verified: 0,
         rejected: 0,
@@ -196,7 +273,7 @@ describe("member verification admin dashboard shape", () => {
       { ...baseProfile, _id: "legacy" },
       { ...baseProfile, _id: "pending", memberStatus: "pending_review" },
       { ...baseProfile, _id: "blocked", moderationStatus: "blocked" },
-      { ...baseProfile, _id: "needs_completion", memberStatus: "pending_review", mlbbServer: "" },
+      { ...baseProfile, _id: "needs_completion", memberStatus: "pending_review", province: "" },
     ] as never);
     const ids = [
       ...dashboard.needsCompletion,
@@ -211,6 +288,63 @@ describe("member verification admin dashboard shape", () => {
     expect(ids).toHaveLength(new Set(ids).size);
     expect(dashboard.diagnostics.duplicateProfileBucketCount).toBe(0);
     expect(dashboard.diagnostics.overlapCount).toBe(0);
+  });
+
+  it("search finds rows by WhatsApp name, MLBB nickname, and MLBB ID", () => {
+    const row = {
+      ...baseProfile,
+      whatsappName: "Reza",
+      ingameNickname: "humblegod",
+      ingameNicknameDisplay: "HumbleGod",
+      mobileLegendId: "81814987 (2152)",
+      displayName: undefined,
+      province: undefined,
+      cityOrRegency: undefined,
+      reasonToJoin: undefined,
+      cultureConsent: false,
+      updatedAt: 300,
+    };
+
+    expect(
+      buildMemberVerificationDashboard([row] as never, { search: "Reza" }).needsCompletion,
+    ).toHaveLength(1);
+    expect(
+      buildMemberVerificationDashboard([row] as never, { search: "HumbleGod" }).needsCompletion,
+    ).toHaveLength(1);
+    expect(
+      buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsCompletion,
+    ).toHaveLength(1);
+  });
+
+  it("keeps verified members in Verified and counts pending profile updates separately", () => {
+    const dashboard = buildMemberVerificationDashboard(
+      [{ ...baseProfile, _id: "verified", memberStatus: "verified_member" }] as never,
+      {
+        profileUpdateRequests: [
+          {
+            _id: "update_1",
+            profileId: "verified",
+            requestedByProfileId: "verified",
+            currentSnapshot: { whatsappName: "Pak Pending WA" },
+            proposedChanges: { whatsappName: "Pak Pending Baru" },
+            changedFields: ["whatsappName"],
+            status: "pending",
+            submittedAt: 300,
+            createdAt: 300,
+            updatedAt: 300,
+          },
+        ] as never,
+      },
+    );
+
+    expect(dashboard.counts.verified).toBe(1);
+    expect(dashboard.counts.profileUpdates).toBe(1);
+    expect(dashboard.profileUpdates[0]).toMatchObject({
+      requestId: "update_1",
+      profileId: "verified",
+      changedFields: ["whatsappName"],
+      profile: { memberStatus: "verified_member" },
+    });
   });
 });
 
@@ -264,5 +398,46 @@ describe("member verification status patches", () => {
         now: 123,
       }),
     ).toMatchObject({ memberStatus: "pending_review", moderationStatus: "normal", updatedAt: 123 });
+  });
+});
+
+describe("profile update review helpers", () => {
+  it("creates changed field payloads without changing verified member status", () => {
+    const request = buildProfileUpdateReviewRequest({
+      row: { ...baseProfile, memberStatus: "verified_member" } as never,
+      proposed: {
+        whatsappName: "Pak Pending Baru",
+        mainRole: "Gold",
+        plpUsername: "should-not-be-reviewed",
+      },
+    });
+
+    expect(request.changedFields).toEqual(["whatsappName"]);
+    expect(request.proposedChanges).toEqual({ whatsappName: "Pak Pending Baru" });
+    expect(request.currentSnapshot.whatsappName).toBe("Pak Pending WA");
+  });
+
+  it("approve update applies proposed changes and keeps verified_member", () => {
+    expect(
+      buildProfileUpdateApprovalPatch({
+        request: { proposedChanges: { whatsappName: "Pak Pending Baru", mainRole: "Roam" } },
+        now: 999,
+      }),
+    ).toMatchObject({
+      whatsappName: "Pak Pending Baru",
+      mainRole: "Roam",
+      memberStatus: "verified_member",
+      updatedAt: 999,
+    });
+  });
+
+  it("reject update does not produce profile patch changes", () => {
+    const request = buildProfileUpdateReviewRequest({
+      row: { ...baseProfile, memberStatus: "verified_member" } as never,
+      proposed: { whatsappName: "Pak Pending Baru" },
+    });
+
+    expect(baseProfile.whatsappName).toBe("Pak Pending WA");
+    expect(request.proposedChanges.whatsappName).toBe("Pak Pending Baru");
   });
 });
