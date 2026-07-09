@@ -26,9 +26,9 @@ describe("/upcoming-event route", () => {
     expect(routeSrc).toContain("Season 1 dan Season 2");
   });
 
-  it("is linked from the public marketing nav and sitemap", () => {
-    expect(navSrc).toContain('label: "Upcoming Event"');
-    expect(navSrc).toContain('to: "/upcoming-event"');
+  it("stays out of the public marketing nav while remaining crawlable", () => {
+    expect(navSrc).not.toContain('label: "Upcoming Event"');
+    expect(navSrc).not.toContain('to: "/upcoming-event"');
     expect(sitemap).toContain("<loc>https://www.pakloginpak.web.id/upcoming-event</loc>");
   });
 });

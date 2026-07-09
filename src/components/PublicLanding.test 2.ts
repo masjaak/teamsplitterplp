@@ -27,7 +27,8 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain('to="/distribution-map"');
     expect(source).toContain('to: "/turnamen"');
     expect(navSource).toContain('to: "/history"');
-    expect(navSource).toContain('to: "/upcoming-event"');
+    expect(navSource).not.toContain('to: "/upcoming-event"');
+    expect(navSource).not.toContain('label: "Upcoming Event"');
     expect(source).not.toContain('to="/admin"');
   });
 
