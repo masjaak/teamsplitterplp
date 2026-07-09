@@ -47,3 +47,5 @@ dist-ssr
 # Clerk CLI agent skills (local AI helper files, not source code)
 .agents/
 skills-lock.json
+.vercel
+.env*
