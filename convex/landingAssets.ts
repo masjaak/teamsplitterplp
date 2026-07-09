@@ -6,7 +6,6 @@ import {
   LANDING_SLOT_KEYS,
   PUBLIC_SLOT_ALIASES,
   SLOT_DEFAULTS,
-  UPCOMING_EVENT_SLOT_KEYS,
   buildLandingAssetStats,
   cleanDirectImageUrl,
   mergeLandingAssetRows,
@@ -58,20 +57,6 @@ type LandingAssetRow = {
   updatedAt: number;
   createdAt: number;
 };
-
-const IS_DEV_RUNTIME = process.env.NODE_ENV !== "production";
-
-if (IS_DEV_RUNTIME) {
-  const missingUpcomingDefaults = UPCOMING_EVENT_SLOT_KEYS.filter(
-    (slotKey) => !LANDING_SLOT_KEYS.includes(slotKey),
-  );
-  if (missingUpcomingDefaults.length > 0) {
-    console.warn("[landing-assets] missing required upcoming event defaults", {
-      missingUpcomingDefaults,
-      slotKeys: LANDING_SLOT_KEYS,
-    });
-  }
-}
 
 function normalizeImageSlot(value: number | undefined) {
   return value === 2 ? 2 : 1;
@@ -218,7 +203,7 @@ export const listAdmin = query({
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
     const mergedAssets = mergeLandingAssetRows(rows);
 
-    const result = await Promise.all(
+    return await Promise.all(
       mergedAssets.map(async (asset) => {
         const images = await buildPublicImages(ctx, asset.row, asset.defaults);
         return {
@@ -242,20 +227,6 @@ export const listAdmin = query({
         };
       }),
     );
-
-    if (IS_DEV_RUNTIME) {
-      const hasUpcomingSection = result.some((asset) => asset.section === "Upcoming Event");
-      if (result.length < LANDING_SLOT_KEYS.length || !hasUpcomingSection) {
-        console.warn("[landing-assets] listAdmin merged result drift", {
-          slotCount: result.length,
-          expectedSlotCount: LANDING_SLOT_KEYS.length,
-          slotKeys: result.map((asset) => asset.slotKey),
-          hasUpcomingSection,
-        });
-      }
-    }
-
-    return result;
   },
 });
 
