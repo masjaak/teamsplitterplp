@@ -29,6 +29,7 @@ import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as landingAssets from "../landingAssets.js";
 import type * as landingStats from "../landingStats.js";
+import type * as lib_memberDatabaseAdminCore from "../lib/memberDatabaseAdminCore.js";
 import type * as lib_publicReviewModeration from "../lib/publicReviewModeration.js";
 import type * as lib_publicReviewRoles from "../lib/publicReviewRoles.js";
 import type * as lib_publicReviewState from "../lib/publicReviewState.js";
@@ -53,6 +54,8 @@ import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
 import type * as rooms from "../rooms.js";
+import type * as round_robin_builder from "../round_robin_builder.js";
+import type * as round_robin_standings from "../round_robin_standings.js";
 import type * as seed_positions from "../seed_positions.js";
 import type * as settings from "../settings.js";
 import type * as sheetsBackup from "../sheetsBackup.js";
@@ -66,6 +69,7 @@ import type * as teams from "../teams.js";
 import type * as tournamentParticipation from "../tournamentParticipation.js";
 import type * as tournamentResponses from "../tournamentResponses.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
+import type * as tournament_format from "../tournament_format.js";
 
 import type {
   ApiFromModules,
@@ -95,6 +99,7 @@ declare const fullApi: ApiFromModules<{
   double_elim_builder: typeof double_elim_builder;
   landingAssets: typeof landingAssets;
   landingStats: typeof landingStats;
+  "lib/memberDatabaseAdminCore": typeof lib_memberDatabaseAdminCore;
   "lib/publicReviewModeration": typeof lib_publicReviewModeration;
   "lib/publicReviewRoles": typeof lib_publicReviewRoles;
   "lib/publicReviewState": typeof lib_publicReviewState;
@@ -119,6 +124,8 @@ declare const fullApi: ApiFromModules<{
   roomSlug: typeof roomSlug;
   roomTime: typeof roomTime;
   rooms: typeof rooms;
+  round_robin_builder: typeof round_robin_builder;
+  round_robin_standings: typeof round_robin_standings;
   seed_positions: typeof seed_positions;
   settings: typeof settings;
   sheetsBackup: typeof sheetsBackup;
@@ -132,6 +139,7 @@ declare const fullApi: ApiFromModules<{
   tournamentParticipation: typeof tournamentParticipation;
   tournamentResponses: typeof tournamentResponses;
   tournament_builder_guards: typeof tournament_builder_guards;
+  tournament_format: typeof tournament_format;
 }>;
 
 /**

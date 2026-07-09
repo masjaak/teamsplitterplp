@@ -23,4 +23,15 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain("memberStatus === \"verified_member\"");
     expect(profileSrc).toContain("await submitOnboarding({");
   });
+
+  it("renders the completion CTA when no profile exists instead of a dead-end empty state", () => {
+    expect(profileSrc).toContain('<Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">');
+    expect(profileSrc).not.toContain("Profil belum dibuat.");
+  });
+
+  it("wraps the optional pending profile update query so a missing Convex function cannot crash /profile", () => {
+    expect(profileSrc).toContain("<PendingProfileUpdateStatusNotice");
+    expect(profileSrc).toContain("fallback={");
+    expect(profileSrc).toContain("anyApi.profiles.getMyPendingProfileUpdate");
+  });
 });

@@ -344,12 +344,9 @@ export const setReviewerModerationStatus = mutation({
           updatedAt: now,
           ...(moderationStatus !== "normal" ? { lastSecurityFlagAt: now } : {}),
         });
-      } catch (err) {
-        console.warn("publicReviews.setReviewerModerationStatus profile patch failed", {
-          reviewId: String(reviewId),
-          profileId: String(profile._id),
-          message: err instanceof Error ? err.message : String(err),
-        });
+      } catch {
+        // Best-effort mirror into profiles; the review moderation change
+        // itself still needs to succeed even if the profile patch fails.
       }
     }
     const affectedReviews =

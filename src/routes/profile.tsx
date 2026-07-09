@@ -96,10 +96,6 @@ function ProfilePage() {
     anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
   ) as ProfileRow | null | undefined;
-  const pendingProfileUpdate = useQuery(
-    anyApi.profiles.getMyPendingProfileUpdate,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     | CommunitySettings
     | null
@@ -190,8 +186,16 @@ function ProfilePage() {
   }
   if (!user || !profile) {
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center">
-        <p className="text-sm text-[var(--ink-muted)]">Profil belum dibuat.</p>
+      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+        <div className="soft-card w-full max-w-md p-6 text-center">
+          <p className="text-sm font-semibold text-[var(--ink)]">
+            Lengkapi data member dulu, pak. Data ini dipakai admin PLP untuk verifikasi dan map
+            penyebaran member.
+          </p>
+          <Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">
+            Lengkapi Data Member
+          </Link>
+        </div>
       </main>
     );
   }
@@ -422,15 +426,26 @@ function ProfilePage() {
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                   Ganti role, rank, domisili, mode registrasi, dan data verifikasi.
                 </p>
-                <MemberStatusNotice
-                  status={memberStatus}
-                  reason={
-                    profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
+                <RouteErrorBoundary
+                  fallback={
+                    <MemberStatusNotice
+                      status={memberStatus}
+                      reason={
+                        profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
+                      }
+                      hasPendingProfileUpdate={profileUpdateNotice}
+                    />
                   }
-                  hasPendingProfileUpdate={
-                    profileUpdateNotice || pendingProfileUpdate?.status === "pending"
-                  }
-                />
+                >
+                  <PendingProfileUpdateStatusNotice
+                    clerkUserId={user.id}
+                    status={memberStatus}
+                    reason={
+                      profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
+                    }
+                    profileUpdateNotice={profileUpdateNotice}
+                  />
+                </RouteErrorBoundary>
                 {needsMemberCompletion ? (
                   <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3 text-xs text-sky-900">
                     <p className="font-semibold">
@@ -791,6 +806,30 @@ function MemberStatusNotice({
         ? "border-amber-200 bg-amber-50 text-amber-800"
         : "border-rose-200 bg-rose-50 text-rose-800";
   return <p className={"mt-3 rounded-xl border px-3 py-2 text-xs font-medium " + cls}>{text}</p>;
+}
+
+function PendingProfileUpdateStatusNotice({
+  clerkUserId,
+  status,
+  reason,
+  profileUpdateNotice,
+}: {
+  clerkUserId: string;
+  status: string;
+  reason?: string | null;
+  profileUpdateNotice: boolean;
+}) {
+  const pendingProfileUpdate = useQuery(anyApi.profiles.getMyPendingProfileUpdate, {
+    clerkUserId,
+  }) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
+
+  return (
+    <MemberStatusNotice
+      status={status}
+      reason={reason}
+      hasPendingProfileUpdate={profileUpdateNotice || pendingProfileUpdate?.status === "pending"}
+    />
+  );
 }
 
 function normalizePublicTagForSubmit(value: string): string | undefined {

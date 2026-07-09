@@ -75,4 +75,30 @@ describe("member status gating", () => {
       ]),
     );
   });
+
+  it("treats null legacy verification fields as incomplete without throwing", () => {
+    expect(
+      getMissingMemberVerificationFields({
+        memberStatus: null,
+        displayName: null,
+        whatsappName: "Reza",
+        ingameNickname: "humblegod",
+        mobileLegendId: "81814987",
+        mainRole: "Gold",
+        currentRank: "Legend",
+        province: null,
+        cityOrRegency: null,
+        reasonToJoin: null,
+        cultureConsent: null,
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        "Display name",
+        "Provinsi",
+        "Kota/Kabupaten",
+        "Alasan join",
+        "Consent kultur PLP",
+      ]),
+    );
+  });
 });
