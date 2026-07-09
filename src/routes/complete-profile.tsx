@@ -62,6 +62,7 @@ function CompleteProfile() {
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
+  const accountLabel = user?.primaryEmailAddress?.emailAddress ?? "akun ini";
 
   // The ACTUAL profiles-table check (not legacy member-database data).
   // Drives create-vs-update so an existing user never hits createProfile
@@ -223,7 +224,7 @@ function CompleteProfile() {
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
             <span className="font-semibold text-[var(--ink)]">
-              {user.primaryEmailAddress?.emailAddress ?? user.id}
+              {accountLabel}
             </span>
             .
           </p>

@@ -10,7 +10,6 @@ import {
 const emptyQueryResult = {
   counts: {
     needsUpdate: 0,
-    needsCompletion: 0,
     pendingReview: 0,
     profileUpdates: 0,
     needsReview: 0,
@@ -19,7 +18,6 @@ const emptyQueryResult = {
     banned: 0,
   },
   needsUpdate: [],
-  needsCompletion: [],
   pendingReview: [],
   profileUpdates: [],
   needsReview: [],
@@ -66,7 +64,6 @@ describe("member verification admin view state", () => {
     expect(dashboard).toMatchObject({
       counts: {
         needsUpdate: 0,
-        needsCompletion: 0,
         pendingReview: 0,
         profileUpdates: 0,
         needsReview: 0,
@@ -75,7 +72,6 @@ describe("member verification admin view state", () => {
         banned: 0,
       },
       needsUpdate: [],
-      needsCompletion: [],
       pendingReview: [],
       profileUpdates: [],
       needsReview: [],
@@ -105,18 +101,19 @@ describe("member verification admin view state", () => {
     });
   });
 
-  it("routes Needs Update and Needs Completion sections to their arrays", () => {
+  it("merges legacy Needs Completion rows into Needs Update", () => {
     const dashboard = normalizeVerificationDashboard({
       ...emptyQueryResult,
       needsUpdate: [{ profileId: "needs_update", memberStatus: "needs_update" }],
       needsCompletion: [{ profileId: "needs_completion", memberStatus: "needs_completion" }],
     });
 
-    expect(getSectionRows(dashboard, "update")[0]?.profileId).toBe("needs_update");
-    expect(getSectionRows(dashboard, "completion")[0]?.profileId).toBe("needs_completion");
+    expect(getSectionRows(dashboard, "update").map((row) => row.profileId)).toEqual([
+      "needs_update",
+      "needs_completion",
+    ]);
     expect(getSectionRows(dashboard, "diagnostics")).toEqual([]);
-    expect(dashboard?.counts.needsUpdate).toBe(1);
-    expect(dashboard?.counts.needsCompletion).toBe(1);
+    expect(dashboard?.counts.needsUpdate).toBe(2);
   });
 
   it("routes Profile Updates section and derives its count from valid request rows", () => {
@@ -185,7 +182,6 @@ describe("member verification admin view state", () => {
     const dashboard = normalizeVerificationDashboard({
       counts: {
         needsUpdate: 99,
-        needsCompletion: 99,
         pendingReview: 99,
         profileUpdates: 99,
         needsReview: 99,
@@ -211,8 +207,8 @@ describe("member verification admin view state", () => {
     expect(dashboard?.counts.pendingReview).toBe(dashboard?.pendingReview.length);
     expect(dashboard?.counts.profileUpdates).toBe(dashboard?.profileUpdates.length);
     expect(dashboard?.counts.needsUpdate).toBe(dashboard?.needsUpdate.length);
-    expect(dashboard?.counts.needsCompletion).toBe(dashboard?.needsCompletion.length);
     expect(dashboard?.counts.verified).toBe(dashboard?.verified.length);
+    expect(dashboard?.needsUpdate.map((row) => row.profileId)).toContain("needs_completion");
   });
 
   it("does not retain or expose raw Clerk user IDs from query rows", () => {

@@ -7,7 +7,7 @@ export const MEMBER_STATUSES = [
 ] as const;
 
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
-export type MemberVerificationState = MemberStatus | "needs_update" | "needs_completion";
+export type MemberVerificationState = MemberStatus | "needs_update";
 
 export type MemberStatusProfile = {
   memberStatus?: string | null;
@@ -80,14 +80,17 @@ export function getCanonicalMemberStatus(
   if (profile?.moderationStatus === "blocked" || status === "banned") {
     return "banned";
   }
-  if (status === "pending_review" && getMissingMemberVerificationFields(profile).length > 0) {
-    return "needs_completion";
+  if (
+    status === "pending_review" &&
+    (getMissingMemberVerificationFields(profile).length > 0 || !(profile?.submittedAt ?? 0))
+  ) {
+    return "needs_update";
   }
   if (status) {
     return status;
   }
   if (hasVerificationSubmissionSignals(profile)) {
-    return "needs_completion";
+    return "needs_update";
   }
   return "needs_update";
 }

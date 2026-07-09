@@ -23,12 +23,7 @@ const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   {
     id: "update",
     label: "Needs Update",
-    empty: "Belum ada legacy member tanpa status yang perlu update form terbaru.",
-  },
-  {
-    id: "completion",
-    label: "Needs Completion",
-    empty: "Belum ada signed-in profile yang perlu melengkapi onboarding.",
+    empty: "Belum ada member yang perlu update data terbaru.",
   },
   {
     id: "pending",
@@ -287,9 +282,8 @@ export function MemberVerificationAdminSection() {
           </p>
         </div>
         {result ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:grid-cols-8">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <Stat label="Needs Update" value={result.counts.needsUpdate} tone="sky" />
-            <Stat label="Needs Completion" value={result.counts.needsCompletion} tone="sky" />
             <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
             <Stat label="Profile Updates" value={result.counts.profileUpdates} tone="amber" />
             <Stat label="Needs Review" value={result.counts.needsReview} tone="sky" />
@@ -536,7 +530,7 @@ function VerificationProfileCard({
         <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
         <DetailRow
           label="Source"
-          value={row.bucket === "needs_update" ? "Legacy profile" : "Profile"}
+          value={describeProfileSource(row)}
         />
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
@@ -556,11 +550,7 @@ function VerificationProfileCard({
         <Note label="Alasan join" value={row.reasonToJoin} />
         <Note
           label="Catatan status"
-          value={
-            row.bucket === "needs_update"
-              ? "Member lama, belum update form terbaru."
-              : row.needsReviewReason || row.rejectedReason || row.bannedReason
-          }
+          value={row.reasonLabel || row.needsReviewReason || row.rejectedReason || row.bannedReason}
         />
       </div>
     </article>
@@ -761,7 +751,7 @@ function VerificationStatusBadge({
       ? "bg-emerald-500/15 text-emerald-700"
       : status === "pending_review" || status === "needs_review"
         ? "bg-amber-500/15 text-amber-700"
-        : status === "needs_completion" || status === "needs_update"
+        : status === "needs_update"
           ? "bg-sky-500/15 text-sky-700"
           : "bg-rose-500/15 text-rose-700";
   return (
@@ -775,7 +765,6 @@ function VerificationStatusBadge({
 function formatBucketLabel(status: VerificationStatus) {
   const labels: Record<VerificationStatus, string> = {
     needs_update: "Needs Update",
-    needs_completion: "Needs Completion",
     pending_review: "Pending Review",
     needs_review: "Needs Review",
     verified_member: "Verified Members",
@@ -790,47 +779,16 @@ function formatCurrentMemberStatus(row: VerificationProfile) {
 }
 
 function describeBucketReason(row: VerificationProfile) {
-  if (row.bucket === "needs_update") {
-    return "Needs Update — member lama belum update form terbaru.";
-  }
-  if (row.bucket === "needs_completion") {
-    return "Needs Completion — flow terbaru sudah mulai, tapi field wajib masih kurang.";
-  }
-  if (row.bucket === "pending_review") {
-    return "Pending Review — form terbaru lengkap dan sudah disubmit.";
-  }
-  if (row.bucket === "needs_review") {
-    return "Needs Review — admin minta review manual atau data tambahan.";
-  }
-  if (row.bucket === "verified_member") {
-    return "Verified Members — admin sudah approve akses member.";
-  }
-  if (row.bucket === "rejected") {
-    return "Rejected — submission ditolak admin.";
-  }
-  return "Banned — akses diblokir admin atau moderation.";
+  return row.reasonLabel || "Data verifikasi butuh tindak lanjut admin.";
 }
 
 function describeNextAction(row: VerificationProfile) {
-  if (row.bucket === "needs_update") {
-    return "Minta member buka /profile lalu update data member terbaru.";
-  }
-  if (row.bucket === "needs_completion") {
-    return "Minta member lengkapi field wajib lalu submit ulang.";
-  }
-  if (row.bucket === "pending_review") {
-    return "Admin review lalu Approve, Needs Review, Reject, atau Ban.";
-  }
-  if (row.bucket === "needs_review") {
-    return "Follow up data tambahan lalu restore ke Pending Review bila sudah aman.";
-  }
-  if (row.bucket === "verified_member") {
-    return "Tidak ada tindakan wajib. Pantau kalau ada Profile Update request.";
-  }
-  if (row.bucket === "rejected") {
-    return "Restore ke Pending Review hanya kalau member submit ulang data yang valid.";
-  }
-  return "Blocked sampai admin memutuskan restore atau tindakan lanjutan.";
+  return row.nextAction || "Tinjau status member lalu lanjutkan tindakan admin yang sesuai.";
+}
+
+function describeProfileSource(row: VerificationProfile) {
+  if (row.bucket !== "needs_update") return "Profile";
+  return row.currentMemberStatus === null ? "Legacy / no memberStatus" : "Profile perlu update";
 }
 
 function Stat({

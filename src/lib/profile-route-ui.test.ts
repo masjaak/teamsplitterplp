@@ -33,11 +33,17 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain("<PendingProfileUpdateStatusNotice");
     expect(profileSrc).toContain("fallback={");
     expect(profileSrc).toContain("anyApi.profiles.getMyPendingProfileUpdate");
+    expect(profileSrc).toContain('? { clerkUserId } : "skip"');
   });
 
   it("keeps member-link and admin-help queries outside the core route path so optional failures stay non-fatal", () => {
     expect(profileSrc).not.toContain("const memberLinkStatus = useQuery(");
     expect(profileSrc).toContain("<RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>");
     expect(profileSrc).toContain("<MemberLinkCard");
+  });
+
+  it("does not expose raw Clerk user IDs in the profile header fallback", () => {
+    expect(profileSrc).not.toContain("?? user.id");
+    expect(profileSrc).toContain('const accountLabel = user.primaryEmailAddress?.emailAddress ?? "Akun login aktif";');
   });
 });

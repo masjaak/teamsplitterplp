@@ -35,6 +35,7 @@ const baseProfile = {
   registrationMode: "solo",
   createdAt: 100,
   updatedAt: 200,
+  submittedAt: 150,
 };
 
 describe("member verification admin dashboard shape", () => {
@@ -50,7 +51,6 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard).toMatchObject({
       counts: {
         needsUpdate: 0,
-        needsCompletion: 0,
         pendingReview: 1,
         needsReview: 1,
         verified: 1,
@@ -62,7 +62,6 @@ describe("member verification admin dashboard shape", () => {
       },
     });
     expect(dashboard.pendingReview).toHaveLength(1);
-    expect(dashboard.needsCompletion).toHaveLength(0);
     expect(dashboard.needsReview).toHaveLength(1);
     expect(dashboard.verified).toHaveLength(1);
     expect(dashboard.rejected).toHaveLength(1);
@@ -84,7 +83,7 @@ describe("member verification admin dashboard shape", () => {
     });
   });
 
-  it("puts incomplete signed-in profiles only in Needs Completion", () => {
+  it("puts incomplete signed-in profiles in Needs Update, not Pending Review", () => {
     const dashboard = buildMemberVerificationDashboard([
       {
         ...baseProfile,
@@ -94,11 +93,12 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.counts.needsCompletion).toBe(1);
+    expect(dashboard.counts.needsUpdate).toBe(1);
     expect(dashboard.counts.pendingReview).toBe(0);
-    expect(dashboard.needsCompletion[0]).toMatchObject({
+    expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "incomplete_pending",
-      memberStatus: "needs_completion",
+      memberStatus: "needs_update",
+      currentMemberStatus: "pending_review",
     });
   });
 
@@ -108,7 +108,6 @@ describe("member verification admin dashboard shape", () => {
     ] as never);
 
     expect(hasCompleteVerificationSubmission(baseProfile)).toBe(true);
-    expect(dashboard.counts.needsCompletion).toBe(0);
     expect(dashboard.counts.pendingReview).toBe(1);
     expect(dashboard.pendingReview[0]).toMatchObject({
       profileId: "complete_pending",
@@ -117,7 +116,7 @@ describe("member verification admin dashboard shape", () => {
     });
   });
 
-  it("moves edited legacy incomplete profiles into Needs Completion instead of Needs Update", () => {
+  it("keeps edited legacy incomplete profiles in Needs Update", () => {
     const dashboard = buildMemberVerificationDashboard([
       {
         ...baseProfile,
@@ -132,15 +131,14 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.counts.needsUpdate).toBe(0);
-    expect(dashboard.counts.needsCompletion).toBe(1);
-    expect(dashboard.needsCompletion[0]).toMatchObject({
+    expect(dashboard.counts.needsUpdate).toBe(1);
+    expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "legacy_edited_incomplete",
-      memberStatus: "needs_completion",
+      memberStatus: "needs_update",
       currentMemberStatus: null,
       approvable: false,
     });
-    expect(dashboard.needsCompletion[0]?.missingRequiredFields).toEqual(
+    expect(dashboard.needsUpdate[0]?.missingRequiredFields).toEqual(
       expect.arrayContaining([
         "Display name",
         "Provinsi",
@@ -184,7 +182,6 @@ describe("member verification admin dashboard shape", () => {
       { ...completeWithoutLegacyFields, _id: "complete_without_legacy", memberStatus: "pending_review" },
     ] as never);
 
-    expect(dashboard.counts.needsCompletion).toBe(0);
     expect(dashboard.counts.pendingReview).toBe(1);
   });
 
@@ -194,7 +191,6 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard).toMatchObject({
       counts: {
         needsUpdate: 0,
-        needsCompletion: 0,
         pendingReview: 0,
         profileUpdates: 0,
         needsReview: 0,
@@ -204,7 +200,6 @@ describe("member verification admin dashboard shape", () => {
       },
       needsUpdate: [],
       pendingReview: [],
-      needsCompletion: [],
       needsReview: [],
       verified: [],
       rejected: [],
@@ -263,7 +258,6 @@ describe("member verification admin dashboard shape", () => {
 
     expect(dashboard.counts.needsUpdate).toBe(dashboard.needsUpdate.length);
     expect(dashboard.counts.pendingReview).toBe(dashboard.pendingReview.length);
-    expect(dashboard.counts.needsCompletion).toBe(dashboard.needsCompletion.length);
     expect(dashboard.counts.needsReview).toBe(dashboard.needsReview.length);
     expect(dashboard.counts.verified).toBe(dashboard.verified.length);
     expect(dashboard.counts.rejected).toBe(dashboard.rejected.length);
@@ -279,7 +273,6 @@ describe("member verification admin dashboard shape", () => {
     ] as never);
     const ids = [
       ...dashboard.needsUpdate,
-      ...dashboard.needsCompletion,
       ...dashboard.pendingReview,
       ...dashboard.needsReview,
       ...dashboard.verified,
@@ -292,7 +285,7 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.diagnostics.overlapCount).toBe(0);
   });
 
-  it("search finds rows by WhatsApp name, MLBB nickname, and MLBB ID", () => {
+  it("search finds rows by WhatsApp name, MLBB nickname, MLBB ID, and reason label", () => {
     const row = {
       ...baseProfile,
       whatsappName: "Reza",
@@ -308,13 +301,16 @@ describe("member verification admin dashboard shape", () => {
     };
 
     expect(
-      buildMemberVerificationDashboard([row] as never, { search: "Reza" }).needsCompletion,
+      buildMemberVerificationDashboard([row] as never, { search: "Reza" }).needsUpdate,
     ).toHaveLength(1);
     expect(
-      buildMemberVerificationDashboard([row] as never, { search: "HumbleGod" }).needsCompletion,
+      buildMemberVerificationDashboard([row] as never, { search: "HumbleGod" }).needsUpdate,
     ).toHaveLength(1);
     expect(
-      buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsCompletion,
+      buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsUpdate,
+    ).toHaveLength(1);
+    expect(
+      buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" }).needsUpdate,
     ).toHaveLength(1);
   });
 

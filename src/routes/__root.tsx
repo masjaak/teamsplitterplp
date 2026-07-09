@@ -756,14 +756,6 @@ function MemberVerificationStateScreen({
           cta: "Update Data Member",
           href: "/profile",
         }
-      : status === "needs_completion"
-        ? {
-            title: "Lengkapi Data Member",
-            body:
-              "Data terbaru lu belum lengkap. Lengkapi dulu sebelum masuk queue review admin.",
-            cta: "Update Data Member",
-            href: "/profile",
-          }
       : status === "pending_review"
       ? {
           title: "Pending Review",

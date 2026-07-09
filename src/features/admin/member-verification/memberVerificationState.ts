@@ -7,7 +7,6 @@ export type VerificationStatus =
   | "needs_review"
   | "rejected"
   | "banned"
-  | "needs_completion"
   | "needs_update";
 
 export type VerificationProfile = {
@@ -31,10 +30,12 @@ export type VerificationProfile = {
   reasonToJoin: string | null;
   cultureConsent: boolean;
   memberStatus: VerificationStatus;
-  currentMemberStatus: Exclude<VerificationStatus, "needs_completion" | "needs_update"> | null;
+  currentMemberStatus: Exclude<VerificationStatus, "needs_update"> | null;
   moderationStatus: string | null;
   missingRequiredFields: string[];
   approvable: boolean;
+  reasonLabel: string;
+  nextAction: string;
   submittedAt: number | null;
   updatedAt: number | null;
   approvedAt: number | null;
@@ -74,16 +75,15 @@ export type RolloutReport = {
 export type VerificationDashboard = {
   counts: {
     needsUpdate: number;
-    needsCompletion: number;
     pendingReview: number;
     profileUpdates: number;
     needsReview: number;
     verified: number;
     rejected: number;
     banned: number;
+    legacyWithoutStatus?: number;
   };
   needsUpdate: VerificationProfile[];
-  needsCompletion: VerificationProfile[];
   pendingReview: VerificationProfile[];
   profileUpdates: VerificationProfileUpdateRequest[];
   needsReview: VerificationProfile[];
@@ -114,7 +114,6 @@ export type VerificationDiagnostics = {
 
 export type SectionId =
   | "update"
-  | "completion"
   | "pending"
   | "updates"
   | "needs"
@@ -138,7 +137,6 @@ const VERIFICATION_STATUSES = new Set<VerificationStatus>([
   "needs_review",
   "rejected",
   "banned",
-  "needs_completion",
   "needs_update",
 ]);
 
@@ -162,8 +160,10 @@ export function getLatestMemberVerificationDebugState() {
 export function normalizeVerificationDashboard(input: unknown): VerificationDashboard | null {
   if (!isRecord(input)) return null;
 
-  const needsUpdate = normalizeProfileArray(input.needsUpdate ?? input.legacy);
-  const needsCompletion = normalizeProfileArray(input.needsCompletion);
+  const needsUpdate = dedupeProfilesById([
+    ...normalizeProfileArray(input.needsUpdate ?? input.legacy),
+    ...normalizeProfileArray(input.needsCompletion),
+  ]);
   const pendingReview = normalizeProfileArray(input.pendingReview);
   const profileUpdates = normalizeProfileUpdateArray(input.profileUpdates);
   const needsReview = normalizeProfileArray(input.needsReview);
@@ -174,19 +174,16 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
 
   return {
     counts: {
-      needsUpdate:
-        needsUpdate.length ||
-        numberOrZero(inputCounts.needsUpdate ?? inputCounts.legacyWithoutStatus),
-      needsCompletion: needsCompletion.length,
+      needsUpdate: needsUpdate.length,
       pendingReview: pendingReview.length,
       profileUpdates: profileUpdates.length,
       needsReview: needsReview.length,
       verified: verified.length,
       rejected: rejected.length,
       banned: banned.length,
+      legacyWithoutStatus: numberOrZero(inputCounts.legacyWithoutStatus),
     },
     needsUpdate,
-    needsCompletion,
     pendingReview,
     profileUpdates,
     needsReview,
@@ -223,7 +220,6 @@ export function resolveVerificationDashboardView({
 export function getSectionRows(result: VerificationDashboard | null, section: SectionId) {
   if (!result) return [];
   if (section === "update") return result.needsUpdate;
-  if (section === "completion") return result.needsCompletion;
   if (section === "pending") return result.pendingReview;
   if (section === "updates") return result.profileUpdates;
   if (section === "needs") return result.needsReview;
@@ -306,6 +302,8 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
       ? input.missingRequiredFields.map(stringValue).filter(Boolean)
       : [],
     approvable: input.approvable === true,
+    reasonLabel: stringValue(input.reasonLabel),
+    nextAction: stringValue(input.nextAction),
     submittedAt: numberOrNull(input.submittedAt),
     updatedAt: numberOrNull(input.updatedAt),
     approvedAt: numberOrNull(input.approvedAt),
@@ -355,15 +353,16 @@ function normalizeDiagnostics(input: unknown): VerificationDiagnostics | null {
 }
 
 function normalizeStatus(input: unknown): VerificationStatus {
+  if (input === "needs_completion") {
+    return "needs_update";
+  }
   if (typeof input === "string" && VERIFICATION_STATUSES.has(input as VerificationStatus)) {
     return input as VerificationStatus;
   }
   return "needs_update";
 }
 
-function normalizeCurrentMemberStatus(
-  input: unknown,
-): Exclude<VerificationStatus, "needs_completion" | "needs_update"> | null {
+function normalizeCurrentMemberStatus(input: unknown): Exclude<VerificationStatus, "needs_update"> | null {
   if (
     input === "pending_review" ||
     input === "verified_member" ||
@@ -398,4 +397,13 @@ function numberOrNull(input: unknown): number | null {
 
 function numberOrZero(input: unknown): number {
   return numberOrNull(input) ?? 0;
+}
+
+function dedupeProfilesById(input: VerificationProfile[]): VerificationProfile[] {
+  const seen = new Set<string>();
+  return input.filter((profile) => {
+    if (seen.has(profile.profileId)) return false;
+    seen.add(profile.profileId);
+    return true;
+  });
 }

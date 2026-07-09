@@ -50,7 +50,7 @@ describe("member status gating", () => {
     expect(canAccessMemberFeature({})).toBe(false);
   });
 
-  it("treats edited but incomplete legacy profiles as needs_completion", () => {
+  it("treats edited but incomplete legacy profiles as needs_update", () => {
     expect(
       getCanonicalMemberStatus({
         ...legacyActiveProfile,
@@ -61,7 +61,18 @@ describe("member status gating", () => {
         reasonToJoin: null,
         cultureConsent: null,
       }),
-    ).toBe("needs_completion");
+    ).toBe("needs_update");
+  });
+
+  it("treats incomplete pending_review profiles as needs_update until the latest form is complete", () => {
+    expect(
+      getCanonicalMemberStatus({
+        ...legacyActiveProfile,
+        memberStatus: "pending_review",
+        province: null,
+        cityOrRegency: null,
+      }),
+    ).toBe("needs_update");
   });
 
   it("detects missing domisili without requiring exact address", () => {

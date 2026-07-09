@@ -184,20 +184,22 @@ function ProfilePage() {
   }
 
   // Member-since friendly format ("Juni 2025").
-  const memberSince = new Date(profile.createdAt).toLocaleDateString("id-ID", {
-    month: "long",
-    year: "numeric",
-  });
+  const memberSince = profile.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+      })
+    : "—";
+  const accountLabel = user.primaryEmailAddress?.emailAddress ?? "Akun login aktif";
   // Display nickname with original casing; falls back to the legacy
   // lowercased value for rows created before ingameNicknameDisplay.
-  const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname;
+  const nickDisplay = profile.ingameNicknameDisplay?.trim() || profile.ingameNickname || "";
   const memberStatus = getCanonicalMemberStatus(profile);
   const missingVerificationFields = getMissingMemberVerificationFields({
     ...profile,
     ingameNicknameDisplay: nickDisplay,
   });
-  const needsMemberUpdate =
-    memberStatus === "needs_update" || memberStatus === "needs_completion";
+  const needsMemberUpdate = memberStatus === "needs_update";
   const display = buildProfileMemberDisplay({
     profile: { ...profile, ingameNicknameDisplay: nickDisplay },
     linkedRow: null,
@@ -252,17 +254,17 @@ function ProfilePage() {
           <header className="text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
-              {profile.whatsappName}
+              {profile.whatsappName ?? ""}
             </p>
             <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              {user.primaryEmailAddress?.emailAddress ?? user.id}
+              {accountLabel}
             </p>
           </header>
 
           {/* Stat row inside the card — compact pills */}
           <div className="mt-5 grid grid-cols-3 gap-2">
-            <StatPill icon={Crown} label="Rank" value={profile.currentRank} tone="amber" />
-            <StatPill icon={Shield} label="Role" value={profile.mainRole} tone="emerald" />
+            <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "—"} tone="amber" />
+            <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "—"} tone="emerald" />
             <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
           </div>
         </section>
@@ -291,17 +293,17 @@ function ProfilePage() {
             <div className="space-y-3">
               <ProfileForm
                 initial={{
-                  displayName: profile.displayName ?? profile.whatsappName,
+                  displayName: profile.displayName ?? profile.whatsappName ?? "",
                   plpUsername: profile.plpUsername ?? "",
                   discordUsername: profile.discordUsername ?? "",
-                  whatsappName: profile.whatsappName,
-                  ingameNickname: nickDisplay,
-                  mobileLegendId: profile.mobileLegendId,
+                  whatsappName: profile.whatsappName ?? "",
+                  ingameNickname: nickDisplay ?? "",
+                  mobileLegendId: profile.mobileLegendId ?? "",
                   mlbbServer: profile.mlbbServer ?? "",
-                  mainRole: profile.mainRole,
+                  mainRole: profile.mainRole ?? "",
                   secondaryRole: profile.secondaryRole ?? "",
-                  currentRank: profile.currentRank,
-                  currentRankStars: profile.currentRankStars,
+                  currentRank: profile.currentRank ?? "",
+                  currentRankStars: profile.currentRankStars ?? undefined,
                   usualPlayTime: profile.usualPlayTime ?? "",
                   province: profile.province ?? "",
                   cityOrRegency: profile.cityOrRegency ?? "",
@@ -310,8 +312,8 @@ function ProfilePage() {
                   referralName: profile.referralName ?? "",
                   reasonToJoin: profile.reasonToJoin ?? "",
                   cultureConsent: profile.cultureConsent ?? false,
-                  registrationMode: profile.registrationMode as "solo" | "team",
-                  allowNotifications: profile.allowNotifications,
+                  registrationMode: (profile.registrationMode as "solo" | "team") ?? "solo",
+                  allowNotifications: profile.allowNotifications ?? true,
                 }}
                 onSubmit={async (values) => {
                   try {
@@ -741,8 +743,6 @@ function MemberStatusNotice({
       ? "Verified Member. Akses room dan fitur member sudah terbuka."
       : status === "needs_update"
         ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
-      : status === "needs_completion"
-        ? "Data terbaru lu belum lengkap. Lengkapi dulu sebelum masuk queue review admin."
       : status === "pending_review"
         ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
         : status === "needs_review"
@@ -753,7 +753,7 @@ function MemberStatusNotice({
       ? "border-amber-200 bg-amber-50 text-amber-800"
       : status === "verified_member"
       ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-      : status === "needs_update" || status === "needs_completion"
+      : status === "needs_update"
         ? "border-sky-200 bg-sky-50 text-sky-900"
         : status === "pending_review" || status === "needs_review"
         ? "border-amber-200 bg-amber-50 text-amber-800"
@@ -772,9 +772,10 @@ function PendingProfileUpdateStatusNotice({
   reason?: string | null;
   profileUpdateNotice: boolean;
 }) {
-  const pendingProfileUpdate = useQuery(anyApi.profiles.getMyPendingProfileUpdate, {
-    clerkUserId,
-  }) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
+  const pendingProfileUpdate = useQuery(
+    anyApi.profiles.getMyPendingProfileUpdate,
+    status === "verified_member" || profileUpdateNotice ? { clerkUserId } : "skip",
+  ) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
 
   return (
     <MemberStatusNotice
@@ -794,7 +795,6 @@ function normalizePublicTagForSubmit(value: string): string | undefined {
 
 function formatProfileStatus(status: string): string {
   if (status === "needs_update") return "needs update";
-  if (status === "needs_completion") return "needs completion";
   return status.replace(/_/g, " ");
 }
 

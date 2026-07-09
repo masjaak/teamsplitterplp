@@ -109,7 +109,7 @@ type SignedUserDoc = {
   profileStatus?: string;
 };
 
-type AdminVerificationStatus = MemberStatus | "needs_completion" | "needs_update";
+type AdminVerificationStatus = MemberStatus | "needs_update";
 
 type ProfileUpdateRequestStatus = "pending" | "approved" | "rejected";
 
@@ -154,6 +154,8 @@ export type MemberVerificationAdminProfile = {
   moderationStatus: string | null;
   missingRequiredFields: string[];
   approvable: boolean;
+  reasonLabel: string;
+  nextAction: string;
   submittedAt: number | null;
   updatedAt: number | null;
   approvedAt: number | null;
@@ -180,7 +182,6 @@ export type MemberVerificationProfileUpdateRequest = {
 
 export type MemberVerificationCounts = {
   needsUpdate: number;
-  needsCompletion: number;
   pendingReview: number;
   profileUpdates: number;
   needsReview: number;
@@ -201,7 +202,6 @@ type LegacyCompatibilityVerificationProfile = Omit<
 type MemberVerificationDashboard = {
   counts: MemberVerificationCounts;
   needsUpdate: MemberVerificationAdminProfile[];
-  needsCompletion: MemberVerificationAdminProfile[];
   pendingReview: MemberVerificationAdminProfile[];
   profileUpdates: MemberVerificationProfileUpdateRequest[];
   needsReview: MemberVerificationAdminProfile[];
@@ -352,16 +352,20 @@ function hasVerificationSubmissionSignals(row: VerificationRowShape): boolean {
   );
 }
 
-function classifyMemberVerificationRow(row: ProfileDoc): {
+type MemberVerificationClassification = {
   bucket: AdminVerificationStatus;
   currentMemberStatus: MemberStatus | null;
   missingRequiredFields: string[];
   approvable: boolean;
-} {
+  hasVerificationActivity: boolean;
+};
+
+function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificationClassification {
   const currentMemberStatus = storedMemberStatus(row);
   const missingRequiredFields = getMissingVerificationFields(row);
   const complete = missingRequiredFields.length === 0;
   const hasVerificationActivity = hasVerificationSubmissionSignals(row);
+  const hasSubmittedLatestForm = (row.submittedAt ?? 0) > 0;
 
   if (row.moderationStatus === "blocked" || currentMemberStatus === "banned") {
     return {
@@ -369,6 +373,7 @@ function classifyMemberVerificationRow(row: ProfileDoc): {
       currentMemberStatus,
       missingRequiredFields,
       approvable: false,
+      hasVerificationActivity,
     };
   }
   if (currentMemberStatus === "rejected") {
@@ -377,6 +382,7 @@ function classifyMemberVerificationRow(row: ProfileDoc): {
       currentMemberStatus,
       missingRequiredFields,
       approvable: false,
+      hasVerificationActivity,
     };
   }
   if (currentMemberStatus === "verified_member") {
@@ -385,6 +391,7 @@ function classifyMemberVerificationRow(row: ProfileDoc): {
       currentMemberStatus,
       missingRequiredFields,
       approvable: false,
+      hasVerificationActivity,
     };
   }
   if (currentMemberStatus === "needs_review") {
@@ -393,22 +400,16 @@ function classifyMemberVerificationRow(row: ProfileDoc): {
       currentMemberStatus,
       missingRequiredFields,
       approvable: false,
+      hasVerificationActivity,
     };
   }
-  if (currentMemberStatus === "pending_review") {
+  if (currentMemberStatus === "pending_review" && complete && hasSubmittedLatestForm) {
     return {
-      bucket: complete ? "pending_review" : "needs_completion",
+      bucket: "pending_review",
       currentMemberStatus,
       missingRequiredFields,
-      approvable: complete,
-    };
-  }
-  if (!currentMemberStatus && hasVerificationActivity && !complete) {
-    return {
-      bucket: "needs_completion",
-      currentMemberStatus,
-      missingRequiredFields,
-      approvable: false,
+      approvable: true,
+      hasVerificationActivity,
     };
   }
   return {
@@ -416,6 +417,7 @@ function classifyMemberVerificationRow(row: ProfileDoc): {
     currentMemberStatus,
     missingRequiredFields,
     approvable: false,
+    hasVerificationActivity,
   };
 }
 
@@ -517,14 +519,94 @@ function maskMlbbId(value: string | null | undefined): string {
   return `${value.slice(0, 3)}***${value.slice(-2)}`;
 }
 
+function getVerificationBucketLabels(bucket: AdminVerificationStatus): string[] {
+  if (bucket === "needs_update") {
+    return ["Needs Update", "Perlu Update Data"];
+  }
+  if (bucket === "pending_review") {
+    return ["Pending Review"];
+  }
+  if (bucket === "needs_review") {
+    return ["Needs Review"];
+  }
+  if (bucket === "verified_member") {
+    return ["Verified Members"];
+  }
+  if (bucket === "rejected") {
+    return ["Rejected"];
+  }
+  return ["Banned"];
+}
+
+function getNeedsUpdateReasonLabel(
+  row: ProfileDoc,
+  classification: MemberVerificationClassification,
+): string {
+  const missing = new Set(classification.missingRequiredFields);
+  const missingDomisili = missing.has("Provinsi") || missing.has("Kota/Kabupaten");
+  if (classification.currentMemberStatus === null && !classification.hasVerificationActivity) {
+    return "Member lama belum update form terbaru";
+  }
+  if (classification.missingRequiredFields.length === 0 && (row.submittedAt ?? 0) <= 0) {
+    return "Belum submit form terbaru";
+  }
+  if (missingDomisili) {
+    return "Belum isi domisili";
+  }
+  if (missing.has("Consent kultur PLP") && classification.missingRequiredFields.length === 1) {
+    return "Belum consent kultur";
+  }
+  return "Data verifikasi belum lengkap";
+}
+
+function getVerificationReasonLabel(
+  row: ProfileDoc,
+  classification: MemberVerificationClassification,
+): string {
+  if (classification.bucket === "needs_update") {
+    return getNeedsUpdateReasonLabel(row, classification);
+  }
+  if (classification.bucket === "pending_review") {
+    return "Form terbaru lengkap dan sudah disubmit";
+  }
+  if (classification.bucket === "needs_review") {
+    return "Admin minta review manual atau data tambahan";
+  }
+  if (classification.bucket === "verified_member") {
+    return "Admin sudah approve akses member";
+  }
+  if (classification.bucket === "rejected") {
+    return "Submission ditolak admin";
+  }
+  return "Akses diblokir admin atau moderation";
+}
+
+function getVerificationNextAction(bucket: AdminVerificationStatus): string {
+  if (bucket === "needs_update") {
+    return "Minta member buka /profile lalu update data member terbaru.";
+  }
+  if (bucket === "pending_review") {
+    return "Admin review lalu Approve, Needs Review, Reject, atau Ban.";
+  }
+  if (bucket === "needs_review") {
+    return "Follow up data tambahan lalu restore ke Pending Review bila sudah aman.";
+  }
+  if (bucket === "verified_member") {
+    return "Tidak ada tindakan wajib. Pantau kalau ada Profile Update request.";
+  }
+  if (bucket === "rejected") {
+    return "Restore ke Pending Review hanya kalau member submit ulang data yang valid.";
+  }
+  return "Blocked sampai admin memutuskan restore atau tindakan lanjutan.";
+}
+
 function publicSafeMemberVerificationProfile(
   row: ProfileDoc,
-  memberStatus: AdminVerificationStatus,
+  classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
-  const classification = classifyMemberVerificationRow(row);
   return {
     profileId: row._id,
-    bucket: memberStatus,
+    bucket: classification.bucket,
     displayName: row.displayName ?? row.whatsappName ?? null,
     plpUsername: row.plpUsername ?? null,
     discordUsername: row.discordUsername ?? null,
@@ -542,11 +624,13 @@ function publicSafeMemberVerificationProfile(
     referralName: row.referralName ?? null,
     reasonToJoin: row.reasonToJoin ?? null,
     cultureConsent: row.cultureConsent === true,
-    memberStatus,
+    memberStatus: classification.bucket,
     currentMemberStatus: classification.currentMemberStatus,
     moderationStatus: row.moderationStatus ?? null,
     missingRequiredFields: classification.missingRequiredFields,
     approvable: classification.approvable,
+    reasonLabel: getVerificationReasonLabel(row, classification),
+    nextAction: getVerificationNextAction(classification.bucket),
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
     approvedAt: row.approvedAt ?? null,
@@ -640,10 +724,11 @@ function publicSafeProfileUpdateRequest(
   request: ProfileUpdateRequestDoc,
   profile: ProfileDoc,
 ): MemberVerificationProfileUpdateRequest {
+  const classification = classifyMemberVerificationRow(profile);
   return {
     requestId: request._id,
     profileId: request.profileId,
-    profile: publicSafeMemberVerificationProfile(profile, "verified_member"),
+    profile: publicSafeMemberVerificationProfile(profile, classification),
     currentSnapshot: request.currentSnapshot ?? {},
     proposedChanges: request.proposedChanges ?? {},
     changedFields: Array.isArray(request.changedFields) ? request.changedFields : [],
@@ -720,27 +805,48 @@ async function createOrReplacePendingProfileUpdateRequest(
   };
 }
 
-function matchesVerificationSearch(row: ProfileDoc, search: string): boolean {
-  if (!search) return true;
+function buildVerificationSearchText(row: ProfileDoc): string {
+  const classification = classifyMemberVerificationRow(row);
+  const profile = publicSafeMemberVerificationProfile(row, classification);
   return [
-    row.displayName,
-    row.plpUsername,
-    row.discordUsername,
-    row.whatsappName,
-    row.ingameNicknameDisplay,
-    row.ingameNickname,
+    profile.displayName,
+    profile.plpUsername,
+    profile.discordUsername,
+    profile.whatsappDisplayName,
+    profile.mlbbNickname,
     row.mobileLegendId,
-    row.mlbbServer,
-    row.mainRole,
-    row.currentRank,
-    row.usualPlayTime,
-    row.province,
-    row.cityOrRegency,
-    row.district,
-    row.referralName,
-    row.reasonToJoin,
+    profile.mlbbServer,
+    profile.mainRole,
+    profile.currentRank,
+    profile.usualPlayTime,
+    profile.province,
+    profile.cityOrRegency,
+    profile.district,
+    profile.referralName,
+    profile.reasonToJoin,
+    profile.reasonLabel,
+    profile.nextAction,
+    ...profile.missingRequiredFields,
+    ...getVerificationBucketLabels(profile.bucket),
+    profile.bucket.replace(/_/g, " "),
+    profile.currentMemberStatus?.replace(/_/g, " ") ?? "",
   ]
     .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matchesVerificationSearch(row: ProfileDoc, search: string): boolean {
+  if (!search) return true;
+  return buildVerificationSearchText(row).includes(search);
+}
+
+function matchesProfileUpdateSearch(row: ProfileDoc, search: string): boolean {
+  if (!search) return true;
+  return [
+    buildVerificationSearchText(row),
+    "profile updates update profile menunggu review update approve update reject update",
+  ]
     .join(" ")
     .toLowerCase()
     .includes(search);
@@ -761,7 +867,6 @@ export function buildMemberVerificationDashboard(
   const dashboard: MemberVerificationDashboard = {
     counts: {
       needsUpdate: 0,
-      needsCompletion: 0,
       pendingReview: 0,
       profileUpdates: 0,
       needsReview: 0,
@@ -770,7 +875,6 @@ export function buildMemberVerificationDashboard(
       banned: 0,
     },
     needsUpdate: [],
-    needsCompletion: [],
     pendingReview: [],
     profileUpdates: [],
     needsReview: [],
@@ -783,7 +887,7 @@ export function buildMemberVerificationDashboard(
 
   for (const row of filtered) {
     const classification = classifyMemberVerificationRow(row);
-    const profile = publicSafeMemberVerificationProfile(row, classification.bucket);
+    const profile = publicSafeMemberVerificationProfile(row, classification);
     if (classification.bucket === "banned") {
       dashboard.banned.push(profile);
       continue;
@@ -808,7 +912,6 @@ export function buildMemberVerificationDashboard(
       dashboard.needsUpdate.push(profile);
       continue;
     }
-    dashboard.needsCompletion.push(profile);
   }
 
   const rowsById = new Map(rows.map((row) => [String(row._id), row]));
@@ -816,14 +919,13 @@ export function buildMemberVerificationDashboard(
     if (request.status !== "pending") continue;
     const profile = rowsById.get(String(request.profileId));
     if (!profile) continue;
-    if (search && !matchesVerificationSearch(profile, search)) continue;
+    if (search && !matchesProfileUpdateSearch(profile, search)) continue;
     if (storedMemberStatus(profile) !== "verified_member") continue;
     if (profile.moderationStatus === "blocked") continue;
     dashboard.profileUpdates.push(publicSafeProfileUpdateRequest(request, profile));
   }
 
   dashboard.counts.needsUpdate = dashboard.needsUpdate.length;
-  dashboard.counts.needsCompletion = dashboard.needsCompletion.length;
   dashboard.counts.pendingReview = dashboard.pendingReview.length;
   dashboard.counts.profileUpdates = dashboard.profileUpdates.length;
   dashboard.counts.needsReview = dashboard.needsReview.length;
@@ -835,13 +937,14 @@ export function buildMemberVerificationDashboard(
     options.signedUsers ?? [],
     dashboard,
   );
+  const legacy = dashboard.needsUpdate.filter((profile) => profile.currentMemberStatus === null);
   return {
     ...dashboard,
     counts: {
       ...dashboard.counts,
-      legacyWithoutStatus: dashboard.counts.needsUpdate,
+      legacyWithoutStatus: legacy.length,
     },
-    legacy: dashboard.needsUpdate.map((profile) => ({
+    legacy: legacy.map((profile) => ({
       ...profile,
       bucket: "legacy_without_status",
       memberStatus: "legacy_without_status",
@@ -852,13 +955,12 @@ export function buildMemberVerificationDashboard(
 function buildMemberVerificationDiagnostics(
   rows: ProfileDoc[],
   signedUsers: SignedUserDoc[],
-  dashboard?: Pick<
-    MemberVerificationDashboard,
-    | "needsUpdate"
-    | "needsCompletion"
-    | "pendingReview"
-    | "profileUpdates"
-    | "needsReview"
+    dashboard?: Pick<
+      MemberVerificationDashboard,
+      | "needsUpdate"
+      | "pendingReview"
+      | "profileUpdates"
+      | "needsReview"
     | "verified"
     | "rejected"
     | "banned"
@@ -875,7 +977,6 @@ function buildMemberVerificationDiagnostics(
   const bucketedIds = dashboard
     ? [
         ...dashboard.needsUpdate,
-        ...dashboard.needsCompletion,
         ...dashboard.pendingReview,
         ...dashboard.needsReview,
         ...dashboard.verified,
@@ -891,7 +992,7 @@ function buildMemberVerificationDiagnostics(
       dashboardPendingApproval:
         "communityStats.getAdminDashboardStats -> publicReviews status pending",
       memberVerification:
-        "profiles.listMemberVerificationProfiles -> profiles grouped by memberStatus/completion",
+        "profiles.listMemberVerificationProfiles -> profiles grouped by memberStatus/update bucket",
     },
     totalProfiles: rows.length,
     totalSignedUsers: signedUsers.length,
@@ -1305,7 +1406,7 @@ export const submitOnboarding = mutation({
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
       memberStatus: nextStatus,
-      submittedAt: row.submittedAt ?? now,
+      submittedAt: now,
       needsReviewReason: undefined,
       rejectedReason: undefined,
       bannedReason: undefined,
@@ -1491,12 +1592,12 @@ export const updateProfile = mutation({
     };
     if (hasCompleteVerificationSubmission(mergedRow)) {
       updates.memberStatus = "pending_review";
-      updates.submittedAt = row.submittedAt ?? now;
+      updates.submittedAt = now;
       updates.needsReviewReason = undefined;
       updates.rejectedReason = undefined;
       updates.bannedReason = undefined;
     } else if (currentStoredStatus === "pending_review") {
-      updates.memberStatus = "pending_review";
+      updates.memberStatus = "needs_update";
     }
 
     updates.updatedAt = now;

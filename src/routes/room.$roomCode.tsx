@@ -352,21 +352,17 @@ function RoomFormInner() {
           <h1 className="hero-display-md mt-1">
             {status === "needs_update"
               ? "Update Data Member"
-              : status === "needs_completion"
-                ? "Lengkapi Data Member"
-                : status === "pending_review"
-                  ? "Pending Review"
-                  : "Akses Belum Dibuka"}
+              : status === "pending_review"
+                ? "Pending Review"
+                : "Akses Belum Dibuka"}
           </h1>
           <p className="mt-3 text-sm text-[var(--ink-secondary)]">
             {status === "needs_update"
               ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
-              : status === "needs_completion"
-                ? "Data terbaru lu belum lengkap. Lengkapi dulu sebelum masuk queue review admin."
-                : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."}
+              : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."}
           </p>
           <a href="/profile" className="soft-button-primary mt-5 inline-flex justify-center">
-            {status === "needs_update" || status === "needs_completion"
+            {status === "needs_update"
               ? "Update Data Member"
               : "Buka Profil"}
           </a>
