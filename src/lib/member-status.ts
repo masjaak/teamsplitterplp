@@ -7,6 +7,7 @@ export const MEMBER_STATUSES = [
 ] as const;
 
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
+export type MemberVerificationState = MemberStatus | "needs_update" | "needs_completion";
 
 export type MemberStatusProfile = {
   memberStatus?: string | null;
@@ -24,6 +25,9 @@ export type MemberStatusProfile = {
   cityOrRegency?: string | null;
   reasonToJoin?: string | null;
   cultureConsent?: boolean | null;
+  createdAt?: number | null;
+  updatedAt?: number | null;
+  submittedAt?: number | null;
 };
 
 const TRUSTED_PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
@@ -40,14 +44,52 @@ const TRUSTED_PROFILE_RANKS = [
   "Mythical Immortal",
 ] as const;
 
-export function getCanonicalMemberStatus(
+function hasText(value: string | null | undefined): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function storedMemberStatus(
   profile: MemberStatusProfile | null | undefined,
-): MemberStatus {
+): MemberStatus | null {
   const status = profile?.memberStatus;
   if (status && (MEMBER_STATUSES as readonly string[]).includes(status)) {
     return status as MemberStatus;
   }
-  return "pending_review";
+  return null;
+}
+
+function hasVerificationSubmissionSignals(
+  profile: MemberStatusProfile | null | undefined,
+): boolean {
+  const createdAt = profile?.createdAt ?? 0;
+  const updatedAt = profile?.updatedAt ?? createdAt;
+  return (
+    updatedAt > createdAt ||
+    hasText(profile?.province) ||
+    hasText(profile?.cityOrRegency) ||
+    hasText(profile?.reasonToJoin) ||
+    profile?.cultureConsent === true ||
+    (profile?.submittedAt ?? 0) > 0
+  );
+}
+
+export function getCanonicalMemberStatus(
+  profile: MemberStatusProfile | null | undefined,
+): MemberVerificationState {
+  const status = storedMemberStatus(profile);
+  if (profile?.moderationStatus === "blocked" || status === "banned") {
+    return "banned";
+  }
+  if (status === "pending_review" && getMissingMemberVerificationFields(profile).length > 0) {
+    return "needs_completion";
+  }
+  if (status) {
+    return status;
+  }
+  if (hasVerificationSubmissionSignals(profile)) {
+    return "needs_completion";
+  }
+  return "needs_update";
 }
 
 export function isLegacyVerifiedProfile(profile: MemberStatusProfile | null | undefined): boolean {
@@ -72,10 +114,7 @@ export function isLegacyVerifiedProfile(profile: MemberStatusProfile | null | un
 
 export function canAccessMemberFeature(profile: MemberStatusProfile | null | undefined): boolean {
   if (profile?.moderationStatus === "blocked") return false;
-  if (getCanonicalMemberStatus(profile) === "verified_member") return true;
-  // TODO: Remove legacy fallback after production bulkVerifyExistingProfiles
-  // has been executed and all valid profiles have memberStatus.
-  return isLegacyVerifiedProfile(profile);
+  return storedMemberStatus(profile) === "verified_member";
 }
 
 export function needsDomisili(profile: MemberStatusProfile | null | undefined): boolean {

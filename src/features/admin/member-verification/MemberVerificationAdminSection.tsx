@@ -21,6 +21,11 @@ import {
 
 const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   {
+    id: "update",
+    label: "Needs Update",
+    empty: "Belum ada legacy member tanpa status yang perlu update form terbaru.",
+  },
+  {
     id: "completion",
     label: "Needs Completion",
     empty: "Belum ada signed-in profile yang perlu melengkapi onboarding.",
@@ -47,7 +52,7 @@ const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   },
   { id: "rejected", label: "Rejected", empty: "Belum ada member rejected." },
   { id: "banned", label: "Banned", empty: "Belum ada member banned." },
-  { id: "legacy", label: "Legacy Rollout", empty: "" },
+  { id: "diagnostics", label: "Legacy Rollout / Diagnostics", empty: "" },
 ];
 
 type MutationResult = { ok: true; profileId: string; memberStatus: VerificationStatus };
@@ -61,7 +66,7 @@ type UpdateMutationResult = {
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
-  const [section, setSection] = useState<SectionId>("pending");
+  const [section, setSection] = useState<SectionId>("update");
   const [busyId, setBusyId] = useState<string | null>(null);
   const lastSuccessfulResultRef = useRef<VerificationDashboard | null>(null);
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
@@ -244,8 +249,8 @@ export function MemberVerificationAdminSection() {
     if (!report || report.eligibleForBulkVerify <= 0) return;
     const confirmationText = "VERIFY EXISTING PLP MEMBERS";
     const typed = window.prompt(
-      `Ketik "${confirmationText}" untuk bulk verify ${report.eligibleForBulkVerify} existing member valid. ` +
-        "Blocked, incomplete, dan profile yang sudah punya memberStatus akan dilewati.",
+      `Advanced action. Ketik "${confirmationText}" untuk bulk verify ${report.eligibleForBulkVerify} existing member valid. ` +
+        "Gunakan hanya kalau admin yakin data lama sudah valid dan tidak perlu update ulang. Blocked, incomplete, dan profile yang sudah punya memberStatus akan dilewati.",
     );
     if (typed !== confirmationText) {
       toast.error("Bulk verify dibatalkan: teks konfirmasi tidak cocok.");
@@ -282,7 +287,8 @@ export function MemberVerificationAdminSection() {
           </p>
         </div>
         {result ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:grid-cols-8">
+            <Stat label="Needs Update" value={result.counts.needsUpdate} tone="sky" />
             <Stat label="Needs Completion" value={result.counts.needsCompletion} tone="sky" />
             <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
             <Stat label="Profile Updates" value={result.counts.profileUpdates} tone="amber" />
@@ -290,7 +296,6 @@ export function MemberVerificationAdminSection() {
             <Stat label="Verified" value={result.counts.verified} tone="emerald" />
             <Stat label="Rejected" value={result.counts.rejected} tone="rose" />
             <Stat label="Banned" value={result.counts.banned} />
-            <Stat label="Legacy" value={result.counts.legacyWithoutStatus} />
           </div>
         ) : null}
       </div>
@@ -331,7 +336,7 @@ export function MemberVerificationAdminSection() {
 
       {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
 
-      {!view.initialLoading && result && section !== "legacy" && activeRows.length === 0 ? (
+      {!view.initialLoading && result && section !== "diagnostics" && activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
       ) : null}
 
@@ -350,7 +355,7 @@ export function MemberVerificationAdminSection() {
 
       {!view.initialLoading &&
       result &&
-      section !== "legacy" &&
+      section !== "diagnostics" &&
       section !== "updates" &&
       activeRows.length > 0 ? (
         <div className="mt-4 space-y-3">
@@ -366,11 +371,11 @@ export function MemberVerificationAdminSection() {
         </div>
       ) : null}
 
-      {!view.initialLoading && section === "legacy" && result ? (
+      {!view.initialLoading && section === "diagnostics" && result ? (
         <LegacyRolloutPanel
           report={result.rolloutReport}
           diagnostics={result.diagnostics}
-          legacyCount={result.counts.legacyWithoutStatus}
+          needsUpdateCount={result.counts.needsUpdate}
           busy={busyId === "__bulk_verify_existing__"}
           onBulkVerify={handleBulkVerifyExistingProfiles}
         />
@@ -511,6 +516,8 @@ function VerificationProfileCard({
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
         <DetailRow label="Bucket" value={formatBucketLabel(row.bucket)} />
         <DetailRow label="Approvable" value={row.approvable ? "Ya" : "Tidak"} />
+        <DetailRow label="Kenapa di bucket ini" value={describeBucketReason(row)} />
+        <DetailRow label="Tindakan berikutnya" value={describeNextAction(row)} />
         <DetailRow label="WhatsApp" value={row.whatsappDisplayName ?? "-"} />
         <DetailRow label="Display name" value={row.displayName ?? "-"} />
         <DetailRow label="Discord" value={row.discordUsername ?? "-"} />
@@ -527,6 +534,10 @@ function VerificationProfileCard({
           }`}
         />
         <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
+        <DetailRow
+          label="Source"
+          value={row.bucket === "needs_update" ? "Legacy profile" : "Profile"}
+        />
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
@@ -545,7 +556,11 @@ function VerificationProfileCard({
         <Note label="Alasan join" value={row.reasonToJoin} />
         <Note
           label="Catatan status"
-          value={row.needsReviewReason || row.rejectedReason || row.bannedReason}
+          value={
+            row.bucket === "needs_update"
+              ? "Member lama, belum update form terbaru."
+              : row.needsReviewReason || row.rejectedReason || row.bannedReason
+          }
         />
       </div>
     </article>
@@ -553,6 +568,12 @@ function VerificationProfileCard({
 }
 
 function getActionsForSection(section: SectionId, row: VerificationProfile) {
+  if (section === "update") {
+    return [
+      { label: "Needs Review", action: "needs_review" as const },
+      { label: "Ban", action: "ban" as const },
+    ];
+  }
   if (section === "pending") {
     return [
       { label: "Approve", action: "approve" as const },
@@ -609,13 +630,13 @@ function VerificationLoadingState({ authLoading }: { authLoading: boolean }) {
 function LegacyRolloutPanel({
   report,
   diagnostics,
-  legacyCount,
+  needsUpdateCount,
   busy,
   onBulkVerify,
 }: {
   report: RolloutReport | null;
   diagnostics: VerificationDashboard["diagnostics"];
-  legacyCount: number;
+  needsUpdateCount: number;
   busy: boolean;
   onBulkVerify: () => void;
 }) {
@@ -631,11 +652,11 @@ function LegacyRolloutPanel({
     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
-          <p className="font-bold">Production memberStatus rollout panel</p>
+          <p className="font-bold">Legacy rollout diagnostics</p>
           <p className="mt-1 leading-relaxed">
             {report.profilesWithoutMemberStatus > 0
-              ? `${report.profilesWithoutMemberStatus} profile belum punya memberStatus. Jangan aktifkan strict gate sebelum eligible existing member diverifikasi.`
-              : "Semua profile sudah punya memberStatus atau tidak ada legacy row yang perlu dimigrasi."}
+              ? `${report.profilesWithoutMemberStatus} profile belum punya memberStatus. Default path sekarang minta member update form terbaru dulu sebelum masuk Pending Review.`
+              : "Semua profile sudah punya memberStatus atau tidak ada legacy row yang perlu ditindaklanjuti."}
           </p>
         </div>
         <button
@@ -644,14 +665,17 @@ function LegacyRolloutPanel({
           disabled={busy || report.eligibleForBulkVerify <= 0}
           className="soft-button-secondary bg-white text-xs disabled:opacity-50"
         >
-          {busy ? "Verifying..." : "Bulk Verify Existing Valid Members"}
+          {busy ? "Verifying..." : "Advanced: Bulk Verify Existing Members"}
         </button>
       </div>
+      <p className="mt-3 rounded-lg border border-amber-300 bg-white/70 px-3 py-2 font-semibold">
+        Gunakan hanya kalau admin yakin data lama sudah valid dan tidak perlu update ulang.
+      </p>
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         <RolloutStat label="Total profiles" value={report.totalProfiles} />
         <RolloutStat label="With memberStatus" value={report.profilesWithMemberStatus} />
         <RolloutStat label="Without memberStatus" value={report.profilesWithoutMemberStatus} />
-        <RolloutStat label="Legacy bucket" value={legacyCount} />
+        <RolloutStat label="Needs Update bucket" value={needsUpdateCount} />
         <RolloutStat label="Eligible bulk verify" value={report.eligibleForBulkVerify} />
         <RolloutStat label="Skipped blocked" value={report.excludedBlocked} />
         <RolloutStat label="Skipped incomplete" value={report.excludedIncomplete} />
@@ -668,8 +692,8 @@ function LegacyRolloutPanel({
       </div>
       {report.profilesWithoutMemberStatus > 0 ? (
         <p className="mt-3 rounded-lg border border-amber-300 bg-white/70 px-3 py-2 font-semibold">
-          Warning: profiles without memberStatus still exist. The bulk action requires typing VERIFY
-          EXISTING PLP MEMBERS and will not run automatically.
+          Warning: the bulk action still requires typing VERIFY EXISTING PLP MEMBERS and will never
+          run automatically.
         </p>
       ) : null}
       {diagnostics ? <VerificationDiagnosticsPanel diagnostics={diagnostics} /> : null}
@@ -737,7 +761,7 @@ function VerificationStatusBadge({
       ? "bg-emerald-500/15 text-emerald-700"
       : status === "pending_review" || status === "needs_review"
         ? "bg-amber-500/15 text-amber-700"
-        : status === "needs_completion" || status === "legacy_without_status"
+        : status === "needs_completion" || status === "needs_update"
           ? "bg-sky-500/15 text-sky-700"
           : "bg-rose-500/15 text-rose-700";
   return (
@@ -749,11 +773,64 @@ function VerificationStatusBadge({
 }
 
 function formatBucketLabel(status: VerificationStatus) {
-  return status.replace(/_/g, " ");
+  const labels: Record<VerificationStatus, string> = {
+    needs_update: "Needs Update",
+    needs_completion: "Needs Completion",
+    pending_review: "Pending Review",
+    needs_review: "Needs Review",
+    verified_member: "Verified Members",
+    rejected: "Rejected",
+    banned: "Banned",
+  };
+  return labels[status];
 }
 
 function formatCurrentMemberStatus(row: VerificationProfile) {
   return row.currentMemberStatus ? row.currentMemberStatus.replace(/_/g, " ") : "none";
+}
+
+function describeBucketReason(row: VerificationProfile) {
+  if (row.bucket === "needs_update") {
+    return "Needs Update — member lama belum update form terbaru.";
+  }
+  if (row.bucket === "needs_completion") {
+    return "Needs Completion — flow terbaru sudah mulai, tapi field wajib masih kurang.";
+  }
+  if (row.bucket === "pending_review") {
+    return "Pending Review — form terbaru lengkap dan sudah disubmit.";
+  }
+  if (row.bucket === "needs_review") {
+    return "Needs Review — admin minta review manual atau data tambahan.";
+  }
+  if (row.bucket === "verified_member") {
+    return "Verified Members — admin sudah approve akses member.";
+  }
+  if (row.bucket === "rejected") {
+    return "Rejected — submission ditolak admin.";
+  }
+  return "Banned — akses diblokir admin atau moderation.";
+}
+
+function describeNextAction(row: VerificationProfile) {
+  if (row.bucket === "needs_update") {
+    return "Minta member buka /profile lalu update data member terbaru.";
+  }
+  if (row.bucket === "needs_completion") {
+    return "Minta member lengkapi field wajib lalu submit ulang.";
+  }
+  if (row.bucket === "pending_review") {
+    return "Admin review lalu Approve, Needs Review, Reject, atau Ban.";
+  }
+  if (row.bucket === "needs_review") {
+    return "Follow up data tambahan lalu restore ke Pending Review bila sudah aman.";
+  }
+  if (row.bucket === "verified_member") {
+    return "Tidak ada tindakan wajib. Pantau kalau ada Profile Update request.";
+  }
+  if (row.bucket === "rejected") {
+    return "Restore ke Pending Review hanya kalau member submit ulang data yang valid.";
+  }
+  return "Blocked sampai admin memutuskan restore atau tindakan lanjutan.";
 }
 
 function Stat({

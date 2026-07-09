@@ -9,6 +9,7 @@ import {
 
 const emptyQueryResult = {
   counts: {
+    needsUpdate: 0,
     needsCompletion: 0,
     pendingReview: 0,
     profileUpdates: 0,
@@ -16,8 +17,8 @@ const emptyQueryResult = {
     verified: 0,
     rejected: 0,
     banned: 0,
-    legacyWithoutStatus: 0,
   },
+  needsUpdate: [],
   needsCompletion: [],
   pendingReview: [],
   profileUpdates: [],
@@ -25,7 +26,6 @@ const emptyQueryResult = {
   verified: [],
   rejected: [],
   banned: [],
-  legacy: [],
   rolloutReport: null,
   diagnostics: null,
 };
@@ -65,6 +65,7 @@ describe("member verification admin view state", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsUpdate: 0,
         needsCompletion: 0,
         pendingReview: 0,
         profileUpdates: 0,
@@ -72,8 +73,8 @@ describe("member verification admin view state", () => {
         verified: 0,
         rejected: 0,
         banned: 0,
-        legacyWithoutStatus: 0,
       },
+      needsUpdate: [],
       needsCompletion: [],
       pendingReview: [],
       profileUpdates: [],
@@ -93,28 +94,29 @@ describe("member verification admin view state", () => {
   it("does not crash when profile rows omit memberStatus or optional fields", () => {
     const dashboard = normalizeVerificationDashboard({
       ...emptyQueryResult,
-      pendingReview: [{ profileId: "profile_missing_optional_fields" }],
+      needsUpdate: [{ profileId: "profile_missing_optional_fields" }],
     });
 
-    expect(dashboard?.pendingReview[0]).toMatchObject({
+    expect(dashboard?.needsUpdate[0]).toMatchObject({
       profileId: "profile_missing_optional_fields",
       displayName: null,
-      memberStatus: "pending_review",
+      memberStatus: "needs_update",
       mlbbIdMasked: "-",
     });
   });
 
-  it("routes Needs Completion and Legacy sections to their arrays", () => {
+  it("routes Needs Update and Needs Completion sections to their arrays", () => {
     const dashboard = normalizeVerificationDashboard({
       ...emptyQueryResult,
+      needsUpdate: [{ profileId: "needs_update", memberStatus: "needs_update" }],
       needsCompletion: [{ profileId: "needs_completion", memberStatus: "needs_completion" }],
-      legacy: [{ profileId: "legacy", memberStatus: "legacy_without_status" }],
     });
 
+    expect(getSectionRows(dashboard, "update")[0]?.profileId).toBe("needs_update");
     expect(getSectionRows(dashboard, "completion")[0]?.profileId).toBe("needs_completion");
-    expect(getSectionRows(dashboard, "legacy")[0]?.profileId).toBe("legacy");
+    expect(getSectionRows(dashboard, "diagnostics")).toEqual([]);
+    expect(dashboard?.counts.needsUpdate).toBe(1);
     expect(dashboard?.counts.needsCompletion).toBe(1);
-    expect(dashboard?.counts.legacyWithoutStatus).toBe(1);
   });
 
   it("routes Profile Updates section and derives its count from valid request rows", () => {
@@ -182,6 +184,7 @@ describe("member verification admin view state", () => {
   it("derives counts from the same section arrays rendered by the UI", () => {
     const dashboard = normalizeVerificationDashboard({
       counts: {
+        needsUpdate: 99,
         needsCompletion: 99,
         pendingReview: 99,
         profileUpdates: 99,
@@ -189,8 +192,8 @@ describe("member verification admin view state", () => {
         verified: 99,
         rejected: 99,
         banned: 99,
-        legacyWithoutStatus: 3,
       },
+      needsUpdate: [{ profileId: "needs_update", memberStatus: "needs_update" }],
       pendingReview: [{ profileId: "pending", memberStatus: "pending_review" }],
       profileUpdates: [
         {
@@ -207,9 +210,9 @@ describe("member verification admin view state", () => {
 
     expect(dashboard?.counts.pendingReview).toBe(dashboard?.pendingReview.length);
     expect(dashboard?.counts.profileUpdates).toBe(dashboard?.profileUpdates.length);
+    expect(dashboard?.counts.needsUpdate).toBe(dashboard?.needsUpdate.length);
     expect(dashboard?.counts.needsCompletion).toBe(dashboard?.needsCompletion.length);
     expect(dashboard?.counts.verified).toBe(dashboard?.verified.length);
-    expect(dashboard?.counts.legacyWithoutStatus).toBe(3);
   });
 
   it("does not retain or expose raw Clerk user IDs from query rows", () => {

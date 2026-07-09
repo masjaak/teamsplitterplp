@@ -47,7 +47,7 @@ import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
-  type MemberStatus,
+  type MemberVerificationState,
 } from "../lib/member-status";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
@@ -741,7 +741,7 @@ function MemberVerificationStateScreen({
   status,
   profile,
 }: {
-  status: MemberStatus;
+  status: MemberVerificationState;
   profile: {
     needsReviewReason?: string | null;
     rejectedReason?: string | null;
@@ -749,7 +749,22 @@ function MemberVerificationStateScreen({
   };
 }) {
   const meta =
-    status === "pending_review"
+    status === "needs_update"
+      ? {
+          title: "Update Data Member",
+          body: "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member.",
+          cta: "Update Data Member",
+          href: "/profile",
+        }
+      : status === "needs_completion"
+        ? {
+            title: "Lengkapi Data Member",
+            body:
+              "Data terbaru lu belum lengkap. Lengkapi dulu sebelum masuk queue review admin.",
+            cta: "Update Data Member",
+            href: "/profile",
+          }
+      : status === "pending_review"
       ? {
           title: "Pending Review",
           body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",

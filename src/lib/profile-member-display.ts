@@ -1,11 +1,11 @@
 type ProfileDisplayInput = {
-  whatsappName: string;
-  ingameNickname: string;
+  whatsappName?: string | null;
+  ingameNickname?: string | null;
   ingameNicknameDisplay?: string | null;
-  mobileLegendId: string;
-  mainRole: string;
+  mobileLegendId?: string | null;
+  mainRole?: string | null;
   secondaryRole?: string | null;
-  currentRank: string;
+  currentRank?: string | null;
 };
 
 type LinkedMemberRowInput = {
@@ -46,7 +46,7 @@ export function buildProfileMemberDisplay({
   const linkedMlbbId = firstText(linkedRow?.mlbbId);
 
   return {
-    whatsappName: profile.whatsappName,
+    whatsappName: firstText(profile.whatsappName) ?? "—",
     nickname:
       firstText(profile.ingameNicknameDisplay, profile.ingameNickname, linkedRow?.mlbbNickname) ??
       "—",

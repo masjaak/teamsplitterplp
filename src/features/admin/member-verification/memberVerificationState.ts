@@ -8,7 +8,7 @@ export type VerificationStatus =
   | "rejected"
   | "banned"
   | "needs_completion"
-  | "legacy_without_status";
+  | "needs_update";
 
 export type VerificationProfile = {
   profileId: string;
@@ -31,7 +31,7 @@ export type VerificationProfile = {
   reasonToJoin: string | null;
   cultureConsent: boolean;
   memberStatus: VerificationStatus;
-  currentMemberStatus: Exclude<VerificationStatus, "needs_completion" | "legacy_without_status"> | null;
+  currentMemberStatus: Exclude<VerificationStatus, "needs_completion" | "needs_update"> | null;
   moderationStatus: string | null;
   missingRequiredFields: string[];
   approvable: boolean;
@@ -73,6 +73,7 @@ export type RolloutReport = {
 
 export type VerificationDashboard = {
   counts: {
+    needsUpdate: number;
     needsCompletion: number;
     pendingReview: number;
     profileUpdates: number;
@@ -80,8 +81,8 @@ export type VerificationDashboard = {
     verified: number;
     rejected: number;
     banned: number;
-    legacyWithoutStatus: number;
   };
+  needsUpdate: VerificationProfile[];
   needsCompletion: VerificationProfile[];
   pendingReview: VerificationProfile[];
   profileUpdates: VerificationProfileUpdateRequest[];
@@ -89,7 +90,6 @@ export type VerificationDashboard = {
   verified: VerificationProfile[];
   rejected: VerificationProfile[];
   banned: VerificationProfile[];
-  legacy: VerificationProfile[];
   rolloutReport: RolloutReport | null;
   diagnostics: VerificationDiagnostics | null;
 };
@@ -113,6 +113,7 @@ export type VerificationDiagnostics = {
 };
 
 export type SectionId =
+  | "update"
   | "completion"
   | "pending"
   | "updates"
@@ -120,7 +121,7 @@ export type SectionId =
   | "verified"
   | "rejected"
   | "banned"
-  | "legacy";
+  | "diagnostics";
 
 export type MemberVerificationDebugState = {
   functionName: "profiles.listMemberVerificationProfiles";
@@ -138,7 +139,7 @@ const VERIFICATION_STATUSES = new Set<VerificationStatus>([
   "rejected",
   "banned",
   "needs_completion",
-  "legacy_without_status",
+  "needs_update",
 ]);
 
 let latestDebugState: MemberVerificationDebugState = {
@@ -161,6 +162,7 @@ export function getLatestMemberVerificationDebugState() {
 export function normalizeVerificationDashboard(input: unknown): VerificationDashboard | null {
   if (!isRecord(input)) return null;
 
+  const needsUpdate = normalizeProfileArray(input.needsUpdate ?? input.legacy);
   const needsCompletion = normalizeProfileArray(input.needsCompletion);
   const pendingReview = normalizeProfileArray(input.pendingReview);
   const profileUpdates = normalizeProfileUpdateArray(input.profileUpdates);
@@ -168,11 +170,13 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
   const verified = normalizeProfileArray(input.verified);
   const rejected = normalizeProfileArray(input.rejected);
   const banned = normalizeProfileArray(input.banned);
-  const legacy = normalizeProfileArray(input.legacy);
   const inputCounts = isRecord(input.counts) ? input.counts : {};
 
   return {
     counts: {
+      needsUpdate:
+        needsUpdate.length ||
+        numberOrZero(inputCounts.needsUpdate ?? inputCounts.legacyWithoutStatus),
       needsCompletion: needsCompletion.length,
       pendingReview: pendingReview.length,
       profileUpdates: profileUpdates.length,
@@ -180,8 +184,8 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
       verified: verified.length,
       rejected: rejected.length,
       banned: banned.length,
-      legacyWithoutStatus: legacy.length || numberOrZero(inputCounts.legacyWithoutStatus),
     },
+    needsUpdate,
     needsCompletion,
     pendingReview,
     profileUpdates,
@@ -189,7 +193,6 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
     verified,
     rejected,
     banned,
-    legacy,
     rolloutReport: normalizeRolloutReport(input.rolloutReport),
     diagnostics: normalizeDiagnostics(input.diagnostics),
   };
@@ -219,6 +222,7 @@ export function resolveVerificationDashboardView({
 
 export function getSectionRows(result: VerificationDashboard | null, section: SectionId) {
   if (!result) return [];
+  if (section === "update") return result.needsUpdate;
   if (section === "completion") return result.needsCompletion;
   if (section === "pending") return result.pendingReview;
   if (section === "updates") return result.profileUpdates;
@@ -226,7 +230,7 @@ export function getSectionRows(result: VerificationDashboard | null, section: Se
   if (section === "verified") return result.verified;
   if (section === "rejected") return result.rejected;
   if (section === "banned") return result.banned;
-  return result.legacy;
+  return [];
 }
 
 function normalizeProfileUpdateArray(input: unknown): VerificationProfileUpdateRequest[] {
@@ -354,12 +358,12 @@ function normalizeStatus(input: unknown): VerificationStatus {
   if (typeof input === "string" && VERIFICATION_STATUSES.has(input as VerificationStatus)) {
     return input as VerificationStatus;
   }
-  return "pending_review";
+  return "needs_update";
 }
 
 function normalizeCurrentMemberStatus(
   input: unknown,
-): Exclude<VerificationStatus, "needs_completion" | "legacy_without_status"> | null {
+): Exclude<VerificationStatus, "needs_completion" | "needs_update"> | null {
   if (
     input === "pending_review" ||
     input === "verified_member" ||

@@ -29,10 +29,10 @@ describe("member status gating", () => {
     expect(canAccessMemberFeature({ memberStatus: "banned" })).toBe(false);
   });
 
-  it("temporarily allows trusted active legacy profiles without memberStatus", () => {
-    expect(getCanonicalMemberStatus(legacyActiveProfile)).toBe("pending_review");
+  it("treats trusted active legacy profiles without memberStatus as needs_update", () => {
+    expect(getCanonicalMemberStatus(legacyActiveProfile)).toBe("needs_update");
     expect(isLegacyVerifiedProfile(legacyActiveProfile)).toBe(true);
-    expect(canAccessMemberFeature(legacyActiveProfile)).toBe(true);
+    expect(canAccessMemberFeature(legacyActiveProfile)).toBe(false);
   });
 
   it("does not treat blocked or incomplete legacy profiles as verified", () => {
@@ -45,9 +45,23 @@ describe("member status gating", () => {
     );
   });
 
-  it("treats missing untrusted legacy status as pending_review", () => {
-    expect(getCanonicalMemberStatus({})).toBe("pending_review");
+  it("treats missing untrusted legacy status as needs_update", () => {
+    expect(getCanonicalMemberStatus({})).toBe("needs_update");
     expect(canAccessMemberFeature({})).toBe(false);
+  });
+
+  it("treats edited but incomplete legacy profiles as needs_completion", () => {
+    expect(
+      getCanonicalMemberStatus({
+        ...legacyActiveProfile,
+        createdAt: 100,
+        updatedAt: 200,
+        province: null,
+        cityOrRegency: null,
+        reasonToJoin: null,
+        cultureConsent: null,
+      }),
+    ).toBe("needs_completion");
   });
 
   it("detects missing domisili without requiring exact address", () => {

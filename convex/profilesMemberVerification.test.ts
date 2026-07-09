@@ -49,13 +49,13 @@ describe("member verification admin dashboard shape", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsUpdate: 0,
         needsCompletion: 0,
         pendingReview: 1,
         needsReview: 1,
         verified: 1,
         rejected: 1,
         banned: 1,
-        legacyWithoutStatus: 0,
       },
       rolloutReport: {
         totalProfiles: 5,
@@ -70,16 +70,16 @@ describe("member verification admin dashboard shape", () => {
     expect(JSON.stringify(dashboard)).not.toContain("user_raw_should_not_render");
   });
 
-  it("keeps missing memberStatus out of pending review and tracks legacy count", () => {
+  it("keeps missing memberStatus out of pending review and tracks needs update count", () => {
     const dashboard = buildMemberVerificationDashboard([
       { ...baseProfile, updatedAt: baseProfile.createdAt, displayName: undefined, province: undefined, cityOrRegency: undefined, reasonToJoin: undefined, cultureConsent: undefined },
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(0);
-    expect(dashboard.counts.legacyWithoutStatus).toBe(1);
-    expect(dashboard.legacy[0]).toMatchObject({
+    expect(dashboard.counts.needsUpdate).toBe(1);
+    expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "profile_pending",
-      memberStatus: "legacy_without_status",
+      memberStatus: "needs_update",
       mlbbIdMasked: "123***89",
     });
   });
@@ -117,7 +117,7 @@ describe("member verification admin dashboard shape", () => {
     });
   });
 
-  it("moves edited legacy incomplete profiles into Needs Completion instead of Legacy", () => {
+  it("moves edited legacy incomplete profiles into Needs Completion instead of Needs Update", () => {
     const dashboard = buildMemberVerificationDashboard([
       {
         ...baseProfile,
@@ -132,7 +132,7 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
+    expect(dashboard.counts.needsUpdate).toBe(0);
     expect(dashboard.counts.needsCompletion).toBe(1);
     expect(dashboard.needsCompletion[0]).toMatchObject({
       profileId: "legacy_edited_incomplete",
@@ -151,7 +151,7 @@ describe("member verification admin dashboard shape", () => {
     );
   });
 
-  it("treats complete no-status profiles with verification activity as Pending Review", () => {
+  it("treats complete no-status profiles with verification activity as Needs Update until submit", () => {
     const dashboard = buildMemberVerificationDashboard([
       {
         ...baseProfile,
@@ -161,13 +161,13 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.counts.pendingReview).toBe(1);
-    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
-    expect(dashboard.pendingReview[0]).toMatchObject({
+    expect(dashboard.counts.pendingReview).toBe(0);
+    expect(dashboard.counts.needsUpdate).toBe(1);
+    expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "complete_no_status",
-      memberStatus: "pending_review",
+      memberStatus: "needs_update",
       currentMemberStatus: null,
-      approvable: true,
+      approvable: false,
     });
   });
 
@@ -193,6 +193,7 @@ describe("member verification admin dashboard shape", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsUpdate: 0,
         needsCompletion: 0,
         pendingReview: 0,
         profileUpdates: 0,
@@ -200,8 +201,8 @@ describe("member verification admin dashboard shape", () => {
         verified: 0,
         rejected: 0,
         banned: 0,
-        legacyWithoutStatus: 0,
       },
+      needsUpdate: [],
       pendingReview: [],
       needsCompletion: [],
       needsReview: [],
@@ -233,9 +234,9 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.legacy[0]).toMatchObject({
+    expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "profile_missing_optional_fields",
-      memberStatus: "legacy_without_status",
+      memberStatus: "needs_update",
       discordUsername: null,
       mlbbIdMasked: "***",
     });
@@ -249,7 +250,7 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.counts.verified).toBe(0);
     expect(dashboard.counts.banned).toBe(1);
     expect(dashboard.banned[0]?.moderationStatus).toBe("blocked");
-    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
+    expect(dashboard.counts.needsUpdate).toBe(0);
   });
 
   it("calculates counts from the same grouped lists rendered by the UI", () => {
@@ -260,6 +261,7 @@ describe("member verification admin dashboard shape", () => {
       { ...baseProfile, _id: "blocked", memberStatus: "needs_review", moderationStatus: "blocked" },
     ] as never);
 
+    expect(dashboard.counts.needsUpdate).toBe(dashboard.needsUpdate.length);
     expect(dashboard.counts.pendingReview).toBe(dashboard.pendingReview.length);
     expect(dashboard.counts.needsCompletion).toBe(dashboard.needsCompletion.length);
     expect(dashboard.counts.needsReview).toBe(dashboard.needsReview.length);
@@ -276,13 +278,13 @@ describe("member verification admin dashboard shape", () => {
       { ...baseProfile, _id: "needs_completion", memberStatus: "pending_review", province: "" },
     ] as never);
     const ids = [
+      ...dashboard.needsUpdate,
       ...dashboard.needsCompletion,
       ...dashboard.pendingReview,
       ...dashboard.needsReview,
       ...dashboard.verified,
       ...dashboard.rejected,
       ...dashboard.banned,
-      ...dashboard.legacy,
     ].map((row) => row.profileId);
 
     expect(ids).toHaveLength(new Set(ids).size);
@@ -314,6 +316,27 @@ describe("member verification admin dashboard shape", () => {
     expect(
       buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsCompletion,
     ).toHaveLength(1);
+  });
+
+  it("search finds legacy no-status rows in Needs Update", () => {
+    const row = {
+      ...baseProfile,
+      whatsappName: "Legacy Reza",
+      displayName: undefined,
+      province: undefined,
+      cityOrRegency: undefined,
+      reasonToJoin: undefined,
+      cultureConsent: false,
+      updatedAt: baseProfile.createdAt,
+    };
+
+    const dashboard = buildMemberVerificationDashboard([row] as never, { search: "Legacy Reza" });
+
+    expect(dashboard.needsUpdate).toHaveLength(1);
+    expect(dashboard.needsUpdate[0]).toMatchObject({
+      memberStatus: "needs_update",
+      currentMemberStatus: null,
+    });
   });
 
   it("keeps verified members in Verified and counts pending profile updates separately", () => {

@@ -16,9 +16,9 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain("Edit profil");
   });
 
-  it("prompts incomplete members to complete verification data and routes non-verified edits through submitOnboarding", () => {
-    expect(profileSrc).toContain("Lengkapi data member dulu, pak.");
-    expect(profileSrc).toContain("Lengkapi Data Member");
+  it("prompts legacy members to update verification data and routes non-verified edits through submitOnboarding", () => {
+    expect(profileSrc).toContain("Update data member dulu, pak.");
+    expect(profileSrc).toContain("Update Data Member");
     expect(profileSrc).toContain("const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);");
     expect(profileSrc).toContain("memberStatus === \"verified_member\"");
     expect(profileSrc).toContain("await submitOnboarding({");
@@ -33,5 +33,11 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain("<PendingProfileUpdateStatusNotice");
     expect(profileSrc).toContain("fallback={");
     expect(profileSrc).toContain("anyApi.profiles.getMyPendingProfileUpdate");
+  });
+
+  it("keeps member-link and admin-help queries outside the core route path so optional failures stay non-fatal", () => {
+    expect(profileSrc).not.toContain("const memberLinkStatus = useQuery(");
+    expect(profileSrc).toContain("<RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>");
+    expect(profileSrc).toContain("<MemberLinkCard");
   });
 });

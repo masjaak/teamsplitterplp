@@ -78,6 +78,6 @@ describe("legacy profile verification eligibility", () => {
     expect(impact.excludedIncomplete).toBe(1);
     expect(impact.alreadyVerified).toBe(1);
     expect(impact.alreadyRejectedBannedNeedsReview).toBe(1);
-    expect(impact.legacyFallbackActive).toBe(true);
+    expect(impact.legacyFallbackActive).toBe(false);
   });
 });

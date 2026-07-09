@@ -200,7 +200,7 @@ function CompleteProfile() {
               toast.success(
                 result.profileUpdateStatus === "pending"
                   ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
-                  : "Data lu sudah masuk. Admin PLP akan review dulu.",
+                  : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
               );
               if (typeof window !== "undefined") {
                 window.location.replace(redirectTo);
@@ -381,7 +381,9 @@ function OnboardingFlow({
       onSubmit={async (values) => {
         try {
           await onCreateProfile(values);
-          toast.success("Data lu sudah masuk. Admin PLP akan review dulu.");
+          toast.success(
+            "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+          );
           if (typeof window !== "undefined") window.location.replace("/profile");
         } catch (err) {
           toast.error(extractErrorMessage(err, "Gagal save profil."));
