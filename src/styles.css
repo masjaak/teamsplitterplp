@@ -5847,6 +5847,29 @@ select.dialog-input option {
   margin-top: 22px;
 }
 
+.upcoming-detail-status-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.upcoming-detail-card[data-tone="warm"] .upcoming-detail-status-badge {
+  color: #e58b3c;
+  background: rgba(255, 204, 148, 0.08);
+  border: 1px solid rgba(255, 204, 148, 0.22);
+}
+
+.upcoming-detail-card[data-tone="prestige"] .upcoming-detail-status-badge {
+  color: #8fbeff;
+  background: rgba(143, 191, 255, 0.06);
+  border: 1px solid rgba(143, 191, 255, 0.16);
+}
+
 .upcoming-detail-cta {
   color: #fff;
   background: #111f32;

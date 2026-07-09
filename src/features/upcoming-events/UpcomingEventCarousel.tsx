@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Image as ImageIcon } from "lucide-react";
+import { Image as ImageIcon } from "lucide-react";
 import {
   Carousel,
   CarouselContent,
@@ -56,11 +56,6 @@ export function UpcomingEventCarousel({
     return () => window.clearInterval(timer);
   }, [api, isPaused, slides.length]);
 
-  function scrollToDetail(anchorId: string) {
-    if (typeof document === "undefined") return;
-    document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   return (
     <div
       className="upcoming-carousel-wrap"
@@ -106,14 +101,6 @@ export function UpcomingEventCarousel({
                   <h2>{event.title}</h2>
                   <p className="upcoming-carousel-subtitle">{event.subtitle}</p>
                   <p className="upcoming-carousel-description">{event.shortCopy}</p>
-                  <button
-                    type="button"
-                    className="upcoming-carousel-cta"
-                    onClick={() => scrollToDetail(event.detailAnchorId)}
-                  >
-                    Lihat Detail
-                    <ArrowUpRight className="h-4 w-4" />
-                  </button>
                 </div>
               </article>
             </CarouselItem>
