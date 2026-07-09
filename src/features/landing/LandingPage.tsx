@@ -9,6 +9,8 @@ import {
   type LandingImageAsset,
 } from "@/features/landing/landingAssetUtils";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
+import { UpcomingEventCarousel } from "@/features/upcoming-events/UpcomingEventCarousel";
+import { UPCOMING_EVENT_ITEMS } from "@/features/upcoming-events/upcomingEventContent";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -221,13 +223,14 @@ const socialPlatforms = ["Instagram", "TikTok", "YouTube", "Threads", "Discord"]
 
 export const LANDING_SECTION_ORDER = [
   "A / Hero",
-  "B / Community",
-  "C / Mabar & Turnamen",
-  "D / Fitur Apps",
-  "E / Sebaran Member",
-  "F / Community Voice",
-  "G / FAQ",
-  "H / Contact / CTA",
+  "B / Upcoming Event",
+  "C / Community",
+  "D / Mabar & Turnamen",
+  "E / Fitur Apps",
+  "F / Sebaran Member",
+  "G / Community Voice",
+  "H / FAQ",
+  "I / Contact / CTA",
 ] as const;
 
 export interface PublicLandingProps {
@@ -376,7 +379,22 @@ export function PublicLandingContent({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <Hero stats={proofStats} asset={assetMap.hero_visual} />
-      <SectionShell marker="B / Community" className="landing-section-light">
+
+      <SectionShell marker="B / Upcoming Event" className="landing-section-dark" id="upcoming-event">
+        <div className="landing-split-heading">
+          <div>
+            <p className="landing-kicker">Coming Soon</p>
+            <h2>EVENT SPESIAL BERIKUTNYA.</h2>
+          </div>
+        </div>
+        <UpcomingEventCarousel
+          events={UPCOMING_EVENT_ITEMS}
+          assetMap={assetMap}
+          loading={assetsLoading}
+        />
+      </SectionShell>
+
+      <SectionShell marker="C / Community" className="landing-section-light">
         <div className="landing-community-grid">
           <div>
             <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
@@ -404,7 +422,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="C / Mabar & Turnamen" className="landing-section-dark">
+      <SectionShell marker="D / Mabar & Turnamen" className="landing-section-dark">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Aktivitas komunitas</p>
@@ -430,7 +448,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="D / Fitur Apps" className="landing-section-light landing-app-section">
+      <SectionShell marker="E / Fitur Apps" className="landing-section-light landing-app-section">
         <div className="landing-app-copy">
           <p className="landing-kicker">PLP Apps</p>
           <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
@@ -477,7 +495,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="E / Sebaran Member" className="landing-section-map">
+      <SectionShell marker="F / Sebaran Member" className="landing-section-map">
         <div className="landing-map-copy">
           <p className="landing-kicker">Distribution map</p>
           <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
@@ -538,7 +556,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="F / Community Voice" className="landing-section-light">
+      <SectionShell marker="G / Community Voice" className="landing-section-light">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Suara komunitas</p>
@@ -559,7 +577,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="G / FAQ" className="landing-section-light landing-faq-section">
+      <SectionShell marker="H / FAQ" className="landing-section-light landing-faq-section">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">FAQ</p>
@@ -579,7 +597,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="H / Contact / CTA" className="landing-final-section">
+      <SectionShell marker="I / Contact / CTA" className="landing-final-section">
         <div className="landing-final-grid">
           <div>
             <p className="landing-kicker">Pak Login Pak</p>
@@ -692,13 +710,15 @@ function SectionShell({
   marker,
   className,
   children,
+  id,
 }: {
   marker: string;
   className: string;
   children: ReactNode;
+  id?: string;
 }) {
   return (
-    <section className={`landing-section ${className}`}>
+    <section className={`landing-section ${className}`} id={id}>
       <div className="landing-section-inner">
         <SectionMarker label={marker} />
         {children}

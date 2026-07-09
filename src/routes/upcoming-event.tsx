@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { UpcomingEventPage } from "@/features/upcoming-events/UpcomingEventPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/upcoming-event")({
   head: () => ({
@@ -35,9 +34,14 @@ export const Route = createFileRoute("/upcoming-event")({
     ],
     links: [{ rel: "canonical", href: "https://www.pakloginpak.web.id/upcoming-event" }],
   }),
-  component: UpcomingEventRoute,
+  beforeLoad: () => {
+    throw redirect({ to: "/", hash: "upcoming-event" });
+  },
+  component: UpcomingEventRedirect,
 });
 
-function UpcomingEventRoute() {
-  return <UpcomingEventPage />;
+function UpcomingEventRedirect() {
+  // Fallback: if beforeLoad redirect didn't fire (SSR edge case),
+  // render nothing — the redirect should handle navigation.
+  return null;
 }

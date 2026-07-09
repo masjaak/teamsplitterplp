@@ -5,12 +5,12 @@ import { requireAdmin } from "./admin_auth";
 
 export const LANDING_SLOT_KEYS = [
   "hero_visual",
+  "upcoming_event_charity_match",
+  "upcoming_event_perang_bintang",
   "community_visual",
   "mabar_moment_visual",
   "tournament_visual",
   "app_preview_visual",
-  "upcoming_event_charity_match",
-  "upcoming_event_perang_bintang",
 ] as const;
 
 const SLOT_DEFAULTS: Record<
@@ -85,23 +85,23 @@ const SLOT_DEFAULTS: Record<
   upcoming_event_charity_match: {
     label: "Banner Charity Match",
     section: "Upcoming Event",
-    description: "Banner landscape untuk slide Charity Match di halaman upcoming event.",
+    description: "Upload banner landscape untuk event Charity Match.",
     recommendedRatio: "16:7",
     helperText: "Upload banner Charity Match dengan ruang aman untuk title dan overlay.",
     isRequired: false,
     altText: "Banner Charity Match Pak Login Pak",
-    caption: "Banner Charity Match.",
+    caption: "Fun Match Amal Bareng Tim ANOMALI",
     isActive: true,
   },
   upcoming_event_perang_bintang: {
     label: "Banner Perang Bintang",
     section: "Upcoming Event",
-    description: "Banner landscape untuk slide Perang Bintang di halaman upcoming event.",
+    description: "Upload banner landscape untuk event Perang Bintang.",
     recommendedRatio: "16:7",
     helperText: "Upload banner Perang Bintang dengan visual lebih intense dan tetap terbaca.",
     isRequired: false,
     altText: "Banner Perang Bintang Pak Login Pak",
-    caption: "Banner Perang Bintang.",
+    caption: "Season 1 Champion vs Season 2 Champion",
     isActive: true,
   },
 };

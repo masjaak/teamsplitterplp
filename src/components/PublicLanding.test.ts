@@ -33,16 +33,17 @@ describe("PublicLanding content contract", () => {
     expect(source).not.toContain('to="/admin"');
   });
 
-  it("renders the required A through H editorial sections in order", () => {
+  it("renders the required A through I editorial sections in order", () => {
     const sections = [
       "A / Hero",
-      "B / Community",
-      "C / Mabar & Turnamen",
-      "D / Fitur Apps",
-      "E / Sebaran Member",
-      "F / Community Voice",
-      "G / FAQ",
-      "H / Contact / CTA",
+      "B / Upcoming Event",
+      "C / Community",
+      "D / Mabar & Turnamen",
+      "E / Fitur Apps",
+      "F / Sebaran Member",
+      "G / Community Voice",
+      "H / FAQ",
+      "I / Contact / CTA",
     ];
 
     const orderStart = source.indexOf("LANDING_SECTION_ORDER");

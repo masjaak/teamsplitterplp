@@ -112,7 +112,7 @@ const LANDING_SECTION_COPY: Record<string, string> = {
   Community: "Foto dan visual komunitas yang membangun rasa kebersamaan.",
   "Mabar / Turnamen": "Asset visual untuk highlight sparring, mabar, dan momen kompetitif.",
   "PLP Apps": "Preview interface dan showcase experience aplikasi PLP.",
-  "Upcoming Event": "Banner public untuk halaman upcoming event.",
+  "Upcoming Event": "Banner event untuk carousel Upcoming Event di homepage.",
 };
 
 export function LandingContentAdminSection({
