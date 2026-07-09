@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildMemberVerificationDashboard,
   buildMemberVerificationPatch,
+  hasCompleteVerificationSubmission,
 } from "./profiles";
 
 const baseProfile = {
@@ -46,6 +47,7 @@ describe("member verification admin dashboard shape", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsCompletion: 0,
         pendingReview: 1,
         needsReview: 1,
         verified: 1,
@@ -58,6 +60,7 @@ describe("member verification admin dashboard shape", () => {
       },
     });
     expect(dashboard.pendingReview).toHaveLength(1);
+    expect(dashboard.needsCompletion).toHaveLength(0);
     expect(dashboard.needsReview).toHaveLength(1);
     expect(dashboard.verified).toHaveLength(1);
     expect(dashboard.rejected).toHaveLength(1);
@@ -65,15 +68,47 @@ describe("member verification admin dashboard shape", () => {
     expect(JSON.stringify(dashboard)).not.toContain("user_raw_should_not_render");
   });
 
-  it("handles missing memberStatus as pending review and tracks legacy count", () => {
+  it("keeps missing memberStatus out of pending review and tracks legacy count", () => {
     const dashboard = buildMemberVerificationDashboard([{ ...baseProfile }] as never);
 
-    expect(dashboard.counts.pendingReview).toBe(1);
+    expect(dashboard.counts.pendingReview).toBe(0);
     expect(dashboard.counts.legacyWithoutStatus).toBe(1);
-    expect(dashboard.pendingReview[0]).toMatchObject({
+    expect(dashboard.legacy[0]).toMatchObject({
       profileId: "profile_pending",
-      memberStatus: "pending_review",
+      memberStatus: "legacy_without_status",
       mlbbIdMasked: "123***89",
+    });
+  });
+
+  it("puts incomplete signed-in profiles only in Needs Completion", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      {
+        ...baseProfile,
+        _id: "incomplete_pending",
+        memberStatus: "pending_review",
+        province: undefined,
+      },
+    ] as never);
+
+    expect(dashboard.counts.needsCompletion).toBe(1);
+    expect(dashboard.counts.pendingReview).toBe(0);
+    expect(dashboard.needsCompletion[0]).toMatchObject({
+      profileId: "incomplete_pending",
+      memberStatus: "needs_completion",
+    });
+  });
+
+  it("puts complete pending_review profiles only in Pending Review", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      { ...baseProfile, _id: "complete_pending", memberStatus: "pending_review" },
+    ] as never);
+
+    expect(hasCompleteVerificationSubmission(baseProfile)).toBe(true);
+    expect(dashboard.counts.needsCompletion).toBe(0);
+    expect(dashboard.counts.pendingReview).toBe(1);
+    expect(dashboard.pendingReview[0]).toMatchObject({
+      profileId: "complete_pending",
+      memberStatus: "pending_review",
     });
   });
 
@@ -82,6 +117,7 @@ describe("member verification admin dashboard shape", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsCompletion: 0,
         pendingReview: 0,
         needsReview: 0,
         verified: 0,
@@ -90,6 +126,7 @@ describe("member verification admin dashboard shape", () => {
         legacyWithoutStatus: 0,
       },
       pendingReview: [],
+      needsCompletion: [],
       needsReview: [],
       verified: [],
       rejected: [],
@@ -119,9 +156,9 @@ describe("member verification admin dashboard shape", () => {
       },
     ] as never);
 
-    expect(dashboard.pendingReview[0]).toMatchObject({
+    expect(dashboard.legacy[0]).toMatchObject({
       profileId: "profile_missing_optional_fields",
-      memberStatus: "pending_review",
+      memberStatus: "legacy_without_status",
       discordUsername: null,
       mlbbIdMasked: "***",
     });
@@ -135,6 +172,7 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.counts.verified).toBe(0);
     expect(dashboard.counts.banned).toBe(1);
     expect(dashboard.banned[0]?.moderationStatus).toBe("blocked");
+    expect(dashboard.counts.legacyWithoutStatus).toBe(0);
   });
 
   it("calculates counts from the same grouped lists rendered by the UI", () => {
@@ -146,10 +184,33 @@ describe("member verification admin dashboard shape", () => {
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(dashboard.pendingReview.length);
+    expect(dashboard.counts.needsCompletion).toBe(dashboard.needsCompletion.length);
     expect(dashboard.counts.needsReview).toBe(dashboard.needsReview.length);
     expect(dashboard.counts.verified).toBe(dashboard.verified.length);
     expect(dashboard.counts.rejected).toBe(dashboard.rejected.length);
     expect(dashboard.counts.banned).toBe(dashboard.banned.length);
+  });
+
+  it("does not place a profile in more than one bucket", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      { ...baseProfile, _id: "legacy" },
+      { ...baseProfile, _id: "pending", memberStatus: "pending_review" },
+      { ...baseProfile, _id: "blocked", moderationStatus: "blocked" },
+      { ...baseProfile, _id: "needs_completion", memberStatus: "pending_review", mlbbServer: "" },
+    ] as never);
+    const ids = [
+      ...dashboard.needsCompletion,
+      ...dashboard.pendingReview,
+      ...dashboard.needsReview,
+      ...dashboard.verified,
+      ...dashboard.rejected,
+      ...dashboard.banned,
+      ...dashboard.legacy,
+    ].map((row) => row.profileId);
+
+    expect(ids).toHaveLength(new Set(ids).size);
+    expect(dashboard.diagnostics.duplicateProfileBucketCount).toBe(0);
+    expect(dashboard.diagnostics.overlapCount).toBe(0);
   });
 });
 

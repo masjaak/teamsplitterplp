@@ -9,6 +9,7 @@ import {
 
 const emptyQueryResult = {
   counts: {
+    needsCompletion: 0,
     pendingReview: 0,
     needsReview: 0,
     verified: 0,
@@ -16,12 +17,15 @@ const emptyQueryResult = {
     banned: 0,
     legacyWithoutStatus: 0,
   },
+  needsCompletion: [],
   pendingReview: [],
   needsReview: [],
   verified: [],
   rejected: [],
   banned: [],
+  legacy: [],
   rolloutReport: null,
+  diagnostics: null,
 };
 
 describe("member verification admin view state", () => {
@@ -59,6 +63,7 @@ describe("member verification admin view state", () => {
 
     expect(dashboard).toMatchObject({
       counts: {
+        needsCompletion: 0,
         pendingReview: 0,
         needsReview: 0,
         verified: 0,
@@ -66,6 +71,7 @@ describe("member verification admin view state", () => {
         banned: 0,
         legacyWithoutStatus: 0,
       },
+      needsCompletion: [],
       pendingReview: [],
       needsReview: [],
       verified: [],
@@ -92,6 +98,19 @@ describe("member verification admin view state", () => {
       memberStatus: "pending_review",
       mlbbIdMasked: "-",
     });
+  });
+
+  it("routes Needs Completion and Legacy sections to their arrays", () => {
+    const dashboard = normalizeVerificationDashboard({
+      ...emptyQueryResult,
+      needsCompletion: [{ profileId: "needs_completion", memberStatus: "needs_completion" }],
+      legacy: [{ profileId: "legacy", memberStatus: "legacy_without_status" }],
+    });
+
+    expect(getSectionRows(dashboard, "completion")[0]?.profileId).toBe("needs_completion");
+    expect(getSectionRows(dashboard, "legacy")[0]?.profileId).toBe("legacy");
+    expect(dashboard?.counts.needsCompletion).toBe(1);
+    expect(dashboard?.counts.legacyWithoutStatus).toBe(1);
   });
 
   it("keeps last good dashboard visible while a refetch returns undefined", () => {
@@ -130,6 +149,7 @@ describe("member verification admin view state", () => {
   it("derives counts from the same section arrays rendered by the UI", () => {
     const dashboard = normalizeVerificationDashboard({
       counts: {
+        needsCompletion: 99,
         pendingReview: 99,
         needsReview: 99,
         verified: 99,
@@ -138,6 +158,7 @@ describe("member verification admin view state", () => {
         legacyWithoutStatus: 3,
       },
       pendingReview: [{ profileId: "pending", memberStatus: "pending_review" }],
+      needsCompletion: [{ profileId: "needs_completion", memberStatus: "needs_completion" }],
       needsReview: [],
       verified: [{ profileId: "verified", memberStatus: "verified_member" }],
       rejected: [],
@@ -145,6 +166,7 @@ describe("member verification admin view state", () => {
     });
 
     expect(dashboard?.counts.pendingReview).toBe(dashboard?.pendingReview.length);
+    expect(dashboard?.counts.needsCompletion).toBe(dashboard?.needsCompletion.length);
     expect(dashboard?.counts.verified).toBe(dashboard?.verified.length);
     expect(dashboard?.counts.legacyWithoutStatus).toBe(3);
   });

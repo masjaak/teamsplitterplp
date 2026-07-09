@@ -20,6 +20,11 @@ import {
 
 const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   {
+    id: "completion",
+    label: "Needs Completion",
+    empty: "Belum ada signed-in profile yang perlu melengkapi onboarding.",
+  },
+  {
     id: "pending",
     label: "Pending Review",
     empty: "Belum ada member baru yang menunggu review.",
@@ -220,7 +225,8 @@ export function MemberVerificationAdminSection() {
           </p>
         </div>
         {result ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            <Stat label="Needs Completion" value={result.counts.needsCompletion} tone="sky" />
             <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
             <Stat label="Needs Review" value={result.counts.needsReview} tone="sky" />
             <Stat label="Verified" value={result.counts.verified} tone="emerald" />
@@ -265,9 +271,7 @@ export function MemberVerificationAdminSection() {
         </p>
       ) : null}
 
-      {view.initialLoading ? (
-        <VerificationLoadingState authLoading={view.authLoading} />
-      ) : null}
+      {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
 
       {!view.initialLoading && result && section !== "legacy" && activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
@@ -290,6 +294,8 @@ export function MemberVerificationAdminSection() {
       {!view.initialLoading && section === "legacy" && result ? (
         <LegacyRolloutPanel
           report={result.rolloutReport}
+          diagnostics={result.diagnostics}
+          legacyCount={result.counts.legacyWithoutStatus}
           busy={busyId === "__bulk_verify_existing__"}
           onBulkVerify={handleBulkVerifyExistingProfiles}
         />
@@ -321,7 +327,10 @@ function VerificationProfileCard({
             <h3 className="font-bold text-[var(--ink)]">
               {row.displayName || row.mlbbNickname || "Member"}
             </h3>
-            <VerificationStatusBadge status={row.memberStatus} blocked={row.moderationStatus === "blocked"} />
+            <VerificationStatusBadge
+              status={row.memberStatus}
+              blocked={row.moderationStatus === "blocked"}
+            />
           </div>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             @{row.plpUsername || "-"} / {row.discordUsername || "Discord -"} /{" "}
@@ -342,7 +351,10 @@ function VerificationProfileCard({
 
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
         <DetailRow label="WhatsApp" value={row.whatsappDisplayName ?? "-"} />
-        <DetailRow label="Role / Rank" value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`} />
+        <DetailRow
+          label="Role / Rank"
+          value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`}
+        />
         <DetailRow
           label="Domisili"
           value={`${row.cityOrRegency ?? "-"}, ${row.province ?? "-"}${
@@ -426,10 +438,14 @@ function VerificationLoadingState({ authLoading }: { authLoading: boolean }) {
 
 function LegacyRolloutPanel({
   report,
+  diagnostics,
+  legacyCount,
   busy,
   onBulkVerify,
 }: {
   report: RolloutReport | null;
+  diagnostics: VerificationDashboard["diagnostics"];
+  legacyCount: number;
   busy: boolean;
   onBulkVerify: () => void;
 }) {
@@ -465,6 +481,7 @@ function LegacyRolloutPanel({
         <RolloutStat label="Total profiles" value={report.totalProfiles} />
         <RolloutStat label="With memberStatus" value={report.profilesWithMemberStatus} />
         <RolloutStat label="Without memberStatus" value={report.profilesWithoutMemberStatus} />
+        <RolloutStat label="Legacy bucket" value={legacyCount} />
         <RolloutStat label="Eligible bulk verify" value={report.eligibleForBulkVerify} />
         <RolloutStat label="Skipped blocked" value={report.excludedBlocked} />
         <RolloutStat label="Skipped incomplete" value={report.excludedIncomplete} />
@@ -473,8 +490,7 @@ function LegacyRolloutPanel({
       </div>
       <div className="mt-3 grid gap-1.5 text-[11px] text-amber-900 sm:grid-cols-2">
         <p>
-          Rejected/banned/needs review:{" "}
-          <strong>{report.alreadyRejectedBannedNeedsReview}</strong>
+          Rejected/banned/needs review: <strong>{report.alreadyRejectedBannedNeedsReview}</strong>
         </p>
         <p>
           Legacy fallback active: <strong>{report.legacyFallbackActive ? "yes" : "no"}</strong>
@@ -482,10 +498,38 @@ function LegacyRolloutPanel({
       </div>
       {report.profilesWithoutMemberStatus > 0 ? (
         <p className="mt-3 rounded-lg border border-amber-300 bg-white/70 px-3 py-2 font-semibold">
-          Warning: profiles without memberStatus still exist. The bulk action requires typing
-          VERIFY EXISTING PLP MEMBERS and will not run automatically.
+          Warning: profiles without memberStatus still exist. The bulk action requires typing VERIFY
+          EXISTING PLP MEMBERS and will not run automatically.
         </p>
       ) : null}
+      {diagnostics ? <VerificationDiagnosticsPanel diagnostics={diagnostics} /> : null}
+    </div>
+  );
+}
+
+function VerificationDiagnosticsPanel({
+  diagnostics,
+}: {
+  diagnostics: NonNullable<VerificationDashboard["diagnostics"]>;
+}) {
+  return (
+    <div className="mt-4 rounded-lg border border-amber-200 bg-white/80 p-3">
+      <p className="font-bold">Diagnostics</p>
+      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <RolloutStat label="Signed-in source count" value={diagnostics.totalSignedUsers} />
+        <RolloutStat label="Total profiles" value={diagnostics.totalProfiles} />
+        <RolloutStat label="Bucket sum" value={diagnostics.bucketSum} />
+        <RolloutStat label="Overlap warnings" value={diagnostics.overlapCount} />
+        <RolloutStat label="Signed + profile" value={diagnostics.signedUsersWithProfile} />
+        <RolloutStat label="Signed no profile" value={diagnostics.signedUsersWithoutProfile} />
+        <RolloutStat label="Profiles not signed" value={diagnostics.profilesNotInSignedUsers} />
+        <RolloutStat label="Duplicate buckets" value={diagnostics.duplicateProfileBucketCount} />
+      </div>
+      <div className="mt-3 space-y-1 text-[11px] leading-relaxed text-amber-900">
+        <p>Dashboard Signed-in Users: {diagnostics.sources.dashboardSignedInUsers}</p>
+        <p>Dashboard Pending Approval: {diagnostics.sources.dashboardPendingApproval}</p>
+        <p>Member Verification: {diagnostics.sources.memberVerification}</p>
+      </div>
     </div>
   );
 }
@@ -511,13 +555,21 @@ function StatusAction({
   );
 }
 
-function VerificationStatusBadge({ status, blocked }: { status: VerificationStatus; blocked: boolean }) {
+function VerificationStatusBadge({
+  status,
+  blocked,
+}: {
+  status: VerificationStatus;
+  blocked: boolean;
+}) {
   const cls =
     status === "verified_member"
       ? "bg-emerald-500/15 text-emerald-700"
       : status === "pending_review" || status === "needs_review"
         ? "bg-amber-500/15 text-amber-700"
-        : "bg-rose-500/15 text-rose-700";
+        : status === "needs_completion" || status === "legacy_without_status"
+          ? "bg-sky-500/15 text-sky-700"
+          : "bg-rose-500/15 text-rose-700";
   return (
     <span className={"rounded-full px-2 py-0.5 text-[10px] font-semibold " + cls}>
       {blocked ? "blocked / " : ""}

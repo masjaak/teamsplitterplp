@@ -6,7 +6,9 @@ export type VerificationStatus =
   | "verified_member"
   | "needs_review"
   | "rejected"
-  | "banned";
+  | "banned"
+  | "needs_completion"
+  | "legacy_without_status";
 
 export type VerificationProfile = {
   profileId: string;
@@ -53,6 +55,7 @@ export type RolloutReport = {
 
 export type VerificationDashboard = {
   counts: {
+    needsCompletion: number;
     pendingReview: number;
     needsReview: number;
     verified: number;
@@ -60,15 +63,43 @@ export type VerificationDashboard = {
     banned: number;
     legacyWithoutStatus: number;
   };
+  needsCompletion: VerificationProfile[];
   pendingReview: VerificationProfile[];
   needsReview: VerificationProfile[];
   verified: VerificationProfile[];
   rejected: VerificationProfile[];
   banned: VerificationProfile[];
+  legacy: VerificationProfile[];
   rolloutReport: RolloutReport | null;
+  diagnostics: VerificationDiagnostics | null;
 };
 
-export type SectionId = "pending" | "needs" | "verified" | "rejected" | "banned" | "legacy";
+export type VerificationDiagnostics = {
+  sources: {
+    dashboardSignedInUsers: string;
+    dashboardPendingApproval: string;
+    memberVerification: string;
+  };
+  totalProfiles: number;
+  totalSignedUsers: number;
+  profilesWithMemberStatus: number;
+  profilesWithoutMemberStatus: number;
+  signedUsersWithProfile: number;
+  signedUsersWithoutProfile: number;
+  profilesNotInSignedUsers: number;
+  bucketSum: number;
+  duplicateProfileBucketCount: number;
+  overlapCount: number;
+};
+
+export type SectionId =
+  | "completion"
+  | "pending"
+  | "needs"
+  | "verified"
+  | "rejected"
+  | "banned"
+  | "legacy";
 
 export type MemberVerificationDebugState = {
   functionName: "profiles.listMemberVerificationProfiles";
@@ -85,6 +116,8 @@ const VERIFICATION_STATUSES = new Set<VerificationStatus>([
   "needs_review",
   "rejected",
   "banned",
+  "needs_completion",
+  "legacy_without_status",
 ]);
 
 let latestDebugState: MemberVerificationDebugState = {
@@ -107,28 +140,34 @@ export function getLatestMemberVerificationDebugState() {
 export function normalizeVerificationDashboard(input: unknown): VerificationDashboard | null {
   if (!isRecord(input)) return null;
 
+  const needsCompletion = normalizeProfileArray(input.needsCompletion);
   const pendingReview = normalizeProfileArray(input.pendingReview);
   const needsReview = normalizeProfileArray(input.needsReview);
   const verified = normalizeProfileArray(input.verified);
   const rejected = normalizeProfileArray(input.rejected);
   const banned = normalizeProfileArray(input.banned);
+  const legacy = normalizeProfileArray(input.legacy);
   const inputCounts = isRecord(input.counts) ? input.counts : {};
 
   return {
     counts: {
+      needsCompletion: needsCompletion.length,
       pendingReview: pendingReview.length,
       needsReview: needsReview.length,
       verified: verified.length,
       rejected: rejected.length,
       banned: banned.length,
-      legacyWithoutStatus: numberOrZero(inputCounts.legacyWithoutStatus),
+      legacyWithoutStatus: legacy.length || numberOrZero(inputCounts.legacyWithoutStatus),
     },
+    needsCompletion,
     pendingReview,
     needsReview,
     verified,
     rejected,
     banned,
+    legacy,
     rolloutReport: normalizeRolloutReport(input.rolloutReport),
+    diagnostics: normalizeDiagnostics(input.diagnostics),
   };
 }
 
@@ -156,12 +195,13 @@ export function resolveVerificationDashboardView({
 
 export function getSectionRows(result: VerificationDashboard | null, section: SectionId) {
   if (!result) return [];
+  if (section === "completion") return result.needsCompletion;
   if (section === "pending") return result.pendingReview;
   if (section === "needs") return result.needsReview;
   if (section === "verified") return result.verified;
   if (section === "rejected") return result.rejected;
   if (section === "banned") return result.banned;
-  return [];
+  return result.legacy;
 }
 
 function normalizeProfileArray(input: unknown): VerificationProfile[] {
@@ -221,6 +261,28 @@ function normalizeRolloutReport(input: unknown): RolloutReport | null {
     alreadyVerified: numberOrZero(input.alreadyVerified),
     alreadyRejectedBannedNeedsReview: numberOrZero(input.alreadyRejectedBannedNeedsReview),
     legacyFallbackActive: input.legacyFallbackActive === true,
+  };
+}
+
+function normalizeDiagnostics(input: unknown): VerificationDiagnostics | null {
+  if (!isRecord(input)) return null;
+  const sources = isRecord(input.sources) ? input.sources : {};
+  return {
+    sources: {
+      dashboardSignedInUsers: stringValue(sources.dashboardSignedInUsers),
+      dashboardPendingApproval: stringValue(sources.dashboardPendingApproval),
+      memberVerification: stringValue(sources.memberVerification),
+    },
+    totalProfiles: numberOrZero(input.totalProfiles),
+    totalSignedUsers: numberOrZero(input.totalSignedUsers),
+    profilesWithMemberStatus: numberOrZero(input.profilesWithMemberStatus),
+    profilesWithoutMemberStatus: numberOrZero(input.profilesWithoutMemberStatus),
+    signedUsersWithProfile: numberOrZero(input.signedUsersWithProfile),
+    signedUsersWithoutProfile: numberOrZero(input.signedUsersWithoutProfile),
+    profilesNotInSignedUsers: numberOrZero(input.profilesNotInSignedUsers),
+    bucketSum: numberOrZero(input.bucketSum),
+    duplicateProfileBucketCount: numberOrZero(input.duplicateProfileBucketCount),
+    overlapCount: numberOrZero(input.overlapCount),
   };
 }
 
