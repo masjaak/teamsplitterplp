@@ -2,134 +2,25 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import {
+  LANDING_SLOT_KEYS,
+  PUBLIC_SLOT_ALIASES,
+  SLOT_DEFAULTS,
+  UPCOMING_EVENT_SLOT_KEYS,
+  buildLandingAssetStats,
+  cleanDirectImageUrl,
+  mergeLandingAssetRows,
+  normalizeSlotKey,
+  pickBestLandingAssetRow,
+  type LandingSlotKey,
+} from "./landingAssetDefinitions";
 
-export const LANDING_SLOT_KEYS = [
-  "hero_visual",
-  "upcoming_event_charity_match",
-  "upcoming_event_perang_bintang",
-  "community_visual",
-  "mabar_moment_visual",
-  "tournament_visual",
-  "app_preview_visual",
-] as const;
+export { LANDING_SLOT_KEYS, normalizeSlotKey };
 
-const SLOT_DEFAULTS: Record<
-  (typeof LANDING_SLOT_KEYS)[number],
-  {
-    label: string;
-    section: string;
-    description: string;
-    recommendedRatio: string;
-    helperText: string;
-    isRequired: boolean;
-    altText: string;
-    caption: string;
-    isActive: boolean;
-  }
-> = {
-  hero_visual: {
-    label: "Hero Visual",
-    section: "Hero",
-    description: "Visual utama di first viewport public landing page.",
-    recommendedRatio: "16:9",
-    helperText: "Upload visual komunitas atau app yang kuat untuk area hero.",
-    isRequired: true,
-    altText: "Visual komunitas Pak Login Pak",
-    caption: "Visual utama landing page.",
-    isActive: true,
-  },
-  community_visual: {
-    label: "Community Visual",
-    section: "Community",
-    description: "Foto komunitas bapak-bapak, event, atau momen mabar.",
-    recommendedRatio: "4:3",
-    helperText: "Upload foto komunitas, event, atau mockup visual PLP.",
-    isRequired: false,
-    altText: "Foto komunitas Pak Login Pak",
-    caption: "Momen komunitas dan member PLP.",
-    isActive: true,
-  },
-  mabar_moment_visual: {
-    label: "Mabar Moment Visual",
-    section: "Mabar / Turnamen",
-    description: "Visual mabar reguler atau sparring komunitas.",
-    recommendedRatio: "16:10",
-    helperText: "Upload foto mabar atau suasana match night.",
-    isRequired: false,
-    altText: "Momen turnamen Pak Login Pak",
-    caption: "Momen mabar komunitas.",
-    isActive: true,
-  },
-  tournament_visual: {
-    label: "Tournament Visual",
-    section: "Mabar / Turnamen",
-    description: "Visual khusus turnamen, bracket, atau champion moment.",
-    recommendedRatio: "16:10",
-    helperText: "Upload momen turnamen, final, atau highlight kompetisi.",
-    isRequired: false,
-    altText: "Momen turnamen Pak Login Pak",
-    caption: "Mabar, sparring, atau turnamen komunitas.",
-    isActive: true,
-  },
-  app_preview_visual: {
-    label: "App Preview Visual",
-    section: "PLP Apps",
-    description: "Preview interface atau experience PLP Apps.",
-    recommendedRatio: "4:3",
-    helperText: "Upload screenshot/mockup PLP Apps yang jelas dan tidak mengandung data pribadi.",
-    isRequired: false,
-    altText: "Preview PLP Apps",
-    caption: "Cuplikan pengalaman aplikasi PLP.",
-    isActive: true,
-  },
-  upcoming_event_charity_match: {
-    label: "Banner Charity Match",
-    section: "Upcoming Event",
-    description: "Upload banner landscape untuk event Charity Match.",
-    recommendedRatio: "16:7",
-    helperText: "Upload banner Charity Match dengan ruang aman untuk title dan overlay.",
-    isRequired: false,
-    altText: "Banner Charity Match Pak Login Pak",
-    caption: "Fun Match Amal Bareng Tim ANOMALI",
-    isActive: true,
-  },
-  upcoming_event_perang_bintang: {
-    label: "Banner Perang Bintang",
-    section: "Upcoming Event",
-    description: "Upload banner landscape untuk event Perang Bintang.",
-    recommendedRatio: "16:7",
-    helperText: "Upload banner Perang Bintang dengan visual lebih intense dan tetap terbaca.",
-    isRequired: false,
-    altText: "Banner Perang Bintang Pak Login Pak",
-    caption: "Season 1 Champion vs Season 2 Champion",
-    isActive: true,
-  },
-};
-
-const LEGACY_SLOT_ALIASES: Record<string, (typeof LANDING_SLOT_KEYS)[number]> = {
-  hero: "hero_visual",
-  community: "community_visual",
-  tournament: "tournament_visual",
-  apps: "app_preview_visual",
-  spotlight: "tournament_visual",
-};
-
-const PUBLIC_SLOT_ALIASES: Record<string, string> = {
-  hero_visual: "hero",
-  community_visual: "community",
-  mabar_moment_visual: "mabar",
-  tournament_visual: "tournament",
-  app_preview_visual: "apps",
-};
-
-function assertSlotKey(slotKey: string): asserts slotKey is (typeof LANDING_SLOT_KEYS)[number] {
-  if (!LANDING_SLOT_KEYS.includes(slotKey as (typeof LANDING_SLOT_KEYS)[number])) {
+function assertSlotKey(slotKey: string): asserts slotKey is LandingSlotKey {
+  if (!LANDING_SLOT_KEYS.includes(slotKey as LandingSlotKey)) {
     throw new ConvexError("Slot landing tidak valid.");
   }
-}
-
-export function normalizeSlotKey(slotKey: string) {
-  return LEGACY_SLOT_ALIASES[slotKey] ?? slotKey;
 }
 
 function cleanText(value: string, maxLength: number) {
@@ -167,6 +58,20 @@ type LandingAssetRow = {
   updatedAt: number;
   createdAt: number;
 };
+
+const IS_DEV_RUNTIME = process.env.NODE_ENV !== "production";
+
+if (IS_DEV_RUNTIME) {
+  const missingUpcomingDefaults = UPCOMING_EVENT_SLOT_KEYS.filter(
+    (slotKey) => !LANDING_SLOT_KEYS.includes(slotKey),
+  );
+  if (missingUpcomingDefaults.length > 0) {
+    console.warn("[landing-assets] missing required upcoming event defaults", {
+      missingUpcomingDefaults,
+      slotKeys: LANDING_SLOT_KEYS,
+    });
+  }
+}
 
 function normalizeImageSlot(value: number | undefined) {
   return value === 2 ? 2 : 1;
@@ -232,65 +137,10 @@ async function resolveAssetUrl(
   return storageId ? await ctx.storage.getUrl(storageId) : null;
 }
 
-function cleanDirectImageUrl(value: unknown) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("/") || trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-    return trimmed;
-  }
-  return null;
-}
-
-function rowHasImage(row: LandingAssetRow | undefined) {
-  if (!row) return false;
-  if (row.storageId || cleanDirectImageUrl(row.imageUrl) || cleanDirectImageUrl(row.resolvedUrl)) {
-    return true;
-  }
-  return Boolean(
-    row.images?.some(
-      (image) =>
-        image.isActive !== false &&
-        (image.storageId ||
-          cleanDirectImageUrl(image.imageUrl) ||
-          cleanDirectImageUrl(image.resolvedUrl)),
-    ),
-  );
-}
-
-function rowScore(row: LandingAssetRow, slotKey: (typeof LANDING_SLOT_KEYS)[number]) {
-  return (
-    (rowHasImage(row) ? 1000 : 0) +
-    (row.isActive ? 100 : 0) +
-    (row.slotKey === slotKey ? 10 : 0) +
-    Math.min(row.updatedAt ?? row.createdAt ?? 0, 9_999_999_999)
-  );
-}
-
-function pickBestSlotRow(
-  current: LandingAssetRow | undefined,
-  candidate: LandingAssetRow,
-  slotKey: (typeof LANDING_SLOT_KEYS)[number],
-) {
-  if (!current) return candidate;
-  return rowScore(candidate, slotKey) > rowScore(current, slotKey) ? candidate : current;
-}
-
-function buildSlotRowMap(rows: LandingAssetRow[]) {
-  const bySlot = new Map<(typeof LANDING_SLOT_KEYS)[number], LandingAssetRow>();
-  for (const row of rows) {
-    const normalized = normalizeSlotKey(row.slotKey);
-    if (!LANDING_SLOT_KEYS.includes(normalized as (typeof LANDING_SLOT_KEYS)[number])) continue;
-    const slotKey = normalized as (typeof LANDING_SLOT_KEYS)[number];
-    bySlot.set(slotKey, pickBestSlotRow(bySlot.get(slotKey), row, slotKey));
-  }
-  return bySlot;
-}
-
 async function buildPublicImages(
   ctx: Parameters<typeof resolveAssetUrl>[0],
   row: LandingAssetRow | undefined,
-  defaults: (typeof SLOT_DEFAULTS)[(typeof LANDING_SLOT_KEYS)[number]],
+  defaults: (typeof SLOT_DEFAULTS)[LandingSlotKey],
 ) {
   const rawImages = row?.images?.length
     ? row.images
@@ -337,37 +187,27 @@ async function buildPublicImages(
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("landingImageAssets")
-      .withIndex("by_isActive", (q) => q.eq("isActive", true))
-      .collect();
+    const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
+    const mergedAssets = mergeLandingAssetRows(rows);
 
-    const bySlot = buildSlotRowMap(rows as LandingAssetRow[]);
-
-    const publicRows = await Promise.all(
-      LANDING_SLOT_KEYS.map(async (slotKey) => {
-        const row = bySlot.get(slotKey);
-        const defaults = SLOT_DEFAULTS[slotKey];
-        const images = await buildPublicImages(ctx, row, defaults);
-        if (images.length === 0) return null;
-        if (!row) return null;
+    return await Promise.all(
+      mergedAssets.map(async (asset) => {
+        const images = asset.isActive ? await buildPublicImages(ctx, asset.row, asset.defaults) : [];
         return {
-          slotKey,
-          legacySlotKey: PUBLIC_SLOT_ALIASES[slotKey],
-          title: row.label || defaults.label,
-          label: row.label || defaults.label,
-          section: row.section ?? defaults.section,
-          altText: row.altText || defaults.altText,
-          caption: row.caption ?? null,
-          active: row.isActive,
-          imageUrl: images[0].imageUrl,
+          slotKey: asset.slotKey,
+          legacySlotKey: PUBLIC_SLOT_ALIASES[asset.slotKey],
+          title: asset.label,
+          label: asset.label,
+          section: asset.section,
+          altText: asset.altText,
+          caption: asset.caption ?? null,
+          active: asset.isActive,
+          imageUrl: images[0]?.imageUrl ?? null,
           images,
-          updatedAt: row.updatedAt,
+          updatedAt: asset.row?.updatedAt ?? null,
         };
       }),
     );
-
-    return publicRows.filter(Boolean);
   },
 });
 
@@ -375,35 +215,47 @@ export const listAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
-    const rows = await ctx.db.query("landingImageAssets").collect();
-    const bySlot = buildSlotRowMap(rows as LandingAssetRow[]);
+    const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
+    const mergedAssets = mergeLandingAssetRows(rows);
 
-    return await Promise.all(
-      LANDING_SLOT_KEYS.map(async (slotKey) => {
-        const row = bySlot.get(slotKey);
-        const defaults = SLOT_DEFAULTS[slotKey];
-        const images = await buildPublicImages(ctx, row, defaults);
+    const result = await Promise.all(
+      mergedAssets.map(async (asset) => {
+        const images = await buildPublicImages(ctx, asset.row, asset.defaults);
         return {
-          _id: row ? String(row._id) : null,
-          slotKey,
-          title: row?.label ?? defaults.label,
-          label: row?.label ?? defaults.label,
-          section: row?.section ?? defaults.section,
-          description: row?.description ?? defaults.description,
-          recommendedRatio: row?.recommendedRatio ?? defaults.recommendedRatio,
-          helperText: row?.helperText ?? defaults.helperText,
-          isRequired: row?.isRequired ?? defaults.isRequired,
-          altText: row?.altText ?? defaults.altText,
-          caption: row?.caption ?? defaults.caption,
-          isActive: row?.isActive ?? defaults.isActive,
+          _id: asset.row ? String(asset.row._id) : null,
+          slotKey: asset.slotKey,
+          title: asset.label,
+          label: asset.label,
+          section: asset.section,
+          description: asset.description,
+          recommendedRatio: asset.recommendedRatio,
+          helperText: asset.helperText,
+          isRequired: asset.isRequired,
+          altText: asset.altText,
+          caption: asset.caption,
+          isActive: asset.isActive,
           imageUrl: images[0]?.imageUrl ?? null,
           images,
-          hasImage: images.length > 0,
+          hasImage: asset.hasImage,
           sliderActive: images.length > 1,
-          updatedAt: row?.updatedAt ?? null,
+          updatedAt: asset.row?.updatedAt ?? null,
         };
       }),
     );
+
+    if (IS_DEV_RUNTIME) {
+      const hasUpcomingSection = result.some((asset) => asset.section === "Upcoming Event");
+      if (result.length < LANDING_SLOT_KEYS.length || !hasUpcomingSection) {
+        console.warn("[landing-assets] listAdmin merged result drift", {
+          slotCount: result.length,
+          expectedSlotCount: LANDING_SLOT_KEYS.length,
+          slotKeys: result.map((asset) => asset.slotKey),
+          hasUpcomingSection,
+        });
+      }
+    }
+
+    return result;
   },
 });
 
@@ -411,31 +263,8 @@ export const health = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
-    const rows = await ctx.db.query("landingImageAssets").collect();
-    const bySlot = new Map<string, (typeof rows)[number]>();
-    for (const row of rows) {
-      const normalized = normalizeSlotKey(row.slotKey);
-      if (!bySlot.has(normalized)) bySlot.set(normalized, row);
-    }
-
-    const emptySlots = LANDING_SLOT_KEYS.filter((slotKey) => {
-      const row = bySlot.get(slotKey);
-      return !row?.storageId && !row?.images?.some((image) => image.isActive);
-    });
-    const emptyRequiredSlots = emptySlots.filter((slotKey) => SLOT_DEFAULTS[slotKey].isRequired);
-    const activeSlots = LANDING_SLOT_KEYS.filter((slotKey) => {
-      const row = bySlot.get(slotKey);
-      return Boolean(
-        (row?.storageId || row?.images?.some((image) => image.isActive)) && row.isActive,
-      );
-    });
-
-    return {
-      totalSlots: LANDING_SLOT_KEYS.length,
-      activeSlots: activeSlots.length,
-      emptySlots: emptySlots.length,
-      emptyRequiredSlots: emptyRequiredSlots.length,
-    };
+    const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
+    return buildLandingAssetStats(rows);
   },
 });
 
@@ -477,7 +306,7 @@ export const upsert = mutation({
     const existing = rows
       .filter((row) => normalizeSlotKey(row.slotKey) === slotKey)
       .reduce<LandingAssetRow | undefined>(
-        (current, row) => pickBestSlotRow(current, row, slotKey),
+        (current, row) => pickBestLandingAssetRow(current, row, slotKey),
         undefined,
       );
     const now = Date.now();
@@ -550,7 +379,7 @@ export const removeImage = mutation({
     const existing = rows
       .filter((row) => normalizeSlotKey(row.slotKey) === slotKey)
       .reduce<LandingAssetRow | undefined>(
-        (current, row) => pickBestSlotRow(current, row, slotKey),
+        (current, row) => pickBestLandingAssetRow(current, row, slotKey),
         undefined,
       );
 

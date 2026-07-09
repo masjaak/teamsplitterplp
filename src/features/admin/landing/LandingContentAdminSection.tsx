@@ -109,11 +109,24 @@ type ReviewStatusMutationTarget = "pending" | "approved" | "rejected" | "securit
 
 const LANDING_SECTION_COPY: Record<string, string> = {
   Hero: "Visual utama untuk first impression landing page.",
+  "Upcoming Event": "Banner event untuk carousel Upcoming Event di homepage.",
   Community: "Foto dan visual komunitas yang membangun rasa kebersamaan.",
   "Mabar / Turnamen": "Asset visual untuk highlight sparring, mabar, dan momen kompetitif.",
   "PLP Apps": "Preview interface dan showcase experience aplikasi PLP.",
-  "Upcoming Event": "Banner event untuk carousel Upcoming Event di homepage.",
 };
+
+const LANDING_SECTION_ORDER = [
+  "Hero",
+  "Upcoming Event",
+  "Community",
+  "Mabar / Turnamen",
+  "PLP Apps",
+] as const;
+
+const REQUIRED_UPCOMING_EVENT_SLOT_KEYS = [
+  "upcoming_event_charity_match",
+  "upcoming_event_perang_bintang",
+] as const;
 
 export function LandingContentAdminSection({
   view,
@@ -154,22 +167,52 @@ export function LandingContentAdminSection({
 
   const groupedAssets = useMemo(() => {
     if (!assets) return [];
-    const order: string[] = [];
     const map = new Map<string, LandingAssetRow[]>();
     for (const asset of assets) {
       const section = asset.section || "Landing Asset";
-      if (!map.has(section)) {
-        map.set(section, []);
-        order.push(section);
-      }
+      if (!map.has(section)) map.set(section, []);
       map.get(section)?.push(asset);
     }
-    return order.map((section) => ({
+    const knownOrder = new Map<string, number>(
+      LANDING_SECTION_ORDER.map((section, index) => [section, index]),
+    );
+    const orderedSections = [...map.keys()].sort((left, right) => {
+      const leftRank = knownOrder.get(left) ?? LANDING_SECTION_ORDER.length;
+      const rightRank = knownOrder.get(right) ?? LANDING_SECTION_ORDER.length;
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return left.localeCompare(right);
+    });
+    return orderedSections.map((section) => ({
       section,
       helper: LANDING_SECTION_COPY[section] ?? "Kelola asset visual pada section ini.",
       assets: map.get(section) ?? [],
     }));
   }, [assets]);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || !assets) return;
+    const slotKeys = new Set(assets.map((asset) => asset.slotKey));
+    const missingUpcomingSlots = REQUIRED_UPCOMING_EVENT_SLOT_KEYS.filter(
+      (slotKey) => !slotKeys.has(slotKey),
+    );
+    if (missingUpcomingSlots.length > 0) {
+      console.warn("[landing-assets][dev] missing upcoming event slot defaults", {
+        missingUpcomingSlots,
+        slotKeys: assets.map((asset) => asset.slotKey),
+      });
+    }
+    if (assets.length < 7) {
+      console.warn("[landing-assets][dev] admin slot count is below expected minimum", {
+        slotCount: assets.length,
+        slotKeys: assets.map((asset) => asset.slotKey),
+      });
+    }
+    if (!groupedAssets.some((group) => group.section === "Upcoming Event")) {
+      console.warn("[landing-assets][dev] grouped assets missing Upcoming Event section", {
+        sections: groupedAssets.map((group) => group.section),
+      });
+    }
+  }, [assets, groupedAssets]);
 
   const sortedReviews = useMemo(() => {
     return filterAdminReviews(effectiveReviews, reviewFilter);
@@ -998,8 +1041,15 @@ function AssetImagePreview({
   imageUrl: string | null;
   recommendedRatio: string;
 }) {
+  const aspectRatio = recommendedRatio.includes(":")
+    ? recommendedRatio.replace(":", " / ")
+    : "4 / 3";
+
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+    <div
+      className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]"
+      style={{ aspectRatio }}
+    >
       {imageUrl ? (
         <img src={imageUrl} alt="" className="h-full w-full object-cover" />
       ) : (

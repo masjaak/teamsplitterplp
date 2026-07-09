@@ -83,7 +83,7 @@ const EMPTY_STATS: DashboardStats = {
     appOpens7d: [0, 0, 0, 0, 0, 0, 0],
   },
   reviews: { pending: 0, approvedVisible: 0, latestPending: [] },
-  landingAssets: { totalSlots: 7, activeSlots: 0, emptySlots: 7, emptyRequiredSlots: 1 },
+  landingAssets: { totalSlots: 0, activeSlots: 0, emptySlots: 0, emptyRequiredSlots: 0 },
   activeRoom: null,
   lastAnnouncement: null,
 };
@@ -139,9 +139,9 @@ export function AdminDashboardWidgets() {
   };
   const reviews = displayedStats.reviews ?? { pending: 0, approvedVisible: 0 };
   const landingAssets = displayedStats.landingAssets ?? {
-    totalSlots: 7,
+    totalSlots: 0,
     activeSlots: 0,
-    emptySlots: 7,
+    emptySlots: 0,
   };
 
   return (
