@@ -956,4 +956,57 @@ export default defineSchema({
     .index("by_createdAt", ["createdAt"])
     .index("by_backupType", ["backupType"])
     .index("by_createdBy", ["createdBy"]),
+
+  playerTournamentHistory: defineTable({
+    profileId: v.optional(v.id("profiles")),
+    memberId: v.optional(v.id("memberDatabaseRows")),
+    clerkUserId: v.optional(v.string()),
+    tournamentId: v.string(),
+    roomCode: v.string(),
+    tournamentName: v.string(),
+    seasonLabel: v.string(),
+    teamName: v.string(),
+    rosterSnapshot: v.array(v.string()),
+    playerNameSnapshot: v.string(),
+    mlbbNicknameSnapshot: v.string(),
+    mlbbIdSnapshot: v.optional(v.string()),
+    role: v.optional(v.string()),
+    placement: v.optional(v.union(v.string(), v.number())),
+    resultLabel: v.optional(v.string()),
+    achievementLabels: v.array(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    source: v.string(),
+    deterministicKey: v.string(),
+    adminReviewStatus: v.optional(v.union(v.literal("linked"), v.literal("unknown"), v.literal("ignored"))),
+    adminReviewNote: v.optional(v.string()),
+  })
+    .index("by_deterministicKey", ["deterministicKey"])
+    .index("by_profileId", ["profileId"])
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_adminReviewStatus", ["adminReviewStatus"]),
+
+  playerMatchHistory: defineTable({
+    profileId: v.optional(v.id("profiles")),
+    memberId: v.optional(v.id("memberDatabaseRows")),
+    clerkUserId: v.optional(v.string()),
+    tournamentId: v.string(),
+    roomCode: v.string(),
+    matchId: v.string(),
+    teamName: v.string(),
+    opponentTeamName: v.string(),
+    roundLabel: v.string(),
+    bracketStage: v.optional(v.string()),
+    matchDate: v.optional(v.number()),
+    scoreFor: v.number(),
+    scoreAgainst: v.number(),
+    result: v.union(v.literal("win"), v.literal("loss"), v.literal("draw")),
+    bestOf: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deterministicKey: v.string(),
+  })
+    .index("by_deterministicKey", ["deterministicKey"])
+    .index("by_profileId", ["profileId"])
+    .index("by_clerkUserId", ["clerkUserId"]),
 });

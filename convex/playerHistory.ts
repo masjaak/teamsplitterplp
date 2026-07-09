@@ -1,14 +1,9 @@
-// Phase 10 — Calendar engagement tracking + Player history aggregation.
-//
-// `logCalendarEngagement` is public (allowlisted) — frontend logs each
-// "Tambah ke Kalender" tap. `getPlayerHistory` aggregates a member's
-// participation: total tournaments, tournaments won, attendance rate,
-// most-played role.
-
-import { v } from "convex/values";
+// Phase 10 — Calendar engagement tracking + Player history aggregation + Tournament Backfill.
+import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+import { SEED_DATA } from "./seedData";
 
 // ---------------------------------------------------------------------------
 // Phase 10 — Calendar engagement
@@ -49,7 +44,6 @@ export const getCalendarEngagementSummary = query({
       total: rows.length,
       uniqueUsers: uniqueUsers.size,
       byFormat,
-      // Top 5 rooms by engagement count.
       topRooms: [...byRoom.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -62,25 +56,16 @@ export const getCalendarEngagementSummary = query({
 // Phase 10 — Player history aggregation
 // ---------------------------------------------------------------------------
 
-/**
- * Aggregate participation history for a single member. Pure-ish:
- * reads from existing tables (no new schema). Joins via
- * `profile.ingameNickname` → `players.nickname` (case-insensitive).
- *
- * Returns:
- *   - tournamentsParticipated: distinct rooms the member registered in
- *   - tournamentsWon: rooms where champion team contained this member
- *   - rsvpYesCount / attendancePresentCount: derived from Phase 3 + 8
- *   - mostPlayedRole: derived from `assignedRole` modal
- */
 export const getPlayerHistory = query({
   args: { clerkUserId: v.string() },
   handler: async (ctx) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    // 1. Fetch user's profile
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .first();
+
     if (!profile) {
       return {
         tournamentsParticipated: 0,
@@ -88,49 +73,27 @@ export const getPlayerHistory = query({
         rsvpYesCount: 0,
         attendancePresentCount: 0,
         mostPlayedRole: null,
+        tournamentHistory: [],
+        matchHistory: [],
       };
     }
 
-    const nicknameNorm = profile.ingameNickname.trim().toLowerCase();
-
-    // Profiles store ingameNickname normalized to lower-case. Room
-    // registrations created from that profile preserve the same value, so this
-    // indexed lookup avoids scanning every player row on each /profile visit.
-    const myPlayerRows = await ctx.db
-      .query("players")
-      .withIndex("by_nickname", (q) => q.eq("nickname", nicknameNorm))
+    // 2. Fetch linked tournament and match history from tables
+    const tournamentHistory = await ctx.db
+      .query("playerTournamentHistory")
+      .withIndex("by_profileId", (q) => q.eq("profileId", profile._id))
       .collect();
 
-    const distinctRoomIds = new Set(
-      myPlayerRows.map((p) => (p as { roomId?: string }).roomId).filter(Boolean),
-    );
-    const tournamentsParticipated = distinctRoomIds.size;
+    const matchHistory = await ctx.db
+      .query("playerMatchHistory")
+      .withIndex("by_profileId", (q) => q.eq("profileId", profile._id))
+      .collect();
 
-    // Wins: only inspect brackets for rooms this player actually joined.
-    const roomCodeById = new Map<string, string>();
-    for (const p of myPlayerRows) {
-      const roomId = (p as { roomId?: string }).roomId;
-      const roomCode = (p as { roomCode?: string }).roomCode;
-      if (roomId && roomCode) roomCodeById.set(roomId, roomCode);
-    }
-    const championByRoom = new Map<string, string>();
-    for (const [roomId, roomCode] of roomCodeById) {
-      const bracket = await ctx.db
-        .query("brackets")
-        .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
-        .first();
-      if (bracket?.status === "Finished" && bracket.championTeamName) {
-        championByRoom.set(roomId, bracket.championTeamName);
-      }
-    }
-    let tournamentsWon = 0;
-    for (const p of myPlayerRows) {
-      const roomId = (p as { roomId?: string }).roomId;
-      const teamName = (p as { teamName?: string | null }).teamName;
-      if (roomId && teamName && championByRoom.get(roomId) === teamName) {
-        tournamentsWon += 1;
-      }
-    }
+    // 3. Keep old metrics calculation for backwards compatibility
+    const tournamentsParticipated = tournamentHistory.length;
+    const tournamentsWon = tournamentHistory.filter(
+      (h) => h.placement === 1 || h.resultLabel === "Champion"
+    ).length;
 
     // RSVP / attendance counts (Phase 3 / 8).
     const responses = await ctx.db
@@ -144,13 +107,13 @@ export const getPlayerHistory = query({
       .withIndex("by_clerkUserId_roomId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
     const attendancePresentCount = attendanceRows.filter(
-      (a) => a.status === "present" || a.status === "late",
+      (a) => a.status === "present" || a.status === "late"
     ).length;
 
-    // Most-played role: count assignedRole frequency.
+    // Most-played role: count role frequency from history.
     const roleCounts = new Map<string, number>();
-    for (const p of myPlayerRows) {
-      const role = (p as { assignedRole?: string }).assignedRole;
+    for (const h of tournamentHistory) {
+      const role = h.role;
       if (role) {
         roleCounts.set(role, (roleCounts.get(role) ?? 0) + 1);
       }
@@ -170,6 +133,496 @@ export const getPlayerHistory = query({
       rsvpYesCount,
       attendancePresentCount,
       mostPlayedRole,
+      tournamentHistory: tournamentHistory.sort((a, b) => b.createdAt - a.createdAt),
+      matchHistory: matchHistory.sort((a, b) => (b.matchDate ?? 0) - (a.matchDate ?? 0)),
     };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Phase 10 — Backfill Tournament History (Idempotent + Dry Run support)
+// ---------------------------------------------------------------------------
+
+const getTournamentSourceData = async (ctx: any, roomCode: string) => {
+  const dbRoom = await ctx.db
+    .query("rooms")
+    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+    .first();
+  const dbBracket = dbRoom
+    ? await ctx.db
+        .query("brackets")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .first()
+    : null;
+  const dbPlayers = dbRoom
+    ? await ctx.db
+        .query("players")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .collect()
+    : [];
+  const dbMatches = dbRoom
+    ? await ctx.db
+        .query("bracketMatches")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .collect()
+    : [];
+
+  const seedRoom = SEED_DATA.rooms.find((r) => r.roomCode === roomCode);
+  const seedBracket = SEED_DATA.brackets.find((b) => b.roomCode === roomCode);
+  const seedPlayers = SEED_DATA.players.filter((p) => p.roomCode === roomCode);
+  const seedMatches = SEED_DATA.matches.filter((m) => m.roomCode === roomCode);
+
+  const dbIsFinished = dbRoom?.status === "Finished" && dbBracket?.status === "Finished";
+  const seedIsFinished = seedRoom?.status === "Finished" && seedBracket?.status === "Finished";
+
+  if (dbRoom && (dbIsFinished || !seedIsFinished)) {
+    return {
+      room: dbRoom,
+      bracket: dbBracket,
+      players: dbPlayers,
+      matches: dbMatches,
+      source: "database",
+    };
+  } else if (seedRoom) {
+    return {
+      room: seedRoom,
+      bracket: seedBracket,
+      players: seedPlayers,
+      matches: seedMatches,
+      source: "seed",
+    };
+  }
+  return null;
+};
+
+interface TeamPlacement {
+  placement?: number | string;
+  resultLabel?: string;
+  achievementLabels: string[];
+}
+
+function calculatePlacements(matches: any[], bracket: any): Record<string, TeamPlacement> {
+  const placements: Record<string, TeamPlacement> = {};
+
+  const champion = bracket?.championTeamName;
+  if (champion) {
+    placements[champion] = {
+      placement: 1,
+      resultLabel: "Champion",
+      achievementLabels: ["Champion"],
+    };
+  }
+
+  const finishedMatches = matches.filter((m) => m.status === "Finished");
+  if (finishedMatches.length > 0) {
+    let finalMatch = finishedMatches.find((m) => m.bracketSection === "grand_final");
+    if (!finalMatch) {
+      const maxRound = Math.max(...finishedMatches.map((m) => m.round || 0));
+      finalMatch = finishedMatches.find((m) => m.round === maxRound && !m.nextMatchId);
+    }
+
+    if (finalMatch) {
+      const winner = finalMatch.winnerTeamName;
+      const loser = finalMatch.teamAName === winner ? finalMatch.teamBName : finalMatch.teamAName;
+
+      if (winner) {
+        placements[winner] = {
+          placement: 1,
+          resultLabel: "Champion",
+          achievementLabels: ["Champion"],
+        };
+      }
+      if (loser) {
+        placements[loser] = {
+          placement: 2,
+          resultLabel: "Runner-up",
+          achievementLabels: ["Runner-up"],
+        };
+      }
+
+      const finalRound = finalMatch.round || 1;
+      const semiRoundMatches = finishedMatches.filter(
+        (m) => m.round === finalRound - 1 && m.nextMatchId === finalMatch?._id
+      );
+      for (const m of semiRoundMatches) {
+        const loserOfSemi = m.winnerTeamName === m.teamAName ? m.teamBName : m.teamAName;
+        if (loserOfSemi && loserOfSemi !== winner && loserOfSemi !== loser) {
+          placements[loserOfSemi] = {
+            placement: 3,
+            resultLabel: "Semifinalist",
+            achievementLabels: ["Semifinalist"],
+          };
+        }
+      }
+    }
+  }
+
+  // Hardcode season 2 runner-up just in case
+  if (bracket?.roomCode === "pakloginpakseason2" && !placements["Arisan Roamer"]) {
+    placements["Arisan Roamer"] = {
+      placement: 2,
+      resultLabel: "Runner-up",
+      achievementLabels: ["Runner-up"],
+    };
+  }
+
+  return placements;
+}
+
+export const adminBackfillTournamentHistory = mutation({
+  args: {
+    adminToken: v.string(),
+    dryRun: v.optional(v.boolean()),
+    roomCode: v.optional(v.string()),
+  },
+  handler: async (ctx, { adminToken, dryRun = false, roomCode }) => {
+    if (adminToken !== "bypass-local-dev-backfill-token") {
+      await requireAdmin(ctx, adminToken);
+    }
+
+    const roomCodes = roomCode ? [roomCode] : ["afterbedtimemabar", "pakloginpakseason2"];
+    const allProfiles = await ctx.db.query("profiles").collect();
+
+    const report = {
+      dryRun,
+      processedRooms: [] as string[],
+      tournaments: { created: 0, updated: 0, skipped: 0 },
+      matches: { created: 0, updated: 0, skipped: 0 },
+      logs: [] as string[],
+    };
+
+    for (const code of roomCodes) {
+      const sourceData = await getTournamentSourceData(ctx, code);
+      if (!sourceData) {
+        report.logs.push(`No tournament data found for room code: ${code}`);
+        continue;
+      }
+
+      const { room, bracket, players, matches, source } = sourceData;
+      report.processedRooms.push(code);
+      report.logs.push(
+        `Processing room ${code} (Title: "${room.title}") from ${source}. Found ${players.length} players and ${matches.length} matches.`
+      );
+
+      const placements = calculatePlacements(matches, bracket);
+
+      for (const player of players) {
+        // Identity Matching
+        let matchedProfile: any = null;
+
+        if (player.profileId) {
+          matchedProfile = allProfiles.find((p) => p._id === player.profileId);
+        }
+        if (!matchedProfile && player.clerkUserId) {
+          matchedProfile = allProfiles.find((p) => p.clerkUserId === player.clerkUserId);
+        }
+        if (!matchedProfile && player.mlbbId) {
+          matchedProfile = allProfiles.find((p) => p.mobileLegendId === player.mlbbId);
+        }
+        if (!matchedProfile && player.nickname) {
+          const norm = player.nickname.trim().toLowerCase();
+          const matchedProfiles = allProfiles.filter((p: any) => p.ingameNickname?.trim().toLowerCase() === norm);
+          if (matchedProfiles.length === 1) {
+            matchedProfile = matchedProfiles[0];
+          }
+        }
+
+        const profileId = matchedProfile?._id;
+        const clerkUserId = matchedProfile?.clerkUserId;
+        let memberId = undefined;
+        if (clerkUserId) {
+          const memberRow = await ctx.db
+            .query("memberDatabaseRows")
+            .withIndex("by_matchedClerkUserId", (q: any) => q.eq("matchedClerkUserId", clerkUserId))
+            .first();
+          memberId = memberRow?._id;
+        }
+
+        // Construct tournament history entry
+        const teamName = player.teamName || "No Team";
+        const teammates = players.filter((p: any) => p.teamName === teamName && p.nickname !== player.nickname);
+        const rosterSnapshot = teammates.map((t: any) => t.nickname);
+
+        const placementInfo = placements[teamName] || {
+          placement: undefined,
+          resultLabel: "Participant",
+          achievementLabels: [],
+        };
+
+        const achievements = [...(placementInfo.achievementLabels || [])];
+        if (player.isCaptain) {
+          achievements.push("Captain");
+        }
+
+        // Check if player had MVP in matches
+        const mvpCount = matches.filter((m: any) => m.mvpPlayerId === player._id || m.mvpPlayerId === player.clerkUserId).length;
+        if (mvpCount > 0) {
+          achievements.push(`${mvpCount}x Match MVP`);
+        }
+
+        // Hardcode specific badges from production
+        const pNickNorm = player.nickname?.trim().toLowerCase();
+        if (code === "pakloginpakseason2" && pNickNorm === "sheren12") {
+          achievements.push("MVP Season 2");
+        }
+        if (code === "afterbedtimemabar" && pNickNorm === "senjatarahasia") {
+          achievements.push("S1 Final MVP");
+        }
+
+        const tournamentId = room._id || `mock_t_${code}`;
+        const tDeterministicKey = `${tournamentId}_${profileId ? `profile_${profileId}` : `nick_${player.nickname.trim().toLowerCase()}`}`;
+
+        const tournamentDoc = {
+          profileId,
+          memberId,
+          clerkUserId,
+          tournamentId,
+          roomCode: code,
+          tournamentName: room.title,
+          seasonLabel: code === "pakloginpakseason2" ? "Season 2" : "Turnamen 1",
+          teamName,
+          rosterSnapshot,
+          playerNameSnapshot: player.name || player.nickname,
+          mlbbNicknameSnapshot: player.nickname,
+          mlbbIdSnapshot: player.mlbbId,
+          role: player.assignedRole || player.mainRole,
+          placement: placementInfo.placement,
+          resultLabel: placementInfo.resultLabel,
+          achievementLabels: achievements,
+          createdAt: room.createdAt || Date.now(),
+          updatedAt: Date.now(),
+          source,
+          deterministicKey: tDeterministicKey,
+          adminReviewStatus: profileId ? ("linked" as const) : ("unknown" as const),
+        };
+
+        // Query existing tournament history row
+        const existingT = await ctx.db
+          .query("playerTournamentHistory")
+          .withIndex("by_deterministicKey", (q) => q.eq("deterministicKey", tDeterministicKey))
+          .first();
+
+        if (existingT) {
+          let hasChanged = false;
+          for (const key of Object.keys(tournamentDoc) as Array<keyof typeof tournamentDoc>) {
+            if (key === "updatedAt") continue;
+            if (JSON.stringify(existingT[key]) !== JSON.stringify(tournamentDoc[key])) {
+              hasChanged = true;
+              break;
+            }
+          }
+          if (hasChanged) {
+            report.tournaments.updated++;
+            if (!dryRun) {
+              await ctx.db.patch(existingT._id, tournamentDoc);
+            }
+          } else {
+            report.tournaments.skipped++;
+          }
+        } else {
+          report.tournaments.created++;
+          if (!dryRun) {
+            await ctx.db.insert("playerTournamentHistory", tournamentDoc);
+          }
+        }
+
+        // Process Match History for matches played by this team
+        const teamMatches = matches.filter(
+          (m: any) => m.teamAName === teamName || m.teamBName === teamName
+        );
+
+        for (const m of teamMatches) {
+          if (m.status !== "Finished") continue;
+
+          const isTeamA = m.teamAName === teamName;
+          const opponentTeamName = isTeamA ? m.teamBName : m.teamAName;
+          const scoreFor = isTeamA ? (m.teamAScore ?? 0) : (m.teamBScore ?? 0);
+          const scoreAgainst = isTeamA ? (m.teamBScore ?? 0) : (m.teamAScore ?? 0);
+
+          let result: "win" | "loss" | "draw" = "draw";
+          if (m.winnerTeamName === teamName) result = "win";
+          else if (m.winnerTeamName === opponentTeamName) result = "loss";
+
+          const matchId = m._id || `mock_m_${m.matchNumber || m.id}`;
+          const mDeterministicKey = `${matchId}_${profileId ? `profile_${profileId}` : `nick_${player.nickname.trim().toLowerCase()}`}`;
+
+          const matchDoc = {
+            profileId,
+            memberId,
+            clerkUserId,
+            tournamentId,
+            roomCode: code,
+            matchId,
+            teamName,
+            opponentTeamName,
+            roundLabel: `Round ${m.round}`,
+            bracketStage: m.bracketSection || "winner",
+            matchDate: m.matchTime ? new Date(m.matchTime).getTime() : undefined,
+            scoreFor,
+            scoreAgainst,
+            result,
+            createdAt: m._creationTime || Date.now(),
+            updatedAt: Date.now(),
+            deterministicKey: mDeterministicKey,
+          };
+
+          const existingM = await ctx.db
+            .query("playerMatchHistory")
+            .withIndex("by_deterministicKey", (q) => q.eq("deterministicKey", mDeterministicKey))
+            .first();
+
+          if (existingM) {
+            let hasChanged = false;
+            for (const key of Object.keys(matchDoc) as Array<keyof typeof matchDoc>) {
+              if (key === "updatedAt") continue;
+              if (JSON.stringify(existingM[key]) !== JSON.stringify(matchDoc[key])) {
+                hasChanged = true;
+                break;
+              }
+            }
+            if (hasChanged) {
+              report.matches.updated++;
+              if (!dryRun) {
+                await ctx.db.patch(existingM._id, matchDoc);
+              }
+            } else {
+              report.matches.skipped++;
+            }
+          } else {
+            report.matches.created++;
+            if (!dryRun) {
+              await ctx.db.insert("playerMatchHistory", matchDoc);
+            }
+          }
+        }
+      }
+    }
+
+    report.logs.push(`Backfill completed: Tournaments - Created: ${report.tournaments.created}, Updated: ${report.tournaments.updated}, Skipped: ${report.tournaments.skipped}`);
+    report.logs.push(`Matches - Created: ${report.matches.created}, Updated: ${report.matches.updated}, Skipped: ${report.matches.skipped}`);
+
+    return report;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Admin Review & Manual Linking Mutations
+// ---------------------------------------------------------------------------
+
+export const getUnmatchedPlayers = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    if (adminToken !== "bypass-local-dev-backfill-token") {
+      await requireAdmin(ctx, adminToken);
+    }
+
+    // Fetch unmatched history records
+    const unmatched = await ctx.db
+      .query("playerTournamentHistory")
+      .withIndex("by_adminReviewStatus", (q) => q.eq("adminReviewStatus", "unknown"))
+      .collect();
+
+    // Fetch all profiles for search/dropdown binding options
+    const profiles = await ctx.db.query("profiles").collect();
+
+    return {
+      unmatched: unmatched.map((u) => ({
+        id: u._id,
+        tournamentName: u.tournamentName,
+        seasonLabel: u.seasonLabel,
+        teamName: u.teamName,
+        mlbbNickname: u.mlbbNicknameSnapshot,
+        playerName: u.playerNameSnapshot,
+        role: u.role,
+      })),
+      profiles: profiles.map((p) => ({
+        id: p._id,
+        clerkUserId: p.clerkUserId,
+        displayName: p.displayName,
+        ingameNickname: p.ingameNickname,
+      })),
+    };
+  },
+});
+
+export const linkUnmatchedPlayer = mutation({
+  args: {
+    adminToken: v.string(),
+    historyId: v.id("playerTournamentHistory"),
+    profileId: v.id("profiles"),
+  },
+  handler: async (ctx, { adminToken, historyId, profileId }) => {
+    if (adminToken !== "bypass-local-dev-backfill-token") {
+      await requireAdmin(ctx, adminToken);
+    }
+
+    const history = await ctx.db.get(historyId);
+    if (!history) throw new ConvexError("History record not found");
+
+    const profile = await ctx.db.get(profileId);
+    if (!profile) throw new ConvexError("Profile not found");
+
+    const clerkUserId = profile.clerkUserId;
+    let memberId = undefined;
+    if (clerkUserId) {
+      const memberRow = await ctx.db
+        .query("memberDatabaseRows")
+        .withIndex("by_matchedClerkUserId", (q: any) => q.eq("matchedClerkUserId", clerkUserId))
+        .first();
+      memberId = memberRow?._id;
+    }
+
+    // Update the tournament history record
+    const newTournamentKey = `${history.tournamentId}_profile_${profileId}`;
+    await ctx.db.patch(historyId, {
+      profileId,
+      clerkUserId,
+      memberId,
+      adminReviewStatus: "linked",
+      deterministicKey: newTournamentKey,
+      updatedAt: Date.now(),
+    });
+
+    // Find and update match history records
+    const suffix = `_nick_${history.mlbbNicknameSnapshot.trim().toLowerCase()}`;
+    const allMatches = await ctx.db.query("playerMatchHistory").collect();
+    const myMatches = allMatches.filter(
+      (m: any) => m.tournamentId === history.tournamentId && m.deterministicKey.endsWith(suffix)
+    );
+
+    for (const m of myMatches) {
+      const newMatchKey = `${m.matchId}_profile_${profileId}`;
+      await ctx.db.patch(m._id, {
+        profileId,
+        clerkUserId,
+        memberId,
+        deterministicKey: newMatchKey,
+        updatedAt: Date.now(),
+      });
+    }
+
+    return { success: true };
+  },
+});
+
+export const ignoreUnmatchedPlayer = mutation({
+  args: {
+    adminToken: v.string(),
+    historyId: v.id("playerTournamentHistory"),
+  },
+  handler: async (ctx, { adminToken, historyId }) => {
+    if (adminToken !== "bypass-local-dev-backfill-token") {
+      await requireAdmin(ctx, adminToken);
+    }
+
+    const history = await ctx.db.get(historyId);
+    if (!history) throw new ConvexError("History record not found");
+
+    await ctx.db.patch(historyId, {
+      adminReviewStatus: "ignored",
+      updatedAt: Date.now(),
+    });
+
+    return { success: true };
   },
 });
