@@ -196,6 +196,7 @@ describe("HomeTab homepage content", () => {
 
     expect(html).toContain("Solo Slide");
     expect(html).not.toContain('data-home-carousel-dots="true"');
+    expect(html).not.toContain('data-home-slide-subtitle="event"');
   });
 
   it("renders the champion showcase carousel when multiple showcase slides exist", () => {
@@ -278,7 +279,72 @@ describe("HomeTab homepage content", () => {
 
     expect(html).toContain('data-home-slide-copy="event"');
     expect(html).toContain('data-home-slide-copy="champion"');
-    expect(html).toContain("line-clamp-2");
+    expect(html).toContain('data-home-slide-title="event"');
+    expect(html).toContain('data-home-slide-title="champion"');
+    expect(html).toContain("max-w-[74%]");
+    expect(html).toContain("text-[1rem]");
+    expect(html).toContain("text-[1.06rem]");
+    expect(html).toContain("hidden max-w-[26ch] line-clamp-2");
+    expect(html).toContain("hidden max-w-[26ch] line-clamp-1");
+    expect(html).toContain("min-[390px]:block");
+  });
+
+  it("uses a distinct compact event title instead of repeating the same badge copy", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        upcomingEvents: [
+          {
+            id: "event-1",
+            title: "CHARITY MATCH",
+            subtitle: "Charity Match oleh Tim Anomali",
+            imageUrl: "https://cdn.example.com/event-1.png",
+            mobileImageUrl: null,
+            badge: "CHARITY MATCH",
+            ctaLabel: "Lihat detail",
+            ctaHref: "/jadwal",
+            isActive: true,
+            sortOrder: 1,
+            startsAt: null,
+            endsAt: null,
+          },
+        ],
+      },
+    });
+
+    expect(html).toMatch(/data-home-slide-badge="event"[^>]*>CHARITY MATCH</);
+    expect(html).toMatch(
+      /data-home-slide-title="event"[^>]*>Charity Match oleh Tim Anomali</,
+    );
+    expect(html).not.toMatch(
+      /data-home-slide-subtitle="event"[^>]*>Charity Match oleh Tim Anomali</,
+    );
+  });
+
+  it("falls back to a compact champion label when the admin title repeats the team name", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        championShowcases: [
+          {
+            id: "champ-1",
+            seasonLabel: "Season 3",
+            title: "Juara KREDIT IMMORTAL",
+            subtitle: "Grand final 3-1",
+            championTeamName: "KREDIT IMMORTAL",
+            imageUrl: "https://cdn.example.com/champ-1.png",
+            mobileImageUrl: null,
+            ctaLabel: "Lihat roster",
+            ctaHref: "/history",
+            isActive: true,
+            sortOrder: 1,
+          },
+        ],
+      },
+    });
+
+    expect(html).toMatch(/data-home-slide-label="champion"[^>]*>Champion Season 3</);
+    expect(html).toMatch(/data-home-slide-title="champion"[^>]*>KREDIT IMMORTAL</);
   });
 
   it("falls back to the legacy champion card when no managed showcase slides exist", () => {
@@ -377,6 +443,7 @@ describe("HomeTab homepage content", () => {
 
     expect(html).toContain("No CTA");
     expect(html).not.toContain("CTA Unik");
+    expect(html).not.toContain('data-home-slide-cta="true"');
   });
 
   it("does not expose raw Clerk identifiers in homepage markup", () => {

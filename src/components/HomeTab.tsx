@@ -219,6 +219,102 @@ type MemberAnnouncement = {
   sentAt: number;
 };
 
+function normalizeHomepageSlideText(value: string | null | undefined): string {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function isSameHomepageSlideText(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): boolean {
+  const normalizedLeft = normalizeHomepageSlideText(left);
+  const normalizedRight = normalizeHomepageSlideText(right);
+  return normalizedLeft.length > 0 && normalizedLeft === normalizedRight;
+}
+
+function includesHomepageSlideText(
+  source: string | null | undefined,
+  fragment: string | null | undefined,
+): boolean {
+  const normalizedSource = normalizeHomepageSlideText(source);
+  const normalizedFragment = normalizeHomepageSlideText(fragment);
+  return (
+    normalizedSource.length > 0 &&
+    normalizedFragment.length > 0 &&
+    normalizedSource.includes(normalizedFragment)
+  );
+}
+
+function isGenericUpcomingEventText(value: string | null | undefined): boolean {
+  const normalized = normalizeHomepageSlideText(value);
+  return (
+    normalized === "upcoming event" ||
+    normalized === "upcoming events" ||
+    normalized === "event" ||
+    normalized.startsWith("upcoming event ")
+  );
+}
+
+function getUpcomingEventOverlayCopy(slide: HomeUpcomingEventSlide): {
+  badge: string | null;
+  title: string;
+  subtitle: string | null;
+} {
+  const badge = slide.badge?.trim() || null;
+  const rawTitle = slide.title.trim();
+  const rawSubtitle = slide.subtitle?.trim() || null;
+  const shouldPromoteSubtitle =
+    Boolean(rawSubtitle) &&
+    !isSameHomepageSlideText(rawSubtitle, rawTitle) &&
+    ((badge && isSameHomepageSlideText(rawTitle, badge)) || isGenericUpcomingEventText(rawTitle));
+  const title = shouldPromoteSubtitle && rawSubtitle ? rawSubtitle : rawTitle;
+  const subtitle =
+    !shouldPromoteSubtitle &&
+    rawSubtitle &&
+    !isSameHomepageSlideText(rawSubtitle, title) &&
+    !isSameHomepageSlideText(rawSubtitle, badge)
+      ? rawSubtitle
+      : null;
+  const compactBadge =
+    badge && !isGenericUpcomingEventText(badge) && !isSameHomepageSlideText(badge, title)
+      ? badge
+      : null;
+
+  return { badge: compactBadge, title, subtitle };
+}
+
+function getChampionShowcaseOverlayCopy(slide: HomeChampionShowcaseSlide): {
+  seasonLabel: string;
+  label: string;
+  title: string;
+  subtitle: string | null;
+} {
+  const seasonLabel = slide.seasonLabel.trim();
+  const rawLabel = slide.title.trim();
+  const title = slide.championTeamName.trim();
+  const fallbackLabel = `Champion ${seasonLabel}`;
+  const label =
+    rawLabel &&
+    !isSameHomepageSlideText(rawLabel, seasonLabel) &&
+    !includesHomepageSlideText(rawLabel, title)
+      ? rawLabel
+      : fallbackLabel;
+  const rawSubtitle = slide.subtitle?.trim() || null;
+  const subtitle =
+    rawSubtitle &&
+    !isSameHomepageSlideText(rawSubtitle, title) &&
+    !isSameHomepageSlideText(rawSubtitle, label)
+      ? rawSubtitle
+      : null;
+
+  return { seasonLabel, label, title, subtitle };
+}
+
 export function HomeTab() {
   const { user, isLoaded } = useUser();
   const profile = useQuery(
@@ -604,6 +700,8 @@ export function HomeTab() {
 }
 
 function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
+  const copy = getUpcomingEventOverlayCopy(slide);
+
   return (
     <article className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[#132537] shadow-[0_14px_28px_rgba(15,23,42,0.12)] sm:rounded-[26px]">
       <div className="relative aspect-[16/9] w-full">
@@ -617,21 +715,30 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,13,20,0.03)_0%,rgba(8,13,20,0.08)_34%,rgba(8,13,20,0.34)_58%,rgba(8,13,20,0.82)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[56%] bg-[radial-gradient(circle_at_bottom,rgba(15,23,42,0.18),transparent_68%)]" />
         <div
-          className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5"
+          className="relative z-10 flex h-full flex-col justify-end p-3 text-white sm:p-4 md:p-5"
           data-home-slide-copy="event"
         >
-          <div className="flex max-w-[22rem] flex-col gap-1.5 sm:max-w-[28rem] sm:gap-2">
-            {slide.badge && (
-              <span className="inline-flex w-fit rounded-full bg-white/12 px-2.5 py-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-white/84 ring-1 ring-white/16 backdrop-blur-[2px] sm:px-3">
-                {slide.badge}
+          <div className="flex max-w-[74%] flex-col gap-1 sm:max-w-[70%] sm:gap-1.5 md:max-w-[68%]">
+            {copy.badge && (
+              <span
+                className="inline-flex w-fit rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold leading-none tracking-[0.14em] uppercase text-white/82 ring-1 ring-white/16 backdrop-blur-[2px] sm:px-2.5 sm:text-[11px]"
+                data-home-slide-badge="event"
+              >
+                {copy.badge}
               </span>
             )}
-            <h3 className="line-clamp-2 max-w-[18ch] text-[1.3rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[1.7rem] md:text-[2rem]">
-              {slide.title}
+            <h3
+              className="line-clamp-2 max-w-[18ch] text-[1rem] font-extrabold leading-[1.12] tracking-[-0.015em] sm:text-[1.3rem] md:text-[1.55rem]"
+              data-home-slide-title="event"
+            >
+              {copy.title}
             </h3>
-            {slide.subtitle && (
-              <p className="line-clamp-2 max-w-[32rem] text-[13px] leading-[1.45] text-white/78 sm:text-sm md:text-[15px]">
-                {slide.subtitle}
+            {copy.subtitle && (
+              <p
+                className="hidden max-w-[26ch] line-clamp-2 text-[12px] leading-[1.2] text-white/72 min-[390px]:block sm:max-w-[30ch] sm:text-[13px] md:text-[14px]"
+                data-home-slide-subtitle="event"
+              >
+                {copy.subtitle}
               </p>
             )}
           </div>
@@ -645,6 +752,8 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
 }
 
 function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide }) {
+  const copy = getChampionShowcaseOverlayCopy(slide);
+
   return (
     <article className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[#1b1826] shadow-[0_14px_28px_rgba(15,23,42,0.12)] sm:rounded-[26px]">
       <div className="relative aspect-[16/9] w-full">
@@ -658,25 +767,37 @@ function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide 
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,10,21,0.03)_0%,rgba(14,10,21,0.1)_34%,rgba(14,10,21,0.38)_60%,rgba(14,10,21,0.86)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[58%] bg-[radial-gradient(circle_at_bottom,rgba(251,191,36,0.10),transparent_66%)]" />
         <div
-          className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5"
+          className="relative z-10 flex h-full flex-col justify-end p-3 text-white sm:p-4 md:p-5"
           data-home-slide-copy="champion"
         >
-          <div className="flex max-w-[22rem] flex-col gap-1.5 sm:max-w-[28rem] sm:gap-2">
+          <div className="flex max-w-[74%] flex-col gap-1 sm:max-w-[70%] sm:gap-1.5 md:max-w-[68%]">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="inline-flex rounded-full bg-amber-300/12 px-2.5 py-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-amber-50/92 ring-1 ring-amber-200/16 backdrop-blur-[2px] sm:px-3">
-                {slide.seasonLabel}
+              <span
+                className="inline-flex rounded-full bg-amber-300/12 px-2 py-1 text-[10px] font-semibold leading-none tracking-[0.14em] uppercase text-amber-50/90 ring-1 ring-amber-200/16 backdrop-blur-[2px] sm:px-2.5 sm:text-[11px]"
+                data-home-slide-badge="champion-season"
+              >
+                {copy.seasonLabel}
               </span>
-              <Crown className="h-3.5 w-3.5 text-amber-300/90 sm:h-4 sm:w-4" aria-hidden />
+              <Crown className="h-3 w-3 text-amber-300/90 sm:h-3.5 sm:w-3.5" aria-hidden />
             </div>
-            <p className="line-clamp-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-white/68 sm:text-[11px]">
-              {slide.title}
+            <p
+              className="line-clamp-1 text-[10px] font-semibold tracking-[0.14em] uppercase text-white/66 sm:text-[11px]"
+              data-home-slide-label="champion"
+            >
+              {copy.label}
             </p>
-            <h3 className="line-clamp-2 max-w-[18ch] text-[1.3rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[1.7rem] md:text-[2rem]">
-              {slide.championTeamName}
+            <h3
+              className="line-clamp-2 max-w-[18ch] text-[1.06rem] font-extrabold leading-[1.1] tracking-[-0.015em] sm:text-[1.38rem] md:text-[1.6rem]"
+              data-home-slide-title="champion"
+            >
+              {copy.title}
             </h3>
-            {slide.subtitle && (
-              <p className="line-clamp-2 max-w-[32rem] text-[13px] leading-[1.45] text-white/78 sm:text-sm md:text-[15px]">
-                {slide.subtitle}
+            {copy.subtitle && (
+              <p
+                className="hidden max-w-[26ch] line-clamp-1 text-[12px] leading-[1.2] text-white/72 min-[390px]:block sm:max-w-[30ch] sm:text-[13px] md:text-[14px]"
+                data-home-slide-subtitle="champion"
+              >
+                {copy.subtitle}
               </p>
             )}
           </div>
@@ -740,21 +861,27 @@ function HomepageSlideMedia({
 
 function HomepageSlideCta({ href, label }: { href: string; label: string }) {
   const className =
-    "mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/16 backdrop-blur-[2px] transition-colors hover:bg-white/16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:mt-4 sm:px-3.5 sm:py-2 sm:text-sm";
+    "mt-2.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/16 backdrop-blur-[2px] transition-colors hover:bg-white/16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:mt-3 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[12px] md:text-[13px]";
 
   if (isExternalHomepageHref(href)) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        data-home-slide-cta="true"
+      >
         <span>{label}</span>
-        <ArrowRight className="h-4 w-4" aria-hidden />
+        <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden />
       </a>
     );
   }
 
   return (
-    <Link to={href} className={className}>
+    <Link to={href} className={className} data-home-slide-cta="true">
       <span>{label}</span>
-      <ArrowRight className="h-4 w-4" aria-hidden />
+      <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden />
     </Link>
   );
 }
