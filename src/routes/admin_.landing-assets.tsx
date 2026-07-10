@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { LandingContentAdminSection } from "@/features/admin/landing/LandingContentAdminSection";
 import { getAdminToken } from "@/lib/admin-auth";
 
@@ -48,15 +49,17 @@ export function LandingContentRoutePanel({
 
   return (
     <AdminShell currentPath={currentPath} title={copy.title} subtitle={copy.subtitle}>
-      <LandingContentAdminSection
-        view={view}
-        showViewSwitcher={false}
-        onViewChange={(nextView) => {
-          void navigate({
-            to: nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
-          });
-        }}
-      />
+      <RouteErrorBoundary>
+        <LandingContentAdminSection
+          view={view}
+          showViewSwitcher={false}
+          onViewChange={(nextView) => {
+            void navigate({
+              to: nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
+            });
+          }}
+        />
+      </RouteErrorBoundary>
     </AdminShell>
   );
 }

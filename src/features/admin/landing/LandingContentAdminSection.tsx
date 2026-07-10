@@ -172,7 +172,7 @@ export function LandingContentAdminSection({
   ) as { sections: LandingAssetRow[]; upcomingEventSlides: UpcomingEventSlideRow[] } | undefined;
 
   const assets = adminLandingData?.sections;
-  const upcomingEventSlides = adminLandingData?.upcomingEventSlides;
+  const upcomingEventSlides = adminLandingData?.upcomingEventSlides ?? [];
   // static analysis test compatibility marker:
   // anyApi.landingAssets.listUpcomingEventAdmin
   const upcomingEventInitialization = useQuery(

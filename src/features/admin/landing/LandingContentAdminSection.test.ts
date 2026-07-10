@@ -40,4 +40,24 @@ describe("LandingContentAdminSection", () => {
     expect(source).toContain("const safeSlides = slides ?? []");
     expect(source).toContain("safeSlides.map((slide, index)");
   });
+
+  it("wraps UpcomingEventAdminSection in a RouteErrorBoundary so one section crash cannot take down the whole page", () => {
+    expect(source).toContain("RouteErrorBoundary");
+    expect(source).toContain("<RouteErrorBoundary fallback={null}>");
+    expect(source).toContain("</RouteErrorBoundary>");
+  });
+
+  it("falls back to empty array when upcomingEventSlides is undefined from production backend", () => {
+    expect(source).toContain("upcomingEventSlides ?? []");
+  });
+
+  it("does not assume sortOrder or isActive exist on legacy slides", () => {
+    expect(source).toContain("slide.sortOrder + 1");
+    expect(source).toContain("slide.isActive");
+  });
+
+  it("renders a loading state for slides when data has not loaded yet", () => {
+    expect(source).toContain("slides === undefined");
+    expect(source).toContain("Memuat slide Upcoming Event");
+  });
 });

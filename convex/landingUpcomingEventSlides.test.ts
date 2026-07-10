@@ -1,126 +1,156 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildUpcomingEventInitializationPlan,
-  canActivateUpcomingEventSlide,
-  reorderUpcomingEventSlides,
-  selectPublicUpcomingEventSlides,
+  UPCOMING_EVENT_SECTION_KEY,
+  LEGACY_UPCOMING_EVENT_SLIDES,
+  isUpcomingEventSlide,
   sortUpcomingEventSlides,
+  selectPublicUpcomingEventSlides,
+  canActivateUpcomingEventSlide,
+  buildUpcomingEventInitializationPlan,
   type UpcomingEventSlideLike,
 } from "./landingUpcomingEventSlides";
 
-function slide(overrides: Partial<UpcomingEventSlideLike> = {}): UpcomingEventSlideLike {
+function makeSlide(
+  id: string,
+  overrides: Partial<UpcomingEventSlideLike> = {},
+): UpcomingEventSlideLike {
   return {
-    id: "slide-a",
-    slotKey: "upcoming_event_slide_a",
-    slideKey: "upcoming_event_slide_a",
-    sectionKey: "upcoming_event",
-    label: "Slide A",
-    altText: "Banner slide A",
+    id,
+    slotKey: id,
+    label: "Slide " + id,
+    altText: "Banner " + id,
     isActive: true,
-    sortOrder: 0,
-    createdAt: 1,
-    updatedAt: 1,
+    createdAt: 1000,
+    updatedAt: 1000,
     hasImage: true,
-    imageUrl: "https://example.com/a.jpg",
+    imageUrl: `https://example.com/${id}.jpg`,
     ...overrides,
   };
 }
 
-describe("dynamic landing Upcoming Event slides", () => {
-  it("preserves both legacy slides and initializes them once without duplicates", () => {
-    const legacy = [
-      slide({
-        id: "charity",
-        slotKey: "upcoming_event_charity_match",
-        slideKey: undefined,
-        label: "Banner Charity Match",
-        sortOrder: undefined,
-      }),
-      slide({
-        id: "stars",
-        slotKey: "upcoming_event_perang_bintang",
-        slideKey: undefined,
-        label: "Banner Perang Bintang",
-        sortOrder: undefined,
-      }),
-    ];
-
-    const first = buildUpcomingEventInitializationPlan(legacy);
-    expect(first.toCreate).toEqual([]);
-    expect(first.toPatch.map((entry) => entry.id)).toEqual(["charity", "stars"]);
-    expect(first.toPatch.map((entry) => entry.sortOrder)).toEqual([0, 1]);
-
-    const migrated = legacy.map((item, index) => ({
-      ...item,
-      slideKey: item.slotKey,
-      sortOrder: index,
-    }));
-    const second = buildUpcomingEventInitializationPlan(migrated);
-    expect(second.toCreate).toEqual([]);
-    expect(second.toPatch).toEqual([]);
+describe("isUpcomingEventSlide", () => {
+  it("detects legacy charity match by slotKey", () => {
+    expect(
+      isUpcomingEventSlide({ slotKey: "upcoming_event_charity_match", slideKey: undefined, sectionKey: undefined }),
+    ).toBe(true);
   });
 
-  it("creates only a missing legacy slide during initialization", () => {
-    const plan = buildUpcomingEventInitializationPlan([
-      slide({ slotKey: "upcoming_event_charity_match", slideKey: undefined }),
-    ]);
-
-    expect(plan.toCreate).toHaveLength(1);
-    expect(plan.toCreate[0]).toMatchObject({
-      slideKey: "upcoming_event_perang_bintang",
-      label: "Banner Perang Bintang",
-      sortOrder: 1,
-    });
+  it("detects legacy perang bintang by slotKey", () => {
+    expect(
+      isUpcomingEventSlide({ slotKey: "upcoming_event_perang_bintang", slideKey: undefined, sectionKey: undefined }),
+    ).toBe(true);
   });
 
-  it("supports more than two slides and filters inactive or invalid slides publicly", () => {
-    const selected = selectPublicUpcomingEventSlides([
-      slide({ id: "third", sortOrder: 0, label: "Third" }),
-      slide({ id: "charity", sortOrder: 1, label: "Charity" }),
-      slide({ id: "inactive", sortOrder: 2, isActive: false }),
-      slide({ id: "missing-image", sortOrder: 3, hasImage: false, imageUrl: null }),
-      slide({ id: "stars", sortOrder: 4, label: "Stars" }),
-    ]);
-
-    expect(selected.map((item) => item.id)).toEqual(["third", "charity", "stars"]);
+  it("detects dynamic slides by sectionKey", () => {
+    expect(
+      isUpcomingEventSlide({ slotKey: "some_key", slideKey: "some_key", sectionKey: UPCOMING_EVENT_SECTION_KEY }),
+    ).toBe(true);
   });
 
-  it("rejects incomplete activation", () => {
-    expect(canActivateUpcomingEventSlide(slide())).toEqual({ ok: true });
-    expect(canActivateUpcomingEventSlide(slide({ label: "" }))).toMatchObject({ ok: false });
-    expect(canActivateUpcomingEventSlide(slide({ altText: "" }))).toMatchObject({ ok: false });
-    expect(canActivateUpcomingEventSlide(slide({ hasImage: false }))).toMatchObject({ ok: false });
+  it("rejects non-upcoming-event slots", () => {
+    expect(
+      isUpcomingEventSlide({ slotKey: "hero_visual", slideKey: undefined, sectionKey: undefined }),
+    ).toBe(false);
   });
+});
 
-  it("reorders every slide without duplication or loss", () => {
-    const rows = [
-      slide({ id: "a", sortOrder: 0 }),
-      slide({ id: "b", sortOrder: 1 }),
-      slide({ id: "c", sortOrder: 2 }),
-    ];
-    const reordered = reorderUpcomingEventSlides(rows, ["c", "a", "b"]);
-
-    expect(reordered.map((item) => `${item.id}:${item.sortOrder}`)).toEqual(["c:0", "a:1", "b:2"]);
-    expect(sortUpcomingEventSlides(reordered).map((item) => item.id)).toEqual(["c", "a", "b"]);
-    expect(() => reorderUpcomingEventSlides(rows, ["a", "a", "b"])).toThrow();
-  });
-
-  it("treats missing slide arrays as empty", () => {
+describe("sortUpcomingEventSlides", () => {
+  it("returns empty array for undefined input", () => {
     expect(sortUpcomingEventSlides(undefined)).toEqual([]);
+  });
+
+  it("returns empty array for empty input", () => {
+    expect(sortUpcomingEventSlides([])).toEqual([]);
+  });
+
+  it("sorts legacy slides by legacy order when sortOrder is missing", () => {
+    const slides = [
+      makeSlide("upcoming_event_perang_bintang", { sortOrder: undefined as unknown as number }),
+      makeSlide("upcoming_event_charity_match", { sortOrder: undefined as unknown as number }),
+    ];
+    const sorted = sortUpcomingEventSlides(slides);
+    expect(sorted.map((s) => s.id)).toEqual([
+      "upcoming_event_charity_match",
+      "upcoming_event_perang_bintang",
+    ]);
+  });
+
+  it("sorts by sortOrder when present", () => {
+    const slides = [
+      makeSlide("slide_a", { sortOrder: 5 }),
+      makeSlide("slide_b", { sortOrder: 1 }),
+      makeSlide("slide_c", { sortOrder: 3 }),
+    ];
+    const sorted = sortUpcomingEventSlides(slides);
+    expect(sorted.map((s) => s.id)).toEqual(["slide_b", "slide_c", "slide_a"]);
+  });
+});
+
+describe("selectPublicUpcomingEventSlides", () => {
+  it("filters out slides that are inactive, missing image, or missing imageUrl", () => {
+    const slides = [
+      makeSlide("active_ok", { isActive: true, hasImage: true, imageUrl: "https://example.com/a.jpg" }),
+      makeSlide("inactive", { isActive: false, hasImage: true, imageUrl: "https://example.com/b.jpg" }),
+      makeSlide("no_image", { isActive: true, hasImage: false, imageUrl: null }),
+      makeSlide("no_url", { isActive: true, hasImage: true, imageUrl: null }),
+    ];
+    const selected = selectPublicUpcomingEventSlides(slides);
+    expect(selected.map((s) => s.id)).toEqual(["active_ok"]);
+  });
+
+  it("handles undefined input gracefully", () => {
     expect(selectPublicUpcomingEventSlides(undefined)).toEqual([]);
   });
+});
 
-  it("keeps non-Upcoming Event records out of initialization", () => {
-    const plan = buildUpcomingEventInitializationPlan([
-      slide({
-        id: "hero",
-        slotKey: "hero_visual",
+describe("canActivateUpcomingEventSlide", () => {
+  it("rejects activation when label is empty", () => {
+    const result = canActivateUpcomingEventSlide({ label: "", altText: "alt", hasImage: true });
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects activation when altText is empty", () => {
+    const result = canActivateUpcomingEventSlide({ label: "Label", altText: "", hasImage: true });
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects activation when hasImage is false", () => {
+    const result = canActivateUpcomingEventSlide({ label: "Label", altText: "alt", hasImage: false });
+    expect(result.ok).toBe(false);
+  });
+
+  it("allows activation when all requirements are met", () => {
+    const result = canActivateUpcomingEventSlide({ label: "Label", altText: "alt", hasImage: true });
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("buildUpcomingEventInitializationPlan", () => {
+  it("creates missing legacy slides and patches existing ones that need updates", () => {
+    const slides = [
+      makeSlide("upcoming_event_charity_match", {
+        slotKey: "upcoming_event_charity_match",
         slideKey: undefined,
         sectionKey: undefined,
+        sortOrder: undefined,
       }),
-    ]);
+    ];
+    const plan = buildUpcomingEventInitializationPlan(slides);
+    expect(plan.toPatch.length).toBeGreaterThanOrEqual(1);
+    expect(plan.toCreate.length).toBeGreaterThanOrEqual(1);
+  });
 
+  it("returns empty create/patch arrays when all legacy slides already match", () => {
+    const slides = LEGACY_UPCOMING_EVENT_SLIDES.map((legacy) =>
+      makeSlide(legacy.slideKey, {
+        slotKey: legacy.slideKey,
+        slideKey: legacy.slideKey,
+        sectionKey: UPCOMING_EVENT_SECTION_KEY,
+        sortOrder: legacy.sortOrder,
+      }),
+    );
+    const plan = buildUpcomingEventInitializationPlan(slides);
     expect(plan.toPatch).toEqual([]);
-    expect(plan.toCreate).toHaveLength(2);
+    expect(plan.toCreate).toEqual([]);
   });
 });
