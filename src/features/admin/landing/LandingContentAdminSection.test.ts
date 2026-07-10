@@ -43,7 +43,7 @@ describe("LandingContentAdminSection", () => {
 
   it("wraps UpcomingEventAdminSection in a RouteErrorBoundary so one section crash cannot take down the whole page", () => {
     expect(source).toContain("RouteErrorBoundary");
-    expect(source).toContain("<RouteErrorBoundary fallback={null}>");
+    expect(source).toContain("Data Upcoming Event belum berhasil dimuat.");
     expect(source).toContain("</RouteErrorBoundary>");
   });
 
@@ -52,7 +52,7 @@ describe("LandingContentAdminSection", () => {
   });
 
   it("does not assume sortOrder or isActive exist on legacy slides", () => {
-    expect(source).toContain("slide.sortOrder + 1");
+    expect(source).toContain("(slide?.sortOrder ?? 0) + 1");
     expect(source).toContain("slide.isActive");
   });
 

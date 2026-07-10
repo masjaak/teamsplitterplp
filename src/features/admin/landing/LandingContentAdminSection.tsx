@@ -513,7 +513,20 @@ export function LandingContentAdminSection({
               {groupedAssets.map((group) => (
                 <section key={group.section} className="space-y-3">
                   {group.section === "Upcoming Event" ? (
-                    <RouteErrorBoundary fallback={null}>
+                    <RouteErrorBoundary
+                      fallback={
+                        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-5 text-sm text-rose-700">
+                          <p className="font-bold">Data Upcoming Event belum berhasil dimuat.</p>
+                          <button
+                            type="button"
+                            onClick={() => window.location.reload()}
+                            className="mt-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                          >
+                            Coba lagi
+                          </button>
+                        </div>
+                      }
+                    >
                       <UpcomingEventAdminSection
                         adminToken={adminToken}
                         slides={upcomingEventSlides}
@@ -984,7 +997,7 @@ function UpcomingEventSlideEditor({
   }
 
   const disabled = busy !== null;
-  const displayName = label.trim() || slide.label.trim() || "Slide tanpa nama";
+  const displayName = (label ?? "").trim() || (slide?.label ?? "").trim() || "Slide tanpa nama";
 
   return (
     <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
@@ -1018,7 +1031,7 @@ function UpcomingEventSlideEditor({
           </div>
           <h3 className="text-base font-bold text-[var(--ink)]">{displayName}</h3>
           <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
-            Ratio rekomendasi: 16:7 · Urutan {slide.sortOrder + 1}
+            Ratio rekomendasi: 16:7 · Urutan {(slide?.sortOrder ?? 0) + 1}
           </p>
           <Field label="Slot label">
             <input

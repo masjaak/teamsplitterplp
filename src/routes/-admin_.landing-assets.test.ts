@@ -7,12 +7,12 @@ const source = readFileSync(
 );
 
 describe("admin/landing-assets route", () => {
-  it("imports RouteErrorBoundary to isolate crashes from the admin shell", () => {
-    expect(source).toContain("RouteErrorBoundary");
+  it("imports LandingAssetsBoundary to isolate crashes from the admin shell", () => {
+    expect(source).toContain("LandingAssetsBoundary");
   });
 
-  it("wraps LandingContentAdminSection in RouteErrorBoundary inside AdminShell", () => {
-    expect(source).toContain("<RouteErrorBoundary>");
-    expect(source).toContain("</RouteErrorBoundary>");
+  it("wraps LandingContentAdminSection in LandingAssetsBoundary inside AdminShell", () => {
+    expect(source).toContain("<LandingAssetsBoundary>");
+    expect(source).toContain("</LandingAssetsBoundary>");
   });
 });

@@ -30,6 +30,7 @@ import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as landingAssetDefinitions from "../landingAssetDefinitions.js";
 import type * as landingAssets from "../landingAssets.js";
 import type * as landingStats from "../landingStats.js";
+import type * as landingUpcomingEventSlides from "../landingUpcomingEventSlides.js";
 import type * as lib_memberDatabaseAdminCore from "../lib/memberDatabaseAdminCore.js";
 import type * as lib_publicReviewModeration from "../lib/publicReviewModeration.js";
 import type * as lib_publicReviewRoles from "../lib/publicReviewRoles.js";
@@ -102,6 +103,7 @@ declare const fullApi: ApiFromModules<{
   landingAssetDefinitions: typeof landingAssetDefinitions;
   landingAssets: typeof landingAssets;
   landingStats: typeof landingStats;
+  landingUpcomingEventSlides: typeof landingUpcomingEventSlides;
   "lib/memberDatabaseAdminCore": typeof lib_memberDatabaseAdminCore;
   "lib/publicReviewModeration": typeof lib_publicReviewModeration;
   "lib/publicReviewRoles": typeof lib_publicReviewRoles;
