@@ -166,9 +166,8 @@ gh pr create --base main --head staging --title "Promote staging to prod"
 # After PR review + merge:
 git checkout main
 git pull origin main
-# Vercel auto-deploys prod from main.
-# Convex deploys to prod via:
-npx convex deploy --yes  # uses .env.local default = prod
+# First run the mandatory release gate.
+npm run release:check
 ```
 
 If the merge changed the **schema**, deploy Convex prod **before**
@@ -180,6 +179,7 @@ npx convex deploy --yes
 
 # 2. Vercel prod redeploy (Deployments → ⋯ → Redeploy on main)
 #    or just push an empty commit to retrigger
+# 3. Run the post-deploy browser smoke as documented in docs/RELEASE.md
 ```
 
 ---

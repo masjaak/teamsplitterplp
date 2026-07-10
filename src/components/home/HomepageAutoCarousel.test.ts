@@ -19,8 +19,9 @@ const homeSource = readFileSync(new URL("../HomeTab.tsx", import.meta.url), "utf
 
 function renderCarousel(slideCount: number) {
   const slides = Array.from({ length: slideCount }, (_, index) => `Slide ${index + 1}`);
+  const StringCarousel = HomepageAutoCarousel<string>;
   return renderToStaticMarkup(
-    React.createElement(HomepageAutoCarousel, {
+    React.createElement(StringCarousel, {
       slides,
       ariaLabel: "Test carousel",
       getDotLabel: (_slide: string, index: number) => `Tampilkan item ${index + 1}`,

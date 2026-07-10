@@ -1,21 +1,17 @@
 #!/usr/bin/env node
-// Smoke gate for routes that must not collapse into the global route
-// fallback. Defaults to fast HTTP checks so it is reliable in local/CI
-// shells. Set PLP_SMOKE_BROWSER=1 to run the same routes through headless
-// Chrome and verify hydration in environments where Chrome exits cleanly.
-
+import { spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
-
-const BASE_URL = process.env.PLP_SMOKE_BASE_URL ?? "http://localhost:8080";
-const ROUTES = ["/", "/admin", "/home", "/profile", "/sign-in", "/sign-up"];
-const FALLBACK_MARKERS = [
-  "Halaman ini lagi ada kendala",
-  "This page didn&#39;t load",
-  "This page didn't load",
-];
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  CRITICAL_ROUTES,
+  evaluateRouteHealth,
+  formatConsoleArguments,
+  isFailedResourceEvent,
+  redactDiagnostic,
+} from "./route-smoke-lib.mjs";
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
@@ -26,50 +22,175 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium-browser",
 ].filter(Boolean);
 
-function findChrome() {
-  return CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
 }
 
-function routeUrl(route) {
-  return new URL(route, BASE_URL).toString();
-}
-
-function hasFallback(html) {
-  return FALLBACK_MARKERS.some((marker) => html.includes(marker));
-}
-
-function assertHealthyDom(route, html, mode) {
-  if (hasFallback(html)) {
-    throw new Error(`${route} rendered the global error fallback`);
+async function waitForUrl(url, label, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return response;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(200);
   }
-  if (mode === "chrome" && !html.includes('data-plp-hydrated="true"')) {
-    throw new Error(`${route} did not finish client hydration`);
-  }
+  throw new Error(`${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`);
 }
 
-function fetchRoute(route) {
-  const result = spawnSync(
-    "curl",
-    ["-sS", "-L", "-w", "\n__HTTP_STATUS__:%{http_code}", routeUrl(route)],
-    { encoding: "utf8", timeout: 15000, maxBuffer: 8 * 1024 * 1024 },
+function createCdpClient(webSocketUrl) {
+  const socket = new WebSocket(webSocketUrl);
+  const pending = new Map();
+  const listeners = new Set();
+  let nextId = 1;
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data));
+    if (message.id) {
+      const request = pending.get(message.id);
+      if (!request) return;
+      pending.delete(message.id);
+      if (message.error) request.reject(new Error(message.error.message));
+      else request.resolve(message.result);
+      return;
+    }
+    for (const listener of listeners) listener(message);
+  });
+  const ready = new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+  return {
+    ready,
+    onEvent(listener) {
+      listeners.add(listener);
+    },
+    async send(method, params = {}) {
+      await ready;
+      const id = nextId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        socket.send(JSON.stringify({ id, method, params }));
+      });
+    },
+    close() {
+      socket.close();
+    },
+  };
+}
+
+async function inspectRoute(debugPort, baseUrl, route) {
+  const targetResponse = await fetch(
+    `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent("about:blank")}`,
+    { method: "PUT" },
   );
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${route} curl exited with ${result.status}: ${result.stderr.slice(0, 500)}`);
+  if (!targetResponse.ok) throw new Error(`${route}: Chrome could not create a page target`);
+  const target = await targetResponse.json();
+  const cdp = createCdpClient(target.webSocketDebuggerUrl);
+  const events = [];
+  const requestUrls = new Map();
+  let navigationCount = 0;
+  let loadFinished = false;
+  cdp.onEvent(({ method, params }) => {
+    if (method === "Page.loadEventFired") loadFinished = true;
+    if (method === "Page.frameNavigated" && !params.frame.parentId) navigationCount += 1;
+    if (method === "Runtime.consoleAPICalled" && params.type === "error") {
+      events.push(`console.error: ${formatConsoleArguments(params.args)}`);
+    }
+    if (method === "Runtime.exceptionThrown") {
+      events.push(`uncaught page error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
+    }
+    if (method === "Network.requestWillBeSent") {
+      requestUrls.set(params.requestId, params.request.url);
+    }
+    if (method === "Log.entryAdded" && params.entry.level === "error") {
+      events.push(`browser error: ${params.entry.text}`);
+    }
+    if (method === "Network.loadingFailed" && isFailedResourceEvent(params)) {
+      events.push(
+        `failed resource: ${params.errorText} ${requestUrls.get(params.requestId) ?? "unknown URL"}`,
+      );
+    }
+    if (
+      method === "Network.responseReceived" &&
+      params.response.status >= 400 &&
+      /convex\.cloud|convex\.site/.test(params.response.url)
+    ) {
+      events.push(`failed Convex request: HTTP ${params.response.status} ${params.response.url}`);
+    }
+    if (method === "Network.webSocketFrameReceived") {
+      const payload = params.response?.payloadData ?? "";
+      if (/Function not found|ConvexError|ArgumentValidationError|Server Error/i.test(payload)) {
+        events.push(`failed Convex websocket response: ${payload.slice(0, 500)}`);
+      }
+    }
+  });
+
+  try {
+    await Promise.all([
+      cdp.send("Page.enable"),
+      cdp.send("Runtime.enable"),
+      cdp.send("Network.enable"),
+      cdp.send("Log.enable"),
+    ]);
+    await cdp.send("Page.navigate", { url: new URL(route, baseUrl).toString() });
+    const deadline = Date.now() + 20000;
+    let state = { text: "", hydrated: false };
+    while (Date.now() < deadline) {
+      if (loadFinished) {
+        const evaluation = await cdp.send("Runtime.evaluate", {
+          expression: `JSON.stringify({text: document.body?.innerText ?? "", hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
+          returnByValue: true,
+        });
+        state = JSON.parse(evaluation.result?.value ?? '{"text":"","hydrated":false}');
+        if (state.hydrated) break;
+      }
+      await delay(200);
+    }
+    return evaluateRouteHealth({ route, ...state, events, navigationCount });
+  } finally {
+    cdp.close();
+    await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`).catch(() => undefined);
   }
-  const marker = "\n__HTTP_STATUS__:";
-  const markerIndex = result.stdout.lastIndexOf(marker);
-  const html = markerIndex >= 0 ? result.stdout.slice(0, markerIndex) : result.stdout;
-  const status = markerIndex >= 0 ? result.stdout.slice(markerIndex + marker.length).trim() : "000";
-  if (!/^2\d\d$/.test(status)) {
-    throw new Error(`${route} returned HTTP ${status}`);
-  }
-  assertHealthyDom(route, html, "http");
 }
 
-function chromeRoute(chrome, route) {
-  const userDataDir = join(tmpdir(), `plp-route-smoke-${Date.now()}-${route.replace(/\W/g, "_")}`);
-  const result = spawnSync(
+const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+if (!chrome) {
+  console.error("❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.");
+  process.exit(1);
+}
+
+const previewPort = process.env.PLP_SMOKE_BASE_URL ? null : await getFreePort();
+const baseUrl = process.env.PLP_SMOKE_BASE_URL ?? `http://127.0.0.1:${previewPort}`;
+const debugPort = await getFreePort();
+const userDataDir = join(tmpdir(), `plp-release-smoke-${process.pid}`);
+let preview;
+let browser;
+
+try {
+  if (previewPort) {
+    preview = spawn("npm", ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)], {
+      cwd: process.cwd(),
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    });
+    await waitForUrl(baseUrl, "production preview");
+  } else {
+    await waitForUrl(baseUrl, "configured smoke target");
+  }
+
+  browser = spawn(
     chrome,
     [
       "--headless=new",
@@ -77,55 +198,48 @@ function chromeRoute(chrome, route) {
       "--disable-background-networking",
       "--disable-component-update",
       "--no-first-run",
+      "--no-default-browser-check",
+      `--remote-debugging-port=${debugPort}`,
       `--user-data-dir=${userDataDir}`,
-      "--virtual-time-budget=12000",
-      "--dump-dom",
-      routeUrl(route),
+      "about:blank",
     ],
-    { encoding: "utf8", timeout: 20000, maxBuffer: 8 * 1024 * 1024 },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
-  rmSync(userDataDir, { recursive: true, force: true });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${route} Chrome exited with ${result.status}: ${result.stderr.slice(0, 500)}`);
-  }
-  assertHealthyDom(route, result.stdout, "chrome");
-}
+  await waitForUrl(`http://127.0.0.1:${debugPort}/json/version`, "Chrome DevTools");
 
-const browserMode = process.env.PLP_SMOKE_BROWSER === "1";
-const chrome = browserMode ? findChrome() : null;
-const failures = [];
-
-if (chrome) {
-  for (const route of ROUTES) {
+  const failures = [];
+  for (const route of CRITICAL_ROUTES) {
     try {
-      chromeRoute(chrome, route);
-      console.log(`✅ ${route} hydrated without global fallback`);
-    } catch (err) {
-      failures.push(err instanceof Error ? err.message : String(err));
+      const routeFailures = await inspectRoute(debugPort, baseUrl, route);
+      if (routeFailures.length) failures.push(...routeFailures);
+      else console.log(`✅ ${route} rendered, hydrated, and stayed runtime-clean`);
+    } catch (error) {
+      failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-} else if (browserMode) {
-  console.warn("⚠️  PLP_SMOKE_BROWSER=1 but Chrome was not found; falling back to HTTP checks.");
-}
 
-if (!chrome) {
-  for (const route of ROUTES) {
-    try {
-      fetchRoute(route);
-      console.log(`✅ ${route} returned HTTP 200 without fallback marker`);
-    } catch (err) {
-      failures.push(err instanceof Error ? err.message : String(err));
-    }
+  if (failures.length) {
+    console.error("❌ browser route smoke failed:");
+    for (const failure of failures) console.error(`   - ${redactDiagnostic(failure)}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`✅ browser route smoke passed for ${CRITICAL_ROUTES.length} critical routes.`);
   }
+} finally {
+  if (browser) {
+    browser.kill("SIGTERM");
+    await Promise.race([new Promise((resolve) => browser.once("exit", resolve)), delay(3000)]);
+  }
+  if (preview) {
+    if (process.platform === "win32") preview.kill("SIGTERM");
+    else {
+      try {
+        process.kill(-preview.pid, "SIGTERM");
+      } catch {
+        preview.kill("SIGTERM");
+      }
+    }
+    await Promise.race([new Promise((resolve) => preview.once("exit", resolve)), delay(3000)]);
+  }
+  rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
-
-if (failures.length > 0) {
-  console.error("❌ route smoke failed:");
-  for (const failure of failures) console.error(`   - ${failure}`);
-  process.exit(1);
-}
-
-console.log(
-  `✅ route smoke passed for ${ROUTES.length} routes using ${chrome ? "Chrome" : "HTTP"}.`,
-);

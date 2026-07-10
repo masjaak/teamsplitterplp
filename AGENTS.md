@@ -60,37 +60,12 @@ Both rules are enforced by static-scan tests:
 - `src/lib/clientErrorHandling.test.ts` — fails if any `src/` file uses
   `e instanceof Error ? e.message`.
 
-## 3. Vercel build is atomic with Convex deploy
+## 3. Release validation and deploy order
 
-`vercel.json` runs:
-
-```
-npx convex deploy --cmd 'npm run build'
-```
-
-This pushes `convex/` (schema + functions) to the production Convex
-deployment **first**, then runs the Vite build. Either both halves ship
-together or the deploy aborts. A green Vercel deploy means Convex is in
-sync.
-
-Required Vercel environment variable: **`CONVEX_DEPLOY_KEY`** (Production
-scope). Generate it once from the Convex dashboard:
-
-1. Open <https://dashboard.convex.dev/> → your project.
-2. **Settings → Deploy Keys → Generate Production Deploy Key**.
-3. Copy the value. In Vercel: **Settings → Environment Variables → Add**
-   - Name: `CONVEX_DEPLOY_KEY`
-   - Value: the key you just generated
-   - Environment: **Production** (and Preview, if you want preview branches
-     to deploy to a Convex preview deployment too)
-4. Save.
-
-Without this env var, the Vercel build fails immediately and tells you to
-set it. That's intentional — better to fail loud than to silently ship a
-frontend that talks to a backend running an older schema.
-
-The frontend env var `VITE_CONVEX_URL` should still match your production
-Convex deployment URL (e.g. `https://mellow-ermine-742.convex.cloud`).
+`npm run release:check` is mandatory before deployment. Vercel currently builds
+the frontend only; a green Vercel build does **not** prove that Convex is in
+sync. If the contract changed, deploy and verify compatible Convex functions
+before deploying the frontend. The canonical procedure is `docs/RELEASE.md`.
 
 ## 4. TDD — non-negotiable
 
@@ -120,10 +95,8 @@ implementation.
 1. `npm test` → green.
 2. `npm run typecheck` → clean.
 3. `npm run build` → green.
-4. If `convex/` changed, the next deploy will push schema + functions via
-   the Vercel build command. You don't need to run `npx convex deploy`
-   manually — but you can, to test changes against the live prod backend
-   before committing.
-5. `git diff` — sanity-scan for accidentally-committed secrets / `.env`.
+4. `npm run check:route-smoke` → critical routes hydrate without runtime errors.
+5. If the Convex contract changed, deploy and verify Convex before the frontend.
+6. `git diff --check` and a manual diff scan for secrets / `.env`.
 
 These are not optional. They have all caught real bugs in this codebase.

@@ -26,6 +26,9 @@ const STABLE_ROUTE_FILES = [
   "src/routes/admin.tsx", // /admin
   "src/routes/admin_.database-member.tsx", // /admin/database-member
   "src/routes/admin_.member-verification.tsx", // /admin/member-verification
+  "src/routes/admin_.review-approval.tsx", // /admin/review-approval
+  "src/routes/admin_.community-settings.tsx", // /admin/community-settings
+  "src/routes/admin_.landing-assets.tsx", // /admin/landing-assets
   "src/routes/admin_.backup.tsx", // /admin/backup (Backup Center)
   // Shell + gate that wrap member routes.
   "src/components/MobileShell.tsx",

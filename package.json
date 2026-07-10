@@ -13,11 +13,13 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && node scripts/check-convex-contract.mjs",
     "assets:pwa": "node scripts/generate-plp-notification-assets.mjs",
     "check:env-safety": "node scripts/check-env-safety.mjs",
     "check:routes": "node scripts/check-stable-routes.mjs",
-    "check:route-smoke": "node scripts/check-route-smoke.mjs"
+    "check:route-smoke": "node scripts/check-route-smoke.mjs",
+    "check:diff": "git diff --check",
+    "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "@clerk/tanstack-react-start": "^1.3.3",
