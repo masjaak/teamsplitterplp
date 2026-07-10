@@ -1,10 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  type CarouselApi,
-} from "../ui/carousel";
+import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "../ui/carousel";
+
+export function getVisibleIndicatorIndices(slideCount: number, activeIndex: number) {
+  const count = Math.max(0, Math.floor(slideCount));
+  if (count <= 1) return [];
+  if (count <= 3) return Array.from({ length: count }, (_, index) => index);
+
+  const safeActiveIndex = Math.min(Math.max(0, activeIndex), count - 1);
+  const windowStart = Math.min(Math.max(0, safeActiveIndex - 1), count - 3);
+  return [windowStart, windowStart + 1, windowStart + 2];
+}
 
 export function HomepageAutoCarousel<T>({
   slides,
@@ -48,6 +53,8 @@ export function HomepageAutoCarousel<T>({
     return <div>{renderSlide(slides[0], 0)}</div>;
   }
 
+  const visibleIndicatorIndices = getVisibleIndicatorIndices(slides.length, activeIndex);
+
   return (
     <div
       onMouseEnter={() => setIsPaused(true)}
@@ -72,30 +79,35 @@ export function HomepageAutoCarousel<T>({
             </CarouselItem>
           ))}
         </CarouselContent>
+        <div
+          className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-black/20 px-2 py-1.5 sm:bottom-4 sm:gap-2 sm:px-2.5"
+          aria-label={`${ariaLabel} selector`}
+          data-home-carousel-dots="true"
+          data-home-carousel-placement="inside"
+        >
+          {visibleIndicatorIndices.map((index) => {
+            const slide = slides[index];
+            const isActive = index === activeIndex;
+            return (
+              <button
+                key={index}
+                type="button"
+                aria-label={`Buka slide ${index + 1}: ${getDotLabel(slide, index)}`}
+                aria-pressed={isActive}
+                data-active={isActive ? "true" : "false"}
+                data-home-carousel-indicator={isActive ? "active" : "inactive"}
+                className={
+                  "h-1.5 rounded-full border-0 transition-[width,opacity,transform,background-color] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:h-2 " +
+                  (isActive
+                    ? "w-6 bg-white/95 opacity-100 sm:w-7"
+                    : "w-1.5 bg-white/55 opacity-60 hover:opacity-85 sm:w-2")
+                }
+                onClick={() => api?.scrollTo(index)}
+              />
+            );
+          })}
+        </div>
       </Carousel>
-
-      <div
-        className="mt-2.5 flex items-center justify-center gap-1.5 sm:mt-3 sm:gap-2"
-        aria-label={`${ariaLabel} selector`}
-        data-home-carousel-dots="true"
-      >
-        {slides.map((slide, index) => (
-          <button
-            key={index}
-            type="button"
-            aria-label={getDotLabel(slide, index)}
-            aria-pressed={index === activeIndex}
-            data-active={index === activeIndex ? "true" : "false"}
-            className={
-              "h-2 rounded-full border-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action)]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] sm:h-2.5 " +
-              (index === activeIndex
-                ? "w-6 bg-[var(--ink)]/90 sm:w-7"
-                : "w-2 bg-[var(--line-strong)]/70 hover:bg-[var(--ink-muted)]/55 sm:w-2.5")
-            }
-            onClick={() => api?.scrollTo(index)}
-          />
-        ))}
-      </div>
     </div>
   );
 }

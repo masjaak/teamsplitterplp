@@ -715,7 +715,7 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,13,20,0.03)_0%,rgba(8,13,20,0.08)_34%,rgba(8,13,20,0.34)_58%,rgba(8,13,20,0.82)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[56%] bg-[radial-gradient(circle_at_bottom,rgba(15,23,42,0.18),transparent_68%)]" />
         <div
-          className="relative z-10 flex h-full flex-col justify-end p-3 text-white sm:p-4 md:p-5"
+          className="relative z-10 flex h-full flex-col justify-end p-3 pb-9 text-white sm:p-4 sm:pb-10 md:p-5 md:pb-11"
           data-home-slide-copy="event"
         >
           <div className="flex max-w-[74%] flex-col gap-1 sm:max-w-[70%] sm:gap-1.5 md:max-w-[68%]">
@@ -767,7 +767,7 @@ function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide 
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,10,21,0.03)_0%,rgba(14,10,21,0.1)_34%,rgba(14,10,21,0.38)_60%,rgba(14,10,21,0.86)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[58%] bg-[radial-gradient(circle_at_bottom,rgba(251,191,36,0.10),transparent_66%)]" />
         <div
-          className="relative z-10 flex h-full flex-col justify-end p-3 text-white sm:p-4 md:p-5"
+          className="relative z-10 flex h-full flex-col justify-end p-3 pb-9 text-white sm:p-4 sm:pb-10 md:p-5 md:pb-11"
           data-home-slide-copy="champion"
         >
           <div className="flex max-w-[74%] flex-col gap-1 sm:max-w-[70%] sm:gap-1.5 md:max-w-[68%]">
