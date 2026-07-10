@@ -66,9 +66,12 @@ vi.mock("@/lib/member-display-name", () => ({
   getPreferredMemberDisplayName: () => "Bapak Test",
 }));
 
-vi.mock("@/lib/homepage-slides", () => ({
-  isExternalHomepageHref: (href?: string | null) => Boolean(href && /^https?:\/\//i.test(href)),
-}));
+vi.mock("@/lib/homepage-slides", async () => {
+  const actual = await vi.importActual<typeof import("../lib/homepage-slides")>(
+    "../lib/homepage-slides",
+  );
+  return actual;
+});
 
 vi.mock("@/lib/in-app-notifications", () => ({
   clearPlpAppBadge: vi.fn(),
@@ -235,11 +238,70 @@ describe("HomeTab homepage content", () => {
     expect(html).toContain('data-home-carousel-dots="true"');
   });
 
+  it("falls back to the legacy champion card when no managed showcase slides exist", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        championPhotoUrl: "https://cdn.example.com/legacy-champion.png",
+        championTeamName: "KREDIT IMMORTAL",
+        championCaption: "Juara Season 2",
+        championShowcases: [],
+      },
+    });
+
+    expect(html).not.toContain('data-home-champion-section="true"');
+    expect(html).toContain("KREDIT IMMORTAL");
+    expect(html).toContain("Juara Season 2");
+  });
+
+  it("hides the champion section safely when no managed or legacy fallback data exists", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        championPhotoUrl: null,
+        championTeamName: null,
+        championCaption: null,
+        championShowcases: [],
+      },
+    });
+
+    expect(html).not.toContain('data-home-champion-section="true"');
+    expect(html).not.toContain("Hall of Fame");
+    expect(html).not.toContain("Juara Komunitas");
+  });
+
   it("does not crash when upcomingEvents is undefined or malformed", () => {
     const html = renderHomeTab({
       settings: {
         ...baseSettings,
         upcomingEvents: undefined,
+      },
+    });
+
+    expect(html).toContain("Halo, Bapak Test");
+    expect(html).not.toContain('data-home-upcoming-section="true"');
+  });
+
+  it("ignores active slides without images instead of crashing the homepage", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        upcomingEvents: [
+          {
+            id: "event-1",
+            title: "Imageless",
+            subtitle: null,
+            imageUrl: null,
+            mobileImageUrl: null,
+            badge: null,
+            ctaLabel: null,
+            ctaHref: null,
+            isActive: true,
+            sortOrder: 1,
+            startsAt: null,
+            endsAt: null,
+          },
+        ],
       },
     });
 
@@ -272,5 +334,12 @@ describe("HomeTab homepage content", () => {
 
     expect(html).toContain("No CTA");
     expect(html).not.toContain("CTA Unik");
+  });
+
+  it("does not expose raw Clerk identifiers in homepage markup", () => {
+    const html = renderHomeTab();
+
+    expect(html).not.toContain("user_1");
+    expect(html).not.toContain("bapak@example.com");
   });
 });

@@ -88,20 +88,146 @@ type SettingsResponse = {
   championShowcases: AdminChampionShowcaseSlide[];
 };
 
-function AdminCommunityRoute() {
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return getAdminToken() !== null;
+type PartialSettingsResponse = Partial<SettingsResponse> | null | undefined;
+
+const EMPTY_SETTINGS: SettingsResponse = {
+  heroImageUrl: null,
+  introText: null,
+  sosmedLinks: [],
+  adminWhatsappNumber: null,
+  championPhotoUrl: null,
+  championTeamName: null,
+  championCaption: null,
+  upcomingEvents: [],
+  championShowcases: [],
+};
+
+function getOptionalString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function normalizeSosmedLinks(input: unknown): SosmedEntry[] {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const platform = getOptionalString((entry as SosmedEntry).platform);
+    const username = getOptionalString((entry as SosmedEntry).username);
+    const url = getOptionalString((entry as SosmedEntry).url);
+    if (!platform || username === null || url === null) return [];
+    return [{ platform, username, url }];
   });
+}
+
+function normalizeUpcomingSlides(input: unknown): AdminUpcomingEventSlide[] {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const slide = entry as Partial<AdminUpcomingEventSlide>;
+    return [
+      {
+        id:
+          getOptionalString(slide.id) ??
+          `legacy-upcoming-${index + 1}`,
+        title: getOptionalString(slide.title) ?? "",
+        subtitle: getOptionalString(slide.subtitle),
+        imageUrl: getOptionalString(slide.imageUrl),
+        mobileImageUrl: getOptionalString(slide.mobileImageUrl),
+        badge: getOptionalString(slide.badge),
+        ctaLabel: getOptionalString(slide.ctaLabel),
+        ctaHref: getOptionalString(slide.ctaHref),
+        isActive: slide.isActive === true,
+        sortOrder: typeof slide.sortOrder === "number" ? slide.sortOrder : index + 1,
+        startsAt: typeof slide.startsAt === "number" ? slide.startsAt : null,
+        endsAt: typeof slide.endsAt === "number" ? slide.endsAt : null,
+        hasImage: slide.hasImage === true,
+        willAppearOnHomepage: slide.willAppearOnHomepage === true,
+        warning: getOptionalString(slide.warning),
+        updatedAt: typeof slide.updatedAt === "number" ? slide.updatedAt : 0,
+      },
+    ];
+  });
+}
+
+function normalizeChampionSlides(input: unknown): AdminChampionShowcaseSlide[] {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const slide = entry as Partial<AdminChampionShowcaseSlide>;
+    return [
+      {
+        id:
+          getOptionalString(slide.id) ??
+          `legacy-champion-${index + 1}`,
+        seasonLabel: getOptionalString(slide.seasonLabel) ?? "",
+        title: getOptionalString(slide.title) ?? "",
+        subtitle: getOptionalString(slide.subtitle),
+        championTeamName: getOptionalString(slide.championTeamName) ?? "",
+        imageUrl: getOptionalString(slide.imageUrl),
+        mobileImageUrl: getOptionalString(slide.mobileImageUrl),
+        ctaLabel: getOptionalString(slide.ctaLabel),
+        ctaHref: getOptionalString(slide.ctaHref),
+        isActive: slide.isActive === true,
+        sortOrder: typeof slide.sortOrder === "number" ? slide.sortOrder : index + 1,
+        hasImage: slide.hasImage === true,
+        willAppearOnHomepage: slide.willAppearOnHomepage === true,
+        warning: getOptionalString(slide.warning),
+        updatedAt: typeof slide.updatedAt === "number" ? slide.updatedAt : 0,
+      },
+    ];
+  });
+}
+
+function normalizeSettingsResponse(value: PartialSettingsResponse): SettingsResponse | undefined {
+  if (value === undefined) return undefined;
+  const settings = value ?? {};
+  return {
+    ...EMPTY_SETTINGS,
+    heroImageUrl: getOptionalString(settings.heroImageUrl),
+    introText: getOptionalString(settings.introText),
+    sosmedLinks: normalizeSosmedLinks(settings.sosmedLinks),
+    adminWhatsappNumber: getOptionalString(settings.adminWhatsappNumber),
+    championPhotoUrl: getOptionalString(settings.championPhotoUrl),
+    championTeamName: getOptionalString(settings.championTeamName),
+    championCaption: getOptionalString(settings.championCaption),
+    upcomingEvents: normalizeUpcomingSlides(settings.upcomingEvents),
+    championShowcases: normalizeChampionSlides(settings.championShowcases),
+  };
+}
+
+export function useAdminRouteUnlockState() {
+  const [unlocked, setUnlocked] = useState<boolean | null>(null);
 
   useEffect(() => {
     const recheck = () => setUnlocked(getAdminToken() !== null);
+    recheck();
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
 
+  return { unlocked, unlock: () => setUnlocked(true) };
+}
+
+export function AdminSessionCheckingState({ pageTitle }: { pageTitle: string }) {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-6">
+      <div className="soft-card p-5 sm:p-6">
+        <p className="eyebrow">Admin</p>
+        <h1 className="hero-display-sm mt-1">{pageTitle}</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">Lagi cek sesi admin…</p>
+      </div>
+    </div>
+  );
+}
+
+function AdminCommunityRoute() {
+  const { unlocked, unlock } = useAdminRouteUnlockState();
+
+  if (unlocked === null) {
+    return <AdminSessionCheckingState pageTitle="Community Settings" />;
+  }
+
   if (!unlocked) {
-    return <AdminLoginGate pageTitle="Community Settings" onUnlock={() => setUnlocked(true)} />;
+    return <AdminLoginGate pageTitle="Community Settings" onUnlock={unlock} />;
   }
 
   return (
@@ -113,11 +239,12 @@ function AdminCommunityRoute() {
 
 export function CommunityForm() {
   const adminToken = typeof window === "undefined" ? null : getAdminToken();
-  const settings = useQuery(
+  const rawSettings = useQuery(
     anyApi.community.getAdminCommunitySettings,
     adminToken ? { adminToken } : "skip",
-  ) as SettingsResponse | undefined;
-  const slowLoading = useSlowLoading(settings === undefined);
+  ) as PartialSettingsResponse;
+  const settings = normalizeSettingsResponse(rawSettings);
+  const slowLoading = useSlowLoading(rawSettings === undefined);
 
   const upsertSettings = useAdminMutation(anyApi.community.upsertCommunitySettings);
   const generateUploadUrl = useAdminMutation(anyApi.community.generateCommunityImageUploadUrl);
@@ -392,7 +519,7 @@ export function CommunityForm() {
         ) : (
           <EmptySliderState
             icon={<CalendarClock className="h-5 w-5" />}
-            title="Belum ada slide upcoming event."
+            title="Belum ada upcoming event slide."
             body="Tambah slide dulu, lalu upload image dan aktifkan kalau sudah siap tampil."
           />
         )}

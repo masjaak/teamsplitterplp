@@ -2,6 +2,11 @@ const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 const INTERNAL_PATH_RE = /^\/(?!\/)/;
 const EXTERNAL_URL_RE = /^https?:\/\/\S+$/i;
 
+declare class URL {
+  protocol: string;
+  constructor(input: string, base?: string);
+}
+
 export const HOMEPAGE_SLIDE_LIMITS = {
   title: 80,
   subtitle: 180,

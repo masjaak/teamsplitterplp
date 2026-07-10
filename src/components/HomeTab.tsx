@@ -36,7 +36,11 @@ import { HomepageAutoCarousel } from "./home/HomepageAutoCarousel";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
 import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
-import { isExternalHomepageHref } from "@/lib/homepage-slides";
+import {
+  isExternalHomepageHref,
+  selectPublicChampionShowcases,
+  selectPublicUpcomingEvents,
+} from "@/lib/homepage-slides";
 import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
 
 // ---------------------------------------------------------------------------
@@ -160,6 +164,10 @@ type HomeUpcomingEventSlide = {
   sortOrder: number;
   startsAt: number | null;
   endsAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  hasImage: boolean;
+  willAppearOnHomepage: boolean;
 };
 
 type HomeChampionShowcaseSlide = {
@@ -174,6 +182,10 @@ type HomeChampionShowcaseSlide = {
   ctaHref: string | null;
   isActive: boolean;
   sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+  hasImage: boolean;
+  willAppearOnHomepage: boolean;
 };
 
 type HomeProfile = {
@@ -226,15 +238,15 @@ export function HomeTab() {
     settings?.sosmedLinks && settings.sosmedLinks.length > 0
       ? settings.sosmedLinks
       : DEFAULT_SOSMED;
-  const upcomingEvents = Array.isArray(settings?.upcomingEvents) ? settings.upcomingEvents : [];
-  const championShowcases = Array.isArray(settings?.championShowcases)
-    ? settings.championShowcases
-    : [];
+  const upcomingEvents = selectPublicUpcomingEvents(settings?.upcomingEvents ?? []);
+  const championShowcases = selectPublicChampionShowcases(settings?.championShowcases ?? []);
   const champPhoto = settings?.championPhotoUrl ?? null;
-  const champTeam = settings?.championTeamName ?? DEFAULT_CHAMPION_DETAIL.teamName;
-  const champCaption = settings?.championCaption ?? DEFAULT_CHAMPION_DETAIL.achievement;
+  const storedChampionTeam = settings?.championTeamName?.trim() ?? "";
+  const champTeam = storedChampionTeam || "Juara Komunitas";
+  const champCaption = settings?.championCaption?.trim() || null;
   const showManagedChampionShowcases = championShowcases.length > 0;
-  const championDetail = getChampionDetail(champTeam, champCaption);
+  const hasLegacyChampionFallback = Boolean(champPhoto || storedChampionTeam || champCaption);
+  const championDetail = hasLegacyChampionFallback ? getChampionDetail(champTeam, champCaption) : null;
   const [isChampionDetailOpen, setIsChampionDetailOpen] = useState(false);
   // Hero banner + intro — restored after the updatehomepageUI commit
   // dropped them. Data already lives in communitySettings; admin
@@ -563,7 +575,7 @@ export function HomeTab() {
               renderSlide={(slide) => <HomeChampionShowcaseCard slide={slide} />}
             />
           </section>
-        ) : (
+        ) : hasLegacyChampionFallback ? (
           <section>
             <LegacyChampionShowcaseCard
               champPhoto={champPhoto}
@@ -572,14 +584,16 @@ export function HomeTab() {
               onOpen={() => setIsChampionDetailOpen(true)}
             />
           </section>
-        )}
+        ) : null}
 
-        <ChampionDetailDialog
-          open={isChampionDetailOpen}
-          detail={championDetail}
-          photoUrl={champPhoto}
-          onClose={() => setIsChampionDetailOpen(false)}
-        />
+        {championDetail && (
+          <ChampionDetailDialog
+            open={isChampionDetailOpen}
+            detail={championDetail}
+            photoUrl={champPhoto}
+            onClose={() => setIsChampionDetailOpen(false)}
+          />
+        )}
 
         <footer className="pt-2 text-center text-xs text-[var(--ink-muted)]">
           Pak Login Pak — komunitas mabar Mobile Legends.

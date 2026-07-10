@@ -23,7 +23,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
   DropdownMenu,
@@ -180,6 +180,19 @@ export function AdminNav({
   );
 }
 
+function useHydratedAdminToken() {
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setAdminToken(getAdminToken());
+    sync();
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, []);
+
+  return adminToken;
+}
+
 function AdminHeader({
   currentPath,
   selectedRoomCode,
@@ -197,7 +210,7 @@ function AdminHeader({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const adminToken = getAdminToken();
+  const adminToken = useHydratedAdminToken();
   const { user } = useUser();
   const currentAdmin = useQuery(
     anyApi.auth.getCurrentAdmin,
@@ -444,7 +457,7 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
 }
 
 function NotificationButtons() {
-  const adminToken = getAdminToken();
+  const adminToken = useHydratedAdminToken();
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
     adminToken ? { adminToken } : "skip",
@@ -578,7 +591,7 @@ function Avatar({ displayName, imageUrl }: { displayName: string; imageUrl?: str
 }
 
 function PendingReviewBadge({ active }: { active: boolean }) {
-  const adminToken = getAdminToken();
+  const adminToken = useHydratedAdminToken();
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
     adminToken ? { adminToken } : "skip",

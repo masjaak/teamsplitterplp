@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeChampionShowcasesForRead,
   normalizeChampionShowcaseRecord,
+  normalizeSocialLinksForRead,
+  normalizeUpcomingEventsForRead,
   normalizeUpcomingEventRecord,
 } from "./community";
 import {
@@ -18,6 +21,9 @@ describe("community homepage slide helpers", () => {
   it("returns empty public arrays when no homepage slide data exists", () => {
     expect(selectPublicUpcomingEvents(undefined)).toEqual([]);
     expect(selectPublicChampionShowcases(null)).toEqual([]);
+    expect(normalizeUpcomingEventsForRead(undefined)).toEqual([]);
+    expect(normalizeChampionShowcasesForRead(undefined)).toEqual([]);
+    expect(normalizeSocialLinksForRead(undefined)).toEqual([]);
   });
 
   it("filters inactive, imageless, and expired upcoming slides from the public homepage", () => {
@@ -114,6 +120,45 @@ describe("community homepage slide helpers", () => {
     ).toThrow("Image utama wajib diisi sebelum slide diaktifkan.");
   });
 
+  it("normalizes malformed read-side slide data without throwing", () => {
+    expect(
+      normalizeUpcomingEventsForRead([
+        null,
+        {
+          title: "Legacy upcoming",
+          isActive: true,
+          sortOrder: "4",
+          imageStorageId: null,
+        },
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        id: "legacy-upcoming-2",
+        title: "Legacy upcoming",
+        isActive: true,
+        sortOrder: 4,
+      }),
+    ]);
+
+    expect(
+      normalizeChampionShowcasesForRead([
+        undefined,
+        {
+          seasonLabel: "Season 7",
+          championTeamName: "Ayah Ngesplit",
+          isActive: true,
+          imageStorageId: null,
+        },
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        id: "legacy-champion-2",
+        seasonLabel: "Season 7",
+        championTeamName: "Ayah Ngesplit",
+      }),
+    ]);
+  });
+
   it("auto-generates champion showcase titles and clears broken CTA state", () => {
     const slide = normalizeChampionShowcaseRecord({
       id: "champ-1",
@@ -129,6 +174,22 @@ describe("community homepage slide helpers", () => {
     expect(slide.title).toBe("Juara Ayah Ngesplit");
     expect(slide.ctaLabel).toBeUndefined();
     expect(slide.ctaHref).toBeUndefined();
+  });
+
+  it("drops malformed social links from old community settings rows", () => {
+    expect(
+      normalizeSocialLinksForRead([
+        { platform: "discord", username: "pakloginpak", url: "https://discord.gg/pakloginpak" },
+        { platform: "instagram", username: "", url: "https://instagram.com/pakloginpak" },
+        null,
+      ]),
+    ).toEqual([
+      {
+        platform: "discord",
+        username: "pakloginpak",
+        url: "https://discord.gg/pakloginpak",
+      },
+    ]);
   });
 
   it("supports reorder and toggle helpers used by admin mutations", () => {
