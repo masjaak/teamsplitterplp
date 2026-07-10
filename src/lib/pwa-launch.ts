@@ -1,5 +1,5 @@
-export const PWA_HOME_PATH = "/home";
-export const PWA_START_URL = `${PWA_HOME_PATH}?source=pwa`;
+export const PWA_LAUNCH_PATH = "/app-launch";
+export const PWA_START_URL = `${PWA_LAUNCH_PATH}?source=pwa`;
 
 type StandaloneLaunchState = {
   pathname: string;

@@ -45,6 +45,12 @@ export function getClerkAuthPathProps(pathname: string): ClerkAuthPathProps {
   };
 }
 
+/** True when `pathname` is the dedicated PWA app-launch boot route. */
+export function isAppLaunchPath(pathname: string): boolean {
+  const clean = pathname.split("?")[0].split("#")[0];
+  return clean === "/app-launch" || clean.startsWith("/app-launch/");
+}
+
 /** True when `pathname` is a dedicated auth page (sign-up or sign-in). */
 export function isAuthPath(pathname: string): boolean {
   return (

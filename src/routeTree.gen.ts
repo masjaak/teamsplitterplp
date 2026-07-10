@@ -30,6 +30,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as DistributionMapRouteImport } from './routes/distribution-map'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
+import { Route as AppLaunchRouteImport } from './routes/app-launch'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
@@ -160,6 +161,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppLaunchRoute = AppLaunchRouteImport.update({
+  id: '/app-launch',
+  path: '/app-launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -280,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/app-launch': typeof AppLaunchRoute
   '/auth-callback': typeof AuthCallbackRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
@@ -326,6 +333,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/app-launch': typeof AppLaunchRoute
   '/auth-callback': typeof AuthCallbackRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
@@ -373,6 +381,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/app-launch': typeof AppLaunchRoute
   '/auth-callback': typeof AuthCallbackRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/distribution-map': typeof DistributionMapRoute
@@ -421,6 +430,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/app-launch'
     | '/auth-callback'
     | '/complete-profile'
     | '/distribution-map'
@@ -467,6 +477,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/app-launch'
     | '/auth-callback'
     | '/complete-profile'
     | '/distribution-map'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/app-launch'
     | '/auth-callback'
     | '/complete-profile'
     | '/distribution-map'
@@ -560,6 +572,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
+  AppLaunchRoute: typeof AppLaunchRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   DistributionMapRoute: typeof DistributionMapRoute
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app-launch': {
+      id: '/app-launch'
+      path: '/app-launch'
+      fullPath: '/app-launch'
+      preLoaderRoute: typeof AppLaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -931,6 +951,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
+  AppLaunchRoute: AppLaunchRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   DistributionMapRoute: DistributionMapRoute,

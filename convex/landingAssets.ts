@@ -25,6 +25,10 @@ import {
   type UpcomingEventSlideLike,
 } from "./landingUpcomingEventSlides";
 
+declare const crypto: {
+  randomUUID(): string;
+};
+
 export { LANDING_SLOT_KEYS, normalizeSlotKey };
 
 function assertSlotKey(slotKey: string): asserts slotKey is LandingSlotKey {

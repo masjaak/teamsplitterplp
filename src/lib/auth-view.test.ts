@@ -10,6 +10,7 @@ import {
   getAuthRedirectUrls,
   isAuthCallbackPath,
   isAdminPath,
+  isAppLaunchPath,
   isAuthPath,
   isPublicMarketingPath,
   resolveAuthenticatedAppRedirect,
@@ -392,6 +393,20 @@ describe("isAdminPath", () => {
     expect(isAdminPath("/admins")).toBe(false);
     expect(isAdminPath("/administer")).toBe(false);
     expect(isAdminPath("/admin-page")).toBe(false);
+  });
+});
+
+describe("isAppLaunchPath", () => {
+  it("is true for the dedicated PWA boot route", () => {
+    expect(isAppLaunchPath("/app-launch")).toBe(true);
+    expect(isAppLaunchPath("/app-launch?source=pwa")).toBe(true);
+  });
+
+  it("is false for landing, auth, and internal app routes", () => {
+    expect(isAppLaunchPath("/")).toBe(false);
+    expect(isAppLaunchPath("/home")).toBe(false);
+    expect(isAppLaunchPath("/sign-in")).toBe(false);
+    expect(isAppLaunchPath("/profile")).toBe(false);
   });
 });
 

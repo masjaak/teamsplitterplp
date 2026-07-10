@@ -30,6 +30,7 @@ import appCss from "../styles.css?url";
 import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "../lib/convex";
 import {
   isAdminPath,
+  isAppLaunchPath,
   isAuthCallbackPath,
   isAuthPath,
   isPublicMarketingPath,
@@ -188,6 +189,21 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function(){
+                if(typeof window==="undefined")return;
+                var isPwa=window.matchMedia("(display-mode: standalone)").matches||(window.navigator.standalone===true);
+                if(!isPwa)return;
+                var p=window.location.pathname;
+                var skip=["/app-launch","/home","/room","/map","/history","/profile","/sign-in","/sign-up","/auth-callback","/complete-profile","/jadwal","/t","/team","/admin","/about","/faq","/distribution-map","/turnamen","/upcoming-event","/members","/mabar-mlbb-malam","/komunitas-mlbb-indonesia","/komunitas-mobile-legends-bapak-bapak","/turnamen-mlbb-komunitas","/jadwal-turnamen","/sponsor-komunitas-gaming"];
+                for(var i=0;i<skip.length;i++){if(p===skip[i]||p.indexOf(skip[i]+"/")===0)return;}
+                if(p==="/"||p===""){window.location.replace("/app-launch?source=pwa");}
+              })();
+            `,
+          }}
+        />
       </head>
       <body>
         <script
@@ -321,6 +337,7 @@ function RootComponent() {
   const isAuthCallbackRoute = isAuthCallbackPath(pathname);
   // Public marketing / public-safe pages (landing, /about, /turnamen,
   // /faq, /distribution-map) render for SIGNED-OUT visitors too — no Clerk wall.
+  const isAppLaunchRoute = isAppLaunchPath(pathname);
   const isPublicMarketingRoute = isPublicMarketingPath(pathname);
   // Preserve where a signed-out visitor wanted to go: after sign-up →
   // onboarding (carrying the target), after sign-in → straight there.
@@ -371,7 +388,7 @@ function RootComponent() {
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const showBootSplash =
-    !isSsoCallback && !canRenderWithoutAuth && (!clerkLoaded || !bootHoldElapsed);
+    !isSsoCallback && !canRenderWithoutAuth && !isAppLaunchRoute && (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
     if (clerkLoaded) return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
@@ -423,7 +440,11 @@ function RootComponent() {
     );
   }
 
-  const appContent = (
+  const appContent = isAppLaunchRoute ? (
+    <RouteErrorBoundary>
+      <Outlet />
+    </RouteErrorBoundary>
+  ) : (
     <>
       {showBootSplash &&
         (bootTimedOut ? (
