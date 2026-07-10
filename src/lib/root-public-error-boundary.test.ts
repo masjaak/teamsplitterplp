@@ -64,6 +64,6 @@ describe("root public route error boundaries", () => {
     expect(rootRouteSource).toContain(
       '{ rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" }',
     );
-    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=5" }');
+    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=6" }');
   });
 });

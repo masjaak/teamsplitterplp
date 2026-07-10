@@ -44,6 +44,7 @@ import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
 import { GlobalPortalGate } from "../components/PortalGate";
 import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
+import { readStandaloneRootLaunchTarget } from "../lib/pwa-launch";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
@@ -167,7 +168,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/plp-icon-192-v3.png?v=5" },
       { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png?v=5" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" },
-      { rel: "manifest", href: "/manifest.webmanifest?v=5" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=6" },
       // Resource hints — open TCP / TLS to third-party origins early
       // so first request from React+Clerk doesn't pay full handshake.
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -355,6 +356,12 @@ function RootComponent() {
   // elapsed, the inner unmounted+remounted causing the pop to
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
+  useEffect(() => {
+    if (!clerkLoaded) return;
+    const target = readStandaloneRootLaunchTarget(pathname);
+    if (!target) return;
+    void router.navigate({ to: "/home", search: { source: "pwa" }, replace: true });
+  }, [clerkLoaded, pathname, router]);
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
   // Public marketing, public room, and admin routes render WITHOUT Clerk
   // on the first pass. Admin owns auth via adminSessions, so routing it
