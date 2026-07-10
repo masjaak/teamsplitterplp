@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import {
@@ -512,11 +513,13 @@ export function LandingContentAdminSection({
               {groupedAssets.map((group) => (
                 <section key={group.section} className="space-y-3">
                   {group.section === "Upcoming Event" ? (
-                    <UpcomingEventAdminSection
-                      adminToken={adminToken}
-                      slides={upcomingEventSlides}
-                      initializing={upcomingEventInitialization?.initialized === false}
-                    />
+                    <RouteErrorBoundary fallback={null}>
+                      <UpcomingEventAdminSection
+                        adminToken={adminToken}
+                        slides={upcomingEventSlides}
+                        initializing={upcomingEventInitialization?.initialized === false}
+                      />
+                    </RouteErrorBoundary>
                   ) : (
                     <>
                       <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
