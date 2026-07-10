@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import {
   Carousel,
@@ -6,34 +6,69 @@ import {
   CarouselItem,
   type CarouselApi,
 } from "@/components/ui/carousel";
-import {
-  getLandingAssetImages,
-  type LandingImageAsset,
-} from "@/features/landing/landingAssetUtils";
-import { type UpcomingEventItem } from "./upcomingEventContent";
+
+export type PublicUpcomingEventSlide = {
+  id: string;
+  slideKey: string;
+  label: string;
+  description: string;
+  altText: string;
+  caption: string | null;
+  imageUrl: string;
+  sortOrder: number;
+};
+
+function UpcomingEventSlideCard({
+  slide,
+  index,
+}: {
+  slide: PublicUpcomingEventSlide;
+  index: number;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const hasImage = Boolean(slide.imageUrl) && !imageFailed;
+  return (
+    <article className="upcoming-carousel-slide" data-tone={index % 2 === 0 ? "warm" : "prestige"}>
+      {hasImage ? (
+        <img
+          src={slide.imageUrl}
+          alt={slide.altText}
+          className="upcoming-carousel-image"
+          loading="eager"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <div className="upcoming-carousel-placeholder">
+          <div className="upcoming-carousel-placeholder-badge">
+            <ImageIcon className="h-5 w-5" />
+            <span>Banner tidak tersedia</span>
+          </div>
+        </div>
+      )}
+      <div className="upcoming-carousel-overlay" />
+      <div className="upcoming-carousel-copy">
+        <span className="upcoming-carousel-chip">Upcoming Event</span>
+        <h2>{slide.label}</h2>
+        {slide.caption ? <p className="upcoming-carousel-subtitle">{slide.caption}</p> : null}
+        {slide.description ? (
+          <p className="upcoming-carousel-description">{slide.description}</p>
+        ) : null}
+      </div>
+    </article>
+  );
+}
 
 export function UpcomingEventCarousel({
-  events,
-  assetMap,
+  slides,
   loading = false,
 }: {
-  events: UpcomingEventItem[];
-  assetMap: Record<string, LandingImageAsset>;
+  slides: PublicUpcomingEventSlide[];
   loading?: boolean;
 }) {
   const [api, setApi] = useState<CarouselApi>();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-
-  const slides = useMemo(
-    () =>
-      events.map((event) => {
-        const asset = assetMap[event.bannerSlotKey];
-        const image = getLandingAssetImages(asset)[0];
-        return { event, image };
-      }),
-    [assetMap, events],
-  );
+  const safeSlides = slides ?? [];
 
   useEffect(() => {
     if (!api) return;
@@ -48,13 +83,25 @@ export function UpcomingEventCarousel({
   }, [api]);
 
   useEffect(() => {
-    if (!api || isPaused || slides.length < 2) return;
+    if (!api || isPaused || safeSlides.length < 2) return;
     const timer = window.setInterval(() => {
       const nextIndex = api.selectedScrollSnap() + 1;
-      api.scrollTo(nextIndex >= slides.length ? 0 : nextIndex);
+      api.scrollTo(nextIndex >= safeSlides.length ? 0 : nextIndex);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [api, isPaused, slides.length]);
+  }, [api, isPaused, safeSlides.length]);
+
+  if (loading) {
+    return <div className="upcoming-carousel-placeholder upcoming-carousel-placeholder-loading" />;
+  }
+  if (safeSlides.length === 0) return null;
+  if (safeSlides.length === 1) {
+    return (
+      <div className="upcoming-carousel-wrap">
+        <UpcomingEventSlideCard slide={safeSlides[0]} index={0} />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -63,9 +110,7 @@ export function UpcomingEventCarousel({
       onMouseLeave={() => setIsPaused(false)}
       onFocusCapture={() => setIsPaused(true)}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setIsPaused(false);
-        }
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false);
       }}
     >
       <Carousel
@@ -75,45 +120,19 @@ export function UpcomingEventCarousel({
         aria-label="Upcoming event carousel"
       >
         <CarouselContent className="ml-0">
-          {slides.map(({ event, image }) => (
-            <CarouselItem key={event.id} className="pl-0">
-              <article className="upcoming-carousel-slide" data-tone={event.tone}>
-                {image?.imageUrl ? (
-                  <img
-                    src={image.imageUrl}
-                    alt={image.altText || event.bannerFallbackLabel}
-                    className="upcoming-carousel-image"
-                    loading="eager"
-                  />
-                ) : loading ? (
-                  <div className="upcoming-carousel-placeholder upcoming-carousel-placeholder-loading" />
-                ) : (
-                  <div className="upcoming-carousel-placeholder">
-                    <div className="upcoming-carousel-placeholder-badge">
-                      <ImageIcon className="h-5 w-5" />
-                      <span>{event.bannerFallbackLabel}</span>
-                    </div>
-                  </div>
-                )}
-                <div className="upcoming-carousel-overlay" />
-                <div className="upcoming-carousel-copy">
-                  <span className="upcoming-carousel-chip">{event.badge}</span>
-                  <h2>{event.title}</h2>
-                  <p className="upcoming-carousel-subtitle">{event.subtitle}</p>
-                  <p className="upcoming-carousel-description">{event.shortCopy}</p>
-                </div>
-              </article>
+          {safeSlides.map((slide, index) => (
+            <CarouselItem key={slide.id} className="pl-0">
+              <UpcomingEventSlideCard slide={slide} index={index} />
             </CarouselItem>
           ))}
         </CarouselContent>
       </Carousel>
-
       <div className="upcoming-carousel-dots" aria-label="Slide selector">
-        {slides.map(({ event }, index) => (
+        {safeSlides.map((slide, index) => (
           <button
-            key={event.id}
+            key={slide.id}
             type="button"
-            aria-label={`Tampilkan slide ${event.title}`}
+            aria-label={`Tampilkan slide ${slide.label}`}
             aria-pressed={index === activeIndex}
             className="upcoming-carousel-dot"
             data-active={index === activeIndex ? "true" : "false"}

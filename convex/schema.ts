@@ -523,6 +523,11 @@ export default defineSchema({
   // expose only active slot metadata + resolved image URLs.
   landingImageAssets: defineTable({
     slotKey: v.string(),
+    // Dynamic Upcoming Event slides reuse this table. Optional fields keep
+    // legacy fixed-slot rows deploy-safe until the one-time migration runs.
+    sectionKey: v.optional(v.string()),
+    slideKey: v.optional(v.string()),
+    sortOrder: v.optional(v.number()),
     label: v.string(),
     section: v.optional(v.string()),
     description: v.optional(v.string()),
@@ -551,7 +556,16 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_slotKey", ["slotKey"])
+    .index("by_sectionKey", ["sectionKey"])
     .index("by_isActive", ["isActive"]),
+
+  // Completion markers prevent a deliberately deleted legacy Upcoming Event
+  // slide from being recreated by the one-time initializer.
+  landingAssetMigrations: defineTable({
+    migrationKey: v.string(),
+    completedAt: v.number(),
+    completedBy: v.optional(v.string()),
+  }).index("by_migrationKey", ["migrationKey"]),
 
   analyticsEvents: defineTable({
     eventType: v.union(v.literal("landing_view"), v.literal("app_open"), v.literal("sign_in_seen")),
@@ -1020,7 +1034,9 @@ export default defineSchema({
     updatedAt: v.number(),
     source: v.string(),
     deterministicKey: v.string(),
-    adminReviewStatus: v.optional(v.union(v.literal("linked"), v.literal("unknown"), v.literal("ignored"))),
+    adminReviewStatus: v.optional(
+      v.union(v.literal("linked"), v.literal("unknown"), v.literal("ignored")),
+    ),
     adminReviewNote: v.optional(v.string()),
   })
     .index("by_deterministicKey", ["deterministicKey"])

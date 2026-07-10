@@ -3,17 +3,31 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
   Ban,
+  ArrowLeft,
+  ArrowRight,
   Check,
   Eye,
   EyeOff,
   Image as ImageIcon,
   Loader2,
+  Plus,
   ShieldAlert,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import {
@@ -52,6 +66,24 @@ type LandingAssetImage = {
   sortOrder: number;
   isActive: boolean;
   updatedAt?: number;
+};
+
+type UpcomingEventSlideRow = {
+  _id: string;
+  id: string;
+  slideKey: string;
+  sectionKey: "upcoming_event";
+  label: string;
+  description: string;
+  altText: string;
+  caption: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  imageUrl: string | null;
+  imageStorageId: string | null;
+  hasImage: boolean;
+  createdAt: number;
+  updatedAt: number;
 };
 
 type PublicReviewAdminRow = {
@@ -123,11 +155,6 @@ const LANDING_SECTION_ORDER = [
   "PLP Apps",
 ] as const;
 
-const REQUIRED_UPCOMING_EVENT_SLOT_KEYS = [
-  "upcoming_event_charity_match",
-  "upcoming_event_perang_bintang",
-] as const;
-
 export function LandingContentAdminSection({
   view,
   onViewChange,
@@ -142,6 +169,18 @@ export function LandingContentAdminSection({
     anyApi.landingAssets.listAdmin,
     adminToken && view === "landing-assets" ? { adminToken } : "skip",
   ) as LandingAssetRow[] | undefined;
+  const upcomingEventSlides = useQuery(
+    anyApi.landingAssets.listUpcomingEventAdmin,
+    adminToken && view === "landing-assets" ? { adminToken } : "skip",
+  ) as UpcomingEventSlideRow[] | undefined;
+  const upcomingEventInitialization = useQuery(
+    anyApi.landingAssets.getUpcomingEventInitializationStatus,
+    adminToken && view === "landing-assets" ? { adminToken } : "skip",
+  ) as { initialized: boolean } | undefined;
+  const initializeUpcomingEventSlides = useMutation(
+    anyApi.landingAssets.initializeUpcomingEventSlides,
+  );
+  const initializationRequestedRef = useRef(false);
   const reviews = useQuery(
     anyApi.publicReviews.listForAdmin,
     adminToken && view === "review-approval" ? { adminToken } : "skip",
@@ -168,7 +207,7 @@ export function LandingContentAdminSection({
   const groupedAssets = useMemo(() => {
     if (!assets) return [];
     const map = new Map<string, LandingAssetRow[]>();
-    for (const asset of assets) {
+    for (const asset of assets.filter((asset) => asset.section !== "Upcoming Event")) {
       const section = asset.section || "Landing Asset";
       if (!map.has(section)) map.set(section, []);
       map.get(section)?.push(asset);
@@ -176,7 +215,7 @@ export function LandingContentAdminSection({
     const knownOrder = new Map<string, number>(
       LANDING_SECTION_ORDER.map((section, index) => [section, index]),
     );
-    const orderedSections = [...map.keys()].sort((left, right) => {
+    const orderedSections = [...new Set([...map.keys(), "Upcoming Event"])].sort((left, right) => {
       const leftRank = knownOrder.get(left) ?? LANDING_SECTION_ORDER.length;
       const rightRank = knownOrder.get(right) ?? LANDING_SECTION_ORDER.length;
       if (leftRank !== rightRank) return leftRank - rightRank;
@@ -190,29 +229,20 @@ export function LandingContentAdminSection({
   }, [assets]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV || !assets) return;
-    const slotKeys = new Set(assets.map((asset) => asset.slotKey));
-    const missingUpcomingSlots = REQUIRED_UPCOMING_EVENT_SLOT_KEYS.filter(
-      (slotKey) => !slotKeys.has(slotKey),
-    );
-    if (missingUpcomingSlots.length > 0) {
-      console.warn("[landing-assets][dev] missing upcoming event slot defaults", {
-        missingUpcomingSlots,
-        slotKeys: assets.map((asset) => asset.slotKey),
-      });
+    if (
+      !adminToken ||
+      view !== "landing-assets" ||
+      upcomingEventInitialization?.initialized !== false ||
+      initializationRequestedRef.current
+    ) {
+      return;
     }
-    if (assets.length < 7) {
-      console.warn("[landing-assets][dev] admin slot count is below expected minimum", {
-        slotCount: assets.length,
-        slotKeys: assets.map((asset) => asset.slotKey),
-      });
-    }
-    if (!groupedAssets.some((group) => group.section === "Upcoming Event")) {
-      console.warn("[landing-assets][dev] grouped assets missing Upcoming Event section", {
-        sections: groupedAssets.map((group) => group.section),
-      });
-    }
-  }, [assets, groupedAssets]);
+    initializationRequestedRef.current = true;
+    void initializeUpcomingEventSlides({ adminToken }).catch((err) => {
+      initializationRequestedRef.current = false;
+      toast.error(extractErrorMessage(err, "Gagal menyiapkan slide Upcoming Event lama."));
+    });
+  }, [adminToken, initializeUpcomingEventSlides, upcomingEventInitialization, view]);
 
   const sortedReviews = useMemo(() => {
     return filterAdminReviews(effectiveReviews, reviewFilter);
@@ -444,16 +474,31 @@ export function LandingContentAdminSection({
       {view === "landing-assets" ? (
         <div className="mt-5 space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <SummaryCard label="Total Slots" value={assets?.length ?? 0} loading={!assets} />
+            <SummaryCard
+              label="Total Slots"
+              value={
+                (assets?.filter((asset) => asset.section !== "Upcoming Event").length ?? 0) +
+                (upcomingEventSlides?.length ?? 0)
+              }
+              loading={!assets || !upcomingEventSlides}
+            />
             <SummaryCard
               label="Active Slots"
-              value={assets?.filter((asset) => asset.isActive).length ?? 0}
-              loading={!assets}
+              value={
+                (assets?.filter((asset) => asset.section !== "Upcoming Event" && asset.isActive)
+                  .length ?? 0) +
+                (upcomingEventSlides?.filter((slide) => slide.isActive).length ?? 0)
+              }
+              loading={!assets || !upcomingEventSlides}
             />
             <SummaryCard
               label="Empty Slots"
-              value={assets?.filter((asset) => !asset.hasImage).length ?? 0}
-              loading={!assets}
+              value={
+                (assets?.filter((asset) => asset.section !== "Upcoming Event" && !asset.hasImage)
+                  .length ?? 0) +
+                (upcomingEventSlides?.filter((slide) => !slide.hasImage).length ?? 0)
+              }
+              loading={!assets || !upcomingEventSlides}
             />
           </div>
 
@@ -465,22 +510,34 @@ export function LandingContentAdminSection({
             <div className="space-y-5">
               {groupedAssets.map((group) => (
                 <section key={group.section} className="space-y-3">
-                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-                    <p className="eyebrow">Landing Section</p>
-                    <h3 className="mt-1 text-base font-bold text-[var(--ink)]">{group.section}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {group.helper}
-                    </p>
-                  </div>
-                  <div className="grid gap-4 xl:grid-cols-2">
-                    {group.assets.map((asset) => (
-                      <LandingAssetEditor
-                        key={asset.slotKey}
-                        adminToken={adminToken}
-                        asset={asset}
-                      />
-                    ))}
-                  </div>
+                  {group.section === "Upcoming Event" ? (
+                    <UpcomingEventAdminSection
+                      adminToken={adminToken}
+                      slides={upcomingEventSlides}
+                      initializing={upcomingEventInitialization?.initialized === false}
+                    />
+                  ) : (
+                    <>
+                      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                        <p className="eyebrow">Landing Section</p>
+                        <h3 className="mt-1 text-base font-bold text-[var(--ink)]">
+                          {group.section}
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {group.helper}
+                        </p>
+                      </div>
+                      <div className="grid gap-4 xl:grid-cols-2">
+                        {group.assets.map((asset) => (
+                          <LandingAssetEditor
+                            key={asset.slotKey}
+                            adminToken={adminToken}
+                            asset={asset}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </section>
               ))}
             </div>
@@ -697,6 +754,394 @@ export function LandingContentAdminSection({
         </div>
       )}
     </section>
+  );
+}
+
+function UpcomingEventAdminSection({
+  adminToken,
+  slides,
+  initializing,
+}: {
+  adminToken: string | null;
+  slides: UpcomingEventSlideRow[] | undefined;
+  initializing: boolean;
+}) {
+  const createSlide = useMutation(anyApi.landingAssets.createUpcomingEventSlide);
+  const reorderSlides = useMutation(anyApi.landingAssets.reorderUpcomingEventSlides);
+  const [creating, setCreating] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const safeSlides = slides ?? [];
+
+  async function addSlide() {
+    if (!adminToken) return toast.error("Sesi admin tidak valid.");
+    setCreating(true);
+    try {
+      const result = (await createSlide({ adminToken })) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("Slide baru tidak berhasil dibuat.");
+      toast.success("Draft slide baru ditambahkan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal menambah slide Upcoming Event."));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function moveSlide(index: number, direction: -1 | 1) {
+    if (!adminToken) return toast.error("Sesi admin tidak valid.");
+    const target = index + direction;
+    if (target < 0 || target >= safeSlides.length) return;
+    const ids = safeSlides.map((slide) => slide.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setReordering(true);
+    try {
+      const result = (await reorderSlides({ adminToken, ids })) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("Urutan slide tidak berubah.");
+      toast.success("Urutan slide disimpan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal mengubah urutan slide."));
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="eyebrow">Landing Section</p>
+          <h3 className="mt-1 text-base font-bold text-[var(--ink)]">Upcoming Event</h3>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Banner event untuk carousel Upcoming Event di homepage.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void addSlide()}
+          disabled={creating || initializing}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--action)] px-4 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto"
+        >
+          {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          Tambah Slide Baru
+        </button>
+      </div>
+
+      {slides === undefined || initializing ? (
+        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-secondary)]">
+          Memuat slide Upcoming Event...
+        </div>
+      ) : safeSlides.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] p-5 text-sm text-[var(--ink-muted)]">
+          Belum ada slide Upcoming Event.
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {safeSlides.map((slide, index) => (
+            <UpcomingEventSlideEditor
+              key={slide.id}
+              adminToken={adminToken}
+              slide={slide}
+              disableMoveLeft={index === 0 || reordering}
+              disableMoveRight={index === safeSlides.length - 1 || reordering}
+              onMoveLeft={() => void moveSlide(index, -1)}
+              onMoveRight={() => void moveSlide(index, 1)}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function UpcomingEventSlideEditor({
+  adminToken,
+  slide,
+  disableMoveLeft,
+  disableMoveRight,
+  onMoveLeft,
+  onMoveRight,
+}: {
+  adminToken: string | null;
+  slide: UpcomingEventSlideRow;
+  disableMoveLeft: boolean;
+  disableMoveRight: boolean;
+  onMoveLeft: () => void;
+  onMoveRight: () => void;
+}) {
+  const [label, setLabel] = useState(slide.label);
+  const [description, setDescription] = useState(slide.description);
+  const [altText, setAltText] = useState(slide.altText);
+  const [caption, setCaption] = useState(slide.caption ?? "");
+  const [busy, setBusy] = useState<"save" | "upload" | "active" | "delete" | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const generateUploadUrl = useMutation(anyApi.landingAssets.generateUploadUrl);
+  const updateSlide = useMutation(anyApi.landingAssets.updateUpcomingEventSlide);
+  const setSlideImage = useMutation(anyApi.landingAssets.setUpcomingEventSlideImage);
+  const setSlideActive = useMutation(anyApi.landingAssets.setUpcomingEventSlideActive);
+  const deleteSlide = useMutation(anyApi.landingAssets.deleteUpcomingEventSlide);
+
+  useEffect(() => {
+    setLabel(slide.label);
+    setDescription(slide.description);
+    setAltText(slide.altText);
+    setCaption(slide.caption ?? "");
+  }, [slide.altText, slide.caption, slide.description, slide.label]);
+
+  async function persistMetadata() {
+    if (!adminToken) throw new Error("Sesi admin tidak valid.");
+    const result = (await updateSlide({
+      adminToken,
+      id: slide.id,
+      label,
+      description,
+      altText,
+      caption: caption || undefined,
+    })) as { ok?: boolean };
+    if (result.ok !== true) throw new Error("Metadata slide tidak berhasil disimpan.");
+  }
+
+  async function save() {
+    setBusy("save");
+    try {
+      await persistMetadata();
+      toast.success("Slide disimpan.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal menyimpan slide."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function upload(file: File) {
+    if (!adminToken) return toast.error("Sesi admin tidak valid.");
+    if (!file.type.startsWith("image/")) return toast.error("File harus berupa gambar.");
+    setBusy("upload");
+    try {
+      await persistMetadata();
+      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const response = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("Upload banner gagal.");
+      const uploaded = (await response.json()) as { storageId?: string };
+      if (!uploaded.storageId) throw new Error("Storage ID upload tidak tersedia.");
+      const result = (await setSlideImage({
+        adminToken,
+        id: slide.id,
+        storageId: uploaded.storageId,
+      })) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("Banner tidak berhasil dikaitkan ke slide.");
+      toast.success(slide.hasImage ? "Banner diganti." : "Banner di-upload.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal upload banner."));
+    } finally {
+      setBusy(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function toggleActive() {
+    if (!adminToken) return toast.error("Sesi admin tidak valid.");
+    setBusy("active");
+    try {
+      await persistMetadata();
+      const result = (await setSlideActive({
+        adminToken,
+        id: slide.id,
+        isActive: !slide.isActive,
+      })) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("Status slide tidak berubah.");
+      toast.success(slide.isActive ? "Slide dinonaktifkan." : "Slide diaktifkan.");
+    } catch (err) {
+      toast.error(
+        extractErrorMessage(
+          err,
+          slide.isActive ? "Gagal menonaktifkan slide." : "Gagal mengaktifkan slide.",
+        ),
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!adminToken) return toast.error("Sesi admin tidak valid.");
+    setBusy("delete");
+    try {
+      const result = (await deleteSlide({ adminToken, id: slide.id })) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("Slide tidak berhasil dihapus.");
+      toast.success("Slide dihapus.");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Gagal menghapus slide."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const disabled = busy !== null;
+  const displayName = label.trim() || slide.label.trim() || "Slide tanpa nama";
+
+  return (
+    <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
+        <div>
+          <AssetImagePreview
+            label={displayName}
+            imageUrl={slide.imageUrl}
+            recommendedRatio="16:7"
+          />
+          {!slide.hasImage ? (
+            <p className="mt-2 text-xs font-semibold text-amber-700">
+              Banner belum ada. Slide tidak dapat diaktifkan.
+            </p>
+          ) : null}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              Upcoming Event
+            </p>
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${
+                slide.isActive
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700"
+                  : "border-zinc-500/25 bg-zinc-500/10 text-zinc-700"
+              }`}
+            >
+              {slide.isActive ? "Active" : "Inactive"}
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[var(--ink)]">{displayName}</h3>
+          <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+            Ratio rekomendasi: 16:7 · Urutan {slide.sortOrder + 1}
+          </p>
+          <Field label="Slot label">
+            <input
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              className="soft-input min-h-11 text-sm"
+            />
+          </Field>
+          <Field label="Description">
+            <input
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="soft-input min-h-11 text-sm"
+            />
+          </Field>
+          <Field label="Alt text">
+            <input
+              value={altText}
+              onChange={(event) => setAltText(event.target.value)}
+              className="soft-input min-h-11 text-sm"
+            />
+          </Field>
+          <Field label="Caption">
+            <input
+              value={caption}
+              onChange={(event) => setCaption(event.target.value)}
+              className="soft-input min-h-11 text-sm"
+            />
+          </Field>
+        </div>
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file);
+        }}
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={disabled}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+        >
+          {busy === "upload" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Upload className="h-4 w-4" />
+          )}
+          {slide.hasImage ? "Replace Banner" : "Upload Banner"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={disabled}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--action)] px-3 text-sm font-semibold text-white disabled:opacity-60"
+        >
+          {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => void toggleActive()}
+          disabled={disabled}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+        >
+          {busy === "active" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : slide.isActive ? (
+            <EyeOff className="h-4 w-4" />
+          ) : (
+            <Eye className="h-4 w-4" />
+          )}
+          {slide.isActive ? "Deactivate" : "Activate"}
+        </button>
+        <button
+          type="button"
+          onClick={onMoveLeft}
+          disabled={disabled || disableMoveLeft}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-50"
+        >
+          <ArrowLeft className="h-4 w-4" /> Move Left
+        </button>
+        <button
+          type="button"
+          onClick={onMoveRight}
+          disabled={disabled || disableMoveRight}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-50"
+        >
+          Move Right <ArrowRight className="h-4 w-4" />
+        </button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 text-sm font-semibold text-rose-700 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" /> Delete Slide
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete slide “{displayName}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Slide akan hilang dari admin dan carousel publik. File storage tidak dihapus
+                otomatis.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => void confirmDelete()}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+              >
+                Ya, Delete Slide
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </article>
   );
 }
 
@@ -1041,6 +1486,8 @@ function AssetImagePreview({
   imageUrl: string | null;
   recommendedRatio: string;
 }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => setImageFailed(false), [imageUrl]);
   const aspectRatio = recommendedRatio.includes(":")
     ? recommendedRatio.replace(":", " / ")
     : "4 / 3";
@@ -1050,8 +1497,13 @@ function AssetImagePreview({
       className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]"
       style={{ aspectRatio }}
     >
-      {imageUrl ? (
-        <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+      {imageUrl && !imageFailed ? (
+        <img
+          src={imageUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
           <ImageIcon className="h-5 w-5" />

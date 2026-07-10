@@ -5,7 +5,10 @@ const source = readFileSync(
   new URL("../features/landing/LandingPage.tsx", import.meta.url),
   "utf8",
 );
-const navSource = readFileSync(new URL("../features/landing/publicNav.ts", import.meta.url), "utf8");
+const navSource = readFileSync(
+  new URL("../features/landing/publicNav.ts", import.meta.url),
+  "utf8",
+);
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), "utf8");
 
@@ -32,6 +35,13 @@ describe("PublicLanding content contract", () => {
     expect(navSource).not.toContain('to: "/upcoming-event"');
     expect(navSource).not.toContain('label: "Upcoming Event"');
     expect(source).not.toContain('to="/admin"');
+  });
+
+  it("reads the public Upcoming Event carousel from the dynamic slide query", () => {
+    expect(source).toContain("landingAssets.listUpcomingEventPublic");
+    expect(source).toContain("safeUpcomingEventSlides.length > 0");
+    expect(source).toContain("slides={safeUpcomingEventSlides}");
+    expect(source).not.toContain("UPCOMING_EVENT_ITEMS");
   });
 
   it("renders the required A through I editorial sections in order", () => {

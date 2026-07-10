@@ -9,8 +9,10 @@ import {
   type LandingImageAsset,
 } from "@/features/landing/landingAssetUtils";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
-import { UpcomingEventCarousel } from "@/features/upcoming-events/UpcomingEventCarousel";
-import { UPCOMING_EVENT_ITEMS } from "@/features/upcoming-events/upcomingEventContent";
+import {
+  UpcomingEventCarousel,
+  type PublicUpcomingEventSlide,
+} from "@/features/upcoming-events/UpcomingEventCarousel";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -240,6 +242,7 @@ export interface PublicLandingProps {
   tournaments?: Tournament[];
   reviews?: PublicReview[];
   assets?: LandingImageAsset[];
+  upcomingEventSlides?: PublicUpcomingEventSlide[];
   stats?: LandingStats;
 }
 
@@ -268,6 +271,9 @@ function PublicLandingWithQueries() {
     | undefined;
   const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
   const assets = useQuery(anyApi.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
+  const upcomingEventSlides = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
+    | PublicUpcomingEventSlide[]
+    | undefined;
   const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
@@ -290,6 +296,7 @@ function PublicLandingWithQueries() {
       tournaments={tournaments}
       reviews={reviews}
       assets={assets}
+      upcomingEventSlides={upcomingEventSlides}
       stats={stats}
     />
   );
@@ -302,6 +309,7 @@ export function PublicLandingContent({
   tournaments,
   reviews,
   assets,
+  upcomingEventSlides,
   stats,
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
@@ -311,6 +319,8 @@ export function PublicLandingContent({
   const marqueeRows = buildReviewMarqueeRows(landingReviews);
   const mapLoading = activeSnapshot === undefined && dist === undefined;
   const assetsLoading = assets === undefined;
+  const upcomingEventsLoading = upcomingEventSlides === undefined;
+  const safeUpcomingEventSlides = upcomingEventSlides ?? [];
   const proofStats = [
     {
       label: "Member App",
@@ -380,19 +390,21 @@ export function PublicLandingContent({
       />
       <Hero stats={proofStats} asset={assetMap.hero_visual} />
 
-      <SectionShell marker="B / Upcoming Event" className="landing-section-dark" id="upcoming-event">
-        <div className="landing-split-heading">
-          <div>
-            <p className="landing-kicker">Coming Soon</p>
-            <h2>EVENT SPESIAL BERIKUTNYA.</h2>
+      {upcomingEventsLoading || safeUpcomingEventSlides.length > 0 ? (
+        <SectionShell
+          marker="B / Upcoming Event"
+          className="landing-section-dark"
+          id="upcoming-event"
+        >
+          <div className="landing-split-heading">
+            <div>
+              <p className="landing-kicker">Coming Soon</p>
+              <h2>EVENT SPESIAL BERIKUTNYA.</h2>
+            </div>
           </div>
-        </div>
-        <UpcomingEventCarousel
-          events={UPCOMING_EVENT_ITEMS}
-          assetMap={assetMap}
-          loading={assetsLoading}
-        />
-      </SectionShell>
+          <UpcomingEventCarousel slides={safeUpcomingEventSlides} loading={upcomingEventsLoading} />
+        </SectionShell>
+      ) : null}
 
       <SectionShell marker="C / Community" className="landing-section-light">
         <div className="landing-community-grid">

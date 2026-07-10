@@ -18,11 +18,6 @@ export const LANDING_SECTION_ORDER = [
   "PLP Apps",
 ] as const;
 
-export const UPCOMING_EVENT_SLOT_KEYS = [
-  "upcoming_event_charity_match",
-  "upcoming_event_perang_bintang",
-] as const satisfies readonly LandingSlotKey[];
-
 export const SLOT_DEFAULTS: Record<
   LandingSlotKey,
   {

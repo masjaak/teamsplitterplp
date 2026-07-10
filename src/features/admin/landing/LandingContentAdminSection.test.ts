@@ -17,12 +17,27 @@ describe("LandingContentAdminSection", () => {
     expect(communityIndex).toBeGreaterThan(upcomingIndex);
   });
 
-  it("documents the Upcoming Event admin helper copy and slot checks", () => {
+  it("renders Upcoming Event as a dynamic collection with complete card actions", () => {
     expect(source).toContain(
       '"Upcoming Event": "Banner event untuk carousel Upcoming Event di homepage."',
     );
-    expect(source).toContain('"upcoming_event_charity_match"');
-    expect(source).toContain('"upcoming_event_perang_bintang"');
-    expect(source).toContain("grouped assets missing Upcoming Event section");
+    expect(source).toContain("listUpcomingEventAdmin");
+    expect(source).toContain("Tambah Slide Baru");
+    expect(source).toContain("Upload Banner");
+    expect(source).toContain("Replace Banner");
+    expect(source).toContain("Activate");
+    expect(source).toContain("Deactivate");
+    expect(source).toContain("Delete Slide");
+    expect(source).toContain("Move Left");
+    expect(source).toContain("Move Right");
+    expect(source).toContain("Belum ada slide Upcoming Event");
+    expect(source).not.toContain("REQUIRED_UPCOMING_EVENT_SLOT_KEYS");
+  });
+
+  it("initializes legacy slides once and maps safely over an empty fallback", () => {
+    expect(source).toContain("getUpcomingEventInitializationStatus");
+    expect(source).toContain("initializeUpcomingEventSlides");
+    expect(source).toContain("const safeSlides = slides ?? []");
+    expect(source).toContain("safeSlides.map((slide, index)");
   });
 });

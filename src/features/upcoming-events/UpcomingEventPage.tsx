@@ -1,14 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import {
-  buildLandingAssetMap,
-  type LandingImageAsset,
-} from "@/features/landing/landingAssetUtils";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
-import { UpcomingEventCarousel } from "./UpcomingEventCarousel";
+import { UpcomingEventCarousel, type PublicUpcomingEventSlide } from "./UpcomingEventCarousel";
 import {
   UPCOMING_EVENT_ITEMS,
   UPCOMING_EVENT_PAGE_INTRO,
@@ -24,17 +19,14 @@ export function UpcomingEventPage() {
 }
 
 function UpcomingEventPageWithQueries() {
-  const assets = useQuery(anyApi.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
-  return <UpcomingEventPageContent assets={assets} />;
+  const slides = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
+    | PublicUpcomingEventSlide[]
+    | undefined;
+  return <UpcomingEventPageContent slides={slides} />;
 }
 
-export function UpcomingEventPageContent({
-  assets,
-}: {
-  assets?: LandingImageAsset[];
-}) {
-  const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
-  const assetsLoading = assets === undefined;
+export function UpcomingEventPageContent({ slides }: { slides?: PublicUpcomingEventSlide[] }) {
+  const safeSlides = slides ?? [];
 
   return (
     <main className="upcoming-page">
@@ -64,11 +56,7 @@ export function UpcomingEventPageContent({
             <p>{UPCOMING_EVENT_PAGE_INTRO}</p>
           </div>
 
-          <UpcomingEventCarousel
-            events={UPCOMING_EVENT_ITEMS}
-            assetMap={assetMap}
-            loading={assetsLoading}
-          />
+          <UpcomingEventCarousel slides={safeSlides} loading={slides === undefined} />
         </section>
 
         <section className="upcoming-detail-section" aria-labelledby="upcoming-detail-title">
@@ -104,9 +92,7 @@ export function UpcomingEventPageContent({
                 </ul>
 
                 <div className="upcoming-detail-actions">
-                  <span className="upcoming-detail-status-badge">
-                    Coming Soon
-                  </span>
+                  <span className="upcoming-detail-status-badge">Coming Soon</span>
                 </div>
               </article>
             ))}
