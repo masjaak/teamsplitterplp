@@ -250,8 +250,6 @@ export function CommunityForm() {
   const generateUploadUrl = useAdminMutation(anyApi.community.generateCommunityImageUploadUrl);
   const setHeroImage = useAdminMutation(anyApi.community.setHeroImage);
   const clearHeroImage = useAdminMutation(anyApi.community.clearHeroImage);
-  const setChampionPhoto = useAdminMutation(anyApi.community.setChampionPhoto);
-  const clearChampionPhoto = useAdminMutation(anyApi.community.clearChampionPhoto);
   const createUpcomingEventSlide = useAdminMutation(anyApi.community.createUpcomingEventSlide);
   const updateUpcomingEventSlide = useAdminMutation(anyApi.community.updateUpcomingEventSlide);
   const deleteUpcomingEventSlide = useAdminMutation(anyApi.community.deleteUpcomingEventSlide);
@@ -276,8 +274,6 @@ export function CommunityForm() {
       url: "",
     })),
   );
-  const [championTeam, setChampionTeam] = useState("");
-  const [championCaption, setChampionCaption] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -295,8 +291,6 @@ export function CommunityForm() {
         })),
       );
     }
-    setChampionTeam(settings.championTeamName ?? "");
-    setChampionCaption(settings.championCaption ?? "");
     setHydrated(true);
   }, [hydrated, settings]);
 
@@ -330,8 +324,6 @@ export function CommunityForm() {
         introText: introText.trim() || undefined,
         adminWhatsappNumber: whatsapp.trim() || undefined,
         sosmedLinks: filteredSosmed.length > 0 ? filteredSosmed : undefined,
-        championTeamName: championTeam.trim() || undefined,
-        championCaption: championCaption.trim() || undefined,
       });
       toast.success("Base settings tersimpan.");
     } catch (error) {
@@ -349,19 +341,6 @@ export function CommunityForm() {
       toast.success("Hero banner ke-update.");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Upload hero banner gagal."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleChampionFallbackUpload = async (file: File) => {
-    setBusy(true);
-    try {
-      const storageId = await uploadImage(file);
-      await setChampionPhoto({ storageId: storageId as never });
-      toast.success("Foto fallback champion ke-update.");
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Upload foto fallback champion gagal."));
     } finally {
       setBusy(false);
     }
@@ -660,88 +639,6 @@ export function CommunityForm() {
         )}
       </section>
 
-      <section className="soft-card p-5 sm:p-6">
-        <div className="flex items-center gap-3">
-          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
-            <Crown className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-[var(--ink)]">Legacy Champion Fallback</h2>
-            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-              Dipakai hanya kalau champion showcase slider kosong di homepage user.
-            </p>
-          </div>
-        </div>
-
-        {settings?.championPhotoUrl ? (
-          <div className="relative mt-4 aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--line)]">
-            <img
-              src={settings.championPhotoUrl}
-              alt="Legacy champion fallback"
-              className="h-full w-full object-cover"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!confirm("Hapus foto fallback champion?")) return;
-                try {
-                  await clearChampionPhoto({});
-                  toast.success("Foto fallback champion dihapus.");
-                } catch (error) {
-                  toast.error(extractErrorMessage(error, "Gagal hapus foto fallback champion."));
-                }
-              }}
-              className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-red-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Hapus
-            </button>
-          </div>
-        ) : (
-          <div className="mt-4 flex aspect-[16/9] w-full items-center justify-center rounded-xl border-2 border-dashed border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]">
-            <Crown className="h-8 w-8" />
-          </div>
-        )}
-
-        <label className="soft-button-secondary mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2">
-          <Upload className="h-4 w-4" />
-          <span>Upload Foto Fallback Champion</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handleChampionFallbackUpload(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <p className="text-xs font-semibold text-[var(--ink-muted)]">Nama Tim Juara</p>
-            <input
-              value={championTeam}
-              onChange={(event) => setChampionTeam(event.target.value)}
-              placeholder="Push Rank RT"
-              maxLength={40}
-              className="soft-input mt-1.5 w-full"
-            />
-          </label>
-          <label className="block">
-            <p className="text-xs font-semibold text-[var(--ink-muted)]">Caption</p>
-            <input
-              value={championCaption}
-              onChange={(event) => setChampionCaption(event.target.value)}
-              placeholder="Juara Season 1"
-              maxLength={80}
-              className="soft-input mt-1.5 w-full"
-            />
-          </label>
-        </div>
-      </section>
-
       <div className="sticky bottom-20 sm:bottom-4">
         <button
           type="button"
@@ -749,7 +646,7 @@ export function CommunityForm() {
           disabled={busy}
           className="soft-button-primary w-full disabled:opacity-50"
         >
-          {busy ? "Nyimpen..." : "Simpan Intro, Sosmed, dan Fallback"}
+          {busy ? "Nyimpen..." : "Simpan Intro dan Sosmed"}
         </button>
       </div>
     </div>

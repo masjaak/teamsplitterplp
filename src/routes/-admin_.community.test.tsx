@@ -94,6 +94,7 @@ describe("CommunityForm safety", () => {
     expect(html).toContain("Community Settings");
     expect(html).toContain("Belum ada upcoming event slide.");
     expect(html).toContain("Belum ada champion showcase slide.");
+    expect(html).not.toContain("Legacy Champion Fallback");
   });
 
   it("renders safely when upcomingEvents is undefined", () => {

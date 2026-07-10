@@ -356,10 +356,11 @@ function RootComponent() {
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
-  // Public marketing (/, /about, /faq, etc.) and public room (/room/:code)
-  // routes render WITHOUT Clerk — visitors must never be blocked by auth
-  // infra on pages that don't require sign-in.
-  const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute;
+  // Public marketing, public room, and admin routes render WITHOUT Clerk
+  // on the first pass. Admin owns auth via adminSessions, so routing it
+  // through ClerkLoaded leaves the server tree nearly empty and causes
+  // client hydration to diverge once the real admin UI mounts.
+  const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const showBootSplash =
