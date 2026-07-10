@@ -617,6 +617,48 @@ export default defineSchema({
     championPhotoStorageId: v.optional(v.id("_storage")),
     championTeamName: v.optional(v.string()),
     championCaption: v.optional(v.string()),
+    // Homepage slider directly below the Home hero banner.
+    upcomingEvents: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          title: v.string(),
+          subtitle: v.optional(v.string()),
+          imageStorageId: v.optional(v.id("_storage")),
+          mobileImageStorageId: v.optional(v.id("_storage")),
+          badge: v.optional(v.string()),
+          ctaLabel: v.optional(v.string()),
+          ctaHref: v.optional(v.string()),
+          isActive: v.boolean(),
+          sortOrder: v.number(),
+          startsAt: v.optional(v.number()),
+          endsAt: v.optional(v.number()),
+          createdAt: v.number(),
+          updatedAt: v.number(),
+        }),
+      ),
+    ),
+    // Homepage champion carousel. Legacy single champion fields above
+    // remain as a fallback when this collection is empty.
+    championShowcases: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          seasonLabel: v.string(),
+          title: v.string(),
+          subtitle: v.optional(v.string()),
+          championTeamName: v.string(),
+          imageStorageId: v.optional(v.id("_storage")),
+          mobileImageStorageId: v.optional(v.id("_storage")),
+          ctaLabel: v.optional(v.string()),
+          ctaHref: v.optional(v.string()),
+          isActive: v.boolean(),
+          sortOrder: v.number(),
+          createdAt: v.number(),
+          updatedAt: v.number(),
+        }),
+      ),
+    ),
     updatedAt: v.optional(v.number()),
   }),
 
