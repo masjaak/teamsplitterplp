@@ -1160,7 +1160,7 @@ function LandingAssetEditor({
   const [description, setDescription] = useState(asset.description);
   const [altText, setAltText] = useState(asset.altText);
   const [caption, setCaption] = useState(asset.caption);
-  const image2 = asset.images.find((image) => image.sortOrder === 2);
+  const image2 = asset.images?.find((image) => image.sortOrder === 2);
   const [altText2, setAltText2] = useState(image2?.altText ?? asset.altText);
   const [caption2, setCaption2] = useState(image2?.caption ?? "");
   const [isActive, setIsActive] = useState(asset.isActive);
@@ -1177,7 +1177,7 @@ function LandingAssetEditor({
     setDescription(asset.description);
     setAltText(asset.altText);
     setCaption(asset.caption);
-    const nextImage2 = asset.images.find((image) => image.sortOrder === 2);
+    const nextImage2 = asset.images?.find((image) => image.sortOrder === 2);
     setAltText2(nextImage2?.altText ?? asset.altText);
     setCaption2(nextImage2?.caption ?? "");
     setIsActive(asset.isActive);
@@ -1285,7 +1285,7 @@ function LandingAssetEditor({
           <AssetImagePreview
             label={primaryImageLabel}
             imageUrl={
-              asset.images.find((image) => image.sortOrder === 1)?.imageUrl ?? asset.imageUrl
+              asset.images?.find((image) => image.sortOrder === 1)?.imageUrl ?? asset.imageUrl
             }
             recommendedRatio={asset.recommendedRatio}
           />
