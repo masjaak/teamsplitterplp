@@ -291,7 +291,7 @@ export const listAdmin = query({
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
     const mergedAssets = mergeLandingAssetRows(rows);
 
-    return await Promise.all(
+    const sections = await Promise.all(
       mergedAssets.map(async (asset) => {
         const images = await buildPublicImages(ctx, asset.row, asset.defaults);
         return {
@@ -315,6 +315,17 @@ export const listAdmin = query({
         };
       }),
     );
+
+    const upcomingEventRows = collectUpcomingEventRows(rows);
+    const resolvedSlides = await Promise.all(
+      upcomingEventRows.map((row) => resolveUpcomingEventSlide(ctx, row)),
+    );
+    const upcomingEventSlides = sortUpcomingEventSlides(resolvedSlides);
+
+    return {
+      sections,
+      upcomingEventSlides,
+    };
   },
 });
 
