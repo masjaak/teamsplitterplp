@@ -605,7 +605,7 @@ export function HomeTab() {
 
 function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
   return (
-    <article className="overflow-hidden rounded-[26px] border border-[var(--line)] bg-[#132537] shadow-[0_16px_34px_rgba(15,23,42,0.12)]">
+    <article className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[#132537] shadow-[0_14px_28px_rgba(15,23,42,0.12)] sm:rounded-[26px]">
       <div className="relative aspect-[16/9] w-full">
         <HomepageSlideMedia
           imageUrl={slide.imageUrl}
@@ -614,19 +614,27 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
           fallbackLabel={slide.title}
           kind="event"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0d1726]/88 via-[#0d1726]/58 to-[#0d1726]/18" />
-        <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5">
-          {slide.badge && (
-            <span className="inline-flex w-fit rounded-full bg-white/16 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] uppercase ring-1 ring-white/18 backdrop-blur-sm">
-              {slide.badge}
-            </span>
-          )}
-          <h3 className="mt-3 text-lg font-bold leading-tight sm:text-[1.35rem]">{slide.title}</h3>
-          {slide.subtitle && (
-            <p className="mt-2 max-w-[28rem] text-sm leading-relaxed text-white/82">
-              {slide.subtitle}
-            </p>
-          )}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,13,20,0.03)_0%,rgba(8,13,20,0.08)_34%,rgba(8,13,20,0.34)_58%,rgba(8,13,20,0.82)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-[56%] bg-[radial-gradient(circle_at_bottom,rgba(15,23,42,0.18),transparent_68%)]" />
+        <div
+          className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5"
+          data-home-slide-copy="event"
+        >
+          <div className="flex max-w-[22rem] flex-col gap-1.5 sm:max-w-[28rem] sm:gap-2">
+            {slide.badge && (
+              <span className="inline-flex w-fit rounded-full bg-white/12 px-2.5 py-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-white/84 ring-1 ring-white/16 backdrop-blur-[2px] sm:px-3">
+                {slide.badge}
+              </span>
+            )}
+            <h3 className="line-clamp-2 max-w-[18ch] text-[1.3rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[1.7rem] md:text-[2rem]">
+              {slide.title}
+            </h3>
+            {slide.subtitle && (
+              <p className="line-clamp-2 max-w-[32rem] text-[13px] leading-[1.45] text-white/78 sm:text-sm md:text-[15px]">
+                {slide.subtitle}
+              </p>
+            )}
+          </div>
           {slide.ctaHref && slide.ctaLabel && (
             <HomepageSlideCta href={slide.ctaHref} label={slide.ctaLabel} />
           )}
@@ -638,7 +646,7 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
 
 function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide }) {
   return (
-    <article className="overflow-hidden rounded-[26px] border border-[var(--line)] bg-[#1b1826] shadow-[0_16px_34px_rgba(15,23,42,0.12)]">
+    <article className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[#1b1826] shadow-[0_14px_28px_rgba(15,23,42,0.12)] sm:rounded-[26px]">
       <div className="relative aspect-[16/9] w-full">
         <HomepageSlideMedia
           imageUrl={slide.imageUrl}
@@ -647,25 +655,31 @@ function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide 
           fallbackLabel={slide.championTeamName}
           kind="champion"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#140f1f]/92 via-[#140f1f]/64 to-[#140f1f]/16" />
-        <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex rounded-full bg-amber-300/16 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-amber-50 ring-1 ring-amber-200/18 backdrop-blur-sm">
-              {slide.seasonLabel}
-            </span>
-            <Crown className="h-4 w-4 text-amber-300" aria-hidden />
-          </div>
-          <p className="mt-3 text-[11px] font-semibold tracking-[0.14em] uppercase text-white/72">
-            {slide.title}
-          </p>
-          <h3 className="mt-1 text-lg font-bold leading-tight sm:text-[1.35rem]">
-            {slide.championTeamName}
-          </h3>
-          {slide.subtitle && (
-            <p className="mt-2 max-w-[28rem] text-sm leading-relaxed text-white/82">
-              {slide.subtitle}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,10,21,0.03)_0%,rgba(14,10,21,0.1)_34%,rgba(14,10,21,0.38)_60%,rgba(14,10,21,0.86)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-[58%] bg-[radial-gradient(circle_at_bottom,rgba(251,191,36,0.10),transparent_66%)]" />
+        <div
+          className="relative z-10 flex h-full flex-col justify-end p-4 text-white sm:p-5"
+          data-home-slide-copy="champion"
+        >
+          <div className="flex max-w-[22rem] flex-col gap-1.5 sm:max-w-[28rem] sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="inline-flex rounded-full bg-amber-300/12 px-2.5 py-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-amber-50/92 ring-1 ring-amber-200/16 backdrop-blur-[2px] sm:px-3">
+                {slide.seasonLabel}
+              </span>
+              <Crown className="h-3.5 w-3.5 text-amber-300/90 sm:h-4 sm:w-4" aria-hidden />
+            </div>
+            <p className="line-clamp-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-white/68 sm:text-[11px]">
+              {slide.title}
             </p>
-          )}
+            <h3 className="line-clamp-2 max-w-[18ch] text-[1.3rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[1.7rem] md:text-[2rem]">
+              {slide.championTeamName}
+            </h3>
+            {slide.subtitle && (
+              <p className="line-clamp-2 max-w-[32rem] text-[13px] leading-[1.45] text-white/78 sm:text-sm md:text-[15px]">
+                {slide.subtitle}
+              </p>
+            )}
+          </div>
           {slide.ctaHref && slide.ctaLabel && (
             <HomepageSlideCta href={slide.ctaHref} label={slide.ctaLabel} />
           )}
@@ -726,7 +740,7 @@ function HomepageSlideMedia({
 
 function HomepageSlideCta({ href, label }: { href: string; label: string }) {
   const className =
-    "mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-white/14 px-3.5 py-2 text-sm font-semibold text-white ring-1 ring-white/18 backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent";
+    "mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/16 backdrop-blur-[2px] transition-colors hover:bg-white/16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:mt-4 sm:px-3.5 sm:py-2 sm:text-sm";
 
   if (isExternalHomepageHref(href)) {
     return (

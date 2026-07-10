@@ -238,6 +238,49 @@ describe("HomeTab homepage content", () => {
     expect(html).toContain('data-home-carousel-dots="true"');
   });
 
+  it("keeps homepage carousel copy wrappers compact for event and champion slides", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        upcomingEvents: [
+          {
+            id: "event-1",
+            title: "Season 8 Grand Final",
+            subtitle: "Best of 7 bracket night dengan rundown padat sampai larut",
+            imageUrl: "https://cdn.example.com/event-1.png",
+            mobileImageUrl: null,
+            badge: "Final Night",
+            ctaLabel: "Lihat detail",
+            ctaHref: "/jadwal",
+            isActive: true,
+            sortOrder: 1,
+            startsAt: null,
+            endsAt: null,
+          },
+        ],
+        championShowcases: [
+          {
+            id: "champ-1",
+            seasonLabel: "Season 1",
+            title: "Juara pembuka yang langsung bikin nama",
+            subtitle: "Roster perdana PLP yang sapu bracket sampai grand final",
+            championTeamName: "KREDIT IMMORTAL",
+            imageUrl: "https://cdn.example.com/champ-1.png",
+            mobileImageUrl: null,
+            ctaLabel: "Lihat roster",
+            ctaHref: "/history",
+            isActive: true,
+            sortOrder: 1,
+          },
+        ],
+      },
+    });
+
+    expect(html).toContain('data-home-slide-copy="event"');
+    expect(html).toContain('data-home-slide-copy="champion"');
+    expect(html).toContain("line-clamp-2");
+  });
+
   it("falls back to the legacy champion card when no managed showcase slides exist", () => {
     const html = renderHomeTab({
       settings: {
