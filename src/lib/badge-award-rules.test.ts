@@ -53,10 +53,7 @@ describe("deriveBracketBadgeAwards", () => {
     });
     expect(out).toHaveLength(2);
     expect(out.every((a) => a.tier === "champion")).toBe(true);
-    expect(out.map((a) => a.nicknameNorm).sort()).toEqual([
-      "daddymisswar",
-      "jumawa",
-    ]);
+    expect(out.map((a) => a.nicknameNorm).sort()).toEqual(["daddymisswar", "jumawa"]);
   });
 
   it("includes season label when provided", () => {
@@ -109,9 +106,7 @@ describe("deriveBracketBadgeAwards", () => {
       includeFinalists: true,
     });
     expect(out).toHaveLength(3);
-    expect(out.find((a) => a.nicknameNorm === "pablo")?.tier).toBe(
-      "finalist",
-    );
+    expect(out.find((a) => a.nicknameNorm === "pablo")?.tier).toBe("finalist");
   });
 });
 

@@ -28,7 +28,8 @@ const PRIVATE_ROUTES = [
 describe("sitemap.xml", () => {
   it("includes every public route", () => {
     for (const r of PUBLIC_ROUTES) {
-      const loc = r === "/" ? "https://www.pakloginpak.web.id/" : `https://www.pakloginpak.web.id${r}`;
+      const loc =
+        r === "/" ? "https://www.pakloginpak.web.id/" : `https://www.pakloginpak.web.id${r}`;
       expect(sitemap).toContain(`<loc>${loc}</loc>`);
     }
   });

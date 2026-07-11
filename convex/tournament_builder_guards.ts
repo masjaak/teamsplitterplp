@@ -28,9 +28,7 @@
 //     fewer than 2 assigned → not allowed (need ≥2 real teams)
 //     otherwise             → allowed (empty seats become BYE at start)
 
-export type GuardResult =
-  | { allowed: true }
-  | { allowed: false; reason: string };
+export type GuardResult = { allowed: true } | { allowed: false; reason: string };
 
 /** Minimal projection of `brackets` row needed by these guards. */
 export type BracketView = {
@@ -73,8 +71,7 @@ export function canAssignTeamToSlot(opts: CanAssignTeamToSlotOpts): GuardResult 
       reason: "Slot hanya bisa diisi di ronde pertama.",
     };
   }
-  const targetIsBye =
-    opts.slot === "A" ? !!opts.match.slotABye : !!opts.match.slotBBye;
+  const targetIsBye = opts.slot === "A" ? !!opts.match.slotABye : !!opts.match.slotBBye;
   if (targetIsBye) {
     return { allowed: false, reason: "Slot ini adalah BYE." };
   }

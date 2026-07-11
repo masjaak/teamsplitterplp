@@ -12,17 +12,11 @@ import {
 // status-based fallback. Never fabricate names for legacy rows.
 describe("getDeliveryDisplayName", () => {
   it("uses memberName when present", () => {
-    expect(getDeliveryDisplayName({ memberName: "DaddyMissWar" })).toBe(
-      "DaddyMissWar",
-    );
+    expect(getDeliveryDisplayName({ memberName: "DaddyMissWar" })).toBe("DaddyMissWar");
   });
   it("falls back to Unknown member/device when null/empty", () => {
-    expect(getDeliveryDisplayName({ memberName: null })).toBe(
-      "Unknown member/device",
-    );
-    expect(getDeliveryDisplayName({ memberName: "  " })).toBe(
-      "Unknown member/device",
-    );
+    expect(getDeliveryDisplayName({ memberName: null })).toBe("Unknown member/device");
+    expect(getDeliveryDisplayName({ memberName: "  " })).toBe("Unknown member/device");
     expect(getDeliveryDisplayName({})).toBe("Unknown member/device");
   });
 });

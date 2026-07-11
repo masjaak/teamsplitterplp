@@ -42,9 +42,7 @@ export function groupRegisteredTeams(players: Player[]): RegisteredTeam[] {
     const reserves = members.filter((m) => m.status === "Cadangan");
     const captain = members.find((m) => m.is_captain) ?? null;
     const { label, weight } = averageRank(members);
-    const registeredAt = members
-      .map((m) => m.created_at)
-      .sort()[0] ?? new Date().toISOString();
+    const registeredAt = members.map((m) => m.created_at).sort()[0] ?? new Date().toISOString();
     teams.push({
       teamName,
       captain,

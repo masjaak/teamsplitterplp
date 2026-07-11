@@ -73,20 +73,14 @@ export function deriveBracketBadgeAwards(input: {
         nicknameNorm: normaliseNickname(p.nickname),
         displayName: p.nickname,
         tier: "champion",
-        label: seasonLabel
-          ? `Juara ${seasonLabel}`
-          : `Juara — ${championTeam}`,
+        label: seasonLabel ? `Juara ${seasonLabel}` : `Juara — ${championTeam}`,
         season,
       });
     }
   }
 
   // 2. Finalist badge — opt-in.
-  if (
-    includeFinalists &&
-    bracket.runnerUpTeamName &&
-    bracket.runnerUpTeamName !== championTeam
-  ) {
+  if (includeFinalists && bracket.runnerUpTeamName && bracket.runnerUpTeamName !== championTeam) {
     for (const p of players) {
       if (!p.teamName) continue;
       if (p.teamName === bracket.runnerUpTeamName) {
@@ -94,9 +88,7 @@ export function deriveBracketBadgeAwards(input: {
           nicknameNorm: normaliseNickname(p.nickname),
           displayName: p.nickname,
           tier: "finalist",
-          label: seasonLabel
-            ? `Finalist ${seasonLabel}`
-            : `Finalist — ${bracket.runnerUpTeamName}`,
+          label: seasonLabel ? `Finalist ${seasonLabel}` : `Finalist — ${bracket.runnerUpTeamName}`,
           season,
         });
       }
@@ -119,12 +111,7 @@ export function dedupeAgainstExisting(
     season?: number | null;
   }>,
 ): BadgeAward[] {
-  const key = (n: string, t: string, s?: number | null) =>
-    `${n}|${t}|${s ?? ""}`;
-  const existingKeys = new Set(
-    existing.map((e) => key(e.nicknameNorm, e.tier, e.season)),
-  );
-  return derived.filter(
-    (a) => !existingKeys.has(key(a.nicknameNorm, a.tier, a.season)),
-  );
+  const key = (n: string, t: string, s?: number | null) => `${n}|${t}|${s ?? ""}`;
+  const existingKeys = new Set(existing.map((e) => key(e.nicknameNorm, e.tier, e.season)));
+  return derived.filter((a) => !existingKeys.has(key(a.nicknameNorm, a.tier, a.season)));
 }

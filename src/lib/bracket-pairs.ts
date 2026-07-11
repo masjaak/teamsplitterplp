@@ -38,9 +38,7 @@ export type BracketColumn = {
   pairs: BracketMatchRow[][];
 };
 
-export function pairMatchesByNext(
-  matches: BracketMatchRow[],
-): BracketColumn[] {
+export function pairMatchesByNext(matches: BracketMatchRow[]): BracketColumn[] {
   if (matches.length === 0) return [];
 
   // Step 1: group by round.
@@ -68,9 +66,7 @@ export function pairMatchesByNext(
     // still render (singletons).
     // For final round: every match is its own singleton pair.
     if (isFinal) {
-      const pairs = [...roundMatches]
-        .sort((a, b) => a.matchNumber - b.matchNumber)
-        .map((m) => [m]);
+      const pairs = [...roundMatches].sort((a, b) => a.matchNumber - b.matchNumber).map((m) => [m]);
       return { round, isFinal: true, pairs };
     }
 

@@ -25,13 +25,7 @@
 
 import type { EffectiveStatus } from "./roomTime";
 
-export type RoomCardStatusKind =
-  | "Open"
-  | "Penuh"
-  | "Tutup"
-  | "Berjalan"
-  | "Selesai"
-  | "Arsip";
+export type RoomCardStatusKind = "Open" | "Penuh" | "Tutup" | "Berjalan" | "Selesai" | "Arsip";
 
 export type RoomCardCta = "Masuk Room" | "Lihat Roster" | "Lihat Hasil";
 
@@ -40,19 +34,12 @@ export type RoomCardStatus = {
   cta: RoomCardCta;
 };
 
-export function deriveCardStatus(
-  eff: EffectiveStatus,
-  isArchived: boolean,
-): RoomCardStatus {
+export function deriveCardStatus(eff: EffectiveStatus, isArchived: boolean): RoomCardStatus {
   if (isArchived) return { kind: "Arsip", cta: "Lihat Hasil" };
-  if (eff.reason === "finished")
-    return { kind: "Selesai", cta: "Lihat Hasil" };
-  if (eff.reason === "match_started")
-    return { kind: "Berjalan", cta: "Lihat Roster" };
-  if (eff.reason === "quota_full")
-    return { kind: "Penuh", cta: "Lihat Roster" };
-  if (eff.effectiveStatus === "Closed")
-    return { kind: "Tutup", cta: "Lihat Roster" };
+  if (eff.reason === "finished") return { kind: "Selesai", cta: "Lihat Hasil" };
+  if (eff.reason === "match_started") return { kind: "Berjalan", cta: "Lihat Roster" };
+  if (eff.reason === "quota_full") return { kind: "Penuh", cta: "Lihat Roster" };
+  if (eff.effectiveStatus === "Closed") return { kind: "Tutup", cta: "Lihat Roster" };
   return { kind: "Open", cta: "Masuk Room" };
 }
 

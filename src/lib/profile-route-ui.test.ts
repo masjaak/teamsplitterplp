@@ -19,13 +19,17 @@ describe("/profile route UI", () => {
   it("prompts legacy members to update verification data and routes non-verified edits through submitOnboarding", () => {
     expect(profileSrc).toContain("Update data member dulu, pak.");
     expect(profileSrc).toContain("Update Data Member");
-    expect(profileSrc).toContain("const submitOnboarding = useMutation(api.profiles.submitOnboarding);");
-    expect(profileSrc).toContain("memberStatus === \"verified_member\"");
+    expect(profileSrc).toContain(
+      "const submitOnboarding = useMutation(api.profiles.submitOnboarding);",
+    );
+    expect(profileSrc).toContain('memberStatus === "verified_member"');
     expect(profileSrc).toContain("await submitOnboarding({");
   });
 
   it("renders the completion CTA when no profile exists instead of a dead-end empty state", () => {
-    expect(profileSrc).toContain('<Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">');
+    expect(profileSrc).toContain(
+      '<Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">',
+    );
     expect(profileSrc).not.toContain("Profil belum dibuat.");
   });
 
@@ -45,12 +49,16 @@ describe("/profile route UI", () => {
 
   it("keeps member-link and admin-help queries outside the core route path so optional failures stay non-fatal", () => {
     expect(profileSrc).not.toContain("const memberLinkStatus = useQuery(");
-    expect(profileSrc).toContain("<RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>");
+    expect(profileSrc).toContain(
+      "<RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>",
+    );
     expect(profileSrc).toContain("<MemberLinkCard");
   });
 
   it("does not expose raw Clerk user IDs in the profile header fallback", () => {
     expect(profileSrc).not.toContain("?? user.id");
-    expect(profileSrc).toContain('const accountLabel = user.primaryEmailAddress?.emailAddress ?? "Akun login aktif";');
+    expect(profileSrc).toContain(
+      'const accountLabel = user.primaryEmailAddress?.emailAddress ?? "Akun login aktif";',
+    );
   });
 });

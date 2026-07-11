@@ -130,7 +130,7 @@ export function MemberVerificationAdminSection() {
   }, [normalizedQueryResult]);
   const view = resolveVerificationDashboardView({
     adminToken,
-    queryResult: section === "diagnostics" ? queryResult : normalizedQueryResult ?? undefined,
+    queryResult: section === "diagnostics" ? queryResult : (normalizedQueryResult ?? undefined),
     lastGoodDashboard: normalizedQueryResult ?? lastSuccessfulResultRef.current,
   });
   const result = view.dashboard;
@@ -168,7 +168,9 @@ export function MemberVerificationAdminSection() {
   useEffect(() => {
     const term = search.trim();
     if (!term || !result || activeRows.length > 0) return;
-    const firstSectionWithResults = SECTIONS.find((item) => getSectionRows(result, item.id).length > 0);
+    const firstSectionWithResults = SECTIONS.find(
+      (item) => getSectionRows(result, item.id).length > 0,
+    );
     if (firstSectionWithResults && firstSectionWithResults.id !== section) {
       setSection(firstSectionWithResults.id);
     }
@@ -584,10 +586,7 @@ function VerificationProfileCard({
           }`}
         />
         <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
-        <DetailRow
-          label="Source"
-          value={describeProfileSource(row)}
-        />
+        <DetailRow label="Source" value={describeProfileSource(row)} />
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />

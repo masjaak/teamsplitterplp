@@ -55,6 +55,12 @@ type LandingAssetRow = {
   caption: string;
   isActive: boolean;
   imageUrl: string | null;
+  originalUrl?: string | null;
+  webUrl?: string | null;
+  thumbnailUrl?: string | null;
+  originalStorageId?: string | null;
+  webStorageId?: string | null;
+  thumbnailStorageId?: string | null;
   images: LandingAssetImage[];
   hasImage: boolean;
   sliderActive?: boolean;
@@ -63,6 +69,12 @@ type LandingAssetRow = {
 
 type LandingAssetImage = {
   imageUrl: string | null;
+  originalUrl?: string | null;
+  webUrl?: string | null;
+  thumbnailUrl?: string | null;
+  originalStorageId?: string | null;
+  webStorageId?: string | null;
+  thumbnailStorageId?: string | null;
   altText: string;
   caption: string | null;
   sortOrder: number;
@@ -82,6 +94,9 @@ type UpcomingEventSlideRow = {
   isActive: boolean;
   sortOrder: number;
   imageUrl: string | null;
+  originalUrl?: string | null;
+  webUrl?: string | null;
+  thumbnailUrl?: string | null;
   imageStorageId: string | null;
   hasImage: boolean;
   createdAt: number;
@@ -1247,7 +1262,7 @@ function LandingAssetEditor({
       optimizedSize?: number;
       contentType?: string;
     },
-    imageSlot: 1 | 2 = 1
+    imageSlot: 1 | 2 = 1,
   ) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
@@ -1320,15 +1335,18 @@ function LandingAssetEditor({
       const thumbResult = (await thumbRes.json()) as { storageId?: string };
       if (!thumbResult.storageId) throw new Error("Storage ID thumbnail tidak tersedia.");
 
-      await save({
-        storageId: webResult.storageId,
-        originalStorageId: origResult.storageId,
-        webStorageId: webResult.storageId,
-        thumbnailStorageId: thumbResult.storageId,
-        originalSize: original.size,
-        optimizedSize: web.size,
-        contentType: original.type,
-      }, imageSlot);
+      await save(
+        {
+          storageId: webResult.storageId,
+          originalStorageId: origResult.storageId,
+          webStorageId: webResult.storageId,
+          thumbnailStorageId: thumbResult.storageId,
+          originalSize: original.size,
+          optimizedSize: web.size,
+          contentType: original.type,
+        },
+        imageSlot,
+      );
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload image."));
     } finally {
@@ -1378,14 +1396,22 @@ function LandingAssetEditor({
           <AssetImagePreview
             label={primaryImageLabel}
             imageUrl={
-              asset.images?.find((image) => image.sortOrder === 1)?.imageUrl ?? asset.imageUrl
+              asset.images?.find((image) => image.sortOrder === 1)?.thumbnailUrl ??
+              asset.thumbnailUrl ??
+              asset.imageUrl
+            }
+            webUrl={
+              asset.images?.find((image) => image.sortOrder === 1)?.webUrl ??
+              asset.webUrl ??
+              asset.imageUrl
             }
             recommendedRatio={asset.recommendedRatio}
           />
           {supportsSlider ? (
             <AssetImagePreview
               label="Image 2"
-              imageUrl={image2?.imageUrl ?? null}
+              imageUrl={image2?.thumbnailUrl ?? image2?.imageUrl ?? null}
+              webUrl={image2?.webUrl ?? image2?.imageUrl ?? null}
               recommendedRatio={asset.recommendedRatio}
             />
           ) : null}
@@ -1627,7 +1653,10 @@ function AssetImagePreview({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 transition-opacity duration-300"
           onClick={() => setIsPreviewOpen(false)}
         >
-          <div className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-2xl bg-[var(--surface-frame)] p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-2xl bg-[var(--surface-frame)] p-2 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               className="absolute top-4 right-4 z-10 rounded-full bg-black/60 p-2 text-white hover:bg-black/80 transition-colors shadow"
               onClick={() => setIsPreviewOpen(false)}

@@ -8,10 +8,7 @@ import type { BracketMatchRow } from "./brackets";
 import { TZ_OFFSET_MINUTES, tzOffsetForLabel } from "./roomTime";
 
 const WEEKDAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
@@ -107,9 +104,7 @@ export function computeAutoSchedule(
   const out: Array<{ matchId: string; matchTime: string }> = [];
   dayKeys.forEach((key, dayIdx) => {
     const dayStart = base + dayIdx * 86_400_000;
-    const dayMatches = (groups.get(key) ?? []).sort(
-      (a, b) => a.matchNumber - b.matchNumber,
-    );
+    const dayMatches = (groups.get(key) ?? []).sort((a, b) => a.matchNumber - b.matchNumber);
     dayMatches.forEach((m, i) => {
       const slot = Math.floor(i / parallel);
       const ms = dayStart + slot * gap * 60_000;

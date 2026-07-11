@@ -224,9 +224,7 @@ function ProfilePage() {
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
               {profile.whatsappName ?? ""}
             </p>
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              {accountLabel}
-            </p>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{accountLabel}</p>
           </header>
 
           {/* Stat row inside the card — compact pills */}
@@ -345,7 +343,9 @@ function ProfilePage() {
                       result.profileUpdateStatus === "pending"
                     ) {
                       setProfileUpdateNotice(true);
-                      toast.success("Perubahan profile lu sudah dikirim dan menunggu review admin.");
+                      toast.success(
+                        "Perubahan profile lu sudah dikirim dan menunggu review admin.",
+                      );
                     } else if (memberStatus === "verified_member") {
                       toast.success("Tidak ada perubahan profile baru.");
                     } else {
@@ -709,24 +709,24 @@ function MemberStatusNotice({
     status === "verified_member" && hasPendingProfileUpdate
       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
       : status === "verified_member"
-      ? "Verified Member. Akses room dan fitur member sudah terbuka."
-      : status === "needs_update"
-        ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
-      : status === "pending_review"
-        ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
-        : status === "needs_review"
-          ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
-          : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
+        ? "Verified Member. Akses room dan fitur member sudah terbuka."
+        : status === "needs_update"
+          ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
+          : status === "pending_review"
+            ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
+            : status === "needs_review"
+              ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
+              : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
   const cls =
     status === "verified_member" && hasPendingProfileUpdate
       ? "border-amber-200 bg-amber-50 text-amber-800"
       : status === "verified_member"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-      : status === "needs_update"
-        ? "border-sky-200 bg-sky-50 text-sky-900"
-        : status === "pending_review" || status === "needs_review"
-        ? "border-amber-200 bg-amber-50 text-amber-800"
-        : "border-rose-200 bg-rose-50 text-rose-800";
+        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        : status === "needs_update"
+          ? "border-sky-200 bg-sky-50 text-sky-900"
+          : status === "pending_review" || status === "needs_review"
+            ? "border-amber-200 bg-amber-50 text-amber-800"
+            : "border-rose-200 bg-rose-50 text-rose-800";
   return <p className={"mt-3 rounded-xl border px-3 py-2 text-xs font-medium " + cls}>{text}</p>;
 }
 

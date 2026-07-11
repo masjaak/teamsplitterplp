@@ -25,8 +25,7 @@ export function LegendTable({ data, onSelectCity }: LegendTableProps) {
     const q = search.toLowerCase().trim();
     const filtered = data.filter(
       (d) =>
-        (province === "all" || d.province === province) &&
-        (!q || d.city.toLowerCase().includes(q)),
+        (province === "all" || d.province === province) && (!q || d.city.toLowerCase().includes(q)),
     );
     return filtered.sort((a, b) => {
       const mul = asc ? 1 : -1;

@@ -74,9 +74,7 @@ function DashboardPage() {
         province: resolveProvince(m.city, m.province),
       }));
       const cities = aggregateByCity(normalised);
-      const cachedByName = new Map(
-        snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]),
-      );
+      const cachedByName = new Map(snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]));
       for (const c of cities) {
         const cached = cachedByName.get(c.city.toLowerCase());
         if (cached && (!c.resolved || c.approx) && cached.resolved) {
@@ -250,7 +248,10 @@ function DashboardPage() {
                     { color: "#ef4444", label: "50+" },
                   ].map((i) => (
                     <span key={i.label} className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i.color }} />
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: i.color }}
+                      />
                       {i.label} members
                     </span>
                   ))}
@@ -259,7 +260,10 @@ function DashboardPage() {
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
                   {[...CHOROPLETH_SCALE].reverse().map((t) => (
                     <span key={t.label} className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: t.color }} />
+                      <span
+                        className="h-2.5 w-2.5 rounded-[3px]"
+                        style={{ backgroundColor: t.color }}
+                      />
                       {t.label} members
                     </span>
                   ))}

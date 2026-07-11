@@ -58,15 +58,16 @@ export function detectDeviceLabel(ua: string): string {
   const isMac = /Macintosh/.test(ua);
   const isWindows = /Windows/.test(ua);
   const isLinux = /Linux/.test(ua) && !isAndroid;
-  const browser = /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua)
-    ? "Chrome"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Safari\//.test(ua) && !/Chrome/.test(ua)
-        ? "Safari"
-        : /Edg\//.test(ua)
-          ? "Edge"
-          : "Browser";
+  const browser =
+    /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua)
+      ? "Chrome"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Safari\//.test(ua) && !/Chrome/.test(ua)
+          ? "Safari"
+          : /Edg\//.test(ua)
+            ? "Edge"
+            : "Browser";
   const platform = isIos
     ? "iOS"
     : isAndroid
@@ -94,7 +95,12 @@ export function detectPushPlatform(ua: string): string {
 // Side-effect-y wrappers — browser-only.
 // ---------------------------------------------------------------------------
 
-declare const window: { Notification: { permission: NotificationPermission; requestPermission: () => Promise<NotificationPermission> } };
+declare const window: {
+  Notification: {
+    permission: NotificationPermission;
+    requestPermission: () => Promise<NotificationPermission>;
+  };
+};
 
 export type SubscribeResult = {
   endpoint: string;
@@ -124,9 +130,7 @@ export function getPushSupportStatus(): PushSupportStatus {
  *   - notifications not supported
  *   - permission denied by user
  */
-export async function subscribeToPush(
-  vapidPublicKey: string,
-): Promise<SubscribeResult> {
+export async function subscribeToPush(vapidPublicKey: string): Promise<SubscribeResult> {
   if (typeof globalThis.window === "undefined") {
     throw new Error("Push subscription only works in browser.");
   }
@@ -137,9 +141,7 @@ export async function subscribeToPush(
     throw new Error("Push notification tidak didukung di browser ini.");
   }
   if (Notification.permission === "denied") {
-    throw new Error(
-      "Notifikasi di-block. Buka Settings → Site Settings → Notifications.",
-    );
+    throw new Error("Notifikasi di-block. Buka Settings → Site Settings → Notifications.");
   }
   if (Notification.permission !== "granted") {
     const result = await Notification.requestPermission();
@@ -157,9 +159,7 @@ export async function subscribeToPush(
     // The underlying bytes are valid; the cast is just a type bridge.
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(
-        vapidPublicKey,
-      ) as BufferSource,
+      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
     });
   }
   return {

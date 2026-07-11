@@ -112,8 +112,7 @@ export function AdminDashboardWidgets() {
       appOpens: analytics?.appOpens ?? EMPTY_STATS.appOpens,
       trends: {
         signedUsers7d: stats?.trends?.signedUsers7d ?? EMPTY_STATS.trends!.signedUsers7d,
-        landingViews7d:
-          analytics?.landingViews?.trend7d ?? EMPTY_STATS.trends!.landingViews7d,
+        landingViews7d: analytics?.landingViews?.trend7d ?? EMPTY_STATS.trends!.landingViews7d,
         appOpens7d: analytics?.appOpens?.trend7d ?? EMPTY_STATS.trends!.appOpens7d,
       },
     }),

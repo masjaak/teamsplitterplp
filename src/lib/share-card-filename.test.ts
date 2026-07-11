@@ -26,9 +26,9 @@ describe("buildShareCardFilename", () => {
   });
 
   it("lowercases everything", () => {
-    expect(
-      buildShareCardFilename({ nickname: "EL JUMAWA", teamName: "RM" }),
-    ).toBe("pak-login-pak-el-jumawa-rm.png");
+    expect(buildShareCardFilename({ nickname: "EL JUMAWA", teamName: "RM" })).toBe(
+      "pak-login-pak-el-jumawa-rm.png",
+    );
   });
 
   it("collapses repeated separators", () => {
@@ -50,34 +50,32 @@ describe("buildShareCardFilename", () => {
   });
 
   it("strips leading and trailing separators", () => {
-    expect(
-      buildShareCardFilename({ nickname: "  Foo  ", teamName: "  Bar  " }),
-    ).toBe("pak-login-pak-foo-bar.png");
+    expect(buildShareCardFilename({ nickname: "  Foo  ", teamName: "  Bar  " })).toBe(
+      "pak-login-pak-foo-bar.png",
+    );
   });
 
   it("falls back to 'player' when nickname is empty after sanitizing", () => {
-    expect(
-      buildShareCardFilename({ nickname: "!!!", teamName: "Ronda" }),
-    ).toBe("pak-login-pak-player-ronda.png");
+    expect(buildShareCardFilename({ nickname: "!!!", teamName: "Ronda" })).toBe(
+      "pak-login-pak-player-ronda.png",
+    );
   });
 
   it("falls back to 'team' when teamName is empty after sanitizing", () => {
-    expect(
-      buildShareCardFilename({ nickname: "DaddyMissWar", teamName: "" }),
-    ).toBe("pak-login-pak-daddymisswar-team.png");
+    expect(buildShareCardFilename({ nickname: "DaddyMissWar", teamName: "" })).toBe(
+      "pak-login-pak-daddymisswar-team.png",
+    );
   });
 
   it("handles non-Latin / accented characters gracefully", () => {
     // We don't try to transliterate — just strip anything not [a-z0-9].
-    expect(
-      buildShareCardFilename({ nickname: "ñickñame", teamName: "tëam" }),
-    ).toBe("pak-login-pak-ick-ame-t-am.png");
+    expect(buildShareCardFilename({ nickname: "ñickñame", teamName: "tëam" })).toBe(
+      "pak-login-pak-ick-ame-t-am.png",
+    );
   });
 
   it("ends with .png", () => {
-    expect(
-      buildShareCardFilename({ nickname: "A", teamName: "B" }),
-    ).toMatch(/\.png$/);
+    expect(buildShareCardFilename({ nickname: "A", teamName: "B" })).toMatch(/\.png$/);
   });
 
   it("output is filesystem-safe (no slashes, colons, or path traversal)", () => {
@@ -86,6 +84,7 @@ describe("buildShareCardFilename", () => {
         nickname: "../../etc/passwd",
         teamName: "C:\\Users\\Public",
       }),
+      // eslint-disable-next-line no-useless-escape
     ).not.toMatch(/[\/:\\]/);
   });
 

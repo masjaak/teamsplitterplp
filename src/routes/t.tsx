@@ -37,11 +37,8 @@ function TournamentPortal() {
 
   // Sort: live (Open) first, then Closed/Finished by recency, Archived last.
   const sorted = useMemo(() => {
-    const band = (s: string) =>
-      s === "Open" ? 0 : s === "Closed" ? 1 : s === "Finished" ? 2 : 3;
-    return [...rooms].sort(
-      (a, b) => band(a.status) - band(b.status) || b.createdAt - a.createdAt,
-    );
+    const band = (s: string) => (s === "Open" ? 0 : s === "Closed" ? 1 : s === "Finished" ? 2 : 3);
+    return [...rooms].sort((a, b) => band(a.status) - band(b.status) || b.createdAt - a.createdAt);
   }, [rooms]);
 
   const loading = roomRows === undefined;

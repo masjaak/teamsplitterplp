@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  normalizeRoomSlug,
-  validateRoomSlug,
-  RESERVED_SLUGS,
-} from "./roomSlug";
+import { normalizeRoomSlug, validateRoomSlug, RESERVED_SLUGS } from "./roomSlug";
 
 // ---------------------------------------------------------------------------
 // State machine fixture (per agent_rule.txt — documented in tests):

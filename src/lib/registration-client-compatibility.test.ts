@@ -48,7 +48,9 @@ describe("registration client compatibility state machine", () => {
   it("allows one service-worker reload and blocks the guarded repeat", () => {
     expect(shouldReloadForPwaUpdate({ alreadyReloaded: false, hasWaitingWorker: true })).toBe(true);
     expect(shouldReloadForPwaUpdate({ alreadyReloaded: true, hasWaitingWorker: true })).toBe(false);
-    expect(shouldReloadForPwaUpdate({ alreadyReloaded: false, hasWaitingWorker: false })).toBe(false);
+    expect(shouldReloadForPwaUpdate({ alreadyReloaded: false, hasWaitingWorker: false })).toBe(
+      false,
+    );
   });
 
   it("keeps the current frontend wrapper on the generated room-aware mutation", () => {

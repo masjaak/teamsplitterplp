@@ -388,7 +388,10 @@ function RootComponent() {
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const showBootSplash =
-    !isSsoCallback && !canRenderWithoutAuth && !isAppLaunchRoute && (!clerkLoaded || !bootHoldElapsed);
+    !isSsoCallback &&
+    !canRenderWithoutAuth &&
+    !isAppLaunchRoute &&
+    (!clerkLoaded || !bootHoldElapsed);
   useEffect(() => {
     if (clerkLoaded) return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
@@ -786,30 +789,30 @@ function MemberVerificationStateScreen({
           href: "/profile",
         }
       : status === "pending_review"
-      ? {
-          title: "Pending Review",
-          body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-          cta: "Lihat / edit data",
-          href: "/profile",
-        }
-      : status === "needs_review"
         ? {
-            title: "Perlu Dicek Lagi",
-            body:
-              profile.needsReviewReason ||
-              "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu.",
-            cta: "Lengkapi data",
-            href: "/complete-profile",
-          }
-        : {
-            title: status === "banned" ? "Akses Diblokir" : "Belum Bisa Diapprove",
-            body:
-              profile.bannedReason ||
-              profile.rejectedReason ||
-              "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.",
-            cta: "Buka profil",
+            title: "Pending Review",
+            body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+            cta: "Lihat / edit data",
             href: "/profile",
-          };
+          }
+        : status === "needs_review"
+          ? {
+              title: "Perlu Dicek Lagi",
+              body:
+                profile.needsReviewReason ||
+                "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu.",
+              cta: "Lengkapi data",
+              href: "/complete-profile",
+            }
+          : {
+              title: status === "banned" ? "Akses Diblokir" : "Belum Bisa Diapprove",
+              body:
+                profile.bannedReason ||
+                profile.rejectedReason ||
+                "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.",
+              cta: "Buka profil",
+              href: "/profile",
+            };
 
   return (
     <main className="page-shell calm flex min-h-screen items-center justify-center px-4">

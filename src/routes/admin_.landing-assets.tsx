@@ -57,8 +57,8 @@ class LandingAssetsBoundary extends Component<BoundaryProps, BoundaryState> {
                   Halaman ini lagi ada kendala
                 </p>
                 <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar,
-                  atau pindah ke menu lain di bawah.
+                  Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar, atau pindah ke menu lain
+                  di bawah.
                 </p>
               </div>
               <button
@@ -121,7 +121,8 @@ export function LandingContentRoutePanel({
           showViewSwitcher={false}
           onViewChange={(nextView) => {
             void navigate({
-              to: nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
+              to:
+                nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
             });
           }}
         />

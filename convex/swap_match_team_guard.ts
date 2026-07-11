@@ -15,9 +15,7 @@
 
 import type { BracketMatchRow } from "../src/lib/brackets";
 
-export type SwapCheck =
-  | { allowed: true }
-  | { allowed: false; reason: string };
+export type SwapCheck = { allowed: true } | { allowed: false; reason: string };
 
 export type CanSwapMatchTeamOpts = {
   match: BracketMatchRow;
@@ -54,9 +52,7 @@ export function canSwapMatchTeam(opts: CanSwapMatchTeamOpts): SwapCheck {
     };
   }
 
-  const currentSlotValue = (
-    slot === "A" ? match.teamAName : match.teamBName
-  )?.trim();
+  const currentSlotValue = (slot === "A" ? match.teamAName : match.teamBName)?.trim();
   if (!currentSlotValue) {
     return {
       allowed: false,
@@ -71,9 +67,7 @@ export function canSwapMatchTeam(opts: CanSwapMatchTeamOpts): SwapCheck {
     };
   }
 
-  const otherSlotValue = (
-    slot === "A" ? match.teamBName : match.teamAName
-  )?.trim();
+  const otherSlotValue = (slot === "A" ? match.teamBName : match.teamAName)?.trim();
   if (otherSlotValue === trimmedNew) {
     return {
       allowed: false,

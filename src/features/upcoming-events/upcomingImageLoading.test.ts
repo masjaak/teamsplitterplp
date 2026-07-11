@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  initialUpcomingImageLoadState,
-  transitionUpcomingImageLoad,
-} from "./upcomingImageLoading";
+import { initialUpcomingImageLoadState, transitionUpcomingImageLoad } from "./upcomingImageLoading";
 
 describe("Upcoming Event image loading state", () => {
   it("loads only the first visible image initially", () => {

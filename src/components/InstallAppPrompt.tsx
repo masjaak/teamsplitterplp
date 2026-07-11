@@ -16,10 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, Share2, Smartphone, X } from "lucide-react";
-import {
-  detectInstallPlatform,
-  type InstallPlatform,
-} from "@/lib/pwa-install";
+import { detectInstallPlatform, type InstallPlatform } from "@/lib/pwa-install";
 
 const DISMISS_KEY = "plp-install-banner-dismissed-at";
 const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -63,8 +60,7 @@ export function InstallAppPrompt() {
     const w = window as unknown as {
       matchMedia?: (q: string) => { matches: boolean };
     };
-    const isStandaloneDisplay =
-      !!w.matchMedia?.("(display-mode: standalone)").matches;
+    const isStandaloneDisplay = !!w.matchMedia?.("(display-mode: standalone)").matches;
     const nav = navigator as unknown as { standalone?: boolean };
     const p = detectInstallPlatform({
       userAgent: navigator.userAgent ?? "",
@@ -154,8 +150,8 @@ export function InstallAppPrompt() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">Pasang PLP di home screen</p>
             <p className="mt-1 text-xs text-white/80">
-              Akses cepat tanpa buka browser, plus dapet notif tournament
-              langsung di device. Cuma sekali pasang.
+              Akses cepat tanpa buka browser, plus dapet notif tournament langsung di device. Cuma
+              sekali pasang.
             </p>
             <button
               type="button"
@@ -164,19 +160,13 @@ export function InstallAppPrompt() {
               className="mt-3 inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] shadow transition-transform hover:scale-105 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
-              {busy
-                ? "Lagi proses…"
-                : platform === "ios"
-                  ? "Cara Pasang"
-                  : "Pasang Sekarang"}
+              {busy ? "Lagi proses…" : platform === "ios" ? "Cara Pasang" : "Pasang Sekarang"}
             </button>
           </div>
         </div>
       </section>
 
-      {showIosModal && (
-        <IosInstallModal onClose={() => setShowIosModal(false)} />
-      )}
+      {showIosModal && <IosInstallModal onClose={() => setShowIosModal(false)} />}
     </>
   );
 }
@@ -213,8 +203,7 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
             title="Tap tombol Share"
             body={
               <>
-                Di Safari, tap tombol{" "}
-                <Share2 className="inline h-4 w-4 align-text-bottom" /> Share
+                Di Safari, tap tombol <Share2 className="inline h-4 w-4 align-text-bottom" /> Share
                 di toolbar bawah.
               </>
             }
@@ -231,14 +220,10 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
           />
         </ol>
         <p className="mt-5 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-          <strong>Penting</strong>: Buka aplikasi dari icon home screen biar
-          notif push jalan. Notif gak jalan kalau buka via Safari biasa.
+          <strong>Penting</strong>: Buka aplikasi dari icon home screen biar notif push jalan. Notif
+          gak jalan kalau buka via Safari biasa.
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="soft-button-primary mt-4 w-full"
-        >
+        <button type="button" onClick={onClose} className="soft-button-primary mt-4 w-full">
           Oke, Paham
         </button>
       </div>
@@ -246,15 +231,7 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Step({
-  n,
-  title,
-  body,
-}: {
-  n: number;
-  title: string;
-  body: React.ReactNode;
-}) {
+function Step({ n, title, body }: { n: number; title: string; body: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3">
       <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-xs font-bold text-[var(--surface)]">

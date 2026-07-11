@@ -29,9 +29,7 @@ export function ProvinceDetailPanel({ stat, cities, onClose }: ProvinceDetailPan
 
   const members = useMemo(
     () =>
-      stat
-        ? cities.filter((c) => c.province === stat.province).flatMap((c) => c.members)
-        : [],
+      stat ? cities.filter((c) => c.province === stat.province).flatMap((c) => c.members) : [],
     [stat, cities],
   );
 
@@ -100,7 +98,11 @@ export function ProvinceDetailPanel({ stat, cities, onClose }: ProvinceDetailPan
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
                 <Stat icon={<Users className="h-4 w-4" />} label="Members" value={stat.members} />
-                <Stat icon={<Building2 className="h-4 w-4" />} label="Cities" value={stat.cityCount} />
+                <Stat
+                  icon={<Building2 className="h-4 w-4" />}
+                  label="Cities"
+                  value={stat.cityCount}
+                />
                 <Stat
                   icon={<Crown className="h-4 w-4" />}
                   label="Largest City"

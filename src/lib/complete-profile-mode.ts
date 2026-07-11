@@ -11,9 +11,7 @@
 
 export type CompleteProfileMode = "loading" | "create" | "update";
 
-export function getCompleteProfileMode(
-  profile: unknown | null | undefined,
-): CompleteProfileMode {
+export function getCompleteProfileMode(profile: unknown | null | undefined): CompleteProfileMode {
   if (profile === undefined) return "loading";
   if (profile === null) return "create";
   return "update";

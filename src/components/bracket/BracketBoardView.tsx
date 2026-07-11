@@ -36,15 +36,8 @@ import { getMatchNodeView, type MatchNodeView } from "@/lib/bracket-node-view";
 import { pairMatchesByNext } from "@/lib/bracket-pairs";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import { getEmptySlotLabel } from "@/lib/bracket-slot-label";
-import {
-  formatMatchSchedule,
-  isoToLocalInput,
-  localInputToIso,
-} from "@/lib/match-schedule";
-import {
-  findBrandedTeamByName,
-  type BrandedTeam,
-} from "@/lib/branded-teams";
+import { formatMatchSchedule, isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
+import { findBrandedTeamByName, type BrandedTeam } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import type { Player } from "@/lib/players";
 
@@ -126,9 +119,7 @@ export const BracketBoardView = memo(function BracketBoardView({
       {legacy && !suppressLegacyNotice && (
         <div className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
           <div className="font-semibold uppercase tracking-wider">
-            {mode === "admin"
-              ? "Bracket lama (Match Board)"
-              : "Match Board"}
+            {mode === "admin" ? "Bracket lama (Match Board)" : "Match Board"}
           </div>
           <div className="mt-1 leading-snug">
             {mode === "admin"
@@ -293,9 +284,7 @@ function BracketRoundHeader({
       <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink)]">
         {label}
       </span>
-      <span className="ml-auto text-[10px] text-[var(--ink-muted)]">
-        {count} match
-      </span>
+      <span className="ml-auto text-[10px] text-[var(--ink-muted)]">{count} match</span>
     </div>
   );
 }
@@ -335,13 +324,9 @@ function BracketBoardNode({
   const isBye = view.kind === "bye";
   const brandedA = view.teamAName ? findBrandedTeamByName(view.teamAName) : null;
   const brandedB = view.teamBName ? findBrandedTeamByName(view.teamBName) : null;
-  const brandedBye = view.byeTeamName
-    ? findBrandedTeamByName(view.byeTeamName)
-    : null;
+  const brandedBye = view.byeTeamName ? findBrandedTeamByName(view.byeTeamName) : null;
   const [scoreA, scoreB] =
-    isFinished && view.scoreLabel
-      ? view.scoreLabel.split(" – ")
-      : [null, null];
+    isFinished && view.scoreLabel ? view.scoreLabel.split(" – ") : [null, null];
 
   return (
     <div className="overflow-hidden rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -394,7 +379,11 @@ function BracketBoardNode({
         <div className={"flex items-center gap-2 " + (compact ? "px-2 py-1" : "px-2.5 py-2")}>
           {brandedBye && <TeamLogo team={brandedBye} size="sm" />}
           <div className="min-w-0 leading-tight">
-            <div className={"truncate font-bold text-[var(--ink)] " + (compact ? "text-xs" : "text-sm")}>
+            <div
+              className={
+                "truncate font-bold text-[var(--ink)] " + (compact ? "text-xs" : "text-sm")
+              }
+            >
               {brandedBye?.code ?? "—"}
             </div>
             {!compact && (
@@ -418,11 +407,7 @@ function BracketBoardNode({
             feederMatchNumber={feederA}
             round={round}
             compact={compact}
-            onClick={
-              view.teamAName && onTeamClick
-                ? () => onTeamClick(view.teamAName)
-                : undefined
-            }
+            onClick={view.teamAName && onTeamClick ? () => onTeamClick(view.teamAName) : undefined}
           />
           <BracketTeamRow
             code={brandedB?.code ?? null}
@@ -433,11 +418,7 @@ function BracketBoardNode({
             feederMatchNumber={feederB}
             round={round}
             compact={compact}
-            onClick={
-              view.teamBName && onTeamClick
-                ? () => onTeamClick(view.teamBName)
-                : undefined
-            }
+            onClick={view.teamBName && onTeamClick ? () => onTeamClick(view.teamBName) : undefined}
           />
         </div>
       )}
@@ -448,10 +429,10 @@ function BracketBoardNode({
             (compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]")
           }
         >
-          <span aria-hidden className="text-amber-500">★</span> MVP:{" "}
-          <span className="font-semibold text-[var(--ink-secondary)]">
-            {view.mvpNickname}
-          </span>
+          <span aria-hidden className="text-amber-500">
+            ★
+          </span>{" "}
+          MVP: <span className="font-semibold text-[var(--ink-secondary)]">{view.mvpNickname}</span>
         </div>
       )}
       {!isBye && showEdit && onSetMatchTime ? (
@@ -606,9 +587,7 @@ function BracketTeamRow({
             : (code ?? name)}
         </div>
         {!compact && !empty && code && code !== name && (
-          <div className="truncate text-[11px] text-[var(--ink-muted)]">
-            {name}
-          </div>
+          <div className="truncate text-[11px] text-[var(--ink-muted)]">{name}</div>
         )}
       </div>
       <span
@@ -617,8 +596,12 @@ function BracketTeamRow({
           (score === null
             ? "text-[var(--ink-muted)]"
             : isWinner
-              ? (compact ? "text-sm font-bold text-emerald-900" : "text-base font-bold text-emerald-900")
-              : (compact ? "text-sm font-semibold text-[var(--ink-secondary)]" : "text-base font-semibold text-[var(--ink-secondary)]"))
+              ? compact
+                ? "text-sm font-bold text-emerald-900"
+                : "text-base font-bold text-emerald-900"
+              : compact
+                ? "text-sm font-semibold text-[var(--ink-secondary)]"
+                : "text-base font-semibold text-[var(--ink-secondary)]")
         }
       >
         {score ?? "—"}

@@ -417,10 +417,7 @@ export const sendPushToAllMembers = action({
             status: "delivered",
           });
         } else {
-          const verdict = mapWebPushError(
-            result.statusCode,
-            result.errorMessage ?? "",
-          );
+          const verdict = mapWebPushError(result.statusCode, result.errorMessage ?? "");
           await ctx.runMutation(internal.push._internalLogDelivery, {
             announcementId,
             clerkUserId: sub.clerkUserId,

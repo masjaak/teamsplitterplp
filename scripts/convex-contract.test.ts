@@ -15,7 +15,9 @@ describe("critical Convex contract check", () => {
     const exportsByModule = new Map([
       ["profiles", collectExportedFunctions("export const getMyProfile = query({});")],
     ]);
-    expect(findMissingReferences(references, exportsByModule)).toEqual(["profiles.missingMutation"]);
+    expect(findMissingReferences(references, exportsByModule)).toEqual([
+      "profiles.missingMutation",
+    ]);
   });
 
   it("ignores non-critical modules during the Phase 1 inventory", () => {

@@ -37,9 +37,9 @@ describe("PWA standalone root redirect", () => {
     { isStandaloneDisplay: true, iosStandalone: false },
     { isStandaloneDisplay: false, iosStandalone: true },
   ])("recovers an existing installed app launched at root", (standaloneState) => {
-    expect(
-      getStandaloneRootLaunchTarget({ pathname: "/", ...standaloneState }),
-    ).toBe("/app-launch?source=pwa");
+    expect(getStandaloneRootLaunchTarget({ pathname: "/", ...standaloneState })).toBe(
+      "/app-launch?source=pwa",
+    );
   });
 
   it.each([

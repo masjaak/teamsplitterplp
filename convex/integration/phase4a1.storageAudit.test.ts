@@ -26,7 +26,7 @@ describe("Convex Storage Reference Audit", () => {
   it("fails when no admin token is provided", async () => {
     const t = createTest();
     await expect(
-      t.query(api.adminStorageAudit.run, { adminToken: "invalid-token" })
+      t.query(api.adminStorageAudit.run, { adminToken: "invalid-token" }),
     ).rejects.toThrow();
   });
 
@@ -79,7 +79,7 @@ describe("Convex Storage Reference Audit", () => {
             sortOrder: 1,
             createdAt: now,
             updatedAt: now,
-          }
+          },
         ],
       });
 
@@ -100,7 +100,7 @@ describe("Convex Storage Reference Audit", () => {
 
     // Run the audit
     const report = await t.query(api.adminStorageAudit.run, { adminToken: ADMIN_TOKEN });
-    
+
     expect(report).toBeDefined();
     expect(report.summary).toEqual({
       totalFiles: 5,
@@ -118,7 +118,7 @@ describe("Convex Storage Reference Audit", () => {
     });
 
     const fileMap = new Map(report.files.map((f: any) => [f.id, f]));
-    
+
     expect(fileMap.get(heroId).classification).toBe("active referenced");
     expect(fileMap.get(activeAssetId).classification).toBe("active referenced");
     expect(fileMap.get(inactiveEventId).classification).toBe("inactive referenced");

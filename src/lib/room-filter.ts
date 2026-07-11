@@ -25,12 +25,7 @@
 
 import type { RoomCardStatusKind } from "./room-card-status";
 
-export type RoomFilterTab =
-  | "Dibuka"
-  | "Berjalan"
-  | "Selesai"
-  | "Arsip"
-  | "Semua";
+export type RoomFilterTab = "Dibuka" | "Berjalan" | "Selesai" | "Arsip" | "Semua";
 
 export const ROOM_FILTER_TABS: ReadonlyArray<RoomFilterTab> = [
   "Dibuka",
@@ -74,9 +69,10 @@ export function filterRoomsByTab<T extends { status: { kind: RoomCardStatusKind 
 }
 
 /** True when no card matches the given tab. */
-export function isTabEmpty<
-  T extends { status: { kind: RoomCardStatusKind } },
->(cards: T[], tab: RoomFilterTab): boolean {
+export function isTabEmpty<T extends { status: { kind: RoomCardStatusKind } }>(
+  cards: T[],
+  tab: RoomFilterTab,
+): boolean {
   return filterRoomsByTab(cards, tab).length === 0;
 }
 
@@ -88,9 +84,9 @@ export function isTabEmpty<
  * Selesai and Arsip are skipped from the fallback chain —
  * they're terminal states that are noise on first visit.
  */
-export function pickInitialTab<
-  T extends { status: { kind: RoomCardStatusKind } },
->(cards: T[]): RoomFilterTab {
+export function pickInitialTab<T extends { status: { kind: RoomCardStatusKind } }>(
+  cards: T[],
+): RoomFilterTab {
   if (!isTabEmpty(cards, "Dibuka")) return "Dibuka";
   if (!isTabEmpty(cards, "Berjalan")) return "Berjalan";
   return "Semua";

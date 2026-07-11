@@ -31,19 +31,31 @@ function makeSlide(
 describe("isUpcomingEventSlide", () => {
   it("detects legacy charity match by slotKey", () => {
     expect(
-      isUpcomingEventSlide({ slotKey: "upcoming_event_charity_match", slideKey: undefined, sectionKey: undefined }),
+      isUpcomingEventSlide({
+        slotKey: "upcoming_event_charity_match",
+        slideKey: undefined,
+        sectionKey: undefined,
+      }),
     ).toBe(true);
   });
 
   it("detects legacy perang bintang by slotKey", () => {
     expect(
-      isUpcomingEventSlide({ slotKey: "upcoming_event_perang_bintang", slideKey: undefined, sectionKey: undefined }),
+      isUpcomingEventSlide({
+        slotKey: "upcoming_event_perang_bintang",
+        slideKey: undefined,
+        sectionKey: undefined,
+      }),
     ).toBe(true);
   });
 
   it("detects dynamic slides by sectionKey", () => {
     expect(
-      isUpcomingEventSlide({ slotKey: "some_key", slideKey: "some_key", sectionKey: UPCOMING_EVENT_SECTION_KEY }),
+      isUpcomingEventSlide({
+        slotKey: "some_key",
+        slideKey: "some_key",
+        sectionKey: UPCOMING_EVENT_SECTION_KEY,
+      }),
     ).toBe(true);
   });
 
@@ -89,8 +101,16 @@ describe("sortUpcomingEventSlides", () => {
 describe("selectPublicUpcomingEventSlides", () => {
   it("filters out slides that are inactive, missing image, or missing imageUrl", () => {
     const slides = [
-      makeSlide("active_ok", { isActive: true, hasImage: true, imageUrl: "https://example.com/a.jpg" }),
-      makeSlide("inactive", { isActive: false, hasImage: true, imageUrl: "https://example.com/b.jpg" }),
+      makeSlide("active_ok", {
+        isActive: true,
+        hasImage: true,
+        imageUrl: "https://example.com/a.jpg",
+      }),
+      makeSlide("inactive", {
+        isActive: false,
+        hasImage: true,
+        imageUrl: "https://example.com/b.jpg",
+      }),
       makeSlide("no_image", { isActive: true, hasImage: false, imageUrl: null }),
       makeSlide("no_url", { isActive: true, hasImage: true, imageUrl: null }),
     ];
@@ -125,12 +145,20 @@ describe("canActivateUpcomingEventSlide", () => {
   });
 
   it("rejects activation when hasImage is false", () => {
-    const result = canActivateUpcomingEventSlide({ label: "Label", altText: "alt", hasImage: false });
+    const result = canActivateUpcomingEventSlide({
+      label: "Label",
+      altText: "alt",
+      hasImage: false,
+    });
     expect(result.ok).toBe(false);
   });
 
   it("allows activation when all requirements are met", () => {
-    const result = canActivateUpcomingEventSlide({ label: "Label", altText: "alt", hasImage: true });
+    const result = canActivateUpcomingEventSlide({
+      label: "Label",
+      altText: "alt",
+      hasImage: true,
+    });
     expect(result.ok).toBe(true);
   });
 });

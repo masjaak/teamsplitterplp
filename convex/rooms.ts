@@ -1,11 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import {
-  normalizeRoomSlug,
-  validateRoomSlug,
-  SLUG_ERRORS,
-} from "./roomSlug";
+import { normalizeRoomSlug, validateRoomSlug, SLUG_ERRORS } from "./roomSlug";
 import { nextDefaultSchedule, type TzLabel } from "./roomTime";
 
 const DEFAULT_CLOSED_MESSAGE =
@@ -90,9 +86,7 @@ export const listRooms = query({
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -123,11 +117,8 @@ export const listRoomsWithCounts = query({
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
-        validPlayerCount:
-          countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        validPlayerCount: countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -145,9 +136,7 @@ export const getActiveRooms = query({
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -159,9 +148,7 @@ export const getLatestActiveRoom = query({
     const rows = await ctx.db.query("rooms").collect();
     const row = pickLatestActiveRoom(rows);
     if (!row) return null;
-    const ogImageUrl = row.ogImageStorageId
-      ? await ctx.storage.getUrl(row.ogImageStorageId)
-      : null;
+    const ogImageUrl = row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null;
     return { ...row, ogImageUrl };
   },
 });
@@ -183,9 +170,7 @@ export const getRoomByCode = query({
     // URL the middleware can hand to crawlers verbatim. Storage IDs
     // alone are useless to non-Convex clients. `getUrl` is null-safe
     // when the file has been deleted out from under the row.
-    const ogImageUrl = row.ogImageStorageId
-      ? await ctx.storage.getUrl(row.ogImageStorageId)
-      : null;
+    const ogImageUrl = row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null;
     const winnerPhotoLandscapeUrl = row.winnerPhotoLandscapeStorageId
       ? await ctx.storage.getUrl(row.winnerPhotoLandscapeStorageId)
       : null;
@@ -770,9 +755,7 @@ export const setRoomWinnerPhoto = mutation({
       .unique();
     if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
     const prev =
-      slot === "portrait"
-        ? room.winnerPhotoPortraitStorageId
-        : room.winnerPhotoLandscapeStorageId;
+      slot === "portrait" ? room.winnerPhotoPortraitStorageId : room.winnerPhotoLandscapeStorageId;
     if (prev) {
       try {
         await ctx.storage.delete(prev);
@@ -804,9 +787,7 @@ export const clearRoomWinnerPhoto = mutation({
       .unique();
     if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
     const prev =
-      slot === "portrait"
-        ? room.winnerPhotoPortraitStorageId
-        : room.winnerPhotoLandscapeStorageId;
+      slot === "portrait" ? room.winnerPhotoPortraitStorageId : room.winnerPhotoLandscapeStorageId;
     if (!prev) return null;
     try {
       await ctx.storage.delete(prev);

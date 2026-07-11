@@ -31,13 +31,9 @@ export const DEFAULT_CLOSED_MESSAGE =
 // schema). We keep them as constant defaults so the existing UI strings
 // don't have to change.
 export const SESSION_TITLE_DEFAULT = "Mabar Pak Login Pak";
-export const ADMIN_NOTE_DEFAULT =
-  "Isi data sesuai role utama biar split team lebih rapi.";
+export const ADMIN_NOTE_DEFAULT = "Isi data sesuai role utama biar split team lebih rapi.";
 
-export const DEFAULT_SETTINGS: Omit<
-  MabarSettings,
-  "id" | "created_at" | "updated_at"
-> = {
+export const DEFAULT_SETTINGS: Omit<MabarSettings, "id" | "created_at" | "updated_at"> = {
   session_title: SESSION_TITLE_DEFAULT,
   mabar_time: "21.00 WIB",
   registration_deadline: "20.50 WIB",
@@ -71,9 +67,7 @@ function rowToSettings(row: ConvexSettingsRow): MabarSettings {
     max_players: row.maxPlayers,
     form_status: (row.registrationStatus as FormStatus) ?? "Open",
     admin_note: ADMIN_NOTE_DEFAULT,
-    closed_message: row.closedMessage?.trim()
-      ? row.closedMessage
-      : DEFAULT_CLOSED_MESSAGE,
+    closed_message: row.closedMessage?.trim() ? row.closedMessage : DEFAULT_CLOSED_MESSAGE,
     created_at: new Date(row.createdAt).toISOString(),
     updated_at: new Date(row.updatedAt).toISOString(),
   };
@@ -101,15 +95,11 @@ function httpClient() {
 
 export async function fetchMabarSettings(): Promise<MabarSettings> {
   const c = client();
-  let row = (await c.query(api.settings.getSettings, {})) as
-    | ConvexSettingsRow
-    | null;
+  let row = (await c.query(api.settings.getSettings, {})) as ConvexSettingsRow | null;
   if (!row) {
     // Auto-create the default row on first call.
     await c.mutation(api.settings.ensureDefaultSettings, {});
-    row = (await c.query(api.settings.getSettings, {})) as
-      | ConvexSettingsRow
-      | null;
+    row = (await c.query(api.settings.getSettings, {})) as ConvexSettingsRow | null;
     if (!row) throw new Error("Gagal init mabar settings.");
   }
   return rowToSettings(row);
@@ -117,14 +107,10 @@ export async function fetchMabarSettings(): Promise<MabarSettings> {
 
 export async function fetchMabarSettingsHttp(): Promise<MabarSettings> {
   const c = httpClient();
-  let row = (await c.query(api.settings.getSettings, {})) as
-    | ConvexSettingsRow
-    | null;
+  let row = (await c.query(api.settings.getSettings, {})) as ConvexSettingsRow | null;
   if (!row) {
     await c.mutation(api.settings.ensureDefaultSettings, {});
-    row = (await c.query(api.settings.getSettings, {})) as
-      | ConvexSettingsRow
-      | null;
+    row = (await c.query(api.settings.getSettings, {})) as ConvexSettingsRow | null;
     if (!row) throw new Error("Gagal init mabar settings.");
   }
   return rowToSettings(row);
@@ -141,10 +127,8 @@ export async function updateMabarSettings(
   if (patch.registration_deadline !== undefined)
     next.registrationDeadline = patch.registration_deadline;
   if (patch.max_players !== undefined) next.maxPlayers = patch.max_players;
-  if (patch.form_status !== undefined)
-    next.registrationStatus = patch.form_status;
-  if (patch.closed_message !== undefined)
-    next.closedMessage = patch.closed_message;
+  if (patch.form_status !== undefined) next.registrationStatus = patch.form_status;
+  if (patch.closed_message !== undefined) next.closedMessage = patch.closed_message;
 
   if (Object.keys(next).length === 0) return;
 
@@ -152,9 +136,7 @@ export async function updateMabarSettings(
 }
 
 export async function countValidPlayers(): Promise<number> {
-  const n = (await client().query(api.players.getValidPlayerCount, {})) as
-    | number
-    | null;
+  const n = (await client().query(api.players.getValidPlayerCount, {})) as number | null;
   return n ?? 0;
 }
 
@@ -220,8 +202,7 @@ export type RegistrationState = {
   isMatchStarted: boolean;
 };
 
-const QUOTA_MESSAGE =
-  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const QUOTA_MESSAGE = "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
 const DEADLINE_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MESSAGE = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
@@ -229,11 +210,7 @@ const MATCH_STARTED_MESSAGE = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
 export function computeRegistrationState(
   settings: Pick<
     MabarSettings,
-    | "form_status"
-    | "max_players"
-    | "registration_deadline"
-    | "mabar_time"
-    | "closed_message"
+    "form_status" | "max_players" | "registration_deadline" | "mabar_time" | "closed_message"
   >,
   validPlayerCount: number,
   now: Date = new Date(),
@@ -280,8 +257,7 @@ export function computeRegistrationState(
     };
   }
   if (isManualClosed) {
-    const closedMessage =
-      settings.closed_message?.trim() || DEFAULT_CLOSED_MESSAGE;
+    const closedMessage = settings.closed_message?.trim() || DEFAULT_CLOSED_MESSAGE;
     return {
       effectiveStatus: "Closed",
       reason: "manual_closed",

@@ -24,17 +24,11 @@
 //
 // See `substitute_guard.test.ts` (12 specs) for canonical contract.
 
-const ACTIVE_ELIGIBLE_STATUSES = new Set<string>([
-  "Ready",
-  "Tentative",
-  "Cadangan",
-]);
+const ACTIVE_ELIGIBLE_STATUSES = new Set<string>(["Ready", "Tentative", "Cadangan"]);
 
 const ALLOWED_OUTGOING_STATUSES = new Set<string>(["Batal", "No-show"]);
 
-export type SubstituteCheck =
-  | { allowed: true }
-  | { allowed: false; reason: string };
+export type SubstituteCheck = { allowed: true } | { allowed: false; reason: string };
 
 type PlayerLike = {
   isValid: boolean;
@@ -76,8 +70,7 @@ export function canSubstitutePlayer(opts: CanSubstituteOpts): SubstituteCheck {
   if (!ALLOWED_OUTGOING_STATUSES.has(opts.outgoingStatus)) {
     return {
       allowed: false,
-      reason:
-        "Status pemain lama harus 'Batal' atau 'No-show'.",
+      reason: "Status pemain lama harus 'Batal' atau 'No-show'.",
     };
   }
   // OUTGOING checks

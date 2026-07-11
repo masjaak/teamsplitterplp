@@ -685,7 +685,11 @@ function valuesEqual(a: unknown, b: unknown): boolean {
 function pickReviewableProposedChanges(
   row: ProfileDoc,
   proposed: Record<string, unknown>,
-): { currentSnapshot: Record<string, unknown>; proposedChanges: Record<string, unknown>; changedFields: string[] } {
+): {
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+} {
   const currentSnapshot = profileSnapshot(row);
   const proposedChanges: Record<string, unknown> = {};
   const changedFields: string[] = [];
@@ -956,12 +960,12 @@ export function buildMemberVerificationDashboard(
 function buildMemberVerificationDiagnostics(
   rows: ProfileDoc[],
   signedUsers: SignedUserDoc[],
-    dashboard?: Pick<
-      MemberVerificationDashboard,
-      | "needsUpdate"
-      | "pendingReview"
-      | "profileUpdates"
-      | "needsReview"
+  dashboard?: Pick<
+    MemberVerificationDashboard,
+    | "needsUpdate"
+    | "pendingReview"
+    | "profileUpdates"
+    | "needsReview"
     | "verified"
     | "rejected"
     | "banned"
@@ -1076,7 +1080,8 @@ export const listMemberVerificationProfiles = query({
       } as const;
       const expectedBucket = bucketBySection[args.section];
 
-      const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
+      const storedStatus =
+        storedStatusBySection[args.section as keyof typeof storedStatusBySection];
 
       let rows: any[] = [];
       const cursorTimestamp = args.cursor ? Number(args.cursor) : null;
@@ -1094,11 +1099,11 @@ export const listMemberVerificationProfiles = query({
       } else {
         if (cursorTimestamp !== null) {
           indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
-            q.eq("memberStatus", storedStatus!).lt("updatedAt", cursorTimestamp)
+            q.eq("memberStatus", storedStatus!).lt("updatedAt", cursorTimestamp),
           );
         } else {
           indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
-            q.eq("memberStatus", storedStatus!)
+            q.eq("memberStatus", storedStatus!),
           );
         }
       }
@@ -1117,7 +1122,11 @@ export const listMemberVerificationProfiles = query({
       }
 
       const isDone = scanned.length < 150 && rows.length < pageSize;
-      const nextCursor = isDone ? null : (lastScannedUpdatedAt !== null ? String(lastScannedUpdatedAt) : null);
+      const nextCursor = isDone
+        ? null
+        : lastScannedUpdatedAt !== null
+          ? String(lastScannedUpdatedAt)
+          : null;
 
       return {
         rows,
@@ -1503,7 +1512,11 @@ export const submitOnboarding = mutation({
 
     const now = Date.now();
     const currentStatus = storedMemberStatus(row);
-    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+    if (
+      currentStatus === "rejected" ||
+      currentStatus === "banned" ||
+      row.moderationStatus === "blocked"
+    ) {
       throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
     }
     const proposedProfileUpdate = {
@@ -1624,7 +1637,11 @@ export const updateProfile = mutation({
     if (!row) throw new ConvexError("Profil belum dibuat.");
     const currentStatus = storedMemberStatus(row as ProfileDoc);
     const currentStoredStatus = storedMemberStatus(row as ProfileDoc);
-    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+    if (
+      currentStatus === "rejected" ||
+      currentStatus === "banned" ||
+      row.moderationStatus === "blocked"
+    ) {
       throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
     }
 
@@ -1794,7 +1811,8 @@ export const approveProfileUpdateRequest = mutation({
     const admin = await requireAdmin(ctx, args.adminToken);
     const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
     if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
-    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    if (request.status !== "pending")
+      throw new ConvexError("Request update profile sudah diproses.");
     const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
     if (!profile) throw new ConvexError("Profil tidak ditemukan.");
     if (storedMemberStatus(profile) !== "verified_member") {
@@ -1835,7 +1853,8 @@ export const rejectProfileUpdateRequest = mutation({
     const admin = await requireAdmin(ctx, args.adminToken);
     const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
     if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
-    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    if (request.status !== "pending")
+      throw new ConvexError("Request update profile sudah diproses.");
     const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
     if (!profile) throw new ConvexError("Profil tidak ditemukan.");
     const now = Date.now();

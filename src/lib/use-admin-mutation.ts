@@ -1,10 +1,7 @@
 import { useMutation } from "convex/react";
 import type { FunctionReference } from "convex/server";
 import { useCallback } from "react";
-import {
-  AdminSessionExpiredError,
-  getAdminToken,
-} from "./admin-auth";
+import { AdminSessionExpiredError, getAdminToken } from "./admin-auth";
 
 /**
  * Same shape as `useMutation` from `convex/react`, but auto-injects

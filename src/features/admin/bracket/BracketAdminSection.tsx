@@ -28,10 +28,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { computeAutoSchedule, isoToLocalInput } from "@/lib/match-schedule";
 import { getMvpCandidates } from "@/lib/mvp-candidates";
 import type { Player } from "@/lib/players";
-import {
-  getTournamentFormat,
-  tournamentFormatLabel,
-} from "@/lib/tournament-format";
+import { getTournamentFormat, tournamentFormatLabel } from "@/lib/tournament-format";
 import type { BracketAdminSectionProps } from "./types";
 
 function EmptyCard({ children }: { children: React.ReactNode }) {
@@ -285,8 +282,8 @@ export function BracketAdminSection({
 
       {bracket && (
         <div className="mb-3 rounded-[10px] border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
-          Format tidak bisa diganti setelah bracket dibuat. Reset bracket dulu kalau memang mau
-          ubah format.
+          Format tidak bisa diganti setelah bracket dibuat. Reset bracket dulu kalau memang mau ubah
+          format.
         </div>
       )}
 
@@ -635,11 +632,7 @@ function RoundRobinAdminView({
   );
 }
 
-function RoundRobinStandingsTable({
-  standings,
-}: {
-  standings: RoundRobinStandingRow[];
-}) {
+function RoundRobinStandingsTable({ standings }: { standings: RoundRobinStandingRow[] }) {
   if (standings.length === 0) {
     return (
       <div className="soft-card border-dashed p-4 text-sm text-[var(--ink-muted)]">

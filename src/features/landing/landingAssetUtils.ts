@@ -44,9 +44,9 @@ export function buildLandingAssetMap(assets: LandingImageAsset[] | undefined) {
 
 export function getLandingAssetImages(asset: LandingImageAsset | undefined): LandingAssetImage[] {
   if (!asset) return [];
-  
+
   const rawImages: LandingAssetImage[] = [];
-  
+
   if (asset.images && asset.images.length > 0) {
     for (const img of asset.images) {
       const url = getLandingAssetUrl(img);
@@ -58,7 +58,7 @@ export function getLandingAssetImages(asset: LandingImageAsset | undefined): Lan
       }
     }
   }
-  
+
   if (rawImages.length === 0) {
     const url = getLandingAssetUrl(asset);
     if (url) {
@@ -81,7 +81,7 @@ export function getLandingAssetImages(asset: LandingImageAsset | undefined): Lan
 
   const seen = new Set<string>();
   const deduplicated: LandingAssetImage[] = [];
-  
+
   for (const img of rawImages) {
     const key = img.storageId || img.imageUrl;
     if (key && !seen.has(key)) {
@@ -90,9 +90,7 @@ export function getLandingAssetImages(asset: LandingImageAsset | undefined): Lan
     }
   }
 
-  return deduplicated
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 2);
+  return deduplicated.sort((a, b) => a.sortOrder - b.sortOrder).slice(0, 2);
 }
 
 export function getLandingAssetUrl(asset: LandingImageAsset | LandingAssetImage | undefined) {

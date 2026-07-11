@@ -87,9 +87,7 @@ function cleanUrlField(value: string | null | undefined, label: string) {
 }
 
 function validateSocialLinks(
-  sosmedLinks:
-    | Array<{ platform: string; username: string; url: string }>
-    | undefined,
+  sosmedLinks: Array<{ platform: string; username: string; url: string }> | undefined,
 ) {
   if (!sosmedLinks) return;
   for (const item of sosmedLinks) {
@@ -103,11 +101,7 @@ function validateSocialLinks(
 }
 
 function validateAdminWhatsappNumber(value: string | undefined) {
-  if (
-    value !== undefined &&
-    value !== "" &&
-    !/^\+?\d{8,15}$/.test(value.replace(/\s|-/g, ""))
-  ) {
+  if (value !== undefined && value !== "" && !/^\+?\d{8,15}$/.test(value.replace(/\s|-/g, ""))) {
     throw new ConvexError("Nomor WhatsApp admin gak valid. Format: +628xxxxxxxxxx");
   }
 }
@@ -222,19 +216,18 @@ export function normalizeUpcomingEventsForRead(input: unknown): UpcomingEventRow
 
     return [
       {
-        id:
-          normalizeOptionalText(getString(item.id), 128) ??
-          `legacy-upcoming-${index + 1}`,
+        id: normalizeOptionalText(getString(item.id), 128) ?? `legacy-upcoming-${index + 1}`,
         title,
         subtitle:
           normalizeOptionalText(getString(item.subtitle), HOMEPAGE_SLIDE_LIMITS.subtitle) ??
           undefined,
         imageStorageId: getStorageId(item.imageStorageId),
         mobileImageStorageId: getStorageId(item.mobileImageStorageId),
-        badge: normalizeOptionalText(getString(item.badge), HOMEPAGE_SLIDE_LIMITS.badge) ?? undefined,
+        badge:
+          normalizeOptionalText(getString(item.badge), HOMEPAGE_SLIDE_LIMITS.badge) ?? undefined,
         ctaLabel: ctaHref
-          ? normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
-            undefined
+          ? (normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
+            undefined)
           : undefined,
         ctaHref,
         isActive: item.isActive === true,
@@ -263,15 +256,12 @@ export function normalizeChampionShowcasesForRead(input: unknown): ChampionShowc
 
     return [
       {
-        id:
-          normalizeOptionalText(getString(item.id), 128) ??
-          `legacy-champion-${index + 1}`,
+        id: normalizeOptionalText(getString(item.id), 128) ?? `legacy-champion-${index + 1}`,
         seasonLabel:
           normalizeOptionalText(getString(item.seasonLabel), HOMEPAGE_SLIDE_LIMITS.seasonLabel) ??
           "",
         title:
-          rawTitle ??
-          (championTeamName ? buildChampionShowcaseTitle(championTeamName, null) : ""),
+          rawTitle ?? (championTeamName ? buildChampionShowcaseTitle(championTeamName, null) : ""),
         subtitle:
           normalizeOptionalText(getString(item.subtitle), HOMEPAGE_SLIDE_LIMITS.subtitle) ??
           undefined,
@@ -279,8 +269,8 @@ export function normalizeChampionShowcasesForRead(input: unknown): ChampionShowc
         imageStorageId: getStorageId(item.imageStorageId),
         mobileImageStorageId: getStorageId(item.mobileImageStorageId),
         ctaLabel: ctaHref
-          ? normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
-            undefined
+          ? (normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
+            undefined)
           : undefined,
         ctaHref,
         isActive: item.isActive === true,
@@ -318,7 +308,7 @@ export function normalizeUpcomingEventRecord(input: {
 
   const ctaHref = cleanUrlField(input.ctaHref, "CTA href");
   const ctaLabel = ctaHref
-    ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined
+    ? (normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined)
     : undefined;
 
   if (input.isActive === true && !input.imageStorageId) {
@@ -363,16 +353,13 @@ export function normalizeChampionShowcaseRecord(input: {
     "Season label",
   );
   const championTeamName = requireText(
-    normalizeOptionalText(
-      input.championTeamName,
-      HOMEPAGE_SLIDE_LIMITS.championTeamName,
-    ),
+    normalizeOptionalText(input.championTeamName, HOMEPAGE_SLIDE_LIMITS.championTeamName),
     "Nama tim juara",
   );
 
   const ctaHref = cleanUrlField(input.ctaHref, "CTA href");
   const ctaLabel = ctaHref
-    ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined
+    ? (normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined)
     : undefined;
 
   if (input.isActive === true && !input.imageStorageId) {
@@ -510,10 +497,7 @@ function findUpcomingEventSlide(slides: UpcomingEventRow[], id: string): Upcomin
   return slide;
 }
 
-function findChampionShowcaseSlide(
-  slides: ChampionShowcaseRow[],
-  id: string,
-): ChampionShowcaseRow {
+function findChampionShowcaseSlide(slides: ChampionShowcaseRow[], id: string): ChampionShowcaseRow {
   const slide = slides.find((item) => item.id === id);
   if (!slide) throw new ConvexError("Champion showcase slide tidak ditemukan.");
   return slide;
@@ -810,11 +794,13 @@ export const updateUpcomingEventSlide = mutation({
     const now = Date.now();
 
     const nextImageStorageId =
-      args.imageStorageId === undefined ? existing.imageStorageId : args.imageStorageId ?? undefined;
+      args.imageStorageId === undefined
+        ? existing.imageStorageId
+        : (args.imageStorageId ?? undefined);
     const nextMobileImageStorageId =
       args.mobileImageStorageId === undefined
         ? existing.mobileImageStorageId
-        : args.mobileImageStorageId ?? undefined;
+        : (args.mobileImageStorageId ?? undefined);
 
     const nextSlide = normalizeUpcomingEventRecord({
       ...existing,
@@ -988,11 +974,13 @@ export const updateChampionShowcaseSlide = mutation({
     const now = Date.now();
 
     const nextImageStorageId =
-      args.imageStorageId === undefined ? existing.imageStorageId : args.imageStorageId ?? undefined;
+      args.imageStorageId === undefined
+        ? existing.imageStorageId
+        : (args.imageStorageId ?? undefined);
     const nextMobileImageStorageId =
       args.mobileImageStorageId === undefined
         ? existing.mobileImageStorageId
-        : args.mobileImageStorageId ?? undefined;
+        : (args.mobileImageStorageId ?? undefined);
 
     const nextSlide = normalizeChampionShowcaseRecord({
       ...existing,

@@ -91,7 +91,7 @@ export const getPlayerHistory = query({
     // 3. Keep old metrics calculation for backwards compatibility
     const tournamentsParticipated = tournamentHistory.length;
     const tournamentsWon = tournamentHistory.filter(
-      (h) => h.placement === 1 || h.resultLabel === "Champion"
+      (h) => h.placement === 1 || h.resultLabel === "Champion",
     ).length;
 
     // RSVP / attendance counts (Phase 3 / 8).
@@ -106,7 +106,7 @@ export const getPlayerHistory = query({
       .withIndex("by_clerkUserId_roomId", (q) => q.eq("clerkUserId", clerkUserId))
       .collect();
     const attendancePresentCount = attendanceRows.filter(
-      (a) => a.status === "present" || a.status === "late"
+      (a) => a.status === "present" || a.status === "late",
     ).length;
 
     // Most-played role: count role frequency from history.
@@ -241,7 +241,7 @@ function calculatePlacements(matches: any[], bracket: any): Record<string, TeamP
 
       const finalRound = finalMatch.round || 1;
       const semiRoundMatches = finishedMatches.filter(
-        (m) => m.round === finalRound - 1 && m.nextMatchId === finalMatch?._id
+        (m) => m.round === finalRound - 1 && m.nextMatchId === finalMatch?._id,
       );
       for (const m of semiRoundMatches) {
         const loserOfSemi = m.winnerTeamName === m.teamAName ? m.teamBName : m.teamAName;
@@ -298,7 +298,7 @@ export const adminBackfillTournamentHistory = mutation({
       const { room, bracket, players, matches, source } = sourceData;
       report.processedRooms.push(code);
       report.logs.push(
-        `Processing room ${code} (Title: "${room.title}") from ${source}. Found ${players.length} players and ${matches.length} matches.`
+        `Processing room ${code} (Title: "${room.title}") from ${source}. Found ${players.length} players and ${matches.length} matches.`,
       );
 
       const placements = calculatePlacements(matches, bracket);
@@ -318,7 +318,9 @@ export const adminBackfillTournamentHistory = mutation({
         }
         if (!matchedProfile && player.nickname) {
           const norm = player.nickname.trim().toLowerCase();
-          const matchedProfiles = allProfiles.filter((p: any) => p.ingameNickname?.trim().toLowerCase() === norm);
+          const matchedProfiles = allProfiles.filter(
+            (p: any) => p.ingameNickname?.trim().toLowerCase() === norm,
+          );
           if (matchedProfiles.length === 1) {
             matchedProfile = matchedProfiles[0];
           }
@@ -337,7 +339,9 @@ export const adminBackfillTournamentHistory = mutation({
 
         // Construct tournament history entry
         const teamName = player.teamName || "No Team";
-        const teammates = players.filter((p: any) => p.teamName === teamName && p.nickname !== player.nickname);
+        const teammates = players.filter(
+          (p: any) => p.teamName === teamName && p.nickname !== player.nickname,
+        );
         const rosterSnapshot = teammates.map((t: any) => t.nickname);
 
         const placementInfo = placements[teamName] || {
@@ -352,7 +356,9 @@ export const adminBackfillTournamentHistory = mutation({
         }
 
         // Check if player had MVP in matches
-        const mvpCount = matches.filter((m: any) => m.mvpPlayerId === player._id || m.mvpPlayerId === player.clerkUserId).length;
+        const mvpCount = matches.filter(
+          (m: any) => m.mvpPlayerId === player._id || m.mvpPlayerId === player.clerkUserId,
+        ).length;
         if (mvpCount > 0) {
           achievements.push(`${mvpCount}x Match MVP`);
         }
@@ -425,7 +431,7 @@ export const adminBackfillTournamentHistory = mutation({
 
         // Process Match History for matches played by this team
         const teamMatches = matches.filter(
-          (m: any) => m.teamAName === teamName || m.teamBName === teamName
+          (m: any) => m.teamAName === teamName || m.teamBName === teamName,
         );
 
         for (const m of teamMatches) {
@@ -495,8 +501,12 @@ export const adminBackfillTournamentHistory = mutation({
       }
     }
 
-    report.logs.push(`Backfill completed: Tournaments - Created: ${report.tournaments.created}, Updated: ${report.tournaments.updated}, Skipped: ${report.tournaments.skipped}`);
-    report.logs.push(`Matches - Created: ${report.matches.created}, Updated: ${report.matches.updated}, Skipped: ${report.matches.skipped}`);
+    report.logs.push(
+      `Backfill completed: Tournaments - Created: ${report.tournaments.created}, Updated: ${report.tournaments.updated}, Skipped: ${report.tournaments.skipped}`,
+    );
+    report.logs.push(
+      `Matches - Created: ${report.matches.created}, Updated: ${report.matches.updated}, Skipped: ${report.matches.skipped}`,
+    );
 
     return report;
   },
@@ -586,7 +596,7 @@ export const linkUnmatchedPlayer = mutation({
     const suffix = `_nick_${history.mlbbNicknameSnapshot.trim().toLowerCase()}`;
     const allMatches = await ctx.db.query("playerMatchHistory").collect();
     const myMatches = allMatches.filter(
-      (m: any) => m.tournamentId === history.tournamentId && m.deterministicKey.endsWith(suffix)
+      (m: any) => m.tournamentId === history.tournamentId && m.deterministicKey.endsWith(suffix),
     );
 
     for (const m of myMatches) {

@@ -5575,7 +5575,12 @@ select.dialog-input option {
 
 .upcoming-carousel-placeholder-loading {
   background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05)),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.05),
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0.05)
+    ),
     linear-gradient(135deg, #1b2430 0%, #273444 100%);
   background-size:
     200% 100%,
@@ -5600,7 +5605,12 @@ select.dialog-input option {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(7, 12, 20, 0.9) 0%, rgba(7, 12, 20, 0.62) 44%, rgba(7, 12, 20, 0.18) 100%),
+    linear-gradient(
+      90deg,
+      rgba(7, 12, 20, 0.9) 0%,
+      rgba(7, 12, 20, 0.62) 44%,
+      rgba(7, 12, 20, 0.18) 100%
+    ),
     linear-gradient(180deg, rgba(7, 12, 20, 0.12) 0%, rgba(7, 12, 20, 0.72) 100%);
 }
 
@@ -5782,13 +5792,11 @@ select.dialog-input option {
 }
 
 .upcoming-detail-card[data-tone="warm"] {
-  background:
-    linear-gradient(180deg, rgba(255, 237, 217, 0.88), rgba(255, 252, 247, 0.9));
+  background: linear-gradient(180deg, rgba(255, 237, 217, 0.88), rgba(255, 252, 247, 0.9));
 }
 
 .upcoming-detail-card[data-tone="prestige"] {
-  background:
-    linear-gradient(180deg, rgba(239, 245, 255, 0.92), rgba(255, 255, 255, 0.9));
+  background: linear-gradient(180deg, rgba(239, 245, 255, 0.92), rgba(255, 255, 255, 0.9));
 }
 
 .upcoming-detail-card-top h3 {

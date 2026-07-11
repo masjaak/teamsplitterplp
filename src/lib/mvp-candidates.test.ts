@@ -32,10 +32,8 @@ function p(opts: Partial<Player> = {}): Player {
     rank: opts.rank ?? "Mythic",
     status: opts.status ?? "Ready",
     is_valid: opts.is_valid ?? true,
-    created_at:
-      opts.created_at ?? new Date(2026, 0, _id).toISOString(),
-    updated_at:
-      opts.updated_at ?? new Date(2026, 0, _id).toISOString(),
+    created_at: opts.created_at ?? new Date(2026, 0, _id).toISOString(),
+    updated_at: opts.updated_at ?? new Date(2026, 0, _id).toISOString(),
     team_name: opts.team_name ?? "",
     assigned_role: opts.assigned_role ?? "",
   };
@@ -53,16 +51,8 @@ describe("getMvpCandidates", () => {
     const b1 = p({ team_name: "SL" });
     const other = p({ team_name: "BT" }); // different match
     const cad = p({ team_name: "" }); // unassigned
-    const out = getMvpCandidates(matchOf("RM", "SL"), [
-      a1,
-      a2,
-      b1,
-      other,
-      cad,
-    ]);
-    expect(out.map((x) => x.id).sort()).toEqual(
-      [a1.id, a2.id, b1.id].sort(),
-    );
+    const out = getMvpCandidates(matchOf("RM", "SL"), [a1, a2, b1, other, cad]);
+    expect(out.map((x) => x.id).sort()).toEqual([a1.id, a2.id, b1.id].sort());
   });
 
   it("excludes Batal and No-show players", () => {
@@ -93,15 +83,9 @@ describe("getMvpCandidates", () => {
 
   it("missing teamA/teamB names → empty list (defensive)", () => {
     const someone = p({ team_name: "RM" });
-    expect(
-      getMvpCandidates(matchOf(undefined, undefined), [someone]),
-    ).toEqual([]);
-    expect(getMvpCandidates(matchOf("RM", undefined), [someone])).toHaveLength(
-      1,
-    );
-    expect(getMvpCandidates(matchOf(undefined, "RM"), [someone])).toHaveLength(
-      1,
-    );
+    expect(getMvpCandidates(matchOf(undefined, undefined), [someone])).toEqual([]);
+    expect(getMvpCandidates(matchOf("RM", undefined), [someone])).toHaveLength(1);
+    expect(getMvpCandidates(matchOf(undefined, "RM"), [someone])).toHaveLength(1);
   });
 
   it("empty player list → empty output", () => {
@@ -117,11 +101,7 @@ describe("getMvpCandidates", () => {
   });
 
   it("regression: same call with same data returns identical output", () => {
-    const players = [
-      p({ team_name: "RM" }),
-      p({ team_name: "SL" }),
-      p({ team_name: "RM" }),
-    ];
+    const players = [p({ team_name: "RM" }), p({ team_name: "SL" }), p({ team_name: "RM" })];
     const a = getMvpCandidates(matchOf("RM", "SL"), players);
     const b = getMvpCandidates(matchOf("RM", "SL"), players);
     expect(a.map((x) => x.id)).toEqual(b.map((x) => x.id));

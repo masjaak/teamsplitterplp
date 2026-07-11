@@ -34,12 +34,7 @@ function teamSlug(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-function makeTeam(
-  index: number,
-  name: string,
-  code: string,
-  accent: string,
-): BrandedTeam {
+function makeTeam(index: number, name: string, code: string, accent: string): BrandedTeam {
   const slug = teamSlug(name);
   return {
     index,
@@ -55,26 +50,26 @@ function makeTeam(
 //   RM  CS  BT  WJ  SL  PRT  KI  LL  PR  LSS  (1-10)
 //   AR  GBB  KM  JAG  WTF  BH  PDP  IIM  TGW  CEC  (11-20)
 export const BRANDED_TEAMS: ReadonlyArray<BrandedTeam> = [
-  makeTeam(1, "Ronda Midlane",       "RM",  "#3B82F6"),
-  makeTeam(2, "Cicilan Savage",      "CS",  "#EF4444"),
-  makeTeam(3, "Bapak Turret",        "BT",  "#F59E0B"),
-  makeTeam(4, "Warkop Jungler",      "WJ",  "#10B981"),
-  makeTeam(5, "Satpam Lord",         "SL",  "#6366F1"),
-  makeTeam(6, "Push Rank RT",        "PRT", "#8B5CF6"),
-  makeTeam(7, "Kredit Immortal",     "KI",  "#EC4899"),
-  makeTeam(8, "Lembur Legends",      "LL",  "#14B8A6"),
-  makeTeam(9, "Panik Recall",        "PR",  "#F97316"),
+  makeTeam(1, "Ronda Midlane", "RM", "#3B82F6"),
+  makeTeam(2, "Cicilan Savage", "CS", "#EF4444"),
+  makeTeam(3, "Bapak Turret", "BT", "#F59E0B"),
+  makeTeam(4, "Warkop Jungler", "WJ", "#10B981"),
+  makeTeam(5, "Satpam Lord", "SL", "#6366F1"),
+  makeTeam(6, "Push Rank RT", "PRT", "#8B5CF6"),
+  makeTeam(7, "Kredit Immortal", "KI", "#EC4899"),
+  makeTeam(8, "Lembur Legends", "LL", "#14B8A6"),
+  makeTeam(9, "Panik Recall", "PR", "#F97316"),
   makeTeam(10, "Lord Sebelum Subuh", "LSS", "#0EA5E9"),
-  makeTeam(11, "Arisan Roamer",          "AR",  "#EAB308"),
-  makeTeam(12, "Galon Buff Biru",        "GBB", "#06B6D4"),
-  makeTeam(13, "Kontrakan Mythic",       "KM",  "#7C3AED"),
-  makeTeam(14, "Jemput Anak Gank",       "JAG", "#C2410C"),
-  makeTeam(15, "Warung Team Fight",      "WTF", "#EA580C"),
-  makeTeam(16, "Bensin Hyper",           "BH",  "#DC2626"),
+  makeTeam(11, "Arisan Roamer", "AR", "#EAB308"),
+  makeTeam(12, "Galon Buff Biru", "GBB", "#06B6D4"),
+  makeTeam(13, "Kontrakan Mythic", "KM", "#7C3AED"),
+  makeTeam(14, "Jemput Anak Gank", "JAG", "#C2410C"),
+  makeTeam(15, "Warung Team Fight", "WTF", "#EA580C"),
+  makeTeam(16, "Bensin Hyper", "BH", "#DC2626"),
   makeTeam(17, "Poskampling Draft Pick", "PDP", "#475569"),
-  makeTeam(18, "Izin Istri MVP",         "IIM", "#D946EF"),
+  makeTeam(18, "Izin Istri MVP", "IIM", "#D946EF"),
   makeTeam(19, "Tukang Galon Winstreak", "TGW", "#0284C7"),
-  makeTeam(20, "Cicilan Epic Comeback",  "CEC", "#16A34A"),
+  makeTeam(20, "Cicilan Epic Comeback", "CEC", "#16A34A"),
 ];
 
 /**
@@ -83,7 +78,7 @@ export const BRANDED_TEAMS: ReadonlyArray<BrandedTeam> = [
  */
 export function getBrandedTeam(index1Based: number): BrandedTeam {
   const len = BRANDED_TEAMS.length;
-  const i = ((index1Based - 1) % len + len) % len;
+  const i = (((index1Based - 1) % len) + len) % len;
   return BRANDED_TEAMS[i];
 }
 
@@ -93,9 +88,7 @@ export function getBrandedTeam(index1Based: number): BrandedTeam {
  * without crashing.
  */
 export function findBrandedTeamByName(name: string): BrandedTeam {
-  const found = BRANDED_TEAMS.find(
-    (t) => t.name.toLowerCase() === name.toLowerCase().trim(),
-  );
+  const found = BRANDED_TEAMS.find((t) => t.name.toLowerCase() === name.toLowerCase().trim());
   if (found) return found;
   return {
     index: 0,

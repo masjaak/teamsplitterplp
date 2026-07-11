@@ -8,16 +8,19 @@ export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 
 export function isTournamentFormat(value: unknown): value is TournamentFormat {
   return (
-    value === "double_elimination" ||
-    value === "single_elimination" ||
-    value === "round_robin"
+    value === "double_elimination" || value === "single_elimination" || value === "round_robin"
   );
 }
 
-export function getTournamentFormat(tournament: {
-  tournamentFormat?: string;
-  bracketMode?: string;
-} | null | undefined): TournamentFormat {
+export function getTournamentFormat(
+  tournament:
+    | {
+        tournamentFormat?: string;
+        bracketMode?: string;
+      }
+    | null
+    | undefined,
+): TournamentFormat {
   if (isTournamentFormat(tournament?.tournamentFormat)) {
     return tournament.tournamentFormat;
   }

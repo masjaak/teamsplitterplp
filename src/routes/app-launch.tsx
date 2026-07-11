@@ -41,9 +41,7 @@ function AppLaunch() {
 
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
-    clerkLoaded && isSignedIn && userLoaded && user
-      ? { clerkUserId: user.id }
-      : "skip",
+    clerkLoaded && isSignedIn && userLoaded && user ? { clerkUserId: user.id } : "skip",
   );
 
   useEffect(() => {
@@ -137,9 +135,7 @@ function AppLaunch() {
             onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
             className="block h-20 w-20 rounded-full object-cover shadow-2xl"
           />
-          <p className="text-sm font-medium text-[var(--ink-secondary)]">
-            Sebentar ya, pak.
-          </p>
+          <p className="text-sm font-medium text-[var(--ink-secondary)]">Sebentar ya, pak.</p>
         </div>
       </div>
     );
@@ -155,12 +151,8 @@ function AppLaunch() {
           className="block h-24 w-24 rounded-full object-cover shadow-2xl"
         />
         <div className="flex flex-col items-center gap-1">
-          <h1 className="text-lg font-bold text-[var(--ink)]">
-            Sedang menampilkan profil lu...
-          </h1>
-          <p className="text-sm text-[var(--ink-secondary)]">
-            Sebentar ya, pak.
-          </p>
+          <h1 className="text-lg font-bold text-[var(--ink)]">Sedang menampilkan profil lu...</h1>
+          <p className="text-sm text-[var(--ink-secondary)]">Sebentar ya, pak.</p>
         </div>
       </div>
     </div>

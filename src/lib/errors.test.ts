@@ -66,8 +66,7 @@ describe("extractErrorMessage", () => {
     // "[CONVEX M(...)] Server Error Called by client" wrapper to users —
     // it leaks impl detail and tells them nothing useful.
     const e = {
-      message:
-        "[CONVEX M(rooms:deleteRoom)] [Request ID: abc123] Server Error Called by client",
+      message: "[CONVEX M(rooms:deleteRoom)] [Request ID: abc123] Server Error Called by client",
     };
     expect(extractErrorMessage(e, "Gagal hapus.")).toBe("Gagal hapus.");
   });

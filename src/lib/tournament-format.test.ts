@@ -17,8 +17,6 @@ describe("getTournamentFormat", () => {
   });
 
   it("uses legacy bracketMode when canonical format is missing", () => {
-    expect(getTournamentFormat({ bracketMode: "single_elimination" })).toBe(
-      "single_elimination",
-    );
+    expect(getTournamentFormat({ bracketMode: "single_elimination" })).toBe("single_elimination");
   });
 });

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildTeamLineupShareText,
-  type TeamLineupShareOpts,
-} from "./share-team-lineup";
+import { buildTeamLineupShareText, type TeamLineupShareOpts } from "./share-team-lineup";
 import type { Player } from "./players";
 
 // State-machine for the lineup-share text:
@@ -58,8 +55,7 @@ function p(opts: PlayerOverride = {}): Player {
     name: opts.name ?? `Name${_id}`,
     nickname: opts.nickname ?? `nick${_id}`,
     main_role: (opts.main_role ?? "Midlaner") as Player["main_role"],
-    secondary_role: (opts.secondary_role ??
-      null) as Player["secondary_role"],
+    secondary_role: (opts.secondary_role ?? null) as Player["secondary_role"],
     rank: (opts.rank ?? "Mythic") as Player["rank"],
     status: (opts.status ?? "Ready") as Player["status"],
     is_valid: opts.is_valid ?? true,
@@ -181,9 +177,7 @@ describe("buildTeamLineupShareText", () => {
   });
 
   it("nickname AND name missing → '-' for that slot", () => {
-    const players = [
-      p({ name: "", nickname: "", assigned_role: "Midlaner" }),
-    ];
+    const players = [p({ name: "", nickname: "", assigned_role: "Midlaner" })];
     const text = buildTeamLineupShareText(baseOpts(players));
     expect(text).toContain("Midlaner: -");
   });
@@ -223,9 +217,7 @@ describe("buildTeamLineupShareText", () => {
   });
 
   it("output ends without trailing whitespace", () => {
-    const text = buildTeamLineupShareText(
-      baseOpts([p({ assigned_role: "Roamer" })]),
-    );
+    const text = buildTeamLineupShareText(baseOpts([p({ assigned_role: "Roamer" })]));
     expect(text).toBe(text.trimEnd());
   });
 

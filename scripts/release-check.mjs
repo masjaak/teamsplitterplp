@@ -8,6 +8,8 @@ try {
   );
   console.log("\n✅ release:check passed. This commit is ready for deployment review.");
 } catch (error) {
-  console.error(`\n❌ release:check stopped: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(
+    `\n❌ release:check stopped: ${error instanceof Error ? error.message : String(error)}`,
+  );
   process.exit(1);
 }

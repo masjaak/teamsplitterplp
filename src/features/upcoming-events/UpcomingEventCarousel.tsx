@@ -6,10 +6,7 @@ import {
   CarouselItem,
   type CarouselApi,
 } from "@/components/ui/carousel";
-import {
-  initialUpcomingImageLoadState,
-  transitionUpcomingImageLoad,
-} from "./upcomingImageLoading";
+import { initialUpcomingImageLoadState, transitionUpcomingImageLoad } from "./upcomingImageLoading";
 
 export type PublicUpcomingEventSlide = {
   id: string;

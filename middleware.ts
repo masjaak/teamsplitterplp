@@ -122,11 +122,7 @@ type OgState = {
  *                                 'Tunggu admin split team dan cek roster di link room.'
  *   Room not found / errors     → fallback global copy
  */
-function deriveOg(
-  room: RoomLike | null,
-  bracket: BracketLike,
-  validCount: number,
-): OgState {
+function deriveOg(room: RoomLike | null, bracket: BracketLike, validCount: number): OgState {
   if (!room) {
     return { title: FALLBACK_TITLE, description: FALLBACK_DESC };
   }
@@ -145,8 +141,7 @@ function deriveOg(
   if (room.status !== "Open") {
     return {
       title: `${room.title} · Form sudah ditutup`,
-      description:
-        "Tunggu admin split team dan cek roster di link room.",
+      description: "Tunggu admin split team dan cek roster di link room.",
     };
   }
   return {
@@ -173,32 +168,19 @@ function escAttr(s: string): string {
  * key/value pair (e.g. `property="og:title"`). Single-tag scope; the
  * regex is non-greedy and stops at the first `>`.
  */
-function setMetaContent(
-  html: string,
-  attrPair: string,
-  newContent: string,
-): string {
+function setMetaContent(html: string, attrPair: string, newContent: string): string {
   // Matches:  <meta {attrPair} ... content="OLD" ... />
   //   or     <meta ... content="OLD" ... {attrPair} ... />
   // Both orderings handled by two passes.
   const safe = escAttr(newContent);
-  const a = new RegExp(
-    `(<meta[^>]*${attrPair}[^>]*content=")[^"]*(")`,
-    "i",
-  );
+  const a = new RegExp(`(<meta[^>]*${attrPair}[^>]*content=")[^"]*(")`, "i");
   if (a.test(html)) return html.replace(a, `$1${safe}$2`);
-  const b = new RegExp(
-    `(<meta[^>]*content=")[^"]*("[^>]*${attrPair}[^>]*>)`,
-    "i",
-  );
+  const b = new RegExp(`(<meta[^>]*content=")[^"]*("[^>]*${attrPair}[^>]*>)`, "i");
   return html.replace(b, `$1${safe}$2`);
 }
 
 function setTitle(html: string, title: string): string {
-  return html.replace(
-    /<title>[^<]*<\/title>/i,
-    `<title>${escAttr(title)}</title>`,
-  );
+  return html.replace(/<title>[^<]*<\/title>/i, `<title>${escAttr(title)}</title>`);
 }
 
 /**
@@ -209,10 +191,7 @@ function ensureOgUrl(html: string, url: string): string {
   if (/property=["']og:url["']/i.test(html)) {
     return setMetaContent(html, `property="og:url"`, url);
   }
-  return html.replace(
-    /<\/head>/i,
-    `<meta property="og:url" content="${escAttr(url)}"/></head>`,
-  );
+  return html.replace(/<\/head>/i, `<meta property="og:url" content="${escAttr(url)}"/></head>`);
 }
 
 export default async function middleware(request: Request) {
@@ -235,37 +214,20 @@ export default async function middleware(request: Request) {
     html = setTitle(html, staticOg.title);
     html = setMetaContent(html, `name="description"`, staticOg.description);
     html = setMetaContent(html, `property="og:title"`, staticOg.title);
-    html = setMetaContent(
-      html,
-      `property="og:description"`,
-      staticOg.description,
-    );
+    html = setMetaContent(html, `property="og:description"`, staticOg.description);
     html = setMetaContent(html, `property="og:image"`, absoluteImg);
     html = setMetaContent(html, `name="twitter:title"`, staticOg.title);
-    html = setMetaContent(
-      html,
-      `name="twitter:description"`,
-      staticOg.description,
-    );
+    html = setMetaContent(html, `name="twitter:description"`, staticOg.description);
     html = setMetaContent(html, `name="twitter:image"`, absoluteImg);
     if (staticOg.imageWidth && staticOg.imageHeight) {
-      html = setMetaContent(
-        html,
-        `property="og:image:width"`,
-        String(staticOg.imageWidth),
-      );
-      html = setMetaContent(
-        html,
-        `property="og:image:height"`,
-        String(staticOg.imageHeight),
-      );
+      html = setMetaContent(html, `property="og:image:width"`, String(staticOg.imageWidth));
+      html = setMetaContent(html, `property="og:image:height"`, String(staticOg.imageHeight));
     }
     html = ensureOgUrl(html, `${url.origin}${url.pathname}`);
     return new Response(html, {
       headers: {
         "content-type": "text/html; charset=utf-8",
-        "cache-control":
-          "public, max-age=0, s-maxage=300, stale-while-revalidate=900",
+        "cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=900",
         "x-plp-og": "static-page",
       },
     });
@@ -306,12 +268,8 @@ export default async function middleware(request: Request) {
       const convex = new ConvexHttpClient(convexUrl);
       const [roomRow, bracketBoard, validCount] = await Promise.all([
         convex.query(api.rooms.getRoomByCode, { roomCode }),
-        convex
-          .query(api.brackets.getBracketByRoom, { roomCode })
-          .catch(() => null),
-        convex
-          .query(api.players.getValidPlayerCountByRoom, { roomCode })
-          .catch(() => 0),
+        convex.query(api.brackets.getBracketByRoom, { roomCode }).catch(() => null),
+        convex.query(api.players.getValidPlayerCountByRoom, { roomCode }).catch(() => 0),
       ]);
       room = (roomRow as RoomLike | null) ?? null;
       if (!room) {
@@ -319,11 +277,7 @@ export default async function middleware(request: Request) {
       } else {
         ogResolution = "room";
       }
-      og = deriveOg(
-        room,
-        (bracketBoard as BracketLike) ?? null,
-        Number(validCount) || 0,
-      );
+      og = deriveOg(room, (bracketBoard as BracketLike) ?? null, Number(validCount) || 0);
     }
   } catch {
     ogReason = "convex-error";
@@ -347,11 +301,8 @@ export default async function middleware(request: Request) {
   // up as "no image" in the share preview. The static shell ships
   // with a relative `/og-image.png` for the homepage; we always
   // upgrade it to absolute here regardless of override status.
-  const ogImagePath =
-    room?.ogImageUrl ?? override?.image ?? ROOT_OG_IMAGE;
-  const ogImage = ogImagePath.startsWith("http")
-    ? ogImagePath
-    : `${url.origin}${ogImagePath}`;
+  const ogImagePath = room?.ogImageUrl ?? override?.image ?? ROOT_OG_IMAGE;
+  const ogImage = ogImagePath.startsWith("http") ? ogImagePath : `${url.origin}${ogImagePath}`;
   const ogTitle = override?.title ?? og.title;
   const ogDesc = override?.description ?? og.description;
 
@@ -375,8 +326,7 @@ export default async function middleware(request: Request) {
       // Short Edge cache so a flurry of crawler hits doesn't slam
       // Convex. WhatsApp will cache the response for ~7 days
       // independently — that's the dominant constraint, not ours.
-      "cache-control":
-        "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+      "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
       // Diagnostic-only. Helps verify in production that the
       // middleware ran and which branch it took. Never includes
       // any secret value or env content.

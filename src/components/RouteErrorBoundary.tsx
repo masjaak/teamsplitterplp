@@ -63,8 +63,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
                 {this.props.label ?? "Halaman ini"} lagi ada kendala
               </p>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar,
-                atau pindah ke menu lain di bawah.
+                Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar, atau pindah ke menu lain di
+                bawah.
               </p>
             </div>
             <button

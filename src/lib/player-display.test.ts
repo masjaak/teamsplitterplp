@@ -34,21 +34,15 @@ describe("getDisplayName — primary identity is nickname", () => {
   });
 
   it("falls back to name when nickname is empty", () => {
-    expect(
-      getDisplayName({ name: "Reza", nickname: "", main_role: "Midlaner" }),
-    ).toBe("Reza");
+    expect(getDisplayName({ name: "Reza", nickname: "", main_role: "Midlaner" })).toBe("Reza");
   });
 
   it("falls back to name when nickname is whitespace", () => {
-    expect(
-      getDisplayName({ name: "Reza", nickname: "   ", main_role: "Midlaner" }),
-    ).toBe("Reza");
+    expect(getDisplayName({ name: "Reza", nickname: "   ", main_role: "Midlaner" })).toBe("Reza");
   });
 
   it("returns em-dash if neither name nor nickname present", () => {
-    expect(getDisplayName({ name: "", nickname: "", main_role: "" })).toBe(
-      "—",
-    );
+    expect(getDisplayName({ name: "", nickname: "", main_role: "" })).toBe("—");
   });
 });
 
@@ -88,9 +82,7 @@ describe("getDisplayRole — assigned role takes priority", () => {
   });
 
   it("returns empty string when no role is set", () => {
-    expect(
-      getDisplayRole({ name: "Reza", nickname: "x", main_role: "" }),
-    ).toBe("");
+    expect(getDisplayRole({ name: "Reza", nickname: "x", main_role: "" })).toBe("");
   });
 
   it("does NOT show 'Main / Secondary' once team has been split", () => {
@@ -151,9 +143,7 @@ describe("getDisplaySecondary — 'Name · Role' line", () => {
   });
 
   it("returns empty string when both halves are empty", () => {
-    expect(
-      getDisplaySecondary({ name: "", nickname: "x", main_role: "" }),
-    ).toBe("");
+    expect(getDisplaySecondary({ name: "", nickname: "x", main_role: "" })).toBe("");
   });
 
   it("does NOT duplicate identity (skips name when name === nickname)", () => {

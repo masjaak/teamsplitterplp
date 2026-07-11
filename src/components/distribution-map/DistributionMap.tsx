@@ -66,49 +66,50 @@ export function DistributionMap({
           />
         ) : (
           data.map((city) => {
-          const color = getMarkerColor(city.count);
-          const radius = getMarkerRadius(city.count, maxCount);
-          const k = keyOf(city);
-          const focused = k === focusKey;
-          return (
-            <CircleMarker
-              key={k}
-              ref={(el) => {
-                if (el) markerRefs.current[k] = el;
-              }}
-              center={[city.lat, city.lng]}
-              radius={focused ? radius + 4 : radius}
-              pathOptions={{
-                color: focused ? "#0e0e12" : "#ffffff",
-                fillColor: color,
-                fillOpacity: focused ? 1 : 0.9,
-                weight: focused ? 3 : 2,
-              }}
-              eventHandlers={{
-                click: () => onSelectCity(city),
-                mouseover: (e: LeafletMouseEvent) => e.target.setStyle({ weight: 3, fillOpacity: 1 }),
-                mouseout: (e: LeafletMouseEvent) =>
-                  e.target.setStyle({
-                    weight: focused ? 3 : 2,
-                    fillOpacity: focused ? 1 : 0.9,
-                  }),
-              }}
-            >
-              <Popup>
-                <div className="min-w-[140px] text-sm">
-                  <p className="font-semibold text-[#111111] capitalize">{city.city}</p>
-                  <p className="text-[#666666]">{city.province}</p>
-                  <p className="mt-1 font-semibold text-[#111111]">{city.count} members</p>
-                  <button
-                    onClick={() => onSelectCity(city)}
-                    className="mt-2 text-xs font-medium text-[#111111] underline-offset-2 hover:underline"
-                  >
-                    View details →
-                  </button>
-                </div>
-              </Popup>
-            </CircleMarker>
-          );
+            const color = getMarkerColor(city.count);
+            const radius = getMarkerRadius(city.count, maxCount);
+            const k = keyOf(city);
+            const focused = k === focusKey;
+            return (
+              <CircleMarker
+                key={k}
+                ref={(el) => {
+                  if (el) markerRefs.current[k] = el;
+                }}
+                center={[city.lat, city.lng]}
+                radius={focused ? radius + 4 : radius}
+                pathOptions={{
+                  color: focused ? "#0e0e12" : "#ffffff",
+                  fillColor: color,
+                  fillOpacity: focused ? 1 : 0.9,
+                  weight: focused ? 3 : 2,
+                }}
+                eventHandlers={{
+                  click: () => onSelectCity(city),
+                  mouseover: (e: LeafletMouseEvent) =>
+                    e.target.setStyle({ weight: 3, fillOpacity: 1 }),
+                  mouseout: (e: LeafletMouseEvent) =>
+                    e.target.setStyle({
+                      weight: focused ? 3 : 2,
+                      fillOpacity: focused ? 1 : 0.9,
+                    }),
+                }}
+              >
+                <Popup>
+                  <div className="min-w-[140px] text-sm">
+                    <p className="font-semibold text-[#111111] capitalize">{city.city}</p>
+                    <p className="text-[#666666]">{city.province}</p>
+                    <p className="mt-1 font-semibold text-[#111111]">{city.count} members</p>
+                    <button
+                      onClick={() => onSelectCity(city)}
+                      className="mt-2 text-xs font-medium text-[#111111] underline-offset-2 hover:underline"
+                    >
+                      View details →
+                    </button>
+                  </div>
+                </Popup>
+              </CircleMarker>
+            );
           })
         )}
       </MapContainer>

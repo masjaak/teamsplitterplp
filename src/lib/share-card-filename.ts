@@ -16,10 +16,7 @@ function slug(s: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-export function buildShareCardFilename(opts: {
-  nickname: string;
-  teamName: string;
-}): string {
+export function buildShareCardFilename(opts: { nickname: string; teamName: string }): string {
   const nick = slug(opts.nickname, "player");
   const team = slug(opts.teamName, "team");
   return `pak-login-pak-${nick}-${team}.png`;

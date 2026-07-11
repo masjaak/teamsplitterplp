@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  filterRoomsByTab,
-  isTabEmpty,
-  pickInitialTab,
-  type RoomFilterTab,
-} from "./room-filter";
+import { filterRoomsByTab, isTabEmpty, pickInitialTab, type RoomFilterTab } from "./room-filter";
 import type { RoomCardStatusKind } from "./room-card-status";
 
 // State machine for the homepage's room-filter tab. All labels are
@@ -46,11 +41,7 @@ describe("filterRoomsByTab", () => {
 
   it("Dibuka: only Open kind passes", () => {
     expect(filterRoomsByTab(all, "Dibuka")).toHaveLength(2);
-    expect(
-      filterRoomsByTab(all, "Dibuka").every(
-        (c) => c.status.kind === "Open",
-      ),
-    ).toBe(true);
+    expect(filterRoomsByTab(all, "Dibuka").every((c) => c.status.kind === "Open")).toBe(true);
   });
 
   it("Berjalan: includes Penuh + Berjalan + Tutup, excludes Open + Selesai + Arsip", () => {
@@ -80,11 +71,7 @@ describe("filterRoomsByTab", () => {
 
   it("Arsip: only Arsip kind passes", () => {
     expect(filterRoomsByTab(all, "Arsip")).toHaveLength(2);
-    expect(
-      filterRoomsByTab(all, "Arsip").every(
-        (c) => c.status.kind === "Arsip",
-      ),
-    ).toBe(true);
+    expect(filterRoomsByTab(all, "Arsip").every((c) => c.status.kind === "Arsip")).toBe(true);
   });
 
   it("Semua: returns all cards (no filter) — including Penuh, Tutup, Arsip", () => {
@@ -108,13 +95,7 @@ describe("filterRoomsByTab", () => {
   });
 
   it("empty input → empty output for every tab", () => {
-    const tabs: RoomFilterTab[] = [
-      "Dibuka",
-      "Berjalan",
-      "Selesai",
-      "Arsip",
-      "Semua",
-    ];
+    const tabs: RoomFilterTab[] = ["Dibuka", "Berjalan", "Selesai", "Arsip", "Semua"];
     for (const t of tabs) {
       expect(filterRoomsByTab([], t)).toEqual([]);
     }
@@ -171,18 +152,14 @@ describe("isTabEmpty", () => {
 describe("pickInitialTab", () => {
   it("Dibuka when there is at least one open room", () => {
     expect(pickInitialTab([card("Open")])).toBe("Dibuka");
-    expect(
-      pickInitialTab([card("Open"), card("Penuh"), card("Arsip")]),
-    ).toBe("Dibuka");
+    expect(pickInitialTab([card("Open"), card("Penuh"), card("Arsip")])).toBe("Dibuka");
   });
 
   it("Berjalan when no open rooms but at least one full / Tutup / Berjalan", () => {
     expect(pickInitialTab([card("Penuh")])).toBe("Berjalan");
     expect(pickInitialTab([card("Tutup")])).toBe("Berjalan");
     expect(pickInitialTab([card("Berjalan")])).toBe("Berjalan");
-    expect(
-      pickInitialTab([card("Tutup"), card("Arsip")]),
-    ).toBe("Berjalan");
+    expect(pickInitialTab([card("Tutup"), card("Arsip")])).toBe("Berjalan");
   });
 
   it("Semua when only archived rooms exist", () => {

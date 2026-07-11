@@ -21,13 +21,10 @@ let removed = 0;
 
 for (const file of files) {
   const html = await readFile(file, "utf8");
-  const next = html.replace(
-    /<link\s+rel="modulepreload"\s+href="[^"]+"\s*\/>/g,
-    () => {
-      removed += 1;
-      return "";
-    },
-  );
+  const next = html.replace(/<link\s+rel="modulepreload"\s+href="[^"]+"\s*\/>/g, () => {
+    removed += 1;
+    return "";
+  });
   if (next !== html) await writeFile(file, next);
 }
 

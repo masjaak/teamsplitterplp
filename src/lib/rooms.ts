@@ -108,16 +108,12 @@ function httpClient() {
 // ---------------------------------------------------------------------------
 
 export async function listRooms(): Promise<Room[]> {
-  const rows = (await client().query(api.rooms.listRooms, {})) as
-    | ConvexRoomRow[]
-    | null;
+  const rows = (await client().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
   return (rows ?? []).map(rowToRoom);
 }
 
 export async function listRoomsHttp(): Promise<Room[]> {
-  const rows = (await httpClient().query(api.rooms.listRooms, {})) as
-    | ConvexRoomRow[]
-    | null;
+  const rows = (await httpClient().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
   return (rows ?? []).map(rowToRoom);
 }
 
@@ -131,10 +127,7 @@ export async function listRoomsWithCounts(): Promise<RoomWithCount[]> {
       validPlayerCount: row.validPlayerCount ?? 0,
     }));
   } catch (err) {
-    console.warn(
-      "rooms.listRoomsWithCounts unavailable; falling back to per-room counts.",
-      err,
-    );
+    console.warn("rooms.listRoomsWithCounts unavailable; falling back to per-room counts.", err);
     const rooms = await listRooms();
     const counts = await Promise.all(
       rooms.map((room) =>
@@ -153,16 +146,12 @@ export async function listRoomsWithCounts(): Promise<RoomWithCount[]> {
 }
 
 export async function getRoomByCode(roomCode: string): Promise<Room | null> {
-  const row = (await client().query(api.rooms.getRoomByCode, { roomCode })) as
-    | ConvexRoomRow
-    | null;
+  const row = (await client().query(api.rooms.getRoomByCode, { roomCode })) as ConvexRoomRow | null;
   return row ? rowToRoom(row) : null;
 }
 
 export async function getLatestActiveRoom(): Promise<Room | null> {
-  const row = (await client().query(api.rooms.getLatestActiveRoom, {})) as
-    | ConvexRoomRow
-    | null;
+  const row = (await client().query(api.rooms.getLatestActiveRoom, {})) as ConvexRoomRow | null;
   return row ? rowToRoom(row) : null;
 }
 
@@ -245,12 +234,15 @@ export async function deleteRoomWithCascade(id: string): Promise<{
   bracketsDeleted: number;
   playersDeleted: number;
 }> {
-  return await adminMutation<{ id: string }, {
-    auditLogsDeleted: number;
-    bracketMatchesDeleted: number;
-    bracketsDeleted: number;
-    playersDeleted: number;
-  }>(api.rooms.deleteRoomWithCascade, { id });
+  return await adminMutation<
+    { id: string },
+    {
+      auditLogsDeleted: number;
+      bracketMatchesDeleted: number;
+      bracketsDeleted: number;
+      playersDeleted: number;
+    }
+  >(api.rooms.deleteRoomWithCascade, { id });
 }
 
 // ---------------------------------------------------------------------------
@@ -300,10 +292,7 @@ const TIME_RE = /(\d{1,2})[.:](\d{2})/;
  *
  * Exported for unit testing.
  */
-export function parseTodayTime(
-  text: string | null | undefined,
-  now: Date,
-): Date | null {
+export function parseTodayTime(text: string | null | undefined, now: Date): Date | null {
   if (!text) return null;
   const m = TIME_RE.exec(text);
   if (!m) return null;
@@ -316,8 +305,7 @@ export function parseTodayTime(
   return d;
 }
 
-const QUOTA_MSG =
-  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const QUOTA_MSG = "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
 const DEADLINE_MSG =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MSG = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";

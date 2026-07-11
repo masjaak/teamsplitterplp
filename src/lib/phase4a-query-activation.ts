@@ -11,9 +11,7 @@ export function adminLandingHealthArgs({
   adminToken: string | null;
   currentPath: string;
 }) {
-  return adminToken && currentPath === "/admin/landing-assets"
-    ? { adminToken }
-    : ("skip" as const);
+  return adminToken && currentPath === "/admin/landing-assets" ? { adminToken } : ("skip" as const);
 }
 
 /**

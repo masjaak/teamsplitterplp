@@ -46,7 +46,7 @@ export function featureProvinceName(props: Record<string, unknown>): string {
  * single canonical token so they can be matched.
  */
 export function canonProvince(name: string): string {
-  let s = name
+  const s = name
     .toUpperCase()
     .replace(/\./g, "")
     .replace(/\bDAERAH ISTIMEWA\b/g, "DI")

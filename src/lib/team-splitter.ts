@@ -1,9 +1,4 @@
-import {
-  CORE_ROLES,
-  type CoreRole,
-  type Player,
-  rankWeight,
-} from "./players";
+import { CORE_ROLES, type CoreRole, type Player, rankWeight } from "./players";
 import { getBrandedTeam } from "./branded-teams";
 
 export type TeamSlot = {
@@ -278,9 +273,7 @@ export function splitTeamsIncremental(players: Player[], reshuffle = false): Spl
   // Solos eligible to fill incomplete existing teams (no squad, not benched).
   const consumed = new Set<string>();
   const soloOrder = buildPool(
-    unassigned.filter(
-      (p) => !(p.registered_team_name ?? "").trim() && p.status !== "Cadangan",
-    ),
+    unassigned.filter((p) => !(p.registered_team_name ?? "").trim() && p.status !== "Cadangan"),
     reshuffle,
   );
   for (const team of teams) {

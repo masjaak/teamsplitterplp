@@ -48,15 +48,9 @@ async function main() {
   // 2. Insert temporary admin session if in apply mode
   if (isApply) {
     console.log("Inserting temporary admin token into production...");
-    runConvexInlineQuery(`
-      const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: "${ADMIN_TOKEN}",
-        expiresAt: now + 3600000,
-        createdAt: now,
-        label: "Asset Migration Script",
-      });
-    `);
+    runConvexCmd("adminStorageMigration:createTempSession", {
+      secret: "super-secret-migration-passphrase-123",
+    });
   }
 
   try {
@@ -111,7 +105,7 @@ async function main() {
       if (!imageUrl) {
         throw new Error(`Failed to resolve storage URL for ${storageId}`);
       }
-      
+
       // Download original image
       const res = await fetch(imageUrl);
       if (!res.ok) {
@@ -125,7 +119,9 @@ async function main() {
       const metadata = await sharp(origBuffer).metadata();
       const origWidth = metadata.width;
       const origHeight = metadata.height;
-      console.log(`Original image loaded: ${origWidth}x${origHeight}px, size: ${(originalSize / 1024 / 1024).toFixed(2)} MB`);
+      console.log(
+        `Original image loaded: ${origWidth}x${origHeight}px, size: ${(originalSize / 1024 / 1024).toFixed(2)} MB`,
+      );
 
       // Optimize Web (WebP)
       const config = getResizeConfig(slotKey);
@@ -142,7 +138,9 @@ async function main() {
         .webp({ quality: config.quality })
         .toBuffer();
       const webSize = webBuffer.length;
-      console.log(`Web variant created: ${webWidth}x${webHeight}px, size: ${(webSize / 1024).toFixed(2)} KB (Quality: ${config.quality}%)`);
+      console.log(
+        `Web variant created: ${webWidth}x${webHeight}px, size: ${(webSize / 1024).toFixed(2)} KB (Quality: ${config.quality}%)`,
+      );
 
       // Optimize Thumbnail
       let thumbWidth = origWidth;
@@ -158,11 +156,15 @@ async function main() {
         .webp({ quality: 75 })
         .toBuffer();
       const thumbSize = thumbBuffer.length;
-      console.log(`Thumbnail variant created: ${thumbWidth}x${thumbHeight}px, size: ${(thumbSize / 1024).toFixed(2)} KB (Quality: 75%)`);
+      console.log(
+        `Thumbnail variant created: ${thumbWidth}x${thumbHeight}px, size: ${(thumbSize / 1024).toFixed(2)} KB (Quality: 75%)`,
+      );
 
       const savings = originalSize - webSize;
       const savingsPercent = ((savings / originalSize) * 100).toFixed(1);
-      console.log(`Expected size reduction: ${(savings / 1024 / 1024).toFixed(2)} MB (${savingsPercent}%)`);
+      console.log(
+        `Expected size reduction: ${(savings / 1024 / 1024).toFixed(2)} MB (${savingsPercent}%)`,
+      );
 
       let originalStorageId = storageId; // Default fallback
       let webStorageId = storageId;
@@ -170,9 +172,11 @@ async function main() {
 
       if (isApply) {
         console.log("Uploading variants to Convex storage...");
-        
+
         // 1. Upload original copy (so originalStorageId exists separately)
-        const origUploadUrl = runConvexInlineQuery('await ctx.storage.generateUploadUrl()');
+        const origUploadUrl = runConvexCmd("adminStorageMigration:generateUploadUrl", {
+          adminToken: ADMIN_TOKEN,
+        });
         const origUploadRes = await fetch(origUploadUrl, {
           method: "POST",
           headers: { "Content-Type": "image/png" },
@@ -182,7 +186,9 @@ async function main() {
         originalStorageId = origResult.storageId;
 
         // 2. Upload Web (WebP)
-        const webUploadUrl = runConvexInlineQuery('await ctx.storage.generateUploadUrl()');
+        const webUploadUrl = runConvexCmd("adminStorageMigration:generateUploadUrl", {
+          adminToken: ADMIN_TOKEN,
+        });
         const webUploadRes = await fetch(webUploadUrl, {
           method: "POST",
           headers: { "Content-Type": "image/webp" },
@@ -192,7 +198,9 @@ async function main() {
         webStorageId = webResult.storageId;
 
         // 3. Upload Thumbnail (WebP)
-        const thumbUploadUrl = runConvexInlineQuery('await ctx.storage.generateUploadUrl()');
+        const thumbUploadUrl = runConvexCmd("adminStorageMigration:generateUploadUrl", {
+          adminToken: ADMIN_TOKEN,
+        });
         const thumbUploadRes = await fetch(thumbUploadUrl, {
           method: "POST",
           headers: { "Content-Type": "image/webp" },
@@ -201,7 +209,9 @@ async function main() {
         const thumbResult = await thumbUploadRes.json();
         thumbnailStorageId = thumbResult.storageId;
 
-        console.log(`Upload complete. original: ${originalStorageId}, web: ${webStorageId}, thumbnail: ${thumbnailStorageId}`);
+        console.log(
+          `Upload complete. original: ${originalStorageId}, web: ${webStorageId}, thumbnail: ${thumbnailStorageId}`,
+        );
       }
 
       const result = {
@@ -227,7 +237,7 @@ async function main() {
         const rollbackAsset = {
           _id: asset._id,
           slotKey,
-          images: asset.images.map(img => ({ ...img })),
+          images: asset.images.map((img) => ({ ...img })),
         };
         rollbackManifest.landingAssets.push(rollbackAsset);
 
@@ -235,7 +245,9 @@ async function main() {
           if (img.isActive) {
             const result = await processAndUploadImage(img.storageId, slotKey);
             if (isApply) {
-              console.log(`Saving optimized IDs to document ${asset._id} (nested image sortOrder: ${img.sortOrder})...`);
+              console.log(
+                `Saving optimized IDs to document ${asset._id} (nested image sortOrder: ${img.sortOrder})...`,
+              );
               runConvexCmd("adminStorageMigration:migrateLandingAssetRow", {
                 adminToken: ADMIN_TOKEN,
                 id: asset._id,
@@ -285,13 +297,16 @@ async function main() {
         _id: communitySettings._id,
         heroImageStorageId: communitySettings.heroImageStorageId,
         championPhotoStorageId: communitySettings.championPhotoStorageId,
-        upcomingEvents: (communitySettings.upcomingEvents || []).map(e => ({ ...e })),
-        championShowcases: (communitySettings.championShowcases || []).map(e => ({ ...e })),
+        upcomingEvents: (communitySettings.upcomingEvents || []).map((e) => ({ ...e })),
+        championShowcases: (communitySettings.championShowcases || []).map((e) => ({ ...e })),
       };
 
       // 1. Hero image
       if (communitySettings.heroImageStorageId) {
-        const result = await processAndUploadImage(communitySettings.heroImageStorageId, "hero_visual");
+        const result = await processAndUploadImage(
+          communitySettings.heroImageStorageId,
+          "hero_visual",
+        );
         if (isApply) {
           console.log("Saving optimized Hero IDs to communitySettings...");
           runConvexCmd("adminStorageMigration:migrateCommunityHero", {
@@ -309,7 +324,10 @@ async function main() {
 
       // 2. Champion photo
       if (communitySettings.championPhotoStorageId) {
-        const result = await processAndUploadImage(communitySettings.championPhotoStorageId, "champion_photo");
+        const result = await processAndUploadImage(
+          communitySettings.championPhotoStorageId,
+          "champion_photo",
+        );
         if (isApply) {
           console.log("Saving optimized Champion IDs to communitySettings...");
           runConvexCmd("adminStorageMigration:migrateCommunityChampion", {
@@ -332,7 +350,9 @@ async function main() {
             if (event.imageStorageId) {
               const result = await processAndUploadImage(event.imageStorageId, "upcoming_event");
               if (isApply) {
-                console.log(`Saving optimized upcoming event image IDs for event '${event.title}'...`);
+                console.log(
+                  `Saving optimized upcoming event image IDs for event '${event.title}'...`,
+                );
                 runConvexCmd("adminStorageMigration:migrateCommunityUpcomingEvent", {
                   adminToken: ADMIN_TOKEN,
                   id: communitySettings._id,
@@ -348,9 +368,14 @@ async function main() {
               }
             }
             if (event.mobileImageStorageId) {
-              const result = await processAndUploadImage(event.mobileImageStorageId, "upcoming_event");
+              const result = await processAndUploadImage(
+                event.mobileImageStorageId,
+                "upcoming_event",
+              );
               if (isApply) {
-                console.log(`Saving optimized upcoming event mobile image IDs for event '${event.title}'...`);
+                console.log(
+                  `Saving optimized upcoming event mobile image IDs for event '${event.title}'...`,
+                );
                 runConvexCmd("adminStorageMigration:migrateCommunityUpcomingEvent", {
                   adminToken: ADMIN_TOKEN,
                   id: communitySettings._id,
@@ -374,9 +399,14 @@ async function main() {
         for (const showcase of communitySettings.championShowcases) {
           if (showcase.isActive) {
             if (showcase.imageStorageId) {
-              const result = await processAndUploadImage(showcase.imageStorageId, "champion_showcase");
+              const result = await processAndUploadImage(
+                showcase.imageStorageId,
+                "champion_showcase",
+              );
               if (isApply) {
-                console.log(`Saving optimized showcase image IDs for showcase '${showcase.title}'...`);
+                console.log(
+                  `Saving optimized showcase image IDs for showcase '${showcase.title}'...`,
+                );
                 runConvexCmd("adminStorageMigration:migrateCommunityShowcase", {
                   adminToken: ADMIN_TOKEN,
                   id: communitySettings._id,
@@ -392,9 +422,14 @@ async function main() {
               }
             }
             if (showcase.mobileImageStorageId) {
-              const result = await processAndUploadImage(showcase.mobileImageStorageId, "champion_showcase");
+              const result = await processAndUploadImage(
+                showcase.mobileImageStorageId,
+                "champion_showcase",
+              );
               if (isApply) {
-                console.log(`Saving optimized showcase mobile image IDs for showcase '${showcase.title}'...`);
+                console.log(
+                  `Saving optimized showcase mobile image IDs for showcase '${showcase.title}'...`,
+                );
                 runConvexCmd("adminStorageMigration:migrateCommunityShowcase", {
                   adminToken: ADMIN_TOKEN,
                   id: communitySettings._id,
@@ -433,25 +468,23 @@ async function main() {
     console.log(`Total images processed: ${processedMap.size}`);
     console.log(`Total original size: ${(totalOriginalBytes / 1024 / 1024).toFixed(2)} MB`);
     console.log(`Total optimized size: ${(totalOptimizedBytes / 1024 / 1024).toFixed(2)} MB`);
-    console.log(`Total data size reduction: ${(overallSavings / 1024 / 1024).toFixed(2)} MB (${overallSavingsPercent}%)`);
+    console.log(
+      `Total data size reduction: ${(overallSavings / 1024 / 1024).toFixed(2)} MB (${overallSavingsPercent}%)`,
+    );
     console.log("================================================");
-
   } finally {
     // 4. Delete temporary admin token if in apply mode
     if (isApply) {
       console.log("\nCleaning up temporary admin token from production...");
-      runConvexInlineQuery(`
-        const session = await ctx.db.query("adminSessions").withIndex("by_token", q => q.eq("token", "${ADMIN_TOKEN}")).first();
-        if (session) {
-          await ctx.db.delete(session._id);
-        }
-      `);
+      runConvexCmd("adminStorageMigration:deleteTempSession", {
+        secret: "super-secret-migration-passphrase-123",
+      });
       console.log("Cleanup complete.");
     }
   }
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error("Migration failed:", err);
   process.exit(1);
 });

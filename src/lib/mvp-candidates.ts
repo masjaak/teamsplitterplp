@@ -20,10 +20,7 @@ type MatchLike = {
   teamBName?: string;
 };
 
-export function getMvpCandidates(
-  match: MatchLike,
-  players: Player[],
-): Player[] {
+export function getMvpCandidates(match: MatchLike, players: Player[]): Player[] {
   const a = match.teamAName ?? "";
   const b = match.teamBName ?? "";
   // Pre-bucket so we don't iterate twice.

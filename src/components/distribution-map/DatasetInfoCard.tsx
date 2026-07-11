@@ -7,7 +7,12 @@ interface DatasetInfoCardProps {
   totalMembers: number;
 }
 
-export function DatasetInfoCard({ name, uploadedBy, uploadedAt, totalMembers }: DatasetInfoCardProps) {
+export function DatasetInfoCard({
+  name,
+  uploadedBy,
+  uploadedAt,
+  totalMembers,
+}: DatasetInfoCardProps) {
   const updated = new Date(uploadedAt).toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",

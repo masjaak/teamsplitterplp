@@ -12,7 +12,7 @@ describe("/members UI controls", () => {
     expect(membersSrc).toContain("<ArrowLeft");
     expect(membersSrc).toContain("Kembali");
     expect(membersSrc.indexOf("members-back-button")).toBeLessThan(
-      membersSrc.indexOf("<h1 className=\"hero-display-md mt-1\">Database Member PLP</h1>"),
+      membersSrc.indexOf('<h1 className="hero-display-md mt-1">Database Member PLP</h1>'),
     );
   });
 

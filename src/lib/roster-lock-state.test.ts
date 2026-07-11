@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  deriveRosterLockState,
-  checkRosterOperation,
-  rosterLockTone,
-} from "./roster-lock-state";
+import { deriveRosterLockState, checkRosterOperation, rosterLockTone } from "./roster-lock-state";
 
 describe("deriveRosterLockState", () => {
   describe("open kind", () => {

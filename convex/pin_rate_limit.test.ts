@@ -30,10 +30,10 @@ describe("evaluatePinAttemptRateLimit", () => {
   });
 
   it("allows when fail count is below threshold", () => {
-    const attempts = Array.from(
-      { length: PIN_RATE_LIMIT_MAX_FAILS - 1 },
-      () => ({ success: false, attemptedAt: NOW - 1_000 }),
-    );
+    const attempts = Array.from({ length: PIN_RATE_LIMIT_MAX_FAILS - 1 }, () => ({
+      success: false,
+      attemptedAt: NOW - 1_000,
+    }));
     expect(evaluatePinAttemptRateLimit(attempts, NOW)).toEqual({ allowed: true });
   });
 
@@ -63,10 +63,10 @@ describe("evaluatePinAttemptRateLimit", () => {
   });
 
   it("blocks when fail count exceeds threshold", () => {
-    const attempts = Array.from(
-      { length: PIN_RATE_LIMIT_MAX_FAILS + 50 },
-      () => ({ success: false, attemptedAt: NOW - 1_000 }),
-    );
+    const attempts = Array.from({ length: PIN_RATE_LIMIT_MAX_FAILS + 50 }, () => ({
+      success: false,
+      attemptedAt: NOW - 1_000,
+    }));
     expect(evaluatePinAttemptRateLimit(attempts, NOW).allowed).toBe(false);
   });
 
@@ -93,7 +93,7 @@ describe("evaluatePinAttemptRateLimit", () => {
     // erase the trail of fails. (This matches the "log all" intent.)
     const attempts: Array<{ success: boolean; attemptedAt: number }> = [];
     for (let i = 0; i < PIN_RATE_LIMIT_MAX_FAILS; i++) {
-      attempts.push({ success: false, attemptedAt: NOW - (1000 * (i + 1)) });
+      attempts.push({ success: false, attemptedAt: NOW - 1000 * (i + 1) });
     }
     attempts.push({ success: true, attemptedAt: NOW - 100 });
     expect(evaluatePinAttemptRateLimit(attempts, NOW).allowed).toBe(false);

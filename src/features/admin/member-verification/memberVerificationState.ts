@@ -163,7 +163,6 @@ export function normalizeVerificationDashboard(input: unknown): VerificationDash
   if (!isRecord(input)) return null;
   if ("rows" in input && !("counts" in input)) return null;
 
-
   const needsUpdate = dedupeProfilesById([
     ...normalizeProfileArray(input.needsUpdate ?? input.legacy),
     ...normalizeProfileArray(input.needsCompletion),
@@ -410,7 +409,9 @@ function normalizeStatus(input: unknown): VerificationStatus {
   return "needs_update";
 }
 
-function normalizeCurrentMemberStatus(input: unknown): Exclude<VerificationStatus, "needs_update"> | null {
+function normalizeCurrentMemberStatus(
+  input: unknown,
+): Exclude<VerificationStatus, "needs_update"> | null {
   if (
     input === "pending_review" ||
     input === "verified_member" ||

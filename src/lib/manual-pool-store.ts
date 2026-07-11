@@ -62,10 +62,7 @@ function normalizeNames(input: string[]): string[] {
   return out;
 }
 
-export function readManualPool(
-  roomCode: string,
-  storage: StorageLike,
-): string[] {
+export function readManualPool(roomCode: string, storage: StorageLike): string[] {
   let raw: string | null;
   try {
     raw = storage.getItem(getManualPoolKey(roomCode));
@@ -85,11 +82,7 @@ export function readManualPool(
   return normalizeNames(parsed);
 }
 
-export function writeManualPool(
-  roomCode: string,
-  names: string[],
-  storage: StorageLike,
-): void {
+export function writeManualPool(roomCode: string, names: string[], storage: StorageLike): void {
   const cleaned = normalizeNames(names);
   // Empty list is meaningless to persist — clear the key instead so
   // localStorage doesn't accumulate empty arrays for retired rooms.
@@ -104,10 +97,7 @@ export function writeManualPool(
   }
 }
 
-export function clearManualPool(
-  roomCode: string,
-  storage: StorageLike,
-): void {
+export function clearManualPool(roomCode: string, storage: StorageLike): void {
   try {
     storage.removeItem(getManualPoolKey(roomCode));
   } catch {

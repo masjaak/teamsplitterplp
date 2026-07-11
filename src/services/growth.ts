@@ -5,7 +5,8 @@ const isKnown = (p: string) => !!p && p.toLowerCase() !== "unknown";
 function totals(d: SnapshotData) {
   const members = d.cities.reduce((s, c) => s + c.count, 0);
   const cities = d.cities.length;
-  const provinces = new Set(d.cities.filter((c) => isKnown(c.province)).map((c) => c.province)).size;
+  const provinces = new Set(d.cities.filter((c) => isKnown(c.province)).map((c) => c.province))
+    .size;
   return { members, cities, provinces };
 }
 

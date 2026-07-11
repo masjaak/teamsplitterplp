@@ -4,25 +4,26 @@ export const Route = createFileRoute("/komunitas-mlbb-indonesia")({
   head: () => {
     const canonical = "https://www.pakloginpak.web.id/komunitas-mlbb-indonesia";
     const title = "Komunitas MLBB Indonesia Terbesar Dewasa — Pak Login Pak";
-    const description = "Mengenal peran komunitas Pak Login Pak dalam peta ekosistem Mobile Legends Indonesia. Menghadirkan vibe bermain game yang sehat, santai, dan positif.";
-    
+    const description =
+      "Mengenal peran komunitas Pak Login Pak dalam peta ekosistem Mobile Legends Indonesia. Menghadirkan vibe bermain game yang sehat, santai, dan positif.";
+
     const faqs = [
       {
         q: "Apakah Pak Login Pak berbasis di Indonesia?",
-        a: "Ya. Kami adalah komunitas nasional Indonesia. Anggota kami tersebar di berbagai wilayah mulai dari Jabodetabek, Jawa Tengah, Jawa Timur, Sumatra, hingga Sulawesi."
+        a: "Ya. Kami adalah komunitas nasional Indonesia. Anggota kami tersebar di berbagai wilayah mulai dari Jabodetabek, Jawa Tengah, Jawa Timur, Sumatra, hingga Sulawesi.",
       },
       {
         q: "Apa yang membedakannya dengan grup mabar WhatsApp biasa?",
-        a: "Kami menggunakan platform web khusus untuk mengatur pendaftaran room, membagi tim secara seimbang dengan algoritma, dan membuat bagan turnamen secara transparan."
+        a: "Kami menggunakan platform web khusus untuk mengatur pendaftaran room, membagi tim secara seimbang dengan algoritma, dan membuat bagan turnamen secara transparan.",
       },
       {
         q: "Apakah komunitas ini ramah untuk pemula?",
-        a: "Tentu saja. Kami menerima anggota dari semua tingkatan rank (dari Epic hingga Mythic Glory/Immortal) dan saling membantu mengasah kemampuan bermain."
+        a: "Tentu saja. Kami menerima anggota dari semua tingkatan rank (dari Epic hingga Mythic Glory/Immortal) dan saling membantu mengasah kemampuan bermain.",
       },
       {
         q: "Di mana saja persebaran anggota Pak Login Pak?",
-        a: "Anggota kami tersebar di lebih dari 62 kota di Indonesia. Anda dapat memantau visualisasi sebaran lengkapnya di halaman Peta Distribusi kami."
-      }
+        a: "Anggota kami tersebar di lebih dari 62 kota di Indonesia. Anda dapat memantau visualisasi sebaran lengkapnya di halaman Peta Distribusi kami.",
+      },
     ];
 
     const jsonLd = {
@@ -79,17 +80,15 @@ export const Route = createFileRoute("/komunitas-mlbb-indonesia")({
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: "https://www.pakloginpak.web.id/og-image.png" },
-        { name: "robots", content: "index, follow" }
+        { name: "robots", content: "index, follow" },
       ],
-      links: [
-        { rel: "canonical", href: canonical }
-      ],
+      links: [{ rel: "canonical", href: canonical }],
       scripts: [
         {
           children: JSON.stringify(jsonLd),
           type: "application/ld+json",
-        }
-      ]
+        },
+      ],
     };
   },
   component: KomunitasMlbbIndonesiaPage,
@@ -105,31 +104,40 @@ function KomunitasMlbbIndonesiaPage() {
         </header>
 
         <section className="soft-card p-6 sm:p-8 space-y-4">
-          <h2 className="text-lg font-bold text-[var(--ink)]">Perkembangan Ekosistem MLBB di Indonesia</h2>
+          <h2 className="text-lg font-bold text-[var(--ink)]">
+            Perkembangan Ekosistem MLBB di Indonesia
+          </h2>
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Mobile Legends: Bang Bang telah menjadi salah satu game terpopuler di Indonesia yang dimainkan
-            oleh berbagai kalangan usia. Seiring bertambahnya usia para pemain generasi pertama, segmen gamer
-            dewasa yang menginginkan gameplay tertib tanpa drama semakin bertumbuh. Pak Login Pak hadir untuk
-            mengisi ruang tersebut, menawarkan ekosistem yang sehat bagi gamer senior.
+            Mobile Legends: Bang Bang telah menjadi salah satu game terpopuler di Indonesia yang
+            dimainkan oleh berbagai kalangan usia. Seiring bertambahnya usia para pemain generasi
+            pertama, segmen gamer dewasa yang menginginkan gameplay tertib tanpa drama semakin
+            bertumbuh. Pak Login Pak hadir untuk mengisi ruang tersebut, menawarkan ekosistem yang
+            sehat bagi gamer senior.
           </p>
         </section>
 
         <section className="soft-card p-6 sm:p-8 space-y-4">
-          <h2 className="text-lg font-bold text-[var(--ink)]">Perbedaan Pak Login Pak Dengan Grup Lain</h2>
+          <h2 className="text-lg font-bold text-[var(--ink)]">
+            Perbedaan Pak Login Pak Dengan Grup Lain
+          </h2>
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Kami tidak hanya sekadar menyediakan wadah obrolan mabar. Pak Login Pak memiliki aplikasi khusus
-            yang membagi pemain secara seimbang berdasarkan role (Roamer, Goldlaner, Explaner, Midlaner, Jungler)
-            dan rank. Selain itu, kami juga memetakan sebaran komunitas secara teratur, merekam histori turnamen
-            internal, dan merilis jadwal mabar harian secara transparan.
+            Kami tidak hanya sekadar menyediakan wadah obrolan mabar. Pak Login Pak memiliki
+            aplikasi khusus yang membagi pemain secara seimbang berdasarkan role (Roamer, Goldlaner,
+            Explaner, Midlaner, Jungler) dan rank. Selain itu, kami juga memetakan sebaran komunitas
+            secara teratur, merekam histori turnamen internal, dan merilis jadwal mabar harian
+            secara transparan.
           </p>
         </section>
 
         <section className="soft-card p-6 sm:p-8 space-y-4">
-          <h2 className="text-lg font-bold text-[var(--ink)]">Ramah Untuk Pemula & Pekerja Sibuk</h2>
+          <h2 className="text-lg font-bold text-[var(--ink)]">
+            Ramah Untuk Pemula & Pekerja Sibuk
+          </h2>
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Kami mengerti bahwa kehidupan nyata selalu menjadi prioritas utama. Di Pak Login Pak, tidak ada aturan
-            keaktifan harian yang ketat. Anggota diperbolehkan mendaftar mabar hanya saat benar-benar senggang.
-            Hal ini membuat komunitas kami sangat bersahabat bagi mereka yang memiliki kesibukan kerja tinggi.
+            Kami mengerti bahwa kehidupan nyata selalu menjadi prioritas utama. Di Pak Login Pak,
+            tidak ada aturan keaktifan harian yang ketat. Anggota diperbolehkan mendaftar mabar
+            hanya saat benar-benar senggang. Hal ini membuat komunitas kami sangat bersahabat bagi
+            mereka yang memiliki kesibukan kerja tinggi.
           </p>
         </section>
 
@@ -141,7 +149,8 @@ function KomunitasMlbbIndonesiaPage() {
                 Apakah Pak Login Pak berbasis di Indonesia?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Ya. Kami adalah komunitas nasional Indonesia. Anggota kami tersebar di berbagai wilayah mulai dari Jabodetabek, Jawa Tengah, Jawa Timur, Sumatra, hingga Sulawesi.
+                Ya. Kami adalah komunitas nasional Indonesia. Anggota kami tersebar di berbagai
+                wilayah mulai dari Jabodetabek, Jawa Tengah, Jawa Timur, Sumatra, hingga Sulawesi.
               </p>
             </details>
             <details className="border-b border-[var(--line)] pb-3">
@@ -149,7 +158,8 @@ function KomunitasMlbbIndonesiaPage() {
                 Apa yang membedakannya dengan grup mabar WhatsApp biasa?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Kami menggunakan platform web khusus untuk mengatur pendaftaran room, membagi tim secara seimbang dengan algoritma, dan membuat bagan turnamen secara transparan.
+                Kami menggunakan platform web khusus untuk mengatur pendaftaran room, membagi tim
+                secara seimbang dengan algoritma, dan membuat bagan turnamen secara transparan.
               </p>
             </details>
             <details className="border-b border-[var(--line)] pb-3">
@@ -157,7 +167,8 @@ function KomunitasMlbbIndonesiaPage() {
                 Apakah komunitas ini ramah untuk pemula?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Tentu saja. Kami menerima anggota dari semua tingkatan rank (dari Epic hingga Mythic Glory/Immortal) dan saling membantu mengasah kemampuan bermain.
+                Tentu saja. Kami menerima anggota dari semua tingkatan rank (dari Epic hingga Mythic
+                Glory/Immortal) dan saling membantu mengasah kemampuan bermain.
               </p>
             </details>
             <details className="pb-3">
@@ -165,7 +176,8 @@ function KomunitasMlbbIndonesiaPage() {
                 Di mana saja persebaran anggota Pak Login Pak?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Anggota kami tersebar di lebih dari 62 kota di Indonesia. Anda dapat memantau visualisasi sebaran lengkapnya di halaman Peta Distribusi kami.
+                Anggota kami tersebar di lebih dari 62 kota di Indonesia. Anda dapat memantau
+                visualisasi sebaran lengkapnya di halaman Peta Distribusi kami.
               </p>
             </details>
           </div>
@@ -174,9 +186,15 @@ function KomunitasMlbbIndonesiaPage() {
         <div className="flex flex-col gap-2 pt-4">
           <h3 className="text-sm font-bold text-[var(--ink)]">Halaman Terkait:</h3>
           <div className="flex flex-wrap gap-2">
-            <Link to="/" className="soft-button-secondary">Beranda</Link>
-            <Link to="/komunitas-mobile-legends-bapak-bapak" className="soft-button-secondary">Komunitas Bapak-Bapak</Link>
-            <Link to="/distribution-map" className="soft-button-secondary">Peta Distribusi</Link>
+            <Link to="/" className="soft-button-secondary">
+              Beranda
+            </Link>
+            <Link to="/komunitas-mobile-legends-bapak-bapak" className="soft-button-secondary">
+              Komunitas Bapak-Bapak
+            </Link>
+            <Link to="/distribution-map" className="soft-button-secondary">
+              Peta Distribusi
+            </Link>
           </div>
         </div>
       </div>

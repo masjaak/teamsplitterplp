@@ -43,10 +43,7 @@ export function usePlayerBadgeMap(): BadgeMap {
   return useContext(Ctx);
 }
 
-export function resolveBadges(
-  map: BadgeMap,
-  nickname: string | undefined | null,
-): PlayerBadge[] {
+export function resolveBadges(map: BadgeMap, nickname: string | undefined | null): PlayerBadge[] {
   if (!nickname) return [];
   return mergeBadges(getPlayerBadges(nickname), map.get(normalizeNickname(nickname)) ?? []);
 }

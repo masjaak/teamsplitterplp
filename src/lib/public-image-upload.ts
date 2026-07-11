@@ -15,7 +15,9 @@ export function shouldOptimizePublicImage(file: ImageFileLike): boolean {
 }
 
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/webp", PUBLIC_IMAGE_POLICY.quality));
+  return new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/webp", PUBLIC_IMAGE_POLICY.quality),
+  );
 }
 
 export async function optimizePublicImageUpload(file: File): Promise<Blob> {
@@ -62,14 +64,14 @@ export function getSlotConfig(slotKey: string): ImageOptimizationConfig {
     return {
       maxWidth: 1600,
       maxHeight: 700,
-      quality: 0.80,
+      quality: 0.8,
       maxSizeBytes: 650_000,
     };
   }
   return {
     maxWidth: 1600,
     maxHeight: 1200,
-    quality: 0.80,
+    quality: 0.8,
     maxSizeBytes: 650_000,
   };
 }
@@ -83,9 +85,13 @@ export const THUMBNAIL_CONFIG = {
 
 async function optimizeCanvas(
   file: File,
-  config: { maxWidth: number; maxHeight: number; quality: number }
+  config: { maxWidth: number; maxHeight: number; quality: number },
 ): Promise<Blob> {
-  if (typeof window === "undefined" || typeof createImageBitmap !== "function" || typeof document === "undefined") {
+  if (
+    typeof window === "undefined" ||
+    typeof createImageBitmap !== "function" ||
+    typeof document === "undefined"
+  ) {
     // Return mock WebP blob in testing/non-browser environment
     return new Blob([await file.arrayBuffer()], { type: "image/webp" });
   }
@@ -93,7 +99,7 @@ async function optimizeCanvas(
   const bitmap = await createImageBitmap(file);
   let width = bitmap.width;
   let height = bitmap.height;
-  
+
   if (width > config.maxWidth || height > config.maxHeight) {
     const scale = Math.min(config.maxWidth / width, config.maxHeight / height);
     width = Math.max(1, Math.round(width * scale));
@@ -125,7 +131,7 @@ async function optimizeCanvas(
 
 export async function processLandingAssetFile(
   file: File,
-  slotKey: string
+  slotKey: string,
 ): Promise<{ original: File; web: Blob; thumbnail: Blob }> {
   // Validate file type
   const allowed = ["image/png", "image/jpeg", "image/webp"];
@@ -142,7 +148,9 @@ export async function processLandingAssetFile(
     console.warn(`Web image size ${webBlob.size} exceeds budget ${config.maxSizeBytes}`);
   }
   if (thumbnailBlob.size > THUMBNAIL_CONFIG.maxSizeBytes) {
-    console.warn(`Thumbnail image size ${thumbnailBlob.size} exceeds budget ${THUMBNAIL_CONFIG.maxSizeBytes}`);
+    console.warn(
+      `Thumbnail image size ${thumbnailBlob.size} exceeds budget ${THUMBNAIL_CONFIG.maxSizeBytes}`,
+    );
   }
 
   return {

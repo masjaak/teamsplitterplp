@@ -23,9 +23,7 @@ describe("mapWebPushError", () => {
   });
 
   it("classifies 410 Gone as subscription_expired", () => {
-    expect(mapWebPushError(410, "Gone").errorCode).toBe(
-      "subscription_expired",
-    );
+    expect(mapWebPushError(410, "Gone").errorCode).toBe("subscription_expired");
   });
 
   it("classifies 403 as push_service_rejected", () => {
@@ -35,9 +33,7 @@ describe("mapWebPushError", () => {
   });
 
   it("classifies 401 as push_service_rejected", () => {
-    expect(mapWebPushError(401, "Unauthorized").errorCode).toBe(
-      "push_service_rejected",
-    );
+    expect(mapWebPushError(401, "Unauthorized").errorCode).toBe("push_service_rejected");
   });
 
   it("classifies 429 as rate_limited", () => {
@@ -47,31 +43,23 @@ describe("mapWebPushError", () => {
   });
 
   it("classifies 5xx as push_service_unavailable", () => {
-    expect(mapWebPushError(500, "Internal").errorCode).toBe(
-      "push_service_unavailable",
-    );
-    expect(mapWebPushError(503, "Service Unavailable").errorCode).toBe(
-      "push_service_unavailable",
-    );
+    expect(mapWebPushError(500, "Internal").errorCode).toBe("push_service_unavailable");
+    expect(mapWebPushError(503, "Service Unavailable").errorCode).toBe("push_service_unavailable");
   });
 
   it("classifies missing/zero status as network_error", () => {
     expect(mapWebPushError(0, "fetch failed").errorCode).toBe("network_error");
-    expect(mapWebPushError(undefined, "ECONNREFUSED").errorCode).toBe(
-      "network_error",
-    );
+    expect(mapWebPushError(undefined, "ECONNREFUSED").errorCode).toBe("network_error");
   });
 
   it("classifies invalid-subscription messages as invalid_subscription", () => {
-    expect(
-      mapWebPushError(400, "InvalidArgumentError: malformed key").errorCode,
-    ).toBe("invalid_subscription");
+    expect(mapWebPushError(400, "InvalidArgumentError: malformed key").errorCode).toBe(
+      "invalid_subscription",
+    );
   });
 
   it("falls back to unknown_error for unrecognised statuses", () => {
-    expect(mapWebPushError(418, "I'm a teapot").errorCode).toBe(
-      "unknown_error",
-    );
+    expect(mapWebPushError(418, "I'm a teapot").errorCode).toBe("unknown_error");
   });
 
   it("never returns an empty reason string", () => {
@@ -83,9 +71,7 @@ describe("mapWebPushError", () => {
   it("flags subscription_expired and invalid_subscription as cleanup-worthy", () => {
     expect(mapWebPushError(410, "Gone").shouldRemove).toBe(true);
     expect(mapWebPushError(404, "x").shouldRemove).toBe(true);
-    expect(mapWebPushError(400, "InvalidArgumentError").shouldRemove).toBe(
-      true,
-    );
+    expect(mapWebPushError(400, "InvalidArgumentError").shouldRemove).toBe(true);
     // Transient failures should NOT trigger removal.
     expect(mapWebPushError(500, "x").shouldRemove).toBe(false);
     expect(mapWebPushError(429, "x").shouldRemove).toBe(false);

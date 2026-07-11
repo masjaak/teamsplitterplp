@@ -18,7 +18,8 @@ function walk(directory) {
     const path = join(directory, entry);
     const stat = statSync(path);
     if (stat.isDirectory()) walk(path);
-    else if ([".ts", ".tsx"].includes(extname(path)) && !path.includes(".test.")) sourceFiles.push(path);
+    else if ([".ts", ".tsx"].includes(extname(path)) && !path.includes(".test."))
+      sourceFiles.push(path);
   }
 }
 
@@ -59,13 +60,16 @@ const missing = findMissingReferences(
 );
 const generatedApi = readFileSync(join(ROOT, "convex/_generated/api.d.ts"), "utf8");
 const missingGeneratedModules = [...CRITICAL_CONVEX_MODULES].filter(
-  (moduleName) => !generatedApi.includes(`import type * as ${moduleName} from "../${moduleName}.js"`),
+  (moduleName) =>
+    !generatedApi.includes(`import type * as ${moduleName} from "../${moduleName}.js"`),
 );
 
 if (missing.length || missingGeneratedModules.length || memberVerificationViolations.length) {
   console.error("❌ Convex contract check failed.");
   for (const reference of missing) {
-    const files = references.filter((item) => item.reference === reference).map((item) => item.file);
+    const files = references
+      .filter((item) => item.reference === reference)
+      .map((item) => item.file);
     console.error(`   - ${reference} is referenced by ${files.join(", ")} but is not exported`);
   }
   for (const moduleName of missingGeneratedModules) {

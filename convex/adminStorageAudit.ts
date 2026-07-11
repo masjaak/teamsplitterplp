@@ -12,23 +12,29 @@ export const run = query({
     const storageFiles = await ctx.db.system.query("_storage").collect();
 
     // 3. Build a map of references from the database
-    const references = new Map<string, Array<{
-      table: string;
-      field: string;
-      docId: string;
-      isActive?: boolean;
-      status?: string;
-      description?: string;
-    }>>();
+    const references = new Map<
+      string,
+      Array<{
+        table: string;
+        field: string;
+        docId: string;
+        isActive?: boolean;
+        status?: string;
+        description?: string;
+      }>
+    >();
 
-    function addRef(storageId: string, ref: {
-      table: string;
-      field: string;
-      docId: string;
-      isActive?: boolean;
-      status?: string;
-      description?: string;
-    }) {
+    function addRef(
+      storageId: string,
+      ref: {
+        table: string;
+        field: string;
+        docId: string;
+        isActive?: boolean;
+        status?: string;
+        description?: string;
+      },
+    ) {
       if (!references.has(storageId)) {
         references.set(storageId, []);
       }
@@ -40,7 +46,7 @@ export const run = query({
     for (const room of rooms) {
       const docId = String(room._id);
       const isHistorical = room.status === "Finished" || room.status === "Closed";
-      
+
       if (room.ogImageStorageId) {
         addRef(room.ogImageStorageId, {
           table: "rooms",
@@ -80,12 +86,7 @@ export const run = query({
       const parentActive = asset.isActive;
 
       // Check all variant fields if they exist
-      const mainFields = [
-        "storageId",
-        "originalStorageId",
-        "webStorageId",
-        "thumbnailStorageId"
-      ];
+      const mainFields = ["storageId", "originalStorageId", "webStorageId", "thumbnailStorageId"];
       for (const field of mainFields) {
         const val = (asset as any)[field];
         if (val) {
@@ -105,7 +106,7 @@ export const run = query({
             "storageId",
             "originalStorageId",
             "webStorageId",
-            "thumbnailStorageId"
+            "thumbnailStorageId",
           ];
           for (const field of imgFields) {
             const val = (img as any)[field];
@@ -136,7 +137,7 @@ export const run = query({
         "championPhotoStorageId",
         "championPhotoOriginalStorageId",
         "championPhotoWebStorageId",
-        "championPhotoThumbnailStorageId"
+        "championPhotoThumbnailStorageId",
       ];
       for (const field of mainFields) {
         const val = (settings as any)[field];
@@ -161,7 +162,7 @@ export const run = query({
             "mobileImageStorageId",
             "mobileImageOriginalStorageId",
             "mobileImageWebStorageId",
-            "mobileImageThumbnailStorageId"
+            "mobileImageThumbnailStorageId",
           ];
           for (const field of fields) {
             const val = (event as any)[field];
@@ -188,7 +189,7 @@ export const run = query({
             "mobileImageStorageId",
             "mobileImageOriginalStorageId",
             "mobileImageWebStorageId",
-            "mobileImageThumbnailStorageId"
+            "mobileImageThumbnailStorageId",
           ];
           for (const field of fields) {
             const val = (showcase as any)[field];
@@ -227,13 +228,24 @@ export const run = query({
       const fileId = file._id;
       const fileRefs = references.get(fileId) || [];
 
-      let classification: "active referenced" | "inactive referenced" | "historical referenced" | "orphan candidate" | "unknown reference" = "orphan candidate";
+      let classification:
+        | "active referenced"
+        | "inactive referenced"
+        | "historical referenced"
+        | "orphan candidate"
+        | "unknown reference" = "orphan candidate";
 
       if (fileRefs.length > 0) {
         // Determine classification based on references
         const hasActive = fileRefs.some((r) => r.isActive === true);
-        const hasHistorical = fileRefs.some((r) => r.status === "Finished" || r.status === "Closed" || r.status === "historical" || r.table === "memberImports");
-        
+        const hasHistorical = fileRefs.some(
+          (r) =>
+            r.status === "Finished" ||
+            r.status === "Closed" ||
+            r.status === "historical" ||
+            r.table === "memberImports",
+        );
+
         if (hasActive) {
           classification = "active referenced";
         } else if (hasHistorical) {
@@ -259,15 +271,29 @@ export const run = query({
       totalFiles: files.length,
       totalBytes: files.reduce((acc, f) => acc + f.size, 0),
       activeReferencedCount: files.filter((f) => f.classification === "active referenced").length,
-      activeReferencedBytes: files.filter((f) => f.classification === "active referenced").reduce((acc, f) => acc + f.size, 0),
-      inactiveReferencedCount: files.filter((f) => f.classification === "inactive referenced").length,
-      inactiveReferencedBytes: files.filter((f) => f.classification === "inactive referenced").reduce((acc, f) => acc + f.size, 0),
-      historicalReferencedCount: files.filter((f) => f.classification === "historical referenced").length,
-      historicalReferencedBytes: files.filter((f) => f.classification === "historical referenced").reduce((acc, f) => acc + f.size, 0),
+      activeReferencedBytes: files
+        .filter((f) => f.classification === "active referenced")
+        .reduce((acc, f) => acc + f.size, 0),
+      inactiveReferencedCount: files.filter((f) => f.classification === "inactive referenced")
+        .length,
+      inactiveReferencedBytes: files
+        .filter((f) => f.classification === "inactive referenced")
+        .reduce((acc, f) => acc + f.size, 0),
+      historicalReferencedCount: files.filter((f) => f.classification === "historical referenced")
+        .length,
+      historicalReferencedBytes: files
+        .filter((f) => f.classification === "historical referenced")
+        .reduce((acc, f) => acc + f.size, 0),
       orphanCandidateCount: files.filter((f) => f.classification === "orphan candidate").length,
-      orphanCandidateBytes: files.filter((f) => f.classification === "orphan candidate").reduce((acc, f) => acc + f.size, 0),
-      unknownReferenceCount: files.filter((f) => f.classification === "unknown reference").length,
-      unknownReferenceBytes: files.filter((f) => f.classification === "unknown reference").reduce((acc, f) => acc + f.size, 0),
+      orphanCandidateBytes: files
+        .filter((f) => f.classification === "orphan candidate")
+        .reduce((acc, f) => acc + f.size, 0),
+      unknownReferenceCount: files.filter(
+        (f) => (f.classification as string) === "unknown reference",
+      ).length,
+      unknownReferenceBytes: files
+        .filter((f) => (f.classification as string) === "unknown reference")
+        .reduce((acc, f) => acc + f.size, 0),
     };
 
     return {

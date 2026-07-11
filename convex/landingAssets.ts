@@ -46,6 +46,10 @@ type LandingAssetImage = {
   originalStorageId?: Id<"_storage">;
   webStorageId?: Id<"_storage">;
   thumbnailStorageId?: Id<"_storage">;
+  mobileImageStorageId?: Id<"_storage">;
+  mobileImageOriginalStorageId?: Id<"_storage">;
+  mobileImageWebStorageId?: Id<"_storage">;
+  mobileImageThumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   alt?: string;
@@ -74,6 +78,10 @@ type LandingAssetRow = {
   originalStorageId?: Id<"_storage">;
   webStorageId?: Id<"_storage">;
   thumbnailStorageId?: Id<"_storage">;
+  mobileImageStorageId?: Id<"_storage">;
+  mobileImageOriginalStorageId?: Id<"_storage">;
+  mobileImageWebStorageId?: Id<"_storage">;
+  mobileImageThumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   images?: LandingAssetImage[];
@@ -259,10 +267,14 @@ async function resolveUpcomingEventSlide(
   const thumbnailUrl = (await resolveAssetUrl(ctx, thumbnailStorageId)) || imageUrl;
 
   const mobileImageStorageId = firstImage?.mobileImageStorageId ?? row.mobileImageStorageId;
-  const mobileImageUrl = mobileImageStorageId ? await resolveAssetUrl(ctx, mobileImageStorageId) : null;
-  
+  const mobileImageUrl = mobileImageStorageId
+    ? await resolveAssetUrl(ctx, mobileImageStorageId)
+    : null;
+
   const mobileWebStorageId = firstImage?.mobileImageWebStorageId ?? row.mobileImageWebStorageId;
-  const mobileWebUrl = mobileWebStorageId ? await resolveAssetUrl(ctx, mobileWebStorageId) : mobileImageUrl;
+  const mobileWebUrl = mobileWebStorageId
+    ? await resolveAssetUrl(ctx, mobileWebStorageId)
+    : mobileImageUrl;
 
   return {
     _id: String(row._id),
@@ -637,7 +649,7 @@ export const setUpcomingEventSlideImage = mutation({
           updatedAt: now,
         },
       ],
-      updatedBy: session.label,
+      updatedBy: session.label ?? "Admin",
       updatedAt: now,
     });
 
@@ -645,7 +657,7 @@ export const setUpcomingEventSlideImage = mutation({
       await ctx.db.insert("storageAuditHistory", {
         previousStorageId: prevStorageId,
         newStorageId: args.storageId,
-        replacedBy: session.label,
+        replacedBy: session.label ?? "Admin",
         replacedAt: now,
         originalSize: args.originalSize,
         optimizedSize: args.optimizedSize,
@@ -813,14 +825,18 @@ export const upsert = mutation({
       altText,
       caption,
       isActive: args.isActive,
-      updatedBy: session.label,
+      updatedBy: session.label ?? "Admin",
       updatedAt: now,
       images,
       ...(args.storageId && imageSlot === 1 ? { storageId: args.storageId } : {}),
       ...(images[0]?.storageId ? { storageId: images[0].storageId } : {}),
-      ...(args.originalStorageId && imageSlot === 1 ? { originalStorageId: args.originalStorageId } : {}),
+      ...(args.originalStorageId && imageSlot === 1
+        ? { originalStorageId: args.originalStorageId }
+        : {}),
       ...(args.webStorageId && imageSlot === 1 ? { webStorageId: args.webStorageId } : {}),
-      ...(args.thumbnailStorageId && imageSlot === 1 ? { thumbnailStorageId: args.thumbnailStorageId } : {}),
+      ...(args.thumbnailStorageId && imageSlot === 1
+        ? { thumbnailStorageId: args.thumbnailStorageId }
+        : {}),
     };
 
     if (existing) {
@@ -837,7 +853,7 @@ export const upsert = mutation({
         await ctx.db.insert("storageAuditHistory", {
           previousStorageId: replacedImage,
           newStorageId: args.storageId,
-          replacedBy: session.label,
+          replacedBy: session.label ?? "Admin",
           replacedAt: now,
           originalSize: args.originalSize,
           optimizedSize: args.optimizedSize,
@@ -859,7 +875,7 @@ export const upsert = mutation({
     if (args.storageId) {
       await ctx.db.insert("storageAuditHistory", {
         newStorageId: args.storageId,
-        replacedBy: session.label,
+        replacedBy: session.label ?? "Admin",
         replacedAt: now,
         originalSize: args.originalSize,
         optimizedSize: args.optimizedSize,

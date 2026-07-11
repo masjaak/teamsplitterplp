@@ -11,7 +11,8 @@ interface ExecutiveSummaryProps {
 
 export function ExecutiveSummary({ metrics, growth, healthScore }: ExecutiveSummaryProps) {
   const strongest = metrics.mostActiveProvince?.province ?? "—";
-  const fastest = growth.fastestGrowing?.province ?? (growth.hasPrevious ? "—" : "Awaiting history");
+  const fastest =
+    growth.fastestGrowing?.province ?? (growth.hasPrevious ? "—" : "Awaiting history");
 
   return (
     <section className="soft-card-lg">
@@ -33,7 +34,11 @@ export function ExecutiveSummary({ metrics, growth, healthScore }: ExecutiveSumm
       </p>
 
       <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-        <Item icon={<Crown className="h-4 w-4 text-amber-500" />} label="Strongest region" value={strongest} />
+        <Item
+          icon={<Crown className="h-4 w-4 text-amber-500" />}
+          label="Strongest region"
+          value={strongest}
+        />
         <Item
           icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
           label="Fastest growing"

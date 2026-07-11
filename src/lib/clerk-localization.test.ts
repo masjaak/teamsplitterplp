@@ -19,30 +19,24 @@ describe("plpClerkLocalization", () => {
     // Per product decision: the sign-in identifier field must read
     // "Email atau Username" regardless of which key Clerk picks, since
     // username sign-in is intended. We override the email-only key too.
-    expect(plpClerkLocalization.formFieldLabel__emailAddress).toBe(
-      "Email atau Username",
-    );
-    expect(plpClerkLocalization.formFieldLabel__identifier).toBe(
-      "Email atau Username",
-    );
+    expect(plpClerkLocalization.formFieldLabel__emailAddress).toBe("Email atau Username");
+    expect(plpClerkLocalization.formFieldLabel__identifier).toBe("Email atau Username");
   });
 
   it("combined label also reads 'Email atau Username'", () => {
-    expect(plpClerkLocalization.formFieldLabel__emailAddress_username).toBe(
-      "Email atau Username",
-    );
+    expect(plpClerkLocalization.formFieldLabel__emailAddress_username).toBe("Email atau Username");
   });
 
   it("placeholders guide the user to email or username", () => {
-    expect(
-      plpClerkLocalization.formFieldInputPlaceholder__emailAddress,
-    ).toBe("Masukkan email atau username");
-    expect(
-      plpClerkLocalization.formFieldInputPlaceholder__identifier,
-    ).toBe("Masukkan email atau username");
-    expect(
-      plpClerkLocalization.formFieldInputPlaceholder__emailAddress_username,
-    ).toBe("Masukkan email atau username");
+    expect(plpClerkLocalization.formFieldInputPlaceholder__emailAddress).toBe(
+      "Masukkan email atau username",
+    );
+    expect(plpClerkLocalization.formFieldInputPlaceholder__identifier).toBe(
+      "Masukkan email atau username",
+    );
+    expect(plpClerkLocalization.formFieldInputPlaceholder__emailAddress_username).toBe(
+      "Masukkan email atau username",
+    );
   });
 
   it("is a plain serialisable object of strings (safe for ClerkProvider)", () => {

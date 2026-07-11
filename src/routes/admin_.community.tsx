@@ -125,9 +125,7 @@ function normalizeUpcomingSlides(input: unknown): AdminUpcomingEventSlide[] {
     const slide = entry as Partial<AdminUpcomingEventSlide>;
     return [
       {
-        id:
-          getOptionalString(slide.id) ??
-          `legacy-upcoming-${index + 1}`,
+        id: getOptionalString(slide.id) ?? `legacy-upcoming-${index + 1}`,
         title: getOptionalString(slide.title) ?? "",
         subtitle: getOptionalString(slide.subtitle),
         imageUrl: getOptionalString(slide.imageUrl),
@@ -155,9 +153,7 @@ function normalizeChampionSlides(input: unknown): AdminChampionShowcaseSlide[] {
     const slide = entry as Partial<AdminChampionShowcaseSlide>;
     return [
       {
-        id:
-          getOptionalString(slide.id) ??
-          `legacy-champion-${index + 1}`,
+        id: getOptionalString(slide.id) ?? `legacy-champion-${index + 1}`,
         seasonLabel: getOptionalString(slide.seasonLabel) ?? "",
         title: getOptionalString(slide.title) ?? "",
         subtitle: getOptionalString(slide.subtitle),
@@ -255,9 +251,15 @@ export function CommunityForm() {
   const deleteUpcomingEventSlide = useAdminMutation(anyApi.community.deleteUpcomingEventSlide);
   const reorderUpcomingEventSlides = useAdminMutation(anyApi.community.reorderUpcomingEventSlides);
   const toggleUpcomingEventSlide = useAdminMutation(anyApi.community.toggleUpcomingEventSlide);
-  const createChampionShowcaseSlide = useAdminMutation(anyApi.community.createChampionShowcaseSlide);
-  const updateChampionShowcaseSlide = useAdminMutation(anyApi.community.updateChampionShowcaseSlide);
-  const deleteChampionShowcaseSlide = useAdminMutation(anyApi.community.deleteChampionShowcaseSlide);
+  const createChampionShowcaseSlide = useAdminMutation(
+    anyApi.community.createChampionShowcaseSlide,
+  );
+  const updateChampionShowcaseSlide = useAdminMutation(
+    anyApi.community.updateChampionShowcaseSlide,
+  );
+  const deleteChampionShowcaseSlide = useAdminMutation(
+    anyApi.community.deleteChampionShowcaseSlide,
+  );
   const reorderChampionShowcaseSlides = useAdminMutation(
     anyApi.community.reorderChampionShowcaseSlides,
   );
@@ -295,7 +297,9 @@ export function CommunityForm() {
   }, [hydrated, settings]);
 
   const handleSosmedChange = (platform: string, field: "username" | "url", value: string) => {
-    setSosmed((prev) => prev.map((entry) => (entry.platform === platform ? { ...entry, [field]: value } : entry)));
+    setSosmed((prev) =>
+      prev.map((entry) => (entry.platform === platform ? { ...entry, [field]: value } : entry)),
+    );
   };
 
   const uploadImage = async (file: File) => {
@@ -383,7 +387,8 @@ export function CommunityForm() {
         <p className="eyebrow">Admin Panel</p>
         <h1 className="hero-display-md mt-1">Community Settings</h1>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-          Kelola konten homepage user: hero, intro, sosial, upcoming event slider, dan champion showcase slider.
+          Kelola konten homepage user: hero, intro, sosial, upcoming event slider, dan champion
+          showcase slider.
         </p>
       </header>
 
@@ -448,7 +453,8 @@ export function CommunityForm() {
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">Upcoming Event Slider</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Tampil tepat di bawah hero banner homepage user. Hanya slide aktif + punya image yang muncul.
+              Tampil tepat di bawah hero banner homepage user. Hanya slide aktif + punya image yang
+              muncul.
             </p>
           </div>
           <button
@@ -583,7 +589,8 @@ export function CommunityForm() {
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">Champion Showcase Slider</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya image yang tampil.
+              Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya
+              image yang tampil.
             </p>
           </div>
           <button
@@ -653,15 +660,7 @@ export function CommunityForm() {
   );
 }
 
-function EmptySliderState({
-  icon,
-  title,
-  body,
-}: {
-  icon: ReactNode;
-  title: string;
-  body: string;
-}) {
+function EmptySliderState({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
     <div className="mt-4 rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] px-4 py-5 text-sm text-[var(--ink-secondary)]">
       <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-muted)]">
@@ -705,19 +704,15 @@ function SlidePreview({
           </span>
         )}
         <p className="text-sm font-bold leading-tight text-[var(--ink)]">{title}</p>
-        {subtitle && <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">{subtitle}</p>}
+        {subtitle && (
+          <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">{subtitle}</p>
+        )}
       </div>
     </div>
   );
 }
 
-function StatusPill({
-  active,
-  visible,
-}: {
-  active: boolean;
-  visible: boolean;
-}) {
+function StatusPill({ active, visible }: { active: boolean; visible: boolean }) {
   const className = active
     ? visible
       ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700"
@@ -785,7 +780,12 @@ function UpcomingEventSlideEditor({
     setEndsAt(formatDateTimeLocalInput(slide.endsAt));
   }, [slide]);
 
-  const runAction = async (action: string, fn: () => Promise<unknown>, success: string, failure: string) => {
+  const runAction = async (
+    action: string,
+    fn: () => Promise<unknown>,
+    success: string,
+    failure: string,
+  ) => {
     setBusyAction(action);
     try {
       await fn();
@@ -897,7 +897,11 @@ function UpcomingEventSlideEditor({
                   : "bg-[var(--surface-frame)] text-[var(--ink-secondary)] ring-1 ring-[var(--line)]")
               }
             >
-              {slide.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {slide.isActive ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )}
               {slide.isActive ? "Aktif" : "Nonaktif"}
             </button>
 
@@ -905,7 +909,12 @@ function UpcomingEventSlideEditor({
               type="button"
               disabled={isFirst || busyAction !== null}
               onClick={() =>
-                void runAction("move-up", () => onMove("up"), "Urutan slide diupdate.", "Gagal ubah urutan slide.")
+                void runAction(
+                  "move-up",
+                  () => onMove("up"),
+                  "Urutan slide diupdate.",
+                  "Gagal ubah urutan slide.",
+                )
               }
               className="soft-button-secondary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
             >
@@ -1105,7 +1114,12 @@ function ChampionShowcaseSlideEditor({
     setSortOrder(String(slide.sortOrder));
   }, [slide]);
 
-  const runAction = async (action: string, fn: () => Promise<unknown>, success: string, failure: string) => {
+  const runAction = async (
+    action: string,
+    fn: () => Promise<unknown>,
+    success: string,
+    failure: string,
+  ) => {
     setBusyAction(action);
     try {
       await fn();
@@ -1217,7 +1231,11 @@ function ChampionShowcaseSlideEditor({
                   : "bg-[var(--surface-frame)] text-[var(--ink-secondary)] ring-1 ring-[var(--line)]")
               }
             >
-              {slide.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {slide.isActive ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )}
               {slide.isActive ? "Aktif" : "Nonaktif"}
             </button>
 

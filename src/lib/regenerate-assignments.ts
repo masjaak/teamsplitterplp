@@ -29,10 +29,7 @@ export type RegenerateAssignmentsDeps = {
   /** Wipes teamName + assignedRole for every player in the room. */
   clearAssignments: (roomCode: string) => Promise<unknown>;
   /** Writes the new team + role per listed player. */
-  assignAssignments: (
-    roomCode: string,
-    assignments: TeamAssignment[],
-  ) => Promise<unknown>;
+  assignAssignments: (roomCode: string, assignments: TeamAssignment[]) => Promise<unknown>;
 };
 
 export async function regenerateTeamAssignments(

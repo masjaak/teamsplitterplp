@@ -362,9 +362,7 @@ function RoomFormInner() {
               : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."}
           </p>
           <a href="/profile" className="soft-button-primary mt-5 inline-flex justify-center">
-            {status === "needs_update"
-              ? "Update Data Member"
-              : "Buka Profil"}
+            {status === "needs_update" ? "Update Data Member" : "Buka Profil"}
           </a>
         </section>
       </main>

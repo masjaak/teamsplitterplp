@@ -22,11 +22,13 @@ const CAD = "Cadangan";
 const BATAL = "Batal";
 const NOSHOW = "No-show";
 
-function p(over: Partial<{
-  isValid: boolean;
-  teamName?: string;
-  status: string;
-}> = {}) {
+function p(
+  over: Partial<{
+    isValid: boolean;
+    teamName?: string;
+    status: string;
+  }> = {},
+) {
   return {
     isValid: true,
     teamName: undefined,

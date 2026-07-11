@@ -11,12 +11,7 @@
 // no vulgar, no toxic), and intentionally relevant to the role's
 // in-game responsibilities.
 
-export type CanonicalRole =
-  | "Roamer"
-  | "Jungler"
-  | "Midlaner"
-  | "Goldlaner"
-  | "Explaner";
+export type CanonicalRole = "Roamer" | "Jungler" | "Midlaner" | "Goldlaner" | "Explaner";
 
 export const CANONICAL_ROLES: ReadonlyArray<CanonicalRole> = [
   "Roamer",
@@ -26,10 +21,7 @@ export const CANONICAL_ROLES: ReadonlyArray<CanonicalRole> = [
   "Explaner",
 ];
 
-export const ROLE_QUOTE_POOLS: Record<
-  CanonicalRole | "Flex",
-  ReadonlyArray<string>
-> = {
+export const ROLE_QUOTE_POOLS: Record<CanonicalRole | "Flex", ReadonlyArray<string>> = {
   Roamer: [
     "Buka map, bukan buka masalah.",
     "Roam jalan, drama jangan.",
@@ -174,14 +166,10 @@ function shuffle<T>(arr: ReadonlyArray<T>, seed: string): T[] {
   return a;
 }
 
-function canonicalize(
-  role: string | undefined,
-): CanonicalRole | "Flex" {
+function canonicalize(role: string | undefined): CanonicalRole | "Flex" {
   if (!role) return "Flex";
   const key = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
-  return CANONICAL_ROLES.includes(key as CanonicalRole)
-    ? (key as CanonicalRole)
-    : "Flex";
+  return CANONICAL_ROLES.includes(key as CanonicalRole) ? (key as CanonicalRole) : "Flex";
 }
 
 export type GetPlayerCardQuoteOpts = {
@@ -218,10 +206,7 @@ export function getPlayerCardQuote(opts: GetPlayerCardQuoteOpts): string {
   if (pool.length === 0) return "";
 
   const room = (opts.roomId || "").trim() || "_";
-  const me =
-    (opts.playerId || "").trim() ||
-    (opts.nickname || "").trim() ||
-    "_";
+  const me = (opts.playerId || "").trim() || (opts.nickname || "").trim() || "_";
 
   // Path A: caller supplied roster — distribute uniquely within the
   // role pool by sorted index. With 5-per-team mabars there are at

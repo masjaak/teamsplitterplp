@@ -24,13 +24,7 @@
 
 import type { Player } from "./players";
 
-const CANONICAL_ROLES = [
-  "Roamer",
-  "Jungler",
-  "Midlaner",
-  "Goldlaner",
-  "Explaner",
-] as const;
+const CANONICAL_ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"] as const;
 
 type CanonicalRole = (typeof CANONICAL_ROLES)[number];
 
@@ -97,9 +91,7 @@ export function buildTeamLineupShareText(opts: TeamLineupShareOpts): string {
   ];
   for (const role of CANONICAL_ROLES) {
     const names = byRole.get(role);
-    lines.push(
-      `${role}: ${names && names.length > 0 ? names.join(", ") : "-"}`,
-    );
+    lines.push(`${role}: ${names && names.length > 0 ? names.join(", ") : "-"}`);
   }
   lines.push("");
   lines.push("Match:");

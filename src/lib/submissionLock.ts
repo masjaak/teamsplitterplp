@@ -108,20 +108,13 @@ export function writeSubmissionLock(
   // than locking the user out.
   if (lock.roomId !== roomId) return;
   try {
-    storage.setItem(
-      getSubmissionLockKey(roomCode, roomId),
-      JSON.stringify(lock),
-    );
+    storage.setItem(getSubmissionLockKey(roomCode, roomId), JSON.stringify(lock));
   } catch {
     // No-op on QuotaExceeded / private-mode write failures.
   }
 }
 
-export function clearSubmissionLock(
-  roomCode: string,
-  roomId: string,
-  storage: StorageLike,
-): void {
+export function clearSubmissionLock(roomCode: string, roomId: string, storage: StorageLike): void {
   try {
     storage.removeItem(getSubmissionLockKey(roomCode, roomId));
   } catch {
@@ -134,10 +127,7 @@ export function clearSubmissionLock(
  * `plp-submitted-room-<code>`). Called from the room route once the
  * current room has loaded so old browser state can't shadow new rooms.
  */
-export function clearLegacySubmissionLock(
-  roomCode: string,
-  storage: StorageLike,
-): void {
+export function clearLegacySubmissionLock(roomCode: string, storage: StorageLike): void {
   try {
     storage.removeItem(getLegacyLockKey(roomCode));
   } catch {

@@ -60,10 +60,7 @@ describe("isExcludedFromActive", () => {
   });
 
   it("EXCLUDED_FROM_ACTIVE_STATUSES contains exactly Batal and No-show", () => {
-    expect([...EXCLUDED_FROM_ACTIVE_STATUSES].sort()).toEqual([
-      "Batal",
-      "No-show",
-    ]);
+    expect([...EXCLUDED_FROM_ACTIVE_STATUSES].sort()).toEqual(["Batal", "No-show"]);
   });
 });
 
@@ -81,10 +78,7 @@ describe("getActivePlayers", () => {
   });
 
   it("does not mutate the input array", () => {
-    const players = [
-      p({ status: "Ready" }),
-      p({ status: "Batal" }),
-    ];
+    const players = [p({ status: "Ready" }), p({ status: "Batal" })];
     const before = players.map((x) => x.id);
     getActivePlayers(players);
     const after = players.map((x) => x.id);
@@ -105,27 +99,19 @@ describe("derivePromotionRole", () => {
     });
 
   it("uses missingRole when cadangan's main_role matches", () => {
-    expect(derivePromotionRole("Midlaner", cad("Midlaner", "Roamer"))).toBe(
-      "Midlaner",
-    );
+    expect(derivePromotionRole("Midlaner", cad("Midlaner", "Roamer"))).toBe("Midlaner");
   });
 
   it("uses missingRole when cadangan's secondary_role matches", () => {
-    expect(derivePromotionRole("Midlaner", cad("Roamer", "Midlaner"))).toBe(
-      "Midlaner",
-    );
+    expect(derivePromotionRole("Midlaner", cad("Roamer", "Midlaner"))).toBe("Midlaner");
   });
 
   it("falls back to cadangan main_role when neither matches", () => {
-    expect(derivePromotionRole("Goldlaner", cad("Roamer", "Jungler"))).toBe(
-      "Roamer",
-    );
+    expect(derivePromotionRole("Goldlaner", cad("Roamer", "Jungler"))).toBe("Roamer");
   });
 
   it("falls back to cadangan secondary_role when main is empty", () => {
-    expect(derivePromotionRole("Goldlaner", cad("", "Jungler"))).toBe(
-      "Jungler",
-    );
+    expect(derivePromotionRole("Goldlaner", cad("", "Jungler"))).toBe("Jungler");
   });
 
   it("falls back to Flex when nothing else is available", () => {

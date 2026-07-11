@@ -363,8 +363,7 @@ describe("rebucketCitiesByCanonicalKey", () => {
     // the province" regressions.
     const mod = await import("./locationAggregator");
     const cityKeys = Object.keys(
-      (mod as unknown as { CITY_COORDS: Record<string, unknown> })
-        .CITY_COORDS,
+      (mod as unknown as { CITY_COORDS: Record<string, unknown> }).CITY_COORDS,
     );
     for (const key of cityKeys) {
       expect(getProvinceForCity(key), `missing province for ${key}`).not.toBeNull();

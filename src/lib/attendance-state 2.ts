@@ -54,9 +54,7 @@ export const LATE_CHECK_IN_GRACE_MS = 30 * 60 * 1000;
  * Precedence (high → low): admin marking > recorded check-in >
  * RSVP-driven expected/missing > not_eligible.
  */
-export function deriveAttendanceState(
-  input: AttendanceStateInput,
-): AttendanceState {
+export function deriveAttendanceState(input: AttendanceStateInput): AttendanceState {
   const { rsvp, attendance, matchAtMs, nowMs } = input;
 
   // Admin-marked outcomes win — admin override always sticks.

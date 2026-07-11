@@ -21,8 +21,9 @@ const legacyActiveProfile = {
 describe("member status gating", () => {
   it("allows only verified_member into member features", () => {
     expect(canAccessMemberFeature({ memberStatus: "verified_member" })).toBe(true);
-    expect(canAccessMemberFeature({ memberStatus: "verified_member", moderationStatus: "blocked" }))
-      .toBe(false);
+    expect(
+      canAccessMemberFeature({ memberStatus: "verified_member", moderationStatus: "blocked" }),
+    ).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "pending_review" })).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "needs_review" })).toBe(false);
     expect(canAccessMemberFeature({ memberStatus: "rejected" })).toBe(false);
@@ -36,9 +37,9 @@ describe("member status gating", () => {
   });
 
   it("does not treat blocked or incomplete legacy profiles as verified", () => {
-    expect(
-      canAccessMemberFeature({ ...legacyActiveProfile, moderationStatus: "blocked" }),
-    ).toBe(false);
+    expect(canAccessMemberFeature({ ...legacyActiveProfile, moderationStatus: "blocked" })).toBe(
+      false,
+    );
     expect(canAccessMemberFeature({ ...legacyActiveProfile, mobileLegendId: "" })).toBe(false);
     expect(canAccessMemberFeature({ ...legacyActiveProfile, participationStatus: "paused" })).toBe(
       false,

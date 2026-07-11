@@ -24,9 +24,7 @@ export type DeriveResult = {
   brandedSelection: BrandedTeam[];
 };
 
-export function deriveSplitResultFromPlayers(
-  players: Player[],
-): DeriveResult | null {
+export function deriveSplitResultFromPlayers(players: Player[]): DeriveResult | null {
   // Group valid players by team_name. Anything missing team_name (or
   // invalid) goes to one of: waitingList (valid + no team) or dropped
   // (invalid).
@@ -47,20 +45,17 @@ export function deriveSplitResultFromPlayers(
 
   const teams: Team[] = teamOrder.map((teamName, i) => {
     const teamPlayers = byTeam.get(teamName) ?? [];
-    const slots: TeamSlot[] = (CORE_ROLES as readonly CoreRole[]).map(
-      (role) => {
-        const player =
-          teamPlayers.find((pl) => pl.assigned_role === role) ?? null;
-        return {
-          role,
-          player,
-          // We can't reliably reconstruct `forced` from persisted
-          // data — it was a splitter-time hint. Default to false; the
-          // admin UI uses it as decoration only.
-          forced: false,
-        };
-      },
-    );
+    const slots: TeamSlot[] = (CORE_ROLES as readonly CoreRole[]).map((role) => {
+      const player = teamPlayers.find((pl) => pl.assigned_role === role) ?? null;
+      return {
+        role,
+        player,
+        // We can't reliably reconstruct `forced` from persisted
+        // data — it was a splitter-time hint. Default to false; the
+        // admin UI uses it as decoration only.
+        forced: false,
+      };
+    });
     return {
       index: i + 1,
       slots,

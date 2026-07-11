@@ -37,10 +37,7 @@ export type MatchNodeView = {
 
 const EM_DASH = "–";
 
-export function getMatchNodeView(
-  match: BracketMatchRow,
-  players: Player[],
-): MatchNodeView {
+export function getMatchNodeView(match: BracketMatchRow, players: Player[]): MatchNodeView {
   const teamAName = match.teamAName ?? "";
   const teamBName = match.teamBName ?? "";
   const byeTeamName = match.byeTeamName ?? "";

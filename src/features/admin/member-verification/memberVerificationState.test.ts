@@ -263,9 +263,12 @@ describe("member verification admin view state", () => {
     { state: "error", rows: 0, expected: false },
     { state: "ready", rows: 0, expected: true },
     { state: "ready", rows: 1, expected: false },
-  ] as const)("empty-state transition: $state with $rows rows => $expected", ({ state, rows, expected }) => {
-    expect(
-      shouldShowMemberVerificationEmptyState({ queryState: state, rowCount: rows }),
-    ).toBe(expected);
-  });
+  ] as const)(
+    "empty-state transition: $state with $rows rows => $expected",
+    ({ state, rows, expected }) => {
+      expect(shouldShowMemberVerificationEmptyState({ queryState: state, rowCount: rows })).toBe(
+        expected,
+      );
+    },
+  );
 });

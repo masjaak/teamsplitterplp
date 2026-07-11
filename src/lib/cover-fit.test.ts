@@ -104,8 +104,6 @@ describe("getCoverGeometry", () => {
 
   it("returns identity geometry when any input is NaN / non-finite", () => {
     expect(getCoverGeometry(NaN, 100, 1200, 630).scale).toBe(1);
-    expect(
-      getCoverGeometry(100, Number.POSITIVE_INFINITY, 1200, 630).scale,
-    ).toBe(1);
+    expect(getCoverGeometry(100, Number.POSITIVE_INFINITY, 1200, 630).scale).toBe(1);
   });
 });

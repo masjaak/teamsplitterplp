@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { 
-  PUBLIC_IMAGE_POLICY, 
+import {
+  PUBLIC_IMAGE_POLICY,
   shouldOptimizePublicImage,
   getSlotConfig,
   THUMBNAIL_CONFIG,
-  processLandingAssetFile
+  processLandingAssetFile,
 } from "./public-image-upload";
 
 describe("public image upload policy", () => {
@@ -43,7 +43,7 @@ describe("public image upload policy", () => {
   it("falls back to original when browser APIs are missing (Node testing fallback)", async () => {
     const dummyFile = new File(["dummy png data"], "test.png", { type: "image/png" });
     const result = await processLandingAssetFile(dummyFile, "hero_visual");
-    
+
     // In Node.js testing environment, the APIs are missing, so it should fall back to mock blobs or original
     expect(result.original).toBeDefined();
     expect(result.web).toBeDefined();

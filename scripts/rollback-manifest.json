@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-07-11T14:47:39.659Z",
-  "applied": false,
+  "timestamp": "2026-07-11T15:30:01.347Z",
+  "applied": true,
   "landingAssets": [
     {
       "_id": "ns78k4hzxwxykqm90gfqbtjeqh89rj2j",
@@ -11,39 +11,97 @@
           "caption": "Mabar, sparring, atau turnamen komunitas.",
           "createdAt": 1783090858477,
           "isActive": true,
+          "originalStorageId": "kg2bec870ww9j64eecypevqh8d8abere",
           "sortOrder": 1,
-          "storageId": "kg2f46ktg5bm9w3drdgn2r5v8d89rqp6",
-          "updatedAt": 1783090858477
+          "storageId": "kg28117dgf9n87tsryg0f0aya18aahb0",
+          "thumbnailStorageId": "kg2ctzsw2dncjmmnqy4ajjagy98abh9p",
+          "updatedAt": 1783783509002,
+          "webStorageId": "kg28117dgf9n87tsryg0f0aya18aahb0"
         },
         {
           "alt": "Momen turnamen Pak Login Pak",
           "createdAt": 1783090858477,
           "isActive": true,
+          "originalStorageId": "kg2evnf6pxqygbv49h5878ksvn8abvte",
           "sortOrder": 2,
-          "storageId": "kg21jbd1xvgaf4dt5wn5py9nnn89tgv9",
-          "updatedAt": 1783090861545
+          "storageId": "kg2epwt97qzhsyhw2q4e4qc5wn8aam0d",
+          "thumbnailStorageId": "kg2360kgf33saqg0sb1jy2deen8aan3h",
+          "updatedAt": 1783783533245,
+          "webStorageId": "kg2epwt97qzhsyhw2q4e4qc5wn8aam0d"
         }
       ]
     },
     {
       "_id": "ns76me8z11dhjxxm0hbb9v4ew189se9e",
       "slotKey": "mabar_moment_visual",
-      "storageId": "kg22bpngn3s5wbd6bs6bxvhtfd89r497"
+      "images": [
+        {
+          "alt": "Momen turnamen Pak Login Pak",
+          "caption": "Momen mabar komunitas.",
+          "createdAt": 1783783568661,
+          "isActive": true,
+          "originalStorageId": "kg22gxyw259pcr5ttsagf6s8rn8abbmj",
+          "sortOrder": 1,
+          "storageId": "kg216n02wmfjhgfhsxbrrpkw3x8ab0xs",
+          "thumbnailStorageId": "kg2d9ej4r6qw3246j1q6x47fc58abwkp",
+          "updatedAt": 1783783568661,
+          "webStorageId": "kg216n02wmfjhgfhsxbrrpkw3x8ab0xs"
+        }
+      ]
     },
     {
       "_id": "ns7aa11xa8yf7fpba73hfy1b6s89rr1b",
       "slotKey": "community_visual",
-      "storageId": "kg2d0kxm6yvj55c6gx8e2tae4n89r7ng"
+      "images": [
+        {
+          "alt": "Foto komunitas Pak Login Pak",
+          "caption": "Momen komunitas dan member PLP.",
+          "createdAt": 1783783593762,
+          "isActive": true,
+          "originalStorageId": "kg240jkmwzc3t5q9fdf9akjvqx8aas6d",
+          "sortOrder": 1,
+          "storageId": "kg2at7ypr1fz3ymybpwys8c6518aac7b",
+          "thumbnailStorageId": "kg25tqnej3sqbt9hbj7qwqa28n8aaqaa",
+          "updatedAt": 1783783593762,
+          "webStorageId": "kg2at7ypr1fz3ymybpwys8c6518aac7b"
+        }
+      ]
     },
     {
       "_id": "ns77e4jpwnpq01q9qzrvg62mwd89rbs2",
       "slotKey": "app_preview_visual",
-      "storageId": "kg2ejn8t3bnjpb78zbc94va4ds89sarx"
+      "images": [
+        {
+          "alt": "Preview PLP Apps",
+          "caption": "Cuplikan pengalaman aplikasi PLP.",
+          "createdAt": 1783783622355,
+          "isActive": true,
+          "originalStorageId": "kg211pmb7ymbd3kxzznsqx9rp58aa5bt",
+          "sortOrder": 1,
+          "storageId": "kg2ajrbk0542ctzekp6q92p1598abvam",
+          "thumbnailStorageId": "kg22heqc7shqzdvrhqhggkkc3n8aa0e6",
+          "updatedAt": 1783783622355,
+          "webStorageId": "kg2ajrbk0542ctzekp6q92p1598abvam"
+        }
+      ]
     },
     {
       "_id": "ns7b0mcgg3v0gnky16hkqdvr9589rapw",
       "slotKey": "hero_visual",
-      "storageId": "kg2e6tfxn28bbzn5zv2xwqp3q989sr84"
+      "images": [
+        {
+          "alt": "Visual komunitas Pak Login Pak",
+          "caption": "Visual utama landing page.",
+          "createdAt": 1783783649615,
+          "isActive": true,
+          "originalStorageId": "kg21n43nf5eadwm2t2ergstw118aarrt",
+          "sortOrder": 1,
+          "storageId": "kg2d6570ap5k4nat56x681c0k98ab0sh",
+          "thumbnailStorageId": "kg2evjtdg3t3e75egb4nezd5h58aaq18",
+          "updatedAt": 1783783649615,
+          "webStorageId": "kg2d6570ap5k4nat56x681c0k98ab0sh"
+        }
+      ]
     },
     {
       "_id": "ns75c1xxqm7kfnerfnq9915k398a72bg",
@@ -54,9 +112,12 @@
           "caption": "Fun Match Amal Bareng Tim ANOMALI",
           "createdAt": 1783611003933,
           "isActive": true,
+          "originalStorageId": "kg2f9g4r5ngevb22ft1qn14dv18abb84",
           "sortOrder": 1,
-          "storageId": "kg24q8r8wpmd990rxfbe19wz8x8a7n0f",
-          "updatedAt": 1783611010400
+          "storageId": "kg2dj7fzfmxw5ay8zq3ntn3gy58aakcx",
+          "thumbnailStorageId": "kg21cc5hvzpvgbvanf33qaersd8ab8br",
+          "updatedAt": 1783783674571,
+          "webStorageId": "kg2dj7fzfmxw5ay8zq3ntn3gy58aakcx"
         }
       ]
     },
@@ -69,9 +130,12 @@
           "caption": "Season 1 Champion vs Season 2 Champion",
           "createdAt": 1783611011565,
           "isActive": true,
+          "originalStorageId": "kg27qftb2kvbjhzrnc71g7n91d8abfry",
           "sortOrder": 1,
-          "storageId": "kg24ase9ts2ntj8s56tfzxavts8a7rkh",
-          "updatedAt": 1783611015533
+          "storageId": "kg2fdr2gn3nabsk9krah4140b98abs5p",
+          "thumbnailStorageId": "kg26kmshprqj4a0n14yhtagxyd8abrrh",
+          "updatedAt": 1783783701349,
+          "webStorageId": "kg2fdr2gn3nabsk9krah4140b98abs5p"
         }
       ]
     },

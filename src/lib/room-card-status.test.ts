@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deriveCardStatus } from "./room-card-status";
 import type { EffectiveStatus, EffectiveReason } from "../../convex/roomTime";
 
-function eff(
-  effectiveStatus: "Open" | "Closed",
-  reason: EffectiveReason,
-): EffectiveStatus {
+function eff(effectiveStatus: "Open" | "Closed", reason: EffectiveReason): EffectiveStatus {
   return {
     effectiveStatus,
     reason,
@@ -83,21 +80,11 @@ describe("deriveCardStatus — shared room status state machine", () => {
 
   it("priority: isArchived > finished > match_started > quota_full > Closed > Open", () => {
     // Re-asserts the priority document in code form.
-    expect(
-      deriveCardStatus(eff("Closed", "manual_closed"), true).kind,
-    ).toBe("Arsip");
-    expect(
-      deriveCardStatus(eff("Closed", "finished"), false).kind,
-    ).toBe("Selesai");
-    expect(
-      deriveCardStatus(eff("Closed", "match_started"), false).kind,
-    ).toBe("Berjalan");
-    expect(deriveCardStatus(eff("Closed", "quota_full"), false).kind).toBe(
-      "Penuh",
-    );
-    expect(deriveCardStatus(eff("Closed", "manual_closed"), false).kind).toBe(
-      "Tutup",
-    );
+    expect(deriveCardStatus(eff("Closed", "manual_closed"), true).kind).toBe("Arsip");
+    expect(deriveCardStatus(eff("Closed", "finished"), false).kind).toBe("Selesai");
+    expect(deriveCardStatus(eff("Closed", "match_started"), false).kind).toBe("Berjalan");
+    expect(deriveCardStatus(eff("Closed", "quota_full"), false).kind).toBe("Penuh");
+    expect(deriveCardStatus(eff("Closed", "manual_closed"), false).kind).toBe("Tutup");
     expect(deriveCardStatus(eff("Open", "open"), false).kind).toBe("Open");
   });
 });

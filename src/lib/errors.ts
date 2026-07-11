@@ -34,10 +34,7 @@ export function getDomainErrorCode(err: unknown): string | undefined {
   return asString((err as { data?: { code?: unknown } }).data?.code);
 }
 
-export function extractErrorMessage(
-  err: unknown,
-  fallback: string = DEFAULT_MESSAGE,
-): string {
+export function extractErrorMessage(err: unknown, fallback: string = DEFAULT_MESSAGE): string {
   if (err == null || typeof err !== "object") return fallback;
 
   // ConvexError-shaped: prefer .data when it's a string. Registration

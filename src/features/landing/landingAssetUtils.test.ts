@@ -38,8 +38,8 @@ describe("landing asset utility helpers", () => {
           caption: null,
           sortOrder: 3,
           isActive: false, // inactive
-        }
-      ]
+        },
+      ],
     };
 
     const images = getLandingAssetImages(asset);
@@ -63,8 +63,8 @@ describe("landing asset utility helpers", () => {
           caption: null,
           sortOrder: 1,
           isActive: true,
-        }
-      ]
+        },
+      ],
     };
 
     const images = getLandingAssetImages(asset);
@@ -80,7 +80,7 @@ describe("landing asset utility helpers", () => {
       caption: "A Caption",
       imageUrl: "https://example.com/legacy.png",
       storageId: "storage-legacy",
-      images: []
+      images: [],
     };
 
     const images = getLandingAssetImages(asset);

@@ -29,7 +29,8 @@ export function collectGeneratedApiReferences(source) {
 export function collectMemberVerificationContractViolations(source) {
   const violations = [];
   if (/\banyApi\.profiles\./.test(source)) violations.push("reintroduces anyApi.profiles");
-  if (/\bas (?:any|unknown)\b|\bunknown as\b/.test(source)) violations.push("contains an unsafe cast");
+  if (/\bas (?:any|unknown)\b|\bunknown as\b/.test(source))
+    violations.push("contains an unsafe cast");
   if (/type (?:MutationResult|UpdateMutationResult)\b/.test(source)) {
     violations.push("manually declares a backend mutation response");
   }

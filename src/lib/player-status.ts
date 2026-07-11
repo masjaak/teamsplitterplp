@@ -21,10 +21,7 @@ import type { Player } from "./players";
  * Canonical list of statuses that exclude a player from the active
  * roster on the public page. Kept as a Set for O(1) lookup.
  */
-export const EXCLUDED_FROM_ACTIVE_STATUSES = new Set<string>([
-  "Batal",
-  "No-show",
-]);
+export const EXCLUDED_FROM_ACTIVE_STATUSES = new Set<string>(["Batal", "No-show"]);
 
 export function isExcludedFromActive(status: string): boolean {
   return EXCLUDED_FROM_ACTIVE_STATUSES.has(status);
@@ -46,10 +43,7 @@ export function getActivePlayers(players: Player[]): Player[] {
  *   3. cadangan's secondary_role
  *   4. "Flex"
  */
-export function derivePromotionRole(
-  missingRole: string,
-  cadangan: Player,
-): string {
+export function derivePromotionRole(missingRole: string, cadangan: Player): string {
   const missing = (missingRole ?? "").trim();
   const main = (cadangan.main_role ?? "").trim();
   const sec = (cadangan.secondary_role ?? "").trim();

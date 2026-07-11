@@ -30,23 +30,16 @@ export const GEOCODE_HIT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
  *  while still letting typo fixes flow through within a week. */
 export const GEOCODE_MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function isGeocodeEntryFresh(
-  entry: GeocodeEntry,
-  nowMs: number,
-): boolean {
+export function isGeocodeEntryFresh(entry: GeocodeEntry, nowMs: number): boolean {
   // Legacy v1 entries (the old tuple-only shape) won't have a cachedAt
   // field. Treat them as fresh-on-read; the next write will stamp them.
   if (entry.cachedAt === undefined) return true;
   if (!Number.isFinite(entry.cachedAt)) return false;
-  const ttl =
-    entry.coord === null ? GEOCODE_MISS_TTL_MS : GEOCODE_HIT_TTL_MS;
+  const ttl = entry.coord === null ? GEOCODE_MISS_TTL_MS : GEOCODE_HIT_TTL_MS;
   return nowMs - entry.cachedAt <= ttl;
 }
 
-export function pruneGeocodeCache(
-  cache: GeocodeCacheV2,
-  nowMs: number,
-): GeocodeCacheV2 {
+export function pruneGeocodeCache(cache: GeocodeCacheV2, nowMs: number): GeocodeCacheV2 {
   const out: GeocodeCacheV2 = {};
   for (const key of Object.keys(cache)) {
     const entry = cache[key];

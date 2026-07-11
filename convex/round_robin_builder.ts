@@ -13,9 +13,7 @@ export type RoundRobinStructure = {
 
 type TeamOrBye = string | null;
 
-export function buildRoundRobinStructure(
-  teamNames: readonly string[],
-): RoundRobinStructure {
+export function buildRoundRobinStructure(teamNames: readonly string[]): RoundRobinStructure {
   if (teamNames.length < 2) {
     throw new Error("Butuh minimal 2 team untuk round robin.");
   }
