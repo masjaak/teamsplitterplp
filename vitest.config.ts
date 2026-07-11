@@ -8,15 +8,31 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
-    include: [
-      "src/**/*.test.{ts,tsx}",
-      "convex/**/*.test.ts",
-      "scripts/**/*.test.ts",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "convex-integration",
+          include: ["convex/integration/**/*.test.ts"],
+          environment: "edge-runtime",
+          pool: "forks",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "default",
+          environment: "node",
+          include: [
+            "src/**/*.test.{ts,tsx}",
+            "convex/**/*.test.ts",
+            "scripts/**/*.test.ts",
+          ],
+          exclude: ["node_modules", "dist", "convex/_generated", "convex/integration/**"],
+          // Keep tests fast and deterministic.
+          pool: "forks",
+        },
+      },
     ],
-    // Convex's _generated stubs and the bundle output don't need to be tested.
-    exclude: ["node_modules", "dist", "convex/_generated"],
-    // Keep tests fast and deterministic.
-    pool: "forks",
   },
 });

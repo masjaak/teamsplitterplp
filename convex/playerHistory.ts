@@ -276,9 +276,7 @@ export const adminBackfillTournamentHistory = mutation({
     roomCode: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, dryRun = false, roomCode }) => {
-    if (adminToken !== "bypass-local-dev-backfill-token") {
-      await requireAdmin(ctx, adminToken);
-    }
+    await requireAdmin(ctx, adminToken);
 
     const roomCodes = roomCode ? [roomCode] : ["afterbedtimemabar", "pakloginpakseason2"];
     const allProfiles = await ctx.db.query("profiles").collect();
@@ -512,9 +510,7 @@ export const adminBackfillTournamentHistory = mutation({
 export const getUnmatchedPlayers = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    if (adminToken !== "bypass-local-dev-backfill-token") {
-      await requireAdmin(ctx, adminToken);
-    }
+    await requireAdmin(ctx, adminToken);
 
     // Fetch unmatched history records
     const unmatched = await ctx.db
@@ -534,10 +530,13 @@ export const getUnmatchedPlayers = query({
         mlbbNickname: u.mlbbNicknameSnapshot,
         playerName: u.playerNameSnapshot,
         role: u.role,
+        matchStatus: u.adminReviewStatus ?? "unknown",
+        diagnosticReason: u.adminReviewNote ?? "No matching profile.",
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
       })),
       profiles: profiles.map((p) => ({
         id: p._id,
-        clerkUserId: p.clerkUserId,
         displayName: p.displayName,
         ingameNickname: p.ingameNickname,
       })),
@@ -552,15 +551,16 @@ export const linkUnmatchedPlayer = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, { adminToken, historyId, profileId }) => {
-    if (adminToken !== "bypass-local-dev-backfill-token") {
-      await requireAdmin(ctx, adminToken);
-    }
+    await requireAdmin(ctx, adminToken);
 
     const history = await ctx.db.get(historyId);
     if (!history) throw new ConvexError("History record not found");
 
     const profile = await ctx.db.get(profileId);
     if (!profile) throw new ConvexError("Profile not found");
+    if (history.profileId === profileId && history.adminReviewStatus === "linked") {
+      throw new ConvexError("History record sudah terhubung ke profil ini.");
+    }
 
     const clerkUserId = profile.clerkUserId;
     let memberId = undefined;
@@ -601,7 +601,7 @@ export const linkUnmatchedPlayer = mutation({
       });
     }
 
-    return { success: true };
+    return { ok: true, affectedCount: 1 + myMatches.length };
   },
 });
 
@@ -611,18 +611,19 @@ export const ignoreUnmatchedPlayer = mutation({
     historyId: v.id("playerTournamentHistory"),
   },
   handler: async (ctx, { adminToken, historyId }) => {
-    if (adminToken !== "bypass-local-dev-backfill-token") {
-      await requireAdmin(ctx, adminToken);
-    }
+    await requireAdmin(ctx, adminToken);
 
     const history = await ctx.db.get(historyId);
     if (!history) throw new ConvexError("History record not found");
+    if (history.adminReviewStatus === "ignored") {
+      throw new ConvexError("History record sudah diabaikan.");
+    }
 
     await ctx.db.patch(historyId, {
       adminReviewStatus: "ignored",
       updatedAt: Date.now(),
     });
 
-    return { success: true };
+    return { ok: true, affectedCount: 1 };
   },
 });
