@@ -46,6 +46,7 @@ import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInp
 import { GlobalPortalGate } from "../components/PortalGate";
 import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
 import { readStandaloneRootLaunchTarget } from "../lib/pwa-launch";
+import { getRootHydrationPhase } from "../lib/root-hydration-state";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
@@ -189,110 +190,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function(){
-                if(typeof window==="undefined")return;
-                var isPwa=window.matchMedia("(display-mode: standalone)").matches||(window.navigator.standalone===true);
-                if(!isPwa)return;
-                var p=window.location.pathname;
-                var skip=["/app-launch","/home","/room","/map","/history","/profile","/sign-in","/sign-up","/auth-callback","/complete-profile","/jadwal","/t","/team","/admin","/about","/faq","/distribution-map","/turnamen","/upcoming-event","/members","/mabar-mlbb-malam","/komunitas-mlbb-indonesia","/komunitas-mobile-legends-bapak-bapak","/turnamen-mlbb-komunitas","/jadwal-turnamen","/sponsor-komunitas-gaming"];
-                for(var i=0;i<skip.length;i++){if(p===skip[i]||p.indexOf(skip[i]+"/")===0)return;}
-                if(p==="/"||p===""){window.location.replace("/app-launch?source=pwa");}
-              })();
-            `,
-          }}
-        />
       </head>
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function () {
-                if (typeof window === "undefined") return;
-                var RECOVERY_KEY = "plp-sw-recovered";
-                var RECOVERY_MAX = 3;
-                function readAttempts() {
-                  try {
-                    var raw = sessionStorage.getItem(RECOVERY_KEY);
-                    return raw ? JSON.parse(raw) : { count: 0, startedAt: Date.now() };
-                  } catch (_) {
-                    return { count: 0, startedAt: Date.now() };
-                  }
-                }
-                function showManualReload() {
-                  if (document.getElementById("plp-reload-fallback")) return;
-                  var wrap = document.createElement("div");
-                  wrap.id = "plp-reload-fallback";
-                  wrap.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;display:flex;justify-content:center;font-family:system-ui";
-                  var button = document.createElement("button");
-                  button.type = "button";
-                  button.textContent = "Reload app";
-                  button.style.cssText = "border:0;border-radius:999px;background:#111827;color:#fff;padding:10px 16px;font:700 13px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.18)";
-                  button.onclick = function () {
-                    try { sessionStorage.removeItem(RECOVERY_KEY); } catch (_) {}
-                    window.location.reload();
-                  };
-                  wrap.appendChild(button);
-                  document.body && document.body.appendChild(wrap);
-                }
-                function recover(reason) {
-                  var root = document.documentElement;
-                  if (root && root.dataset && root.dataset.plpHydrated === "true") return;
-                  var attempts = readAttempts();
-                  if (Date.now() - attempts.startedAt > 60000) {
-                    attempts = { count: 0, startedAt: Date.now() };
-                  }
-                  if (attempts.count >= RECOVERY_MAX) {
-                    showManualReload();
-                    return;
-                  }
-                  attempts.count += 1;
-                  try { sessionStorage.setItem(RECOVERY_KEY, JSON.stringify(attempts)); } catch (_) {}
-                  var note = document.createElement("p");
-                  note.textContent = "Reloading app...";
-                  note.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:9999;text-align:center;font:600 13px system-ui;color:#6b6b6b";
-                  document.body && document.body.appendChild(note);
-                  Promise.all([
-                    "serviceWorker" in navigator
-                      ? navigator.serviceWorker.getRegistrations().then(function (regs) {
-                          return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
-                        })
-                      : Promise.resolve(),
-                    "caches" in window
-                      ? caches.keys().then(function (keys) {
-                          return Promise.all(keys.filter(function (key) {
-                            return key.indexOf("plp-") === 0;
-                          }).map(function (key) { return caches.delete(key); }));
-                        })
-                      : Promise.resolve()
-                  ]).finally(function () {
-                    var url = new URL(window.location.href);
-                    url.searchParams.set("plp_sw_reset", String(Date.now()));
-                    if (reason) url.searchParams.set("plp_recovery", reason);
-                    window.location.replace(url.toString());
-                  });
-                }
-                window.addEventListener("error", function (event) {
-                  var target = event && event.target;
-                  var src = target && (target.src || target.href);
-                  if (typeof src === "string" && src.indexOf("/assets/") !== -1) {
-                    window.setTimeout(function () { recover("asset-error"); }, 50);
-                  }
-                }, true);
-                window.addEventListener("unhandledrejection", function (event) {
-                  var reason = event && event.reason;
-                  var text = String((reason && (reason.message || reason.name)) || reason || "");
-                  if (text.indexOf("Failed to fetch dynamically imported module") !== -1 || text.indexOf("/assets/") !== -1) {
-                    window.setTimeout(function () { recover("chunk-error"); }, 50);
-                  }
-                });
-                window.setTimeout(function () { recover("hydration-timeout"); }, 6000);
-              })();
-            `,
-          }}
-        />
         <ClerkProvider telemetry={false} localization={plpClerkLocalization}>
           {children}
           <Scripts />
@@ -305,6 +204,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const convex = getConvexClient();
+  const [clientMounted, setClientMounted] = useState(false);
+
+  useEffect(() => {
+    setClientMounted(true);
+  }, []);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -374,11 +278,11 @@ function RootComponent() {
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
   useEffect(() => {
-    if (!clerkLoaded) return;
+    if (!clientMounted || !clerkLoaded) return;
     const target = readStandaloneRootLaunchTarget(pathname);
     if (!target) return;
     void router.navigate({ to: "/home", search: { source: "pwa" }, replace: true });
-  }, [clerkLoaded, pathname, router]);
+  }, [clientMounted, clerkLoaded, pathname, router]);
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
   // Public marketing, public room, and admin routes render WITHOUT Clerk
   // on the first pass. Admin owns auth via adminSessions, so routing it
@@ -387,17 +291,22 @@ function RootComponent() {
   const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
+  const hydrationPhase = getRootHydrationPhase({
+    clientMounted,
+    clerkLoaded,
+    canRenderWithoutAuth,
+  });
   const showBootSplash =
-    !isSsoCallback && !canRenderWithoutAuth && !isAppLaunchRoute && (!clerkLoaded || !bootHoldElapsed);
+    !isSsoCallback && hydrationPhase === "neutral" && !isAppLaunchRoute && !bootHoldElapsed;
   useEffect(() => {
-    if (clerkLoaded) return;
+    if (hydrationPhase === "auth-ready") return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
     const timeout = window.setTimeout(() => setBootTimedOut(true), 8000);
     return () => {
       window.clearTimeout(slow);
       window.clearTimeout(timeout);
     };
-  }, [clerkLoaded]);
+  }, [hydrationPhase]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => setHash(window.location.hash);
@@ -501,12 +410,12 @@ function RootComponent() {
         ) : (
           <PlpSplash />
         ))}
-      {!clerkLoaded && canRenderWithoutAuth && (
+      {hydrationPhase === "public" && (
         <RouteErrorBoundary>
           <Outlet />
         </RouteErrorBoundary>
       )}
-      <ClerkLoaded>
+      {hydrationPhase === "auth-ready" && <ClerkLoaded>
         <Show when="signed-in">
           {/* User is logged in — gate by profile completion. */}
           {isAuthPath(pathname) ? (
@@ -597,7 +506,7 @@ function RootComponent() {
             </>
           )}
         </Show>
-      </ClerkLoaded>
+      </ClerkLoaded>}
       <Toaster position="top-center" richColors />
     </>
   );

@@ -61,39 +61,12 @@ describe("PWA standalone root redirect", () => {
   });
 });
 
-describe("PWA early standalone redirect in HTML shell", () => {
-  it("has an inline standalone redirect script before React mounts", () => {
-    expect(rootRouteSource).toContain('matchMedia("(display-mode: standalone)")');
-    expect(rootRouteSource).toContain("window.navigator.standalone");
-    expect(rootRouteSource).toContain("location.replace");
-    expect(rootRouteSource).toContain("/app-launch?source=pwa");
-  });
-
-  it("does not redirect known internal deep links", () => {
-    const scriptStart = rootRouteSource.indexOf('matchMedia("(display-mode: standalone)")');
-    const scriptSection = rootRouteSource.slice(scriptStart, scriptStart + 800);
-    const skipPaths = [
-      "/app-launch",
-      "/home",
-      "/room",
-      "/map",
-      "/history",
-      "/profile",
-      "/sign-in",
-      "/sign-up",
-      "/auth-callback",
-      "/complete-profile",
-      "/jadwal",
-      "/admin",
-    ];
-    for (const path of skipPaths) {
-      expect(scriptSection).toContain(path);
-    }
-  });
-
-  it("also keeps the Clerk-gated launch guard for the Clerk-loaded redirect edge case", () => {
+describe("PWA standalone redirect", () => {
+  it("waits for hydration before checking standalone mode", () => {
+    expect(rootRouteSource).not.toContain('matchMedia("(display-mode: standalone)")');
+    expect(rootRouteSource).not.toContain("window.navigator.standalone");
     expect(rootRouteSource).toContain("readStandaloneRootLaunchTarget");
-    expect(rootRouteSource).toContain("if (!clerkLoaded) return;");
+    expect(rootRouteSource).toContain("if (!clientMounted || !clerkLoaded) return;");
     expect(rootRouteSource).toContain('router.navigate({ to: "/home"');
   });
 });
