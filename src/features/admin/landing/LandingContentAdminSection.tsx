@@ -31,7 +31,7 @@ import {
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
-import { optimizePublicImageUpload } from "@/lib/public-image-upload";
+import { optimizePublicImageUpload, processLandingAssetFile } from "@/lib/public-image-upload";
 import {
   countAdminReviews,
   filterAdminReviews,
@@ -935,20 +935,51 @@ function UpcomingEventSlideEditor({
     setBusy("upload");
     try {
       await persistMetadata();
-      const uploadBody = await optimizePublicImageUpload(file);
-      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
-      const response = await fetch(uploadUrl, {
+      const { original, web, thumbnail } = await processLandingAssetFile(file, "upcoming_event");
+
+      // Upload original
+      const origUrl = (await generateUploadUrl({ adminToken })) as string;
+      const origRes = await fetch(origUrl, {
         method: "POST",
-        headers: { "Content-Type": uploadBody.type },
-        body: uploadBody,
+        headers: { "Content-Type": original.type },
+        body: original,
       });
-      if (!response.ok) throw new Error("Upload banner gagal.");
-      const uploaded = (await response.json()) as { storageId?: string };
-      if (!uploaded.storageId) throw new Error("Storage ID upload tidak tersedia.");
+      if (!origRes.ok) throw new Error("Gagal upload gambar original.");
+      const origResult = (await origRes.json()) as { storageId?: string };
+      if (!origResult.storageId) throw new Error("Storage ID original tidak tersedia.");
+
+      // Upload web (optimized)
+      const webUrl = (await generateUploadUrl({ adminToken })) as string;
+      const webRes = await fetch(webUrl, {
+        method: "POST",
+        headers: { "Content-Type": web.type },
+        body: web,
+      });
+      if (!webRes.ok) throw new Error("Gagal upload gambar web.");
+      const webResult = (await webRes.json()) as { storageId?: string };
+      if (!webResult.storageId) throw new Error("Storage ID web tidak tersedia.");
+
+      // Upload thumbnail
+      const thumbUrl = (await generateUploadUrl({ adminToken })) as string;
+      const thumbRes = await fetch(thumbUrl, {
+        method: "POST",
+        headers: { "Content-Type": thumbnail.type },
+        body: thumbnail,
+      });
+      if (!thumbRes.ok) throw new Error("Gagal upload gambar thumbnail.");
+      const thumbResult = (await thumbRes.json()) as { storageId?: string };
+      if (!thumbResult.storageId) throw new Error("Storage ID thumbnail tidak tersedia.");
+
       const result = (await setSlideImage({
         adminToken,
         id: slide.id,
-        storageId: uploaded.storageId,
+        storageId: webResult.storageId,
+        originalStorageId: origResult.storageId,
+        webStorageId: webResult.storageId,
+        thumbnailStorageId: thumbResult.storageId,
+        originalSize: original.size,
+        optimizedSize: web.size,
+        contentType: original.type,
       })) as { ok?: boolean };
       if (result.ok !== true) throw new Error("Banner tidak berhasil dikaitkan ke slide.");
       toast.success(slide.hasImage ? "Banner diganti." : "Banner di-upload.");
@@ -1205,7 +1236,18 @@ function LandingAssetEditor({
     ? `Replace ${supportsSlider ? "Image 1" : asset.label}`
     : `Upload ${supportsSlider ? "Image 1" : asset.label}`;
 
-  async function save(storageId?: string, imageSlot: 1 | 2 = 1) {
+  async function save(
+    storageIds?: {
+      storageId?: string;
+      originalStorageId?: string;
+      webStorageId?: string;
+      thumbnailStorageId?: string;
+      originalSize?: number;
+      optimizedSize?: number;
+      contentType?: string;
+    },
+    imageSlot: 1 | 2 = 1
+  ) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
       return;
@@ -1220,10 +1262,10 @@ function LandingAssetEditor({
         altText: imageSlot === 2 ? altText2 : altText,
         caption: imageSlot === 2 ? caption2 : caption,
         isActive,
-        ...(storageId ? { storageId } : {}),
         imageSlot,
+        ...storageIds,
       });
-      toast.success(storageId ? "Image slot diganti." : "Image slot disimpan.");
+      toast.success(storageIds?.storageId ? "Image slot diganti." : "Image slot disimpan.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal simpan image slot."));
     } finally {
@@ -1242,16 +1284,50 @@ function LandingAssetEditor({
     }
     setUploadingSlot(imageSlot);
     try {
-      const uploadBody = await optimizePublicImageUpload(file);
-      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
-      const response = await fetch(uploadUrl, {
+      const { original, web, thumbnail } = await processLandingAssetFile(file, asset.slotKey);
+
+      // Upload original
+      const origUrl = (await generateUploadUrl({ adminToken })) as string;
+      const origRes = await fetch(origUrl, {
         method: "POST",
-        headers: { "Content-Type": uploadBody.type },
-        body: uploadBody,
+        headers: { "Content-Type": original.type },
+        body: original,
       });
-      if (!response.ok) throw new Error("Upload gagal.");
-      const result = (await response.json()) as { storageId: string };
-      await save(result.storageId, imageSlot);
+      if (!origRes.ok) throw new Error("Gagal upload gambar original.");
+      const origResult = (await origRes.json()) as { storageId?: string };
+      if (!origResult.storageId) throw new Error("Storage ID original tidak tersedia.");
+
+      // Upload web (optimized)
+      const webUrl = (await generateUploadUrl({ adminToken })) as string;
+      const webRes = await fetch(webUrl, {
+        method: "POST",
+        headers: { "Content-Type": web.type },
+        body: web,
+      });
+      if (!webRes.ok) throw new Error("Gagal upload gambar web.");
+      const webResult = (await webRes.json()) as { storageId?: string };
+      if (!webResult.storageId) throw new Error("Storage ID web tidak tersedia.");
+
+      // Upload thumbnail
+      const thumbUrl = (await generateUploadUrl({ adminToken })) as string;
+      const thumbRes = await fetch(thumbUrl, {
+        method: "POST",
+        headers: { "Content-Type": thumbnail.type },
+        body: thumbnail,
+      });
+      if (!thumbRes.ok) throw new Error("Gagal upload gambar thumbnail.");
+      const thumbResult = (await thumbRes.json()) as { storageId?: string };
+      if (!thumbResult.storageId) throw new Error("Storage ID thumbnail tidak tersedia.");
+
+      await save({
+        storageId: webResult.storageId,
+        originalStorageId: origResult.storageId,
+        webStorageId: webResult.storageId,
+        thumbnailStorageId: thumbResult.storageId,
+        originalSize: original.size,
+        optimizedSize: web.size,
+        contentType: original.type,
+      }, imageSlot);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload image."));
     } finally {

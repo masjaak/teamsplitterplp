@@ -31,25 +31,50 @@ export function buildLandingAssetMap(assets: LandingImageAsset[] | undefined) {
 }
 
 export function getLandingAssetImages(asset: LandingImageAsset | undefined): LandingAssetImage[] {
-  const images = (asset?.images ?? [])
-    .map((image) => ({ ...image, imageUrl: getLandingAssetUrl(image) }))
-    .filter((image) => image.isActive && image.imageUrl)
+  if (!asset) return [];
+  
+  const rawImages: LandingAssetImage[] = [];
+  
+  if (asset.images && asset.images.length > 0) {
+    for (const img of asset.images) {
+      const url = getLandingAssetUrl(img);
+      if (img.isActive && url) {
+        rawImages.push({
+          ...img,
+          imageUrl: url,
+        });
+      }
+    }
+  }
+  
+  if (rawImages.length === 0) {
+    const url = getLandingAssetUrl(asset);
+    if (url) {
+      rawImages.push({
+        imageUrl: url,
+        storageId: asset.storageId,
+        altText: asset.altText,
+        caption: asset.caption,
+        sortOrder: 1,
+        isActive: true,
+      });
+    }
+  }
+
+  const seen = new Set<string>();
+  const deduplicated: LandingAssetImage[] = [];
+  
+  for (const img of rawImages) {
+    const key = img.storageId || img.imageUrl;
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      deduplicated.push(img);
+    }
+  }
+
+  return deduplicated
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .slice(0, 2);
-  if (images.length > 0) return images;
-  if (!asset) return [];
-  const imageUrl = getLandingAssetUrl(asset);
-  return imageUrl
-    ? [
-        {
-          imageUrl,
-          altText: asset.altText,
-          caption: asset.caption,
-          sortOrder: 1,
-          isActive: true,
-        },
-      ]
-    : [];
 }
 
 export function getLandingAssetUrl(asset: LandingImageAsset | LandingAssetImage | undefined) {

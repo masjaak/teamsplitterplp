@@ -43,6 +43,9 @@ function cleanText(value: string, maxLength: number) {
 
 type LandingAssetImage = {
   storageId: Id<"_storage">;
+  originalStorageId?: Id<"_storage">;
+  webStorageId?: Id<"_storage">;
+  thumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   alt?: string;
@@ -68,6 +71,9 @@ type LandingAssetRow = {
   altText: string;
   caption?: string;
   storageId?: Id<"_storage">;
+  originalStorageId?: Id<"_storage">;
+  webStorageId?: Id<"_storage">;
+  thumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   images?: LandingAssetImage[];
@@ -86,6 +92,9 @@ function buildStoredImages(args: {
   legacyAlt?: string;
   legacyCaption?: string;
   nextStorageId?: Id<"_storage">;
+  originalStorageId?: Id<"_storage">;
+  webStorageId?: Id<"_storage">;
+  thumbnailStorageId?: Id<"_storage">;
   imageSlot: 1 | 2;
   altText: string;
   caption?: string;
@@ -110,6 +119,9 @@ function buildStoredImages(args: {
     const previous = byOrder.get(args.imageSlot);
     byOrder.set(args.imageSlot, {
       storageId: args.nextStorageId,
+      originalStorageId: args.originalStorageId,
+      webStorageId: args.webStorageId,
+      thumbnailStorageId: args.thumbnailStorageId,
       alt: args.altText,
       caption: args.caption,
       sortOrder: args.imageSlot,
@@ -538,16 +550,30 @@ export const setUpcomingEventSlideImage = mutation({
     adminToken: v.string(),
     id: v.id("landingImageAssets"),
     storageId: v.id("_storage"),
+    originalStorageId: v.optional(v.id("_storage")),
+    webStorageId: v.optional(v.id("_storage")),
+    thumbnailStorageId: v.optional(v.id("_storage")),
+    originalSize: v.optional(v.number()),
+    optimizedSize: v.optional(v.number()),
+    contentType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
     const row = await getUpcomingEventRowOrThrow(ctx, args.id);
     const now = Date.now();
+    const prevStorageId = row.storageId;
+
     await ctx.db.patch(args.id, {
       storageId: args.storageId,
+      originalStorageId: args.originalStorageId ?? args.storageId,
+      webStorageId: args.webStorageId ?? args.storageId,
+      thumbnailStorageId: args.thumbnailStorageId,
       images: [
         {
           storageId: args.storageId,
+          originalStorageId: args.originalStorageId ?? args.storageId,
+          webStorageId: args.webStorageId ?? args.storageId,
+          thumbnailStorageId: args.thumbnailStorageId,
           alt: row.altText,
           caption: row.caption,
           sortOrder: 1,
@@ -559,6 +585,23 @@ export const setUpcomingEventSlideImage = mutation({
       updatedBy: session.label,
       updatedAt: now,
     });
+
+    if (prevStorageId && prevStorageId !== args.storageId) {
+      await ctx.db.insert("storageAuditHistory", {
+        previousStorageId: prevStorageId,
+        newStorageId: args.storageId,
+        replacedBy: session.label,
+        replacedAt: now,
+        originalSize: args.originalSize,
+        optimizedSize: args.optimizedSize,
+        contentType: args.contentType,
+        documentId: String(args.id),
+        table: "landingImageAssets",
+        field: "storageId",
+        slotKey: row.slotKey,
+      });
+    }
+
     return { ok: true, id: String(args.id), action: "image_updated" };
   },
 });
@@ -661,7 +704,13 @@ export const upsert = mutation({
     caption: v.optional(v.string()),
     isActive: v.boolean(),
     storageId: v.optional(v.id("_storage")),
+    originalStorageId: v.optional(v.id("_storage")),
+    webStorageId: v.optional(v.id("_storage")),
+    thumbnailStorageId: v.optional(v.id("_storage")),
     imageSlot: v.optional(v.number()),
+    originalSize: v.optional(v.number()),
+    optimizedSize: v.optional(v.number()),
+    contentType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -690,6 +739,9 @@ export const upsert = mutation({
       legacyAlt: existing?.altText,
       legacyCaption: existing?.caption,
       nextStorageId: args.storageId,
+      originalStorageId: args.originalStorageId,
+      webStorageId: args.webStorageId,
+      thumbnailStorageId: args.thumbnailStorageId,
       imageSlot,
       altText,
       caption,
@@ -711,6 +763,9 @@ export const upsert = mutation({
       images,
       ...(args.storageId && imageSlot === 1 ? { storageId: args.storageId } : {}),
       ...(images[0]?.storageId ? { storageId: images[0].storageId } : {}),
+      ...(args.originalStorageId && imageSlot === 1 ? { originalStorageId: args.originalStorageId } : {}),
+      ...(args.webStorageId && imageSlot === 1 ? { webStorageId: args.webStorageId } : {}),
+      ...(args.thumbnailStorageId && imageSlot === 1 ? { thumbnailStorageId: args.thumbnailStorageId } : {}),
     };
 
     if (existing) {
@@ -720,14 +775,24 @@ export const upsert = mutation({
           : (existing.images as LandingAssetImage[] | undefined)?.find(
               (image) => image.sortOrder === imageSlot,
             )?.storageId;
-      if (args.storageId && replacedImage && replacedImage !== args.storageId) {
-        try {
-          await ctx.storage.delete(replacedImage);
-        } catch {
-          // Best effort; old file may already be gone.
-        }
-      }
+
       await ctx.db.patch(existing._id, patch);
+
+      if (args.storageId && replacedImage && replacedImage !== args.storageId) {
+        await ctx.db.insert("storageAuditHistory", {
+          previousStorageId: replacedImage,
+          newStorageId: args.storageId,
+          replacedBy: session.label,
+          replacedAt: now,
+          originalSize: args.originalSize,
+          optimizedSize: args.optimizedSize,
+          contentType: args.contentType,
+          documentId: String(existing._id),
+          table: "landingImageAssets",
+          field: imageSlot === 2 ? "images[1].storageId" : "storageId",
+          slotKey,
+        });
+      }
       return { id: String(existing._id) };
     }
 
@@ -735,6 +800,22 @@ export const upsert = mutation({
       createdAt: now,
       ...patch,
     });
+
+    if (args.storageId) {
+      await ctx.db.insert("storageAuditHistory", {
+        newStorageId: args.storageId,
+        replacedBy: session.label,
+        replacedAt: now,
+        originalSize: args.originalSize,
+        optimizedSize: args.optimizedSize,
+        contentType: args.contentType,
+        documentId: String(id),
+        table: "landingImageAssets",
+        field: imageSlot === 2 ? "images[1].storageId" : "storageId",
+        slotKey,
+      });
+    }
+
     return { id: String(id) };
   },
 });
