@@ -388,7 +388,7 @@ export function MemberVerificationAdminSection() {
       {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
 
       {!view.initialLoading && result && section !== "diagnostics" && activeRows.length === 0 ? (
-        <p className="mt-4 text-sm text-[var(--ink-muted)]">{activeMeta.empty}</p>
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member pada kategori ini.</p>
       ) : null}
 
       {!view.initialLoading && result && section === "updates" && activeRows.length > 0 ? (
@@ -670,7 +670,7 @@ function VerificationLoadingState({ authLoading }: { authLoading: boolean }) {
   return (
     <div className="mt-4 space-y-3" aria-busy="true">
       <p className="text-sm text-[var(--ink-muted)]">
-        {authLoading ? "Menunggu sesi admin..." : "Memuat data verifikasi member..."}
+        {authLoading ? "Menunggu sesi admin..." : "Sedang memuat data verifikasi..."}
       </p>
       <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
         <div className="h-4 w-48 animate-pulse rounded bg-[var(--line)]" />

@@ -225,4 +225,15 @@ describe("member verification admin view state", () => {
 
     expect(JSON.stringify(dashboard)).not.toContain("user_raw_should_not_render");
   });
+
+  it("returns null for paginated page results to allow fallback to lastGoodDashboard", () => {
+    const pageResult = {
+      rows: [],
+      nextCursor: "next_cursor_token",
+      isDone: false,
+      capped: false,
+    };
+    const dashboard = normalizeVerificationDashboard(pageResult);
+    expect(dashboard).toBeNull();
+  });
 });

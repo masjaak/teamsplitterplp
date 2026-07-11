@@ -135,6 +135,83 @@ describe("Phase 4A bounded admin reads", () => {
       t.query(api.profiles.getMemberVerificationCounts, { adminToken: ADMIN_TOKEN }),
     ).resolves.toMatchObject({ verified: 3 });
   });
+
+  it("paginates internally to avoid returning empty pages when matching records exist further down", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+
+    await t.run(async (ctx) => {
+      const now = Date.now();
+
+      // 15 verified (oldest)
+      for (let i = 0; i < 15; i++) {
+        await ctx.db.insert("profiles", {
+          clerkUserId: `clerk-old-${i}`,
+          displayName: `Old Verified ${i}`,
+          whatsappName: `Old Verified ${i}`,
+          ingameNickname: `oldverified-${i}`,
+          mobileLegendId: `${100000000 + i}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          memberStatus: "verified_member",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + i,
+          updatedAt: now + i,
+        });
+      }
+
+      // 5 needs_update (middle) - missing whatsappName is classified as needs_update
+      for (let i = 0; i < 5; i++) {
+        await ctx.db.insert("profiles", {
+          clerkUserId: `clerk-update-${i}`,
+          displayName: `Needs Update ${i}`,
+          whatsappName: "", // empty WA name forces needs_update
+          ingameNickname: `update-${i}`,
+          mobileLegendId: `${200000000 + i}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + 50 + i,
+          updatedAt: now + 50 + i,
+        });
+      }
+
+      // 15 verified (newest)
+      for (let i = 0; i < 15; i++) {
+        await ctx.db.insert("profiles", {
+          clerkUserId: `clerk-new-${i}`,
+          displayName: `New Verified ${i}`,
+          whatsappName: `New Verified ${i}`,
+          ingameNickname: `newverified-${i}`,
+          mobileLegendId: `${300000000 + i}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          memberStatus: "verified_member",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + 100 + i,
+          updatedAt: now + 100 + i,
+        });
+      }
+    });
+
+    const result = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "update",
+      pageSize: 10,
+    });
+
+    expect(result.rows).toHaveLength(5);
+    expect(result.rows[0].displayName).toContain("Needs Update");
+  });
 });
 
 describe("Phase 4A analytics idempotency", () => {

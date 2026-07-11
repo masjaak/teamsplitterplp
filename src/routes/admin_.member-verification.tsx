@@ -58,7 +58,14 @@ class MemberVerificationErrorBoundary extends Component<
     if (this.state.error == null) return this.props.children;
     return (
       <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
-        {MEMBER_VERIFICATION_ERROR_MESSAGE}
+        <p>{MEMBER_VERIFICATION_ERROR_MESSAGE}</p>
+        <button
+          type="button"
+          onClick={() => this.setState({ error: null })}
+          className="soft-button-secondary mt-3 text-xs"
+        >
+          Coba Lagi
+        </button>
       </section>
     );
   }

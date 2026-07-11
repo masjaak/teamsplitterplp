@@ -159,6 +159,8 @@ export function getLatestMemberVerificationDebugState() {
 
 export function normalizeVerificationDashboard(input: unknown): VerificationDashboard | null {
   if (!isRecord(input)) return null;
+  if ("rows" in input && !("counts" in input)) return null;
+
 
   const needsUpdate = dedupeProfilesById([
     ...normalizeProfileArray(input.needsUpdate ?? input.legacy),

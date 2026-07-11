@@ -1066,22 +1066,6 @@ export const listMemberVerificationProfiles = query({
         rejected: "rejected",
         banned: "banned",
       } as const;
-      let result;
-      const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
-      if (args.section === "update" || args.section === "banned") {
-        result = await ctx.db
-          .query("profiles")
-          .withIndex("by_updatedAt")
-          .order("desc")
-          .paginate(paginationOpts);
-      } else {
-        result = await ctx.db
-          .query("profiles")
-          .withIndex("by_memberStatus_updatedAt", (q) => q.eq("memberStatus", storedStatus!))
-          .order("desc")
-          .paginate(paginationOpts);
-      }
-
       const bucketBySection = {
         update: "needs_update",
         pending: "pending_review",
@@ -1091,14 +1075,54 @@ export const listMemberVerificationProfiles = query({
         banned: "banned",
       } as const;
       const expectedBucket = bucketBySection[args.section];
-      const rows = (result.page as ProfileDoc[])
-        .filter((row) => classifyMemberVerificationRow(row).bucket === expectedBucket)
-        .filter((row) => matchesVerificationSearch(row, search))
-        .map((row) => publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
+
+      const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
+
+      let rows: any[] = [];
+      const cursorTimestamp = args.cursor ? Number(args.cursor) : null;
+      let lastScannedUpdatedAt = cursorTimestamp;
+
+      let query = ctx.db.query("profiles");
+      let indexQuery;
+
+      if (args.section === "update" || args.section === "banned") {
+        if (cursorTimestamp !== null) {
+          indexQuery = query.withIndex("by_updatedAt", (q) => q.lt("updatedAt", cursorTimestamp));
+        } else {
+          indexQuery = query.withIndex("by_updatedAt");
+        }
+      } else {
+        if (cursorTimestamp !== null) {
+          indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
+            q.eq("memberStatus", storedStatus!).lt("updatedAt", cursorTimestamp)
+          );
+        } else {
+          indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
+            q.eq("memberStatus", storedStatus!)
+          );
+        }
+      }
+
+      const scanned = await indexQuery.order("desc").take(150);
+
+      for (const row of scanned) {
+        lastScannedUpdatedAt = row.updatedAt;
+        const bucket = classifyMemberVerificationRow(row).bucket;
+        if (bucket === expectedBucket && matchesVerificationSearch(row, search)) {
+          rows.push(publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
+          if (rows.length >= pageSize) {
+            break;
+          }
+        }
+      }
+
+      const isDone = scanned.length < 150 && rows.length < pageSize;
+      const nextCursor = isDone ? null : (lastScannedUpdatedAt !== null ? String(lastScannedUpdatedAt) : null);
+
       return {
         rows,
-        nextCursor: result.isDone ? null : result.continueCursor,
-        isDone: result.isDone,
+        nextCursor,
+        isDone,
         capped: false,
       };
     }
