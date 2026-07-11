@@ -25,6 +25,12 @@ export type UpcomingEventSlideResolved = {
   subtitle: string | null;
   imageUrl: string | null;
   mobileImageUrl: string | null;
+  webUrl?: string | null;
+  originalUrl?: string | null;
+  thumbnailUrl?: string | null;
+  mobileWebUrl?: string | null;
+  mobileOriginalUrl?: string | null;
+  mobileThumbnailUrl?: string | null;
   badge: string | null;
   ctaLabel: string | null;
   ctaHref: string | null;
@@ -46,6 +52,12 @@ export type ChampionShowcaseSlideResolved = {
   championTeamName: string;
   imageUrl: string | null;
   mobileImageUrl: string | null;
+  webUrl?: string | null;
+  originalUrl?: string | null;
+  thumbnailUrl?: string | null;
+  mobileWebUrl?: string | null;
+  mobileOriginalUrl?: string | null;
+  mobileThumbnailUrl?: string | null;
   ctaLabel: string | null;
   ctaHref: string | null;
   isActive: boolean;
@@ -132,7 +144,13 @@ export function buildUpcomingEventSlide(
     title?: MaybeString;
     subtitle?: MaybeString;
     imageUrl?: MaybeString;
+    webUrl?: MaybeString;
+    originalUrl?: MaybeString;
+    thumbnailUrl?: MaybeString;
     mobileImageUrl?: MaybeString;
+    mobileWebUrl?: MaybeString;
+    mobileOriginalUrl?: MaybeString;
+    mobileThumbnailUrl?: MaybeString;
     badge?: MaybeString;
     ctaLabel?: MaybeString;
     ctaHref?: MaybeString;
@@ -161,6 +179,12 @@ export function buildUpcomingEventSlide(
     subtitle: normalizeOptionalText(input.subtitle, HOMEPAGE_SLIDE_LIMITS.subtitle),
     imageUrl,
     mobileImageUrl,
+    webUrl: normalizeOptionalText(input.webUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    originalUrl: normalizeOptionalText(input.originalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    thumbnailUrl: normalizeOptionalText(input.thumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    mobileWebUrl: normalizeOptionalText(input.mobileWebUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
+    mobileOriginalUrl: normalizeOptionalText(input.mobileOriginalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
+    mobileThumbnailUrl: normalizeOptionalText(input.mobileThumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
     badge: normalizeOptionalText(input.badge, HOMEPAGE_SLIDE_LIMITS.badge),
     ctaLabel: ctaHref
       ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel)
@@ -185,7 +209,13 @@ export function buildChampionShowcaseSlide(
     subtitle?: MaybeString;
     championTeamName?: MaybeString;
     imageUrl?: MaybeString;
+    webUrl?: MaybeString;
+    originalUrl?: MaybeString;
+    thumbnailUrl?: MaybeString;
     mobileImageUrl?: MaybeString;
+    mobileWebUrl?: MaybeString;
+    mobileOriginalUrl?: MaybeString;
+    mobileThumbnailUrl?: MaybeString;
     ctaLabel?: MaybeString;
     ctaHref?: MaybeString;
     isActive?: boolean | null;
@@ -210,6 +240,12 @@ export function buildChampionShowcaseSlide(
     championTeamName,
     imageUrl,
     mobileImageUrl,
+    webUrl: normalizeOptionalText(input.webUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    originalUrl: normalizeOptionalText(input.originalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    thumbnailUrl: normalizeOptionalText(input.thumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
+    mobileWebUrl: normalizeOptionalText(input.mobileWebUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
+    mobileOriginalUrl: normalizeOptionalText(input.mobileOriginalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
+    mobileThumbnailUrl: normalizeOptionalText(input.mobileThumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
     ctaLabel: ctaHref
       ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel)
       : null,

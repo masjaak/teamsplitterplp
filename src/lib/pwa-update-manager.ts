@@ -29,14 +29,28 @@ function clearReloadGuard(): void {
   }
 }
 
+export function shouldReloadForPwaUpdate({
+  alreadyReloaded,
+  hasWaitingWorker,
+}: {
+  alreadyReloaded: boolean;
+  hasWaitingWorker: boolean;
+}) {
+  return hasWaitingWorker && !alreadyReloaded;
+}
+
 async function applyWaitingServiceWorker(
   registration: ServiceWorkerRegistration,
   skipReload: boolean,
 ) {
   const waiting = registration.waiting;
   if (!waiting) return;
-
-  if (skipReload || readReloadGuard()) {
+  if (
+    !shouldReloadForPwaUpdate({
+      alreadyReloaded: skipReload || readReloadGuard(),
+      hasWaitingWorker: true,
+    })
+  ) {
     logSwUpdate("sw_reloaded", { waitingStillPresent: true });
     clearReloadGuard();
     return;

@@ -19,6 +19,9 @@ export type PublicUpcomingEventSlide = {
   altText: string;
   caption: string | null;
   imageUrl: string;
+  webUrl?: string;
+  mobileImageUrl?: string | null;
+  mobileWebUrl?: string | null;
   sortOrder: number;
 };
 
@@ -32,17 +35,24 @@ function UpcomingEventSlideCard({
   shouldLoad: boolean;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const hasImage = Boolean(slide.imageUrl) && !imageFailed;
+  const desktopUrl = slide.webUrl || slide.imageUrl;
+  const mobileUrl = slide.mobileWebUrl || slide.mobileImageUrl || desktopUrl;
+  const hasImage = Boolean(desktopUrl) && !imageFailed;
   return (
     <article className="upcoming-carousel-slide" data-tone={index % 2 === 0 ? "warm" : "prestige"}>
       {hasImage && shouldLoad ? (
-        <img
-          src={slide.imageUrl}
-          alt={slide.altText}
-          className="upcoming-carousel-image"
-          loading={index === 0 ? "eager" : "lazy"}
-          onError={() => setImageFailed(true)}
-        />
+        <picture>
+          {mobileUrl && mobileUrl !== desktopUrl && (
+            <source media="(max-width: 640px)" srcSet={mobileUrl} />
+          )}
+          <img
+            src={desktopUrl}
+            alt={slide.altText}
+            className="upcoming-carousel-image"
+            loading={index === 0 ? "eager" : "lazy"}
+            onError={() => setImageFailed(true)}
+          />
+        </picture>
       ) : shouldLoad ? (
         <div className="upcoming-carousel-placeholder">
           <div className="upcoming-carousel-placeholder-badge">
@@ -147,7 +157,10 @@ export function UpcomingEventCarousel({
               <UpcomingEventSlideCard
                 slide={slide}
                 index={index}
-                shouldLoad={imageLoadState.loadedIndexes.includes(index)}
+                shouldLoad={
+                  imageLoadState.loadedIndexes.includes(index) ||
+                  index === (activeIndex + 1) % safeSlides.length
+                }
               />
             </CarouselItem>
           ))}

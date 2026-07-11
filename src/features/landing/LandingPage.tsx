@@ -651,7 +651,7 @@ function Hero({
   return (
     <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
       <img
-        src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
+        src={asset?.webUrl ?? getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
         alt=""
         className="landing-hero-bg"
         loading="eager"
@@ -794,7 +794,7 @@ function ImageSlot({
     <div className={`landing-image-slot ${className}`} aria-label={label}>
       {hasImage ? (
         <img
-          src={activeImage?.imageUrl ?? ""}
+          src={activeImage?.webUrl ?? activeImage?.imageUrl ?? ""}
           alt={activeImage?.altText ?? asset?.altText ?? slotName}
           loading="lazy"
         />

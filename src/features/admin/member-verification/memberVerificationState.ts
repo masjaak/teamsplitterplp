@@ -1,3 +1,5 @@
+import type { Id, TableNames } from "../../../../convex/_generated/dataModel";
+
 export const MEMBER_VERIFICATION_ERROR_MESSAGE =
   "Data verifikasi member gagal dimuat. Cek console atau refresh.";
 
@@ -10,7 +12,7 @@ export type VerificationStatus =
   | "needs_update";
 
 export type VerificationProfile = {
-  profileId: string;
+  profileId: Id<"profiles">;
   bucket: VerificationStatus;
   displayName: string | null;
   plpUsername: string | null;
@@ -47,8 +49,8 @@ export type VerificationProfile = {
 };
 
 export type VerificationProfileUpdateRequest = {
-  requestId: string;
-  profileId: string;
+  requestId: Id<"profileUpdateRequests">;
+  profileId: Id<"profiles">;
   profile: VerificationProfile;
   currentSnapshot: Record<string, unknown>;
   proposedChanges: Record<string, unknown>;
@@ -231,6 +233,50 @@ export function getSectionRows(result: VerificationDashboard | null, section: Se
   return [];
 }
 
+export function shouldShowMemberVerificationLoadMore({
+  queryState,
+  rowCount,
+  nextCursor,
+}: {
+  queryState: "loading" | "error" | "ready";
+  rowCount: number;
+  nextCursor: string | null;
+}) {
+  return queryState === "ready" && rowCount > 0 && nextCursor !== null;
+}
+
+export function shouldShowMemberVerificationEmptyState({
+  queryState,
+  rowCount,
+}: {
+  queryState: "loading" | "error" | "ready";
+  rowCount: number;
+}) {
+  return queryState === "ready" && rowCount === 0;
+}
+
+export function buildVerificationDashboardPage({
+  counts,
+  section,
+  rows,
+}: {
+  counts: VerificationDashboard["counts"];
+  section: Exclude<SectionId, "diagnostics">;
+  rows: unknown[];
+}): VerificationDashboard | null {
+  const dashboard = normalizeVerificationDashboard({
+    counts,
+    needsUpdate: section === "update" ? rows : [],
+    pendingReview: section === "pending" ? rows : [],
+    profileUpdates: section === "updates" ? rows : [],
+    needsReview: section === "needs" ? rows : [],
+    verified: section === "verified" ? rows : [],
+    rejected: section === "rejected" ? rows : [],
+    banned: section === "banned" ? rows : [],
+  });
+  return dashboard ? { ...dashboard, counts } : null;
+}
+
 function normalizeProfileUpdateArray(input: unknown): VerificationProfileUpdateRequest[] {
   if (!Array.isArray(input)) return [];
   return input.flatMap((item) => {
@@ -249,12 +295,12 @@ function normalizeProfileArray(input: unknown): VerificationProfile[] {
 
 function normalizeProfileUpdate(input: unknown): VerificationProfileUpdateRequest | null {
   if (!isRecord(input)) return null;
-  const requestId = stringValue(input.requestId ?? input._id);
+  const requestId = idValue<"profileUpdateRequests">(input.requestId ?? input._id);
   const profile = normalizeProfile(input.profile);
   if (!requestId || !profile) return null;
   return {
     requestId,
-    profileId: stringValue(input.profileId) || profile.profileId,
+    profileId: idValue<"profiles">(input.profileId) ?? profile.profileId,
     profile,
     currentSnapshot: isRecord(input.currentSnapshot) ? input.currentSnapshot : {},
     proposedChanges: isRecord(input.proposedChanges) ? input.proposedChanges : {},
@@ -274,7 +320,7 @@ function normalizeProfileUpdate(input: unknown): VerificationProfileUpdateReques
 
 function normalizeProfile(input: unknown): VerificationProfile | null {
   if (!isRecord(input)) return null;
-  const profileId = stringValue(input.profileId ?? input._id);
+  const profileId = idValue<"profiles">(input.profileId ?? input._id);
   if (!profileId) return null;
 
   return {
@@ -386,6 +432,11 @@ function stringValue(input: unknown): string {
   if (typeof input === "number") return String(input);
   if (typeof input === "boolean") return String(input);
   return "";
+}
+
+function idValue<TableName extends TableNames>(input: unknown): Id<TableName> | null {
+  const value = stringValue(input).trim();
+  return value ? (value as Id<TableName>) : null;
 }
 
 function stringOrNull(input: unknown): string | null {

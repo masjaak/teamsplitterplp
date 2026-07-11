@@ -14,7 +14,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { anyApi } from "convex/server";
+import { api } from "../../convex/_generated/api";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import {
   Pencil,
@@ -49,41 +51,7 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-type ProfileRow = {
-  _id: string;
-  clerkUserId: string;
-  displayName?: string;
-  plpUsername?: string;
-  discordUsername?: string | null;
-  whatsappName: string;
-  ingameNickname: string;
-  ingameNicknameDisplay?: string | null;
-  mobileLegendId: string;
-  mlbbServer?: string;
-  mainRole: string;
-  secondaryRole?: string;
-  currentRank: string;
-  currentRankStars?: number;
-  usualPlayTime?: string;
-  province?: string;
-  cityOrRegency?: string;
-  district?: string | null;
-  alreadyJoinedCommunityGroup?: "yes" | "no";
-  referralName?: string | null;
-  reasonToJoin?: string;
-  cultureConsent?: boolean;
-  memberStatus?: string | null;
-  needsReviewReason?: string | null;
-  rejectedReason?: string | null;
-  bannedReason?: string | null;
-  participationStatus: string;
-  allowNotifications: boolean;
-  calendarConnected: boolean;
-  registrationMode: string;
-  avatar?: string;
-  createdAt: number;
-  updatedAt: number;
-};
+type ProfileRow = NonNullable<FunctionReturnType<typeof api.profiles.getMyProfile>>;
 
 type CommunitySettings = {
   adminWhatsappNumber: string | null;
@@ -93,11 +61,11 @@ function ProfilePage() {
   const { user, isLoaded } = useUser();
   const clerk = useClerk();
   const profile = useQuery(
-    anyApi.profiles.getMyProfile,
+    api.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as ProfileRow | null | undefined;
-  const updateProfile = useMutation(anyApi.profiles.updateProfile);
-  const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
+  );
+  const updateProfile = useMutation(api.profiles.updateProfile);
+  const submitOnboarding = useMutation(api.profiles.submitOnboarding);
   const submitReview = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
   const [profileUpdateNotice, setProfileUpdateNotice] = useState(false);
@@ -308,18 +276,19 @@ function ProfilePage() {
                   province: profile.province ?? "",
                   cityOrRegency: profile.cityOrRegency ?? "",
                   district: profile.district ?? "",
-                  alreadyJoinedCommunityGroup: profile.alreadyJoinedCommunityGroup ?? "no",
+                  alreadyJoinedCommunityGroup:
+                    profile.alreadyJoinedCommunityGroup === "yes" ? "yes" : "no",
                   referralName: profile.referralName ?? "",
                   reasonToJoin: profile.reasonToJoin ?? "",
                   cultureConsent: profile.cultureConsent ?? false,
-                  registrationMode: (profile.registrationMode as "solo" | "team") ?? "solo",
+                  registrationMode: profile.registrationMode === "team" ? "team" : "solo",
                   allowNotifications: profile.allowNotifications ?? true,
                 }}
                 onSubmit={async (values) => {
                   try {
                     const result =
                       memberStatus === "verified_member"
-                        ? ((await updateProfile({
+                        ? await updateProfile({
                             clerkUserId: user.id,
                             patch: {
                               displayName: values.displayName,
@@ -344,8 +313,8 @@ function ProfilePage() {
                               registrationMode: values.registrationMode,
                               allowNotifications: values.allowNotifications,
                             },
-                          })) as { profileUpdateStatus?: "pending" | null })
-                        : ((await submitOnboarding({
+                          })
+                        : await submitOnboarding({
                             clerkUserId: user.id,
                             displayName: values.displayName,
                             plpUsername: values.plpUsername || undefined,
@@ -369,7 +338,7 @@ function ProfilePage() {
                             registrationMode: values.registrationMode,
                             allowNotifications: values.allowNotifications,
                             avatar: user.imageUrl || undefined,
-                          })) as { memberStatus?: "pending_review" | null });
+                          });
                     if (
                       memberStatus === "verified_member" &&
                       "profileUpdateStatus" in result &&
@@ -773,7 +742,7 @@ function PendingProfileUpdateStatusNotice({
   profileUpdateNotice: boolean;
 }) {
   const pendingProfileUpdate = useQuery(
-    anyApi.profiles.getMyPendingProfileUpdate,
+    api.profiles.getMyPendingProfileUpdate,
     status === "verified_member" || profileUpdateNotice ? { clerkUserId } : "skip",
   ) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
 

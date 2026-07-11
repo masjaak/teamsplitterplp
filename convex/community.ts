@@ -43,10 +43,16 @@ type ChampionShowcaseRow = NonNullable<CommunitySettingsDoc["championShowcases"]
 type CommunitySettingsBase = {
   _id: CommunitySettingsId | null;
   heroImageUrl: string | null;
+  heroImageOriginalUrl?: string | null;
+  heroImageWebUrl?: string | null;
+  heroImageThumbnailUrl?: string | null;
   introText: string | null;
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
   adminWhatsappNumber: string | null;
   championPhotoUrl: string | null;
+  championPhotoOriginalUrl?: string | null;
+  championPhotoWebUrl?: string | null;
+  championPhotoThumbnailUrl?: string | null;
   championTeamName: string | null;
   championCaption: string | null;
   updatedAt: number | null;
@@ -164,14 +170,26 @@ function buildBaseSettingsResponse(
   row: CommunitySettingsDoc | null,
   heroImageUrl: string | null,
   championPhotoUrl: string | null,
+  heroImageOriginalUrl: string | null = null,
+  heroImageWebUrl: string | null = null,
+  heroImageThumbnailUrl: string | null = null,
+  championPhotoOriginalUrl: string | null = null,
+  championPhotoWebUrl: string | null = null,
+  championPhotoThumbnailUrl: string | null = null,
 ): CommunitySettingsBase {
   return {
     _id: row?._id ?? null,
     heroImageUrl,
+    heroImageOriginalUrl: heroImageOriginalUrl || heroImageUrl,
+    heroImageWebUrl: heroImageWebUrl || heroImageUrl,
+    heroImageThumbnailUrl: heroImageThumbnailUrl || heroImageUrl,
     introText: row?.introText ?? null,
     sosmedLinks: normalizeSocialLinksForRead(row?.sosmedLinks),
     adminWhatsappNumber: row?.adminWhatsappNumber ?? null,
     championPhotoUrl,
+    championPhotoOriginalUrl: championPhotoOriginalUrl || championPhotoUrl,
+    championPhotoWebUrl: championPhotoWebUrl || championPhotoUrl,
+    championPhotoThumbnailUrl: championPhotoThumbnailUrl || championPhotoUrl,
     championTeamName: row?.championTeamName ?? null,
     championCaption: row?.championCaption ?? null,
     updatedAt: row?.updatedAt ?? null,
@@ -382,14 +400,42 @@ async function resolveUpcomingEventSlides(
   ctx: QueryCtx | MutationCtx,
   slides: unknown,
   now = Date.now(),
-): Promise<AdminUpcomingEventSlide[]> {
+): Promise<any[]> {
   const resolved = await Promise.all(
     normalizeUpcomingEventsForRead(slides).map(async (slide) => {
-      const [imageUrl, mobileImageUrl] = await Promise.all([
+      const [
+        imageUrl,
+        webUrl,
+        originalUrl,
+        thumbnailUrl,
+        mobileImageUrl,
+        mobileWebUrl,
+        mobileOriginalUrl,
+        mobileThumbnailUrl,
+      ] = await Promise.all([
         resolveStorageUrl(ctx, slide.imageStorageId),
+        resolveStorageUrl(ctx, slide.imageWebStorageId),
+        resolveStorageUrl(ctx, slide.imageOriginalStorageId),
+        resolveStorageUrl(ctx, slide.imageThumbnailStorageId),
         resolveStorageUrl(ctx, slide.mobileImageStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageWebStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageOriginalStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageThumbnailStorageId),
       ]);
-      const built = buildUpcomingEventSlide({ ...slide, imageUrl, mobileImageUrl }, now);
+      const built = buildUpcomingEventSlide(
+        {
+          ...slide,
+          imageUrl,
+          webUrl,
+          originalUrl,
+          thumbnailUrl,
+          mobileImageUrl,
+          mobileWebUrl,
+          mobileOriginalUrl,
+          mobileThumbnailUrl,
+        },
+        now,
+      );
       const warning = !built.hasImage
         ? built.isActive
           ? "Slide aktif butuh gambar sebelum tampil di homepage."
@@ -410,14 +456,39 @@ async function resolveUpcomingEventSlides(
 async function resolveChampionShowcaseSlides(
   ctx: QueryCtx | MutationCtx,
   slides: unknown,
-): Promise<AdminChampionShowcaseSlide[]> {
+): Promise<any[]> {
   const resolved = await Promise.all(
     normalizeChampionShowcasesForRead(slides).map(async (slide) => {
-      const [imageUrl, mobileImageUrl] = await Promise.all([
+      const [
+        imageUrl,
+        webUrl,
+        originalUrl,
+        thumbnailUrl,
+        mobileImageUrl,
+        mobileWebUrl,
+        mobileOriginalUrl,
+        mobileThumbnailUrl,
+      ] = await Promise.all([
         resolveStorageUrl(ctx, slide.imageStorageId),
+        resolveStorageUrl(ctx, slide.imageWebStorageId),
+        resolveStorageUrl(ctx, slide.imageOriginalStorageId),
+        resolveStorageUrl(ctx, slide.imageThumbnailStorageId),
         resolveStorageUrl(ctx, slide.mobileImageStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageWebStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageOriginalStorageId),
+        resolveStorageUrl(ctx, slide.mobileImageThumbnailStorageId),
       ]);
-      const built = buildChampionShowcaseSlide({ ...slide, imageUrl, mobileImageUrl });
+      const built = buildChampionShowcaseSlide({
+        ...slide,
+        imageUrl,
+        webUrl,
+        originalUrl,
+        thumbnailUrl,
+        mobileImageUrl,
+        mobileWebUrl,
+        mobileOriginalUrl,
+        mobileThumbnailUrl,
+      });
       const warning = !built.hasImage
         ? built.isActive
           ? "Showcase aktif butuh gambar sebelum tampil di homepage."
@@ -456,15 +527,42 @@ export const getCommunitySettings = query({
   args: {},
   handler: async (ctx) => {
     const row = await getCommunitySettingsRow(ctx);
-    const [heroImageUrl, championPhotoUrl, upcomingEvents, championShowcases] = await Promise.all([
+    const [
+      heroImageUrl,
+      heroImageOriginalUrl,
+      heroImageWebUrl,
+      heroImageThumbnailUrl,
+      championPhotoUrl,
+      championPhotoOriginalUrl,
+      championPhotoWebUrl,
+      championPhotoThumbnailUrl,
+      upcomingEvents,
+      championShowcases,
+    ] = await Promise.all([
       resolveStorageUrl(ctx, row?.heroImageStorageId),
+      resolveStorageUrl(ctx, row?.heroImageOriginalStorageId),
+      resolveStorageUrl(ctx, row?.heroImageWebStorageId),
+      resolveStorageUrl(ctx, row?.heroImageThumbnailStorageId),
       resolveStorageUrl(ctx, row?.championPhotoStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoOriginalStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoWebStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoThumbnailStorageId),
       resolveUpcomingEventSlides(ctx, row?.upcomingEvents),
       resolveChampionShowcaseSlides(ctx, row?.championShowcases),
     ]);
 
     return {
-      ...buildBaseSettingsResponse(row, heroImageUrl, championPhotoUrl),
+      ...buildBaseSettingsResponse(
+        row,
+        heroImageUrl,
+        championPhotoUrl,
+        heroImageOriginalUrl,
+        heroImageWebUrl,
+        heroImageThumbnailUrl,
+        championPhotoOriginalUrl,
+        championPhotoWebUrl,
+        championPhotoThumbnailUrl,
+      ),
       upcomingEvents: selectPublicUpcomingEvents(upcomingEvents),
       championShowcases: selectPublicChampionShowcases(championShowcases),
     };
@@ -477,15 +575,42 @@ export const getAdminCommunitySettings = query({
     await requireAdmin(ctx, adminToken);
 
     const row = await getCommunitySettingsRow(ctx);
-    const [heroImageUrl, championPhotoUrl, upcomingEvents, championShowcases] = await Promise.all([
+    const [
+      heroImageUrl,
+      heroImageOriginalUrl,
+      heroImageWebUrl,
+      heroImageThumbnailUrl,
+      championPhotoUrl,
+      championPhotoOriginalUrl,
+      championPhotoWebUrl,
+      championPhotoThumbnailUrl,
+      upcomingEvents,
+      championShowcases,
+    ] = await Promise.all([
       resolveStorageUrl(ctx, row?.heroImageStorageId),
+      resolveStorageUrl(ctx, row?.heroImageOriginalStorageId),
+      resolveStorageUrl(ctx, row?.heroImageWebStorageId),
+      resolveStorageUrl(ctx, row?.heroImageThumbnailStorageId),
       resolveStorageUrl(ctx, row?.championPhotoStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoOriginalStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoWebStorageId),
+      resolveStorageUrl(ctx, row?.championPhotoThumbnailStorageId),
       resolveUpcomingEventSlides(ctx, row?.upcomingEvents),
       resolveChampionShowcaseSlides(ctx, row?.championShowcases),
     ]);
 
     return {
-      ...buildBaseSettingsResponse(row, heroImageUrl, championPhotoUrl),
+      ...buildBaseSettingsResponse(
+        row,
+        heroImageUrl,
+        championPhotoUrl,
+        heroImageOriginalUrl,
+        heroImageWebUrl,
+        heroImageThumbnailUrl,
+        championPhotoOriginalUrl,
+        championPhotoWebUrl,
+        championPhotoThumbnailUrl,
+      ),
       upcomingEvents,
       championShowcases,
     };

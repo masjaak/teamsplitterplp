@@ -1,0 +1,165 @@
+{
+  "timestamp": "2026-07-11T14:47:39.659Z",
+  "applied": false,
+  "landingAssets": [
+    {
+      "_id": "ns78k4hzxwxykqm90gfqbtjeqh89rj2j",
+      "slotKey": "tournament_visual",
+      "images": [
+        {
+          "alt": "Momen turnamen Pak Login Pak",
+          "caption": "Mabar, sparring, atau turnamen komunitas.",
+          "createdAt": 1783090858477,
+          "isActive": true,
+          "sortOrder": 1,
+          "storageId": "kg2f46ktg5bm9w3drdgn2r5v8d89rqp6",
+          "updatedAt": 1783090858477
+        },
+        {
+          "alt": "Momen turnamen Pak Login Pak",
+          "createdAt": 1783090858477,
+          "isActive": true,
+          "sortOrder": 2,
+          "storageId": "kg21jbd1xvgaf4dt5wn5py9nnn89tgv9",
+          "updatedAt": 1783090861545
+        }
+      ]
+    },
+    {
+      "_id": "ns76me8z11dhjxxm0hbb9v4ew189se9e",
+      "slotKey": "mabar_moment_visual",
+      "storageId": "kg22bpngn3s5wbd6bs6bxvhtfd89r497"
+    },
+    {
+      "_id": "ns7aa11xa8yf7fpba73hfy1b6s89rr1b",
+      "slotKey": "community_visual",
+      "storageId": "kg2d0kxm6yvj55c6gx8e2tae4n89r7ng"
+    },
+    {
+      "_id": "ns77e4jpwnpq01q9qzrvg62mwd89rbs2",
+      "slotKey": "app_preview_visual",
+      "storageId": "kg2ejn8t3bnjpb78zbc94va4ds89sarx"
+    },
+    {
+      "_id": "ns7b0mcgg3v0gnky16hkqdvr9589rapw",
+      "slotKey": "hero_visual",
+      "storageId": "kg2e6tfxn28bbzn5zv2xwqp3q989sr84"
+    },
+    {
+      "_id": "ns75c1xxqm7kfnerfnq9915k398a72bg",
+      "slotKey": "upcoming_event_charity_match",
+      "images": [
+        {
+          "alt": "Banner Charity Match Pak Login Pak",
+          "caption": "Fun Match Amal Bareng Tim ANOMALI",
+          "createdAt": 1783611003933,
+          "isActive": true,
+          "sortOrder": 1,
+          "storageId": "kg24q8r8wpmd990rxfbe19wz8x8a7n0f",
+          "updatedAt": 1783611010400
+        }
+      ]
+    },
+    {
+      "_id": "ns7254crkfn2xn3zftkj002yjd8a6xmy",
+      "slotKey": "upcoming_event_perang_bintang",
+      "images": [
+        {
+          "alt": "Banner Perang Bintang Pak Login Pak",
+          "caption": "Season 1 Champion vs Season 2 Champion",
+          "createdAt": 1783611011565,
+          "isActive": true,
+          "sortOrder": 1,
+          "storageId": "kg24ase9ts2ntj8s56tfzxavts8a7rkh",
+          "updatedAt": 1783611015533
+        }
+      ]
+    },
+    {
+      "_id": "ns785xt1h8c175eq0qg995xsds8a80ga",
+      "slotKey": "upcoming_event_5d8f3afe-81d4-4a78-a049-61cdbc4c8d32",
+      "images": [
+        {
+          "alt": "",
+          "createdAt": 1783706679288,
+          "isActive": true,
+          "sortOrder": 1,
+          "storageId": "kg28srg7t4y5hxrccr0pmkza358a952r",
+          "updatedAt": 1783706679288
+        }
+      ]
+    }
+  ],
+  "communitySettings": {
+    "_id": "md789tchnzss0esc7scvd2hkms89p8rr",
+    "heroImageStorageId": "kg2env5cgm52ty2rkzd4whzx0h8a9cbh",
+    "championPhotoStorageId": "kg26s9pqxrej2t21d75afj67cn89p5ym",
+    "upcomingEvents": [
+      {
+        "badge": "PERANG BINTANG",
+        "createdAt": 1783670192497,
+        "id": "706baa8a-80b5-4666-abb4-28463ab74aba",
+        "imageStorageId": "kg21nqdygnz8mx0sh7b85751gn8aa1y5",
+        "isActive": true,
+        "mobileImageStorageId": "kg29hd0gy3gb5zamv29dxkwwz58aaw7h",
+        "sortOrder": 1,
+        "subtitle": "PERANG BINTANG ANTARA JUARA SEASON 1 & SEASON 2",
+        "title": "Upcoming Event",
+        "updatedAt": 1783762883042
+      },
+      {
+        "badge": "CHARITY MATCH",
+        "createdAt": 1783671025772,
+        "id": "041a98ea-359b-4075-baeb-8506b433cd0f",
+        "imageStorageId": "kg2d4bmvrcz8ts13360hykbexn8a99ep",
+        "isActive": true,
+        "mobileImageStorageId": "kg246sc4m2makj5mmv3pqk8c0d8a9rcq",
+        "sortOrder": 2,
+        "subtitle": "CHARITY MATCH OLEH TIM ANOMALI",
+        "title": "UPCOMING EVENT",
+        "updatedAt": 1783672582661
+      },
+      {
+        "badge": "PLP VS RRQ KINGDOM",
+        "createdAt": 1783699453940,
+        "endsAt": 1783868400000,
+        "id": "94515f07-12c4-46ff-afec-4984bb9d4e6c",
+        "imageStorageId": "kg2126fty7my95w0qh7pgn3wgh8a8n57",
+        "isActive": true,
+        "mobileImageStorageId": "kg2bpga4pbnfp7d9ve21kcr1698a93xr",
+        "sortOrder": 3,
+        "startsAt": 1783864800000,
+        "subtitle": "Pertandingan persahabatan antara pakloginpak vs RRQ Kingdom Jogja",
+        "title": "FRIENDLY MATCH",
+        "updatedAt": 1783699576538
+      }
+    ],
+    "championShowcases": [
+      {
+        "championTeamName": "PUSH RANK RT",
+        "createdAt": 1783671029958,
+        "id": "410d1abf-0d87-42db-b9d4-ebcb789bbfa0",
+        "imageStorageId": "kg2d8q2h9kn4pswgcy4117h32n8a8rq6",
+        "isActive": true,
+        "mobileImageStorageId": "kg2brd7v5v27gm8r00dg4vcbg18a9stc",
+        "seasonLabel": "SEASON 1",
+        "sortOrder": 2,
+        "subtitle": "WINNER AFTERBEDTIME MABAR",
+        "title": "CHAMPION SEASON 1",
+        "updatedAt": 1783672806505
+      },
+      {
+        "championTeamName": "KREDIT IMMORTAL",
+        "createdAt": 1783672813879,
+        "id": "72d37792-4b7f-4d06-9556-11c3adbb97a8",
+        "imageStorageId": "kg2ark80y0z6tse21ghgtvkkys8a8rp5",
+        "isActive": true,
+        "seasonLabel": "SEASON 2",
+        "sortOrder": 2,
+        "subtitle": "WINNER OF SEASON 2 TOURNAMENT",
+        "title": "CHAMPION SEASON 2",
+        "updatedAt": 1783672863237
+      }
+    ]
+  }
+}

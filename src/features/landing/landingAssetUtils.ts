@@ -2,6 +2,12 @@ export type LandingAssetImage = {
   imageUrl: string | null;
   resolvedUrl?: string | null;
   storageId?: string | null;
+  originalStorageId?: string | null;
+  webStorageId?: string | null;
+  thumbnailStorageId?: string | null;
+  originalUrl?: string | null;
+  webUrl?: string | null;
+  thumbnailUrl?: string | null;
   altText: string;
   caption: string | null;
   sortOrder: number;
@@ -19,6 +25,12 @@ export type LandingImageAsset = {
   imageUrl: string | null;
   resolvedUrl?: string | null;
   storageId?: string | null;
+  originalStorageId?: string | null;
+  webStorageId?: string | null;
+  thumbnailStorageId?: string | null;
+  originalUrl?: string | null;
+  webUrl?: string | null;
+  thumbnailUrl?: string | null;
   images?: LandingAssetImage[];
 };
 
@@ -53,6 +65,12 @@ export function getLandingAssetImages(asset: LandingImageAsset | undefined): Lan
       rawImages.push({
         imageUrl: url,
         storageId: asset.storageId,
+        originalStorageId: asset.originalStorageId,
+        webStorageId: asset.webStorageId,
+        thumbnailStorageId: asset.thumbnailStorageId,
+        originalUrl: asset.originalUrl,
+        webUrl: asset.webUrl,
+        thumbnailUrl: asset.thumbnailUrl,
         altText: asset.altText,
         caption: asset.caption,
         sortOrder: 1,

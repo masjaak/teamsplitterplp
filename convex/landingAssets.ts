@@ -186,8 +186,18 @@ async function buildPublicImages(
             cleanDirectImageUrl(image.imageUrl) ||
             cleanDirectImageUrl(image.resolvedUrl) ||
             (await resolveAssetUrl(ctx, image.storageId));
+          const originalUrl = (await resolveAssetUrl(ctx, image.originalStorageId)) || imageUrl;
+          const webUrl = (await resolveAssetUrl(ctx, image.webStorageId)) || imageUrl;
+          const thumbnailUrl = (await resolveAssetUrl(ctx, image.thumbnailStorageId)) || imageUrl;
           return {
             imageUrl,
+            originalUrl,
+            webUrl,
+            thumbnailUrl,
+            storageId: image.storageId ?? null,
+            originalStorageId: image.originalStorageId ?? null,
+            webStorageId: image.webStorageId ?? null,
+            thumbnailStorageId: image.thumbnailStorageId ?? null,
             altText: image.alt || row?.altText || defaults.altText,
             caption: image.caption ?? row?.caption ?? null,
             sortOrder: image.sortOrder,
@@ -227,7 +237,7 @@ function collectUpcomingEventRows(rows: LandingAssetRow[]) {
 async function resolveUpcomingEventSlide(
   ctx: Parameters<typeof resolveAssetUrl>[0],
   row: LandingAssetRow,
-): Promise<UpcomingEventSlideLike & { _id: string; imageStorageId: string | null }> {
+): Promise<any> {
   const firstImage = [...(row.images ?? [])]
     .filter((image) => image.isActive !== false)
     .sort((left, right) => left.sortOrder - right.sortOrder)[0];
@@ -237,7 +247,23 @@ async function resolveUpcomingEventSlide(
     cleanDirectImageUrl(firstImage?.resolvedUrl) ||
     cleanDirectImageUrl(row.imageUrl) ||
     cleanDirectImageUrl(row.resolvedUrl) ||
-    (await resolveAssetUrl(ctx, imageStorageId));
+    (await resolveAssetUrl(ctx, imageStorageId)) ||
+    "";
+
+  const originalStorageId = firstImage?.originalStorageId ?? row.originalStorageId;
+  const webStorageId = firstImage?.webStorageId ?? row.webStorageId;
+  const thumbnailStorageId = firstImage?.thumbnailStorageId ?? row.thumbnailStorageId;
+
+  const originalUrl = (await resolveAssetUrl(ctx, originalStorageId)) || imageUrl;
+  const webUrl = (await resolveAssetUrl(ctx, webStorageId)) || imageUrl;
+  const thumbnailUrl = (await resolveAssetUrl(ctx, thumbnailStorageId)) || imageUrl;
+
+  const mobileImageStorageId = firstImage?.mobileImageStorageId ?? row.mobileImageStorageId;
+  const mobileImageUrl = mobileImageStorageId ? await resolveAssetUrl(ctx, mobileImageStorageId) : null;
+  
+  const mobileWebStorageId = firstImage?.mobileImageWebStorageId ?? row.mobileImageWebStorageId;
+  const mobileWebUrl = mobileWebStorageId ? await resolveAssetUrl(ctx, mobileWebStorageId) : mobileImageUrl;
+
   return {
     _id: String(row._id),
     id: String(row._id),
@@ -255,6 +281,11 @@ async function resolveUpcomingEventSlide(
     updatedAt: row.updatedAt ?? row.createdAt ?? 0,
     hasImage: landingAssetRowHasImage(row),
     imageUrl,
+    originalUrl,
+    webUrl,
+    thumbnailUrl,
+    mobileImageUrl,
+    mobileWebUrl,
     imageStorageId: imageStorageId ? String(imageStorageId) : null,
   };
 }
@@ -282,6 +313,11 @@ export const listPublic = query({
         const images = asset.isActive
           ? await buildPublicImages(ctx, asset.row, asset.defaults)
           : [];
+        const imageUrl = images[0]?.imageUrl ?? null;
+        const originalUrl = images[0]?.originalUrl ?? imageUrl;
+        const webUrl = images[0]?.webUrl ?? imageUrl;
+        const thumbnailUrl = images[0]?.thumbnailUrl ?? imageUrl;
+
         return {
           slotKey: asset.slotKey,
           legacySlotKey: PUBLIC_SLOT_ALIASES[asset.slotKey],
@@ -291,7 +327,14 @@ export const listPublic = query({
           altText: asset.altText,
           caption: asset.caption ?? null,
           active: asset.isActive,
-          imageUrl: images[0]?.imageUrl ?? null,
+          imageUrl,
+          originalUrl,
+          webUrl,
+          thumbnailUrl,
+          storageId: asset.row?.storageId ?? null,
+          originalStorageId: asset.row?.originalStorageId ?? null,
+          webStorageId: asset.row?.webStorageId ?? null,
+          thumbnailStorageId: asset.row?.thumbnailStorageId ?? null,
           images,
           updatedAt: asset.row?.updatedAt ?? null,
         };
@@ -324,6 +367,13 @@ export const listAdmin = query({
           caption: asset.caption,
           isActive: asset.isActive,
           imageUrl: images[0]?.imageUrl ?? null,
+          originalUrl: images[0]?.originalUrl ?? null,
+          webUrl: images[0]?.webUrl ?? null,
+          thumbnailUrl: images[0]?.thumbnailUrl ?? null,
+          storageId: asset.row?.storageId ?? null,
+          originalStorageId: asset.row?.originalStorageId ?? null,
+          webStorageId: asset.row?.webStorageId ?? null,
+          thumbnailStorageId: asset.row?.thumbnailStorageId ?? null,
           images,
           hasImage: asset.hasImage,
           sliderActive: images.length > 1,
@@ -482,6 +532,11 @@ export const listUpcomingEventPublic = query({
       altText: slide.altText,
       caption: slide.caption ?? null,
       imageUrl: slide.imageUrl,
+      webUrl: slide.webUrl,
+      originalUrl: slide.originalUrl,
+      thumbnailUrl: slide.thumbnailUrl,
+      mobileImageUrl: slide.mobileImageUrl,
+      mobileWebUrl: slide.mobileWebUrl,
       sortOrder: slide.sortOrder ?? 0,
       createdAt: slide.createdAt,
       updatedAt: slide.updatedAt,

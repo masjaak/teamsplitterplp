@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   collectCriticalAnyApiReferences,
   collectGeneratedApiReferences,
+  collectMemberVerificationContractViolations,
   collectExportedFunctions,
   findMissingReferences,
 } from "./convex-contract-lib.mjs";
@@ -27,5 +28,17 @@ describe("critical Convex contract check", () => {
         "useQuery(api.profiles.getMemberVerificationCounts, {}); api.analytics.recordEvent;",
       ),
     ).toEqual(["profiles.getMemberVerificationCounts"]);
+  });
+
+  it("rejects untyped Member Verification contracts", () => {
+    expect(
+      collectMemberVerificationContractViolations(
+        "useQuery(anyApi.profiles.getMemberVerificationCounts) as unknown; type MutationResult = {}",
+      ),
+    ).toEqual([
+      "reintroduces anyApi.profiles",
+      "contains an unsafe cast",
+      "manually declares a backend mutation response",
+    ]);
   });
 });

@@ -1038,7 +1038,8 @@ function UpcomingEventSlideEditor({
         <div>
           <AssetImagePreview
             label={displayName}
-            imageUrl={slide.imageUrl}
+            imageUrl={slide.thumbnailUrl || slide.imageUrl}
+            webUrl={slide.webUrl || slide.imageUrl}
             recommendedRatio="16:7"
           />
           {!slide.hasImage ? (
@@ -1576,41 +1577,75 @@ function LandingAssetEditor({
 function AssetImagePreview({
   label,
   imageUrl,
+  webUrl,
   recommendedRatio,
 }: {
   label: string;
   imageUrl: string | null;
+  webUrl?: string | null;
   recommendedRatio: string;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   useEffect(() => setImageFailed(false), [imageUrl]);
   const aspectRatio = recommendedRatio.includes(":")
     ? recommendedRatio.replace(":", " / ")
     : "4 / 3";
 
   return (
-    <div
-      className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]"
-      style={{ aspectRatio }}
-    >
-      {imageUrl && !imageFailed ? (
-        <img
-          src={imageUrl}
-          alt=""
-          className="h-full w-full object-cover"
-          onError={() => setImageFailed(true)}
-        />
-      ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
-          <ImageIcon className="h-5 w-5" />
-          <span className="text-[10px] font-semibold leading-tight">{label} belum ada</span>
-          <span className="text-[10px] leading-tight">{recommendedRatio}</span>
+    <>
+      <div
+        className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] cursor-zoom-in group"
+        style={{ aspectRatio }}
+        onClick={() => {
+          if (imageUrl && !imageFailed) {
+            setIsPreviewOpen(true);
+          }
+        }}
+      >
+        {imageUrl && !imageFailed ? (
+          <img
+            src={imageUrl}
+            alt=""
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
+            <ImageIcon className="h-5 w-5" />
+            <span className="text-[10px] font-semibold leading-tight">{label} belum ada</span>
+            <span className="text-[10px] leading-tight">{recommendedRatio}</span>
+          </div>
+        )}
+        <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-[var(--ink)] shadow-sm">
+          {label}
+        </span>
+      </div>
+
+      {isPreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 transition-opacity duration-300"
+          onClick={() => setIsPreviewOpen(false)}
+        >
+          <div className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-2xl bg-[var(--surface-frame)] p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="absolute top-4 right-4 z-10 rounded-full bg-black/60 p-2 text-white hover:bg-black/80 transition-colors shadow"
+              onClick={() => setIsPreviewOpen(false)}
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={webUrl || imageUrl || ""}
+              alt={label}
+              className="max-h-[85vh] max-w-full rounded-lg object-contain"
+            />
+            <div className="mt-2 text-center text-xs font-semibold text-[var(--ink-muted)]">
+              {label} (Optimized Web Variant)
+            </div>
+          </div>
         </div>
       )}
-      <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-[var(--ink)]">
-        {label}
-      </span>
-    </div>
+    </>
   );
 }
 
