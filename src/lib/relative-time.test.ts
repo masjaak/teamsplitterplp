@@ -15,17 +15,27 @@ describe("formatRelativeTime", () => {
 
   it("formats hours for sub-day", () => {
     expect(formatRelativeTime(NOW - 60 * 60_000, NOW)).toBe("1 jam lalu");
-    expect(formatRelativeTime(NOW - 23 * 60 * 60_000, NOW)).toBe("23 jam lalu");
+    expect(formatRelativeTime(NOW - 23 * 60 * 60_000, NOW)).toBe(
+      "23 jam lalu",
+    );
   });
 
   it("formats days for sub-week", () => {
-    expect(formatRelativeTime(NOW - 24 * 60 * 60_000, NOW)).toBe("1 hari lalu");
-    expect(formatRelativeTime(NOW - 6 * 24 * 60 * 60_000, NOW)).toBe("6 hari lalu");
+    expect(formatRelativeTime(NOW - 24 * 60 * 60_000, NOW)).toBe(
+      "1 hari lalu",
+    );
+    expect(formatRelativeTime(NOW - 6 * 24 * 60 * 60_000, NOW)).toBe(
+      "6 hari lalu",
+    );
   });
 
   it("formats weeks for under 5 weeks", () => {
-    expect(formatRelativeTime(NOW - 7 * 24 * 60 * 60_000, NOW)).toBe("1 minggu lalu");
-    expect(formatRelativeTime(NOW - 4 * 7 * 24 * 60 * 60_000, NOW)).toBe("4 minggu lalu");
+    expect(formatRelativeTime(NOW - 7 * 24 * 60 * 60_000, NOW)).toBe(
+      "1 minggu lalu",
+    );
+    expect(formatRelativeTime(NOW - 4 * 7 * 24 * 60 * 60_000, NOW)).toBe(
+      "4 minggu lalu",
+    );
   });
 
   it("falls back to absolute date for >=5 weeks", () => {

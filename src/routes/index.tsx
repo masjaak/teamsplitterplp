@@ -44,7 +44,9 @@ export const Route = createFileRoute("/")({
       },
       { name: "robots", content: "index, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pakloginpak.web.id/" }],
+    links: [
+      { rel: "canonical", href: "https://www.pakloginpak.web.id/" },
+    ],
   }),
   component: HomeRoute,
 });

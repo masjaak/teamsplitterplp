@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { derivePlayerMatchResult, type PlayerMatchResult } from "./player-match-result";
+import {
+  derivePlayerMatchResult,
+  type PlayerMatchResult,
+} from "./player-match-result";
 
 // State machine for the Player Card result mode:
 //
@@ -37,7 +40,8 @@ const codes: Record<string, string> = {
   "Panik Recall": "PR",
   "Cicilan Savage": "CS",
 };
-const resolveCode = (name?: string) => (name ? (codes[name] ?? name) : "");
+const resolveCode = (name?: string) =>
+  name ? codes[name] ?? name : "";
 
 describe("derivePlayerMatchResult — state machine", () => {
   const baseInput = {

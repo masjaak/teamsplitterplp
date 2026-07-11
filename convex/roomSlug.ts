@@ -72,7 +72,9 @@ export function normalizeRoomSlug(raw: string): string {
   return collapsed.replace(/^-+|-+$/g, "");
 }
 
-export type SlugValidation = { ok: true } | { ok: false; error: string };
+export type SlugValidation =
+  | { ok: true }
+  | { ok: false; error: string };
 
 /**
  * Validate a slug's shape + length + reserved-list membership.

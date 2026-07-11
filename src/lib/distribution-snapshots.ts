@@ -107,11 +107,14 @@ export interface PublishInput {
 
 export async function publishSnapshot(input: PublishInput): Promise<string> {
   const { data, members, ...rest } = input;
-  return await adminMutation<Record<string, unknown>, string>(api.distributionSnapshots.publish, {
-    ...rest,
-    data: JSON.stringify(data),
-    ...(members ? { members: JSON.stringify(members) } : {}),
-  });
+  return await adminMutation<Record<string, unknown>, string>(
+    api.distributionSnapshots.publish,
+    {
+      ...rest,
+      data: JSON.stringify(data),
+      ...(members ? { members: JSON.stringify(members) } : {}),
+    },
+  );
 }
 
 export async function archiveSnapshot(id: string): Promise<void> {

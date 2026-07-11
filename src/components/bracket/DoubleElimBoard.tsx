@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import type { BracketMatchRow } from "@/lib/brackets";
 import type { Player } from "@/lib/players";
-import { BracketBoardView, type BracketBoardViewMode } from "@/components/bracket/BracketBoardView";
+import {
+  BracketBoardView,
+  type BracketBoardViewMode,
+} from "@/components/bracket/BracketBoardView";
 
 // Esports-style double-elimination board: Winner Bracket on top, Lower
 // Bracket below, Grand Final at the end. Each section reuses the polished
@@ -47,7 +50,9 @@ export function DoubleElimBoard({
     <div className="space-y-4">
       {sections.map((s) => (
         <section key={s.key}>
-          <h3 className="mb-2 text-sm font-semibold tracking-wide text-[var(--ink)]">{s.label}</h3>
+          <h3 className="mb-2 text-sm font-semibold tracking-wide text-[var(--ink)]">
+            {s.label}
+          </h3>
           <BracketBoardView
             matches={s.matches}
             players={players}
@@ -58,7 +63,11 @@ export function DoubleElimBoard({
             onTeamClick={onTeamClick}
             suppressLegacyNotice
             compact={s.key === "loser"}
-            labelForRound={s.key === "grand_final" ? () => "Final" : (round) => `Round ${round}`}
+            labelForRound={
+              s.key === "grand_final"
+                ? () => "Final"
+                : (round) => `Round ${round}`
+            }
           />
         </section>
       ))}

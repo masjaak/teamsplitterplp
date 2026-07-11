@@ -543,16 +543,10 @@ export default defineSchema({
     altText: v.string(),
     caption: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
-    originalStorageId: v.optional(v.id("_storage")),
-    webStorageId: v.optional(v.id("_storage")),
-    thumbnailStorageId: v.optional(v.id("_storage")),
     images: v.optional(
       v.array(
         v.object({
           storageId: v.id("_storage"),
-          originalStorageId: v.optional(v.id("_storage")),
-          webStorageId: v.optional(v.id("_storage")),
-          thumbnailStorageId: v.optional(v.id("_storage")),
           alt: v.optional(v.string()),
           caption: v.optional(v.string()),
           sortOrder: v.number(),
@@ -578,20 +572,6 @@ export default defineSchema({
     completedAt: v.number(),
     completedBy: v.optional(v.string()),
   }).index("by_migrationKey", ["migrationKey"]),
-
-  storageAuditHistory: defineTable({
-    previousStorageId: v.optional(v.id("_storage")),
-    newStorageId: v.id("_storage"),
-    replacedBy: v.string(),
-    replacedAt: v.number(),
-    originalSize: v.optional(v.number()),
-    optimizedSize: v.optional(v.number()),
-    contentType: v.optional(v.string()),
-    documentId: v.string(),
-    table: v.string(),
-    field: v.string(),
-    slotKey: v.optional(v.string()),
-  }),
 
   analyticsEvents: defineTable({
     eventType: v.union(v.literal("landing_view"), v.literal("app_open"), v.literal("sign_in_seen")),
@@ -651,9 +631,6 @@ export default defineSchema({
     // Hero banner shown on the Home tab — admin uploads via Convex
     // storage, frontend resolves storageId → public URL.
     heroImageStorageId: v.optional(v.id("_storage")),
-    heroImageOriginalStorageId: v.optional(v.id("_storage")),
-    heroImageWebStorageId: v.optional(v.id("_storage")),
-    heroImageThumbnailStorageId: v.optional(v.id("_storage")),
     // Short intro paragraph about Pak Login Pak.
     introText: v.optional(v.string()),
     // List of sosmed accounts. Frontend renders one card per entry.
@@ -672,9 +649,6 @@ export default defineSchema({
     // Season 1 champion showcase — photo + caption. Set by admin
     // after each tournament finalizes.
     championPhotoStorageId: v.optional(v.id("_storage")),
-    championPhotoOriginalStorageId: v.optional(v.id("_storage")),
-    championPhotoWebStorageId: v.optional(v.id("_storage")),
-    championPhotoThumbnailStorageId: v.optional(v.id("_storage")),
     championTeamName: v.optional(v.string()),
     championCaption: v.optional(v.string()),
     // Homepage slider directly below the Home hero banner.
@@ -685,13 +659,7 @@ export default defineSchema({
           title: v.string(),
           subtitle: v.optional(v.string()),
           imageStorageId: v.optional(v.id("_storage")),
-          imageOriginalStorageId: v.optional(v.id("_storage")),
-          imageWebStorageId: v.optional(v.id("_storage")),
-          imageThumbnailStorageId: v.optional(v.id("_storage")),
           mobileImageStorageId: v.optional(v.id("_storage")),
-          mobileImageOriginalStorageId: v.optional(v.id("_storage")),
-          mobileImageWebStorageId: v.optional(v.id("_storage")),
-          mobileImageThumbnailStorageId: v.optional(v.id("_storage")),
           badge: v.optional(v.string()),
           ctaLabel: v.optional(v.string()),
           ctaHref: v.optional(v.string()),
@@ -715,13 +683,7 @@ export default defineSchema({
           subtitle: v.optional(v.string()),
           championTeamName: v.string(),
           imageStorageId: v.optional(v.id("_storage")),
-          imageOriginalStorageId: v.optional(v.id("_storage")),
-          imageWebStorageId: v.optional(v.id("_storage")),
-          imageThumbnailStorageId: v.optional(v.id("_storage")),
           mobileImageStorageId: v.optional(v.id("_storage")),
-          mobileImageOriginalStorageId: v.optional(v.id("_storage")),
-          mobileImageWebStorageId: v.optional(v.id("_storage")),
-          mobileImageThumbnailStorageId: v.optional(v.id("_storage")),
           ctaLabel: v.optional(v.string()),
           ctaHref: v.optional(v.string()),
           isActive: v.boolean(),

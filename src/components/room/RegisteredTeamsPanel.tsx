@@ -26,8 +26,13 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
   const [open, setOpen] = useState<RegisteredTeam | null>(null);
   const [busy, setBusy] = useState(false);
   const [renameTo, setRenameTo] = useState("");
-  const claimedNames = useMemo(() => new Set(teams.map((t) => t.teamName.toLowerCase())), [teams]);
-  const availableForRename = BRANDED_TEAMS.filter((b) => !claimedNames.has(b.name.toLowerCase()));
+  const claimedNames = useMemo(
+    () => new Set(teams.map((t) => t.teamName.toLowerCase())),
+    [teams],
+  );
+  const availableForRename = BRANDED_TEAMS.filter(
+    (b) => !claimedNames.has(b.name.toLowerCase()),
+  );
 
   const stats = [
     { label: "Registered Teams", value: comp.registeredTeams, icon: Shield },
@@ -201,10 +206,7 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
                 <RosterList title={`Pemain Inti (${open.mains.length})`} players={open.mains} />
                 {open.reserves.length > 0 && (
                   <div className="mt-5">
-                    <RosterList
-                      title={`Cadangan (${open.reserves.length})`}
-                      players={open.reserves}
-                    />
+                    <RosterList title={`Cadangan (${open.reserves.length})`} players={open.reserves} />
                   </div>
                 )}
               </div>
@@ -303,10 +305,7 @@ function TeamRegistrationSummary({ teams }: { teams: RegisteredTeam[] }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {items.map((it) => (
-        <div
-          key={it.label}
-          className="rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3"
-        >
+        <div key={it.label} className="rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3">
           <p className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
             {it.label}
           </p>

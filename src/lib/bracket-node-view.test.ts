@@ -71,7 +71,10 @@ describe("getMatchNodeView", () => {
   });
 
   it("Upcoming match with one slot waiting (next round before previous finishes)", () => {
-    const v = getMatchNodeView(m({ teamAName: "Ronda Midlane", teamBName: undefined }), []);
+    const v = getMatchNodeView(
+      m({ teamAName: "Ronda Midlane", teamBName: undefined }),
+      [],
+    );
     expect(v.kind).toBe("upcoming");
     expect(v.teamAName).toBe("Ronda Midlane");
     expect(v.teamBName).toBe("");
@@ -184,7 +187,10 @@ describe("getMatchNodeView", () => {
   });
 
   it("matchNumber + round always echoed for label rendering", () => {
-    const v = getMatchNodeView(m({ matchNumber: 7, round: 3, teamAName: "X", teamBName: "Y" }), []);
+    const v = getMatchNodeView(
+      m({ matchNumber: 7, round: 3, teamAName: "X", teamBName: "Y" }),
+      [],
+    );
     expect(v.matchNumber).toBe(7);
     expect(v.round).toBe(3);
   });

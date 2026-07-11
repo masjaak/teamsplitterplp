@@ -4,26 +4,25 @@ export const Route = createFileRoute("/komunitas-mobile-legends-bapak-bapak")({
   head: () => {
     const canonical = "https://www.pakloginpak.web.id/komunitas-mobile-legends-bapak-bapak";
     const title = "Komunitas Mobile Legends Bapak-Bapak — Pak Login Pak";
-    const description =
-      "Tempat mabar MLBB khusus bapak-bapak dan dewasa di Indonesia. Main santai, komunikasi rapi, no toxic, dan anti drama.";
-
+    const description = "Tempat mabar MLBB khusus bapak-bapak dan dewasa di Indonesia. Main santai, komunikasi rapi, no toxic, dan anti drama.";
+    
     const faqs = [
       {
         q: "Apakah komunitas ini hanya untuk bapak-bapak?",
-        a: "Meskipun nama kami Pak Login Pak, komunitas ini terbuka untuk siapa saja pemain dewasa atau yang berpikiran dewasa yang menginginkan suasana mabar tanpa toxic dan drama.",
+        a: "Meskipun nama kami Pak Login Pak, komunitas ini terbuka untuk siapa saja pemain dewasa atau yang berpikiran dewasa yang menginginkan suasana mabar tanpa toxic dan drama."
       },
       {
         q: "Apakah pemain kasual boleh bergabung?",
-        a: "Sangat boleh! Komunitas kami didominasi oleh pemain kasual dan pekerja yang bermain untuk hiburan setelah seharian bekerja.",
+        a: "Sangat boleh! Komunitas kami didominasi oleh pemain kasual dan pekerja yang bermain untuk hiburan setelah seharian bekerja."
       },
       {
         q: "Apakah komunitas ini fokus push rank atau seru-seruan?",
-        a: "Kami memprioritaskan keseruan dan kebersamaan. Kami tetap berusaha menang dan bermain serius di setiap game, namun tidak pernah menyalahkan satu sama lain.",
+        a: "Kami memprioritaskan keseruan dan kebersamaan. Kami tetap berusaha menang dan bermain serius di setiap game, namun tidak pernah menyalahkan satu sama lain."
       },
       {
         q: "Di mana bisa memantau update komunitas?",
-        a: "Update terbaru turnamen, mabar, dan distribusi anggota bisa dipantau langsung di web ini serta melalui grup WhatsApp & Discord resmi kami.",
-      },
+        a: "Update terbaru turnamen, mabar, dan distribusi anggota bisa dipantau langsung di web ini serta melalui grup WhatsApp & Discord resmi kami."
+      }
     ];
 
     const jsonLd = {
@@ -80,15 +79,17 @@ export const Route = createFileRoute("/komunitas-mobile-legends-bapak-bapak")({
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: "https://www.pakloginpak.web.id/og-image.png" },
-        { name: "robots", content: "index, follow" },
+        { name: "robots", content: "index, follow" }
       ],
-      links: [{ rel: "canonical", href: canonical }],
+      links: [
+        { rel: "canonical", href: canonical }
+      ],
       scripts: [
         {
           children: JSON.stringify(jsonLd),
           type: "application/ld+json",
-        },
-      ],
+        }
+      ]
     };
   },
   component: KomunitasBapakBapakPage,
@@ -108,9 +109,8 @@ function KomunitasBapakBapakPage() {
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
             Kami memahami bahwa gamer dewasa memiliki keterbatasan waktu dan prioritas yang berbeda.
             Pak Login Pak hadir sebagai oase bagi para pemain Mobile Legends dewasa yang rindu akan
-            suasana bermain game yang santai, bebas dari toxic child, makian, dan perdebatan tidak
-            penting. Di sini, kalah ataupun menang tetap disambut dengan canda tawa hangat khas
-            bapak-bapak.
+            suasana bermain game yang santai, bebas dari toxic child, makian, dan perdebatan tidak penting.
+            Di sini, kalah ataupun menang tetap disambut dengan canda tawa hangat khas bapak-bapak.
           </p>
         </section>
 
@@ -119,18 +119,17 @@ function KomunitasBapakBapakPage() {
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
             Komunitas kami terdiri dari para bapak, pekerja kantoran, wirausahawan, profesional,
             hingga mahasiswa tingkat akhir yang menyukai Mobile Legends. Kami menyatukan pemain dari
-            berbagai daerah di Indonesia dengan latar belakang berbeda, namun dipersatukan oleh
-            keinginan bermain game secara sehat dan menghibur.
+            berbagai daerah di Indonesia dengan latar belakang berbeda, namun dipersatukan oleh keinginan
+            bermain game secara sehat dan menghibur.
           </p>
         </section>
 
         <section className="soft-card p-6 sm:p-8 space-y-4">
           <h2 className="text-lg font-bold text-[var(--ink)]">Sistem Mabar Rapi & Terstruktur</h2>
           <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Agar sesi mabar berjalan lancar dan berimbang, kami menggunakan sistem otomatis yang
-            membantu membagi tim berdasarkan tier rank (Mythic, Legend, Epic) dan role favorit.
-            Tidak ada lagi rebutan role hyper atau roamer. Semua terbagi adil dengan sistem
-            auto-balance andalan kami.
+            Agar sesi mabar berjalan lancar dan berimbang, kami menggunakan sistem otomatis yang membantu
+            membagi tim berdasarkan tier rank (Mythic, Legend, Epic) dan role favorit. Tidak ada lagi rebutan
+            role hyper atau roamer. Semua terbagi adil dengan sistem auto-balance andalan kami.
           </p>
         </section>
 
@@ -142,9 +141,7 @@ function KomunitasBapakBapakPage() {
                 Apakah komunitas ini hanya untuk bapak-bapak?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Meskipun nama kami Pak Login Pak, komunitas ini terbuka untuk siapa saja pemain
-                dewasa atau yang berpikiran dewasa yang menginginkan suasana mabar tanpa toxic dan
-                drama.
+                Meskipun nama kami Pak Login Pak, komunitas ini terbuka untuk siapa saja pemain dewasa atau yang berpikiran dewasa yang menginginkan suasana mabar tanpa toxic dan drama.
               </p>
             </details>
             <details className="border-b border-[var(--line)] pb-3">
@@ -152,8 +149,7 @@ function KomunitasBapakBapakPage() {
                 Apakah pemain kasual boleh bergabung?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Sangat boleh! Komunitas kami didominasi oleh pemain kasual dan pekerja yang bermain
-                untuk hiburan setelah seharian bekerja.
+                Sangat boleh! Komunitas kami didominasi oleh pemain kasual dan pekerja yang bermain untuk hiburan setelah seharian bekerja.
               </p>
             </details>
             <details className="border-b border-[var(--line)] pb-3">
@@ -161,8 +157,7 @@ function KomunitasBapakBapakPage() {
                 Apakah komunitas ini fokus push rank atau seru-seruan?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Kami memprioritaskan keseruan dan kebersamaan. Kami tetap berusaha menang dan
-                bermain serius di setiap game, namun tidak pernah menyalahkan satu sama lain.
+                Kami memprioritaskan keseruan dan kebersamaan. Kami tetap berusaha menang dan bermain serius di setiap game, namun tidak pernah menyalahkan satu sama lain.
               </p>
             </details>
             <details className="pb-3">
@@ -170,8 +165,7 @@ function KomunitasBapakBapakPage() {
                 Di mana bisa memantau update komunitas?
               </summary>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Update terbaru turnamen, mabar, dan distribusi anggota bisa dipantau langsung di web
-                ini serta melalui grup WhatsApp & Discord resmi kami.
+                Update terbaru turnamen, mabar, dan distribusi anggota bisa dipantau langsung di web ini serta melalui grup WhatsApp & Discord resmi kami.
               </p>
             </details>
           </div>
@@ -180,15 +174,9 @@ function KomunitasBapakBapakPage() {
         <div className="flex flex-col gap-2 pt-4">
           <h3 className="text-sm font-bold text-[var(--ink)]">Halaman Terkait:</h3>
           <div className="flex flex-wrap gap-2">
-            <Link to="/" className="soft-button-secondary">
-              Beranda
-            </Link>
-            <Link to="/turnamen-mlbb-komunitas" className="soft-button-secondary">
-              Turnamen MLBB
-            </Link>
-            <Link to="/mabar-mlbb-malam" className="soft-button-secondary">
-              Mabar MLBB Malam
-            </Link>
+            <Link to="/" className="soft-button-secondary">Beranda</Link>
+            <Link to="/turnamen-mlbb-komunitas" className="soft-button-secondary">Turnamen MLBB</Link>
+            <Link to="/mabar-mlbb-malam" className="soft-button-secondary">Mabar MLBB Malam</Link>
           </div>
         </div>
       </div>

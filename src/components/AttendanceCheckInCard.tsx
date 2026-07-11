@@ -19,7 +19,11 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { CheckCircle2, Clock, ShieldAlert, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
-import { deriveAttendanceState, type AttendanceRecord, type Rsvp } from "@/lib/attendance-state";
+import {
+  deriveAttendanceState,
+  type AttendanceRecord,
+  type Rsvp,
+} from "@/lib/attendance-state";
 import { extractErrorMessage } from "@/lib/errors";
 
 type Props = {
@@ -35,12 +39,16 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
 
   const myRsvp = useQuery(
     anyApi.tournamentResponses.getMyResponse,
-    isLoaded && user ? { clerkUserId: user.id, roomId: roomId as never } : "skip",
+    isLoaded && user
+      ? { clerkUserId: user.id, roomId: roomId as never }
+      : "skip",
   ) as RsvpResult | undefined;
 
   const myAttendance = useQuery(
     anyApi.attendance.getMyAttendance,
-    isLoaded && user ? { clerkUserId: user.id, roomId: roomId as never } : "skip",
+    isLoaded && user
+      ? { clerkUserId: user.id, roomId: roomId as never }
+      : "skip",
   ) as AttendanceRecord | undefined;
 
   const selfCheckIn = useMutation(anyApi.attendance.selfCheckIn);
@@ -78,7 +86,9 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
         roomId: roomId as never,
       });
       toast.success(
-        result.status === "late" ? "Hadir tercatat (terlambat)." : "Hadir tercatat. Mantap pak.",
+        result.status === "late"
+          ? "Hadir tercatat (terlambat)."
+          : "Hadir tercatat. Mantap pak.",
       );
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal check-in."));
@@ -106,7 +116,9 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
           <div
             className={
               "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " +
-              (isMissing ? "bg-amber-500/20 text-amber-700" : "bg-emerald-500/20 text-emerald-700")
+              (isMissing
+                ? "bg-amber-500/20 text-amber-700"
+                : "bg-emerald-500/20 text-emerald-700")
             }
           >
             {isMissing ? (
@@ -119,7 +131,9 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
             <p className="text-sm font-bold text-[var(--ink)]">
               {isMissing ? "Match udah mulai" : "Lu di-roster expected"}
             </p>
-            <p className="mt-1 text-xs text-[var(--ink-secondary)]">{state.reason}</p>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              {state.reason}
+            </p>
           </div>
         </div>
         <button
@@ -170,8 +184,12 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
             <ShieldAlert className="h-5 w-5" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[var(--ink)]">Absent (excused)</p>
-            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{state.reason}</p>
+            <p className="text-sm font-bold text-[var(--ink)]">
+              Absent (excused)
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+              {state.reason}
+            </p>
           </div>
         </div>
       </section>
@@ -187,7 +205,9 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-red-700">Tidak hadir</p>
-          <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{state.reason}</p>
+          <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+            {state.reason}
+          </p>
         </div>
       </div>
     </section>

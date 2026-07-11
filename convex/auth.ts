@@ -1,9 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { action, mutation, query, internalMutation, internalQuery } from "./_generated/server";
-import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
-import { evaluatePinAttemptRateLimit, PIN_RATE_LIMIT_WINDOW_MS } from "./pin_rate_limit";
+import {
+  evaluatePinAttemptRateLimit,
+  PIN_RATE_LIMIT_WINDOW_MS,
+} from "./pin_rate_limit";
 
 // Convex action runtime exposes Web Crypto and process.env, but the
 // `convex/tsconfig.json` doesn't pull in node/dom typings — declare
@@ -91,10 +93,7 @@ export const verifyAdminPin = action({
     pin: v.string(),
     label: v.optional(v.string()),
   },
-  handler: async (
-    _ctx,
-    _args,
-  ): Promise<{
+  handler: async (_ctx, _args): Promise<{
     token: string;
     expiresAt: number;
   }> => {
@@ -103,7 +102,9 @@ export const verifyAdminPin = action({
     // exported (callsites + types still reference it) but always
     // rejects so an attacker who knows the PIN can't curl their way
     // past the new password gate.
-    throw new ConvexError("Login PIN dinonaktifkan. Pakai username + password di /admin.");
+    throw new ConvexError(
+      "Login PIN dinonaktifkan. Pakai username + password di /admin.",
+    );
   },
 });
 
@@ -185,6 +186,7 @@ export const _logPinAttempt = internalMutation({
     return null;
   },
 });
+
 
 // ---------------------------------------------------------------------------
 // Admin ACCOUNTS — username + self-chosen password (PBKDF2-SHA256).
@@ -291,18 +293,16 @@ export const loginAdmin = action({
     const decision = evaluatePinAttemptRateLimit(recent, Date.now());
     if (!decision.allowed) {
       const minutes = Math.max(1, Math.ceil(decision.retryAfterMs / 60_000));
-      throw new ConvexError(`Terlalu banyak percobaan login. Coba lagi dalam ~${minutes} menit.`);
+      throw new ConvexError(
+        `Terlalu banyak percobaan login. Coba lagi dalam ~${minutes} menit.`,
+      );
     }
 
     const admin = (await ctx.runQuery(internal.auth._getAdminByUsername, {
       username: u,
-    })) as {
-      _id: Id<"admins">;
-      passwordHash: string;
-      salt: string;
-      iterations: number;
-      label: string;
-    } | null;
+    })) as
+      | { _id: Id<"admins">; passwordHash: string; salt: string; iterations: number; label: string }
+      | null;
 
     // Always run a hash (dummy when no such user) to avoid user-enumeration
     // via response timing.
@@ -359,6 +359,7 @@ export const _touchAdminLogin = internalMutation({
     return null;
   },
 });
+
 
 /**
  * Resolve the admin account associated with the current session token.

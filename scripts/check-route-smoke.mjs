@@ -47,9 +47,7 @@ async function waitForUrl(url, label, timeoutMs = 30000) {
     }
     await delay(200);
   }
-  throw new Error(
-    `${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`,
-  );
+  throw new Error(`${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`);
 }
 
 function createCdpClient(webSocketUrl) {
@@ -111,9 +109,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
       events.push(`console.error: ${formatConsoleArguments(params.args)}`);
     }
     if (method === "Runtime.exceptionThrown") {
-      events.push(
-        `uncaught page error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`,
-      );
+      events.push(`uncaught page error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
     }
     if (method === "Network.requestWillBeSent") {
       requestUrls.set(params.requestId, params.request.url);
@@ -171,9 +167,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
 
 const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chrome) {
-  console.error(
-    "❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.",
-  );
+  console.error("❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.");
   process.exit(1);
 }
 
@@ -186,15 +180,11 @@ let browser;
 
 try {
   if (previewPort) {
-    preview = spawn(
-      "npm",
-      ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)],
-      {
-        cwd: process.cwd(),
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: process.platform !== "win32",
-      },
-    );
+    preview = spawn("npm", ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)], {
+      cwd: process.cwd(),
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    });
     await waitForUrl(baseUrl, "production preview");
   } else {
     await waitForUrl(baseUrl, "configured smoke target");

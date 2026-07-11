@@ -46,15 +46,12 @@ class MemberVerificationErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
-    console.error(
-      "[Member Verification] profiles.listMemberVerificationProfiles query/render failed",
-      {
-        error,
-        stack: error instanceof Error ? error.stack : undefined,
-        componentStack: info.componentStack,
-        dataState: getLatestMemberVerificationDebugState(),
-      },
-    );
+    console.error("[Member Verification] profiles.listMemberVerificationProfiles query/render failed", {
+      error,
+      stack: error instanceof Error ? error.stack : undefined,
+      componentStack: info.componentStack,
+      dataState: getLatestMemberVerificationDebugState(),
+    });
   }
 
   render() {

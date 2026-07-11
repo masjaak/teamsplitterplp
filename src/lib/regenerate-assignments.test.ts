@@ -89,7 +89,9 @@ describe("regenerateTeamAssignments — stale-team-name regression", () => {
   });
 
   it("propagates errors from clearAssignments", async () => {
-    const clearAssignments = vi.fn().mockRejectedValue(new Error("clear failed"));
+    const clearAssignments = vi
+      .fn()
+      .mockRejectedValue(new Error("clear failed"));
     const assignAssignments = vi.fn();
     await expect(
       regenerateTeamAssignments("R", [], {
@@ -104,12 +106,15 @@ describe("regenerateTeamAssignments — stale-team-name regression", () => {
 
   it("propagates errors from assignAssignments", async () => {
     const clearAssignments = vi.fn().mockResolvedValue(undefined);
-    const assignAssignments = vi.fn().mockRejectedValue(new Error("assign failed"));
+    const assignAssignments = vi
+      .fn()
+      .mockRejectedValue(new Error("assign failed"));
     await expect(
-      regenerateTeamAssignments("R", [{ playerId: "p1", teamName: "RM" }], {
-        clearAssignments,
-        assignAssignments,
-      }),
+      regenerateTeamAssignments(
+        "R",
+        [{ playerId: "p1", teamName: "RM" }],
+        { clearAssignments, assignAssignments },
+      ),
     ).rejects.toThrow("assign failed");
   });
 });

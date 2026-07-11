@@ -6,7 +6,10 @@ import {
   CarouselItem,
   type CarouselApi,
 } from "@/components/ui/carousel";
-import { initialUpcomingImageLoadState, transitionUpcomingImageLoad } from "./upcomingImageLoading";
+import {
+  initialUpcomingImageLoadState,
+  transitionUpcomingImageLoad,
+} from "./upcomingImageLoading";
 
 export type PublicUpcomingEventSlide = {
   id: string;
@@ -16,9 +19,6 @@ export type PublicUpcomingEventSlide = {
   altText: string;
   caption: string | null;
   imageUrl: string;
-  webUrl?: string;
-  mobileImageUrl?: string | null;
-  mobileWebUrl?: string | null;
   sortOrder: number;
 };
 
@@ -32,24 +32,17 @@ function UpcomingEventSlideCard({
   shouldLoad: boolean;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const desktopUrl = slide.webUrl || slide.imageUrl;
-  const mobileUrl = slide.mobileWebUrl || slide.mobileImageUrl || desktopUrl;
-  const hasImage = Boolean(desktopUrl) && !imageFailed;
+  const hasImage = Boolean(slide.imageUrl) && !imageFailed;
   return (
     <article className="upcoming-carousel-slide" data-tone={index % 2 === 0 ? "warm" : "prestige"}>
       {hasImage && shouldLoad ? (
-        <picture>
-          {mobileUrl && mobileUrl !== desktopUrl && (
-            <source media="(max-width: 640px)" srcSet={mobileUrl} />
-          )}
-          <img
-            src={desktopUrl}
-            alt={slide.altText}
-            className="upcoming-carousel-image"
-            loading={index === 0 ? "eager" : "lazy"}
-            onError={() => setImageFailed(true)}
-          />
-        </picture>
+        <img
+          src={slide.imageUrl}
+          alt={slide.altText}
+          className="upcoming-carousel-image"
+          loading={index === 0 ? "eager" : "lazy"}
+          onError={() => setImageFailed(true)}
+        />
       ) : shouldLoad ? (
         <div className="upcoming-carousel-placeholder">
           <div className="upcoming-carousel-placeholder-badge">
@@ -154,10 +147,7 @@ export function UpcomingEventCarousel({
               <UpcomingEventSlideCard
                 slide={slide}
                 index={index}
-                shouldLoad={
-                  imageLoadState.loadedIndexes.includes(index) ||
-                  index === (activeIndex + 1) % safeSlides.length
-                }
+                shouldLoad={imageLoadState.loadedIndexes.includes(index)}
               />
             </CarouselItem>
           ))}

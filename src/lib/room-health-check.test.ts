@@ -77,7 +77,9 @@ describe("getRoomHealthCheck", () => {
     const out = getRoomHealthCheck({
       room: ROOM,
       players: [...fiveActive("RM"), ...fiveActive("PSG")],
-      matches: [makeMatch({ teamAName: "RM", teamBName: "PSG" })],
+      matches: [
+        makeMatch({ teamAName: "RM", teamBName: "PSG" }),
+      ],
     });
     expect(out.overall).toBe("ok");
   });
@@ -139,7 +141,9 @@ describe("getRoomHealthCheck", () => {
     });
     const dup = out.checks.find((c) => c.id === "duplicate-nicknames");
     expect(dup?.severity).toBe("warning");
-    expect(dup?.details?.some((d) => d.toLowerCase().includes("lancelot"))).toBe(true);
+    expect(dup?.details?.some((d) => d.toLowerCase().includes("lancelot"))).toBe(
+      true,
+    );
     expect(out.overall).toBe("warning");
   });
 
@@ -178,7 +182,11 @@ describe("getRoomHealthCheck", () => {
   it("MVP belongs to a team NOT in this match → warning (mvp-stale)", () => {
     const out = getRoomHealthCheck({
       room: ROOM,
-      players: [...fiveActive("RM"), ...fiveActive("PSG"), p({ id: "outsider", team_name: "BVB" })],
+      players: [
+        ...fiveActive("RM"),
+        ...fiveActive("PSG"),
+        p({ id: "outsider", team_name: "BVB" }),
+      ],
       matches: [
         makeMatch({
           teamAName: "RM",
@@ -212,7 +220,9 @@ describe("getRoomHealthCheck", () => {
     const out = getRoomHealthCheck({
       room: { ...ROOM, maxPlayers: 6 },
       // 7 valid players in a 6-cap room (legacy data leak)
-      players: Array.from({ length: 7 }, (_, i) => p({ id: `p${i}`, nickname: `p${i}` })),
+      players: Array.from({ length: 7 }, (_, i) =>
+        p({ id: `p${i}`, nickname: `p${i}` }),
+      ),
       matches: [],
     });
     const cap = out.checks.find((c) => c.id === "over-capacity");
@@ -223,7 +233,9 @@ describe("getRoomHealthCheck", () => {
   it("validPlayerCount == maxPlayers → ok (over-capacity=ok)", () => {
     const out = getRoomHealthCheck({
       room: { ...ROOM, maxPlayers: 5 },
-      players: Array.from({ length: 5 }, (_, i) => p({ id: `p${i}`, nickname: `p${i}` })),
+      players: Array.from({ length: 5 }, (_, i) =>
+        p({ id: `p${i}`, nickname: `p${i}` }),
+      ),
       matches: [],
     });
     const cap = out.checks.find((c) => c.id === "over-capacity");
@@ -269,8 +281,12 @@ describe("getRoomHealthCheck", () => {
       matches: [],
     });
     expect(out.overall).toBe("error");
-    expect(out.checks.find((c) => c.id === "team-overflow")?.severity).toBe("error");
-    expect(out.checks.find((c) => c.id === "duplicate-nicknames")?.severity).toBe("warning");
+    expect(out.checks.find((c) => c.id === "team-overflow")?.severity).toBe(
+      "error",
+    );
+    expect(
+      out.checks.find((c) => c.id === "duplicate-nicknames")?.severity,
+    ).toBe("warning");
   });
 
   it("checks list is stable across calls (deterministic order, all ids present)", () => {

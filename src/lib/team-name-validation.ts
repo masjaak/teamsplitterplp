@@ -25,12 +25,13 @@
  */
 export const TEAM_NAME_MAX_LENGTH = 64;
 
-export type TeamNameValidation = { ok: true; cleaned: string } | { ok: false; message: string };
+export type TeamNameValidation =
+  | { ok: true; cleaned: string }
+  | { ok: false; message: string };
 
 // Reject ASCII control characters (0x00–0x1F + 0x7F). Newlines and tabs
 // fall in this range. We deliberately do NOT strip them — visible
 // rejection beats silent normalisation so admin notices the bad paste.
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 
 export function validateTeamName(input: unknown): TeamNameValidation {

@@ -5,10 +5,7 @@ const source = readFileSync(
   new URL("../features/landing/LandingPage.tsx", import.meta.url),
   "utf8",
 );
-const navSource = readFileSync(
-  new URL("../features/landing/publicNav.ts", import.meta.url),
-  "utf8",
-);
+const navSource = readFileSync(new URL("../features/landing/publicNav.ts", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), "utf8");
 

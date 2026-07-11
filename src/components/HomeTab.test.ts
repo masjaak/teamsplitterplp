@@ -25,7 +25,8 @@ vi.mock("@tanstack/react-router", async () => {
       children: React.ReactNode;
       to?: string;
       href?: string;
-    }) => ReactModule.createElement("a", { href: to ?? href ?? "#", ...props }, children),
+    }) =>
+      ReactModule.createElement("a", { href: to ?? href ?? "#", ...props }, children),
   };
 });
 
@@ -49,9 +50,15 @@ vi.mock("./home/HomepageAutoCarousel", () => ({
       "div",
       { "data-home-carousel-mock": "true" },
       slides.map((slide, index) =>
-        React.createElement("div", { key: index }, renderSlide(slide, index)),
+        React.createElement(
+          "div",
+          { key: index },
+          renderSlide(slide, index),
+        ),
       ),
-      slides.length > 1 ? React.createElement("div", { "data-home-carousel-dots": "true" }) : null,
+      slides.length > 1
+        ? React.createElement("div", { "data-home-carousel-dots": "true" })
+        : null,
     ),
 }));
 
@@ -60,8 +67,9 @@ vi.mock("@/lib/member-display-name", () => ({
 }));
 
 vi.mock("@/lib/homepage-slides", async () => {
-  const actual =
-    await vi.importActual<typeof import("../lib/homepage-slides")>("../lib/homepage-slides");
+  const actual = await vi.importActual<typeof import("../lib/homepage-slides")>(
+    "../lib/homepage-slides",
+  );
   return actual;
 });
 
@@ -305,7 +313,9 @@ describe("HomeTab homepage content", () => {
     });
 
     expect(html).toMatch(/data-home-slide-badge="event"[^>]*>CHARITY MATCH</);
-    expect(html).toMatch(/data-home-slide-title="event"[^>]*>Charity Match oleh Tim Anomali</);
+    expect(html).toMatch(
+      /data-home-slide-title="event"[^>]*>Charity Match oleh Tim Anomali</,
+    );
     expect(html).not.toMatch(
       /data-home-slide-subtitle="event"[^>]*>Charity Match oleh Tim Anomali</,
     );

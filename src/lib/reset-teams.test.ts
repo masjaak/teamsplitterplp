@@ -28,34 +28,46 @@ describe("resetTeamsForRoom — state-machine contract", () => {
   it("rejects empty roomCode (invalid transition)", async () => {
     const clearAssignments = vi.fn();
     const resetBracket = vi.fn();
-    await expect(resetTeamsForRoom("", { clearAssignments, resetBracket })).rejects.toThrow();
-    await expect(resetTeamsForRoom("   ", { clearAssignments, resetBracket })).rejects.toThrow();
+    await expect(
+      resetTeamsForRoom("", { clearAssignments, resetBracket }),
+    ).rejects.toThrow();
+    await expect(
+      resetTeamsForRoom("   ", { clearAssignments, resetBracket }),
+    ).rejects.toThrow();
     expect(clearAssignments).not.toHaveBeenCalled();
     expect(resetBracket).not.toHaveBeenCalled();
   });
 
   it("propagates errors from clearAssignments", async () => {
-    const clearAssignments = vi.fn().mockRejectedValue(new Error("clear failed"));
+    const clearAssignments = vi
+      .fn()
+      .mockRejectedValue(new Error("clear failed"));
     const resetBracket = vi.fn().mockResolvedValue(undefined);
-    await expect(resetTeamsForRoom("R", { clearAssignments, resetBracket })).rejects.toThrow(
-      "clear failed",
-    );
+    await expect(
+      resetTeamsForRoom("R", { clearAssignments, resetBracket }),
+    ).rejects.toThrow("clear failed");
   });
 
   it("propagates errors from resetBracket", async () => {
     const clearAssignments = vi.fn().mockResolvedValue(undefined);
-    const resetBracket = vi.fn().mockRejectedValue(new Error("bracket failed"));
-    await expect(resetTeamsForRoom("R", { clearAssignments, resetBracket })).rejects.toThrow(
-      "bracket failed",
-    );
+    const resetBracket = vi
+      .fn()
+      .mockRejectedValue(new Error("bracket failed"));
+    await expect(
+      resetTeamsForRoom("R", { clearAssignments, resetBracket }),
+    ).rejects.toThrow("bracket failed");
   });
 
   it("runs both side effects in parallel (regression: don't serialize)", async () => {
     // If they were serialized, total time would be >= 2 * delay.
     // Running them in parallel keeps Reset snappy on the admin button.
     const delay = 50;
-    const clearAssignments = vi.fn(() => new Promise<void>((r) => setTimeout(r, delay)));
-    const resetBracket = vi.fn(() => new Promise<void>((r) => setTimeout(r, delay)));
+    const clearAssignments = vi.fn(
+      () => new Promise<void>((r) => setTimeout(r, delay)),
+    );
+    const resetBracket = vi.fn(
+      () => new Promise<void>((r) => setTimeout(r, delay)),
+    );
     const start = Date.now();
     await resetTeamsForRoom("R", { clearAssignments, resetBracket });
     const elapsed = Date.now() - start;

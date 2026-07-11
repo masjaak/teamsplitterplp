@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseTodayTime, computeRoomState, type Room } from "./rooms";
+import {
+  parseTodayTime,
+  computeRoomState,
+  type Room,
+} from "./rooms";
 
 // ---------------------------------------------------------------------------
 // State machine documentation (test fixtures fulfill agent_rule.txt's

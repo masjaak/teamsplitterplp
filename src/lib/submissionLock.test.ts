@@ -162,7 +162,12 @@ describe("clearSubmissionLock — current room only", () => {
 describe("defense in depth — invalid payloads / flaky storage do not lock users out", () => {
   it("rejects writes with empty nickname (does not lock the user out spuriously)", () => {
     const s = new FakeStorage();
-    writeSubmissionLock("test-room", "id-a", { ...SAMPLE, nickname: "" }, s);
+    writeSubmissionLock(
+      "test-room",
+      "id-a",
+      { ...SAMPLE, nickname: "" },
+      s,
+    );
     expect(readSubmissionLock("test-room", "id-a", s)).toBeNull();
   });
 
@@ -188,6 +193,8 @@ describe("defense in depth — invalid payloads / flaky storage do not lock user
       },
       removeItem: () => {},
     };
-    expect(() => writeSubmissionLock("test-room", "id-a", SAMPLE, angry)).not.toThrow();
+    expect(() =>
+      writeSubmissionLock("test-room", "id-a", SAMPLE, angry),
+    ).not.toThrow();
   });
 });

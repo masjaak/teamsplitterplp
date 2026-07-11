@@ -36,12 +36,18 @@ export type ResetTeamsDeps = {
   resetBracket: (roomCode: string) => Promise<unknown>;
 };
 
-export async function resetTeamsForRoom(roomCode: string, deps: ResetTeamsDeps): Promise<void> {
+export async function resetTeamsForRoom(
+  roomCode: string,
+  deps: ResetTeamsDeps,
+): Promise<void> {
   const code = roomCode.trim();
   if (!code) {
     throw new Error("resetTeamsForRoom: roomCode is required.");
   }
   // Run in parallel — both target different Convex tables and don't
   // depend on each other's success.
-  await Promise.all([deps.clearAssignments(code), deps.resetBracket(code)]);
+  await Promise.all([
+    deps.clearAssignments(code),
+    deps.resetBracket(code),
+  ]);
 }

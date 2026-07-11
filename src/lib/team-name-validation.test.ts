@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { validateTeamName, TEAM_NAME_MAX_LENGTH } from "./team-name-validation";
+import {
+  validateTeamName,
+  TEAM_NAME_MAX_LENGTH,
+} from "./team-name-validation";
 
 // ---------------------------------------------------------------------------
 // State machine: team name validation
@@ -77,7 +80,8 @@ describe("validateTeamName", () => {
     const over = "a".repeat(TEAM_NAME_MAX_LENGTH + 1);
     const out = validateTeamName(over);
     expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.message).toContain(String(TEAM_NAME_MAX_LENGTH));
+    if (!out.ok)
+      expect(out.message).toContain(String(TEAM_NAME_MAX_LENGTH));
   });
 
   it("counts length AFTER trim", () => {

@@ -71,7 +71,8 @@ export function SoftSelect({
     size === "sm"
       ? "h-8 rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold"
       : "soft-input";
-  const triggerTone = tone === "destructive" ? "text-destructive" : "text-[var(--ink)]";
+  const triggerTone =
+    tone === "destructive" ? "text-destructive" : "text-[var(--ink)]";
   return (
     <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Select.Trigger

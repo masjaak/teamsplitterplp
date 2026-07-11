@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   collectCriticalAnyApiReferences,
-  collectGeneratedApiReferences,
-  collectMemberVerificationContractViolations,
   collectExportedFunctions,
   findMissingReferences,
 } from "./convex-contract-lib.mjs";
@@ -15,32 +13,10 @@ describe("critical Convex contract check", () => {
     const exportsByModule = new Map([
       ["profiles", collectExportedFunctions("export const getMyProfile = query({});")],
     ]);
-    expect(findMissingReferences(references, exportsByModule)).toEqual([
-      "profiles.missingMutation",
-    ]);
+    expect(findMissingReferences(references, exportsByModule)).toEqual(["profiles.missingMutation"]);
   });
 
   it("ignores non-critical modules during the Phase 1 inventory", () => {
     expect(collectCriticalAnyApiReferences("anyApi.analytics.recordEvent")).toEqual([]);
-  });
-
-  it("tracks generated API references so disappearing functions still fail the contract", () => {
-    expect(
-      collectGeneratedApiReferences(
-        "useQuery(api.profiles.getMemberVerificationCounts, {}); api.analytics.recordEvent;",
-      ),
-    ).toEqual(["profiles.getMemberVerificationCounts"]);
-  });
-
-  it("rejects untyped Member Verification contracts", () => {
-    expect(
-      collectMemberVerificationContractViolations(
-        "useQuery(anyApi.profiles.getMemberVerificationCounts) as unknown; type MutationResult = {}",
-      ),
-    ).toEqual([
-      "reintroduces anyApi.profiles",
-      "contains an unsafe cast",
-      "manually declares a backend mutation response",
-    ]);
   });
 });

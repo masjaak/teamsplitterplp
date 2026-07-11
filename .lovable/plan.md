@@ -5,7 +5,6 @@ A mobile-first web app for a Mobile Legends WhatsApp community. Members submit t
 ## Scope
 
 **In scope (tonight's priority):**
-
 1. Public form at `/` — submit player data
 2. Shared database (Lovable Cloud) so all submissions land in one place
 3. Admin dashboard at `/admin` — PIN gate, player management, team split, WhatsApp copy
@@ -18,7 +17,6 @@ A mobile-first web app for a Mobile Legends WhatsApp community. Members submit t
 ## Architecture
 
 ### Backend — Lovable Cloud (Supabase)
-
 Enable Lovable Cloud and create one table:
 
 **`players` table**
@@ -36,7 +34,6 @@ Enable Lovable Cloud and create one table:
 | updated_at | timestamptz | default `now()` |
 
 **RLS policies:**
-
 - Public INSERT allowed (anyone can submit)
 - Public SELECT allowed (admin reads from browser; PIN gate is client-side UX only, not security — explicitly per spec)
 - Public UPDATE/DELETE allowed (admin edits/deletes from browser)
@@ -44,12 +41,10 @@ Enable Lovable Cloud and create one table:
 This matches the user's explicit note: "This is not meant for high security, only to prevent regular members from accessing admin controls quickly."
 
 ### Frontend — TanStack Start routes
-
 - `src/routes/index.tsx` — Public form
 - `src/routes/admin.tsx` — PIN gate + dashboard (single route, gate toggles via local state; PIN `paklogin21` stored as constant)
 
 ### State / data
-
 - Convex client mutations and queries — simple reads/writes
 - No server functions needed (per-spec security model is intentionally light)
 
@@ -58,7 +53,6 @@ This matches the user's explicit note: "This is not meant for high security, onl
 ## Design System
 
 Update `src/styles.css` with the exact palette:
-
 - bg `#F8F7F4`, surface `#FFFFFF`, text `#171717`, muted `#666666`, border `#E7E5E0`
 - accent `#1F3A5F`, accent-soft `#EEF3F8`, success `#2F6B4F`, warning `#A16207`, error `#B42318`
 - Font: Inter via Google Fonts
@@ -69,7 +63,6 @@ Update `src/styles.css` with the exact palette:
 ## Public Form (`/`)
 
 Single-card layout, mobile-first. Fields:
-
 - Nama (text, required)
 - Nickname ML (text, required, dedupe check)
 - Main Role (select: Roamer/Jungler/Midlaner/Goldlaner/Explaner/Flex)
@@ -107,7 +100,6 @@ Input: `players.filter(is_valid && status !== 'Cadangan')`, fall back to includi
 Priority order when sorting candidate pool: Ready → Tentative → Cadangan.
 
 For each team of 5 (slots: Roamer, Jungler, Midlaner, Goldlaner, Explaner):
-
 1. Iterate slots; pick best available player whose **main_role** matches the slot.
 2. If none, pick player whose **secondary_role** matches.
 3. If none, pick a **Flex** player.
@@ -118,7 +110,6 @@ Rank balancing pass: when multiple candidates fit a slot, prefer the one whose r
 Stop creating teams when fewer than 5 players remain → push rest to Waiting List.
 
 **Balance notes** computed per team:
-
 - All 5 canonical roles filled → "Tim cukup balance."
 - Missing one specific role → "Kurang {Role}."
 - Forced assignments present → "Role belum ideal, tapi masih bisa jalan."

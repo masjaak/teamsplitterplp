@@ -41,7 +41,9 @@ function teamsInPairing(p: Pairing): string[] {
 
 describe("pairTeamsRandom — invalid inputs (rejected)", () => {
   it("throws on empty input", () => {
-    expect(() => pairTeamsRandom([])).toThrow("Butuh minimal 2 team untuk generate bracket.");
+    expect(() => pairTeamsRandom([])).toThrow(
+      "Butuh minimal 2 team untuk generate bracket.",
+    );
   });
 
   it("throws on a single team", () => {

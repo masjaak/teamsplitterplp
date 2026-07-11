@@ -15,23 +15,17 @@
 //
 // Pure — no I/O. Callers pass already-loaded profile + Clerk user.
 
-export type DisplayNameProfile =
-  | {
-      ingameNicknameDisplay?: string | null;
-      ingameNickname?: string | null;
-    }
-  | null
-  | undefined;
+export type DisplayNameProfile = {
+  ingameNicknameDisplay?: string | null;
+  ingameNickname?: string | null;
+} | null | undefined;
 
-export type DisplayNameUser =
-  | {
-      fullName?: string | null;
-      firstName?: string | null;
-      username?: string | null;
-      email?: string | null;
-    }
-  | null
-  | undefined;
+export type DisplayNameUser = {
+  fullName?: string | null;
+  firstName?: string | null;
+  username?: string | null;
+  email?: string | null;
+} | null | undefined;
 
 function clean(value: string | null | undefined): string | null {
   if (!value) return null;

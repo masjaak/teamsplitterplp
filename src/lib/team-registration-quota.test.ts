@@ -69,11 +69,9 @@ describe("getTeamRegistrationQuota", () => {
   it("treats negative / NaN / non-finite as 0 (defensive)", () => {
     expect(getTeamRegistrationQuota(-1)).toMatchObject({ used: 0, remaining: 4, full: false });
     expect(getTeamRegistrationQuota(NaN)).toMatchObject({ used: 0, remaining: 4, full: false });
-    expect(getTeamRegistrationQuota(Number.POSITIVE_INFINITY)).toMatchObject({
-      used: 0,
-      remaining: 4,
-      full: false,
-    });
+    expect(
+      getTeamRegistrationQuota(Number.POSITIVE_INFINITY),
+    ).toMatchObject({ used: 0, remaining: 4, full: false });
   });
 
   it("floors fractional input", () => {

@@ -37,7 +37,10 @@ const matches = (header: string, keys: string[]) => {
  * cities outside our reference table fall back to "Unknown" — the
  * aggregator still plots them at the country centroid.
  */
-function parseSheet(sheet: XLSX.WorkSheet, synthOffset: number): MemberRow[] {
+function parseSheet(
+  sheet: XLSX.WorkSheet,
+  synthOffset: number,
+): MemberRow[] {
   const aoa = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     blankrows: false,
@@ -59,7 +62,8 @@ function parseSheet(sheet: XLSX.WorkSheet, synthOffset: number): MemberRow[] {
   }
 
   const headers = (aoa[headerIdx] || []).map(norm);
-  const findCol = (keys: string[]) => headers.findIndex((h) => h && matches(h, keys));
+  const findCol = (keys: string[]) =>
+    headers.findIndex((h) => h && matches(h, keys));
 
   const ci = findCol(KEYS.city);
   const pi = findCol(KEYS.province);
@@ -90,10 +94,7 @@ function parseSheet(sheet: XLSX.WorkSheet, synthOffset: number): MemberRow[] {
       const loc = get(row, li);
       // Split a combined "City, Province" location cell.
       if ((!city || !province) && loc) {
-        const parts = loc
-          .split(/[,/|]/)
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = loc.split(/[,/|]/).map((s) => s.trim()).filter(Boolean);
         city = city || parts[0] || "";
         province = province || parts[1] || "";
       }
@@ -105,7 +106,8 @@ function parseSheet(sheet: XLSX.WorkSheet, synthOffset: number): MemberRow[] {
     .filter((r) => r.city)
     .map((r) => {
       const name = r.rawName || `Member ${++synthCounter}`;
-      const province = r.province || getProvinceForCity(r.city) || "Unknown";
+      const province =
+        r.province || getProvinceForCity(r.city) || "Unknown";
       return { name, city: r.city, province };
     });
 }

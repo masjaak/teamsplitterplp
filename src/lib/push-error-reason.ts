@@ -25,11 +25,16 @@ export type PushDeliveryFailure = {
 };
 
 const REASON: Record<PushErrorCode, string> = {
-  subscription_expired: "Subscription expired — member perlu aktifkan notifikasi ulang.",
-  push_service_rejected: "Push service menolak request (kemungkinan VAPID config salah).",
-  invalid_subscription: "Subscription tidak valid — endpoint atau key rusak.",
-  push_service_unavailable: "Push service lagi gangguan — bisa coba kirim ulang nanti.",
-  rate_limited: "Push service kena rate limit — kirim ulang sebentar lagi.",
+  subscription_expired:
+    "Subscription expired — member perlu aktifkan notifikasi ulang.",
+  push_service_rejected:
+    "Push service menolak request (kemungkinan VAPID config salah).",
+  invalid_subscription:
+    "Subscription tidak valid — endpoint atau key rusak.",
+  push_service_unavailable:
+    "Push service lagi gangguan — bisa coba kirim ulang nanti.",
+  rate_limited:
+    "Push service kena rate limit — kirim ulang sebentar lagi.",
   network_error: "Network error saat kirim — cek koneksi backend.",
   unknown_error: "Gagal kirim — alasan tidak diketahui.",
 };
@@ -57,7 +62,10 @@ export function mapWebPushError(
   };
 }
 
-function resolveErrorCode(statusCode: number | undefined, message: string): PushErrorCode {
+function resolveErrorCode(
+  statusCode: number | undefined,
+  message: string,
+): PushErrorCode {
   if (!statusCode || statusCode === 0) return "network_error";
   if (statusCode === 404 || statusCode === 410) {
     return "subscription_expired";

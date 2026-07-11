@@ -27,13 +27,11 @@ import type { Player } from "./players";
 // rendering-time safety net.
 
 let _id = 0;
-function p(
-  opts: {
-    team_name?: string;
-    created_at?: string;
-    nickname?: string;
-  } = {},
-): Player {
+function p(opts: {
+  team_name?: string;
+  created_at?: string;
+  nickname?: string;
+} = {}): Player {
   _id += 1;
   return {
     id: `p${_id}`,
@@ -86,7 +84,13 @@ describe("clampActiveRoster — defensive 5-player cap on match display", () => 
     const result = clampActiveRoster(players);
     expect(result.active).toHaveLength(5);
     expect(result.overflow).toHaveLength(1);
-    expect(result.active.map((x) => x.nickname)).toEqual(["P1", "P2", "P3", "P4", "P5"]);
+    expect(result.active.map((x) => x.nickname)).toEqual([
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+    ]);
     expect(result.overflow[0].nickname).toBe("P6");
   });
 

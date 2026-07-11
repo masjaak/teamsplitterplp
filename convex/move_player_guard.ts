@@ -12,9 +12,15 @@
 // See `move_player_guard.test.ts` (9 specs) for the canonical
 // contract.
 
-const ACTIVE_ELIGIBLE_STATUSES = new Set<string>(["Ready", "Tentative", "Cadangan"]);
+const ACTIVE_ELIGIBLE_STATUSES = new Set<string>([
+  "Ready",
+  "Tentative",
+  "Cadangan",
+]);
 
-export type MoveCheck = { allowed: true } | { allowed: false; reason: string };
+export type MoveCheck =
+  | { allowed: true }
+  | { allowed: false; reason: string };
 
 type PlayerLike = {
   isValid: boolean;
@@ -63,7 +69,8 @@ export function canMovePlayer(opts: CanMovePlayerOpts): MoveCheck {
   if (opts.targetTeamHasFinishedMatch) {
     return {
       allowed: false,
-      reason: "Match team tujuan sudah selesai. Pindah ke team yang match-nya belum selesai.",
+      reason:
+        "Match team tujuan sudah selesai. Pindah ke team yang match-nya belum selesai.",
     };
   }
   return { allowed: true };

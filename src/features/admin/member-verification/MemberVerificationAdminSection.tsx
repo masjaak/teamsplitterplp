@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConvex, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { api } from "../../../../convex/_generated/api";
+import { anyApi } from "convex/server";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import {
-  buildVerificationDashboardPage,
   getSectionRows,
   normalizeVerificationDashboard,
   resolveVerificationDashboardView,
   setLatestMemberVerificationDebugState,
-  shouldShowMemberVerificationEmptyState,
-  shouldShowMemberVerificationLoadMore,
   type RolloutReport,
   type SectionId,
   type VerificationDashboard,
@@ -54,36 +50,58 @@ const SECTIONS: Array<{ id: SectionId; label: string; empty: string }> = [
   { id: "diagnostics", label: "Legacy Rollout / Diagnostics", empty: "" },
 ];
 
-type VerificationQueryResult = FunctionReturnType<
-  typeof api.profiles.listMemberVerificationProfiles
->;
-type VerificationPageResult = Extract<VerificationQueryResult, { rows: readonly unknown[] }>;
-
-function isVerificationPageResult(
-  result: VerificationQueryResult | undefined,
-): result is VerificationPageResult {
-  return result !== undefined && "rows" in result;
-}
+type MutationResult = { ok: true; profileId: string; memberStatus: VerificationStatus };
+type UpdateMutationResult = {
+  ok: true;
+  requestId: string;
+  profileId: string;
+  status: "approved" | "rejected";
+};
 
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [section, setSection] = useState<SectionId>("update");
-  const [extraRows, setExtraRows] = useState<VerificationPageResult["rows"]>([]);
+  const [extraRows, setExtraRows] = useState<unknown[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const convex = useConvex();
   const lastSuccessfulResultRef = useRef<VerificationDashboard | null>(null);
-  const approve = useAdminMutation(api.profiles.approveMemberVerificationProfile);
-  const markNeedsReview = useAdminMutation(api.profiles.markMemberVerificationNeedsReview);
-  const reject = useAdminMutation(api.profiles.rejectMemberVerificationProfile);
-  const ban = useAdminMutation(api.profiles.banMemberVerificationProfile);
-  const restorePending = useAdminMutation(api.profiles.restoreMemberVerificationPending);
-  const approveProfileUpdate = useAdminMutation(api.profiles.approveProfileUpdateRequest);
-  const rejectProfileUpdate = useAdminMutation(api.profiles.rejectProfileUpdateRequest);
-  const bulkVerifyExisting = useAdminMutation(api.profiles.bulkVerifyExistingProfiles);
+  const approve = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.approveMemberVerificationProfile,
+  );
+  const markNeedsReview = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.markMemberVerificationNeedsReview,
+  );
+  const reject = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.rejectMemberVerificationProfile,
+  );
+  const ban = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.banMemberVerificationProfile,
+  );
+  const restorePending = useAdminMutation<{ profileId: string }, MutationResult>(
+    anyApi.profiles.restoreMemberVerificationPending,
+  );
+  const approveProfileUpdate = useAdminMutation<{ requestId: string }, UpdateMutationResult>(
+    anyApi.profiles.approveProfileUpdateRequest,
+  );
+  const rejectProfileUpdate = useAdminMutation<
+    { requestId: string; reason?: string },
+    UpdateMutationResult
+  >(anyApi.profiles.rejectProfileUpdateRequest);
+  const bulkVerifyExisting = useAdminMutation<
+    { dryRun: false },
+    {
+      ok: true;
+      verifiedCount: number;
+      skippedBlockedCount: number;
+      skippedIncompleteCount: number;
+      skippedAlreadyStatusedCount: number;
+      remainingEligible: number;
+    }
+  >(anyApi.profiles.bulkVerifyExistingProfiles);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -91,11 +109,11 @@ export function MemberVerificationAdminSection() {
   }, [search]);
 
   const counts = useQuery(
-    api.profiles.getMemberVerificationCounts,
+    anyApi.profiles.getMemberVerificationCounts,
     adminToken ? { adminToken } : "skip",
-  );
+  ) as VerificationDashboard["counts"] | undefined;
   const queryResult = useQuery(
-    api.profiles.listMemberVerificationProfiles,
+    anyApi.profiles.listMemberVerificationProfiles,
     adminToken
       ? section === "diagnostics"
         ? { adminToken, limit: 2_000 }
@@ -106,8 +124,10 @@ export function MemberVerificationAdminSection() {
             pageSize: 25,
           }
       : "skip",
-  );
-  const pageResult = isVerificationPageResult(queryResult) ? queryResult : undefined;
+  ) as unknown;
+  const pageResult = queryResult as
+    | { rows?: unknown[]; nextCursor?: string | null; isDone?: boolean }
+    | undefined;
   useEffect(() => {
     if (section === "diagnostics") return;
     setExtraRows([]);
@@ -116,12 +136,20 @@ export function MemberVerificationAdminSection() {
   const normalizedQueryResult = useMemo(() => {
     if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
     if (!pageResult || !counts) return null;
-    const rows = [...pageResult.rows, ...extraRows];
-    return buildVerificationDashboardPage({
+    const rows = [...(pageResult.rows ?? []), ...extraRows];
+    const dashboard: VerificationDashboard = {
       counts,
-      section,
-      rows,
-    });
+      needsUpdate: section === "update" ? (rows as VerificationProfile[]) : [],
+      pendingReview: section === "pending" ? (rows as VerificationProfile[]) : [],
+      profileUpdates: section === "updates" ? (rows as VerificationProfileUpdateRequest[]) : [],
+      needsReview: section === "needs" ? (rows as VerificationProfile[]) : [],
+      verified: section === "verified" ? (rows as VerificationProfile[]) : [],
+      rejected: section === "rejected" ? (rows as VerificationProfile[]) : [],
+      banned: section === "banned" ? (rows as VerificationProfile[]) : [],
+      rolloutReport: null,
+      diagnostics: null,
+    };
+    return dashboard;
   }, [counts, extraRows, pageResult, queryResult, section]);
   useEffect(() => {
     if (normalizedQueryResult) {
@@ -130,36 +158,26 @@ export function MemberVerificationAdminSection() {
   }, [normalizedQueryResult]);
   const view = resolveVerificationDashboardView({
     adminToken,
-    queryResult: section === "diagnostics" ? queryResult : (normalizedQueryResult ?? undefined),
+    queryResult,
     lastGoodDashboard: normalizedQueryResult ?? lastSuccessfulResultRef.current,
   });
   const result = view.dashboard;
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
-  const showLoadMore = shouldShowMemberVerificationLoadMore({
-    queryState: view.initialLoading || view.refetching ? "loading" : "ready",
-    rowCount: activeRows.length,
-    nextCursor,
-  });
-  const showEmptyState = shouldShowMemberVerificationEmptyState({
-    queryState: view.initialLoading || view.refetching ? "loading" : "ready",
-    rowCount: activeRows.length,
-  });
+  const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
 
   async function loadMore() {
     if (!adminToken || !nextCursor || section === "diagnostics" || loadingMore) return;
     setLoadingMore(true);
     try {
-      const next = await convex.query(api.profiles.listMemberVerificationProfiles, {
+      const next = (await convex.query(anyApi.profiles.listMemberVerificationProfiles, {
         adminToken,
         section,
         search: debouncedSearch || undefined,
         pageSize: 25,
         cursor: nextCursor,
-      });
-      if (isVerificationPageResult(next)) {
-        setExtraRows((rows) => [...rows, ...next.rows]);
-        setNextCursor(next.nextCursor);
-      }
+      })) as { rows: unknown[]; nextCursor: string | null };
+      setExtraRows((rows) => [...rows, ...next.rows]);
+      setNextCursor(next.nextCursor);
     } finally {
       setLoadingMore(false);
     }
@@ -168,9 +186,7 @@ export function MemberVerificationAdminSection() {
   useEffect(() => {
     const term = search.trim();
     if (!term || !result || activeRows.length > 0) return;
-    const firstSectionWithResults = SECTIONS.find(
-      (item) => getSectionRows(result, item.id).length > 0,
-    );
+    const firstSectionWithResults = SECTIONS.find((item) => getSectionRows(result, item.id).length > 0);
     if (firstSectionWithResults && firstSectionWithResults.id !== section) {
       setSection(firstSectionWithResults.id);
     }
@@ -194,7 +210,7 @@ export function MemberVerificationAdminSection() {
   }, [result, search, section, view.authLoading, view.initialLoading, view.refetching]);
 
   async function runAction(
-    profileId: VerificationProfile["profileId"],
+    profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
   ) {
     setBusyId(profileId);
@@ -215,10 +231,7 @@ export function MemberVerificationAdminSection() {
     }
   }
 
-  async function runUpdateAction(
-    requestId: VerificationProfileUpdateRequest["requestId"],
-    action: "approve_update" | "reject_update",
-  ) {
+  async function runUpdateAction(requestId: string, action: "approve_update" | "reject_update") {
     setBusyId(requestId);
     try {
       const reason =
@@ -253,31 +266,31 @@ export function MemberVerificationAdminSection() {
         expectedStatus: "verified_member" as const,
         success: "Member berhasil diapprove.",
         error: "Gagal approve member.",
-        run: (profileId: VerificationProfile["profileId"]) => approve({ profileId }),
+        run: (profileId: string) => approve({ profileId }),
       },
       needs_review: {
         expectedStatus: "needs_review" as const,
         success: "Member dipindah ke needs review.",
         error: "Gagal ubah ke needs review.",
-        run: (profileId: VerificationProfile["profileId"]) => markNeedsReview({ profileId }),
+        run: (profileId: string) => markNeedsReview({ profileId }),
       },
       reject: {
         expectedStatus: "rejected" as const,
         success: "Member berhasil direject.",
         error: "Gagal reject member.",
-        run: (profileId: VerificationProfile["profileId"]) => reject({ profileId }),
+        run: (profileId: string) => reject({ profileId }),
       },
       ban: {
         expectedStatus: "banned" as const,
         success: "Member berhasil diban.",
         error: "Gagal ban member.",
-        run: (profileId: VerificationProfile["profileId"]) => ban({ profileId }),
+        run: (profileId: string) => ban({ profileId }),
       },
       restore_pending: {
         expectedStatus: "pending_review" as const,
         success: "Member dikembalikan ke pending review.",
         error: "Gagal restore member.",
-        run: (profileId: VerificationProfile["profileId"]) => restorePending({ profileId }),
+        run: (profileId: string) => restorePending({ profileId }),
       },
     };
     return configs[action];
@@ -374,7 +387,7 @@ export function MemberVerificationAdminSection() {
 
       {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
 
-      {result && section !== "diagnostics" && showEmptyState ? (
+      {!view.initialLoading && result && section !== "diagnostics" && activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member pada kategori ini.</p>
       ) : null}
 
@@ -419,7 +432,7 @@ export function MemberVerificationAdminSection() {
         />
       ) : null}
 
-      {section !== "diagnostics" && showLoadMore ? (
+      {!view.initialLoading && section !== "diagnostics" && nextCursor ? (
         <button
           type="button"
           className="soft-button-secondary mt-4 text-xs"
@@ -440,10 +453,7 @@ function ProfileUpdateRequestCard({
 }: {
   request: VerificationProfileUpdateRequest;
   busy: boolean;
-  onAction: (
-    requestId: VerificationProfileUpdateRequest["requestId"],
-    action: "approve_update" | "reject_update",
-  ) => void;
+  onAction: (requestId: string, action: "approve_update" | "reject_update") => void;
 }) {
   const row = request.profile;
   return (
@@ -522,7 +532,7 @@ function VerificationProfileCard({
   section: SectionId;
   busy: boolean;
   onAction: (
-    profileId: VerificationProfile["profileId"],
+    profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
   ) => void;
 }) {
@@ -586,7 +596,10 @@ function VerificationProfileCard({
           }`}
         />
         <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
-        <DetailRow label="Source" value={describeProfileSource(row)} />
+        <DetailRow
+          label="Source"
+          value={describeProfileSource(row)}
+        />
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />

@@ -48,7 +48,9 @@ function hasText(value: string | null | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function storedMemberStatus(profile: MemberStatusProfile | null | undefined): MemberStatus | null {
+function storedMemberStatus(
+  profile: MemberStatusProfile | null | undefined,
+): MemberStatus | null {
   const status = profile?.memberStatus;
   if (status && (MEMBER_STATUSES as readonly string[]).includes(status)) {
     return status as MemberStatus;

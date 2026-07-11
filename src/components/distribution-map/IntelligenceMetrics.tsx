@@ -48,8 +48,7 @@ export function IntelligenceMetrics({ metrics }: { metrics: CommunityMetrics }) 
             </div>
             <p
               className={
-                "mt-2 truncate text-xl font-semibold text-[var(--ink)] " +
-                (it.cap ? "capitalize" : "")
+                "mt-2 truncate text-xl font-semibold text-[var(--ink)] " + (it.cap ? "capitalize" : "")
               }
             >
               {it.value}

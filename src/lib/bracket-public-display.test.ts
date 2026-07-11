@@ -24,7 +24,9 @@ import type { BracketRow, BracketMatchRow } from "./brackets";
 // Anything else (unknown status string slipping through Convex) falls
 // back to "hidden" — never crash the public page on bad data.
 
-const baseBracket = (overrides: Partial<BracketRow> = {}): BracketRow => ({
+const baseBracket = (
+  overrides: Partial<BracketRow> = {},
+): BracketRow => ({
   _id: "b1",
   roomCode: "ROOMA",
   title: "Bracket Test",
@@ -35,7 +37,9 @@ const baseBracket = (overrides: Partial<BracketRow> = {}): BracketRow => ({
   ...overrides,
 });
 
-const baseMatch = (overrides: Partial<BracketMatchRow> = {}): BracketMatchRow => ({
+const baseMatch = (
+  overrides: Partial<BracketMatchRow> = {},
+): BracketMatchRow => ({
   _id: "m1",
   bracketId: "b1",
   roomCode: "ROOMA",
@@ -61,28 +65,36 @@ describe("computeBracketPublicDisplay", () => {
   });
 
   it("hides when bracket exists but matches are empty", () => {
-    expect(computeBracketPublicDisplay(baseBracket({ status: "Draft" }), [])).toEqual({
-      kind: "hidden",
-    });
-    expect(computeBracketPublicDisplay(baseBracket({ status: "Active" }), [])).toEqual({
-      kind: "hidden",
-    });
+    expect(
+      computeBracketPublicDisplay(baseBracket({ status: "Draft" }), []),
+    ).toEqual({ kind: "hidden" });
+    expect(
+      computeBracketPublicDisplay(baseBracket({ status: "Active" }), []),
+    ).toEqual({ kind: "hidden" });
   });
 
   it("returns draft state with public-friendly message when status is Draft", () => {
-    const out = computeBracketPublicDisplay(baseBracket({ status: "Draft" }), [baseMatch()]);
+    const out = computeBracketPublicDisplay(
+      baseBracket({ status: "Draft" }),
+      [baseMatch()],
+    );
     expect(out.kind).toBe("draft");
     if (out.kind === "draft") {
       // Message must be non-empty and signal the bracket is being prepared.
       // We don't pin exact copy here so wording can be tweaked without breaking
       // the contract.
       expect(out.message.length).toBeGreaterThan(0);
-      expect(out.message.toLowerCase()).toMatch(/belum|disusun|dipersiapkan|siap/);
+      expect(out.message.toLowerCase()).toMatch(
+        /belum|disusun|dipersiapkan|siap/,
+      );
     }
   });
 
   it("returns active state when status is Active", () => {
-    const out = computeBracketPublicDisplay(baseBracket({ status: "Active" }), [baseMatch()]);
+    const out = computeBracketPublicDisplay(
+      baseBracket({ status: "Active" }),
+      [baseMatch()],
+    );
     expect(out).toEqual({ kind: "active" });
   });
 
@@ -103,9 +115,10 @@ describe("computeBracketPublicDisplay", () => {
   it("returns finished state without champion when no champion stamped", () => {
     // Edge: a Finished bracket where championTeamName was never written.
     // We don't synthesise one; the consumer can omit the champion banner.
-    const out = computeBracketPublicDisplay(baseBracket({ status: "Finished" }), [
-      baseMatch({ status: "Finished" }),
-    ]);
+    const out = computeBracketPublicDisplay(
+      baseBracket({ status: "Finished" }),
+      [baseMatch({ status: "Finished" })],
+    );
     expect(out).toEqual({ kind: "finished", championTeamName: undefined });
   });
 
@@ -115,7 +128,9 @@ describe("computeBracketPublicDisplay", () => {
     const corruptBracket = baseBracket({
       status: "Pending" as unknown as BracketRow["status"],
     });
-    expect(computeBracketPublicDisplay(corruptBracket, [baseMatch()])).toEqual({ kind: "hidden" });
+    expect(
+      computeBracketPublicDisplay(corruptBracket, [baseMatch()]),
+    ).toEqual({ kind: "hidden" });
   });
 
   it("draft state survives single-match minimum (1 R1 match, no teams assigned yet)", () => {
@@ -127,7 +142,10 @@ describe("computeBracketPublicDisplay", () => {
       teamAName: undefined,
       teamBName: undefined,
     });
-    const out = computeBracketPublicDisplay(baseBracket({ status: "Draft" }), [r1Tbd]);
+    const out = computeBracketPublicDisplay(
+      baseBracket({ status: "Draft" }),
+      [r1Tbd],
+    );
     expect(out.kind).toBe("draft");
   });
 });

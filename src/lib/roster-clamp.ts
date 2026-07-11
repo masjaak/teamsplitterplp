@@ -29,7 +29,10 @@ export type ClampResult = {
 
 const DEFAULT_MAX = 5;
 
-export function clampActiveRoster(players: Player[], max: number = DEFAULT_MAX): ClampResult {
+export function clampActiveRoster(
+  players: Player[],
+  max: number = DEFAULT_MAX,
+): ClampResult {
   if (max <= 0) {
     throw new Error("clampActiveRoster: max must be > 0");
   }

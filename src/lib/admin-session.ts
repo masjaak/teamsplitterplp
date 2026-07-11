@@ -58,7 +58,10 @@ export function setAdminLabel(input: string): void {
       window.localStorage.removeItem(ADMIN_LABEL_STORAGE_KEY);
       return;
     }
-    window.localStorage.setItem(ADMIN_LABEL_STORAGE_KEY, sanitizeAdminLabel(trimmed));
+    window.localStorage.setItem(
+      ADMIN_LABEL_STORAGE_KEY,
+      sanitizeAdminLabel(trimmed),
+    );
   } catch {
     // localStorage quota / disabled / private mode — silent no-op,
     // session label just won't persist this turn.

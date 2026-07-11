@@ -109,7 +109,10 @@ export function AdminLoginGate({
 
   return (
     <main className="page-shell calm flex items-center justify-center">
-      <form onSubmit={submit} className="soft-card mx-auto w-full max-w-[420px] p-7">
+      <form
+        onSubmit={submit}
+        className="soft-card mx-auto w-full max-w-[420px] p-7"
+      >
         <p className="eyebrow">Admin</p>
         <h1 className="hero-display-md mt-1">{pageTitle}</h1>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
@@ -171,7 +174,9 @@ export function AdminLoginGate({
                 setError("");
               }}
               className="soft-input mt-2"
-              placeholder={mode === "register" ? "Password baru (min 8)" : "Password"}
+              placeholder={
+                mode === "register" ? "Password baru (min 8)" : "Password"
+              }
               autoComplete={mode === "register" ? "new-password" : "current-password"}
               disabled={submitting}
             />
@@ -201,14 +206,18 @@ export function AdminLoginGate({
         )}
 
         {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        <button type="submit" className="soft-button-primary mt-5" disabled={submitting}>
+        <button
+          type="submit"
+          className="soft-button-primary mt-5"
+          disabled={submitting}
+        >
           {submitting
             ? "Memproses…"
             : mode === "pin"
               ? "Masuk dengan PIN"
               : mode === "register"
-                ? "Daftar & Masuk"
-                : "Masuk Dashboard"}
+              ? "Daftar & Masuk"
+              : "Masuk Dashboard"}
         </button>
       </form>
     </main>

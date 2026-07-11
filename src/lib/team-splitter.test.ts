@@ -1,21 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { splitTeams } from "./team-splitter";
-import { CORE_ROLES, type Player, type Rank, type Status, type Role } from "./players";
+import {
+  CORE_ROLES,
+  type Player,
+  type Rank,
+  type Status,
+  type Role,
+} from "./players";
 
 // Build a deterministic test player. Lets each test specify only the
 // fields that matter for what it's verifying.
 let _id = 0;
-function p(
-  opts: {
-    name?: string;
-    nickname?: string;
-    main_role?: Role;
-    secondary_role?: Role | null;
-    rank?: Rank;
-    status?: Status;
-    is_valid?: boolean;
-  } = {},
-): Player {
+function p(opts: {
+  name?: string;
+  nickname?: string;
+  main_role?: Role;
+  secondary_role?: Role | null;
+  rank?: Rank;
+  status?: Status;
+  is_valid?: boolean;
+} = {}): Player {
   _id += 1;
   return {
     id: `p${_id}`,
@@ -36,7 +40,9 @@ function p(
 // Build N players with a balanced role mix so the splitter can fill
 // every slot without "Forced" warnings. Cycles through CORE_ROLES.
 function makePlayers(n: number): Player[] {
-  return Array.from({ length: n }, (_, i) => p({ main_role: CORE_ROLES[i % CORE_ROLES.length] }));
+  return Array.from({ length: n }, (_, i) =>
+    p({ main_role: CORE_ROLES[i % CORE_ROLES.length] }),
+  );
 }
 
 describe("splitTeams — strict 5v5 invariant", () => {
@@ -167,7 +173,10 @@ describe("splitTeams — strict 5v5 invariant", () => {
   it("invalid (is_valid=false) players are excluded from team count", () => {
     // 5 valid + 1 invalid → 1 team of 5; the invalid one is not in
     // teams or waiting list.
-    const players = [...makePlayers(5), p({ is_valid: false })];
+    const players = [
+      ...makePlayers(5),
+      p({ is_valid: false }),
+    ];
     const result = splitTeams(players);
     expect(result.teams).toHaveLength(1);
     expect(result.waitingList).toHaveLength(0);

@@ -31,7 +31,7 @@ import {
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
-import { optimizePublicImageUpload, processLandingAssetFile } from "@/lib/public-image-upload";
+import { optimizePublicImageUpload } from "@/lib/public-image-upload";
 import {
   countAdminReviews,
   filterAdminReviews,
@@ -55,12 +55,6 @@ type LandingAssetRow = {
   caption: string;
   isActive: boolean;
   imageUrl: string | null;
-  originalUrl?: string | null;
-  webUrl?: string | null;
-  thumbnailUrl?: string | null;
-  originalStorageId?: string | null;
-  webStorageId?: string | null;
-  thumbnailStorageId?: string | null;
   images: LandingAssetImage[];
   hasImage: boolean;
   sliderActive?: boolean;
@@ -69,12 +63,6 @@ type LandingAssetRow = {
 
 type LandingAssetImage = {
   imageUrl: string | null;
-  originalUrl?: string | null;
-  webUrl?: string | null;
-  thumbnailUrl?: string | null;
-  originalStorageId?: string | null;
-  webStorageId?: string | null;
-  thumbnailStorageId?: string | null;
   altText: string;
   caption: string | null;
   sortOrder: number;
@@ -94,9 +82,6 @@ type UpcomingEventSlideRow = {
   isActive: boolean;
   sortOrder: number;
   imageUrl: string | null;
-  originalUrl?: string | null;
-  webUrl?: string | null;
-  thumbnailUrl?: string | null;
   imageStorageId: string | null;
   hasImage: boolean;
   createdAt: number;
@@ -950,51 +935,20 @@ function UpcomingEventSlideEditor({
     setBusy("upload");
     try {
       await persistMetadata();
-      const { original, web, thumbnail } = await processLandingAssetFile(file, "upcoming_event");
-
-      // Upload original
-      const origUrl = (await generateUploadUrl({ adminToken })) as string;
-      const origRes = await fetch(origUrl, {
+      const uploadBody = await optimizePublicImageUpload(file);
+      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const response = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": original.type },
-        body: original,
+        headers: { "Content-Type": uploadBody.type },
+        body: uploadBody,
       });
-      if (!origRes.ok) throw new Error("Gagal upload gambar original.");
-      const origResult = (await origRes.json()) as { storageId?: string };
-      if (!origResult.storageId) throw new Error("Storage ID original tidak tersedia.");
-
-      // Upload web (optimized)
-      const webUrl = (await generateUploadUrl({ adminToken })) as string;
-      const webRes = await fetch(webUrl, {
-        method: "POST",
-        headers: { "Content-Type": web.type },
-        body: web,
-      });
-      if (!webRes.ok) throw new Error("Gagal upload gambar web.");
-      const webResult = (await webRes.json()) as { storageId?: string };
-      if (!webResult.storageId) throw new Error("Storage ID web tidak tersedia.");
-
-      // Upload thumbnail
-      const thumbUrl = (await generateUploadUrl({ adminToken })) as string;
-      const thumbRes = await fetch(thumbUrl, {
-        method: "POST",
-        headers: { "Content-Type": thumbnail.type },
-        body: thumbnail,
-      });
-      if (!thumbRes.ok) throw new Error("Gagal upload gambar thumbnail.");
-      const thumbResult = (await thumbRes.json()) as { storageId?: string };
-      if (!thumbResult.storageId) throw new Error("Storage ID thumbnail tidak tersedia.");
-
+      if (!response.ok) throw new Error("Upload banner gagal.");
+      const uploaded = (await response.json()) as { storageId?: string };
+      if (!uploaded.storageId) throw new Error("Storage ID upload tidak tersedia.");
       const result = (await setSlideImage({
         adminToken,
         id: slide.id,
-        storageId: webResult.storageId,
-        originalStorageId: origResult.storageId,
-        webStorageId: webResult.storageId,
-        thumbnailStorageId: thumbResult.storageId,
-        originalSize: original.size,
-        optimizedSize: web.size,
-        contentType: original.type,
+        storageId: uploaded.storageId,
       })) as { ok?: boolean };
       if (result.ok !== true) throw new Error("Banner tidak berhasil dikaitkan ke slide.");
       toast.success(slide.hasImage ? "Banner diganti." : "Banner di-upload.");
@@ -1053,8 +1007,7 @@ function UpcomingEventSlideEditor({
         <div>
           <AssetImagePreview
             label={displayName}
-            imageUrl={slide.thumbnailUrl || slide.imageUrl}
-            webUrl={slide.webUrl || slide.imageUrl}
+            imageUrl={slide.imageUrl}
             recommendedRatio="16:7"
           />
           {!slide.hasImage ? (
@@ -1252,18 +1205,7 @@ function LandingAssetEditor({
     ? `Replace ${supportsSlider ? "Image 1" : asset.label}`
     : `Upload ${supportsSlider ? "Image 1" : asset.label}`;
 
-  async function save(
-    storageIds?: {
-      storageId?: string;
-      originalStorageId?: string;
-      webStorageId?: string;
-      thumbnailStorageId?: string;
-      originalSize?: number;
-      optimizedSize?: number;
-      contentType?: string;
-    },
-    imageSlot: 1 | 2 = 1,
-  ) {
+  async function save(storageId?: string, imageSlot: 1 | 2 = 1) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
       return;
@@ -1278,10 +1220,10 @@ function LandingAssetEditor({
         altText: imageSlot === 2 ? altText2 : altText,
         caption: imageSlot === 2 ? caption2 : caption,
         isActive,
+        ...(storageId ? { storageId } : {}),
         imageSlot,
-        ...storageIds,
       });
-      toast.success(storageIds?.storageId ? "Image slot diganti." : "Image slot disimpan.");
+      toast.success(storageId ? "Image slot diganti." : "Image slot disimpan.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal simpan image slot."));
     } finally {
@@ -1300,53 +1242,16 @@ function LandingAssetEditor({
     }
     setUploadingSlot(imageSlot);
     try {
-      const { original, web, thumbnail } = await processLandingAssetFile(file, asset.slotKey);
-
-      // Upload original
-      const origUrl = (await generateUploadUrl({ adminToken })) as string;
-      const origRes = await fetch(origUrl, {
+      const uploadBody = await optimizePublicImageUpload(file);
+      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const response = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": original.type },
-        body: original,
+        headers: { "Content-Type": uploadBody.type },
+        body: uploadBody,
       });
-      if (!origRes.ok) throw new Error("Gagal upload gambar original.");
-      const origResult = (await origRes.json()) as { storageId?: string };
-      if (!origResult.storageId) throw new Error("Storage ID original tidak tersedia.");
-
-      // Upload web (optimized)
-      const webUrl = (await generateUploadUrl({ adminToken })) as string;
-      const webRes = await fetch(webUrl, {
-        method: "POST",
-        headers: { "Content-Type": web.type },
-        body: web,
-      });
-      if (!webRes.ok) throw new Error("Gagal upload gambar web.");
-      const webResult = (await webRes.json()) as { storageId?: string };
-      if (!webResult.storageId) throw new Error("Storage ID web tidak tersedia.");
-
-      // Upload thumbnail
-      const thumbUrl = (await generateUploadUrl({ adminToken })) as string;
-      const thumbRes = await fetch(thumbUrl, {
-        method: "POST",
-        headers: { "Content-Type": thumbnail.type },
-        body: thumbnail,
-      });
-      if (!thumbRes.ok) throw new Error("Gagal upload gambar thumbnail.");
-      const thumbResult = (await thumbRes.json()) as { storageId?: string };
-      if (!thumbResult.storageId) throw new Error("Storage ID thumbnail tidak tersedia.");
-
-      await save(
-        {
-          storageId: webResult.storageId,
-          originalStorageId: origResult.storageId,
-          webStorageId: webResult.storageId,
-          thumbnailStorageId: thumbResult.storageId,
-          originalSize: original.size,
-          optimizedSize: web.size,
-          contentType: original.type,
-        },
-        imageSlot,
-      );
+      if (!response.ok) throw new Error("Upload gagal.");
+      const result = (await response.json()) as { storageId: string };
+      await save(result.storageId, imageSlot);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload image."));
     } finally {
@@ -1396,22 +1301,14 @@ function LandingAssetEditor({
           <AssetImagePreview
             label={primaryImageLabel}
             imageUrl={
-              asset.images?.find((image) => image.sortOrder === 1)?.thumbnailUrl ??
-              asset.thumbnailUrl ??
-              asset.imageUrl
-            }
-            webUrl={
-              asset.images?.find((image) => image.sortOrder === 1)?.webUrl ??
-              asset.webUrl ??
-              asset.imageUrl
+              asset.images?.find((image) => image.sortOrder === 1)?.imageUrl ?? asset.imageUrl
             }
             recommendedRatio={asset.recommendedRatio}
           />
           {supportsSlider ? (
             <AssetImagePreview
               label="Image 2"
-              imageUrl={image2?.thumbnailUrl ?? image2?.imageUrl ?? null}
-              webUrl={image2?.webUrl ?? image2?.imageUrl ?? null}
+              imageUrl={image2?.imageUrl ?? null}
               recommendedRatio={asset.recommendedRatio}
             />
           ) : null}
@@ -1603,78 +1500,41 @@ function LandingAssetEditor({
 function AssetImagePreview({
   label,
   imageUrl,
-  webUrl,
   recommendedRatio,
 }: {
   label: string;
   imageUrl: string | null;
-  webUrl?: string | null;
   recommendedRatio: string;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   useEffect(() => setImageFailed(false), [imageUrl]);
   const aspectRatio = recommendedRatio.includes(":")
     ? recommendedRatio.replace(":", " / ")
     : "4 / 3";
 
   return (
-    <>
-      <div
-        className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] cursor-zoom-in group"
-        style={{ aspectRatio }}
-        onClick={() => {
-          if (imageUrl && !imageFailed) {
-            setIsPreviewOpen(true);
-          }
-        }}
-      >
-        {imageUrl && !imageFailed ? (
-          <img
-            src={imageUrl}
-            alt=""
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
-            <ImageIcon className="h-5 w-5" />
-            <span className="text-[10px] font-semibold leading-tight">{label} belum ada</span>
-            <span className="text-[10px] leading-tight">{recommendedRatio}</span>
-          </div>
-        )}
-        <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-[var(--ink)] shadow-sm">
-          {label}
-        </span>
-      </div>
-
-      {isPreviewOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 transition-opacity duration-300"
-          onClick={() => setIsPreviewOpen(false)}
-        >
-          <div
-            className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-2xl bg-[var(--surface-frame)] p-2 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="absolute top-4 right-4 z-10 rounded-full bg-black/60 p-2 text-white hover:bg-black/80 transition-colors shadow"
-              onClick={() => setIsPreviewOpen(false)}
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <img
-              src={webUrl || imageUrl || ""}
-              alt={label}
-              className="max-h-[85vh] max-w-full rounded-lg object-contain"
-            />
-            <div className="mt-2 text-center text-xs font-semibold text-[var(--ink-muted)]">
-              {label} (Optimized Web Variant)
-            </div>
-          </div>
+    <div
+      className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]"
+      style={{ aspectRatio }}
+    >
+      {imageUrl && !imageFailed ? (
+        <img
+          src={imageUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[var(--ink-muted)]">
+          <ImageIcon className="h-5 w-5" />
+          <span className="text-[10px] font-semibold leading-tight">{label} belum ada</span>
+          <span className="text-[10px] leading-tight">{recommendedRatio}</span>
         </div>
       )}
-    </>
+      <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-[var(--ink)]">
+        {label}
+      </span>
+    </div>
   );
 }
 

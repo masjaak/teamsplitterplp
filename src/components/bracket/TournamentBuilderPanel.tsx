@@ -196,7 +196,11 @@ function CreatePanel({
           <label className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
             Jumlah Team
           </label>
-          <SoftSelect value={String(count)} onValueChange={(v) => setCount(Number(v))} size="sm">
+          <SoftSelect
+            value={String(count)}
+            onValueChange={(v) => setCount(Number(v))}
+            size="sm"
+          >
             {COUNTS.map((n) => (
               <SoftSelectItem key={n} value={String(n)}>
                 {n}
@@ -226,7 +230,8 @@ function CreatePanel({
       {format === "round_robin" && (
         <div className="space-y-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-3">
           <div className="text-xs text-[var(--ink-muted)]">
-            Pool: {pool.length} team. Semua team akan bertemu sekali. Tidak ada bracket eliminasi.
+            Pool: {pool.length} team. Semua team akan bertemu sekali. Tidak ada bracket
+            eliminasi.
           </div>
           <div className="flex items-center gap-2">
             <input

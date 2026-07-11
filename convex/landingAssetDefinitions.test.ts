@@ -17,15 +17,15 @@ describe("landing asset definitions", () => {
       isActive: true,
       hasImage: false,
     });
-    expect(merged.find((asset) => asset.slotKey === "upcoming_event_perang_bintang")).toMatchObject(
-      {
-        section: "Upcoming Event",
-        label: "Banner Perang Bintang",
-        recommendedRatio: "16:7",
-        isActive: true,
-        hasImage: false,
-      },
-    );
+    expect(
+      merged.find((asset) => asset.slotKey === "upcoming_event_perang_bintang"),
+    ).toMatchObject({
+      section: "Upcoming Event",
+      label: "Banner Perang Bintang",
+      recommendedRatio: "16:7",
+      isActive: true,
+      hasImage: false,
+    });
   });
 
   it("counts merged defaults instead of only existing database rows", () => {

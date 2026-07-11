@@ -5,7 +5,9 @@ const isResolved = (province: string) => !!province && province.toLowerCase() !=
 
 export function DataQuality({ cities }: { cities: CityData[] }) {
   const total = cities.reduce((s, c) => s + c.count, 0);
-  const resolved = cities.filter((c) => isResolved(c.province)).reduce((s, c) => s + c.count, 0);
+  const resolved = cities
+    .filter((c) => isResolved(c.province))
+    .reduce((s, c) => s + c.count, 0);
   const missing = total - resolved;
   const coverage = total ? (resolved / total) * 100 : 0;
 
@@ -36,10 +38,7 @@ export function DataQuality({ cities }: { cities: CityData[] }) {
           <span className="font-semibold text-[var(--ink)]">{coverage.toFixed(1)}%</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
-          <div
-            className="h-full rounded-full bg-[var(--ink)]/80"
-            style={{ width: `${coverage}%` }}
-          />
+          <div className="h-full rounded-full bg-[var(--ink)]/80" style={{ width: `${coverage}%` }} />
         </div>
       </div>
     </div>

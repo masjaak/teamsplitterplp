@@ -46,4 +46,5 @@ export function getConvexHttpClient(): ConvexHttpClient | null {
   return _httpClient;
 }
 
-export const MISSING_CONVEX_URL_MESSAGE = "Missing Convex environment variable: VITE_CONVEX_URL";
+export const MISSING_CONVEX_URL_MESSAGE =
+  "Missing Convex environment variable: VITE_CONVEX_URL";

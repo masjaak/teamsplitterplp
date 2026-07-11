@@ -28,7 +28,8 @@ export const plpClerkLocalization: Record<string, string> = {
   formFieldLabel__identifier: "Email atau Username",
   formFieldLabel__username: "Username",
   formFieldInputPlaceholder__emailAddress: "Masukkan email atau username",
-  formFieldInputPlaceholder__emailAddress_username: "Masukkan email atau username",
+  formFieldInputPlaceholder__emailAddress_username:
+    "Masukkan email atau username",
   formFieldInputPlaceholder__identifier: "Masukkan email atau username",
   formFieldInputPlaceholder__username: "Masukkan username",
 

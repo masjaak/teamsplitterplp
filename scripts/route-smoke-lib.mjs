@@ -32,8 +32,7 @@ export function evaluateRouteHealth({ route, text, hydrated, events, navigationC
   if (marker) failures.push(`rendered fatal copy: "${marker}"`);
   if (!text.trim()) failures.push("rendered a blank page");
   if (!hydrated) failures.push("did not finish client hydration");
-  if (navigationCount > 10)
-    failures.push(`possible redirect loop (${navigationCount} navigations)`);
+  if (navigationCount > 10) failures.push(`possible redirect loop (${navigationCount} navigations)`);
   for (const event of events) failures.push(redactDiagnostic(event));
   return failures.map((failure) => `${route}: ${failure}`);
 }

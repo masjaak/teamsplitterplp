@@ -6,16 +6,16 @@ one, follow the rules at the bottom.
 
 ## Route contract
 
-| Route                  | Auth level                                                     | File                            | Notes                                                                                                                                                                                                             |
-| ---------------------- | -------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                    | public (signed-out → SignUp card) / member home when signed-in | `src/routes/index.tsx`          | Home tab. Community stats + tournament CTA.                                                                                                                                                                       |
-| `/jadwal`              | signed-in member                                               | `src/routes/jadwal.tsx`         | Tournament/room list.                                                                                                                                                                                             |
-| `/map`                 | signed-in member                                               | `src/routes/map.tsx`            | Member distribution. Reads `memberDirectory.getMemberDistributionFromDatabase` (needs that fn + `memberDatabaseRows.by_status` index deployed to the env).                                                        |
-| `/history`             | signed-in member                                               | `src/routes/history.tsx`        | Static page, **no Convex call**. If it breaks, the cause is the shell (`MobileShell`) or a stale bundle, not this file.                                                                                           |
-| `/profile`             | signed-in member                                               | `src/routes/profile.tsx`        | Core profile uses `profiles.getMyProfile` (stable). Add-on sections (badges/history/member-link) query newer fns and are wrapped in silent `RouteErrorBoundary` so a backend error can't take down the core page. |
-| `/room/:code`          | public (registration form)                                     | `src/routes/room.$roomCode.tsx` | Anonymous registration must keep working.                                                                                                                                                                         |
-| `/sign-in`, `/sign-up` | public auth                                                    | handled in `__root.tsx`         | Signed-in members are bounced to `/`.                                                                                                                                                                             |
-| `/admin/*`             | admin (own `AdminLoginGate` + `adminToken`)                    | `src/routes/admin*.tsx`         | Bypasses the Clerk gate (see `isAdminPath`).                                                                                                                                                                      |
+| Route | Auth level | File | Notes |
+|---|---|---|---|
+| `/` | public (signed-out → SignUp card) / member home when signed-in | `src/routes/index.tsx` | Home tab. Community stats + tournament CTA. |
+| `/jadwal` | signed-in member | `src/routes/jadwal.tsx` | Tournament/room list. |
+| `/map` | signed-in member | `src/routes/map.tsx` | Member distribution. Reads `memberDirectory.getMemberDistributionFromDatabase` (needs that fn + `memberDatabaseRows.by_status` index deployed to the env). |
+| `/history` | signed-in member | `src/routes/history.tsx` | Static page, **no Convex call**. If it breaks, the cause is the shell (`MobileShell`) or a stale bundle, not this file. |
+| `/profile` | signed-in member | `src/routes/profile.tsx` | Core profile uses `profiles.getMyProfile` (stable). Add-on sections (badges/history/member-link) query newer fns and are wrapped in silent `RouteErrorBoundary` so a backend error can't take down the core page. |
+| `/room/:code` | public (registration form) | `src/routes/room.$roomCode.tsx` | Anonymous registration must keep working. |
+| `/sign-in`, `/sign-up` | public auth | handled in `__root.tsx` | Signed-in members are bounced to `/`. |
+| `/admin/*` | admin (own `AdminLoginGate` + `adminToken`) | `src/routes/admin*.tsx` | Bypasses the Clerk gate (see `isAdminPath`). |
 
 ## Guards that protect these routes
 

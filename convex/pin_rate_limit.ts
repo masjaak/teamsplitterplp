@@ -24,14 +24,18 @@ export type PinAttemptRow = {
   attemptedAt: number;
 };
 
-export type RateLimitDecision = { allowed: true } | { allowed: false; retryAfterMs: number };
+export type RateLimitDecision =
+  | { allowed: true }
+  | { allowed: false; retryAfterMs: number };
 
 export function evaluatePinAttemptRateLimit(
   attempts: ReadonlyArray<PinAttemptRow>,
   nowMs: number,
 ): RateLimitDecision {
   const windowStart = nowMs - PIN_RATE_LIMIT_WINDOW_MS;
-  const inWindowFails = attempts.filter((a) => a.success === false && a.attemptedAt > windowStart);
+  const inWindowFails = attempts.filter(
+    (a) => a.success === false && a.attemptedAt > windowStart,
+  );
   if (inWindowFails.length < PIN_RATE_LIMIT_MAX_FAILS) {
     return { allowed: true };
   }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_QUOTE_POOLS, CANONICAL_ROLES, getPlayerCardQuote } from "./share-quote-bank";
+import {
+  ROLE_QUOTE_POOLS,
+  CANONICAL_ROLES,
+  getPlayerCardQuote,
+} from "./share-quote-bank";
 
 // State machine for the role-aware player-card quote selector:
 //
@@ -26,14 +30,9 @@ import { ROLE_QUOTE_POOLS, CANONICAL_ROLES, getPlayerCardQuote } from "./share-q
 
 describe("ROLE_QUOTE_POOLS structure", () => {
   it("exposes one pool per canonical role plus Flex", () => {
-    expect(Object.keys(ROLE_QUOTE_POOLS).sort()).toEqual([
-      "Explaner",
-      "Flex",
-      "Goldlaner",
-      "Jungler",
-      "Midlaner",
-      "Roamer",
-    ]);
+    expect(Object.keys(ROLE_QUOTE_POOLS).sort()).toEqual(
+      ["Explaner", "Flex", "Goldlaner", "Jungler", "Midlaner", "Roamer"],
+    );
   });
 
   it("every pool contains at least 8 quotes (so room-uniqueness usually holds)", () => {

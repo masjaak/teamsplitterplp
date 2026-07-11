@@ -42,7 +42,7 @@ writeFileSync(
   `// Auto-generated seed data from production backup.
 export const SEED_DATA = ${JSON.stringify(seedData, null, 2)};
 `,
-  "utf-8",
+  "utf-8"
 );
 
 console.log("Seed data generated at convex/seedData.ts");

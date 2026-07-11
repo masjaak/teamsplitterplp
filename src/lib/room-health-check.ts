@@ -103,7 +103,10 @@ function checkTeamOverflow(players: Player[]): HealthCheck {
   };
 }
 
-function checkTeamUndersized(players: Player[], matches: BracketMatchRow[]): HealthCheck {
+function checkTeamUndersized(
+  players: Player[],
+  matches: BracketMatchRow[],
+): HealthCheck {
   // Only flag a team that has been bracketed in a real (non-Bye)
   // match and currently has fewer than 5 active players.
   const scheduled = new Set<string>();
@@ -178,7 +181,10 @@ function checkDuplicateNicknames(players: Player[]): HealthCheck {
   };
 }
 
-function checkMvpStale(players: Player[], matches: BracketMatchRow[]): HealthCheck {
+function checkMvpStale(
+  players: Player[],
+  matches: BracketMatchRow[],
+): HealthCheck {
   const stale: string[] = [];
   const playerById = new Map(players.map((p) => [p.id, p]));
   for (const m of matches) {
@@ -189,7 +195,9 @@ function checkMvpStale(players: Player[], matches: BracketMatchRow[]): HealthChe
       stale.push(`${label}: MVP tidak ditemukan`);
       continue;
     }
-    const matchTeams = [m.teamAName, m.teamBName].filter((t): t is string => Boolean(t));
+    const matchTeams = [m.teamAName, m.teamBName].filter(
+      (t): t is string => Boolean(t),
+    );
     if (matchTeams.length > 0 && !matchTeams.includes(player.team_name)) {
       stale.push(`${label}: MVP bukan dari team ${matchTeams.join(" / ")}`);
     }

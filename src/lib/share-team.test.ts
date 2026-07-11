@@ -72,9 +72,13 @@ describe("buildShareText", () => {
 describe("getRoleQuote", () => {
   it("returns the user-spec'd quote for each canonical role", () => {
     expect(getRoleQuote("Roamer")).toBe("Buka map, bukan buka masalah.");
-    expect(getRoleQuote("Jungler")).toBe("Objektif aman, retri jangan meleset.");
+    expect(getRoleQuote("Jungler")).toBe(
+      "Objektif aman, retri jangan meleset.",
+    );
     expect(getRoleQuote("Midlaner")).toBe("Rotasi dulu, ego nanti.");
-    expect(getRoleQuote("Goldlaner")).toBe("Farming rapi, war siap jadi damage dealer.");
+    expect(getRoleQuote("Goldlaner")).toBe(
+      "Farming rapi, war siap jadi damage dealer.",
+    );
     expect(getRoleQuote("Explaner")).toBe("Kuat di lane, kuat juga cicilan.");
     expect(getRoleQuote("Flex")).toBe("Siap isi role, siap disalahin juga.");
   });

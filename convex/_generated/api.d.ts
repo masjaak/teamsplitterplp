@@ -9,8 +9,6 @@
  */
 
 import type * as active_team_guard from "../active_team_guard.js";
-import type * as adminStorageAudit from "../adminStorageAudit.js";
-import type * as adminStorageMigration from "../adminStorageMigration.js";
 import type * as admin_auth from "../admin_auth.js";
 import type * as analytics from "../analytics.js";
 import type * as attendance from "../attendance.js";
@@ -77,12 +75,14 @@ import type * as tournamentResponses from "../tournamentResponses.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
 import type * as tournament_format from "../tournament_format.js";
 
-import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
 
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
-  adminStorageAudit: typeof adminStorageAudit;
-  adminStorageMigration: typeof adminStorageMigration;
   admin_auth: typeof admin_auth;
   analytics: typeof analytics;
   attendance: typeof attendance;
@@ -158,7 +158,10 @@ declare const fullApi: ApiFromModules<{
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
-export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
 
 /**
  * A utility for referencing Convex functions in your app's internal API.
@@ -168,6 +171,9 @@ export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "publ
  * const myFunctionReference = internal.myModule.myFunction;
  * ```
  */
-export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
 
 export declare const components: {};

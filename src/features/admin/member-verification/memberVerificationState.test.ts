@@ -5,8 +5,6 @@ import {
   getSectionRows,
   normalizeVerificationDashboard,
   resolveVerificationDashboardView,
-  shouldShowMemberVerificationLoadMore,
-  shouldShowMemberVerificationEmptyState,
 } from "./memberVerificationState";
 
 const emptyQueryResult = {
@@ -238,37 +236,4 @@ describe("member verification admin view state", () => {
     const dashboard = normalizeVerificationDashboard(pageResult);
     expect(dashboard).toBeNull();
   });
-
-  it.each([
-    { state: "loading", rows: 0, cursor: "next", expected: false },
-    { state: "error", rows: 0, cursor: "next", expected: false },
-    { state: "ready", rows: 0, cursor: null, expected: false },
-    { state: "ready", rows: 25, cursor: null, expected: false },
-    { state: "ready", rows: 25, cursor: "next", expected: true },
-  ] as const)(
-    "load-more transition: $state with $rows rows and cursor $cursor => $expected",
-    ({ state, rows, cursor, expected }) => {
-      expect(
-        shouldShowMemberVerificationLoadMore({
-          queryState: state,
-          rowCount: rows,
-          nextCursor: cursor,
-        }),
-      ).toBe(expected);
-    },
-  );
-
-  it.each([
-    { state: "loading", rows: 0, expected: false },
-    { state: "error", rows: 0, expected: false },
-    { state: "ready", rows: 0, expected: true },
-    { state: "ready", rows: 1, expected: false },
-  ] as const)(
-    "empty-state transition: $state with $rows rows => $expected",
-    ({ state, rows, expected }) => {
-      expect(shouldShowMemberVerificationEmptyState({ queryState: state, rowCount: rows })).toBe(
-        expected,
-      );
-    },
-  );
 });

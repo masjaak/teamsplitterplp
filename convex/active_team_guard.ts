@@ -24,7 +24,9 @@
 
 const EXCLUDED_STATUSES = new Set<string>(["Batal", "No-show"]);
 
-export type RestoreCheck = { allowed: true } | { allowed: false; reason: string };
+export type RestoreCheck =
+  | { allowed: true }
+  | { allowed: false; reason: string };
 
 export type CanRestoreToActiveOpts = {
   /** Player's current status BEFORE the patch. */
@@ -41,7 +43,9 @@ export type CanRestoreToActiveOpts = {
   max?: number;
 };
 
-export function canRestoreToActive(opts: CanRestoreToActiveOpts): RestoreCheck {
+export function canRestoreToActive(
+  opts: CanRestoreToActiveOpts,
+): RestoreCheck {
   const max = opts.max ?? 5;
   const team = (opts.teamName ?? "").trim();
   // No team to overflow into — always allowed.
@@ -85,7 +89,9 @@ export type CanPromoteToTeamOpts = {
  * capacity check; this helper just handles the simpler "going INTO
  * a team" case where there's no excluded-status transition to gate.
  */
-export function canPromoteToTeam(opts: CanPromoteToTeamOpts): RestoreCheck {
+export function canPromoteToTeam(
+  opts: CanPromoteToTeamOpts,
+): RestoreCheck {
   const max = opts.max ?? 5;
   const team = (opts.teamName ?? "").trim();
   // Defensive: caller mutation rejects empty teamName first, so this

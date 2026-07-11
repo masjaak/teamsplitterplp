@@ -14,9 +14,9 @@ npx convex deploy --cmd-url-env-var-name VITE_CONVEX_URL --cmd 'npm run build'
 `npx convex deploy` baca `CONVEX_DEPLOY_KEY` dari env Vercel, push fungsi Convex,
 lalu set `VITE_CONVEX_URL` ke deployment yang benar sebelum `npm run build` jalan.
 
-| Branch        | Frontend URL                                | Backend Convex                    |
-| ------------- | ------------------------------------------- | --------------------------------- |
-| `main` (prod) | domain utama (`teamsplitterplp.vercel.app`) | **Production** deployment         |
+| Branch        | Frontend URL                                | Backend Convex            |
+| ------------- | ------------------------------------------- | ------------------------- |
+| `main` (prod) | domain utama (`teamsplitterplp.vercel.app`) | **Production** deployment |
 | branch lain   | URL preview unik per-branch                 | **Preview** (fresh, data sendiri) |
 
 Halaman utama **tidak berubah** sampai PR di-merge ke `main`.
@@ -26,9 +26,9 @@ Halaman utama **tidak berubah** sampai PR di-merge ke `main`.
 Variabel namanya sama (`CONVEX_DEPLOY_KEY`), tapi **dua entri beda scope**:
 
 1. **Production deploy key** → scope **Production** saja.
-   (Convex Dashboard → Production deployment → Settings → _Generate Production Deploy Key_.)
+   (Convex Dashboard → Production deployment → Settings → *Generate Production Deploy Key*.)
 2. **Preview deploy key** → scope **Preview** saja.
-   (Convex Dashboard → Project Settings → _Generate Preview Deploy Key_.)
+   (Convex Dashboard → Project Settings → *Generate Preview Deploy Key*.)
 
 > ⚠️ Kalau key **Production-scope** belum keset, build production langsung GAGAL
 > setelah perubahan `buildCommand` ini. Pastikan minimal yang Production ada

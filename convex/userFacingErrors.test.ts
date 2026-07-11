@@ -25,7 +25,10 @@ function isConvexModule(src: string): boolean {
 describe("convex/ mutations and queries use ConvexError for user-facing errors", () => {
   it("no `throw new Error(` slips into a Convex module", () => {
     const files = readdirSync(HERE).filter(
-      (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "_generated", // _generated is a directory anyway
+      (f) =>
+        f.endsWith(".ts") &&
+        !f.endsWith(".test.ts") &&
+        f !== "_generated", // _generated is a directory anyway
     );
 
     const offenders: Array<{ file: string; line: number; text: string }> = [];
@@ -45,7 +48,9 @@ describe("convex/ mutations and queries use ConvexError for user-facing errors",
     if (offenders.length > 0) {
       // Render a friendly diagnostic so a future regression points at
       // exactly which file/line to fix.
-      const summary = offenders.map((o) => `  ${o.file}:${o.line}  ${o.text}`).join("\n");
+      const summary = offenders
+        .map((o) => `  ${o.file}:${o.line}  ${o.text}`)
+        .join("\n");
       throw new Error(
         `Found ${offenders.length} \`throw new Error(...)\` inside Convex modules.\n` +
           `Production Convex sanitizes these to "Server Error". Use ConvexError instead.\n\n` +

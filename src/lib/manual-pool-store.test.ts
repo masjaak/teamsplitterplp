@@ -57,7 +57,9 @@ beforeEach(() => {
 
 describe("getManualPoolKey", () => {
   it("uses prefix + lowercased trimmed roomCode", () => {
-    expect(getManualPoolKey("  RoomA  ")).toBe(`${MANUAL_POOL_PREFIX}rooma`);
+    expect(getManualPoolKey("  RoomA  ")).toBe(
+      `${MANUAL_POOL_PREFIX}rooma`,
+    );
   });
 });
 
@@ -67,7 +69,10 @@ describe("readManualPool", () => {
   });
 
   it("returns the persisted names when JSON is a string array", () => {
-    storage.setItem(getManualPoolKey("ROOMA"), JSON.stringify(["Alpha", "Bravo"]));
+    storage.setItem(
+      getManualPoolKey("ROOMA"),
+      JSON.stringify(["Alpha", "Bravo"]),
+    );
     expect(readManualPool("ROOMA", storage)).toEqual(["Alpha", "Bravo"]);
   });
 
@@ -81,7 +86,10 @@ describe("readManualPool", () => {
     expect(readManualPool("ROOMA", storage)).toEqual([]);
     storage.setItem(getManualPoolKey("ROOMA"), JSON.stringify([1, 2, 3]));
     expect(readManualPool("ROOMA", storage)).toEqual([]);
-    storage.setItem(getManualPoolKey("ROOMA"), JSON.stringify(["ok", null, "still-bad"]));
+    storage.setItem(
+      getManualPoolKey("ROOMA"),
+      JSON.stringify(["ok", null, "still-bad"]),
+    );
     expect(readManualPool("ROOMA", storage)).toEqual([]);
   });
 
@@ -90,7 +98,10 @@ describe("readManualPool", () => {
   });
 
   it("filters out empty / whitespace-only entries when reading", () => {
-    storage.setItem(getManualPoolKey("ROOMA"), JSON.stringify(["Alpha", "", "   ", "Bravo"]));
+    storage.setItem(
+      getManualPoolKey("ROOMA"),
+      JSON.stringify(["Alpha", "", "   ", "Bravo"]),
+    );
     expect(readManualPool("ROOMA", storage)).toEqual(["Alpha", "Bravo"]);
   });
 });
@@ -104,8 +115,16 @@ describe("writeManualPool", () => {
   });
 
   it("trims and deduplicates names case-insensitively, preserving first occurrence order", () => {
-    writeManualPool("ROOMA", ["  Alpha ", "alpha", "Bravo", "BRAVO", "Charlie"], storage);
-    expect(readManualPool("ROOMA", storage)).toEqual(["Alpha", "Bravo", "Charlie"]);
+    writeManualPool(
+      "ROOMA",
+      ["  Alpha ", "alpha", "Bravo", "BRAVO", "Charlie"],
+      storage,
+    );
+    expect(readManualPool("ROOMA", storage)).toEqual([
+      "Alpha",
+      "Bravo",
+      "Charlie",
+    ]);
   });
 
   it("filters out empty strings rather than persisting them", () => {
@@ -124,7 +143,9 @@ describe("writeManualPool", () => {
   });
 
   it("survives storage.setItem throwing (QuotaExceeded etc.)", () => {
-    expect(() => writeManualPool("ROOMA", ["A"], new ThrowingStorage())).not.toThrow();
+    expect(() =>
+      writeManualPool("ROOMA", ["A"], new ThrowingStorage()),
+    ).not.toThrow();
   });
 
   it("isolates rooms — writes to ROOMA do not leak into ROOMB", () => {
@@ -154,6 +175,8 @@ describe("clearManualPool", () => {
   });
 
   it("survives storage.removeItem throwing", () => {
-    expect(() => clearManualPool("ROOMA", new ThrowingStorage())).not.toThrow();
+    expect(() =>
+      clearManualPool("ROOMA", new ThrowingStorage()),
+    ).not.toThrow();
   });
 });

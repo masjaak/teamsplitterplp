@@ -201,18 +201,18 @@ describe("canPromoteToTeam — promote-cadangan capacity guard", () => {
   });
 
   it("respects configurable max (e.g. max=3 boundary)", () => {
-    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 2, max: 3 })).toEqual({
-      allowed: true,
-    });
-    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 3, max: 3 })).toMatchObject({
-      allowed: false,
-    });
+    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 2, max: 3 }))
+      .toEqual({ allowed: true });
+    expect(canPromoteToTeam({ teamName: "X", teamActiveCount: 3, max: 3 }))
+      .toMatchObject({ allowed: false });
   });
 
   it("empty teamName treated as allowed (defensive)", () => {
     // Promote mutation rejects empty teamName first; helper just
     // doesn't add a redundant error.
-    expect(canPromoteToTeam({ teamName: "", teamActiveCount: 5 })).toEqual({ allowed: true });
+    expect(
+      canPromoteToTeam({ teamName: "", teamActiveCount: 5 }),
+    ).toEqual({ allowed: true });
   });
 
   it("error reason is human-readable Indonesian (admin-facing)", () => {

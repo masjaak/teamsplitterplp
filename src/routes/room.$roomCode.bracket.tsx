@@ -3,7 +3,11 @@ import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
-import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
+import {
+  rowToPlayer,
+  type ConvexPlayerRow,
+  type Player,
+} from "@/lib/players";
 import {
   groupByRound,
   roundLabel,
@@ -33,11 +37,14 @@ function PublicBracket() {
   const { roomCode } = Route.useParams();
 
   const queryArgs = roomCode ? { roomCode } : "skip";
-  const roomRow = useQuery(anyApi.rooms.getRoomByCode, queryArgs as { roomCode: string }) as
-    | ConvexRoomRow
-    | null
-    | undefined;
-  const board = useQuery(anyApi.brackets.getBracketBoard, queryArgs as { roomCode: string }) as
+  const roomRow = useQuery(
+    anyApi.rooms.getRoomByCode,
+    queryArgs as { roomCode: string },
+  ) as ConvexRoomRow | null | undefined;
+  const board = useQuery(
+    anyApi.brackets.getBracketBoard,
+    queryArgs as { roomCode: string },
+  ) as
     | {
         bracket: BracketRow | null;
         matches: BracketMatchRow[];
@@ -67,7 +74,8 @@ function PublicBracket() {
   const standings = board?.standings ?? [];
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
-  const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
+  const totalRounds =
+    matches.length === 0 ? 0 : Math.max(...grouped.keys());
   const publicDisplay = useMemo(
     () => computeBracketPublicDisplay(bracket, matches),
     [bracket, matches],
@@ -95,7 +103,9 @@ function PublicBracket() {
             </div>
           )
         ) : missing || !room ? (
-          <div className="soft-card p-5 text-sm">Room mabar tidak ditemukan.</div>
+          <div className="soft-card p-5 text-sm">
+            Room mabar tidak ditemukan.
+          </div>
         ) : (
           <>
             <header className="mb-6">
@@ -111,7 +121,9 @@ function PublicBracket() {
             </header>
 
             {!bracket || matches.length === 0 ? (
-              <div className="soft-card p-5 text-sm">Bracket belum dibuat admin.</div>
+              <div className="soft-card p-5 text-sm">
+                Bracket belum dibuat admin.
+              </div>
             ) : getTournamentFormat(bracket) === "round_robin" ? (
               <RoundRobinPublicBoard
                 bracket={bracket}
@@ -136,7 +148,9 @@ function PublicBracket() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setLineupTeam(bracket.championTeamName ?? null)}
+                      onClick={() =>
+                        setLineupTeam(bracket.championTeamName ?? null)
+                      }
                       className="mt-1 inline-block text-lg font-semibold underline-offset-4 hover:underline"
                       title="Lihat lineup juara"
                     >
@@ -148,7 +162,10 @@ function PublicBracket() {
                 {[...grouped.keys()]
                   .sort((a, b) => a - b)
                   .map((round) => (
-                    <div key={round} className="soft-card p-4">
+                    <div
+                      key={round}
+                      className="soft-card p-4"
+                    >
                       <h2 className="mb-3 text-base font-semibold">
                         {roundLabel(round, totalRounds)}
                       </h2>
@@ -163,13 +180,22 @@ function PublicBracket() {
                                 <span className="text-xs text-muted-foreground">
                                   Match {m.matchNumber}:
                                 </span>{" "}
-                                <TeamNameButton name={m.byeTeamName} onClick={setLineupTeam} bold />{" "}
-                                <span className="text-xs text-muted-foreground">mendapat BYE</span>
+                                <TeamNameButton
+                                  name={m.byeTeamName}
+                                  onClick={setLineupTeam}
+                                  bold
+                                />{" "}
+                                <span className="text-xs text-muted-foreground">
+                                  mendapat BYE
+                                </span>
                               </div>
                             ) : m.status === "Finished" && m.winnerTeamName ? (
                               <>
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <TeamNameButton name={m.teamAName} onClick={setLineupTeam} />
+                                  <TeamNameButton
+                                    name={m.teamAName}
+                                    onClick={setLineupTeam}
+                                  />
                                   <span className="text-xs text-muted-foreground">
                                     {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
                                   </span>
@@ -190,8 +216,13 @@ function PublicBracket() {
                               </>
                             ) : (
                               <div className="flex items-baseline justify-between gap-2">
-                                <TeamNameButton name={m.teamAName} onClick={setLineupTeam} />
-                                <span className="text-xs text-muted-foreground">vs</span>
+                                <TeamNameButton
+                                  name={m.teamAName}
+                                  onClick={setLineupTeam}
+                                />
+                                <span className="text-xs text-muted-foreground">
+                                  vs
+                                </span>
                                 <TeamNameButton
                                   name={m.teamBName}
                                   onClick={setLineupTeam}
@@ -238,7 +269,9 @@ function RoundRobinPublicBoard({
     <div className="space-y-4">
       {bracket.status === "Finished" && bracket.championTeamName && (
         <div className="soft-card bg-secondary/40 p-4">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">Peringkat 1</div>
+          <div className="text-xs uppercase tracking-wide text-muted-foreground">
+            Peringkat 1
+          </div>
           <button
             type="button"
             onClick={() => onTeamClick(bracket.championTeamName ?? "")}

@@ -125,11 +125,17 @@ const ID_MONTHS = [
  * Returns "" on bad input rather than throwing — display code should not
  * crash on a malformed value.
  */
-export function formatRoomSchedule(iso: string, tzLabel: TzLabel | string | undefined): string {
+export function formatRoomSchedule(
+  iso: string,
+  tzLabel: TzLabel | string | undefined,
+): string {
   if (!iso) return "";
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
-  const label = tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT" ? tzLabel : "WIB";
+  const label =
+    tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT"
+      ? tzLabel
+      : "WIB";
   const minutes = tzOffsetMinutes(label);
   const shifted = new Date(t.getTime() + minutes * 60 * 1000);
   const day = shifted.getUTCDate();
@@ -149,11 +155,17 @@ export function formatRoomSchedule(iso: string, tzLabel: TzLabel | string | unde
  * Same contract as `formatRoomSchedule`: returns "" on bad input,
  * unknown tzLabel falls back to WIB.
  */
-export function formatTimeInTz(iso: string, tzLabel: TzLabel | string | undefined): string {
+export function formatTimeInTz(
+  iso: string,
+  tzLabel: TzLabel | string | undefined,
+): string {
   if (!iso) return "";
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
-  const label = tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT" ? tzLabel : "WIB";
+  const label =
+    tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT"
+      ? tzLabel
+      : "WIB";
   const minutes = tzOffsetMinutes(label);
   const shifted = new Date(t.getTime() + minutes * 60 * 1000);
   const hh = pad2(shifted.getUTCHours());
@@ -196,7 +208,8 @@ export type EffectiveStatus = {
   isMatchStarted: boolean;
 };
 
-const QUOTA_MSG = "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const QUOTA_MSG =
+  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
 const DEADLINE_MSG =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MSG = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
@@ -266,7 +279,8 @@ export function getRoomEffectiveStatus(
       : parseLegacyTime(room.matchTime, now, tz);
 
   const deadline =
-    room.registrationDeadlineAt && !Number.isNaN(new Date(room.registrationDeadlineAt).getTime())
+    room.registrationDeadlineAt &&
+    !Number.isNaN(new Date(room.registrationDeadlineAt).getTime())
       ? new Date(room.registrationDeadlineAt)
       : parseLegacyTime(room.registrationDeadline, now, tz);
 

@@ -342,9 +342,7 @@ export function HomeTab() {
   const champCaption = settings?.championCaption?.trim() || null;
   const showManagedChampionShowcases = championShowcases.length > 0;
   const hasLegacyChampionFallback = Boolean(champPhoto || storedChampionTeam || champCaption);
-  const championDetail = hasLegacyChampionFallback
-    ? getChampionDetail(champTeam, champCaption)
-    : null;
+  const championDetail = hasLegacyChampionFallback ? getChampionDetail(champTeam, champCaption) : null;
   const [isChampionDetailOpen, setIsChampionDetailOpen] = useState(false);
   // Hero banner + intro — restored after the updatehomepageUI commit
   // dropped them. Data already lives in communitySettings; admin
@@ -660,9 +658,7 @@ export function HomeTab() {
             <div className="mb-1 flex items-center justify-between px-1">
               <div>
                 <p className="eyebrow">Champion Showcase</p>
-                <h2 className="text-base font-bold text-[var(--ink)]">
-                  Hall of fame lintas season
-                </h2>
+                <h2 className="text-base font-bold text-[var(--ink)]">Hall of fame lintas season</h2>
               </div>
               <span className="text-[11px] text-[var(--ink-muted)]">
                 {championShowcases.length} season
@@ -920,7 +916,9 @@ function LegacyChampionShowcaseCard({
           <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-amber-400" />
-              <p className="text-[11px] font-semibold tracking-wider uppercase">Juara Komunitas</p>
+              <p className="text-[11px] font-semibold tracking-wider uppercase">
+                Juara Komunitas
+              </p>
             </div>
             <p className="mt-1 text-lg font-bold leading-tight">{champTeam}</p>
             {champCaption && <p className="mt-1 text-xs text-white/80">{champCaption}</p>}

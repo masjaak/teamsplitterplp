@@ -100,10 +100,7 @@ function RecentUpload({ uploadInfo }: { uploadInfo: UploadInfo | null }) {
       <PanelHeader icon={<FileSpreadsheet className="h-4 w-4" />} title="Recent Upload" />
       {uploadInfo ? (
         <>
-          <p
-            className="truncate text-sm font-semibold text-[var(--ink)]"
-            title={uploadInfo.fileName}
-          >
+          <p className="truncate text-sm font-semibold text-[var(--ink)]" title={uploadInfo.fileName}>
             {uploadInfo.fileName}
           </p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">

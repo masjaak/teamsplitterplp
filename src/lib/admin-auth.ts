@@ -84,7 +84,10 @@ function readSession(): AdminSession | null {
 function writeSession(session: AdminSession): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+    window.sessionStorage.setItem(
+      ADMIN_SESSION_KEY,
+      JSON.stringify(session),
+    );
   } catch {
     // No-op (Safari Private Mode etc.).
   }
@@ -104,7 +107,10 @@ function clearSession(): void {
  * locally + returns it. On failure, throws an error with a
  * user-facing message.
  */
-export async function loginAdmin(pin: string, label?: string): Promise<AdminSession> {
+export async function loginAdmin(
+  pin: string,
+  label?: string,
+): Promise<AdminSession> {
   const client = getConvexClient();
   if (!client) {
     throw new Error("Convex client unavailable.");
@@ -279,11 +285,8 @@ export async function adminMutation<TArgs extends object, TResult>(
   if (!client) {
     throw new Error("Convex client unavailable.");
   }
-  return (await client.mutation(
-    name as never,
-    {
-      ...args,
-      adminToken: token,
-    } as never,
-  )) as TResult;
+  return (await client.mutation(name as never, {
+    ...args,
+    adminToken: token,
+  } as never)) as TResult;
 }

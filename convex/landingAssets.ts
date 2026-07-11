@@ -43,13 +43,6 @@ function cleanText(value: string, maxLength: number) {
 
 type LandingAssetImage = {
   storageId: Id<"_storage">;
-  originalStorageId?: Id<"_storage">;
-  webStorageId?: Id<"_storage">;
-  thumbnailStorageId?: Id<"_storage">;
-  mobileImageStorageId?: Id<"_storage">;
-  mobileImageOriginalStorageId?: Id<"_storage">;
-  mobileImageWebStorageId?: Id<"_storage">;
-  mobileImageThumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   alt?: string;
@@ -75,13 +68,6 @@ type LandingAssetRow = {
   altText: string;
   caption?: string;
   storageId?: Id<"_storage">;
-  originalStorageId?: Id<"_storage">;
-  webStorageId?: Id<"_storage">;
-  thumbnailStorageId?: Id<"_storage">;
-  mobileImageStorageId?: Id<"_storage">;
-  mobileImageOriginalStorageId?: Id<"_storage">;
-  mobileImageWebStorageId?: Id<"_storage">;
-  mobileImageThumbnailStorageId?: Id<"_storage">;
   imageUrl?: string;
   resolvedUrl?: string;
   images?: LandingAssetImage[];
@@ -100,9 +86,6 @@ function buildStoredImages(args: {
   legacyAlt?: string;
   legacyCaption?: string;
   nextStorageId?: Id<"_storage">;
-  originalStorageId?: Id<"_storage">;
-  webStorageId?: Id<"_storage">;
-  thumbnailStorageId?: Id<"_storage">;
   imageSlot: 1 | 2;
   altText: string;
   caption?: string;
@@ -127,9 +110,6 @@ function buildStoredImages(args: {
     const previous = byOrder.get(args.imageSlot);
     byOrder.set(args.imageSlot, {
       storageId: args.nextStorageId,
-      originalStorageId: args.originalStorageId,
-      webStorageId: args.webStorageId,
-      thumbnailStorageId: args.thumbnailStorageId,
       alt: args.altText,
       caption: args.caption,
       sortOrder: args.imageSlot,
@@ -194,18 +174,8 @@ async function buildPublicImages(
             cleanDirectImageUrl(image.imageUrl) ||
             cleanDirectImageUrl(image.resolvedUrl) ||
             (await resolveAssetUrl(ctx, image.storageId));
-          const originalUrl = (await resolveAssetUrl(ctx, image.originalStorageId)) || imageUrl;
-          const webUrl = (await resolveAssetUrl(ctx, image.webStorageId)) || imageUrl;
-          const thumbnailUrl = (await resolveAssetUrl(ctx, image.thumbnailStorageId)) || imageUrl;
           return {
             imageUrl,
-            originalUrl,
-            webUrl,
-            thumbnailUrl,
-            storageId: image.storageId ?? null,
-            originalStorageId: image.originalStorageId ?? null,
-            webStorageId: image.webStorageId ?? null,
-            thumbnailStorageId: image.thumbnailStorageId ?? null,
             altText: image.alt || row?.altText || defaults.altText,
             caption: image.caption ?? row?.caption ?? null,
             sortOrder: image.sortOrder,
@@ -245,7 +215,7 @@ function collectUpcomingEventRows(rows: LandingAssetRow[]) {
 async function resolveUpcomingEventSlide(
   ctx: Parameters<typeof resolveAssetUrl>[0],
   row: LandingAssetRow,
-): Promise<any> {
+): Promise<UpcomingEventSlideLike & { _id: string; imageStorageId: string | null }> {
   const firstImage = [...(row.images ?? [])]
     .filter((image) => image.isActive !== false)
     .sort((left, right) => left.sortOrder - right.sortOrder)[0];
@@ -255,27 +225,7 @@ async function resolveUpcomingEventSlide(
     cleanDirectImageUrl(firstImage?.resolvedUrl) ||
     cleanDirectImageUrl(row.imageUrl) ||
     cleanDirectImageUrl(row.resolvedUrl) ||
-    (await resolveAssetUrl(ctx, imageStorageId)) ||
-    "";
-
-  const originalStorageId = firstImage?.originalStorageId ?? row.originalStorageId;
-  const webStorageId = firstImage?.webStorageId ?? row.webStorageId;
-  const thumbnailStorageId = firstImage?.thumbnailStorageId ?? row.thumbnailStorageId;
-
-  const originalUrl = (await resolveAssetUrl(ctx, originalStorageId)) || imageUrl;
-  const webUrl = (await resolveAssetUrl(ctx, webStorageId)) || imageUrl;
-  const thumbnailUrl = (await resolveAssetUrl(ctx, thumbnailStorageId)) || imageUrl;
-
-  const mobileImageStorageId = firstImage?.mobileImageStorageId ?? row.mobileImageStorageId;
-  const mobileImageUrl = mobileImageStorageId
-    ? await resolveAssetUrl(ctx, mobileImageStorageId)
-    : null;
-
-  const mobileWebStorageId = firstImage?.mobileImageWebStorageId ?? row.mobileImageWebStorageId;
-  const mobileWebUrl = mobileWebStorageId
-    ? await resolveAssetUrl(ctx, mobileWebStorageId)
-    : mobileImageUrl;
-
+    (await resolveAssetUrl(ctx, imageStorageId));
   return {
     _id: String(row._id),
     id: String(row._id),
@@ -293,11 +243,6 @@ async function resolveUpcomingEventSlide(
     updatedAt: row.updatedAt ?? row.createdAt ?? 0,
     hasImage: landingAssetRowHasImage(row),
     imageUrl,
-    originalUrl,
-    webUrl,
-    thumbnailUrl,
-    mobileImageUrl,
-    mobileWebUrl,
     imageStorageId: imageStorageId ? String(imageStorageId) : null,
   };
 }
@@ -325,11 +270,6 @@ export const listPublic = query({
         const images = asset.isActive
           ? await buildPublicImages(ctx, asset.row, asset.defaults)
           : [];
-        const imageUrl = images[0]?.imageUrl ?? null;
-        const originalUrl = images[0]?.originalUrl ?? imageUrl;
-        const webUrl = images[0]?.webUrl ?? imageUrl;
-        const thumbnailUrl = images[0]?.thumbnailUrl ?? imageUrl;
-
         return {
           slotKey: asset.slotKey,
           legacySlotKey: PUBLIC_SLOT_ALIASES[asset.slotKey],
@@ -339,14 +279,7 @@ export const listPublic = query({
           altText: asset.altText,
           caption: asset.caption ?? null,
           active: asset.isActive,
-          imageUrl,
-          originalUrl,
-          webUrl,
-          thumbnailUrl,
-          storageId: asset.row?.storageId ?? null,
-          originalStorageId: asset.row?.originalStorageId ?? null,
-          webStorageId: asset.row?.webStorageId ?? null,
-          thumbnailStorageId: asset.row?.thumbnailStorageId ?? null,
+          imageUrl: images[0]?.imageUrl ?? null,
           images,
           updatedAt: asset.row?.updatedAt ?? null,
         };
@@ -379,13 +312,6 @@ export const listAdmin = query({
           caption: asset.caption,
           isActive: asset.isActive,
           imageUrl: images[0]?.imageUrl ?? null,
-          originalUrl: images[0]?.originalUrl ?? null,
-          webUrl: images[0]?.webUrl ?? null,
-          thumbnailUrl: images[0]?.thumbnailUrl ?? null,
-          storageId: asset.row?.storageId ?? null,
-          originalStorageId: asset.row?.originalStorageId ?? null,
-          webStorageId: asset.row?.webStorageId ?? null,
-          thumbnailStorageId: asset.row?.thumbnailStorageId ?? null,
           images,
           hasImage: asset.hasImage,
           sliderActive: images.length > 1,
@@ -544,11 +470,6 @@ export const listUpcomingEventPublic = query({
       altText: slide.altText,
       caption: slide.caption ?? null,
       imageUrl: slide.imageUrl,
-      webUrl: slide.webUrl,
-      originalUrl: slide.originalUrl,
-      thumbnailUrl: slide.thumbnailUrl,
-      mobileImageUrl: slide.mobileImageUrl,
-      mobileWebUrl: slide.mobileWebUrl,
       sortOrder: slide.sortOrder ?? 0,
       createdAt: slide.createdAt,
       updatedAt: slide.updatedAt,
@@ -617,30 +538,16 @@ export const setUpcomingEventSlideImage = mutation({
     adminToken: v.string(),
     id: v.id("landingImageAssets"),
     storageId: v.id("_storage"),
-    originalStorageId: v.optional(v.id("_storage")),
-    webStorageId: v.optional(v.id("_storage")),
-    thumbnailStorageId: v.optional(v.id("_storage")),
-    originalSize: v.optional(v.number()),
-    optimizedSize: v.optional(v.number()),
-    contentType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
     const row = await getUpcomingEventRowOrThrow(ctx, args.id);
     const now = Date.now();
-    const prevStorageId = row.storageId;
-
     await ctx.db.patch(args.id, {
       storageId: args.storageId,
-      originalStorageId: args.originalStorageId ?? args.storageId,
-      webStorageId: args.webStorageId ?? args.storageId,
-      thumbnailStorageId: args.thumbnailStorageId,
       images: [
         {
           storageId: args.storageId,
-          originalStorageId: args.originalStorageId ?? args.storageId,
-          webStorageId: args.webStorageId ?? args.storageId,
-          thumbnailStorageId: args.thumbnailStorageId,
           alt: row.altText,
           caption: row.caption,
           sortOrder: 1,
@@ -649,26 +556,9 @@ export const setUpcomingEventSlideImage = mutation({
           updatedAt: now,
         },
       ],
-      updatedBy: session.label ?? "Admin",
+      updatedBy: session.label,
       updatedAt: now,
     });
-
-    if (prevStorageId && prevStorageId !== args.storageId) {
-      await ctx.db.insert("storageAuditHistory", {
-        previousStorageId: prevStorageId,
-        newStorageId: args.storageId,
-        replacedBy: session.label ?? "Admin",
-        replacedAt: now,
-        originalSize: args.originalSize,
-        optimizedSize: args.optimizedSize,
-        contentType: args.contentType,
-        documentId: String(args.id),
-        table: "landingImageAssets",
-        field: "storageId",
-        slotKey: row.slotKey,
-      });
-    }
-
     return { ok: true, id: String(args.id), action: "image_updated" };
   },
 });
@@ -771,13 +661,7 @@ export const upsert = mutation({
     caption: v.optional(v.string()),
     isActive: v.boolean(),
     storageId: v.optional(v.id("_storage")),
-    originalStorageId: v.optional(v.id("_storage")),
-    webStorageId: v.optional(v.id("_storage")),
-    thumbnailStorageId: v.optional(v.id("_storage")),
     imageSlot: v.optional(v.number()),
-    originalSize: v.optional(v.number()),
-    optimizedSize: v.optional(v.number()),
-    contentType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -806,9 +690,6 @@ export const upsert = mutation({
       legacyAlt: existing?.altText,
       legacyCaption: existing?.caption,
       nextStorageId: args.storageId,
-      originalStorageId: args.originalStorageId,
-      webStorageId: args.webStorageId,
-      thumbnailStorageId: args.thumbnailStorageId,
       imageSlot,
       altText,
       caption,
@@ -825,18 +706,11 @@ export const upsert = mutation({
       altText,
       caption,
       isActive: args.isActive,
-      updatedBy: session.label ?? "Admin",
+      updatedBy: session.label,
       updatedAt: now,
       images,
       ...(args.storageId && imageSlot === 1 ? { storageId: args.storageId } : {}),
       ...(images[0]?.storageId ? { storageId: images[0].storageId } : {}),
-      ...(args.originalStorageId && imageSlot === 1
-        ? { originalStorageId: args.originalStorageId }
-        : {}),
-      ...(args.webStorageId && imageSlot === 1 ? { webStorageId: args.webStorageId } : {}),
-      ...(args.thumbnailStorageId && imageSlot === 1
-        ? { thumbnailStorageId: args.thumbnailStorageId }
-        : {}),
     };
 
     if (existing) {
@@ -846,24 +720,14 @@ export const upsert = mutation({
           : (existing.images as LandingAssetImage[] | undefined)?.find(
               (image) => image.sortOrder === imageSlot,
             )?.storageId;
-
-      await ctx.db.patch(existing._id, patch);
-
       if (args.storageId && replacedImage && replacedImage !== args.storageId) {
-        await ctx.db.insert("storageAuditHistory", {
-          previousStorageId: replacedImage,
-          newStorageId: args.storageId,
-          replacedBy: session.label ?? "Admin",
-          replacedAt: now,
-          originalSize: args.originalSize,
-          optimizedSize: args.optimizedSize,
-          contentType: args.contentType,
-          documentId: String(existing._id),
-          table: "landingImageAssets",
-          field: imageSlot === 2 ? "images[1].storageId" : "storageId",
-          slotKey,
-        });
+        try {
+          await ctx.storage.delete(replacedImage);
+        } catch {
+          // Best effort; old file may already be gone.
+        }
       }
+      await ctx.db.patch(existing._id, patch);
       return { id: String(existing._id) };
     }
 
@@ -871,22 +735,6 @@ export const upsert = mutation({
       createdAt: now,
       ...patch,
     });
-
-    if (args.storageId) {
-      await ctx.db.insert("storageAuditHistory", {
-        newStorageId: args.storageId,
-        replacedBy: session.label ?? "Admin",
-        replacedAt: now,
-        originalSize: args.originalSize,
-        optimizedSize: args.optimizedSize,
-        contentType: args.contentType,
-        documentId: String(id),
-        table: "landingImageAssets",
-        field: imageSlot === 2 ? "images[1].storageId" : "storageId",
-        slotKey,
-      });
-    }
-
     return { id: String(id) };
   },
 });

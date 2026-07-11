@@ -324,7 +324,11 @@ export function PlayerShareCard({
                     justifyContent: "center",
                   }}
                 >
-                  <LogoOrBadge team={data.opponentBranded} size={220} imgRef={opponentLogoRef} />
+                  <LogoOrBadge
+                    team={data.opponentBranded}
+                    size={220}
+                    imgRef={opponentLogoRef}
+                  />
                 </div>
               </div>
               <div
@@ -455,7 +459,9 @@ export function PlayerShareCard({
           <div
             style={{
               paddingLeft: 18,
-              borderLeft: `3px solid ${data.matchResult.result === "WIN" ? "#10b981" : accent}`,
+              borderLeft: `3px solid ${
+                data.matchResult.result === "WIN" ? "#10b981" : accent
+              }`,
             }}
           >
             <div
@@ -487,13 +493,18 @@ export function PlayerShareCard({
                     padding: "6px 16px",
                     borderRadius: 999,
                     border: `1.5px solid ${
-                      data.matchResult.result === "WIN" ? "#10b981" : "rgba(15,23,42,0.18)"
+                      data.matchResult.result === "WIN"
+                        ? "#10b981"
+                        : "rgba(15,23,42,0.18)"
                     }`,
                     backgroundColor:
                       data.matchResult.result === "WIN"
                         ? "rgba(16,185,129,0.12)"
                         : "rgba(15,23,42,0.04)",
-                    color: data.matchResult.result === "WIN" ? "#0c7257" : "#5b5e66",
+                    color:
+                      data.matchResult.result === "WIN"
+                        ? "#0c7257"
+                        : "#5b5e66",
                     fontSize: 26,
                     fontWeight: 800,
                     letterSpacing: "0.06em",

@@ -51,7 +51,11 @@ const TONE_STYLES = {
   },
 } as const;
 
-export function RosterLockBadge({ roomStatus, bracketStatus, compact }: Props) {
+export function RosterLockBadge({
+  roomStatus,
+  bracketStatus,
+  compact,
+}: Props) {
   const state = deriveRosterLockState({ roomStatus, bracketStatus });
   const tone = rosterLockTone(state);
   const style = TONE_STYLES[tone];
@@ -105,13 +109,27 @@ export function RosterLockBadge({ roomStatus, bracketStatus, compact }: Props) {
           <p className="text-xs font-semibold text-[var(--ink)]">
             {style.label.replace("Roster ", "")}
           </p>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)]">{state.reason}</p>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            {state.reason}
+          </p>
           <ul className="mt-3 space-y-1 text-[11px]">
-            <Capability ok={state.canRegister} label="Member daftar via form publik" />
-            <Capability ok={state.canSplit} label="Admin split / acak ulang team" />
+            <Capability
+              ok={state.canRegister}
+              label="Member daftar via form publik"
+            />
+            <Capability
+              ok={state.canSplit}
+              label="Admin split / acak ulang team"
+            />
             <Capability ok={state.canReset} label="Admin reset team" />
-            <Capability ok={state.canEdit} label="Admin edit metadata player" />
-            <Capability ok={state.canSubstitute} label="Admin Ganti Pemain (substitute)" />
+            <Capability
+              ok={state.canEdit}
+              label="Admin edit metadata player"
+            />
+            <Capability
+              ok={state.canSubstitute}
+              label="Admin Ganti Pemain (substitute)"
+            />
           </ul>
         </div>
       )}
@@ -125,12 +143,18 @@ function Capability({ ok, label }: { ok: boolean; label: string }) {
       <span
         className={
           "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold " +
-          (ok ? "bg-emerald-500/20 text-emerald-700" : "bg-red-500/15 text-red-700")
+          (ok
+            ? "bg-emerald-500/20 text-emerald-700"
+            : "bg-red-500/15 text-red-700")
         }
       >
         {ok ? "✓" : "✕"}
       </span>
-      <span className={ok ? "text-[var(--ink-secondary)]" : "text-[var(--ink-muted)] line-through"}>
+      <span
+        className={
+          ok ? "text-[var(--ink-secondary)]" : "text-[var(--ink-muted)] line-through"
+        }
+      >
         {label}
       </span>
     </li>

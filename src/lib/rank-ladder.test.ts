@@ -38,11 +38,15 @@ describe("RANKS — full practical MLBB ladder", () => {
   });
 
   it("Mythical Immortal ranks above Mythical Glory", () => {
-    expect(rankWeight("Mythical Immortal")).toBeGreaterThan(rankWeight("Mythical Glory"));
+    expect(rankWeight("Mythical Immortal")).toBeGreaterThan(
+      rankWeight("Mythical Glory"),
+    );
   });
 
   it("Mythical Glory ranks above Mythical Honor", () => {
-    expect(rankWeight("Mythical Glory")).toBeGreaterThan(rankWeight("Mythical Honor"));
+    expect(rankWeight("Mythical Glory")).toBeGreaterThan(
+      rankWeight("Mythical Honor"),
+    );
   });
 
   it("Mythical Honor ranks above Mythic", () => {

@@ -223,7 +223,10 @@ function CompleteProfile() {
           <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
-            <span className="font-semibold text-[var(--ink)]">{accountLabel}</span>.
+            <span className="font-semibold text-[var(--ink)]">
+              {accountLabel}
+            </span>
+            .
           </p>
           <button
             type="button"

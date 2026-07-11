@@ -1,4 +1,3 @@
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 const INTERNAL_PATH_RE = /^\/(?!\/)/;
 const EXTERNAL_URL_RE = /^https?:\/\/\S+$/i;
@@ -26,12 +25,6 @@ export type UpcomingEventSlideResolved = {
   subtitle: string | null;
   imageUrl: string | null;
   mobileImageUrl: string | null;
-  webUrl?: string | null;
-  originalUrl?: string | null;
-  thumbnailUrl?: string | null;
-  mobileWebUrl?: string | null;
-  mobileOriginalUrl?: string | null;
-  mobileThumbnailUrl?: string | null;
   badge: string | null;
   ctaLabel: string | null;
   ctaHref: string | null;
@@ -53,12 +46,6 @@ export type ChampionShowcaseSlideResolved = {
   championTeamName: string;
   imageUrl: string | null;
   mobileImageUrl: string | null;
-  webUrl?: string | null;
-  originalUrl?: string | null;
-  thumbnailUrl?: string | null;
-  mobileWebUrl?: string | null;
-  mobileOriginalUrl?: string | null;
-  mobileThumbnailUrl?: string | null;
   ctaLabel: string | null;
   ctaHref: string | null;
   isActive: boolean;
@@ -130,10 +117,7 @@ export function hasRenderableImageUrl(value: MaybeString): boolean {
   return INTERNAL_PATH_RE.test(url) || EXTERNAL_URL_RE.test(url);
 }
 
-export function buildChampionShowcaseTitle(
-  championTeamName: MaybeString,
-  title: MaybeString,
-): string {
+export function buildChampionShowcaseTitle(championTeamName: MaybeString, title: MaybeString): string {
   return (
     normalizeOptionalText(title, HOMEPAGE_SLIDE_LIMITS.title) ??
     `Juara ${normalizeText(championTeamName, HOMEPAGE_SLIDE_LIMITS.championTeamName)}`
@@ -148,13 +132,7 @@ export function buildUpcomingEventSlide(
     title?: MaybeString;
     subtitle?: MaybeString;
     imageUrl?: MaybeString;
-    webUrl?: MaybeString;
-    originalUrl?: MaybeString;
-    thumbnailUrl?: MaybeString;
     mobileImageUrl?: MaybeString;
-    mobileWebUrl?: MaybeString;
-    mobileOriginalUrl?: MaybeString;
-    mobileThumbnailUrl?: MaybeString;
     badge?: MaybeString;
     ctaLabel?: MaybeString;
     ctaHref?: MaybeString;
@@ -183,19 +161,6 @@ export function buildUpcomingEventSlide(
     subtitle: normalizeOptionalText(input.subtitle, HOMEPAGE_SLIDE_LIMITS.subtitle),
     imageUrl,
     mobileImageUrl,
-    webUrl: normalizeOptionalText(input.webUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    originalUrl:
-      normalizeOptionalText(input.originalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    thumbnailUrl:
-      normalizeOptionalText(input.thumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    mobileWebUrl:
-      normalizeOptionalText(input.mobileWebUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
-    mobileOriginalUrl:
-      normalizeOptionalText(input.mobileOriginalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) ||
-      mobileImageUrl,
-    mobileThumbnailUrl:
-      normalizeOptionalText(input.mobileThumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) ||
-      mobileImageUrl,
     badge: normalizeOptionalText(input.badge, HOMEPAGE_SLIDE_LIMITS.badge),
     ctaLabel: ctaHref
       ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel)
@@ -208,32 +173,27 @@ export function buildUpcomingEventSlide(
     createdAt: typeof input.createdAt === "number" ? input.createdAt : 0,
     updatedAt: typeof input.updatedAt === "number" ? input.updatedAt : 0,
     hasImage,
-    willAppearOnHomepage:
-      input.isActive === true && hasImage && title.length > 0 && hasValidDateRange && !isExpired,
+    willAppearOnHomepage: input.isActive === true && hasImage && title.length > 0 && hasValidDateRange && !isExpired,
   };
 }
 
-export function buildChampionShowcaseSlide(input: {
-  id: string;
-  seasonLabel?: MaybeString;
-  title?: MaybeString;
-  subtitle?: MaybeString;
-  championTeamName?: MaybeString;
-  imageUrl?: MaybeString;
-  webUrl?: MaybeString;
-  originalUrl?: MaybeString;
-  thumbnailUrl?: MaybeString;
-  mobileImageUrl?: MaybeString;
-  mobileWebUrl?: MaybeString;
-  mobileOriginalUrl?: MaybeString;
-  mobileThumbnailUrl?: MaybeString;
-  ctaLabel?: MaybeString;
-  ctaHref?: MaybeString;
-  isActive?: boolean | null;
-  sortOrder?: number | string | null;
-  createdAt?: number | null;
-  updatedAt?: number | null;
-}): ChampionShowcaseSlideResolved {
+export function buildChampionShowcaseSlide(
+  input: {
+    id: string;
+    seasonLabel?: MaybeString;
+    title?: MaybeString;
+    subtitle?: MaybeString;
+    championTeamName?: MaybeString;
+    imageUrl?: MaybeString;
+    mobileImageUrl?: MaybeString;
+    ctaLabel?: MaybeString;
+    ctaHref?: MaybeString;
+    isActive?: boolean | null;
+    sortOrder?: number | string | null;
+    createdAt?: number | null;
+    updatedAt?: number | null;
+  },
+): ChampionShowcaseSlideResolved {
   const championTeamName =
     normalizeOptionalText(input.championTeamName, HOMEPAGE_SLIDE_LIMITS.championTeamName) ?? "";
   const title = championTeamName ? buildChampionShowcaseTitle(championTeamName, input.title) : "";
@@ -250,19 +210,6 @@ export function buildChampionShowcaseSlide(input: {
     championTeamName,
     imageUrl,
     mobileImageUrl,
-    webUrl: normalizeOptionalText(input.webUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    originalUrl:
-      normalizeOptionalText(input.originalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    thumbnailUrl:
-      normalizeOptionalText(input.thumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || imageUrl,
-    mobileWebUrl:
-      normalizeOptionalText(input.mobileWebUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) || mobileImageUrl,
-    mobileOriginalUrl:
-      normalizeOptionalText(input.mobileOriginalUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) ||
-      mobileImageUrl,
-    mobileThumbnailUrl:
-      normalizeOptionalText(input.mobileThumbnailUrl, HOMEPAGE_SLIDE_LIMITS.ctaHref) ||
-      mobileImageUrl,
     ctaLabel: ctaHref
       ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel)
       : null,
@@ -281,9 +228,9 @@ export function buildChampionShowcaseSlide(input: {
   };
 }
 
-export function sortSlidesByOrder<
-  T extends { sortOrder: number; createdAt?: number; updatedAt?: number },
->(slides: T[]): T[] {
+export function sortSlidesByOrder<T extends { sortOrder: number; createdAt?: number; updatedAt?: number }>(
+  slides: T[],
+): T[] {
   return [...slides].sort((a, b) => {
     if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
     const createdA = a.createdAt ?? a.updatedAt ?? 0;
@@ -332,9 +279,7 @@ export function reorderSlidesByIds<T extends { id: string; sortOrder: number }>(
   const untouchedIds = sortSlidesByOrder(slides)
     .map((slide) => slide.id)
     .filter((id) => !orderedIds.includes(id));
-  const finalOrder = [...orderedIds, ...untouchedIds].filter(
-    (id, index, all) => byId.has(id) && all.indexOf(id) === index,
-  );
+  const finalOrder = [...orderedIds, ...untouchedIds].filter((id, index, all) => byId.has(id) && all.indexOf(id) === index);
 
   return finalOrder.map((id, index) => ({
     ...byId.get(id)!,

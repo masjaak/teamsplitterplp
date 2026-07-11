@@ -3,7 +3,10 @@ import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
-import { buildDoubleEliminationStructure, isPowerOfTwo } from "./double_elim_builder";
+import {
+  buildDoubleEliminationStructure,
+  isPowerOfTwo,
+} from "./double_elim_builder";
 import { buildRoundRobinStructure } from "./round_robin_builder";
 import { computeRoundRobinStandings } from "./round_robin_standings";
 import {
@@ -58,7 +61,10 @@ function normalizeRequestedFormat(value: unknown): TournamentFormat {
   return "double_elimination";
 }
 
-async function finishRoundRobinIfComplete(ctx: { db: any }, bracketId: unknown): Promise<void> {
+async function finishRoundRobinIfComplete(
+  ctx: { db: any },
+  bracketId: unknown,
+): Promise<void> {
   const bracket = await ctx.db.get(bracketId);
   if (!bracket) return;
   const matches = await ctx.db
@@ -140,7 +146,9 @@ export const getBracketBoard = query({
       bracket,
       matches,
       standings:
-        getTournamentFormat(bracket) === "round_robin" ? computeRoundRobinStandings(matches) : [],
+        getTournamentFormat(bracket) === "round_robin"
+          ? computeRoundRobinStandings(matches)
+          : [],
     };
   },
 });
@@ -149,7 +157,10 @@ export const getBracketBoard = query({
 // Mutations
 // ---------------------------------------------------------------------------
 
-async function deleteAllBracketsForRoom(ctx: { db: any }, roomCode: string): Promise<void> {
+async function deleteAllBracketsForRoom(
+  ctx: { db: any },
+  roomCode: string,
+): Promise<void> {
   const matches = await ctx.db
     .query("bracketMatches")
     .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
@@ -201,7 +212,9 @@ export const createBracketFromGeneratedTeams = mutation({
     }
     const requestedFormat = normalizeRequestedFormat(tournamentFormat ?? bracketMode);
     if (requestedFormat === "double_elimination" && !isPowerOfTwo(teamNames.length)) {
-      throw new ConvexError("Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).");
+      throw new ConvexError(
+        "Double elimination butuh jumlah team kelipatan 2 (4, 8, 16, 32, 64).",
+      );
     }
 
     const existing = await ctx.db
@@ -259,7 +272,8 @@ export const createBracketFromGeneratedTeams = mutation({
         teamAName: seed.teamA,
         teamBName: seed.teamB,
         status: MATCH_STATUS.Upcoming,
-        bracketSection: requestedFormat === "round_robin" ? "round_robin" : seed.section,
+        bracketSection:
+          requestedFormat === "round_robin" ? "round_robin" : seed.section,
         createdAt: now,
         updatedAt: now,
       });
@@ -322,7 +336,8 @@ export const updateMatchResult = mutation({
     }
     const matchBracket = await ctx.db.get(match.bracketId);
     const format = getTournamentFormat(matchBracket);
-    const loser = winnerTeamName === match.teamAName ? match.teamBName : match.teamAName;
+    const loser =
+      winnerTeamName === match.teamAName ? match.teamBName : match.teamAName;
 
     await ctx.db.patch(matchId, {
       teamAScore,
@@ -424,7 +439,9 @@ export const resetMatchResult = mutation({
 export const setMatchTimesBulk = mutation({
   args: {
     adminToken: v.string(),
-    items: v.array(v.object({ matchId: v.id("bracketMatches"), matchTime: v.string() })),
+    items: v.array(
+      v.object({ matchId: v.id("bracketMatches"), matchTime: v.string() }),
+    ),
   },
   handler: async (ctx, { adminToken, items }) => {
     await requireAdmin(ctx, adminToken);
@@ -491,8 +508,13 @@ export const setMatchMvp = mutation({
     if (!player) throw new ConvexError("Player tidak ditemukan.");
     const p = player as { teamName?: string };
     const team = (p.teamName ?? "").trim();
-    if (!team || (team !== match.teamAName && team !== match.teamBName)) {
-      throw new ConvexError("Player MVP harus dari Team A atau Team B match ini.");
+    if (
+      !team ||
+      (team !== match.teamAName && team !== match.teamBName)
+    ) {
+      throw new ConvexError(
+        "Player MVP harus dari Team A atau Team B match ini.",
+      );
     }
 
     await ctx.db.patch(matchId, {
@@ -709,8 +731,10 @@ async function cascadeClearDownstream(
   if (!downstream) return;
 
   // Decide which slot held the old winner.
-  const slotField = match.nextSlot === "B" ? "teamBName" : "teamAName";
-  const currentSlotValue = match.nextSlot === "B" ? downstream.teamBName : downstream.teamAName;
+  const slotField =
+    match.nextSlot === "B" ? "teamBName" : "teamAName";
+  const currentSlotValue =
+    match.nextSlot === "B" ? downstream.teamBName : downstream.teamAName;
 
   if (currentSlotValue !== oldWinnerTeamName) return; // nothing to clean
 
@@ -955,10 +979,9 @@ export const createTournamentStructure = mutation({
     });
 
     const placeholders = Array.from({ length: B }, (_, i) => `__s${i}__`);
-    const seeds: BuilderSeed[] =
-      requestedFormat === "double_elimination"
-        ? buildDoubleEliminationStructure(placeholders).matches
-        : buildSingleEliminationStructure(placeholders).matches;
+    const seeds: BuilderSeed[] = requestedFormat === "double_elimination"
+      ? buildDoubleEliminationStructure(placeholders).matches
+      : buildSingleEliminationStructure(placeholders).matches;
     const sp = requestedFormat === "single_elimination" && byeCount > 0 ? seedPositions(B) : null;
 
     const idByMatchNumber = new Map<number, unknown>();
@@ -1056,7 +1079,9 @@ export const assignTeamToSlot = mutation({
         slotBBye: m.slotBBye,
       }));
     const verdict = canAssignTeamToSlot({
-      bracket: bracket ? { status: bracket.status as "Draft" | "Active" | "Finished" } : null,
+      bracket: bracket
+        ? { status: bracket.status as "Draft" | "Active" | "Finished" }
+        : null,
       match: {
         id: String(match._id),
         isFirstRound: isFirstRound(match),
@@ -1145,13 +1170,10 @@ export const autoAssignTeams = mutation({
     }
     const count = Math.min(order.length, names.length);
     for (let k = 0; k < count; k++) {
-      await ctx.db.patch(
-        order[k].id as never,
-        {
-          [order[k].slot === "A" ? "teamAName" : "teamBName"]: names[k],
-          updatedAt: now,
-        } as never,
-      );
+      await ctx.db.patch(order[k].id as never, {
+        [order[k].slot === "A" ? "teamAName" : "teamBName"]: names[k],
+        updatedAt: now,
+      } as never);
     }
     return { assigned: count };
   },
@@ -1175,7 +1197,9 @@ export const startTournament = mutation({
           slotBBye?: boolean;
         }>);
     const verdict = canStartTournament({
-      bracket: bracket ? { status: bracket.status as "Draft" | "Active" | "Finished" } : null,
+      bracket: bracket
+        ? { status: bracket.status as "Draft" | "Active" | "Finished" }
+        : null,
       r1Matches: r1.map((m: any) => ({
         id: String(m._id),
         isFirstRound: true,

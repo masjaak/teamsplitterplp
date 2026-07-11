@@ -53,7 +53,7 @@ describe("/history route safety", () => {
 
   it("renders safe fallback for missing date", () => {
     expect(historySrc).toContain("formatDate = (dateMs?: number)");
-    expect(historySrc).toContain('if (!dateMs) return ""');
+    expect(historySrc).toContain("if (!dateMs) return \"\"");
   });
 
   it("does not expose raw Clerk user ID in fallback text content or user-facing display", () => {
@@ -70,9 +70,7 @@ describe("/history route safety", () => {
   it("normalizes tournamentHistory and matchHistory with safe defaults", () => {
     expect(historySrc).toContain("tournamentHistory: TournamentHistoryItem[]");
     expect(historySrc).toContain("matchHistory: MatchHistoryItem[]");
-    expect(historySrc).toContain(
-      "Array.isArray(raw?.matchHistory) ? raw.matchHistory as MatchHistoryItem[] : []",
-    );
+    expect(historySrc).toContain("Array.isArray(raw?.matchHistory) ? raw.matchHistory as MatchHistoryItem[] : []");
   });
 
   it("normalizes scalar fields with typeof checks", () => {
@@ -108,7 +106,7 @@ describe("/history query stability", () => {
 describe("/history route error boundary", () => {
   it("history is listed as a member shell route that gets a RouteErrorBoundary around Outlet", () => {
     expect(rootSrc).toContain('"/history"');
-    expect(rootSrc).toContain("memberShellRoutes.some");
+    expect(rootSrc).toContain('memberShellRoutes.some');
     expect(rootSrc).toContain("<RouteErrorBoundary>");
     expect(rootSrc).toContain("<Outlet />");
     expect(rootSrc).toContain("</RouteErrorBoundary>");

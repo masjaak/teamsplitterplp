@@ -4,7 +4,12 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Crown, Trophy } from "lucide-react";
 import { rowToRoom, type ConvexRoomRow } from "@/lib/rooms";
-import { groupByRound, roundLabel, type BracketRow, type BracketMatchRow } from "@/lib/brackets";
+import {
+  groupByRound,
+  roundLabel,
+  type BracketRow,
+  type BracketMatchRow,
+} from "@/lib/brackets";
 import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
 import { getDisplayName, getDisplayRole } from "@/lib/player-display";
 import { TeamBadge } from "@/components/ui/team-badge";
@@ -52,7 +57,10 @@ function PublicTeamPage() {
   const bracket = board?.bracket ?? null;
 
   const roster = useMemo(
-    () => players.filter((p) => p.team_name === teamName || p.registered_team_name === teamName),
+    () =>
+      players.filter(
+        (p) => p.team_name === teamName || p.registered_team_name === teamName,
+      ),
     [players, teamName],
   );
 
@@ -178,7 +186,7 @@ function PublicTeamPage() {
                     const finished = m.status === "Finished" && m.winnerTeamName;
                     const won = finished && m.winnerTeamName === teamName;
                     const label = m.bracketSection
-                      ? (sectionLabel[m.bracketSection] ?? "Match")
+                      ? sectionLabel[m.bracketSection] ?? "Match"
                       : roundLabel(m.round, totalRounds);
                     return (
                       <li key={m._id} className="flex items-center justify-between px-4 py-2.5">
@@ -226,9 +234,7 @@ function PublicTeamPage() {
                   {mvps.map(({ match, player }) => (
                     <li key={match._id} className="flex items-center justify-between px-4 py-2.5">
                       <span className="text-[var(--ink)]">{getDisplayName(player)}</span>
-                      <span className="text-xs text-[var(--ink-muted)]">
-                        Match {match.matchNumber}
-                      </span>
+                      <span className="text-xs text-[var(--ink-muted)]">Match {match.matchNumber}</span>
                     </li>
                   ))}
                 </ul>

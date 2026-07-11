@@ -84,7 +84,9 @@ function client() {
   return c;
 }
 
-export async function getBracketBoard(roomCode: string): Promise<{
+export async function getBracketBoard(
+  roomCode: string,
+): Promise<{
   bracket: BracketRow | null;
   matches: BracketMatchRow[];
   standings: RoundRobinStandingRow[];
@@ -107,9 +109,10 @@ export async function createBracketFromGeneratedTeams(input: {
   creationMode?: "random" | "manual";
   replaceExisting?: boolean;
 }): Promise<{ bracketId: string }> {
-  return (await adminMutation(api.brackets.createBracketFromGeneratedTeams, input)) as {
-    bracketId: string;
-  };
+  return (await adminMutation(
+    api.brackets.createBracketFromGeneratedTeams,
+    input,
+  )) as { bracketId: string };
 }
 
 export async function resetBracket(roomCode: string): Promise<void> {
@@ -170,7 +173,10 @@ export async function updateMatchResult(input: {
 }
 
 /** Admin: set (or clear with "") a match's scheduled time label. */
-export async function setMatchTime(matchId: string, matchTime: string): Promise<void> {
+export async function setMatchTime(
+  matchId: string,
+  matchTime: string,
+): Promise<void> {
   await adminMutation(api.brackets.setMatchTime, { matchId, matchTime });
 }
 
@@ -190,7 +196,10 @@ export async function resetMatchResult(matchId: string): Promise<void> {
  * clear. Convex mutation validates that the chosen player belongs
  * to teamA or teamB of this match.
  */
-export async function setMatchMvp(matchId: string, mvpPlayerId: string | null): Promise<void> {
+export async function setMatchMvp(
+  matchId: string,
+  mvpPlayerId: string | null,
+): Promise<void> {
   await adminMutation(api.brackets.setMatchMvp, {
     matchId,
     mvpPlayerId: mvpPlayerId ?? undefined,
@@ -201,7 +210,9 @@ export async function setMatchMvp(matchId: string, mvpPlayerId: string | null): 
 // Pure helpers (UI / WhatsApp output)
 // ---------------------------------------------------------------------------
 
-export function groupByRound(matches: BracketMatchRow[]): Map<number, BracketMatchRow[]> {
+export function groupByRound(
+  matches: BracketMatchRow[],
+): Map<number, BracketMatchRow[]> {
   const out = new Map<number, BracketMatchRow[]>();
   for (const m of matches) {
     const arr = out.get(m.round) ?? [];

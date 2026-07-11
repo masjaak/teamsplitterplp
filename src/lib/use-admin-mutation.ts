@@ -1,7 +1,9 @@
 import { useMutation } from "convex/react";
-import type { FunctionReference } from "convex/server";
 import { useCallback } from "react";
-import { AdminSessionExpiredError, getAdminToken } from "./admin-auth";
+import {
+  AdminSessionExpiredError,
+  getAdminToken,
+} from "./admin-auth";
 
 /**
  * Same shape as `useMutation` from `convex/react`, but auto-injects
@@ -21,18 +23,21 @@ import { AdminSessionExpiredError, getAdminToken } from "./admin-auth";
  * decision belongs to the caller, since some flows want to retry
  * (e.g. show a re-auth modal) rather than route away.
  */
-export function useAdminMutation<Mutation extends FunctionReference<"mutation">>(
-  name: Mutation,
-): (args: Omit<Mutation["_args"], "adminToken">) => Promise<Mutation["_returnType"]> {
-  const mutate = useMutation(name);
+// Convex's `useMutation` types are intentionally narrow (route-typed
+// FunctionReference). Until we wire the Convex `_generated/api`
+// types into this hook, we accept `unknown` and pass through.
+export function useAdminMutation<TArgs extends object = object, TResult = unknown>(
+  name: unknown,
+): (args: TArgs) => Promise<TResult> {
+  const mutate = useMutation(name as never);
   return useCallback(
-    async (args: Omit<Mutation["_args"], "adminToken">) => {
+    async (args: TArgs) => {
       const token = getAdminToken();
       if (!token) throw new AdminSessionExpiredError();
-      return await mutate({
+      return (await mutate({
         ...args,
         adminToken: token,
-      } as Mutation["_args"]);
+      } as never)) as TResult;
     },
     [mutate],
   );

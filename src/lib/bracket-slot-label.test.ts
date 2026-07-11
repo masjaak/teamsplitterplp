@@ -25,26 +25,38 @@ import { getEmptySlotLabel } from "./bracket-slot-label";
 
 describe("getEmptySlotLabel", () => {
   it("returns 'Pemenang Match N' when a feeder match exists", () => {
-    expect(getEmptySlotLabel({ round: 2, feederMatchNumber: 3 })).toBe("Pemenang Match 3");
+    expect(getEmptySlotLabel({ round: 2, feederMatchNumber: 3 })).toBe(
+      "Pemenang Match 3",
+    );
   });
 
   it("uses the feeder match number even in round 1 (extreme edge — DE play-in style)", () => {
     // Defensive: if upstream ever hands a feeder for an R1 slot
     // (double-elim play-in could in theory), trust the feeder data.
-    expect(getEmptySlotLabel({ round: 1, feederMatchNumber: 7 })).toBe("Pemenang Match 7");
+    expect(getEmptySlotLabel({ round: 1, feederMatchNumber: 7 })).toBe(
+      "Pemenang Match 7",
+    );
   });
 
   it("returns 'TBD' for round 1 with no feeder (Phase 8.1 Draft slot)", () => {
-    expect(getEmptySlotLabel({ round: 1, feederMatchNumber: undefined })).toBe("TBD");
+    expect(getEmptySlotLabel({ round: 1, feederMatchNumber: undefined })).toBe(
+      "TBD",
+    );
   });
 
   it("returns 'Menunggu pemenang' for non-R1 with no feeder (defensive fallback)", () => {
-    expect(getEmptySlotLabel({ round: 2, feederMatchNumber: undefined })).toBe("Menunggu pemenang");
-    expect(getEmptySlotLabel({ round: 5, feederMatchNumber: undefined })).toBe("Menunggu pemenang");
+    expect(getEmptySlotLabel({ round: 2, feederMatchNumber: undefined })).toBe(
+      "Menunggu pemenang",
+    );
+    expect(getEmptySlotLabel({ round: 5, feederMatchNumber: undefined })).toBe(
+      "Menunggu pemenang",
+    );
   });
 
   it("treats round 0 / negative as defensive fallback (corrupt data)", () => {
-    expect(getEmptySlotLabel({ round: 0, feederMatchNumber: undefined })).toBe("Menunggu pemenang");
+    expect(getEmptySlotLabel({ round: 0, feederMatchNumber: undefined })).toBe(
+      "Menunggu pemenang",
+    );
     expect(getEmptySlotLabel({ round: -1, feederMatchNumber: undefined })).toBe(
       "Menunggu pemenang",
     );

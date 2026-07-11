@@ -124,16 +124,12 @@ describe("playerHistory authorization integration", () => {
     });
 
     await expectAdminDenied(t.query(api.playerHistory.getUnmatchedPlayers, { adminToken: "" }));
-    await expectAdminDenied(
-      t.query(api.playerHistory.getCalendarEngagementSummary, { adminToken: "" }),
-    );
+    await expectAdminDenied(t.query(api.playerHistory.getCalendarEngagementSummary, { adminToken: "" }));
     await expectAdminDenied(
       signedInNonAdmin.query(api.playerHistory.getUnmatchedPlayers, { adminToken: "malformed" }),
     );
     await expectAdminDenied(
-      signedInNonAdmin.query(api.playerHistory.getCalendarEngagementSummary, {
-        adminToken: "malformed",
-      }),
+      signedInNonAdmin.query(api.playerHistory.getCalendarEngagementSummary, { adminToken: "malformed" }),
     );
   });
 
@@ -143,9 +139,7 @@ describe("playerHistory authorization integration", () => {
 
     for (const adminToken of ["", "malformed", EXPIRED_ADMIN_TOKEN, FORMER_BYPASS_TOKEN]) {
       await expectAdminDenied(t.query(api.playerHistory.getUnmatchedPlayers, { adminToken }));
-      await expectAdminDenied(
-        t.query(api.playerHistory.getCalendarEngagementSummary, { adminToken }),
-      );
+      await expectAdminDenied(t.query(api.playerHistory.getCalendarEngagementSummary, { adminToken }));
     }
   });
 
@@ -198,11 +192,7 @@ describe("playerHistory authorization integration", () => {
     });
     expect(result.unmatched).toHaveLength(1);
     expect(result.profiles).toEqual([
-      expect.objectContaining({
-        id: expect.any(String),
-        displayName: "Owner",
-        ingameNickname: "owner",
-      }),
+      expect.objectContaining({ id: expect.any(String), displayName: "Owner", ingameNickname: "owner" }),
     ]);
     expect(JSON.stringify(result)).not.toContain("user-owner-private-clerk-id");
     expect(result.profiles[0]).not.toHaveProperty("clerkUserId");
@@ -246,9 +236,7 @@ describe("playerHistory authorization integration", () => {
       tournamentsParticipated: 1,
       tournamentHistory: [expect.objectContaining({ tournamentId: "owner-tournament" })],
     });
-    await expect(
-      anotherMember.query(api.playerHistory.getPlayerHistory, {}),
-    ).resolves.toMatchObject({
+    await expect(anotherMember.query(api.playerHistory.getPlayerHistory, {})).resolves.toMatchObject({
       tournamentsParticipated: 0,
       tournamentHistory: [],
       matchHistory: [],

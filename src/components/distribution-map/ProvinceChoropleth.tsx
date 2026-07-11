@@ -16,10 +16,7 @@ interface ProvinceChoroplethProps {
   onSelectProvince: (province: string) => void;
 }
 
-export function ProvinceChoropleth({
-  membersByProvince,
-  onSelectProvince,
-}: ProvinceChoroplethProps) {
+export function ProvinceChoropleth({ membersByProvince, onSelectProvince }: ProvinceChoroplethProps) {
   const [geo, setGeo] = useState<ProvinceGeoJSON | null>(null);
 
   useEffect(() => {
@@ -54,15 +51,9 @@ export function ProvinceChoropleth({
     const count = countFor(name);
     layer.on({
       mouseover: (e: LeafletMouseEvent) =>
-        (e.target as { setStyle: (o: PathOptions) => void }).setStyle({
-          fillOpacity: 0.92,
-          weight: 2,
-        }),
+        (e.target as { setStyle: (o: PathOptions) => void }).setStyle({ fillOpacity: 0.92, weight: 2 }),
       mouseout: (e: LeafletMouseEvent) =>
-        (e.target as { setStyle: (o: PathOptions) => void }).setStyle({
-          fillOpacity: 0.78,
-          weight: 1,
-        }),
+        (e.target as { setStyle: (o: PathOptions) => void }).setStyle({ fillOpacity: 0.78, weight: 1 }),
       click: () => {
         // Map back to the canonical key our data uses for selection.
         onSelectProvince(canonProvince(name));

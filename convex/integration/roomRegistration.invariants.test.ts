@@ -28,7 +28,7 @@ async function seedRoom(
     const registrationDeadlineAt =
       overrides.registrationDeadlineAt === null
         ? undefined
-        : (overrides.registrationDeadlineAt ?? new Date(now + 60 * 60 * 1000).toISOString());
+        : overrides.registrationDeadlineAt ?? new Date(now + 60 * 60 * 1000).toISOString();
     const id = await ctx.db.insert("rooms", {
       roomCode,
       title: `Registration ${n}`,
@@ -73,11 +73,7 @@ async function seedPlayer(
   });
 }
 
-async function seedProfile(
-  t: ReturnType<typeof createTest>,
-  clerkUserId: string,
-  nickname: string,
-) {
+async function seedProfile(t: ReturnType<typeof createTest>, clerkUserId: string, nickname: string) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     return await ctx.db.insert("profiles", {
@@ -138,12 +134,8 @@ async function expectRegistrationError(promise: Promise<unknown>, code: string) 
 }
 
 async function countRoomPlayers(t: ReturnType<typeof createTest>, roomId: any) {
-  return await t.run(
-    async (ctx) =>
-      await ctx.db
-        .query("players")
-        .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
-        .collect(),
+  return await t.run(async (ctx) =>
+    await ctx.db.query("players").withIndex("by_roomId", (q) => q.eq("roomId", roomId)).collect(),
   );
 }
 
@@ -170,9 +162,7 @@ describe("room registration invariants", () => {
     const t = createTest();
     const room = await seedRoom(t);
 
-    await expect(
-      t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode)),
-    ).resolves.toBeTruthy();
+    await expect(t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode))).resolves.toBeTruthy();
 
     const rows = await countRoomPlayers(t, room.id);
     expect(rows).toHaveLength(1);
@@ -195,9 +185,7 @@ describe("room registration invariants", () => {
       expect(await countRoomPlayers(t, room.id)).toHaveLength(0);
     }
 
-    const expired = await seedRoom(t, {
-      registrationDeadlineAt: new Date(Date.now() - 1).toISOString(),
-    });
+    const expired = await seedRoom(t, { registrationDeadlineAt: new Date(Date.now() - 1).toISOString() });
     await expectRegistrationError(
       t.mutation(api.players.submitPlayerToRoom, solo(expired.roomCode, "expired")),
       "REGISTRATION_EXPIRED",
@@ -227,9 +215,7 @@ describe("room registration invariants", () => {
   it("accepts a complete valid team but rejects overflow and duplicate members atomically", async () => {
     const t = createTest();
     const open = await seedRoom(t, { maxPlayers: 5 });
-    await expect(
-      t.mutation(api.players.submitTeamToRoom, team(open.roomCode, "open")),
-    ).resolves.toMatchObject({
+    await expect(t.mutation(api.players.submitTeamToRoom, team(open.roomCode, "open"))).resolves.toMatchObject({
       inserted: 5,
     });
     expect(await countRoomPlayers(t, open.id)).toHaveLength(5);
@@ -280,9 +266,7 @@ describe("room registration invariants", () => {
     const t = createTest();
     const room = await seedRoom(t, { maxPlayers: 5 });
     for (let i = 0; i < 4; i += 1) await seedPlayer(t, room, `legacy-existing-${i}`);
-    await expect(
-      t.mutation(api.players.submitPlayer, solo(room.roomCode, "legacy-final")),
-    ).resolves.toBeTruthy();
+    await expect(t.mutation(api.players.submitPlayer, solo(room.roomCode, "legacy-final"))).resolves.toBeTruthy();
     await expectRegistrationError(
       t.mutation(api.players.submitPlayer, solo(room.roomCode, "legacy-overflow")),
       "ROOM_FULL",
@@ -294,9 +278,7 @@ describe("room registration invariants", () => {
       t.mutation(api.players.submitPlayer, solo(closed.roomCode, "legacy-closed")),
       "REGISTRATION_CLOSED",
     );
-    const expired = await seedRoom(t, {
-      registrationDeadlineAt: new Date(Date.now() - 1).toISOString(),
-    });
+    const expired = await seedRoom(t, { registrationDeadlineAt: new Date(Date.now() - 1).toISOString() });
     await expectRegistrationError(
       t.mutation(api.players.submitPlayer, solo(expired.roomCode, "legacy-expired")),
       "REGISTRATION_EXPIRED",
@@ -305,9 +287,7 @@ describe("room registration invariants", () => {
 
   it("treats the exact deadline as closed and rejects malformed room timing safely", async () => {
     const t = createTest();
-    const atDeadline = await seedRoom(t, {
-      registrationDeadlineAt: new Date(Date.now()).toISOString(),
-    });
+    const atDeadline = await seedRoom(t, { registrationDeadlineAt: new Date(Date.now()).toISOString() });
     await expectRegistrationError(
       t.mutation(api.players.submitPlayerToRoom, solo(atDeadline.roomCode, "at-deadline")),
       "REGISTRATION_EXPIRED",

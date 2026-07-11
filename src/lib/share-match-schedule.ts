@@ -35,7 +35,10 @@ function code(resolve: (n?: string) => string, name?: string): string {
   return c || name;
 }
 
-function renderMatch(m: MatchRow, resolve: (n?: string) => string): string {
+function renderMatch(
+  m: MatchRow,
+  resolve: (n?: string) => string,
+): string {
   if (m.status === "Bye" && m.byeTeamName) {
     return `Match ${m.matchNumber}: BYE - ${m.byeTeamName}`;
   }
@@ -65,7 +68,11 @@ function groupByRound(matches: MatchRow[]): Map<number, MatchRow[]> {
 }
 
 export function buildMatchScheduleText(opts: MatchScheduleShareOpts): string {
-  const lines: string[] = [`🔥 JADWAL MATCH`, opts.roomTitle.toUpperCase(), ""];
+  const lines: string[] = [
+    `🔥 JADWAL MATCH`,
+    opts.roomTitle.toUpperCase(),
+    "",
+  ];
   if (opts.matches.length === 0) {
     lines.push("Jadwal belum tersedia");
   } else {

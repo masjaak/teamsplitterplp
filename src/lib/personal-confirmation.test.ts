@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { derivePersonalConfirmation, type ConfirmationViewModel } from "./personal-confirmation";
+import {
+  derivePersonalConfirmation,
+  type ConfirmationViewModel,
+} from "./personal-confirmation";
 import type { Player } from "./players";
 
 // State machine for the submitted-user confirmation card on the room

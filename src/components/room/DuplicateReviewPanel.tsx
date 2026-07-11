@@ -33,8 +33,9 @@ export function DuplicateReviewPanel({
         <h3 className="text-sm font-semibold">Potensi Duplikat ({pairs.length})</h3>
       </div>
       <p className="mt-1 text-xs leading-relaxed text-amber-800">
-        Nickname mirip — kemungkinan 1 orang daftar 2x (mis. solo + ditambahin ke tim dengan nick
-        beda tipis). Kalau beneran beda orang, biarin. Kalau dobel, hapus salah satu.
+        Nickname mirip — kemungkinan 1 orang daftar 2x (mis. solo + ditambahin
+        ke tim dengan nick beda tipis). Kalau beneran beda orang, biarin. Kalau
+        dobel, hapus salah satu.
       </p>
       <ul className="mt-3 space-y-2">
         {pairs.map((pair, i) => (

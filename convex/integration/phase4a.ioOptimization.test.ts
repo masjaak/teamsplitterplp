@@ -127,9 +127,9 @@ describe("Phase 4A bounded admin reads", () => {
   it("keeps verification bucket counts separately authorized", async () => {
     const t = createTest();
     await seedProfiles(t, 3);
-    await expect(
-      t.query(api.profiles.getMemberVerificationCounts, { adminToken: "" }),
-    ).rejects.toThrow("Akses admin ditolak.");
+    await expect(t.query(api.profiles.getMemberVerificationCounts, { adminToken: "" })).rejects.toThrow(
+      "Akses admin ditolak.",
+    );
     await seedAdmin(t);
     await expect(
       t.query(api.profiles.getMemberVerificationCounts, { adminToken: ADMIN_TOKEN }),

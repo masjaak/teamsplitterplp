@@ -42,7 +42,8 @@ const codeMap: Record<string, string> = {
   "Lord Sebelum Subuh": "LSS",
 };
 
-const resolveCode = (name?: string) => (name ? (codeMap[name] ?? name) : "");
+const resolveCode = (name?: string) =>
+  name ? codeMap[name] ?? name : "";
 
 describe("buildMatchScheduleText", () => {
   const roomTitle = "Mabar Sabtu Malam";

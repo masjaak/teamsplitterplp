@@ -11,28 +11,4 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).not.toContain('<Stat label="Needs Completion"');
     expect(src).toContain('label: "Needs Update"');
   });
-
-  it("uses generated Convex API references without manual response contracts", () => {
-    expect(src).toContain('import { api } from "../../../../convex/_generated/api";');
-    expect(src).not.toContain('import { anyApi } from "convex/server";');
-    expect(src).not.toMatch(/anyApi\.profiles\./);
-    expect(src).not.toContain("type MutationResult");
-    expect(src).not.toContain("type UpdateMutationResult");
-    expect(src).not.toMatch(/\bas (?:any|unknown)\b|\bunknown as\b/);
-
-    for (const functionName of [
-      "getMemberVerificationCounts",
-      "listMemberVerificationProfiles",
-      "approveMemberVerificationProfile",
-      "markMemberVerificationNeedsReview",
-      "rejectMemberVerificationProfile",
-      "banMemberVerificationProfile",
-      "restoreMemberVerificationPending",
-      "approveProfileUpdateRequest",
-      "rejectProfileUpdateRequest",
-      "bulkVerifyExistingProfiles",
-    ]) {
-      expect(src).toContain(`api.profiles.${functionName}`);
-    }
-  });
 });

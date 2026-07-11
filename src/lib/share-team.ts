@@ -52,7 +52,8 @@ export function buildShareText(opts: ShareTeamOpts): string {
   const matchLine = opts.opponentCode
     ? `${opts.teamCode} vs ${opts.opponentCode}`
     : "Menunggu jadwal match dari admin";
-  const quote = opts.quote && opts.quote.trim() ? opts.quote : getRoleQuote(role);
+  const quote =
+    opts.quote && opts.quote.trim() ? opts.quote : getRoleQuote(role);
   const lines = [
     "🔥 TEAM GUE MALAM INI",
     "",

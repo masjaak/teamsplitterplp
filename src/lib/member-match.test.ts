@@ -187,12 +187,17 @@ describe("pickAutoLink", () => {
 
   it("does not auto-link a username-only candidate (usernames can collide)", () => {
     const rows: MatchRow[] = [row({ id: "a", plpUsername: "budi" })];
-    expect(pickAutoLink({ clerkUserId: "user_1", username: "budi" }, rows)).toBeNull();
+    expect(
+      pickAutoLink({ clerkUserId: "user_1", username: "budi" }, rows),
+    ).toBeNull();
   });
 
   it("auto-links on MLBB ID when it is the only strong signal", () => {
     const rows: MatchRow[] = [row({ id: "a", mlbbId: "28844695" })];
-    const picked = pickAutoLink({ clerkUserId: "user_1", profileMlbbId: "28844695" }, rows);
+    const picked = pickAutoLink(
+      { clerkUserId: "user_1", profileMlbbId: "28844695" },
+      rows,
+    );
     expect(picked?.row.id).toBe("a");
   });
 });

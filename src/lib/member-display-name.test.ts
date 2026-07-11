@@ -40,9 +40,15 @@ describe("getPreferredMemberDisplayName", () => {
   });
 
   it("falls back to Clerk fullName → firstName → username", () => {
-    expect(getPreferredMemberDisplayName({ user: { fullName: "Mas Jak" } })).toBe("Mas Jak");
-    expect(getPreferredMemberDisplayName({ user: { firstName: "Jak" } })).toBe("Jak");
-    expect(getPreferredMemberDisplayName({ user: { username: "MasJak" } })).toBe("MasJak");
+    expect(getPreferredMemberDisplayName({ user: { fullName: "Mas Jak" } })).toBe(
+      "Mas Jak",
+    );
+    expect(
+      getPreferredMemberDisplayName({ user: { firstName: "Jak" } }),
+    ).toBe("Jak");
+    expect(
+      getPreferredMemberDisplayName({ user: { username: "MasJak" } }),
+    ).toBe("MasJak");
   });
 
   it("falls back to email prefix", () => {

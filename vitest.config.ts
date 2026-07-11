@@ -23,7 +23,11 @@ export default defineConfig({
         test: {
           name: "default",
           environment: "node",
-          include: ["src/**/*.test.{ts,tsx}", "convex/**/*.test.ts", "scripts/**/*.test.ts"],
+          include: [
+            "src/**/*.test.{ts,tsx}",
+            "convex/**/*.test.ts",
+            "scripts/**/*.test.ts",
+          ],
           exclude: ["node_modules", "dist", "convex/_generated", "convex/integration/**"],
           // Keep tests fast and deterministic.
           pool: "forks",

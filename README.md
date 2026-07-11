@@ -15,8 +15,7 @@ Pak Login Pak is a Mobile Legends: Bang Bang (MLBB) community web and app platfo
 
 ## Current Status
 
-The production environment is active and serving as the primary hub for the Pak Login Pak community. Staging exists as an optional deployment environment for pre-flight testing.
-
+The production environment is active and serving as the primary hub for the Pak Login Pak community. Staging exists as an optional deployment environment for pre-flight testing. 
 - Technical SEO, GEO, and PSEO foundations are fully implemented and indexable.
 - Real-time matchmaking rooms, tournament brackets, and distribution maps are powered by Convex and synced instantly to the client.
 - Auth-gated member portals and admin settings are functional and secured.
@@ -73,7 +72,6 @@ Technical SEO foundations are optimized for discovery and local search (GEO/PSEO
 ## Tech Stack
 
 ### Frontend & Routing
-
 - **React**: UI rendering library.
 - **TanStack Start & Router**: Modern SSR framework and file-based client-side router.
 - **Tailwind CSS**: Core styling and custom soft-card utility variables.
@@ -83,7 +81,6 @@ Technical SEO foundations are optimized for discovery and local search (GEO/PSEO
 - **SheetJS (xlsx)**: Client-side parser for community census Domisili sheets.
 
 ### Backend & Infrastructure
-
 - **Convex**: Real-time database, cloud functions, and file storage.
 - **Clerk**: Member authentication and session management.
 - **Vercel**: Edge routing, dynamic middleware, and SSR build hosting.
@@ -148,12 +145,10 @@ Never commit `.env.local`, production secrets, admin credentials, API keys, or p
 ## Deployment
 
 ### Backend (Convex)
-
 Convex serverless database mutations and schemas are deployed manually before frontend pushes:
 `npx convex deploy --yes`
 
 ### Frontend (Vercel)
-
 Commits pushed to the `main` branch are automatically built and deployed to the production domain (`https://www.pakloginpak.web.id`) by Vercel.
 
 ---

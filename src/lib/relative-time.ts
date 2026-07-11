@@ -9,7 +9,10 @@
  * Pure — `Date.now()` is the only external read; pass `nowMs` to
  * make tests deterministic.
  */
-export function formatRelativeTime(ms: number, nowMs: number = Date.now()): string {
+export function formatRelativeTime(
+  ms: number,
+  nowMs: number = Date.now(),
+): string {
   const diff = nowMs - ms;
   if (diff < 60_000) return "barusan";
   const minutes = Math.floor(diff / 60_000);

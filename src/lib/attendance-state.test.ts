@@ -153,7 +153,9 @@ describe("deriveCheckInStatus", () => {
 
   it("returns late when check-in is after match start", () => {
     expect(deriveCheckInStatus(MATCH_AT, MATCH_AT + 1)).toBe("late");
-    expect(deriveCheckInStatus(MATCH_AT, MATCH_AT + 60 * 60 * 1000)).toBe("late");
+    expect(deriveCheckInStatus(MATCH_AT, MATCH_AT + 60 * 60 * 1000)).toBe(
+      "late",
+    );
   });
 
   it("returns present when matchAt unknown (defensive)", () => {

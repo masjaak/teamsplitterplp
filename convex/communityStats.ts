@@ -235,7 +235,10 @@ export const getAdminDashboardStats = query({
     const newSignedUsersLast24h = signedUsers.filter((u) => u.createdAt >= last24hMs).length;
     const pendingReviews = pendingReviewRows.filter((review) => !isSuspiciousReview(review)).length;
     const approvedVisibleReviews = approvedReviewRows.filter(
-      (review) => review.consentPublic && review.isVisible !== false && !isSuspiciousReview(review),
+      (review) =>
+        review.consentPublic &&
+        review.isVisible !== false &&
+        !isSuspiciousReview(review),
     ).length;
     const landingAssetStats = buildLandingAssetStats(landingAssets);
     const latestPendingReviews = pendingReviewRows
@@ -363,7 +366,7 @@ export const getAdminAnalyticsStats = query({
         appOpens.length >= ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType ||
         signIns.length >= ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType,
       landingViews: {
-        total: complete ? (counter?.landingViews ?? 0) : null,
+        total: complete ? counter?.landingViews ?? 0 : null,
         today: landingViews.filter((event) => event.createdAt >= todayMs).length,
         last7d: landingViews.length,
         trend7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),

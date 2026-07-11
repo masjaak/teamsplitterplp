@@ -43,16 +43,10 @@ type ChampionShowcaseRow = NonNullable<CommunitySettingsDoc["championShowcases"]
 type CommunitySettingsBase = {
   _id: CommunitySettingsId | null;
   heroImageUrl: string | null;
-  heroImageOriginalUrl?: string | null;
-  heroImageWebUrl?: string | null;
-  heroImageThumbnailUrl?: string | null;
   introText: string | null;
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
   adminWhatsappNumber: string | null;
   championPhotoUrl: string | null;
-  championPhotoOriginalUrl?: string | null;
-  championPhotoWebUrl?: string | null;
-  championPhotoThumbnailUrl?: string | null;
   championTeamName: string | null;
   championCaption: string | null;
   updatedAt: number | null;
@@ -87,7 +81,9 @@ function cleanUrlField(value: string | null | undefined, label: string) {
 }
 
 function validateSocialLinks(
-  sosmedLinks: Array<{ platform: string; username: string; url: string }> | undefined,
+  sosmedLinks:
+    | Array<{ platform: string; username: string; url: string }>
+    | undefined,
 ) {
   if (!sosmedLinks) return;
   for (const item of sosmedLinks) {
@@ -101,7 +97,11 @@ function validateSocialLinks(
 }
 
 function validateAdminWhatsappNumber(value: string | undefined) {
-  if (value !== undefined && value !== "" && !/^\+?\d{8,15}$/.test(value.replace(/\s|-/g, ""))) {
+  if (
+    value !== undefined &&
+    value !== "" &&
+    !/^\+?\d{8,15}$/.test(value.replace(/\s|-/g, ""))
+  ) {
     throw new ConvexError("Nomor WhatsApp admin gak valid. Format: +628xxxxxxxxxx");
   }
 }
@@ -164,26 +164,14 @@ function buildBaseSettingsResponse(
   row: CommunitySettingsDoc | null,
   heroImageUrl: string | null,
   championPhotoUrl: string | null,
-  heroImageOriginalUrl: string | null = null,
-  heroImageWebUrl: string | null = null,
-  heroImageThumbnailUrl: string | null = null,
-  championPhotoOriginalUrl: string | null = null,
-  championPhotoWebUrl: string | null = null,
-  championPhotoThumbnailUrl: string | null = null,
 ): CommunitySettingsBase {
   return {
     _id: row?._id ?? null,
     heroImageUrl,
-    heroImageOriginalUrl: heroImageOriginalUrl || heroImageUrl,
-    heroImageWebUrl: heroImageWebUrl || heroImageUrl,
-    heroImageThumbnailUrl: heroImageThumbnailUrl || heroImageUrl,
     introText: row?.introText ?? null,
     sosmedLinks: normalizeSocialLinksForRead(row?.sosmedLinks),
     adminWhatsappNumber: row?.adminWhatsappNumber ?? null,
     championPhotoUrl,
-    championPhotoOriginalUrl: championPhotoOriginalUrl || championPhotoUrl,
-    championPhotoWebUrl: championPhotoWebUrl || championPhotoUrl,
-    championPhotoThumbnailUrl: championPhotoThumbnailUrl || championPhotoUrl,
     championTeamName: row?.championTeamName ?? null,
     championCaption: row?.championCaption ?? null,
     updatedAt: row?.updatedAt ?? null,
@@ -216,18 +204,19 @@ export function normalizeUpcomingEventsForRead(input: unknown): UpcomingEventRow
 
     return [
       {
-        id: normalizeOptionalText(getString(item.id), 128) ?? `legacy-upcoming-${index + 1}`,
+        id:
+          normalizeOptionalText(getString(item.id), 128) ??
+          `legacy-upcoming-${index + 1}`,
         title,
         subtitle:
           normalizeOptionalText(getString(item.subtitle), HOMEPAGE_SLIDE_LIMITS.subtitle) ??
           undefined,
         imageStorageId: getStorageId(item.imageStorageId),
         mobileImageStorageId: getStorageId(item.mobileImageStorageId),
-        badge:
-          normalizeOptionalText(getString(item.badge), HOMEPAGE_SLIDE_LIMITS.badge) ?? undefined,
+        badge: normalizeOptionalText(getString(item.badge), HOMEPAGE_SLIDE_LIMITS.badge) ?? undefined,
         ctaLabel: ctaHref
-          ? (normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
-            undefined)
+          ? normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
+            undefined
           : undefined,
         ctaHref,
         isActive: item.isActive === true,
@@ -256,12 +245,15 @@ export function normalizeChampionShowcasesForRead(input: unknown): ChampionShowc
 
     return [
       {
-        id: normalizeOptionalText(getString(item.id), 128) ?? `legacy-champion-${index + 1}`,
+        id:
+          normalizeOptionalText(getString(item.id), 128) ??
+          `legacy-champion-${index + 1}`,
         seasonLabel:
           normalizeOptionalText(getString(item.seasonLabel), HOMEPAGE_SLIDE_LIMITS.seasonLabel) ??
           "",
         title:
-          rawTitle ?? (championTeamName ? buildChampionShowcaseTitle(championTeamName, null) : ""),
+          rawTitle ??
+          (championTeamName ? buildChampionShowcaseTitle(championTeamName, null) : ""),
         subtitle:
           normalizeOptionalText(getString(item.subtitle), HOMEPAGE_SLIDE_LIMITS.subtitle) ??
           undefined,
@@ -269,8 +261,8 @@ export function normalizeChampionShowcasesForRead(input: unknown): ChampionShowc
         imageStorageId: getStorageId(item.imageStorageId),
         mobileImageStorageId: getStorageId(item.mobileImageStorageId),
         ctaLabel: ctaHref
-          ? (normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
-            undefined)
+          ? normalizeOptionalText(getString(item.ctaLabel), HOMEPAGE_SLIDE_LIMITS.ctaLabel) ??
+            undefined
           : undefined,
         ctaHref,
         isActive: item.isActive === true,
@@ -308,7 +300,7 @@ export function normalizeUpcomingEventRecord(input: {
 
   const ctaHref = cleanUrlField(input.ctaHref, "CTA href");
   const ctaLabel = ctaHref
-    ? (normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined)
+    ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined
     : undefined;
 
   if (input.isActive === true && !input.imageStorageId) {
@@ -353,13 +345,16 @@ export function normalizeChampionShowcaseRecord(input: {
     "Season label",
   );
   const championTeamName = requireText(
-    normalizeOptionalText(input.championTeamName, HOMEPAGE_SLIDE_LIMITS.championTeamName),
+    normalizeOptionalText(
+      input.championTeamName,
+      HOMEPAGE_SLIDE_LIMITS.championTeamName,
+    ),
     "Nama tim juara",
   );
 
   const ctaHref = cleanUrlField(input.ctaHref, "CTA href");
   const ctaLabel = ctaHref
-    ? (normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined)
+    ? normalizeOptionalText(input.ctaLabel, HOMEPAGE_SLIDE_LIMITS.ctaLabel) ?? undefined
     : undefined;
 
   if (input.isActive === true && !input.imageStorageId) {
@@ -387,42 +382,14 @@ async function resolveUpcomingEventSlides(
   ctx: QueryCtx | MutationCtx,
   slides: unknown,
   now = Date.now(),
-): Promise<any[]> {
+): Promise<AdminUpcomingEventSlide[]> {
   const resolved = await Promise.all(
     normalizeUpcomingEventsForRead(slides).map(async (slide) => {
-      const [
-        imageUrl,
-        webUrl,
-        originalUrl,
-        thumbnailUrl,
-        mobileImageUrl,
-        mobileWebUrl,
-        mobileOriginalUrl,
-        mobileThumbnailUrl,
-      ] = await Promise.all([
+      const [imageUrl, mobileImageUrl] = await Promise.all([
         resolveStorageUrl(ctx, slide.imageStorageId),
-        resolveStorageUrl(ctx, slide.imageWebStorageId),
-        resolveStorageUrl(ctx, slide.imageOriginalStorageId),
-        resolveStorageUrl(ctx, slide.imageThumbnailStorageId),
         resolveStorageUrl(ctx, slide.mobileImageStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageWebStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageOriginalStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageThumbnailStorageId),
       ]);
-      const built = buildUpcomingEventSlide(
-        {
-          ...slide,
-          imageUrl,
-          webUrl,
-          originalUrl,
-          thumbnailUrl,
-          mobileImageUrl,
-          mobileWebUrl,
-          mobileOriginalUrl,
-          mobileThumbnailUrl,
-        },
-        now,
-      );
+      const built = buildUpcomingEventSlide({ ...slide, imageUrl, mobileImageUrl }, now);
       const warning = !built.hasImage
         ? built.isActive
           ? "Slide aktif butuh gambar sebelum tampil di homepage."
@@ -443,39 +410,14 @@ async function resolveUpcomingEventSlides(
 async function resolveChampionShowcaseSlides(
   ctx: QueryCtx | MutationCtx,
   slides: unknown,
-): Promise<any[]> {
+): Promise<AdminChampionShowcaseSlide[]> {
   const resolved = await Promise.all(
     normalizeChampionShowcasesForRead(slides).map(async (slide) => {
-      const [
-        imageUrl,
-        webUrl,
-        originalUrl,
-        thumbnailUrl,
-        mobileImageUrl,
-        mobileWebUrl,
-        mobileOriginalUrl,
-        mobileThumbnailUrl,
-      ] = await Promise.all([
+      const [imageUrl, mobileImageUrl] = await Promise.all([
         resolveStorageUrl(ctx, slide.imageStorageId),
-        resolveStorageUrl(ctx, slide.imageWebStorageId),
-        resolveStorageUrl(ctx, slide.imageOriginalStorageId),
-        resolveStorageUrl(ctx, slide.imageThumbnailStorageId),
         resolveStorageUrl(ctx, slide.mobileImageStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageWebStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageOriginalStorageId),
-        resolveStorageUrl(ctx, slide.mobileImageThumbnailStorageId),
       ]);
-      const built = buildChampionShowcaseSlide({
-        ...slide,
-        imageUrl,
-        webUrl,
-        originalUrl,
-        thumbnailUrl,
-        mobileImageUrl,
-        mobileWebUrl,
-        mobileOriginalUrl,
-        mobileThumbnailUrl,
-      });
+      const built = buildChampionShowcaseSlide({ ...slide, imageUrl, mobileImageUrl });
       const warning = !built.hasImage
         ? built.isActive
           ? "Showcase aktif butuh gambar sebelum tampil di homepage."
@@ -497,7 +439,10 @@ function findUpcomingEventSlide(slides: UpcomingEventRow[], id: string): Upcomin
   return slide;
 }
 
-function findChampionShowcaseSlide(slides: ChampionShowcaseRow[], id: string): ChampionShowcaseRow {
+function findChampionShowcaseSlide(
+  slides: ChampionShowcaseRow[],
+  id: string,
+): ChampionShowcaseRow {
   const slide = slides.find((item) => item.id === id);
   if (!slide) throw new ConvexError("Champion showcase slide tidak ditemukan.");
   return slide;
@@ -511,42 +456,15 @@ export const getCommunitySettings = query({
   args: {},
   handler: async (ctx) => {
     const row = await getCommunitySettingsRow(ctx);
-    const [
-      heroImageUrl,
-      heroImageOriginalUrl,
-      heroImageWebUrl,
-      heroImageThumbnailUrl,
-      championPhotoUrl,
-      championPhotoOriginalUrl,
-      championPhotoWebUrl,
-      championPhotoThumbnailUrl,
-      upcomingEvents,
-      championShowcases,
-    ] = await Promise.all([
+    const [heroImageUrl, championPhotoUrl, upcomingEvents, championShowcases] = await Promise.all([
       resolveStorageUrl(ctx, row?.heroImageStorageId),
-      resolveStorageUrl(ctx, row?.heroImageOriginalStorageId),
-      resolveStorageUrl(ctx, row?.heroImageWebStorageId),
-      resolveStorageUrl(ctx, row?.heroImageThumbnailStorageId),
       resolveStorageUrl(ctx, row?.championPhotoStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoOriginalStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoWebStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoThumbnailStorageId),
       resolveUpcomingEventSlides(ctx, row?.upcomingEvents),
       resolveChampionShowcaseSlides(ctx, row?.championShowcases),
     ]);
 
     return {
-      ...buildBaseSettingsResponse(
-        row,
-        heroImageUrl,
-        championPhotoUrl,
-        heroImageOriginalUrl,
-        heroImageWebUrl,
-        heroImageThumbnailUrl,
-        championPhotoOriginalUrl,
-        championPhotoWebUrl,
-        championPhotoThumbnailUrl,
-      ),
+      ...buildBaseSettingsResponse(row, heroImageUrl, championPhotoUrl),
       upcomingEvents: selectPublicUpcomingEvents(upcomingEvents),
       championShowcases: selectPublicChampionShowcases(championShowcases),
     };
@@ -559,42 +477,15 @@ export const getAdminCommunitySettings = query({
     await requireAdmin(ctx, adminToken);
 
     const row = await getCommunitySettingsRow(ctx);
-    const [
-      heroImageUrl,
-      heroImageOriginalUrl,
-      heroImageWebUrl,
-      heroImageThumbnailUrl,
-      championPhotoUrl,
-      championPhotoOriginalUrl,
-      championPhotoWebUrl,
-      championPhotoThumbnailUrl,
-      upcomingEvents,
-      championShowcases,
-    ] = await Promise.all([
+    const [heroImageUrl, championPhotoUrl, upcomingEvents, championShowcases] = await Promise.all([
       resolveStorageUrl(ctx, row?.heroImageStorageId),
-      resolveStorageUrl(ctx, row?.heroImageOriginalStorageId),
-      resolveStorageUrl(ctx, row?.heroImageWebStorageId),
-      resolveStorageUrl(ctx, row?.heroImageThumbnailStorageId),
       resolveStorageUrl(ctx, row?.championPhotoStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoOriginalStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoWebStorageId),
-      resolveStorageUrl(ctx, row?.championPhotoThumbnailStorageId),
       resolveUpcomingEventSlides(ctx, row?.upcomingEvents),
       resolveChampionShowcaseSlides(ctx, row?.championShowcases),
     ]);
 
     return {
-      ...buildBaseSettingsResponse(
-        row,
-        heroImageUrl,
-        championPhotoUrl,
-        heroImageOriginalUrl,
-        heroImageWebUrl,
-        heroImageThumbnailUrl,
-        championPhotoOriginalUrl,
-        championPhotoWebUrl,
-        championPhotoThumbnailUrl,
-      ),
+      ...buildBaseSettingsResponse(row, heroImageUrl, championPhotoUrl),
       upcomingEvents,
       championShowcases,
     };
@@ -794,13 +685,11 @@ export const updateUpcomingEventSlide = mutation({
     const now = Date.now();
 
     const nextImageStorageId =
-      args.imageStorageId === undefined
-        ? existing.imageStorageId
-        : (args.imageStorageId ?? undefined);
+      args.imageStorageId === undefined ? existing.imageStorageId : args.imageStorageId ?? undefined;
     const nextMobileImageStorageId =
       args.mobileImageStorageId === undefined
         ? existing.mobileImageStorageId
-        : (args.mobileImageStorageId ?? undefined);
+        : args.mobileImageStorageId ?? undefined;
 
     const nextSlide = normalizeUpcomingEventRecord({
       ...existing,
@@ -974,13 +863,11 @@ export const updateChampionShowcaseSlide = mutation({
     const now = Date.now();
 
     const nextImageStorageId =
-      args.imageStorageId === undefined
-        ? existing.imageStorageId
-        : (args.imageStorageId ?? undefined);
+      args.imageStorageId === undefined ? existing.imageStorageId : args.imageStorageId ?? undefined;
     const nextMobileImageStorageId =
       args.mobileImageStorageId === undefined
         ? existing.mobileImageStorageId
-        : (args.mobileImageStorageId ?? undefined);
+        : args.mobileImageStorageId ?? undefined;
 
     const nextSlide = normalizeChampionShowcaseRecord({
       ...existing,

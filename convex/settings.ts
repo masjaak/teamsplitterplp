@@ -87,7 +87,9 @@ export const saveSettings = mutation({
 
     await ctx.db.patch(id, {
       ...patch,
-      ...(patch.closedMessage !== undefined ? { closedMessage: patch.closedMessage.trim() } : {}),
+      ...(patch.closedMessage !== undefined
+        ? { closedMessage: patch.closedMessage.trim() }
+        : {}),
       updatedAt: Date.now(),
     });
     return null;
@@ -118,6 +120,7 @@ export const closeRegistration = mutation({
   },
 });
 
+
 // ---------------------------------------------------------------------------
 // Portal maintenance toggle — Hybrid C scope.
 // Public homepage + room registration are gated by the PortalGate when
@@ -147,10 +150,14 @@ export const setPortalStatus = mutation({
       throw new ConvexError("Status portal harus 'open' atau 'maintenance'.");
     }
     if (message !== undefined && message.length > PORTAL_MESSAGE_MAX) {
-      throw new ConvexError(`Pesan portal terlalu panjang (max ${PORTAL_MESSAGE_MAX} karakter).`);
+      throw new ConvexError(
+        `Pesan portal terlalu panjang (max ${PORTAL_MESSAGE_MAX} karakter).`,
+      );
     }
     if (subtext !== undefined && subtext.length > PORTAL_SUBTEXT_MAX) {
-      throw new ConvexError(`Detail portal terlalu panjang (max ${PORTAL_SUBTEXT_MAX} karakter).`);
+      throw new ConvexError(
+        `Detail portal terlalu panjang (max ${PORTAL_SUBTEXT_MAX} karakter).`,
+      );
     }
 
     const existing = await ctx.db.get(id);

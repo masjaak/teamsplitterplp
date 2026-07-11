@@ -15,7 +15,10 @@
  * - X    + click(Y) → Y        (switch)
  * - any  + click(null) → null  (programmatic close)
  */
-export function nextExpandedId(current: string | null, clicked: string | null): string | null {
+export function nextExpandedId(
+  current: string | null,
+  clicked: string | null,
+): string | null {
   if (clicked === null) return null;
   if (current === clicked) return null;
   return clicked;

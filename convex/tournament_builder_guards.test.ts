@@ -174,7 +174,9 @@ describe("canAssignTeamToSlot", () => {
       match: r1Match({ id: "m2" }),
       slot: "B",
       name: "Charlie",
-      otherR1Matches: [r1Match({ id: "m1", teamAName: "Alpha", teamBName: "Bravo" })],
+      otherR1Matches: [
+        r1Match({ id: "m1", teamAName: "Alpha", teamBName: "Bravo" }),
+      ],
     });
     expect(out.allowed).toBe(true);
   });
@@ -222,7 +224,8 @@ describe("canStartTournament", () => {
       r1Matches: [r1Match({ teamAName: "Alpha", teamBName: undefined })],
     });
     expect(out.allowed).toBe(false);
-    if (!out.allowed) expect(out.reason.toLowerCase()).toMatch(/minimal 2 team/);
+    if (!out.allowed)
+      expect(out.reason.toLowerCase()).toMatch(/minimal 2 team/);
   });
 
   it("rejects when zero teams are assigned", () => {

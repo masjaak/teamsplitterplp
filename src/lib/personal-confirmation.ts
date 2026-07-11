@@ -51,7 +51,8 @@ export function derivePersonalConfirmation(
   // User has a team — show team + final role. Final role priority:
   // assigned_role (set by Split Team) over main_role.
   if (me.team_name) {
-    const finalRole = (me.assigned_role || "").trim() || (me.main_role || "").trim();
+    const finalRole =
+      (me.assigned_role || "").trim() || (me.main_role || "").trim();
     return {
       kind: "HasTeam",
       nickname: me.nickname,

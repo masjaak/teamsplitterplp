@@ -74,7 +74,9 @@ function emptyResult(): PlayerMatchResult {
   };
 }
 
-export function derivePlayerMatchResult(opts: DerivePlayerMatchResultOpts): PlayerMatchResult {
+export function derivePlayerMatchResult(
+  opts: DerivePlayerMatchResultOpts,
+): PlayerMatchResult {
   const team = (opts.playerTeamName ?? "").trim();
   // Players with no team OR in an excluded status (Batal / No-show)
   // never get a result card section.
@@ -85,7 +87,9 @@ export function derivePlayerMatchResult(opts: DerivePlayerMatchResultOpts): Play
   // sort matches by round desc beforehand if they want the latest;
   // otherwise array order wins.
   const m = opts.matches.find(
-    (mm) => mm.status !== "Bye" && (mm.teamAName === team || mm.teamBName === team),
+    (mm) =>
+      mm.status !== "Bye" &&
+      (mm.teamAName === team || mm.teamBName === team),
   );
   if (!m) return emptyResult();
 
@@ -109,10 +113,14 @@ export function derivePlayerMatchResult(opts: DerivePlayerMatchResultOpts): Play
 
   // Finished — derive WIN/LOSE from winnerTeamName.
   const winner = (m.winnerTeamName ?? "").trim();
-  const result: "WIN" | "LOSE" | null = winner ? (winner === team ? "WIN" : "LOSE") : null;
+  const result: "WIN" | "LOSE" | null = winner
+    ? winner === team
+      ? "WIN"
+      : "LOSE"
+    : null;
 
-  const myScore = isTeamA ? (m.teamAScore ?? 0) : (m.teamBScore ?? 0);
-  const opScore = isTeamA ? (m.teamBScore ?? 0) : (m.teamAScore ?? 0);
+  const myScore = isTeamA ? m.teamAScore ?? 0 : m.teamBScore ?? 0;
+  const opScore = isTeamA ? m.teamBScore ?? 0 : m.teamAScore ?? 0;
 
   return {
     status: "finished",

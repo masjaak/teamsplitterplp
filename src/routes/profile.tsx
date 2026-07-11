@@ -14,9 +14,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { anyApi } from "convex/server";
-import { api } from "../../convex/_generated/api";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import {
   Pencil,
@@ -51,7 +49,41 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-type ProfileRow = NonNullable<FunctionReturnType<typeof api.profiles.getMyProfile>>;
+type ProfileRow = {
+  _id: string;
+  clerkUserId: string;
+  displayName?: string;
+  plpUsername?: string;
+  discordUsername?: string | null;
+  whatsappName: string;
+  ingameNickname: string;
+  ingameNicknameDisplay?: string | null;
+  mobileLegendId: string;
+  mlbbServer?: string;
+  mainRole: string;
+  secondaryRole?: string;
+  currentRank: string;
+  currentRankStars?: number;
+  usualPlayTime?: string;
+  province?: string;
+  cityOrRegency?: string;
+  district?: string | null;
+  alreadyJoinedCommunityGroup?: "yes" | "no";
+  referralName?: string | null;
+  reasonToJoin?: string;
+  cultureConsent?: boolean;
+  memberStatus?: string | null;
+  needsReviewReason?: string | null;
+  rejectedReason?: string | null;
+  bannedReason?: string | null;
+  participationStatus: string;
+  allowNotifications: boolean;
+  calendarConnected: boolean;
+  registrationMode: string;
+  avatar?: string;
+  createdAt: number;
+  updatedAt: number;
+};
 
 type CommunitySettings = {
   adminWhatsappNumber: string | null;
@@ -61,11 +93,11 @@ function ProfilePage() {
   const { user, isLoaded } = useUser();
   const clerk = useClerk();
   const profile = useQuery(
-    api.profiles.getMyProfile,
+    anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
-  );
-  const updateProfile = useMutation(api.profiles.updateProfile);
-  const submitOnboarding = useMutation(api.profiles.submitOnboarding);
+  ) as ProfileRow | null | undefined;
+  const updateProfile = useMutation(anyApi.profiles.updateProfile);
+  const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const submitReview = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
   const [profileUpdateNotice, setProfileUpdateNotice] = useState(false);
@@ -224,7 +256,9 @@ function ProfilePage() {
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
               {profile.whatsappName ?? ""}
             </p>
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{accountLabel}</p>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+              {accountLabel}
+            </p>
           </header>
 
           {/* Stat row inside the card — compact pills */}
@@ -274,19 +308,18 @@ function ProfilePage() {
                   province: profile.province ?? "",
                   cityOrRegency: profile.cityOrRegency ?? "",
                   district: profile.district ?? "",
-                  alreadyJoinedCommunityGroup:
-                    profile.alreadyJoinedCommunityGroup === "yes" ? "yes" : "no",
+                  alreadyJoinedCommunityGroup: profile.alreadyJoinedCommunityGroup ?? "no",
                   referralName: profile.referralName ?? "",
                   reasonToJoin: profile.reasonToJoin ?? "",
                   cultureConsent: profile.cultureConsent ?? false,
-                  registrationMode: profile.registrationMode === "team" ? "team" : "solo",
+                  registrationMode: (profile.registrationMode as "solo" | "team") ?? "solo",
                   allowNotifications: profile.allowNotifications ?? true,
                 }}
                 onSubmit={async (values) => {
                   try {
                     const result =
                       memberStatus === "verified_member"
-                        ? await updateProfile({
+                        ? ((await updateProfile({
                             clerkUserId: user.id,
                             patch: {
                               displayName: values.displayName,
@@ -311,8 +344,8 @@ function ProfilePage() {
                               registrationMode: values.registrationMode,
                               allowNotifications: values.allowNotifications,
                             },
-                          })
-                        : await submitOnboarding({
+                          })) as { profileUpdateStatus?: "pending" | null })
+                        : ((await submitOnboarding({
                             clerkUserId: user.id,
                             displayName: values.displayName,
                             plpUsername: values.plpUsername || undefined,
@@ -336,16 +369,14 @@ function ProfilePage() {
                             registrationMode: values.registrationMode,
                             allowNotifications: values.allowNotifications,
                             avatar: user.imageUrl || undefined,
-                          });
+                          })) as { memberStatus?: "pending_review" | null });
                     if (
                       memberStatus === "verified_member" &&
                       "profileUpdateStatus" in result &&
                       result.profileUpdateStatus === "pending"
                     ) {
                       setProfileUpdateNotice(true);
-                      toast.success(
-                        "Perubahan profile lu sudah dikirim dan menunggu review admin.",
-                      );
+                      toast.success("Perubahan profile lu sudah dikirim dan menunggu review admin.");
                     } else if (memberStatus === "verified_member") {
                       toast.success("Tidak ada perubahan profile baru.");
                     } else {
@@ -709,24 +740,24 @@ function MemberStatusNotice({
     status === "verified_member" && hasPendingProfileUpdate
       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
       : status === "verified_member"
-        ? "Verified Member. Akses room dan fitur member sudah terbuka."
-        : status === "needs_update"
-          ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
-          : status === "pending_review"
-            ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
-            : status === "needs_review"
-              ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
-              : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
+      ? "Verified Member. Akses room dan fitur member sudah terbuka."
+      : status === "needs_update"
+        ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
+      : status === "pending_review"
+        ? "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."
+        : status === "needs_review"
+          ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
+          : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
   const cls =
     status === "verified_member" && hasPendingProfileUpdate
       ? "border-amber-200 bg-amber-50 text-amber-800"
       : status === "verified_member"
-        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-        : status === "needs_update"
-          ? "border-sky-200 bg-sky-50 text-sky-900"
-          : status === "pending_review" || status === "needs_review"
-            ? "border-amber-200 bg-amber-50 text-amber-800"
-            : "border-rose-200 bg-rose-50 text-rose-800";
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      : status === "needs_update"
+        ? "border-sky-200 bg-sky-50 text-sky-900"
+        : status === "pending_review" || status === "needs_review"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-rose-200 bg-rose-50 text-rose-800";
   return <p className={"mt-3 rounded-xl border px-3 py-2 text-xs font-medium " + cls}>{text}</p>;
 }
 
@@ -742,7 +773,7 @@ function PendingProfileUpdateStatusNotice({
   profileUpdateNotice: boolean;
 }) {
   const pendingProfileUpdate = useQuery(
-    api.profiles.getMyPendingProfileUpdate,
+    anyApi.profiles.getMyPendingProfileUpdate,
     status === "verified_member" || profileUpdateNotice ? { clerkUserId } : "skip",
   ) as { status: "pending"; changedFields: string[]; submittedAt: number } | null | undefined;
 

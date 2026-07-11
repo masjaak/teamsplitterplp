@@ -71,15 +71,7 @@ describe("member verification admin dashboard shape", () => {
 
   it("keeps missing memberStatus out of pending review and tracks needs update count", () => {
     const dashboard = buildMemberVerificationDashboard([
-      {
-        ...baseProfile,
-        updatedAt: baseProfile.createdAt,
-        displayName: undefined,
-        province: undefined,
-        cityOrRegency: undefined,
-        reasonToJoin: undefined,
-        cultureConsent: undefined,
-      },
+      { ...baseProfile, updatedAt: baseProfile.createdAt, displayName: undefined, province: undefined, cityOrRegency: undefined, reasonToJoin: undefined, cultureConsent: undefined },
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(0);
@@ -187,11 +179,7 @@ describe("member verification admin dashboard shape", () => {
     expect(hasCompleteVerificationSubmission(completeWithoutLegacyFields)).toBe(true);
 
     const dashboard = buildMemberVerificationDashboard([
-      {
-        ...completeWithoutLegacyFields,
-        _id: "complete_without_legacy",
-        memberStatus: "pending_review",
-      },
+      { ...completeWithoutLegacyFields, _id: "complete_without_legacy", memberStatus: "pending_review" },
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(1);
@@ -322,8 +310,7 @@ describe("member verification admin dashboard shape", () => {
       buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsUpdate,
     ).toHaveLength(1);
     expect(
-      buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" })
-        .needsUpdate,
+      buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" }).needsUpdate,
     ).toHaveLength(1);
   });
 

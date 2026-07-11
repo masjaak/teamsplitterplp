@@ -12,7 +12,12 @@
 // callers pass the raw values from `navigator.userAgent` and the
 // browser standalone flags so tests are deterministic.
 
-export type InstallPlatform = "android" | "ios" | "desktop" | "installed" | "other";
+export type InstallPlatform =
+  | "android"
+  | "ios"
+  | "desktop"
+  | "installed"
+  | "other";
 
 export type DetectInput = {
   userAgent: string;
@@ -36,7 +41,8 @@ export function detectInstallPlatform(input: DetectInput): InstallPlatform {
   // don't expose the install pathway.
   const isIosDevice = /iPad|iPhone|iPod/.test(ua);
   if (isIosDevice) {
-    const isStandaloneCapableBrowser = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+    const isStandaloneCapableBrowser =
+      /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
     return isStandaloneCapableBrowser ? "ios" : "other";
   }
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { sortRoomsByCreatedAtDesc, pickLatestActiveRoom } from "./rooms";
+import {
+  sortRoomsByCreatedAtDesc,
+  pickLatestActiveRoom,
+} from "./rooms";
 
 // ---------------------------------------------------------------------------
 // Regression: defensive sort when createdAt is missing
@@ -63,7 +66,9 @@ describe("pickLatestActiveRoom", () => {
 
   it("returns null when there are no live rooms", () => {
     expect(pickLatestActiveRoom([])).toBeNull();
-    expect(pickLatestActiveRoom([{ id: "x", status: "Archived", createdAt: 1 }])).toBeNull();
+    expect(
+      pickLatestActiveRoom([{ id: "x", status: "Archived", createdAt: 1 }]),
+    ).toBeNull();
   });
 
   it("excludes Archived rooms even if they are the newest", () => {

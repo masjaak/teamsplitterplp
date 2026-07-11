@@ -39,7 +39,9 @@ describe("formatAuditLine", () => {
         targetLabel: "AquaAir → Ronda Midlane",
       }),
     );
-    expect(out).toBe("21.34 · Reza · Promote Cadangan · AquaAir → Ronda Midlane");
+    expect(out).toBe(
+      "21.34 · Reza · Promote Cadangan · AquaAir → Ronda Midlane",
+    );
   });
 
   it("falls back to ADMIN_LABEL_DEFAULT when actor is empty", () => {

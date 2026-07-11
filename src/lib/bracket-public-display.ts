@@ -34,7 +34,8 @@ export type BracketPublicDisplay =
   | { kind: "active" }
   | { kind: "finished"; championTeamName?: string };
 
-const DRAFT_MESSAGE = "Bracket sedang disusun admin. Belum dimulai — slot bisa berubah.";
+const DRAFT_MESSAGE =
+  "Bracket sedang disusun admin. Belum dimulai — slot bisa berubah.";
 
 export function computeBracketPublicDisplay(
   bracket: BracketRow | null,

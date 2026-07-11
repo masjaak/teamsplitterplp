@@ -85,7 +85,9 @@ export type RosterLockInput = {
  * Defensive on unknown values: defaults to "sealed" so we never
  * silently allow a write through a malformed status string.
  */
-export function deriveRosterLockState(input: RosterLockInput): RosterLockState {
+export function deriveRosterLockState(
+  input: RosterLockInput,
+): RosterLockState {
   const roomStatusRaw = input.roomStatus;
   const roomStatus = (roomStatusRaw ?? "").toLowerCase();
   const bracketStatus = (input.bracketStatus ?? "").toLowerCase() || null;

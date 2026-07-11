@@ -16,12 +16,16 @@ describe("getCompleteProfileMode", () => {
   });
 
   it("profile object → 'update'", () => {
-    expect(getCompleteProfileMode({ _id: "x", ingameNickname: "daddymisswar" })).toBe("update");
+    expect(getCompleteProfileMode({ _id: "x", ingameNickname: "daddymisswar" })).toBe(
+      "update",
+    );
   });
 
   it("treats a profile missing the new display field as 'update' (not create)", () => {
     // The whole bug: an existing row without ingameNicknameDisplay must
     // still be update mode.
-    expect(getCompleteProfileMode({ _id: "x", ingameNickname: "masjak" })).toBe("update");
+    expect(
+      getCompleteProfileMode({ _id: "x", ingameNickname: "masjak" }),
+    ).toBe("update");
   });
 });

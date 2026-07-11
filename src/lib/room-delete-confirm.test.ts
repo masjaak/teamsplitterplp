@@ -16,7 +16,9 @@ import { canConfirmRoomDelete } from "./room-delete-confirm";
 
 describe("canConfirmRoomDelete", () => {
   it("returns true when typed matches expected exactly", () => {
-    expect(canConfirmRoomDelete({ typed: "testroom", expected: "testroom" })).toBe(true);
+    expect(
+      canConfirmRoomDelete({ typed: "testroom", expected: "testroom" }),
+    ).toBe(true);
   });
 
   it("trims leading/trailing whitespace from typed value", () => {
@@ -29,19 +31,27 @@ describe("canConfirmRoomDelete", () => {
   });
 
   it("rejects when typed is empty", () => {
-    expect(canConfirmRoomDelete({ typed: "", expected: "testroom" })).toBe(false);
+    expect(canConfirmRoomDelete({ typed: "", expected: "testroom" })).toBe(
+      false,
+    );
   });
 
   it("rejects when typed is whitespace-only", () => {
-    expect(canConfirmRoomDelete({ typed: "    ", expected: "testroom" })).toBe(false);
+    expect(
+      canConfirmRoomDelete({ typed: "    ", expected: "testroom" }),
+    ).toBe(false);
   });
 
   it("rejects mismatched case (case-sensitive)", () => {
-    expect(canConfirmRoomDelete({ typed: "TestRoom", expected: "testroom" })).toBe(false);
+    expect(
+      canConfirmRoomDelete({ typed: "TestRoom", expected: "testroom" }),
+    ).toBe(false);
   });
 
   it("rejects substrings", () => {
-    expect(canConfirmRoomDelete({ typed: "test", expected: "testroom" })).toBe(false);
+    expect(
+      canConfirmRoomDelete({ typed: "test", expected: "testroom" }),
+    ).toBe(false);
   });
 
   it("rejects superstrings", () => {
@@ -64,7 +74,11 @@ describe("canConfirmRoomDelete", () => {
   });
 
   it("defensive: returns false for non-string typed values", () => {
-    expect(canConfirmRoomDelete({ typed: 42 as never, expected: "testroom" })).toBe(false);
-    expect(canConfirmRoomDelete({ typed: null as never, expected: "testroom" })).toBe(false);
+    expect(
+      canConfirmRoomDelete({ typed: 42 as never, expected: "testroom" }),
+    ).toBe(false);
+    expect(
+      canConfirmRoomDelete({ typed: null as never, expected: "testroom" }),
+    ).toBe(false);
   });
 });

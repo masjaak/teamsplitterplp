@@ -30,18 +30,13 @@ function normalize(value: string): string {
 }
 
 function isValidLegacyTime(value: unknown): boolean {
-  const match = /^(\d{1,2})[.:](\d{2})(?:\s*(?:WIB|WITA|WIT))?$/i.exec(String(value ?? "").trim());
+  const match = /^(\d{1,2})[.:](\d{2})(?:\s*(?:WIB|WITA|WIT))?$/i.exec(
+    String(value ?? "").trim(),
+  );
   if (!match) return false;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  return (
-    Number.isInteger(hours) &&
-    hours >= 0 &&
-    hours <= 23 &&
-    Number.isInteger(minutes) &&
-    minutes >= 0 &&
-    minutes <= 59
-  );
+  return Number.isInteger(hours) && hours >= 0 && hours <= 23 && Number.isInteger(minutes) && minutes >= 0 && minutes <= 59;
 }
 
 type RegistrationDb = {
@@ -107,8 +102,7 @@ export async function assertRoomRegistrationAllowed(
   // field retain the existing roomTime fallback to registrationDeadline.
   if (
     room.registrationDeadlineAt !== undefined &&
-    (!room.registrationDeadlineAt.trim() ||
-      Number.isNaN(new Date(room.registrationDeadlineAt).getTime()))
+    (!room.registrationDeadlineAt.trim() || Number.isNaN(new Date(room.registrationDeadlineAt).getTime()))
   ) {
     registrationError("INVALID_REGISTRATION_STATE", "Jadwal pendaftaran room tidak valid.");
   }
@@ -135,10 +129,7 @@ export async function assertRoomRegistrationAllowed(
     registrationError("REGISTRATION_CLOSED", effective.message);
   }
   if (effective.reason !== "open" && effective.reason !== "quota_full") {
-    registrationError(
-      "REGISTRATION_CLOSED",
-      effective.message || "Pendaftaran room tidak tersedia.",
-    );
+    registrationError("REGISTRATION_CLOSED", effective.message || "Pendaftaran room tidak tersedia.");
   }
   if (currentOccupancy + intent.requestedSlots > room.maxPlayers) {
     registrationError("ROOM_FULL", "Slot mabar sudah penuh.");

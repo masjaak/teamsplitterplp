@@ -334,17 +334,17 @@ const CITY_ALIASES: Record<string, string> = {
   // the right MUST exist in CITY_PROVINCE / CITY_COORDS.
   "tangerang selafan": "tangerang selatan",
   "tangerang selatang": "tangerang selatan",
-  tanggerang: "tangerang",
+  "tanggerang": "tangerang",
   "tanggerang selatan": "tangerang selatan",
-  tangxel: "tangerang selatan",
-  tangsl: "tangerang selatan",
-  tagsel: "tangerang selatan",
-  tngsel: "tangerang selatan",
-  jogjakata: "yogyakarta",
-  jakart: "jakarta",
-  bandungg: "bandung",
-  surabay: "surabaya",
-  padangg: "padang",
+  "tangxel": "tangerang selatan",
+  "tangsl": "tangerang selatan",
+  "tagsel": "tangerang selatan",
+  "tngsel": "tangerang selatan",
+  "jogjakata": "yogyakarta",
+  "jakart": "jakarta",
+  "bandungg": "bandung",
+  "surabay": "surabaya",
+  "padangg": "padang",
   // Jakarta administrative sub-cities (DKI province has 5 kota
   // administrasi). They are DISTINCT canonical buckets — Jakarta
   // Selatan stays its own dot on the map. Only the umbrella "DKI"
@@ -382,7 +382,7 @@ const CITY_ALIASES: Record<string, string> = {
   jawsel: "kediri", // admin: treat "Jawsel" as Kediri (Jawa Timur)
   "parung panjang": "bogor", // kecamatan in Kab. Bogor, Jawa Barat
   "kotawaringin barat": "pangkalan bun", // capital of the regency (Kalteng)
-  kobar: "pangkalan bun",
+  "kobar": "pangkalan bun",
   // Overseas — each plotted on its own country, grouped under the
   // "Luar Negeri" province in the stats.
   jepang: "jepang",
@@ -454,10 +454,7 @@ export function getProvinceCentroid(province: string): [number, number] | null {
 }
 
 export function getStaticCoords(city: string): [number, number] | null {
-  const key = city
-    .toLowerCase()
-    .replace(/kota\s*/i, "")
-    .trim();
+  const key = city.toLowerCase().replace(/kota\s*/i, "").trim();
   return CITY_COORDS[key] || null;
 }
 
@@ -489,7 +486,11 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
       existing.names.push(m.name);
       // Promote a real province if the bucket currently holds the
       // "Unknown" placeholder (last-write-wins for known values).
-      if (existing.province === "Unknown" && m.province && m.province !== "Unknown") {
+      if (
+        existing.province === "Unknown" &&
+        m.province &&
+        m.province !== "Unknown"
+      ) {
         existing.province = m.province;
       }
     } else {
@@ -544,7 +545,9 @@ export function aggregateByCity(members: MemberRow[]): CityData[] {
  * and "resolved" status get promoted from whichever input bucket
  * had the better (resolved + non-approx) location.
  */
-export function rebucketCitiesByCanonicalKey(cities: CityData[]): CityData[] {
+export function rebucketCitiesByCanonicalKey(
+  cities: CityData[],
+): CityData[] {
   const map = new Map<string, CityData>();
   for (const c of cities) {
     const key = cityLookupKey(c.city);
@@ -561,7 +564,9 @@ export function rebucketCitiesByCanonicalKey(cities: CityData[]): CityData[] {
     // Promote the better location: a static-resolved bucket beats
     // an approx province-centroid placement, which beats the
     // country-centroid fallback.
-    const incomingBetter = c.resolved && !c.approx && (!existing.resolved || existing.approx);
+    const incomingBetter =
+      (c.resolved && !c.approx) &&
+      (!existing.resolved || existing.approx);
     if (incomingBetter) {
       existing.lat = c.lat;
       existing.lng = c.lng;
@@ -570,7 +575,11 @@ export function rebucketCitiesByCanonicalKey(cities: CityData[]): CityData[] {
     }
     // Promote a real province if the existing bucket holds the
     // "Unknown" placeholder.
-    if (existing.province === "Unknown" && c.province && c.province !== "Unknown") {
+    if (
+      existing.province === "Unknown" &&
+      c.province &&
+      c.province !== "Unknown"
+    ) {
       existing.province = c.province;
     }
   }

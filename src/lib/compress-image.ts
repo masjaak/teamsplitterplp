@@ -40,7 +40,9 @@ export class CompressImageError extends Error {
  */
 export async function compressImageToOgSize(file: File): Promise<Blob> {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    throw new CompressImageError("compressImageToOgSize requires a browser environment.");
+    throw new CompressImageError(
+      "compressImageToOgSize requires a browser environment.",
+    );
   }
   if (!file.type.startsWith("image/")) {
     throw new CompressImageError("File harus berupa gambar.");
@@ -61,7 +63,9 @@ export async function compressImageToOgSize(file: File): Promise<Blob> {
     canvas.height = OG_TARGET_HEIGHT;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      throw new CompressImageError("Browser tidak mendukung canvas 2D context.");
+      throw new CompressImageError(
+        "Browser tidak mendukung canvas 2D context.",
+      );
     }
 
     // Use a soft white background so transparent PNGs don't render
@@ -90,7 +94,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new CompressImageError("Gagal baca file gambar."));
+    img.onerror = () =>
+      reject(new CompressImageError("Gagal baca file gambar."));
     img.src = src;
   });
 }
@@ -100,13 +105,20 @@ function loadImage(src: string): Promise<HTMLImageElement> {
  * Convex storage `POST` expects a Blob with the right MIME, so we
  * always emit `image/jpeg` regardless of source format.
  */
-function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+function canvasToJpegBlob(
+  canvas: HTMLCanvasElement,
+  quality: number,
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
         else
-          reject(new CompressImageError("Gagal kompres gambar — coba ulang atau pakai file lain."));
+          reject(
+            new CompressImageError(
+              "Gagal kompres gambar — coba ulang atau pakai file lain.",
+            ),
+          );
       },
       "image/jpeg",
       quality,

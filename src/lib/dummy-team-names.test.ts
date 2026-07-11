@@ -41,13 +41,20 @@ describe("getDummyTeamNames", () => {
   });
 
   it("treats fractional count as floored", () => {
-    expect(getDummyTeamNames(2.9)).toEqual([BRANDED_TEAMS[0].name, BRANDED_TEAMS[1].name]);
+    expect(getDummyTeamNames(2.9)).toEqual([
+      BRANDED_TEAMS[0].name,
+      BRANDED_TEAMS[1].name,
+    ]);
   });
 
   it("returns the first N branded names when N <= branded pool size", () => {
     expect(getDummyTeamNames(1)).toEqual([BRANDED_TEAMS[0].name]);
-    expect(getDummyTeamNames(4)).toEqual(BRANDED_TEAMS.slice(0, 4).map((t) => t.name));
-    expect(getDummyTeamNames(BRANDED_TEAMS.length)).toEqual(BRANDED_TEAMS.map((t) => t.name));
+    expect(getDummyTeamNames(4)).toEqual(
+      BRANDED_TEAMS.slice(0, 4).map((t) => t.name),
+    );
+    expect(getDummyTeamNames(BRANDED_TEAMS.length)).toEqual(
+      BRANDED_TEAMS.map((t) => t.name),
+    );
   });
 
   it("extends with 'Tim Sample N' beyond the branded pool", () => {

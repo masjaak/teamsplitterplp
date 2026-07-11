@@ -46,7 +46,9 @@ const PATTERN = /e\s+instanceof\s+Error\s*\?\s*e\.message/;
 
 describe("frontend catch handlers use extractErrorMessage", () => {
   it("no `e instanceof Error ? e.message` slips into src/ — use extractErrorMessage instead", () => {
-    const files = listFilesRecursive(SRC_ROOT).filter((f) => !ALLOWED_FILES.has(f));
+    const files = listFilesRecursive(SRC_ROOT).filter(
+      (f) => !ALLOWED_FILES.has(f),
+    );
     const offenders: Array<{ file: string; line: number; text: string }> = [];
 
     for (const file of files) {
@@ -65,7 +67,9 @@ describe("frontend catch handlers use extractErrorMessage", () => {
     }
 
     if (offenders.length > 0) {
-      const summary = offenders.map((o) => `  ${o.file}:${o.line}  ${o.text}`).join("\n");
+      const summary = offenders
+        .map((o) => `  ${o.file}:${o.line}  ${o.text}`)
+        .join("\n");
       throw new Error(
         `Found ${offenders.length} \`e instanceof Error ? e.message\` in src/.\n` +
           `Use extractErrorMessage(e, "fallback") from @/lib/errors instead — Convex\n` +
