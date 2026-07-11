@@ -1,5 +1,9 @@
 import { ConvexError } from "convex/values";
 
+// A single externally-visible rejection intentionally avoids telling callers
+// whether a token was missing, malformed, revoked, or expired.
+export const ADMIN_AUTHORIZATION_ERROR = "Akses admin ditolak.";
+
 // ---------------------------------------------------------------------------
 // Admin auth helpers — server-side gate for every admin mutation.
 //
@@ -14,7 +18,7 @@ import { ConvexError } from "convex/values";
 //   4. Every admin mutation handler starts with
 //      `await requireAdmin(ctx, args.adminToken)` — looks up the row
 //      by `token` index, defers to `isAdminSessionValid` for the
-//      decision, throws `ConvexError("Akses admin diperlukan.")` on
+//      decision, throws `ConvexError(ADMIN_AUTHORIZATION_ERROR)` on
 //      reject.
 //
 // Why opaque session token vs HMAC-signed:
@@ -69,7 +73,7 @@ export async function requireAdmin(
   adminToken: string | undefined,
 ): Promise<{ _id: unknown; expiresAt: number; label?: string }> {
   if (!adminToken || typeof adminToken !== "string" || adminToken.length < 16) {
-    throw new ConvexError("Akses admin diperlukan.");
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
   const session = await ctx.db
     .query("adminSessions")
@@ -82,7 +86,7 @@ export async function requireAdmin(
     nowMs: Date.now(),
   });
   if (!verdict.valid) {
-    throw new ConvexError("Sesi admin tidak valid atau sudah kadaluarsa.");
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
   return session as { _id: unknown; expiresAt: number; label?: string };
 }

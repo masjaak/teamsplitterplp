@@ -221,8 +221,11 @@ export async function listEligibleSubstitutes(outgoingPlayerId: string): Promise
   return (rows ?? []).map(rowToPlayer);
 }
 
-export async function insertPlayer(p: NewPlayer): Promise<void> {
+/** Legacy public registration wrapper. The backend now requires a room code
+ * so this path cannot bypass persisted room eligibility. */
+export async function insertPlayer(roomCode: string, p: NewPlayer): Promise<void> {
   await client().mutation(api.players.submitPlayer, {
+    roomCode,
     name: p.name,
     nickname: p.nickname,
     mainRole: p.main_role,

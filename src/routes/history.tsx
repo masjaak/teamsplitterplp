@@ -47,7 +47,7 @@ function HistoryPage() {
   const { user, isLoaded } = useUser();
   const queryResult = useQuery(
     anyApi.playerHistory.getPlayerHistory,
-    isLoaded && user ? { clerkUserId: user.id } : "skip"
+    isLoaded && user ? {} : "skip"
   );
 
   const [activeTab, setActiveTab] = useState<"tournaments" | "matches">("tournaments");

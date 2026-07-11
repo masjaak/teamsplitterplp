@@ -59,12 +59,12 @@ describe("/history route safety", () => {
   it("does not expose raw Clerk user ID in fallback text content or user-facing display", () => {
     expect(historySrc).not.toContain("user.primaryEmailAddress?.emailAddress ?? user.id");
     expect(historySrc).not.toContain("?? user.id");
-    // Clerk user ID is used in the query argument (backend param, not display).
-    expect(historySrc).toContain("clerkUserId: user.id");
+    // Identity comes from the authenticated Convex session, not caller args.
+    expect(historySrc).not.toContain("clerkUserId: user.id");
   });
 
   it("uses 'skip' for conditional query when user is not loaded", () => {
-    expect(historySrc).toContain('isLoaded && user ? { clerkUserId: user.id } : "skip"');
+    expect(historySrc).toContain('isLoaded && user ? {} : "skip"');
   });
 
   it("normalizes tournamentHistory and matchHistory with safe defaults", () => {

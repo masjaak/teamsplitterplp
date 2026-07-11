@@ -64,13 +64,17 @@ Phase B/C** — drops the per-call boilerplate to one import.
 |---|---|---|
 | `auth.ts` | `verifyAdminPin` | Action — PIN check itself, by definition pre-auth |
 | `auth.ts` | `revokeAdminSession` | Logout — caller already holds the token |
-| `players.ts` | `submitPlayer` | Legacy public form (pre-rooms) |
+| `players.ts` | `submitPlayer` | Legacy public form (roomCode required) |
 | `players.ts` | `submitPlayerToRoom` | Public registration (solo) |
 | `players.ts` | `submitTeamToRoom` | Public registration (team) |
 
-`submitPlayerToRoom` / `submitTeamToRoom` already enforce business
-rules server-side (room status, capacity, dedupe, team-quota guard) —
-they're safe to keep open.
+Every public participant-creation path (`submitPlayer`, `submitPlayerToRoom`,
+`submitTeamToRoom`, and the authenticated tournament joins) uses
+`room_registration.assertRoomRegistrationAllowed`. It trusts only persisted
+room/player data: status must be exactly `Open`, the server enforces the
+deadline (`now >= deadline` is closed), `maxPlayers` is total valid-player
+slots, and duplicate nicknames/member identities/team names are rejected
+before the first write. Team registration also retains its separate squad cap.
 
 ---
 

@@ -8,6 +8,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireCurrentClerkUserId } from "./authz";
 import { toPreferredTeammateRow, toSafeMemberPickerOption } from "./dataStrip";
+import { assertRoomRegistrationAllowed } from "./room_registration";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -56,9 +57,6 @@ function assertEditablePlayer(player: { teamName?: string }) {
 async function getRoom(ctx: any, roomId: string) {
   const room = await ctx.db.get(roomId);
   if (!room) throw new ConvexError("Room turney tidak ditemukan.");
-  if (room.status === "Archived" || room.status === "Finished") {
-    throw new ConvexError("Turney ini sudah selesai atau diarsipkan.");
-  }
   return room;
 }
 
@@ -223,16 +221,13 @@ export const joinTournamentSolo = mutation({
   handler: async (ctx, { roomId }) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
     const [room, profile] = await Promise.all([getRoom(ctx, roomId), getProfile(ctx, clerkUserId)]);
-    const existing = await findMemberPlayer(ctx, roomId, profile);
+    await assertRoomRegistrationAllowed(ctx, {
+      roomId,
+      requestedSlots: 1,
+      nicknames: [profile.ingameNickname],
+      clerkUserId,
+    });
     const now = Date.now();
-    if (existing) {
-      assertEditablePlayer(existing);
-      await ctx.db.patch(existing._id, {
-        ...playerPatchFromProfile(profile, "solo"),
-        preferredTeammateProfileIds: undefined,
-      });
-      return { id: existing._id, action: "updated" as const };
-    }
 
     const id = await ctx.db.insert("players", {
       ...playerPatchFromProfile(profile, "solo"),
@@ -275,16 +270,13 @@ export const joinTournamentWithParty = mutation({
       }
     }
 
-    const existing = await findMemberPlayer(ctx, roomId, profile);
+    await assertRoomRegistrationAllowed(ctx, {
+      roomId,
+      requestedSlots: 1,
+      nicknames: [profile.ingameNickname],
+      clerkUserId,
+    });
     const now = Date.now();
-    if (existing) {
-      assertEditablePlayer(existing);
-      await ctx.db.patch(existing._id, {
-        ...playerPatchFromProfile(profile, "party"),
-        preferredTeammateProfileIds: uniqueIds,
-      });
-      return { id: existing._id, action: "updated" as const };
-    }
 
     const id = await ctx.db.insert("players", {
       ...playerPatchFromProfile(profile, "party"),

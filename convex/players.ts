@@ -21,6 +21,7 @@ import { requireAdmin } from "./admin_auth";
 import { toPublicPlayerRow } from "./dataStrip";
 import type { Id } from "./_generated/dataModel";
 import { evaluateManualRoomPlayerAdd } from "./manual_room_player";
+import { assertRoomRegistrationAllowed } from "./room_registration";
 
 // ---------------------------------------------------------------------------
 // Portal maintenance guard — defense in depth.
@@ -649,10 +650,10 @@ export const addManualPlayerToRoom = mutation({
   },
 });
 
-// Legacy: submit without a room. Kept so old links don't 500. New flows
-// should call submitPlayerToRoom instead.
+// Legacy endpoint name retained for old clients. A room code is now required:
+// a roomless registration cannot safely enforce room capacity or availability.
 export const submitPlayer = mutation({
-  args: PLAYER_FIELDS,
+  args: { roomCode: v.string(), ...PLAYER_FIELDS },
   handler: async (ctx, args) => {
     const name = args.name.trim();
     const nickname = args.nickname.trim();
@@ -665,58 +666,11 @@ export const submitPlayer = mutation({
       throw new ConvexError("Mood tidak valid.");
     }
 
-    const dup = await findDup(ctx, nickname);
-    if (dup) throw new ConvexError("Nickname ini sudah masuk list.");
-
-    const now = Date.now();
-    return await ctx.db.insert("players", {
-      name,
-      nickname,
-      mainRole: args.mainRole,
-      secondaryRole: args.secondaryRole,
-      rank: args.rank,
-      rankStars: cleanRankStars(args.rankStars, args.rank),
-      status: args.status,
-      mood: args.mood ?? undefined,
-      isValid: true,
-      createdAt: now,
-      updatedAt: now,
+    const { room } = await assertRoomRegistrationAllowed(ctx, {
+      roomCode: args.roomCode,
+      requestedSlots: 1,
+      nicknames: [nickname],
     });
-  },
-});
-
-// Room-scoped submit. Validates the room exists and is Open before insert.
-// Duplicate-nickname check is scoped to the room, so the same player can
-// enter a different future room with the same nickname.
-export const submitPlayerToRoom = mutation({
-  args: {
-    roomCode: v.string(),
-    ...PLAYER_FIELDS,
-  },
-  handler: async (ctx, args) => {
-    await rejectIfPortalMaintenance(ctx);
-    const room = await ctx.db
-      .query("rooms")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
-      .unique();
-    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
-
-    const name = args.name.trim();
-    const nickname = args.nickname.trim();
-    if (!name) throw new ConvexError("Nama belum diisi.");
-    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
-    if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
-    if (!args.rank) throw new ConvexError("Pilih rank dulu.");
-    if (!args.status) throw new ConvexError("Pilih status dulu.");
-    if (!isValidMood(args.mood)) {
-      throw new ConvexError("Mood tidak valid.");
-    }
-
-    // Scope dup-check by the live room's _id, not by the URL slug. Prevents
-    // orphan players from a previously-deleted room (whose roomCode is the
-    // same slug) from triggering a false-positive duplicate rejection.
-    const dup = await findDup(ctx, nickname, room._id);
-    if (dup) throw new ConvexError("Nickname ini sudah masuk list untuk room ini.");
 
     const now = Date.now();
     return await ctx.db.insert("players", {
@@ -730,7 +684,52 @@ export const submitPlayerToRoom = mutation({
       mood: args.mood ?? undefined,
       isValid: true,
       roomId: room._id,
+      roomCode: room.roomCode,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+// Room-scoped public submit. The canonical assertion owns persisted room
+// status, deadline, capacity, and duplicate checks before the first write.
+export const submitPlayerToRoom = mutation({
+  args: {
+    roomCode: v.string(),
+    ...PLAYER_FIELDS,
+  },
+  handler: async (ctx, args) => {
+    await rejectIfPortalMaintenance(ctx);
+    const name = args.name.trim();
+    const nickname = args.nickname.trim();
+    if (!name) throw new ConvexError("Nama belum diisi.");
+    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
+    if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
+    if (!args.rank) throw new ConvexError("Pilih rank dulu.");
+    if (!args.status) throw new ConvexError("Pilih status dulu.");
+    if (!isValidMood(args.mood)) {
+      throw new ConvexError("Mood tidak valid.");
+    }
+
+    const { room } = await assertRoomRegistrationAllowed(ctx, {
       roomCode: args.roomCode,
+      requestedSlots: 1,
+      nicknames: [nickname],
+    });
+
+    const now = Date.now();
+    return await ctx.db.insert("players", {
+      name,
+      nickname,
+      mainRole: args.mainRole,
+      secondaryRole: args.secondaryRole,
+      rank: args.rank,
+      rankStars: cleanRankStars(args.rankStars, args.rank),
+      status: args.status,
+      mood: args.mood ?? undefined,
+      isValid: true,
+      roomId: room._id,
+      roomCode: room.roomCode,
       createdAt: now,
       updatedAt: now,
     });
@@ -1472,6 +1471,15 @@ const TEAM_MEMBER = {
   rankStars: v.optional(v.number()),
 };
 
+type NormalizedTeamMember = {
+  name: string;
+  nickname: string;
+  mainRole: string;
+  secondaryRole: string;
+  rank: string;
+  rankStars: number | undefined;
+};
+
 export const submitTeamToRoom = mutation({
   args: {
     roomCode: v.string(),
@@ -1481,11 +1489,6 @@ export const submitTeamToRoom = mutation({
   },
   handler: async (ctx, args) => {
     await rejectIfPortalMaintenance(ctx);
-    const room = await ctx.db
-      .query("rooms")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode))
-      .unique();
-    if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
 
     const teamName = args.teamName.trim();
     if (teamName.length < 3) throw new ConvexError("Nama tim minimal 3 karakter.");
@@ -1498,43 +1501,28 @@ export const submitTeamToRoom = mutation({
     if (captains.length !== 1) throw new ConvexError("Tim harus punya tepat 1 kapten.");
 
     const all = [...args.mains, ...args.reserves];
-    for (const m of all) {
+    const members: NormalizedTeamMember[] = all.map((m) => {
       if (!m.name.trim()) throw new ConvexError("Nama pemain belum diisi.");
       if (!m.nickname.trim()) throw new ConvexError("Nickname pemain belum diisi.");
       if (!m.mainRole) throw new ConvexError("Role pemain belum dipilih.");
       if (!m.rank) throw new ConvexError("Rank pemain belum dipilih.");
-    }
+      return {
+        name: m.name.trim(),
+        nickname: m.nickname.trim(),
+        mainRole: m.mainRole,
+        secondaryRole: m.secondaryRole ?? "",
+        rank: m.rank,
+        rankStars: cleanRankStars(m.rankStars, m.rank),
+      };
+    });
 
-    // Duplicate nickname inside the same team.
-    const seen = new Set<string>();
-    for (const m of all) {
-      const key = normalize(m.nickname);
-      if (seen.has(key)) throw new ConvexError(`Nickname ganda di dalam tim: ${m.nickname}.`);
-      seen.add(key);
-    }
-
-    // Duplicate vs players already in this room, and duplicate team name.
-    const existing = await ctx.db
-      .query("players")
-      .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
-      .collect();
-    // Reconcile against players already in this room:
-    //  - a SOLO registrant with the same nickname is ABSORBED into this team
-    //    (their solo row is deleted below so they never appear twice);
-    //  - a nickname already locked to ANOTHER registered team is a real
-    //    conflict → reject.
-    const byNick = new Map<string, (typeof existing)[number]>();
-    for (const p of existing) byNick.set(normalize(p.nickname), p);
-    const absorbIds: Array<(typeof existing)[number]["_id"]> = [];
-    for (const m of all) {
-      const ex = byNick.get(normalize(m.nickname));
-      if (!ex) continue;
-      const otherTeam = (ex.registeredTeamName ?? "").trim();
-      if (otherTeam) {
-        throw new ConvexError(`Nickname ${m.nickname} sudah terdaftar di tim "${otherTeam}".`);
-      }
-      absorbIds.push(ex._id); // solo player → absorbed into this team
-    }
+    const { room, players } = await assertRoomRegistrationAllowed(ctx, {
+      roomCode: args.roomCode,
+      requestedSlots: members.length,
+      nicknames: members.map((member) => member.nickname),
+      teamName,
+    });
+    const existing = players as Array<{ registeredTeamName?: string }>;
 
     // Hard cap on the number of registered squads. Same constant the
     // public form enforces — never trust the client. Counts DISTINCT
@@ -1556,31 +1544,29 @@ export const submitTeamToRoom = mutation({
     );
     if (teamExists) throw new ConvexError("Nama tim sudah dipakai di room ini.");
 
-    // Absorb: drop the solo rows so each player ends up only on the team
-    // (no double registration). Runs in the same transaction as the inserts.
-    for (const id of absorbIds) await ctx.db.delete(id);
-
     const now = Date.now();
-    const insert = (m: (typeof all)[number], status: string, isCaptain: boolean) =>
+    const insert = (m: (typeof members)[number], status: string, isCaptain: boolean) =>
       ctx.db.insert("players", {
-        name: m.name.trim(),
-        nickname: m.nickname.trim(),
+        name: m.name,
+        nickname: m.nickname,
         mainRole: m.mainRole,
-        secondaryRole: m.secondaryRole ?? "",
+        secondaryRole: m.secondaryRole,
         rank: m.rank,
-        rankStars: cleanRankStars(m.rankStars, m.rank),
+        rankStars: m.rankStars,
         status,
         isValid: true,
         roomId: room._id,
-        roomCode: args.roomCode,
+        roomCode: room.roomCode,
         registeredTeamName: teamName,
         isCaptain,
         createdAt: now,
         updatedAt: now,
       });
 
-    for (const m of args.mains) await insert(m, "Ready", m.isCaptain);
-    for (const m of args.reserves) await insert(m, "Cadangan", false);
+    for (const [index, member] of members.entries()) {
+      const isMain = index < args.mains.length;
+      await insert(member, isMain ? "Ready" : "Cadangan", isMain && args.mains[index].isCaptain);
+    }
 
     const captainName = captains[0].name.trim();
     await ctx.db.insert("auditLogs", {

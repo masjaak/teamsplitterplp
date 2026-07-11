@@ -32,11 +32,7 @@ export function RoomAddToCalendarButton({
       onLogged={(format) => {
         if (!user) return;
         // Fire-and-forget — best effort, never block the UX.
-        log({
-          clerkUserId: user.id,
-          roomId: roomId as never,
-          format,
-        }).catch(() => {});
+        log({ roomId: roomId as never, format }).catch(() => {});
       }}
     />
   );

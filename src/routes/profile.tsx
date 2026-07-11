@@ -283,7 +283,7 @@ function ProfilePage() {
         {/* ===== Phase 10 — History stats ===== */}
         {loadInsights && (
           <RouteErrorBoundary fallback={null}>
-            <ProfileHistorySection clerkUserId={user.id} />
+            <ProfileHistorySection />
           </RouteErrorBoundary>
         )}
 
@@ -975,10 +975,8 @@ function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
 // Phase 10 — History stats
 // ---------------------------------------------------------------------------
 
-function ProfileHistorySection({ clerkUserId }: { clerkUserId: string }) {
-  const history = useQuery(anyApi.playerHistory.getPlayerHistory, {
-    clerkUserId,
-  }) as
+function ProfileHistorySection() {
+  const history = useQuery(anyApi.playerHistory.getPlayerHistory, {}) as
     | {
         tournamentsParticipated: number;
         tournamentsWon: number;

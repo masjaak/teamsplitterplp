@@ -29,6 +29,14 @@ describe("extractErrorMessage", () => {
     expect(extractErrorMessage(e)).toBe("Use this instead");
   });
 
+  it("uses the safe message from a typed Convex domain error", () => {
+    const e = {
+      data: { code: "ROOM_FULL", message: "Slot mabar sudah penuh." },
+      message: "Server Error",
+    };
+    expect(extractErrorMessage(e)).toBe("Slot mabar sudah penuh.");
+  });
+
   it("falls back to .message when .data is an empty string", () => {
     const e = { data: "", message: "Use this instead" };
     expect(extractErrorMessage(e)).toBe("Use this instead");

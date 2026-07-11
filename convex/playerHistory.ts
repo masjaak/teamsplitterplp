@@ -11,7 +11,6 @@ import { SEED_DATA } from "./seedData";
 
 export const logCalendarEngagement = mutation({
   args: {
-    clerkUserId: v.string(),
     roomId: v.id("rooms"),
     format: v.union(v.literal("google"), v.literal("ics")),
   },
@@ -57,7 +56,7 @@ export const getCalendarEngagementSummary = query({
 // ---------------------------------------------------------------------------
 
 export const getPlayerHistory = query({
-  args: { clerkUserId: v.string() },
+  args: {},
   handler: async (ctx) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
     // 1. Fetch user's profile

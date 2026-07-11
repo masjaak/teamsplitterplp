@@ -34,9 +34,13 @@ export function extractErrorMessage(
 ): string {
   if (err == null || typeof err !== "object") return fallback;
 
-  // ConvexError-shaped: prefer .data when it's a string.
+  // ConvexError-shaped: prefer .data when it's a string. Registration
+  // invariants use `{ code, message }` so callers get a stable code while
+  // the existing UI still displays only the safe Indonesian message.
   const data = asString((err as { data?: unknown }).data);
   if (data) return data;
+  const dataMessage = asString((err as { data?: { message?: unknown } }).data?.message);
+  if (dataMessage) return dataMessage;
 
   // Fall back to .message — but only if it isn't the generic Convex wrapper.
   const message = asString((err as { message?: unknown }).message);
