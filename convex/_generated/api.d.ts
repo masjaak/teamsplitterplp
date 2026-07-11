@@ -55,6 +55,7 @@ import type * as push from "../push.js";
 import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomTime from "../roomTime.js";
+import type * as room_registration from "../room_registration.js";
 import type * as rooms from "../rooms.js";
 import type * as round_robin_builder from "../round_robin_builder.js";
 import type * as round_robin_standings from "../round_robin_standings.js";
@@ -128,6 +129,7 @@ declare const fullApi: ApiFromModules<{
   pushActions: typeof pushActions;
   roomSlug: typeof roomSlug;
   roomTime: typeof roomTime;
+  room_registration: typeof room_registration;
   rooms: typeof rooms;
   round_robin_builder: typeof round_robin_builder;
   round_robin_standings: typeof round_robin_standings;

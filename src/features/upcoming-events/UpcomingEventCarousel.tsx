@@ -6,6 +6,10 @@ import {
   CarouselItem,
   type CarouselApi,
 } from "@/components/ui/carousel";
+import {
+  initialUpcomingImageLoadState,
+  transitionUpcomingImageLoad,
+} from "./upcomingImageLoading";
 
 export type PublicUpcomingEventSlide = {
   id: string;
@@ -21,29 +25,36 @@ export type PublicUpcomingEventSlide = {
 function UpcomingEventSlideCard({
   slide,
   index,
+  shouldLoad,
 }: {
   slide: PublicUpcomingEventSlide;
   index: number;
+  shouldLoad: boolean;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const hasImage = Boolean(slide.imageUrl) && !imageFailed;
   return (
     <article className="upcoming-carousel-slide" data-tone={index % 2 === 0 ? "warm" : "prestige"}>
-      {hasImage ? (
+      {hasImage && shouldLoad ? (
         <img
           src={slide.imageUrl}
           alt={slide.altText}
           className="upcoming-carousel-image"
-          loading="eager"
+          loading={index === 0 ? "eager" : "lazy"}
           onError={() => setImageFailed(true)}
         />
-      ) : (
+      ) : shouldLoad ? (
         <div className="upcoming-carousel-placeholder">
           <div className="upcoming-carousel-placeholder-badge">
             <ImageIcon className="h-5 w-5" />
             <span>Banner tidak tersedia</span>
           </div>
         </div>
+      ) : (
+        <div
+          className="upcoming-carousel-placeholder upcoming-carousel-placeholder-loading"
+          aria-hidden="true"
+        />
       )}
       <div className="upcoming-carousel-overlay" />
       <div className="upcoming-carousel-copy">
@@ -68,11 +79,22 @@ export function UpcomingEventCarousel({
   const [api, setApi] = useState<CarouselApi>();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [imageLoadState, setImageLoadState] = useState(() => initialUpcomingImageLoadState(1));
   const safeSlides = slides ?? [];
 
   useEffect(() => {
     if (!api) return;
-    const syncSelected = () => setActiveIndex(api.selectedScrollSnap());
+    const syncSelected = () => {
+      const index = api.selectedScrollSnap();
+      setActiveIndex(index);
+      setImageLoadState((state) =>
+        transitionUpcomingImageLoad(state, {
+          type: "slide_selected",
+          index,
+          slideCount: safeSlides.length,
+        }),
+      );
+    };
     syncSelected();
     api.on("select", syncSelected);
     api.on("reInit", syncSelected);
@@ -80,7 +102,7 @@ export function UpcomingEventCarousel({
       api.off("select", syncSelected);
       api.off("reInit", syncSelected);
     };
-  }, [api]);
+  }, [api, safeSlides.length]);
 
   useEffect(() => {
     if (!api || isPaused || safeSlides.length < 2) return;
@@ -98,7 +120,7 @@ export function UpcomingEventCarousel({
   if (safeSlides.length === 1) {
     return (
       <div className="upcoming-carousel-wrap">
-        <UpcomingEventSlideCard slide={safeSlides[0]} index={0} />
+        <UpcomingEventSlideCard slide={safeSlides[0]} index={0} shouldLoad />
       </div>
     );
   }
@@ -122,7 +144,11 @@ export function UpcomingEventCarousel({
         <CarouselContent className="ml-0">
           {safeSlides.map((slide, index) => (
             <CarouselItem key={slide.id} className="pl-0">
-              <UpcomingEventSlideCard slide={slide} index={index} />
+              <UpcomingEventSlideCard
+                slide={slide}
+                index={index}
+                shouldLoad={imageLoadState.loadedIndexes.includes(index)}
+              />
             </CarouselItem>
           ))}
         </CarouselContent>

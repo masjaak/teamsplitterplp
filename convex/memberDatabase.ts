@@ -19,6 +19,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { paginationOptsValidator } from "convex/server";
 import { requireAdmin } from "./admin_auth";
 import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
 import { buildUnresolvedDuplicateGroups } from "./lib/memberDatabaseAdminCore";
@@ -275,9 +276,33 @@ export const getMemberDatabaseStats = query({
   },
 });
 
-// Admin table feed. Returns FULL rows incl. email/phone/rawRow — admin
-// only. Filtering (search / status / role / rank / province / importId)
-// is applied in-memory over a bounded scan; the UI paginates the result.
+function projectMemberTableRow(row: any) {
+  return {
+    _id: row._id,
+    importId: row.importId,
+    rowNumber: row.rowNumber,
+    displayName: row.displayName ?? null,
+    plpUsername: row.plpUsername ?? null,
+    mlbbNickname: row.mlbbNickname ?? null,
+    mlbbId: row.mlbbId ?? null,
+    role: row.role ?? null,
+    mainHero: row.mainHero ?? null,
+    ageRange: row.ageRange ?? null,
+    rank: row.rank ?? null,
+    city: row.city ?? null,
+    province: row.province ?? null,
+    email: row.email ?? null,
+    phone: row.phone ?? null,
+    status: row.status,
+    duplicateKey: row.duplicateKey ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+// Admin table feed. The Phase 4A path uses Convex cursor pagination and a
+// narrow projection. The optional legacy branch remains temporarily for a
+// backward-compatible backend-first deployment and is still bounded.
 export const listMemberDatabaseRows = query({
   args: {
     adminToken: v.string(),
@@ -288,9 +313,59 @@ export const listMemberDatabaseRows = query({
     rank: v.optional(v.string()),
     province: v.optional(v.string()),
     limit: v.optional(v.number()),
+    paginationOpts: v.optional(paginationOptsValidator),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
+
+    if (args.paginationOpts) {
+      const paginationOpts = {
+        ...args.paginationOpts,
+        numItems: Math.min(Math.max(args.paginationOpts.numItems, 1), 50),
+      };
+      const search = (args.search ?? "").trim().toLowerCase();
+      let result;
+      if (search) {
+        result = await ctx.db
+          .query("memberDatabaseRows")
+          .withSearchIndex("search_normalized", (q) => {
+            let searchQuery = q.search("normalizedSearchText", search);
+            if (args.status) searchQuery = searchQuery.eq("status", args.status);
+            if (args.importId) searchQuery = searchQuery.eq("importId", args.importId);
+            if (args.role) searchQuery = searchQuery.eq("role", args.role);
+            if (args.rank) searchQuery = searchQuery.eq("rank", args.rank);
+            if (args.province) searchQuery = searchQuery.eq("province", args.province);
+            return searchQuery;
+          })
+          .paginate(paginationOpts);
+      } else {
+        let ordered;
+        if (args.importId) {
+          ordered = ctx.db
+            .query("memberDatabaseRows")
+            .withIndex("by_importId_createdAt", (q) => q.eq("importId", args.importId!))
+            .order("desc");
+        } else if (args.status) {
+          ordered = ctx.db
+            .query("memberDatabaseRows")
+            .withIndex("by_status_createdAt", (q) => q.eq("status", args.status!))
+            .order("desc");
+        } else {
+          ordered = ctx.db.query("memberDatabaseRows").withIndex("by_createdAt").order("desc");
+        }
+        if (args.role || args.rank || args.province) {
+          ordered = ordered.filter((q) => {
+            const filters = [];
+            if (args.role) filters.push(q.eq(q.field("role"), args.role));
+            if (args.rank) filters.push(q.eq(q.field("rank"), args.rank));
+            if (args.province) filters.push(q.eq(q.field("province"), args.province));
+            return filters.length === 1 ? filters[0] : q.and(...filters);
+          });
+        }
+        result = await ordered.paginate(paginationOpts);
+      }
+      return { ...result, page: result.page.map(projectMemberTableRow) };
+    }
 
     // Prefer the most selective index available.
     let rows;
@@ -328,35 +403,23 @@ export const listMemberDatabaseRows = query({
       return true;
     });
 
-    const limit = Math.min(Math.max(args.limit ?? 200, 1), 1000);
+    const limit = Math.min(Math.max(args.limit ?? 50, 1), 1000);
     const page = filtered.slice(0, limit);
 
     return {
       total: filtered.length,
       capped: rows.length >= MAX_SCAN,
-      rows: page.map((row) => ({
-        _id: row._id,
-        importId: row.importId,
-        rowNumber: row.rowNumber,
-        displayName: row.displayName ?? null,
-        plpUsername: row.plpUsername ?? null,
-        mlbbNickname: row.mlbbNickname ?? null,
-        mlbbId: row.mlbbId ?? null,
-        role: row.role ?? null,
-        mainHero: row.mainHero ?? null,
-        ageRange: row.ageRange ?? null,
-        rank: row.rank ?? null,
-        city: row.city ?? null,
-        province: row.province ?? null,
-        // Admin-only private fields.
-        email: row.email ?? null,
-        phone: row.phone ?? null,
-        status: row.status,
-        duplicateKey: row.duplicateKey ?? null,
-        rawRow: row.rawRow,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      })),
+      rows: page.map(projectMemberTableRow),
     };
+  },
+});
+
+export const getMemberDatabaseRowDetail = query({
+  args: { adminToken: v.string(), rowId: v.id("memberDatabaseRows") },
+  handler: async (ctx, { adminToken, rowId }) => {
+    await requireAdmin(ctx, adminToken);
+    const row = await ctx.db.get(rowId);
+    if (!row) throw new ConvexError("Data member tidak ditemukan.");
+    return { ...projectMemberTableRow(row), rawRow: row.rawRow };
   },
 });

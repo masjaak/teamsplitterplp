@@ -211,7 +211,9 @@ export default defineSchema({
     // Phase 8.1 — Tournament Builder. Optional; legacy brackets omit these.
     teamCount: v.optional(v.number()), // intended team count (e.g. 10)
     slotCount: v.optional(v.number()), // nearest power of two (e.g. 16)
-  }).index("by_roomCode", ["roomCode"]),
+  })
+    .index("by_roomCode", ["roomCode"])
+    .index("by_status", ["status"]),
 
   bracketMatches: defineTable({
     bracketId: v.id("brackets"),
@@ -453,7 +455,10 @@ export default defineSchema({
   })
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_ingameNickname", ["ingameNickname"])
-    .index("by_memberStatus", ["memberStatus"]),
+    .index("by_memberStatus", ["memberStatus"])
+    .index("by_memberStatus_updatedAt", ["memberStatus", "updatedAt"])
+    .index("by_updatedAt", ["updatedAt"])
+    .index("by_moderationStatus", ["moderationStatus"]),
 
   profileVerificationAuditLogs: defineTable({
     profileId: v.id("profiles"),
@@ -517,6 +522,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_status", ["status"])
+    .index("by_status_updatedAt", ["status", "updatedAt"])
     .index("by_clerkUserId", ["clerkUserId"]),
 
   // Admin-managed image slots for the public landing page. Public queries
@@ -573,11 +579,25 @@ export default defineSchema({
     referrer: v.optional(v.string()),
     anonymousSessionId: v.optional(v.string()),
     clerkUserId: v.optional(v.string()),
+    eventId: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_eventType", ["eventType"])
     .index("by_eventType_createdAt", ["eventType", "createdAt"])
-    .index("by_createdAt", ["createdAt"]),
+    .index("by_createdAt", ["createdAt"])
+    .index("by_eventId", ["eventId"]),
+
+  // Singleton counter maintained atomically by analytics.recordEvent.
+  // `backfilledAt` is absent until historical analyticsEvents were counted,
+  // preventing incomplete totals from being presented as authoritative.
+  analyticsCounters: defineTable({
+    key: v.string(),
+    landingViews: v.number(),
+    appOpens: v.number(),
+    signIns: v.number(),
+    backfilledAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   // One row per signed-in Clerk user seen by the app. This is intentionally
   // separate from `profiles`: profiles are only created after onboarding,
@@ -691,7 +711,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_clerkUserId_roomId", ["clerkUserId", "roomId"])
-    .index("by_roomId", ["roomId"]),
+    .index("by_roomId", ["roomId"])
+    .index("by_updatedAt", ["updatedAt"]),
 
   // ---------------------------------------------------------------------------
   // Phase 5 — Native Web Push subscriptions.
@@ -902,13 +923,19 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_importId", ["importId"])
+    .index("by_importId_createdAt", ["importId", "createdAt"])
     .index("by_status", ["status"])
+    .index("by_status_createdAt", ["status", "createdAt"])
     .index("by_email", ["email"])
     .index("by_mlbbId", ["mlbbId"])
     .index("by_plpUsername", ["plpUsername"])
     .index("by_duplicateKey", ["duplicateKey"])
     .index("by_matchedClerkUserId", ["matchedClerkUserId"])
-    .index("by_createdAt", ["createdAt"]),
+    .index("by_createdAt", ["createdAt"])
+    .searchIndex("search_normalized", {
+      searchField: "normalizedSearchText",
+      filterFields: ["status", "importId", "role", "rank", "province"],
+    }),
 
   // Phase 2 — member claim flow (ambiguous matches → admin review).
   memberClaims: defineTable({

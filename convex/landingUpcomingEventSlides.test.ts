@@ -101,6 +101,16 @@ describe("selectPublicUpcomingEventSlides", () => {
   it("handles undefined input gracefully", () => {
     expect(selectPublicUpcomingEventSlides(undefined)).toEqual([]);
   });
+
+  it("bounds the public carousel while preserving dynamic slide order", () => {
+    const slides = Array.from({ length: 20 }, (_, index) =>
+      makeSlide(`dynamic-${index}`, { sortOrder: index }),
+    );
+    expect(selectPublicUpcomingEventSlides(slides)).toHaveLength(8);
+    expect(selectPublicUpcomingEventSlides(slides).map((slide) => slide.id)).toEqual(
+      slides.slice(0, 8).map((slide) => slide.id),
+    );
+  });
 });
 
 describe("canActivateUpcomingEventSlide", () => {

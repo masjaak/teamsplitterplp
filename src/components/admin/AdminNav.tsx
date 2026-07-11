@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -132,13 +133,18 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
+  const notifications = useAdminNotificationCounts(currentPath);
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
-            <SidebarContent currentPath={currentPath} selectedRoomCode={selectedRoomCode} />
+            <SidebarContent
+              currentPath={currentPath}
+              selectedRoomCode={selectedRoomCode}
+              pendingReviewCount={notifications.pendingReviewCount}
+            />
           </div>
         </aside>
 
@@ -150,6 +156,7 @@ export function AdminShell({
             title={title ?? copy.title}
             subtitle={subtitle ?? copy.subtitle}
             onLogout={onLogout}
+            notifications={notifications}
           />
           <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
             {children}
@@ -169,6 +176,7 @@ export function AdminNav({
   selectedRoomCode?: string;
   adminName?: string;
 }) {
+  const notifications = useAdminNotificationCounts(currentPath);
   return (
     <AdminHeader
       currentPath={currentPath}
@@ -176,6 +184,7 @@ export function AdminNav({
       adminName={adminName}
       title={PAGE_COPY[currentPath]?.title ?? "Admin"}
       subtitle={PAGE_COPY[currentPath]?.subtitle ?? "Pak Login Pak admin tools."}
+      notifications={notifications}
     />
   );
 }
@@ -193,6 +202,24 @@ function useHydratedAdminToken() {
   return adminToken;
 }
 
+type AdminNotificationCounts = {
+  pendingReviewCount?: number;
+  landingHealth?: { emptyRequiredSlots: number; emptySlots: number };
+};
+
+function useAdminNotificationCounts(currentPath: string): AdminNotificationCounts {
+  const adminToken = useHydratedAdminToken();
+  const pendingReviewCount = useQuery(
+    anyApi.publicReviews.pendingCount,
+    adminToken ? { adminToken } : "skip",
+  ) as number | undefined;
+  const landingHealth = useQuery(
+    anyApi.landingAssets.health,
+    adminLandingHealthArgs({ adminToken, currentPath }),
+  ) as AdminNotificationCounts["landingHealth"];
+  return { pendingReviewCount, landingHealth };
+}
+
 function AdminHeader({
   currentPath,
   selectedRoomCode,
@@ -200,6 +227,7 @@ function AdminHeader({
   title,
   subtitle,
   onLogout,
+  notifications,
 }: {
   currentPath: string;
   selectedRoomCode?: string;
@@ -207,6 +235,7 @@ function AdminHeader({
   title: string;
   subtitle: string;
   onLogout?: () => void;
+  notifications: AdminNotificationCounts;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -252,6 +281,7 @@ function AdminHeader({
                   currentPath={currentPath}
                   selectedRoomCode={selectedRoomCode}
                   onNavigate={() => setMobileOpen(false)}
+                  pendingReviewCount={notifications.pendingReviewCount}
                 />
               </div>
             </SheetContent>
@@ -269,7 +299,7 @@ function AdminHeader({
           <div className="hidden items-center gap-2 md:flex">
             <AdminSearch selectedRoomCode={selectedRoomCode} />
             <RouteErrorBoundary fallback={null}>
-              <NotificationButtons />
+              <NotificationButtons {...notifications} />
             </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
@@ -283,7 +313,7 @@ function AdminHeader({
           <AdminSearch selectedRoomCode={selectedRoomCode} />
           <div className="flex items-center justify-between gap-2">
             <RouteErrorBoundary fallback={null}>
-              <NotificationButtons />
+              <NotificationButtons {...notifications} />
             </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
@@ -301,10 +331,12 @@ function SidebarContent({
   currentPath,
   selectedRoomCode,
   onNavigate,
+  pendingReviewCount,
 }: {
   currentPath: string;
   selectedRoomCode?: string;
   onNavigate?: () => void;
+  pendingReviewCount?: number;
 }) {
   const navigate = useNavigate();
 
@@ -353,6 +385,7 @@ function SidebarContent({
                     href={href}
                     active={isAdminNavItemActiveWithAliases(item, currentPath)}
                     onNavigate={onNavigate}
+                    pendingReviewCount={pendingReviewCount}
                   />
                 ))}
               </div>
@@ -369,11 +402,13 @@ function SidebarItem({
   href,
   active,
   onNavigate,
+  pendingReviewCount,
 }: {
   item: AdminNavItem;
   href: string;
   active: boolean;
   onNavigate?: () => void;
+  pendingReviewCount?: number;
 }) {
   const Icon = item.icon ? ICONS[item.icon] : null;
   return (
@@ -402,7 +437,7 @@ function SidebarItem({
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {item.badge === "pendingReviews" ? (
         <RouteErrorBoundary fallback={null}>
-          <PendingReviewBadge active={active} />
+          <PendingReviewBadge active={active} count={pendingReviewCount} />
         </RouteErrorBoundary>
       ) : null}
     </Link>
@@ -456,17 +491,7 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   );
 }
 
-function NotificationButtons() {
-  const adminToken = useHydratedAdminToken();
-  const pendingReviewCount = useQuery(
-    anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
-  ) as number | undefined;
-  const landingHealth = useQuery(
-    anyApi.landingAssets.health,
-    adminToken ? { adminToken } : "skip",
-  ) as { emptyRequiredSlots: number; emptySlots: number } | undefined;
-
+function NotificationButtons({ pendingReviewCount, landingHealth }: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
       <HeaderIconLink
@@ -590,14 +615,8 @@ function Avatar({ displayName, imageUrl }: { displayName: string; imageUrl?: str
   );
 }
 
-function PendingReviewBadge({ active }: { active: boolean }) {
-  const adminToken = useHydratedAdminToken();
-  const pendingReviewCount = useQuery(
-    anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
-  ) as number | undefined;
-
-  if (!pendingReviewCount || pendingReviewCount <= 0) return null;
+function PendingReviewBadge({ active, count }: { active: boolean; count?: number }) {
+  if (!count || count <= 0) return null;
 
   return (
     <span
@@ -605,9 +624,9 @@ function PendingReviewBadge({ active }: { active: boolean }) {
         "inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none " +
         (active ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-amber-500 text-white")
       }
-      aria-label={`${pendingReviewCount} pending review`}
+      aria-label={`${count} pending review`}
     >
-      {pendingReviewCount}
+      {count}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -61,8 +61,13 @@ type UpdateMutationResult = {
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [section, setSection] = useState<SectionId>("update");
+  const [extraRows, setExtraRows] = useState<unknown[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const convex = useConvex();
   const lastSuccessfulResultRef = useRef<VerificationDashboard | null>(null);
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
     anyApi.profiles.approveMemberVerificationProfile,
@@ -98,20 +103,54 @@ export function MemberVerificationAdminSection() {
     }
   >(anyApi.profiles.bulkVerifyExistingProfiles);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const counts = useQuery(
+    anyApi.profiles.getMemberVerificationCounts,
+    adminToken ? { adminToken } : "skip",
+  ) as VerificationDashboard["counts"] | undefined;
   const queryResult = useQuery(
     anyApi.profiles.listMemberVerificationProfiles,
     adminToken
-      ? {
-          adminToken,
-          search: search.trim() || undefined,
-          limit: 1000,
-        }
+      ? section === "diagnostics"
+        ? { adminToken, limit: 2_000 }
+        : {
+            adminToken,
+            section,
+            search: debouncedSearch || undefined,
+            pageSize: 25,
+          }
       : "skip",
   ) as unknown;
-  const normalizedQueryResult = useMemo(
-    () => normalizeVerificationDashboard(queryResult),
-    [queryResult],
-  );
+  const pageResult = queryResult as
+    | { rows?: unknown[]; nextCursor?: string | null; isDone?: boolean }
+    | undefined;
+  useEffect(() => {
+    if (section === "diagnostics") return;
+    setExtraRows([]);
+    setNextCursor(pageResult?.nextCursor ?? null);
+  }, [debouncedSearch, pageResult?.nextCursor, section]);
+  const normalizedQueryResult = useMemo(() => {
+    if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
+    if (!pageResult || !counts) return null;
+    const rows = [...(pageResult.rows ?? []), ...extraRows];
+    const dashboard: VerificationDashboard = {
+      counts,
+      needsUpdate: section === "update" ? (rows as VerificationProfile[]) : [],
+      pendingReview: section === "pending" ? (rows as VerificationProfile[]) : [],
+      profileUpdates: section === "updates" ? (rows as VerificationProfileUpdateRequest[]) : [],
+      needsReview: section === "needs" ? (rows as VerificationProfile[]) : [],
+      verified: section === "verified" ? (rows as VerificationProfile[]) : [],
+      rejected: section === "rejected" ? (rows as VerificationProfile[]) : [],
+      banned: section === "banned" ? (rows as VerificationProfile[]) : [],
+      rolloutReport: null,
+      diagnostics: null,
+    };
+    return dashboard;
+  }, [counts, extraRows, pageResult, queryResult, section]);
   useEffect(() => {
     if (normalizedQueryResult) {
       lastSuccessfulResultRef.current = normalizedQueryResult;
@@ -125,6 +164,24 @@ export function MemberVerificationAdminSection() {
   const result = view.dashboard;
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
   const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+
+  async function loadMore() {
+    if (!adminToken || !nextCursor || section === "diagnostics" || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = (await convex.query(anyApi.profiles.listMemberVerificationProfiles, {
+        adminToken,
+        section,
+        search: debouncedSearch || undefined,
+        pageSize: 25,
+        cursor: nextCursor,
+      })) as { rows: unknown[]; nextCursor: string | null };
+      setExtraRows((rows) => [...rows, ...next.rows]);
+      setNextCursor(next.nextCursor);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     const term = search.trim();
@@ -373,6 +430,17 @@ export function MemberVerificationAdminSection() {
           busy={busyId === "__bulk_verify_existing__"}
           onBulkVerify={handleBulkVerifyExistingProfiles}
         />
+      ) : null}
+
+      {!view.initialLoading && section !== "diagnostics" && nextCursor ? (
+        <button
+          type="button"
+          className="soft-button-secondary mt-4 text-xs"
+          disabled={loadingMore}
+          onClick={() => void loadMore()}
+        >
+          {loadingMore ? "Memuat…" : "Muat 25 lagi"}
+        </button>
       ) : null}
     </section>
   );

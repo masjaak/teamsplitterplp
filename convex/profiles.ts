@@ -12,6 +12,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
 import {
@@ -115,7 +116,7 @@ type ProfileUpdateRequestStatus = "pending" | "approved" | "rejected";
 
 type ProfileUpdateRequestDoc = {
   _id: unknown;
-  profileId: unknown;
+  profileId: Id<"profiles">;
   requestedByProfileId?: unknown;
   currentSnapshot: Record<string, unknown>;
   proposedChanges: Record<string, unknown>;
@@ -1012,9 +1013,99 @@ export const listMemberVerificationProfiles = query({
     adminToken: v.string(),
     search: v.optional(v.string()),
     limit: v.optional(v.number()),
+    section: v.optional(
+      v.union(
+        v.literal("update"),
+        v.literal("pending"),
+        v.literal("updates"),
+        v.literal("needs"),
+        v.literal("verified"),
+        v.literal("rejected"),
+        v.literal("banned"),
+      ),
+    ),
+    cursor: v.optional(v.string()),
+    pageSize: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
+    if (args.section) {
+      const pageSize = Math.min(Math.max(args.pageSize ?? 25, 1), 50);
+      const search = (args.search ?? "").trim().toLowerCase();
+      const paginationOpts = { numItems: pageSize, cursor: args.cursor ?? null };
+
+      if (args.section === "updates") {
+        const result = await ctx.db
+          .query("profileUpdateRequests")
+          .withIndex("by_status", (q) => q.eq("status", "pending"))
+          .order("desc")
+          .paginate(paginationOpts);
+        const rows = (
+          await Promise.all(
+            (result.page as ProfileUpdateRequestDoc[]).map(async (request) => {
+              const profile = (await ctx.db.get(request.profileId)) as ProfileDoc | null;
+              if (!profile || storedMemberStatus(profile) !== "verified_member") return null;
+              if (profile.moderationStatus === "blocked") return null;
+              if (search && !matchesProfileUpdateSearch(profile, search)) return null;
+              return publicSafeProfileUpdateRequest(request, profile);
+            }),
+          )
+        ).filter((row): row is NonNullable<typeof row> => row !== null);
+        return {
+          rows,
+          nextCursor: result.isDone ? null : result.continueCursor,
+          isDone: result.isDone,
+          capped: false,
+        };
+      }
+
+      const storedStatusBySection = {
+        pending: "pending_review",
+        needs: "needs_review",
+        verified: "verified_member",
+        rejected: "rejected",
+        banned: "banned",
+      } as const;
+      let result;
+      const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
+      if (args.section === "update" || args.section === "banned") {
+        result = await ctx.db
+          .query("profiles")
+          .withIndex("by_updatedAt")
+          .order("desc")
+          .paginate(paginationOpts);
+      } else {
+        result = await ctx.db
+          .query("profiles")
+          .withIndex("by_memberStatus_updatedAt", (q) => q.eq("memberStatus", storedStatus!))
+          .order("desc")
+          .paginate(paginationOpts);
+      }
+
+      const bucketBySection = {
+        update: "needs_update",
+        pending: "pending_review",
+        needs: "needs_review",
+        verified: "verified_member",
+        rejected: "rejected",
+        banned: "banned",
+      } as const;
+      const expectedBucket = bucketBySection[args.section];
+      const rows = (result.page as ProfileDoc[])
+        .filter((row) => classifyMemberVerificationRow(row).bucket === expectedBucket)
+        .filter((row) => matchesVerificationSearch(row, search))
+        .map((row) => publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
+      return {
+        rows,
+        nextCursor: result.isDone ? null : result.continueCursor,
+        isDone: result.isDone,
+        capped: false,
+      };
+    }
+
+    // Temporary legacy response for the already-deployed frontend. Phase 4A
+    // frontend calls always include `section`, so this expensive path stops
+    // receiving reactive traffic after the backward-compatible rollout.
     const allRows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
     const signedUsers = (await ctx.db.query("signedUsers").collect()) as SignedUserDoc[];
     const profileUpdateRequests = (await ctx.db
@@ -1027,6 +1118,45 @@ export const listMemberVerificationProfiles = query({
       signedUsers,
       profileUpdateRequests,
     });
+  },
+});
+
+export const getMemberVerificationCounts = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const scanLimit = 2_000;
+    const [rows, pendingUpdates] = await Promise.all([
+      ctx.db.query("profiles").withIndex("by_updatedAt").order("desc").take(scanLimit),
+      ctx.db
+        .query("profileUpdateRequests")
+        .withIndex("by_status", (q) => q.eq("status", "pending"))
+        .take(scanLimit),
+    ]);
+    const counts = {
+      needsUpdate: 0,
+      pendingReview: 0,
+      profileUpdates: pendingUpdates.length,
+      needsReview: 0,
+      verified: 0,
+      rejected: 0,
+      banned: 0,
+    };
+    for (const row of rows as ProfileDoc[]) {
+      const bucket = classifyMemberVerificationRow(row).bucket;
+      if (bucket === "needs_update") counts.needsUpdate += 1;
+      if (bucket === "pending_review") counts.pendingReview += 1;
+      if (bucket === "needs_review") counts.needsReview += 1;
+      if (bucket === "verified_member") counts.verified += 1;
+      if (bucket === "rejected") counts.rejected += 1;
+      if (bucket === "banned") counts.banned += 1;
+    }
+    return {
+      ...counts,
+      authoritative: rows.length < scanLimit && pendingUpdates.length < scanLimit,
+      capped: rows.length >= scanLimit || pendingUpdates.length >= scanLimit,
+      scanLimit,
+    };
   },
 });
 

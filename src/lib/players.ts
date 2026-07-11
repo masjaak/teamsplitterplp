@@ -5,6 +5,7 @@
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { AdminSessionExpiredError, adminMutation, getAdminToken } from "./admin-auth";
 import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import { getDomainErrorCode } from "./errors";
 import { requestPwaUpdateForRegistration } from "./pwa-update-manager";
 
@@ -214,7 +215,7 @@ export async function fetchPlayersByRoomHttp(roomCode: string): Promise<Player[]
  */
 export async function listEligibleSubstitutes(outgoingPlayerId: string): Promise<Player[]> {
   const rows = (await client().query(api.players.listEligibleSubstitutes, {
-    outgoingPlayerId,
+    outgoingPlayerId: outgoingPlayerId as Id<"players">,
   })) as ConvexPlayerRow[] | null;
   return (rows ?? []).map(rowToPlayer);
 }

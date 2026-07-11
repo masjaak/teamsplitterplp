@@ -7,7 +7,7 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -20,8 +20,8 @@ import {
   Users,
 } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
-import { getConvexHttpClient } from "@/lib/convex";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { adminDashboardStatsArgs } from "@/lib/phase4a-query-activation";
 
 export type DashboardStats = {
   members: { total: number; newLast30d: number; newLast24h?: number; activeLast24h?: number };
@@ -34,9 +34,9 @@ export type DashboardStats = {
   };
   todayRsvp: { yes: number; maybe: number; no: number; total: number };
   pushSubscribers: number;
-  landingViews?: { total: number; today: number; last7d: number; trend7d?: number[] };
+  landingViews?: { total: number | null; today: number; last7d: number; trend7d?: number[] };
   appOpens?: {
-    total: number;
+    total: number | null;
     last24h: number;
     activeUsersLast24h: number;
     trend7d?: number[];
@@ -89,34 +89,36 @@ const EMPTY_STATS: DashboardStats = {
 };
 
 export function AdminDashboardWidgets() {
-  const adminToken = getAdminToken();
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  useEffect(() => setAdminToken(getAdminToken()), []);
   const stats = useQuery(
     anyApi.communityStats.getAdminDashboardStats,
-    adminToken ? { adminToken } : "skip",
+    adminDashboardStatsArgs({ adminToken, active: true }),
   ) as DashboardStats | undefined;
-  const [manualStats, setManualStats] = useState<DashboardStats | undefined>();
-  const displayedStats = stats ?? manualStats ?? EMPTY_STATS;
-
-  useEffect(() => {
-    if (stats) {
-      setManualStats(undefined);
-      return;
-    }
-    if (!adminToken) return;
-    const t = window.setTimeout(() => {
-      const client = getConvexHttpClient();
-      if (!client) return;
-      client
-        .query(anyApi.communityStats.getAdminDashboardStats, {
-          adminToken,
-        })
-        .then((fetched) => setManualStats(fetched as DashboardStats))
-        .catch(() => {});
-    }, 150);
-    return () => {
-      window.clearTimeout(t);
-    };
-  }, [stats, adminToken]);
+  const analytics = useQuery(
+    anyApi.communityStats.getAdminAnalyticsStats,
+    adminDashboardStatsArgs({ adminToken, active: true }),
+  ) as
+    | {
+        complete: boolean;
+        landingViews: DashboardStats["landingViews"];
+        appOpens: DashboardStats["appOpens"];
+      }
+    | undefined;
+  const displayedStats = useMemo<DashboardStats>(
+    () => ({
+      ...(stats ?? EMPTY_STATS),
+      landingViews: analytics?.landingViews ?? EMPTY_STATS.landingViews,
+      appOpens: analytics?.appOpens ?? EMPTY_STATS.appOpens,
+      trends: {
+        signedUsers7d: stats?.trends?.signedUsers7d ?? EMPTY_STATS.trends!.signedUsers7d,
+        landingViews7d:
+          analytics?.landingViews?.trend7d ?? EMPTY_STATS.trends!.landingViews7d,
+        appOpens7d: analytics?.appOpens?.trend7d ?? EMPTY_STATS.trends!.appOpens7d,
+      },
+    }),
+    [analytics, stats],
+  );
 
   if (!adminToken) return null;
 
@@ -163,7 +165,7 @@ export function AdminDashboardWidgets() {
           icon={Eye}
           label="Landing Views"
           value={landingViews.today}
-          sub={`${landingViews.last7d} dalam 7 hari · ${landingViews.total} total`}
+          sub={`${landingViews.last7d} dalam 7 hari · ${landingViews.total ?? "total belum direkonsiliasi"}`}
           trend={landingViews.trend7d ?? displayedStats.trends?.landingViews7d}
           tone="emerald"
         />
@@ -171,7 +173,7 @@ export function AdminDashboardWidgets() {
           icon={RadioTower}
           label="App Opens"
           value={appOpens.last24h}
-          sub={`${appOpens.activeUsersLast24h} active users 24 jam · ${appOpens.total} total`}
+          sub={`${appOpens.activeUsersLast24h} active users 24 jam · ${appOpens.total ?? "total belum direkonsiliasi"}`}
           trend={appOpens.trend7d ?? displayedStats.trends?.appOpens7d}
           tone="amber"
         />

@@ -14,7 +14,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Component, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useQuery, useConvex } from "convex/react";
+import { useQuery, useConvex, usePaginatedQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import * as XLSX from "xlsx";
 import {
@@ -744,7 +744,7 @@ type MemberRowDto = {
   phone: string | null;
   status: MemberStatus;
   duplicateKey: string | null;
-  rawRow: string;
+  rawRow?: string;
   createdAt: number;
   updatedAt: number;
   // Present on the Phase 3 export feed (listMemberRowsForExport); optional
@@ -756,6 +756,15 @@ type MemberRowDto = {
 };
 
 type ListResult = { total: number; capped: boolean; rows: MemberRowDto[] };
+
+function useDebouncedValue(value: string, delayMs = 300) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [delayMs, value]);
+  return debounced;
+}
 
 const STATUS_FILTERS: { value: "" | MemberStatus; label: string }[] = [
   { value: "", label: "Semua status" },
@@ -775,8 +784,8 @@ function MemberDatabaseTable({
 }) {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [status, setStatus] = useState<"" | MemberStatus>("");
-  const [limit, setLimit] = useState(50);
   const [detail, setDetail] = useState<MemberRowDto | null>(null);
   const [editRow, setEditRow] = useState<MemberRowDto | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -790,27 +799,24 @@ function MemberDatabaseTable({
   ) as Array<{ _id: string; fileName: string }> | undefined;
 
   const filters = {
-    search: search.trim() || undefined,
+    search: debouncedSearch.trim() || undefined,
     status: status || undefined,
     importId: (importFilter as never) || undefined,
   };
 
-  // Convex queries are reactive: this list re-reads automatically after an
-  // import or row edit mutates the underlying tables.
-  const result = useQuery(
+  const paginated = usePaginatedQuery(
     anyApi.memberDatabase.listMemberDatabaseRows,
     adminToken
       ? {
           adminToken,
           ...filters,
-          limit,
         }
       : "skip",
-  ) as ListResult | undefined;
-
-  const loading = result === undefined;
+    { initialNumItems: 50 },
+  );
+  const rows = paginated.results as MemberRowDto[];
+  const loading = paginated.status === "LoadingFirstPage";
   const slowLoading = useSlowLoading(loading);
-  const rows = result?.rows ?? [];
 
   async function handleExport() {
     if (!adminToken) return;
@@ -1001,14 +1007,11 @@ function MemberDatabaseTable({
           </div>
 
           <div className="mt-3 flex items-center justify-between text-xs text-[var(--ink-muted)]">
-            <span>
-              Menampilkan {rows.length} dari {result?.total ?? rows.length}
-              {result?.capped ? " (dibatasi)" : ""}
-            </span>
-            {result && result.total > rows.length && (
+            <span>Menampilkan {rows.length} baris terurut terbaru</span>
+            {paginated.status === "CanLoadMore" && (
               <button
                 type="button"
-                onClick={() => setLimit((l) => l + 50)}
+                onClick={() => paginated.loadMore(50)}
                 className="soft-button-secondary text-xs"
               >
                 Muat lebih banyak
@@ -1025,9 +1028,14 @@ function MemberDatabaseTable({
 }
 
 function DetailDrawer({ row, onClose }: { row: MemberRowDto; onClose: () => void }) {
-  let rawPretty = row.rawRow;
+  const adminToken = getAdminToken();
+  const fullRow = useQuery(
+    anyApi.memberDatabase.getMemberDatabaseRowDetail,
+    adminToken ? { adminToken, rowId: row._id as never } : "skip",
+  ) as MemberRowDto | undefined;
+  let rawPretty = fullRow?.rawRow ?? "Memuat raw data…";
   try {
-    rawPretty = JSON.stringify(JSON.parse(row.rawRow), null, 2);
+    if (fullRow?.rawRow) rawPretty = JSON.stringify(JSON.parse(fullRow.rawRow), null, 2);
   } catch {
     // keep as-is
   }

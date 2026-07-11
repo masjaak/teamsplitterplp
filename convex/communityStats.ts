@@ -4,10 +4,9 @@
 // HomeTab + admin dashboard subscribe via useQuery — Convex pushes
 // updates whenever any underlying row changes (no polling).
 //
-// Performance note: these queries collect entire tables (rooms ~50,
-// profiles ~200, etc.). At current community scale (<1000 docs total)
-// this is fine. If we exceed ~5000 docs, switch to indexed counters
-// or denormalised stats table.
+// Admin paths are deliberately bounded and indexed. Historical analytics
+// totals live in a small counter record so new analytics writes do not make
+// the operational dashboard re-read the event table.
 
 import { v } from "convex/values";
 import { query } from "./_generated/server";
@@ -43,6 +42,17 @@ const BRACKET_STATUS = {
   draft: "Draft",
   active: "Active",
   finished: "Finished",
+} as const;
+
+export const ADMIN_DASHBOARD_LIMITS = {
+  signedUsers: 2_000,
+  rooms: 500,
+  bracketsPerStatus: 500,
+  reviewsPerStatus: 500,
+  landingAssets: 100,
+  responsesToday: 2_000,
+  subscriptionsPerState: 2_000,
+  analyticsEventsPerType: 2_000,
 } as const;
 
 type PublicRoomRow = {
@@ -141,31 +151,66 @@ export const getAdminDashboardStats = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
 
-    const signedUsers = await ctx.db.query("signedUsers").collect();
-    const allRooms = await ctx.db.query("rooms").collect();
-    const allBrackets = await ctx.db.query("brackets").collect();
-    const allReviews = await ctx.db.query("publicReviews").collect();
-    const landingAssets = await ctx.db.query("landingImageAssets").collect();
-    const analyticsEvents = await ctx.db.query("analyticsEvents").collect();
+    const signedUsers = await ctx.db
+      .query("signedUsers")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(ADMIN_DASHBOARD_LIMITS.signedUsers);
+    const allRooms = await ctx.db
+      .query("rooms")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(ADMIN_DASHBOARD_LIMITS.rooms);
+    const [draftRows, activeRows, finishedRows] = await Promise.all(
+      [BRACKET_STATUS.draft, BRACKET_STATUS.active, BRACKET_STATUS.finished].map((status) =>
+        ctx.db
+          .query("brackets")
+          .withIndex("by_status", (q) => q.eq("status", status))
+          .take(ADMIN_DASHBOARD_LIMITS.bracketsPerStatus),
+      ),
+    );
+    const allBrackets = [...draftRows, ...activeRows, ...finishedRows];
+    const [pendingReviewRows, approvedReviewRows] = await Promise.all([
+      ctx.db
+        .query("publicReviews")
+        .withIndex("by_status_updatedAt", (q) => q.eq("status", "pending"))
+        .order("desc")
+        .take(ADMIN_DASHBOARD_LIMITS.reviewsPerStatus),
+      ctx.db
+        .query("publicReviews")
+        .withIndex("by_status_updatedAt", (q) => q.eq("status", "approved"))
+        .order("desc")
+        .take(ADMIN_DASHBOARD_LIMITS.reviewsPerStatus),
+    ]);
+    const landingAssets = await ctx.db
+      .query("landingImageAssets")
+      .take(ADMIN_DASHBOARD_LIMITS.landingAssets);
 
     // Today's RSVP yes count — across all rooms.
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const todayMs = todayStart.getTime();
     const last24hMs = Date.now() - 24 * 60 * 60 * 1000;
-    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const todayResponses = await ctx.db
       .query("tournamentResponses")
-      .filter((q) => q.gte(q.field("updatedAt"), todayMs))
-      .collect();
+      .withIndex("by_updatedAt", (q) => q.gte("updatedAt", todayMs))
+      .take(ADMIN_DASHBOARD_LIMITS.responsesToday);
     const todayYes = todayResponses.filter((r) => r.response === "yes").length;
     const todayMaybe = todayResponses.filter((r) => r.response === "maybe").length;
     const todayNo = todayResponses.filter((r) => r.response === "no").length;
 
     // Push subscribers count.
-    const subs = (await ctx.db.query("pushSubscriptions").collect()).filter(
-      (s) => s.isActive !== false,
-    );
+    const [activeSubs, legacyActiveSubs] = await Promise.all([
+      ctx.db
+        .query("pushSubscriptions")
+        .withIndex("by_isActive", (q) => q.eq("isActive", true))
+        .take(ADMIN_DASHBOARD_LIMITS.subscriptionsPerState),
+      ctx.db
+        .query("pushSubscriptions")
+        .withIndex("by_isActive", (q) => q.eq("isActive", undefined))
+        .take(ADMIN_DASHBOARD_LIMITS.subscriptionsPerState),
+    ]);
+    const subs = [...activeSubs, ...legacyActiveSubs];
 
     // Last announcement sent.
     const lastAnnouncement = await ctx.db
@@ -188,24 +233,16 @@ export const getAdminDashboardStats = query({
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const newSignedUsersLast30d = signedUsers.filter((u) => u.createdAt >= thirtyDaysAgo).length;
     const newSignedUsersLast24h = signedUsers.filter((u) => u.createdAt >= last24hMs).length;
-    const landingViews = analyticsEvents.filter((event) => event.eventType === "landing_view");
-    const appOpens = analyticsEvents.filter(
-      (event) => event.eventType === "app_open" || event.eventType === "sign_in_seen",
-    );
-    const pendingReviews = allReviews.filter(
-      (review) => review.status === "pending" && !isSuspiciousReview(review),
-    ).length;
-    const approvedVisibleReviews = allReviews.filter(
+    const pendingReviews = pendingReviewRows.filter((review) => !isSuspiciousReview(review)).length;
+    const approvedVisibleReviews = approvedReviewRows.filter(
       (review) =>
-        review.status === "approved" &&
         review.consentPublic &&
         review.isVisible !== false &&
         !isSuspiciousReview(review),
     ).length;
     const landingAssetStats = buildLandingAssetStats(landingAssets);
-    const latestPendingReviews = allReviews
-      .filter((review) => review.status === "pending" && !isSuspiciousReview(review))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
+    const latestPendingReviews = pendingReviewRows
+      .filter((review) => !isSuspiciousReview(review))
       .slice(0, 3)
       .map((review) => ({
         id: String(review._id),
@@ -245,26 +282,8 @@ export const getAdminDashboardStats = query({
         total: todayResponses.length,
       },
       pushSubscribers: subs.length,
-      landingViews: {
-        total: landingViews.length,
-        today: landingViews.filter((event) => event.createdAt >= todayMs).length,
-        last7d: landingViews.filter((event) => event.createdAt >= sevenDaysAgoMs).length,
-        trend7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
-      },
-      appOpens: {
-        total: appOpens.length,
-        last24h: appOpens.filter((event) => event.createdAt >= last24hMs).length,
-        activeUsersLast24h: new Set(
-          appOpens
-            .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
-            .map((event) => event.clerkUserId),
-        ).size,
-        trend7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
-      },
       trends: {
         signedUsers7d: buildDailyTrend(signedUsers.map((user) => user.createdAt)),
-        landingViews7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
-        appOpens7d: buildDailyTrend(appOpens.map((event) => event.createdAt)),
       },
       reviews: {
         pending: pendingReviews,
@@ -287,6 +306,81 @@ export const getAdminDashboardStats = query({
             recipientCount: lastAnnouncement.recipientCount,
           }
         : null,
+      limits: {
+        ...ADMIN_DASHBOARD_LIMITS,
+        signedUsersCapped: signedUsers.length >= ADMIN_DASHBOARD_LIMITS.signedUsers,
+        roomsCapped: allRooms.length >= ADMIN_DASHBOARD_LIMITS.rooms,
+        reviewsCapped:
+          pendingReviewRows.length >= ADMIN_DASHBOARD_LIMITS.reviewsPerStatus ||
+          approvedReviewRows.length >= ADMIN_DASHBOARD_LIMITS.reviewsPerStatus,
+        responsesCapped: todayResponses.length >= ADMIN_DASHBOARD_LIMITS.responsesToday,
+        subscriptionsCapped:
+          activeSubs.length >= ADMIN_DASHBOARD_LIMITS.subscriptionsPerState ||
+          legacyActiveSubs.length >= ADMIN_DASHBOARD_LIMITS.subscriptionsPerState,
+      },
+    };
+  },
+});
+
+export const getAdminAnalyticsStats = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const now = Date.now();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const last24hMs = now - 24 * 60 * 60 * 1000;
+    const sevenDaysAgoMs = now - 7 * 24 * 60 * 60 * 1000;
+    const [landingViews, appOpens, signIns, counter] = await Promise.all([
+      ctx.db
+        .query("analyticsEvents")
+        .withIndex("by_eventType_createdAt", (q) =>
+          q.eq("eventType", "landing_view").gte("createdAt", sevenDaysAgoMs),
+        )
+        .take(ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType),
+      ctx.db
+        .query("analyticsEvents")
+        .withIndex("by_eventType_createdAt", (q) =>
+          q.eq("eventType", "app_open").gte("createdAt", sevenDaysAgoMs),
+        )
+        .take(ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType),
+      ctx.db
+        .query("analyticsEvents")
+        .withIndex("by_eventType_createdAt", (q) =>
+          q.eq("eventType", "sign_in_seen").gte("createdAt", sevenDaysAgoMs),
+        )
+        .take(ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType),
+      ctx.db
+        .query("analyticsCounters")
+        .withIndex("by_key", (q) => q.eq("key", "global"))
+        .unique(),
+    ]);
+    const appEvents = [...appOpens, ...signIns];
+    const complete = Boolean(counter?.backfilledAt);
+    return {
+      complete,
+      capturedAt: counter?.backfilledAt ?? null,
+      recentCapped:
+        landingViews.length >= ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType ||
+        appOpens.length >= ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType ||
+        signIns.length >= ADMIN_DASHBOARD_LIMITS.analyticsEventsPerType,
+      landingViews: {
+        total: complete ? counter?.landingViews ?? 0 : null,
+        today: landingViews.filter((event) => event.createdAt >= todayMs).length,
+        last7d: landingViews.length,
+        trend7d: buildDailyTrend(landingViews.map((event) => event.createdAt)),
+      },
+      appOpens: {
+        total: complete ? (counter?.appOpens ?? 0) + (counter?.signIns ?? 0) : null,
+        last24h: appEvents.filter((event) => event.createdAt >= last24hMs).length,
+        activeUsersLast24h: new Set(
+          appEvents
+            .filter((event) => event.createdAt >= last24hMs && event.clerkUserId)
+            .map((event) => event.clerkUserId),
+        ).size,
+        trend7d: buildDailyTrend(appEvents.map((event) => event.createdAt)),
+      },
     };
   },
 });

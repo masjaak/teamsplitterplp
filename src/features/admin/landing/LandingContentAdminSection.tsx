@@ -31,6 +31,7 @@ import {
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { optimizePublicImageUpload } from "@/lib/public-image-upload";
 import {
   countAdminReviews,
   filterAdminReviews,
@@ -934,11 +935,12 @@ function UpcomingEventSlideEditor({
     setBusy("upload");
     try {
       await persistMetadata();
+      const uploadBody = await optimizePublicImageUpload(file);
       const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
       const response = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
+        headers: { "Content-Type": uploadBody.type },
+        body: uploadBody,
       });
       if (!response.ok) throw new Error("Upload banner gagal.");
       const uploaded = (await response.json()) as { storageId?: string };
@@ -1240,11 +1242,12 @@ function LandingAssetEditor({
     }
     setUploadingSlot(imageSlot);
     try {
+      const uploadBody = await optimizePublicImageUpload(file);
       const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
       const response = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
+        headers: { "Content-Type": uploadBody.type },
+        body: uploadBody,
       });
       if (!response.ok) throw new Error("Upload gagal.");
       const result = (await response.json()) as { storageId: string };

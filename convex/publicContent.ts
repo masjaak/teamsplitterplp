@@ -25,7 +25,7 @@ export const publicTournamentList = query({
       .query("rooms")
       .withIndex("by_createdAt")
       .order("desc")
-      .take(50)) as RoomDoc[];
+      .take(12)) as RoomDoc[];
 
     const out = [];
     for (const room of rooms) {

@@ -74,13 +74,15 @@ export function sortUpcomingEventSlides<T extends UpcomingEventSlideLike>(
 export function selectPublicUpcomingEventSlides<T extends UpcomingEventSlideLike>(
   slides: readonly T[] | undefined,
 ) {
-  return sortUpcomingEventSlides(slides).filter(
-    (slide) =>
-      slide.isActive === true &&
-      slide.hasImage === true &&
-      typeof slide.imageUrl === "string" &&
-      slide.imageUrl.trim().length > 0,
-  );
+  return sortUpcomingEventSlides(slides)
+    .filter(
+      (slide) =>
+        slide.isActive === true &&
+        slide.hasImage === true &&
+        typeof slide.imageUrl === "string" &&
+        slide.imageUrl.trim().length > 0,
+    )
+    .slice(0, 8);
 }
 
 export function canActivateUpcomingEventSlide(

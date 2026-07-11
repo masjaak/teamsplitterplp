@@ -259,7 +259,11 @@ export const listPublic = query({
   args: {},
   handler: async (ctx) => {
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
-    const mergedAssets = mergeLandingAssetRows(rows);
+    // Upcoming Event has its own bounded/indexed public query. Excluding those
+    // rows avoids resolving and returning the same storage URLs twice.
+    const mergedAssets = mergeLandingAssetRows(rows).filter(
+      (asset) => asset.section !== "Upcoming Event",
+    );
 
     return await Promise.all(
       mergedAssets.map(async (asset) => {
@@ -448,9 +452,15 @@ export const listUpcomingEventAdmin = query({
 export const listUpcomingEventPublic = query({
   args: {},
   handler: async (ctx) => {
-    const rows = collectUpcomingEventRows(
-      (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[],
-    );
+    const indexedRows = (await ctx.db
+      .query("landingImageAssets")
+      .withIndex("by_sectionKey", (q) => q.eq("sectionKey", UPCOMING_EVENT_SECTION_KEY))
+      .take(16)) as LandingAssetRow[];
+    const rows = indexedRows.length
+      ? collectUpcomingEventRows(indexedRows)
+      : collectUpcomingEventRows(
+          (await ctx.db.query("landingImageAssets").take(16)) as LandingAssetRow[],
+        );
     const resolved = await Promise.all(rows.map((row) => resolveUpcomingEventSlide(ctx, row)));
     return selectPublicUpcomingEventSlides(resolved).map((slide) => ({
       id: slide.id,

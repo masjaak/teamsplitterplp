@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
@@ -1085,7 +1086,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       <div className="space-y-6">
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
-        <AdminDashboardWidgets />
+        <RouteErrorBoundary label="Ringkasan admin">
+          <AdminDashboardWidgets />
+        </RouteErrorBoundary>
 
         <AdminAnnouncementsSection />
 

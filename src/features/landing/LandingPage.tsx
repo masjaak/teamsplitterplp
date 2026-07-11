@@ -14,6 +14,8 @@ import {
   type PublicUpcomingEventSlide,
 } from "@/features/upcoming-events/UpcomingEventCarousel";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
+import { buildAnalyticsEventId, claimAnalyticsEvent } from "@/lib/analytics-dedupe";
+import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
 import {
@@ -255,9 +257,6 @@ export function PublicLanding() {
 }
 
 function PublicLandingWithQueries() {
-  const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
-    | Distribution
-    | undefined;
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     | CommunitySettings
     | null
@@ -266,6 +265,10 @@ function PublicLandingWithQueries() {
     | SnapshotRow
     | null
     | undefined;
+  const dist = useQuery(
+    anyApi.memberDirectory.getMemberDistributionFromDatabase,
+    landingDistributionArgs(activeSnapshot),
+  ) as Distribution | undefined;
   const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
     | Tournament[]
     | undefined;
@@ -280,11 +283,18 @@ function PublicLandingWithQueries() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const sessionId = getAnonymousSessionId();
+    const eventId = buildAnalyticsEventId({
+      eventType: "landing_view",
+      path: window.location.pathname,
+      sessionId,
+    });
+    if (!claimAnalyticsEvent(window.sessionStorage, eventId)) return;
     void recordEvent({
       eventType: "landing_view",
       path: window.location.pathname,
       referrer: document.referrer || undefined,
       anonymousSessionId: sessionId,
+      eventId,
     }).catch(() => {});
   }, [recordEvent]);
 
