@@ -5,6 +5,7 @@ import {
   getSectionRows,
   normalizeVerificationDashboard,
   resolveVerificationDashboardView,
+  shouldShowMemberVerificationLoadMore,
 } from "./memberVerificationState";
 
 const emptyQueryResult = {
@@ -236,4 +237,23 @@ describe("member verification admin view state", () => {
     const dashboard = normalizeVerificationDashboard(pageResult);
     expect(dashboard).toBeNull();
   });
+
+  it.each([
+    { state: "loading", rows: 0, cursor: "next", expected: false },
+    { state: "error", rows: 0, cursor: "next", expected: false },
+    { state: "ready", rows: 0, cursor: null, expected: false },
+    { state: "ready", rows: 25, cursor: null, expected: false },
+    { state: "ready", rows: 25, cursor: "next", expected: true },
+  ] as const)(
+    "load-more transition: $state with $rows rows and cursor $cursor => $expected",
+    ({ state, rows, cursor, expected }) => {
+      expect(
+        shouldShowMemberVerificationLoadMore({
+          queryState: state,
+          rowCount: rows,
+          nextCursor: cursor,
+        }),
+      ).toBe(expected);
+    },
+  );
 });

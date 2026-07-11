@@ -19,7 +19,7 @@ describe("/profile route UI", () => {
   it("prompts legacy members to update verification data and routes non-verified edits through submitOnboarding", () => {
     expect(profileSrc).toContain("Update data member dulu, pak.");
     expect(profileSrc).toContain("Update Data Member");
-    expect(profileSrc).toContain("const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);");
+    expect(profileSrc).toContain("const submitOnboarding = useMutation(api.profiles.submitOnboarding);");
     expect(profileSrc).toContain("memberStatus === \"verified_member\"");
     expect(profileSrc).toContain("await submitOnboarding({");
   });
@@ -32,8 +32,15 @@ describe("/profile route UI", () => {
   it("wraps the optional pending profile update query so a missing Convex function cannot crash /profile", () => {
     expect(profileSrc).toContain("<PendingProfileUpdateStatusNotice");
     expect(profileSrc).toContain("fallback={");
-    expect(profileSrc).toContain("anyApi.profiles.getMyPendingProfileUpdate");
+    expect(profileSrc).toContain("api.profiles.getMyPendingProfileUpdate");
     expect(profileSrc).toContain('? { clerkUserId } : "skip"');
+  });
+
+  it("uses generated profile contracts for verification-related reads and writes", () => {
+    expect(profileSrc).toContain('import { api } from "../../convex/_generated/api";');
+    expect(profileSrc).toContain("useQuery(\n    api.profiles.getMyProfile,");
+    expect(profileSrc).toContain("useMutation(api.profiles.updateProfile)");
+    expect(profileSrc).not.toMatch(/anyApi\.profiles\./);
   });
 
   it("keeps member-link and admin-help queries outside the core route path so optional failures stay non-fatal", () => {

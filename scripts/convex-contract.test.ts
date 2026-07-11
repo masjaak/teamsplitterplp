@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   collectCriticalAnyApiReferences,
+  collectGeneratedApiReferences,
   collectExportedFunctions,
   findMissingReferences,
 } from "./convex-contract-lib.mjs";
@@ -18,5 +19,13 @@ describe("critical Convex contract check", () => {
 
   it("ignores non-critical modules during the Phase 1 inventory", () => {
     expect(collectCriticalAnyApiReferences("anyApi.analytics.recordEvent")).toEqual([]);
+  });
+
+  it("tracks generated API references so disappearing functions still fail the contract", () => {
+    expect(
+      collectGeneratedApiReferences(
+        "useQuery(api.profiles.getMemberVerificationCounts, {}); api.analytics.recordEvent;",
+      ),
+    ).toEqual(["profiles.getMemberVerificationCounts"]);
   });
 });
