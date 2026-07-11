@@ -21,7 +21,7 @@ import { requireAdmin } from "./admin_auth";
 import { toPublicPlayerRow } from "./dataStrip";
 import type { Id } from "./_generated/dataModel";
 import { evaluateManualRoomPlayerAdd } from "./manual_room_player";
-import { assertRoomRegistrationAllowed } from "./room_registration";
+import { assertRoomRegistrationAllowed, registrationError } from "./room_registration";
 
 // ---------------------------------------------------------------------------
 // Portal maintenance guard — defense in depth.
@@ -650,11 +650,18 @@ export const addManualPlayerToRoom = mutation({
   },
 });
 
-// Legacy endpoint name retained for old clients. A room code is now required:
-// a roomless registration cannot safely enforce room capacity or availability.
+// Legacy endpoint name retained temporarily for installed clients that still
+// call the pre-room contract. Missing room context is a no-write upgrade
+// signal, never a fallback to the former roomless registration behavior.
 export const submitPlayer = mutation({
-  args: { roomCode: v.string(), ...PLAYER_FIELDS },
+  args: { roomCode: v.optional(v.string()), ...PLAYER_FIELDS },
   handler: async (ctx, args) => {
+    if (!args.roomCode?.trim()) {
+      registrationError(
+        "CLIENT_UPDATE_REQUIRED",
+        "Versi app lu perlu diperbarui dulu sebelum daftar room. Tutup dan buka ulang app, Pak.",
+      );
+    }
     const name = args.name.trim();
     const nickname = args.nickname.trim();
     if (!name) throw new ConvexError("Nama belum diisi.");

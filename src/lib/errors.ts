@@ -28,6 +28,12 @@ function asString(v: unknown): string | undefined {
   return typeof v === "string" && v.length > 0 ? v : undefined;
 }
 
+/** Returns only structured, server-provided domain codes. */
+export function getDomainErrorCode(err: unknown): string | undefined {
+  if (err == null || typeof err !== "object") return undefined;
+  return asString((err as { data?: { code?: unknown } }).data?.code);
+}
+
 export function extractErrorMessage(
   err: unknown,
   fallback: string = DEFAULT_MESSAGE,

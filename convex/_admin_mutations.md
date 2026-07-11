@@ -64,7 +64,7 @@ Phase B/C** — drops the per-call boilerplate to one import.
 |---|---|---|
 | `auth.ts` | `verifyAdminPin` | Action — PIN check itself, by definition pre-auth |
 | `auth.ts` | `revokeAdminSession` | Logout — caller already holds the token |
-| `players.ts` | `submitPlayer` | Legacy public form (roomCode required) |
+| `players.ts` | `submitPlayer` | Legacy compatibility shim (roomCode required for a write) |
 | `players.ts` | `submitPlayerToRoom` | Public registration (solo) |
 | `players.ts` | `submitTeamToRoom` | Public registration (team) |
 
@@ -75,6 +75,9 @@ room/player data: status must be exactly `Open`, the server enforces the
 deadline (`now >= deadline` is closed), `maxPlayers` is total valid-player
 slots, and duplicate nicknames/member identities/team names are rejected
 before the first write. Team registration also retains its separate squad cap.
+`submitPlayer` accepts a missing `roomCode` only to return the no-write
+`CLIENT_UPDATE_REQUIRED` error for an older installed client; it must be kept
+until production telemetry confirms that old bundle is no longer in use.
 
 ---
 

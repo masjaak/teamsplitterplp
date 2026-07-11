@@ -1,4 +1,5 @@
 const SW_RELOAD_FLAG = "plp_sw_reloaded_for_update";
+let activeRegistration: ServiceWorkerRegistration | null = null;
 
 function logSwUpdate(event: string, details: Record<string, unknown> = {}) {
   console.info(`[pwa] ${event}`, details);
@@ -107,6 +108,7 @@ export function registerPlpServiceWorker() {
   const register = async () => {
     try {
       registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      activeRegistration = registration;
       registration.addEventListener("updatefound", () => {
         if (!registration) return;
         watchInstallingServiceWorker(registration);
@@ -130,4 +132,17 @@ export function registerPlpServiceWorker() {
     window.removeEventListener("load", register);
     document.removeEventListener("visibilitychange", onVisible);
   };
+}
+
+/**
+ * Narrow recovery hook for a backend-declared client contract upgrade.
+ * It reuses the existing one-reload guard and leaves sessions/storage intact.
+ */
+export async function requestPwaUpdateForRegistration(): Promise<boolean> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return false;
+  const registration = activeRegistration ?? (await navigator.serviceWorker.getRegistration("/"));
+  if (!registration) return false;
+  activeRegistration = registration;
+  await checkForServiceWorkerUpdate(registration, false);
+  return true;
 }

@@ -13,7 +13,8 @@ export type RegistrationErrorCode =
   | "REGISTRATION_EXPIRED"
   | "ROOM_FULL"
   | "DUPLICATE_REGISTRATION"
-  | "INVALID_REGISTRATION_STATE";
+  | "INVALID_REGISTRATION_STATE"
+  | "CLIENT_UPDATE_REQUIRED";
 
 export type RegistrationError = {
   code: RegistrationErrorCode;

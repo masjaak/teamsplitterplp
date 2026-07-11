@@ -4,11 +4,9 @@
 
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { AdminSessionExpiredError, adminMutation, getAdminToken } from "./admin-auth";
-// `anyApi` is Convex's untyped function-reference proxy. We use it instead of
-// importing from `convex/_generated/api` so the build is decoupled from
-// generated files (which only exist after `npx convex dev` has run).
-import { anyApi } from "convex/server";
-const api = anyApi;
+import { api } from "../../convex/_generated/api";
+import { getDomainErrorCode } from "./errors";
+import { requestPwaUpdateForRegistration } from "./pwa-update-manager";
 
 export const ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"] as const;
 export const CORE_ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"] as const;
@@ -237,17 +235,24 @@ export async function insertPlayer(roomCode: string, p: NewPlayer): Promise<void
 }
 
 export async function insertPlayerToRoom(roomCode: string, p: NewPlayer): Promise<void> {
-  await client().mutation(api.players.submitPlayerToRoom, {
-    roomCode,
-    name: p.name,
-    nickname: p.nickname,
-    mainRole: p.main_role,
-    secondaryRole: p.secondary_role ?? "",
-    rank: p.rank,
-    rankStars: p.rank_stars,
-    status: p.status,
-    mood: p.mood ? p.mood : undefined,
-  });
+  try {
+    await client().mutation(api.players.submitPlayerToRoom, {
+      roomCode,
+      name: p.name,
+      nickname: p.nickname,
+      mainRole: p.main_role,
+      secondaryRole: p.secondary_role ?? "",
+      rank: p.rank,
+      rankStars: p.rank_stars,
+      status: p.status,
+      mood: p.mood ? p.mood : undefined,
+    });
+  } catch (error) {
+    if (getDomainErrorCode(error) === "CLIENT_UPDATE_REQUIRED") {
+      void requestPwaUpdateForRegistration();
+    }
+    throw error;
+  }
 }
 
 export async function countValidPlayersByRoom(roomCode: string): Promise<number> {

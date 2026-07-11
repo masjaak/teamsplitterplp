@@ -146,6 +146,18 @@ async function countRoomAuditLogs(t: ReturnType<typeof createTest>, roomId: any)
 }
 
 describe("room registration invariants", () => {
+  it("keeps the legacy endpoint as a no-write update-required compatibility shim", async () => {
+    const t = createTest();
+
+    await expectRegistrationError(
+      t.mutation(api.players.submitPlayer, solo("", "legacy-client-without-room")),
+      "CLIENT_UPDATE_REQUIRED",
+    );
+
+    const rows = await t.run(async (ctx) => await ctx.db.query("players").collect());
+    expect(rows).toHaveLength(0);
+  });
+
   it("allows a valid solo registration and writes only its player row", async () => {
     const t = createTest();
     const room = await seedRoom(t);

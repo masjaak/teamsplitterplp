@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractErrorMessage } from "./errors";
+import { extractErrorMessage, getDomainErrorCode } from "./errors";
 
 // ---------------------------------------------------------------------------
 // Convex's ConvexError sends its user-safe message via `e.data`, not
@@ -35,6 +35,13 @@ describe("extractErrorMessage", () => {
       message: "Server Error",
     };
     expect(extractErrorMessage(e)).toBe("Slot mabar sudah penuh.");
+  });
+
+  it("reads a typed domain code without treating ordinary errors as update-required", () => {
+    expect(getDomainErrorCode({ data: { code: "CLIENT_UPDATE_REQUIRED" } })).toBe(
+      "CLIENT_UPDATE_REQUIRED",
+    );
+    expect(getDomainErrorCode(new Error("ROOM_FULL"))).toBeUndefined();
   });
 
   it("falls back to .message when .data is an empty string", () => {
