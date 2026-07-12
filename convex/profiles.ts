@@ -806,51 +806,71 @@ async function createOrReplacePendingProfileUpdateRequest(
   };
 }
 
-function buildVerificationSearchText(row: ProfileDoc): string {
-  const classification = classifyMemberVerificationRow(row);
-  const profile = publicSafeMemberVerificationProfile(row, classification);
-  return [
-    profile.displayName,
-    profile.plpUsername,
-    profile.discordUsername,
-    profile.whatsappDisplayName,
-    profile.mlbbNickname,
-    row.mobileLegendId,
-    profile.mlbbServer,
-    profile.mainRole,
-    profile.currentRank,
-    profile.usualPlayTime,
-    profile.province,
-    profile.cityOrRegency,
-    profile.district,
-    profile.referralName,
-    profile.reasonToJoin,
-    profile.reasonLabel,
-    profile.nextAction,
-    ...profile.missingRequiredFields,
-    ...getVerificationBucketLabels(profile.bucket),
-    profile.bucket.replace(/_/g, " "),
-    profile.currentMemberStatus?.replace(/_/g, " ") ?? "",
-  ]
-    .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
-    .join(" ")
-    .toLowerCase();
+type VerificationSearchField =
+  | "mlbbId"
+  | "displayName"
+  | "mlbbNickname"
+  | "whatsappName"
+  | "discordUsername"
+  | "username"
+  | "province"
+  | "city"
+  | "role"
+  | "rank";
+type VerificationSearchKind = "exact" | "prefix" | "token" | "substring";
+
+function normalizeVerificationSearchValue(value: string, compact = false) {
+  const normalized = value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  return compact ? normalized.replace(/[\s\-()]/g, "") : normalized.replace(/^@/, "");
+}
+
+export function findMemberVerificationSearchMatch(
+  row: ProfileDoc,
+  input: string,
+): { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null {
+  const search = normalizeVerificationSearchValue(input);
+  if (!search) return { field: "displayName", kind: "substring", score: 0 };
+  const compactSearch = normalizeVerificationSearchValue(input, true);
+  const fields: Array<[VerificationSearchField, string | undefined, number, boolean?]> = [
+    ["mlbbId", row.mobileLegendId, 0, true],
+    ["displayName", row.displayName, 10],
+    ["mlbbNickname", row.ingameNicknameDisplay ?? row.ingameNickname, 20],
+    ["whatsappName", row.whatsappName, 30],
+    ["discordUsername", row.discordUsername, 40],
+    ["username", row.plpUsername, 50],
+    ["province", row.province, 80],
+    ["city", row.cityOrRegency, 90],
+    ["role", row.mainRole, 100],
+    ["rank", row.currentRank, 110],
+  ];
+  let best: { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null = null;
+  for (const [field, value, priority, compact] of fields) {
+    if (!value) continue;
+    const candidate = normalizeVerificationSearchValue(value, compact);
+    const needle = compact ? compactSearch : search;
+    const kind =
+      candidate === needle
+        ? "exact"
+        : candidate.startsWith(needle)
+          ? "prefix"
+          : candidate.split(" ").includes(needle)
+            ? "token"
+            : candidate.includes(needle)
+              ? "substring"
+              : null;
+    if (!kind) continue;
+    const score = ({ exact: 0, prefix: 1_000, token: 2_000, substring: 3_000 } as const)[kind] + priority;
+    if (!best || score < best.score) best = { field, kind, score };
+  }
+  return best;
 }
 
 function matchesVerificationSearch(row: ProfileDoc, search: string): boolean {
-  if (!search) return true;
-  return buildVerificationSearchText(row).includes(search);
+  return !search || findMemberVerificationSearchMatch(row, search) !== null;
 }
 
 function matchesProfileUpdateSearch(row: ProfileDoc, search: string): boolean {
-  if (!search) return true;
-  return [
-    buildVerificationSearchText(row),
-    "profile updates update profile menunggu review update approve update reject update",
-  ]
-    .join(" ")
-    .toLowerCase()
-    .includes(search);
+  return matchesVerificationSearch(row, search);
 }
 
 export function buildMemberVerificationDashboard(
@@ -1078,8 +1098,11 @@ export const listMemberVerificationProfiles = query({
 
       const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
 
-      let rows: any[] = [];
-      const cursorTimestamp = args.cursor ? Number(args.cursor) : null;
+      const rows: MemberVerificationAdminProfile[] = [];
+      const searchOffset = search && args.cursor?.startsWith("search:")
+        ? Number(args.cursor.slice("search:".length))
+        : 0;
+      const cursorTimestamp = search ? null : (args.cursor ? Number(args.cursor) : null);
       let lastScannedUpdatedAt = cursorTimestamp;
 
       let query = ctx.db.query("profiles");
@@ -1103,27 +1126,54 @@ export const listMemberVerificationProfiles = query({
         }
       }
 
-      const scanned = await indexQuery.order("desc").take(150);
+      const scanLimit = search ? 1_000 : 150;
+      const scanned = await indexQuery.order("desc").take(scanLimit);
+      const matches: Array<{
+        profile: MemberVerificationAdminProfile;
+        score: number;
+        updatedAt: number;
+        id: string;
+      }> = [];
 
       for (const row of scanned) {
         lastScannedUpdatedAt = row.updatedAt;
         const bucket = classifyMemberVerificationRow(row).bucket;
-        if (bucket === expectedBucket && matchesVerificationSearch(row, search)) {
-          rows.push(publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
-          if (rows.length >= pageSize) {
-            break;
-          }
+        if (bucket !== expectedBucket) continue;
+        const match = search ? findMemberVerificationSearchMatch(row, search) : null;
+        if (search && !match) continue;
+        if (match) {
+          matches.push({
+            profile: publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)),
+            score: match.score,
+            updatedAt: row.updatedAt,
+            id: String(row._id),
+          });
+          continue;
         }
+        rows.push(publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
+        if (rows.length >= pageSize) break;
+      }
+      if (search) {
+        matches
+          .sort((left, right) => left.score - right.score || right.updatedAt - left.updatedAt || left.id.localeCompare(right.id))
+          .slice(searchOffset, searchOffset + pageSize)
+          .forEach(({ profile }) => rows.push(profile));
       }
 
-      const isDone = scanned.length < 150 && rows.length < pageSize;
-      const nextCursor = isDone ? null : (lastScannedUpdatedAt !== null ? String(lastScannedUpdatedAt) : null);
+      const isDone = search
+        ? searchOffset + rows.length >= matches.length
+        : scanned.length < scanLimit && rows.length < pageSize;
+      const nextCursor = isDone
+        ? null
+        : search
+          ? `search:${searchOffset + rows.length}`
+          : (lastScannedUpdatedAt !== null ? String(lastScannedUpdatedAt) : null);
 
       return {
         rows,
         nextCursor,
         isDone,
-        capped: false,
+        capped: search && scanned.length === scanLimit,
       };
     }
 

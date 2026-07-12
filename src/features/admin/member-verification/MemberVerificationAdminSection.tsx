@@ -159,7 +159,8 @@ export function MemberVerificationAdminSection() {
   const view = resolveVerificationDashboardView({
     adminToken,
     queryResult,
-    lastGoodDashboard: normalizedQueryResult ?? lastSuccessfulResultRef.current,
+    lastGoodDashboard:
+      debouncedSearch ? null : (normalizedQueryResult ?? lastSuccessfulResultRef.current),
   });
   const result = view.dashboard;
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
@@ -182,15 +183,6 @@ export function MemberVerificationAdminSection() {
       setLoadingMore(false);
     }
   }
-
-  useEffect(() => {
-    const term = search.trim();
-    if (!term || !result || activeRows.length > 0) return;
-    const firstSectionWithResults = SECTIONS.find((item) => getSectionRows(result, item.id).length > 0);
-    if (firstSectionWithResults && firstSectionWithResults.id !== section) {
-      setSection(firstSectionWithResults.id);
-    }
-  }, [activeRows.length, result, search, section]);
 
   useEffect(() => {
     setLatestMemberVerificationDebugState({
@@ -356,7 +348,7 @@ export function MemberVerificationAdminSection() {
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Cari WA, nickname MLBB, ID MLBB, display name, kota..."
+          placeholder="Cari nama, nickname, ID MLBB, Discord, atau WhatsApp..."
           className="soft-input w-full pl-10!"
         />
       </label>
@@ -388,7 +380,9 @@ export function MemberVerificationAdminSection() {
       {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
 
       {!view.initialLoading && result && section !== "diagnostics" && activeRows.length === 0 ? (
-        <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member pada kategori ini.</p>
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">
+          {debouncedSearch ? `Tidak ada member yang cocok dengan “${debouncedSearch}”.` : "Belum ada member pada kategori ini."}
+        </p>
       ) : null}
 
       {!view.initialLoading && result && section === "updates" && activeRows.length > 0 ? (

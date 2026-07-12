@@ -2,11 +2,47 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildMemberVerificationDashboard,
+  findMemberVerificationSearchMatch,
   buildMemberVerificationPatch,
   buildProfileUpdateApprovalPatch,
   buildProfileUpdateReviewRequest,
   hasCompleteVerificationSubmission,
 } from "./profiles";
+
+describe("member verification search matching", () => {
+  const adam = {
+    ...baseProfile,
+    _id: "adam",
+    displayName: "Adam Pratama",
+    whatsappName: "Adam WA",
+    ingameNickname: "maddummy",
+    ingameNicknameDisplay: "MadDummy",
+    mobileLegendId: "310-123-59",
+    discordUsername: "@MadDummy",
+    plpUsername: "adamplp",
+    memberStatus: "verified_member",
+  };
+
+  it("matches normalized identity fields and ranks exact MLBB ID first", () => {
+    expect(findMemberVerificationSearchMatch(adam as never, "31012359")).toMatchObject({
+      field: "mlbbId",
+      kind: "exact",
+    });
+    expect(findMemberVerificationSearchMatch(adam as never, "@maddummy")).toMatchObject({
+      field: "mlbbNickname",
+      kind: "exact",
+    });
+    expect(findMemberVerificationSearchMatch(adam as never, "adam")).toMatchObject({
+      field: "displayName",
+      kind: "prefix",
+    });
+  });
+
+  it("does not match unrelated fields or expose internal identifiers", () => {
+    expect(findMemberVerificationSearchMatch(adam as never, "verified member")).toBeNull();
+    expect(findMemberVerificationSearchMatch(adam as never, "user_raw_should_not_render")).toBeNull();
+  });
+});
 
 const baseProfile = {
   _id: "profile_pending",
@@ -285,7 +321,7 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.diagnostics.overlapCount).toBe(0);
   });
 
-  it("search finds rows by WhatsApp name, MLBB nickname, MLBB ID, and reason label", () => {
+  it("search finds identity fields without matching bucket reason labels", () => {
     const row = {
       ...baseProfile,
       whatsappName: "Reza",
@@ -311,7 +347,7 @@ describe("member verification admin dashboard shape", () => {
     ).toHaveLength(1);
     expect(
       buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" }).needsUpdate,
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 
   it("search finds legacy no-status rows in Needs Update", () => {

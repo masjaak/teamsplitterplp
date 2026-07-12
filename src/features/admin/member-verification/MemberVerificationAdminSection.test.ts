@@ -11,4 +11,9 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).not.toContain('<Stat label="Needs Completion"');
     expect(src).toContain('label: "Needs Update"');
   });
+
+  it("keeps searches in the selected bucket and describes the supported identity fields", () => {
+    expect(src).not.toContain("firstSectionWithResults");
+    expect(src).toContain("Cari nama, nickname, ID MLBB, Discord, atau WhatsApp...");
+  });
 });
