@@ -874,7 +874,7 @@ function UpcomingEventSlideEditor({
 
   async function persistMetadata() {
     if (!adminToken) throw new Error("Sesi admin tidak valid.");
-    const result = (await updateSlide({
+    const result = await updateSlide({
       adminToken,
       id: slide.id,
       label,
