@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { api } from "../../../convex/_generated/api";
 import {
   BarChart3,
   Bell,
@@ -214,9 +215,9 @@ function useAdminNotificationCounts(currentPath: string): AdminNotificationCount
     adminToken ? { adminToken } : "skip",
   ) as number | undefined;
   const landingHealth = useQuery(
-    anyApi.landingAssets.health,
+    api.landingAssets.health,
     adminLandingHealthArgs({ adminToken, currentPath }),
-  ) as AdminNotificationCounts["landingHealth"];
+  );
   return { pendingReviewCount, landingHealth };
 }
 

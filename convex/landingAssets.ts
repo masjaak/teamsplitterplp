@@ -212,10 +212,16 @@ function collectUpcomingEventRows(rows: LandingAssetRow[]) {
   return [...byKey.values()];
 }
 
+type ResolvedUpcomingEventSlide = Omit<UpcomingEventSlideLike, "id"> & {
+  _id: Id<"landingImageAssets">;
+  id: Id<"landingImageAssets">;
+  imageStorageId: Id<"_storage"> | null;
+};
+
 async function resolveUpcomingEventSlide(
   ctx: Parameters<typeof resolveAssetUrl>[0],
   row: LandingAssetRow,
-): Promise<UpcomingEventSlideLike & { _id: string; imageStorageId: string | null }> {
+): Promise<ResolvedUpcomingEventSlide> {
   const firstImage = [...(row.images ?? [])]
     .filter((image) => image.isActive !== false)
     .sort((left, right) => left.sortOrder - right.sortOrder)[0];
@@ -227,8 +233,8 @@ async function resolveUpcomingEventSlide(
     cleanDirectImageUrl(row.resolvedUrl) ||
     (await resolveAssetUrl(ctx, imageStorageId));
   return {
-    _id: String(row._id),
-    id: String(row._id),
+    _id: row._id,
+    id: row._id,
     slotKey: row.slotKey,
     slideKey: row.slideKey ?? row.slotKey,
     sectionKey: row.sectionKey ?? UPCOMING_EVENT_SECTION_KEY,
@@ -243,7 +249,7 @@ async function resolveUpcomingEventSlide(
     updatedAt: row.updatedAt ?? row.createdAt ?? 0,
     hasImage: landingAssetRowHasImage(row),
     imageUrl,
-    imageStorageId: imageStorageId ? String(imageStorageId) : null,
+    imageStorageId,
   };
 }
 
@@ -463,7 +469,7 @@ export const listUpcomingEventPublic = query({
         );
     const resolved = await Promise.all(rows.map((row) => resolveUpcomingEventSlide(ctx, row)));
     return selectPublicUpcomingEventSlides(resolved).map((slide) => ({
-      id: slide.id,
+      id: slide.slideKey,
       slideKey: slide.slideKey,
       label: slide.label,
       description: slide.description ?? "",

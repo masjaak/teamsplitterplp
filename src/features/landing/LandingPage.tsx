@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
   buildLandingAssetMap,
@@ -273,10 +274,8 @@ function PublicLandingWithQueries() {
     | Tournament[]
     | undefined;
   const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
-  const assets = useQuery(anyApi.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
-  const upcomingEventSlides = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
-    | PublicUpcomingEventSlide[]
-    | undefined;
+  const assets = useQuery(api.landingAssets.listPublic, {});
+  const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 

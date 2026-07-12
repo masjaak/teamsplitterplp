@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
 import { UpcomingEventCarousel, type PublicUpcomingEventSlide } from "./UpcomingEventCarousel";
@@ -19,9 +19,7 @@ export function UpcomingEventPage() {
 }
 
 function UpcomingEventPageWithQueries() {
-  const slides = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
-    | PublicUpcomingEventSlide[]
-    | undefined;
+  const slides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   return <UpcomingEventPageContent slides={slides} />;
 }
 

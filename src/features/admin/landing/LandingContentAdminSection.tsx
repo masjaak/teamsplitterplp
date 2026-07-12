@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { anyApi, type FunctionReturnType } from "convex/server";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import {
   Ban,
   ArrowLeft,
@@ -41,52 +43,9 @@ import {
 } from "@/lib/public-review-admin";
 import { PUBLIC_REVIEW_ROLE_LABELS } from "@/lib/publicReviewRoles";
 
-type LandingAssetRow = {
-  _id: string | null;
-  slotKey: string;
-  title: string;
-  label: string;
-  section: string;
-  description: string;
-  recommendedRatio: string;
-  helperText: string;
-  isRequired: boolean;
-  altText: string;
-  caption: string;
-  isActive: boolean;
-  imageUrl: string | null;
-  images: LandingAssetImage[];
-  hasImage: boolean;
-  sliderActive?: boolean;
-  updatedAt: number | null;
-};
-
-type LandingAssetImage = {
-  imageUrl: string | null;
-  altText: string;
-  caption: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  updatedAt?: number;
-};
-
-type UpcomingEventSlideRow = {
-  _id: string;
-  id: string;
-  slideKey: string;
-  sectionKey: "upcoming_event";
-  label: string;
-  description: string;
-  altText: string;
-  caption: string | null;
-  isActive: boolean;
-  sortOrder: number;
-  imageUrl: string | null;
-  imageStorageId: string | null;
-  hasImage: boolean;
-  createdAt: number;
-  updatedAt: number;
-};
+type LandingAdminData = FunctionReturnType<typeof api.landingAssets.listAdmin>;
+type LandingAssetRow = LandingAdminData["sections"][number];
+type UpcomingEventSlideRow = LandingAdminData["upcomingEventSlides"][number];
 
 type PublicReviewAdminRow = {
   _id: string;
@@ -157,6 +116,19 @@ const LANDING_SECTION_ORDER = [
   "PLP Apps",
 ] as const;
 
+function readUploadedStorageId(payload: unknown): Id<"_storage"> {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    !("storageId" in payload) ||
+    typeof payload.storageId !== "string" ||
+    !payload.storageId
+  ) {
+    throw new Error("Storage ID upload tidak tersedia.");
+  }
+  return payload.storageId as Id<"_storage">;
+}
+
 export function LandingContentAdminSection({
   view,
   onViewChange,
@@ -168,21 +140,17 @@ export function LandingContentAdminSection({
 }) {
   const adminToken = typeof window !== "undefined" ? getAdminToken() : null;
   const adminLandingData = useQuery(
-    anyApi.landingAssets.listAdmin,
+    api.landingAssets.listAdmin,
     adminToken && view === "landing-assets" ? { adminToken } : "skip",
-  ) as { sections: LandingAssetRow[]; upcomingEventSlides: UpcomingEventSlideRow[] } | undefined;
+  );
 
   const assets = adminLandingData?.sections;
   const upcomingEventSlides = adminLandingData?.upcomingEventSlides ?? [];
-  // static analysis test compatibility marker:
-  // anyApi.landingAssets.listUpcomingEventAdmin
   const upcomingEventInitialization = useQuery(
-    anyApi.landingAssets.getUpcomingEventInitializationStatus,
+    api.landingAssets.getUpcomingEventInitializationStatus,
     adminToken && view === "landing-assets" ? { adminToken } : "skip",
-  ) as { initialized: boolean } | undefined;
-  const initializeUpcomingEventSlides = useMutation(
-    anyApi.landingAssets.initializeUpcomingEventSlides,
   );
+  const initializeUpcomingEventSlides = useMutation(api.landingAssets.initializeUpcomingEventSlides);
   const initializationRequestedRef = useRef(false);
   const reviews = useQuery(
     anyApi.publicReviews.listForAdmin,
@@ -784,8 +752,8 @@ function UpcomingEventAdminSection({
   slides: UpcomingEventSlideRow[] | undefined;
   initializing: boolean;
 }) {
-  const createSlide = useMutation(anyApi.landingAssets.createUpcomingEventSlide);
-  const reorderSlides = useMutation(anyApi.landingAssets.reorderUpcomingEventSlides);
+  const createSlide = useMutation(api.landingAssets.createUpcomingEventSlide);
+  const reorderSlides = useMutation(api.landingAssets.reorderUpcomingEventSlides);
   const [creating, setCreating] = useState(false);
   const [reordering, setReordering] = useState(false);
   const safeSlides = slides ?? [];
@@ -794,7 +762,7 @@ function UpcomingEventAdminSection({
     if (!adminToken) return toast.error("Sesi admin tidak valid.");
     setCreating(true);
     try {
-      const result = (await createSlide({ adminToken })) as { ok?: boolean };
+      const result = await createSlide({ adminToken });
       if (result.ok !== true) throw new Error("Slide baru tidak berhasil dibuat.");
       toast.success("Draft slide baru ditambahkan.");
     } catch (err) {
@@ -812,7 +780,7 @@ function UpcomingEventAdminSection({
     [ids[index], ids[target]] = [ids[target], ids[index]];
     setReordering(true);
     try {
-      const result = (await reorderSlides({ adminToken, ids })) as { ok?: boolean };
+      const result = await reorderSlides({ adminToken, ids });
       if (result.ok !== true) throw new Error("Urutan slide tidak berubah.");
       toast.success("Urutan slide disimpan.");
     } catch (err) {
@@ -891,11 +859,11 @@ function UpcomingEventSlideEditor({
   const [caption, setCaption] = useState(slide.caption ?? "");
   const [busy, setBusy] = useState<"save" | "upload" | "active" | "delete" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const generateUploadUrl = useMutation(anyApi.landingAssets.generateUploadUrl);
-  const updateSlide = useMutation(anyApi.landingAssets.updateUpcomingEventSlide);
-  const setSlideImage = useMutation(anyApi.landingAssets.setUpcomingEventSlideImage);
-  const setSlideActive = useMutation(anyApi.landingAssets.setUpcomingEventSlideActive);
-  const deleteSlide = useMutation(anyApi.landingAssets.deleteUpcomingEventSlide);
+  const generateUploadUrl = useMutation(api.landingAssets.generateUploadUrl);
+  const updateSlide = useMutation(api.landingAssets.updateUpcomingEventSlide);
+  const setSlideImage = useMutation(api.landingAssets.setUpcomingEventSlideImage);
+  const setSlideActive = useMutation(api.landingAssets.setUpcomingEventSlideActive);
+  const deleteSlide = useMutation(api.landingAssets.deleteUpcomingEventSlide);
 
   useEffect(() => {
     setLabel(slide.label);
@@ -913,7 +881,7 @@ function UpcomingEventSlideEditor({
       description,
       altText,
       caption: caption || undefined,
-    })) as { ok?: boolean };
+    });
     if (result.ok !== true) throw new Error("Metadata slide tidak berhasil disimpan.");
   }
 
@@ -936,20 +904,19 @@ function UpcomingEventSlideEditor({
     try {
       await persistMetadata();
       const uploadBody = await optimizePublicImageUpload(file);
-      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const uploadUrl = await generateUploadUrl({ adminToken });
       const response = await fetch(uploadUrl, {
         method: "POST",
         headers: { "Content-Type": uploadBody.type },
         body: uploadBody,
       });
       if (!response.ok) throw new Error("Upload banner gagal.");
-      const uploaded = (await response.json()) as { storageId?: string };
-      if (!uploaded.storageId) throw new Error("Storage ID upload tidak tersedia.");
-      const result = (await setSlideImage({
+      const storageId = readUploadedStorageId(await response.json());
+      const result = await setSlideImage({
         adminToken,
         id: slide.id,
-        storageId: uploaded.storageId,
-      })) as { ok?: boolean };
+        storageId,
+      });
       if (result.ok !== true) throw new Error("Banner tidak berhasil dikaitkan ke slide.");
       toast.success(slide.hasImage ? "Banner diganti." : "Banner di-upload.");
     } catch (err) {
@@ -965,11 +932,11 @@ function UpcomingEventSlideEditor({
     setBusy("active");
     try {
       await persistMetadata();
-      const result = (await setSlideActive({
+      const result = await setSlideActive({
         adminToken,
         id: slide.id,
         isActive: !slide.isActive,
-      })) as { ok?: boolean };
+      });
       if (result.ok !== true) throw new Error("Status slide tidak berubah.");
       toast.success(slide.isActive ? "Slide dinonaktifkan." : "Slide diaktifkan.");
     } catch (err) {
@@ -988,7 +955,7 @@ function UpcomingEventSlideEditor({
     if (!adminToken) return toast.error("Sesi admin tidak valid.");
     setBusy("delete");
     try {
-      const result = (await deleteSlide({ adminToken, id: slide.id })) as { ok?: boolean };
+      const result = await deleteSlide({ adminToken, id: slide.id });
       if (result.ok !== true) throw new Error("Slide tidak berhasil dihapus.");
       toast.success("Slide dihapus.");
     } catch (err) {
@@ -1183,9 +1150,9 @@ function LandingAssetEditor({
   const [uploadingSlot, setUploadingSlot] = useState<1 | 2 | null>(null);
   const fileInputRef1 = useRef<HTMLInputElement | null>(null);
   const fileInputRef2 = useRef<HTMLInputElement | null>(null);
-  const generateUploadUrl = useMutation(anyApi.landingAssets.generateUploadUrl);
-  const upsertAsset = useMutation(anyApi.landingAssets.upsert);
-  const removeImage = useMutation(anyApi.landingAssets.removeImage);
+  const generateUploadUrl = useMutation(api.landingAssets.generateUploadUrl);
+  const upsertAsset = useMutation(api.landingAssets.upsert);
+  const removeImage = useMutation(api.landingAssets.removeImage);
 
   useEffect(() => {
     setLabel(asset.label);
@@ -1205,7 +1172,7 @@ function LandingAssetEditor({
     ? `Replace ${supportsSlider ? "Image 1" : asset.label}`
     : `Upload ${supportsSlider ? "Image 1" : asset.label}`;
 
-  async function save(storageId?: string, imageSlot: 1 | 2 = 1) {
+  async function save(storageId?: Id<"_storage">, imageSlot: 1 | 2 = 1) {
     if (!adminToken) {
       toast.error("Sesi admin tidak valid.");
       return;
@@ -1243,15 +1210,14 @@ function LandingAssetEditor({
     setUploadingSlot(imageSlot);
     try {
       const uploadBody = await optimizePublicImageUpload(file);
-      const uploadUrl = (await generateUploadUrl({ adminToken })) as string;
+      const uploadUrl = await generateUploadUrl({ adminToken });
       const response = await fetch(uploadUrl, {
         method: "POST",
         headers: { "Content-Type": uploadBody.type },
         body: uploadBody,
       });
       if (!response.ok) throw new Error("Upload gagal.");
-      const result = (await response.json()) as { storageId: string };
-      await save(result.storageId, imageSlot);
+      await save(readUploadedStorageId(await response.json()), imageSlot);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload image."));
     } finally {

@@ -3,8 +3,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import {
   CRITICAL_CONVEX_MODULES,
+  LANDING_ASSET_MIGRATED_FILES,
   collectCriticalAnyApiReferences,
   collectExportedFunctions,
+  collectLandingAssetAnyApiReferences,
+  collectLandingAssetGeneratedApiReferences,
+  collectLandingAssetUnsafeCasts,
+  findMissingLandingAssetGeneratedReferences,
   findMissingReferences,
 } from "./convex-contract-lib.mjs";
 
@@ -43,8 +48,37 @@ const generatedApi = readFileSync(join(ROOT, "convex/_generated/api.d.ts"), "utf
 const missingGeneratedModules = [...CRITICAL_CONVEX_MODULES].filter(
   (moduleName) => !generatedApi.includes(`import type * as ${moduleName} from "../${moduleName}.js"`),
 );
+const landingAssetFiles = LANDING_ASSET_MIGRATED_FILES.map((file) => join(ROOT, file));
+const landingAssetAnyApi = landingAssetFiles.flatMap((file) =>
+  collectLandingAssetAnyApiReferences(readFileSync(file, "utf8")).map((reference) => ({
+    reference,
+    file: relative(ROOT, file),
+  })),
+);
+const landingAssetGeneratedApi = landingAssetFiles.flatMap((file) =>
+  collectLandingAssetGeneratedApiReferences(readFileSync(file, "utf8")).map((reference) => ({
+    reference,
+    file: relative(ROOT, file),
+  })),
+);
+const landingAssetUnsafeCasts = landingAssetFiles.flatMap((file) =>
+  collectLandingAssetUnsafeCasts(readFileSync(file, "utf8")).map((cast) => ({
+    cast,
+    file: relative(ROOT, file),
+  })),
+);
+const missingLandingAssetGeneratedReferences = findMissingLandingAssetGeneratedReferences(
+  landingAssetGeneratedApi.map(({ reference }) => reference),
+  exportsByModule.get("landingAssets"),
+);
 
-if (missing.length || missingGeneratedModules.length) {
+if (
+  missing.length ||
+  missingGeneratedModules.length ||
+  landingAssetAnyApi.length ||
+  landingAssetUnsafeCasts.length ||
+  missingLandingAssetGeneratedReferences.length
+) {
   console.error("❌ Convex contract check failed.");
   for (const reference of missing) {
     const files = references.filter((item) => item.reference === reference).map((item) => item.file);
@@ -53,6 +87,15 @@ if (missing.length || missingGeneratedModules.length) {
   for (const moduleName of missingGeneratedModules) {
     console.error(`   - convex/_generated/api.d.ts does not include module ${moduleName}`);
   }
+  for (const { reference, file } of landingAssetAnyApi) {
+    console.error(`   - ${file} reintroduced forbidden ${reference} through anyApi`);
+  }
+  for (const { cast, file } of landingAssetUnsafeCasts) {
+    console.error(`   - ${file} reintroduced forbidden Landing Assets cast ${cast}`);
+  }
+  for (const reference of missingLandingAssetGeneratedReferences) {
+    console.error(`   - generated ${reference} is not exported by convex/landingAssets.ts`);
+  }
   process.exit(1);
 }
 
@@ -60,5 +103,8 @@ console.log(
   `✅ Convex contract check: ${new Set(references.map(({ reference }) => reference)).size} critical anyApi references resolve to generated modules and source exports.`,
 );
 console.log(
-  `⚠️  Critical anyApi inventory: ${references.length} usages remain; migrate them to generated api in Phase 2.`,
+  `✅ Landing Assets contract check: ${landingAssetGeneratedApi.length} generated api references; 0 anyApi references in migrated callers.`,
+);
+console.log(
+  `⚠️  Unrelated critical anyApi inventory: ${references.length} usages remain outside the Landing Assets migration scope.`,
 );

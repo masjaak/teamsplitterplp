@@ -8,6 +8,13 @@ export const CRITICAL_CONVEX_MODULES = new Set([
   "memberLink",
 ]);
 
+export const LANDING_ASSET_MIGRATED_FILES = [
+  "src/components/admin/AdminNav.tsx",
+  "src/features/admin/landing/LandingContentAdminSection.tsx",
+  "src/features/landing/LandingPage.tsx",
+  "src/features/upcoming-events/UpcomingEventPage.tsx",
+];
+
 export function collectCriticalAnyApiReferences(source) {
   const references = [];
   const pattern = /\banyApi\.([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/g;
@@ -15,6 +22,26 @@ export function collectCriticalAnyApiReferences(source) {
     if (CRITICAL_CONVEX_MODULES.has(match[1])) references.push(`${match[1]}.${match[2]}`);
   }
   return references;
+}
+
+export function collectLandingAssetAnyApiReferences(source) {
+  return [...source.matchAll(/\banyApi\.(landingAssets)\.([A-Za-z_$][\w$]*)/g)].map(
+    (match) => `${match[1]}.${match[2]}`,
+  );
+}
+
+export function collectLandingAssetGeneratedApiReferences(source) {
+  return [...source.matchAll(/\bapi\.(landingAssets)\.([A-Za-z_$][\w$]*)/g)].map(
+    (match) => `${match[1]}.${match[2]}`,
+  );
+}
+
+export function collectLandingAssetUnsafeCasts(source) {
+  return [...source.matchAll(/\bas any\b|\bunknown as\b/g)].map((match) => match[0]);
+}
+
+export function findMissingLandingAssetGeneratedReferences(references, exports) {
+  return [...new Set(references)].filter((reference) => !exports.has(reference.split(".")[1]));
 }
 
 export function collectExportedFunctions(source) {
