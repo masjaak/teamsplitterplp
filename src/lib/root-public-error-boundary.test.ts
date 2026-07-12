@@ -56,6 +56,11 @@ describe("root public route error boundaries", () => {
     );
   });
 
+  it("matches Vercel's root index before mounting direct SPA fallback routes", () => {
+    expect(rootRouteSource).toContain('canRenderBeforeMount: pathname === "/"');
+    expect(rootRouteSource).toContain("clientMounted &&\n    !isSsoCallback");
+  });
+
   it("uses versioned PLP icon assets for production cache refresh", () => {
     expect(rootRouteSource).toContain('{ rel: "shortcut icon", href: "/favicon.ico?v=5" }');
     expect(rootRouteSource).toContain(

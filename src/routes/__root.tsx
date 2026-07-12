@@ -295,9 +295,14 @@ function RootComponent() {
     clientMounted,
     clerkLoaded,
     canRenderWithoutAuth,
+    canRenderBeforeMount: pathname === "/",
   });
   const showBootSplash =
-    !isSsoCallback && hydrationPhase === "neutral" && !isAppLaunchRoute && !bootHoldElapsed;
+    clientMounted &&
+    !isSsoCallback &&
+    hydrationPhase === "neutral" &&
+    !isAppLaunchRoute &&
+    !bootHoldElapsed;
   useEffect(() => {
     if (hydrationPhase === "auth-ready") return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
