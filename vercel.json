@@ -4,11 +4,7 @@
   "outputDirectory": "dist/client",
   "framework": "vite",
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
-    {
-      "source": "/:path((?!assets/|icons/|team-logos/|sw\\.js$|manifest\\.json$|manifest\\.webmanifest$|favicon|icon-|apple-touch-icon.*\\.png$|plp-logo\\.png$|og-|background).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/(.*)", "destination": "/_shell.html" }
   ],
   "headers": [
     {

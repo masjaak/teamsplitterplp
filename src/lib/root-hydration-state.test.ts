@@ -4,53 +4,19 @@ import { getRootHydrationPhase } from "./root-hydration-state";
 describe("root hydration state", () => {
   it("keeps a member route neutral until after the first client render", () => {
     expect(
-      getRootHydrationPhase({
-        clientMounted: false,
-        clerkLoaded: true,
-        canRenderWithoutAuth: false,
-        canRenderBeforeMount: false,
-      }),
+      getRootHydrationPhase({ clientMounted: false, clerkLoaded: true, canRenderWithoutAuth: false }),
     ).toBe("neutral");
   });
 
-  it("keeps a direct SPA-fallback route neutral until its first client mount", () => {
+  it("renders public and admin routes without waiting for Clerk", () => {
     expect(
-      getRootHydrationPhase({
-        clientMounted: false,
-        clerkLoaded: false,
-        canRenderWithoutAuth: true,
-        canRenderBeforeMount: false,
-      }),
-    ).toBe("neutral");
-    expect(
-      getRootHydrationPhase({
-        clientMounted: true,
-        clerkLoaded: false,
-        canRenderWithoutAuth: true,
-        canRenderBeforeMount: false,
-      }),
-    ).toBe("public");
-  });
-
-  it("allows the prerendered root route to render before client mount", () => {
-    expect(
-      getRootHydrationPhase({
-        clientMounted: false,
-        clerkLoaded: false,
-        canRenderWithoutAuth: true,
-        canRenderBeforeMount: true,
-      }),
+      getRootHydrationPhase({ clientMounted: false, clerkLoaded: false, canRenderWithoutAuth: true }),
     ).toBe("public");
   });
 
   it("enters the auth branch only after mount and Clerk resolution", () => {
     expect(
-      getRootHydrationPhase({
-        clientMounted: true,
-        clerkLoaded: true,
-        canRenderWithoutAuth: false,
-        canRenderBeforeMount: false,
-      }),
+      getRootHydrationPhase({ clientMounted: true, clerkLoaded: true, canRenderWithoutAuth: false }),
     ).toBe("auth-ready");
   });
 });
