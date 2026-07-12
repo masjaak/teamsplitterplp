@@ -8,9 +8,15 @@ describe("root hydration state", () => {
     ).toBe("neutral");
   });
 
-  it("renders public and admin routes without waiting for Clerk", () => {
+  it("keeps public and admin routes neutral for the shared shell render", () => {
     expect(
       getRootHydrationPhase({ clientMounted: false, clerkLoaded: false, canRenderWithoutAuth: true }),
+    ).toBe("neutral");
+  });
+
+  it("renders public and admin routes after mount without waiting for Clerk", () => {
+    expect(
+      getRootHydrationPhase({ clientMounted: true, clerkLoaded: false, canRenderWithoutAuth: true }),
     ).toBe("public");
   });
 

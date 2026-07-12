@@ -27,6 +27,7 @@ export default defineConfig({
   tanstackStart: {
     spa: {
       enabled: true,
+      maskPath: "/spa-shell",
     },
   },
 });

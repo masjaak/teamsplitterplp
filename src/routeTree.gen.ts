@@ -14,6 +14,7 @@ import { Route as TurnamenMlbbKomunitasRouteImport } from './routes/turnamen-mlb
 import { Route as TurnamenRouteImport } from './routes/turnamen'
 import { Route as TRouteImport } from './routes/t'
 import { Route as SponsorKomunitasGamingRouteImport } from './routes/sponsor-komunitas-gaming'
+import { Route as SpaShellRouteImport } from './routes/spa-shell'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -78,6 +79,11 @@ const TRoute = TRouteImport.update({
 const SponsorKomunitasGamingRoute = SponsorKomunitasGamingRouteImport.update({
   id: '/sponsor-komunitas-gaming',
   path: '/sponsor-komunitas-gaming',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpaShellRoute = SpaShellRouteImport.update({
+  id: '/spa-shell',
+  path: '/spa-shell',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignUpRoute = SignUpRouteImport.update({
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
@@ -350,6 +357,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
@@ -398,6 +406,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
   '/turnamen': typeof TurnamenRoute
@@ -447,6 +456,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/spa-shell'
     | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/spa-shell'
     | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
@@ -541,6 +552,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sign-in'
     | '/sign-up'
+    | '/spa-shell'
     | '/sponsor-komunitas-gaming'
     | '/t'
     | '/turnamen'
@@ -589,6 +601,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  SpaShellRoute: typeof SpaShellRoute
   SponsorKomunitasGamingRoute: typeof SponsorKomunitasGamingRoute
   TRoute: typeof TRoute
   TurnamenRoute: typeof TurnamenRoute
@@ -650,6 +663,13 @@ declare module '@tanstack/react-router' {
       path: '/sponsor-komunitas-gaming'
       fullPath: '/sponsor-komunitas-gaming'
       preLoaderRoute: typeof SponsorKomunitasGamingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spa-shell': {
+      id: '/spa-shell'
+      path: '/spa-shell'
+      fullPath: '/spa-shell'
+      preLoaderRoute: typeof SpaShellRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-up': {
@@ -968,6 +988,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  SpaShellRoute: SpaShellRoute,
   SponsorKomunitasGamingRoute: SponsorKomunitasGamingRoute,
   TRoute: TRoute,
   TurnamenRoute: TurnamenRoute,
