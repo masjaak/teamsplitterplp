@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConvex, useQuery_experimental } from "convex/react";
-import { api } from "../../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
