@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useConvex, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { useConvex, useQuery_experimental } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import {
+  buildMemberVerificationPageDashboard,
   getSectionRows,
+  isMemberVerificationProfilesPage,
   normalizeVerificationDashboard,
-  resolveVerificationDashboardView,
+  resolveMemberVerificationSearchState,
   setLatestMemberVerificationDebugState,
   type RolloutReport,
   type SectionId,
@@ -58,6 +60,16 @@ type UpdateMutationResult = {
   status: "approved" | "rejected";
 };
 
+const EMPTY_COUNTS: VerificationDashboard["counts"] = {
+  needsUpdate: 0,
+  pendingReview: 0,
+  profileUpdates: 0,
+  needsReview: 0,
+  verified: 0,
+  rejected: 0,
+  banned: 0,
+};
+
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
@@ -66,31 +78,34 @@ export function MemberVerificationAdminSection() {
   const [extraRows, setExtraRows] = useState<unknown[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<Error | null>(null);
+  const [requestKey, setRequestKey] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const convex = useConvex();
-  const lastSuccessfulResultRef = useRef<VerificationDashboard | null>(null);
+  const lastKnownCountsRef = useRef<VerificationDashboard["counts"] | null>(null);
+  const currentQueryKeyRef = useRef("");
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
-    anyApi.profiles.approveMemberVerificationProfile,
+    api.profiles.approveMemberVerificationProfile,
   );
   const markNeedsReview = useAdminMutation<{ profileId: string }, MutationResult>(
-    anyApi.profiles.markMemberVerificationNeedsReview,
+    api.profiles.markMemberVerificationNeedsReview,
   );
   const reject = useAdminMutation<{ profileId: string }, MutationResult>(
-    anyApi.profiles.rejectMemberVerificationProfile,
+    api.profiles.rejectMemberVerificationProfile,
   );
   const ban = useAdminMutation<{ profileId: string }, MutationResult>(
-    anyApi.profiles.banMemberVerificationProfile,
+    api.profiles.banMemberVerificationProfile,
   );
   const restorePending = useAdminMutation<{ profileId: string }, MutationResult>(
-    anyApi.profiles.restoreMemberVerificationPending,
+    api.profiles.restoreMemberVerificationPending,
   );
   const approveProfileUpdate = useAdminMutation<{ requestId: string }, UpdateMutationResult>(
-    anyApi.profiles.approveProfileUpdateRequest,
+    api.profiles.approveProfileUpdateRequest,
   );
   const rejectProfileUpdate = useAdminMutation<
     { requestId: string; reason?: string },
     UpdateMutationResult
-  >(anyApi.profiles.rejectProfileUpdateRequest);
+  >(api.profiles.rejectProfileUpdateRequest);
   const bulkVerifyExisting = useAdminMutation<
     { dryRun: false },
     {
@@ -101,105 +116,119 @@ export function MemberVerificationAdminSection() {
       skippedAlreadyStatusedCount: number;
       remainingEligible: number;
     }
-  >(anyApi.profiles.bulkVerifyExistingProfiles);
+  >(api.profiles.bulkVerifyExistingProfiles);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const counts = useQuery(
-    anyApi.profiles.getMemberVerificationCounts,
-    adminToken ? { adminToken } : "skip",
-  ) as VerificationDashboard["counts"] | undefined;
-  const queryResult = useQuery(
-    anyApi.profiles.listMemberVerificationProfiles,
-    adminToken
-      ? section === "diagnostics"
-        ? { adminToken, limit: 2_000 }
-        : {
-            adminToken,
-            section,
-            search: debouncedSearch || undefined,
-            pageSize: 25,
-          }
-      : "skip",
-  ) as unknown;
-  const pageResult = queryResult as
-    | { rows?: unknown[]; nextCursor?: string | null; isDone?: boolean }
-    | undefined;
-  useEffect(() => {
-    if (section === "diagnostics") return;
-    setExtraRows([]);
-    setNextCursor(pageResult?.nextCursor ?? null);
-  }, [debouncedSearch, pageResult?.nextCursor, section]);
-  const normalizedQueryResult = useMemo(() => {
-    if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
-    if (!pageResult || !counts) return null;
-    const rows = [...(pageResult.rows ?? []), ...extraRows];
-    const dashboard: VerificationDashboard = {
-      counts,
-      needsUpdate: section === "update" ? (rows as VerificationProfile[]) : [],
-      pendingReview: section === "pending" ? (rows as VerificationProfile[]) : [],
-      profileUpdates: section === "updates" ? (rows as VerificationProfileUpdateRequest[]) : [],
-      needsReview: section === "needs" ? (rows as VerificationProfile[]) : [],
-      verified: section === "verified" ? (rows as VerificationProfile[]) : [],
-      rejected: section === "rejected" ? (rows as VerificationProfile[]) : [],
-      banned: section === "banned" ? (rows as VerificationProfile[]) : [],
-      rolloutReport: null,
-      diagnostics: null,
-    };
-    return dashboard;
-  }, [counts, extraRows, pageResult, queryResult, section]);
-  useEffect(() => {
-    if (normalizedQueryResult) {
-      lastSuccessfulResultRef.current = normalizedQueryResult;
-    }
-  }, [normalizedQueryResult]);
-  const view = resolveVerificationDashboardView({
-    adminToken,
-    queryResult,
-    lastGoodDashboard:
-      debouncedSearch ? null : (normalizedQueryResult ?? lastSuccessfulResultRef.current),
+  const countsQuery = useQuery_experimental({
+    query: api.profiles.getMemberVerificationCounts,
+    args: adminToken ? { adminToken } : "skip",
   });
-  const result = view.dashboard;
+  const profilesQuery = useQuery_experimental({
+    query: api.profiles.listMemberVerificationProfiles,
+    args: adminToken
+      ? section === "diagnostics"
+        ? { adminToken, limit: 2_000, requestKey }
+        : { adminToken, section, search: debouncedSearch || undefined, pageSize: 25, requestKey }
+      : "skip",
+  });
+  const counts = countsQuery.status === "success" ? countsQuery.data : null;
+  if (counts) lastKnownCountsRef.current = counts;
+  const globalCounts = counts ?? lastKnownCountsRef.current ?? EMPTY_COUNTS;
+  const queryResult = profilesQuery.status === "success" ? profilesQuery.data : undefined;
+  const pageResult = isMemberVerificationProfilesPage(queryResult) ? queryResult : null;
+  const queryKey = `${section}\u0000${debouncedSearch}`;
+  currentQueryKeyRef.current = queryKey;
+  useEffect(() => {
+    setExtraRows([]);
+    setNextCursor(null);
+    setLoadMoreError(null);
+    setRequestKey(0);
+  }, [queryKey]);
+  useEffect(() => {
+    if (pageResult) setNextCursor(pageResult.nextCursor);
+  }, [pageResult]);
+  const result = useMemo(() => {
+    if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
+    if (!pageResult) return null;
+    return buildMemberVerificationPageDashboard({
+      counts: globalCounts,
+      page: { ...pageResult, rows: [...pageResult.rows, ...extraRows] },
+      section,
+    });
+  }, [extraRows, globalCounts, pageResult, queryResult, section]);
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
   const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+  const searchState =
+    section === "diagnostics"
+      ? "idle"
+      : loadMoreError
+        ? "error"
+        : resolveMemberVerificationSearchState({
+            search: search.trim(),
+            debouncedSearch,
+            queryStatus: profilesQuery.status,
+            rowCount: activeRows.length,
+          });
+  const bodyIsLoading =
+    section === "diagnostics"
+      ? profilesQuery.status === "pending"
+      : searchState === "loading" || (searchState === "idle" && profilesQuery.status === "pending");
+  const bodyHasError =
+    section === "diagnostics" ? profilesQuery.status === "error" : searchState === "error";
+
+  function clearSearch() {
+    setSearch("");
+    setDebouncedSearch("");
+  }
+
+  function retrySearch() {
+    setLoadMoreError(null);
+    setExtraRows([]);
+    setNextCursor(null);
+    setRequestKey((value) => value + 1);
+  }
 
   async function loadMore() {
     if (!adminToken || !nextCursor || section === "diagnostics" || loadingMore) return;
+    const requestQueryKey = queryKey;
     setLoadingMore(true);
+    setLoadMoreError(null);
     try {
-      const next = (await convex.query(anyApi.profiles.listMemberVerificationProfiles, {
+      const next = await convex.query(api.profiles.listMemberVerificationProfiles, {
         adminToken,
         section,
         search: debouncedSearch || undefined,
         pageSize: 25,
         cursor: nextCursor,
-      })) as { rows: unknown[]; nextCursor: string | null };
+        requestKey,
+      });
+      if (!isMemberVerificationProfilesPage(next)) throw new Error("Respons pencarian tidak valid.");
+      if (currentQueryKeyRef.current !== requestQueryKey) return;
       setExtraRows((rows) => [...rows, ...next.rows]);
       setNextCursor(next.nextCursor);
+    } catch (error) {
+      if (currentQueryKeyRef.current === requestQueryKey) {
+        setLoadMoreError(error instanceof Error ? error : new Error("Pencarian gagal."));
+      }
     } finally {
-      setLoadingMore(false);
+      if (currentQueryKeyRef.current === requestQueryKey) setLoadingMore(false);
     }
   }
 
   useEffect(() => {
     setLatestMemberVerificationDebugState({
       functionName: "profiles.listMemberVerificationProfiles",
-      queryState: view.authLoading
-        ? "auth-loading"
-        : view.refetching
-          ? "refetching"
-          : view.initialLoading
-            ? "query-loading"
-            : "ready",
+      queryState: adminToken === null ? "auth-loading" : profilesQuery.status === "pending" ? "query-loading" : "ready",
       hasDashboard: result !== null,
-      counts: result?.counts ?? null,
+      counts: globalCounts,
       section,
       searchState: search.trim() ? "set" : "empty",
     });
-  }, [result, search, section, view.authLoading, view.initialLoading, view.refetching]);
+  }, [adminToken, globalCounts, profilesQuery.status, result, search, section]);
 
   async function runAction(
     profileId: string,
@@ -330,17 +359,15 @@ export function MemberVerificationAdminSection() {
             Kurasi onboarding member baru sebelum akses room dan fitur internal dibuka.
           </p>
         </div>
-        {result ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            <Stat label="Needs Update" value={result.counts.needsUpdate} tone="sky" />
-            <Stat label="Pending" value={result.counts.pendingReview} tone="amber" />
-            <Stat label="Profile Updates" value={result.counts.profileUpdates} tone="amber" />
-            <Stat label="Needs Review" value={result.counts.needsReview} tone="sky" />
-            <Stat label="Verified" value={result.counts.verified} tone="emerald" />
-            <Stat label="Rejected" value={result.counts.rejected} tone="rose" />
-            <Stat label="Banned" value={result.counts.banned} />
-          </div>
-        ) : null}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <Stat label="Needs Update" value={globalCounts.needsUpdate} tone="sky" />
+          <Stat label="Pending" value={globalCounts.pendingReview} tone="amber" />
+          <Stat label="Profile Updates" value={globalCounts.profileUpdates} tone="amber" />
+          <Stat label="Needs Review" value={globalCounts.needsReview} tone="sky" />
+          <Stat label="Verified" value={globalCounts.verified} tone="emerald" />
+          <Stat label="Rejected" value={globalCounts.rejected} tone="rose" />
+          <Stat label="Banned" value={globalCounts.banned} />
+        </div>
       </div>
 
       <label className="relative mt-4 block">
@@ -371,21 +398,29 @@ export function MemberVerificationAdminSection() {
         ))}
       </div>
 
-      {view.refetching ? (
+      {searchState === "debouncing" ? (
         <p className="mt-4 text-xs font-semibold text-[var(--ink-muted)]">
-          Memperbarui data verifikasi member...
+          Menyiapkan pencarian member...
         </p>
       ) : null}
 
-      {view.initialLoading ? <VerificationLoadingState authLoading={view.authLoading} /> : null}
+      {bodyIsLoading ? <VerificationLoadingState authLoading={adminToken === null} /> : null}
 
-      {!view.initialLoading && result && section !== "diagnostics" && activeRows.length === 0 ? (
+      {bodyHasError ? (
+        <SearchErrorState onRetry={retrySearch} onClearSearch={clearSearch} />
+      ) : null}
+
+      {!bodyIsLoading && !bodyHasError && searchState === "no_results" ? (
+        <SearchEmptyState keyword={debouncedSearch} onClearSearch={clearSearch} />
+      ) : null}
+
+      {!bodyIsLoading && !bodyHasError && result && section !== "diagnostics" && searchState === "idle" && activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">
-          {debouncedSearch ? `Tidak ada member yang cocok dengan “${debouncedSearch}”.` : "Belum ada member pada kategori ini."}
+          Belum ada member pada kategori ini.
         </p>
       ) : null}
 
-      {!view.initialLoading && result && section === "updates" && activeRows.length > 0 ? (
+      {!bodyIsLoading && !bodyHasError && result && section === "updates" && activeRows.length > 0 ? (
         <div className="mt-4 space-y-3">
           {(activeRows as VerificationProfileUpdateRequest[]).map((request) => (
             <ProfileUpdateRequestCard
@@ -398,7 +433,8 @@ export function MemberVerificationAdminSection() {
         </div>
       ) : null}
 
-      {!view.initialLoading &&
+      {!bodyIsLoading &&
+      !bodyHasError &&
       result &&
       section !== "diagnostics" &&
       section !== "updates" &&
@@ -416,7 +452,7 @@ export function MemberVerificationAdminSection() {
         </div>
       ) : null}
 
-      {!view.initialLoading && section === "diagnostics" && result ? (
+      {!bodyIsLoading && !bodyHasError && section === "diagnostics" && result ? (
         <LegacyRolloutPanel
           report={result.rolloutReport}
           diagnostics={result.diagnostics}
@@ -426,7 +462,7 @@ export function MemberVerificationAdminSection() {
         />
       ) : null}
 
-      {!view.initialLoading && section !== "diagnostics" && nextCursor ? (
+      {!bodyIsLoading && !bodyHasError && section !== "diagnostics" && searchState !== "no_results" && nextCursor ? (
         <button
           type="button"
           className="soft-button-secondary mt-4 text-xs"
@@ -674,6 +710,39 @@ function VerificationLoadingState({ authLoading }: { authLoading: boolean }) {
           <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
           <div className="h-3 animate-pulse rounded bg-[var(--line)]" />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function SearchEmptyState({ keyword, onClearSearch }: { keyword: string; onClearSearch: () => void }) {
+  return (
+    <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-secondary)]">
+      <p>Tidak ada member yang cocok dengan “{keyword}” di bucket ini.</p>
+      <button type="button" onClick={onClearSearch} className="soft-button-secondary mt-3 text-xs">
+        Hapus pencarian
+      </button>
+    </div>
+  );
+}
+
+function SearchErrorState({
+  onRetry,
+  onClearSearch,
+}: {
+  onRetry: () => void;
+  onClearSearch: () => void;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+      <p>Pencarian member gagal dimuat. Coba lagi atau hapus pencarian.</p>
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={onRetry} className="soft-button-secondary text-xs">
+          Coba Lagi
+        </button>
+        <button type="button" onClick={onClearSearch} className="soft-button-secondary text-xs">
+          Hapus pencarian
+        </button>
       </div>
     </div>
   );

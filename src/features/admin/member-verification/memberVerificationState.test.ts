@@ -4,6 +4,7 @@ import {
   MEMBER_VERIFICATION_ERROR_MESSAGE,
   getSectionRows,
   normalizeVerificationDashboard,
+  resolveMemberVerificationSearchState,
   resolveVerificationDashboardView,
 } from "./memberVerificationState";
 
@@ -226,14 +227,54 @@ describe("member verification admin view state", () => {
     expect(JSON.stringify(dashboard)).not.toContain("user_raw_should_not_render");
   });
 
-  it("returns null for paginated page results to allow fallback to lastGoodDashboard", () => {
-    const pageResult = {
-      rows: [],
-      nextCursor: "next_cursor_token",
-      isDone: false,
-      capped: false,
-    };
-    const dashboard = normalizeVerificationDashboard(pageResult);
-    expect(dashboard).toBeNull();
+  it("resolves every search lifecycle state without a silent empty body", () => {
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "Daddy",
+        debouncedSearch: "",
+        queryStatus: "success",
+        rowCount: 0,
+      }),
+    ).toBe("debouncing");
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "Daddy",
+        debouncedSearch: "Daddy",
+        queryStatus: "pending",
+        rowCount: 0,
+      }),
+    ).toBe("loading");
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "Daddy",
+        debouncedSearch: "Daddy",
+        queryStatus: "success",
+        rowCount: 1,
+      }),
+    ).toBe("results");
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "missing",
+        debouncedSearch: "missing",
+        queryStatus: "success",
+        rowCount: 0,
+      }),
+    ).toBe("no_results");
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "Daddy",
+        debouncedSearch: "Daddy",
+        queryStatus: "error",
+        rowCount: 0,
+      }),
+    ).toBe("error");
+    expect(
+      resolveMemberVerificationSearchState({
+        search: "",
+        debouncedSearch: "",
+        queryStatus: "success",
+        rowCount: 0,
+      }),
+    ).toBe("idle");
   });
 });

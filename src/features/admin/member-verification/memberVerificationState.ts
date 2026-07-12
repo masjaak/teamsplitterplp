@@ -131,6 +131,76 @@ export type MemberVerificationDebugState = {
   searchState: "empty" | "set";
 };
 
+export type MemberVerificationSearchState =
+  | "idle"
+  | "debouncing"
+  | "loading"
+  | "results"
+  | "no_results"
+  | "error";
+
+export type MemberVerificationProfilesPage = {
+  rows: unknown[];
+  nextCursor: string | null;
+  isDone: boolean;
+  capped: boolean;
+};
+
+export function resolveMemberVerificationSearchState({
+  search,
+  debouncedSearch,
+  queryStatus,
+  rowCount,
+}: {
+  search: string;
+  debouncedSearch: string;
+  queryStatus: "pending" | "success" | "error";
+  rowCount: number;
+}): MemberVerificationSearchState {
+  if (!search) return "idle";
+  if (search !== debouncedSearch) return "debouncing";
+  if (queryStatus === "error") return "error";
+  if (queryStatus === "pending") return "loading";
+  return rowCount > 0 ? "results" : "no_results";
+}
+
+export function isMemberVerificationProfilesPage(
+  input: unknown,
+): input is MemberVerificationProfilesPage {
+  return (
+    isRecord(input) &&
+    Array.isArray(input.rows) &&
+    (typeof input.nextCursor === "string" || input.nextCursor === null) &&
+    typeof input.isDone === "boolean" &&
+    typeof input.capped === "boolean"
+  );
+}
+
+export function buildMemberVerificationPageDashboard({
+  counts,
+  page,
+  section,
+}: {
+  counts: VerificationDashboard["counts"];
+  page: MemberVerificationProfilesPage;
+  section: Exclude<SectionId, "diagnostics">;
+}): VerificationDashboard {
+  const profiles = normalizeProfileArray(page.rows);
+  const profileUpdates = normalizeProfileUpdateArray(page.rows);
+  return {
+    counts,
+    needsUpdate: section === "update" ? profiles : [],
+    pendingReview: section === "pending" ? profiles : [],
+    profileUpdates: section === "updates" ? profileUpdates : [],
+    needsReview: section === "needs" ? profiles : [],
+    verified: section === "verified" ? profiles : [],
+    rejected: section === "rejected" ? profiles : [],
+    banned: section === "banned" ? profiles : [],
+    rolloutReport: null,
+    diagnostics: null,
+  };
+}
+
 const VERIFICATION_STATUSES = new Set<VerificationStatus>([
   "pending_review",
   "verified_member",

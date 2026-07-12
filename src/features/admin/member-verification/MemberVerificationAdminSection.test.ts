@@ -16,4 +16,12 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).not.toContain("firstSectionWithResults");
     expect(src).toContain("Cari nama, nickname, ID MLBB, Discord, atau WhatsApp...");
   });
+
+  it("keeps global count cards and visible search lifecycle states without scoped anyApi", () => {
+    expect(src).toContain("resolveMemberVerificationSearchState");
+    expect(src).toContain("Tidak ada member yang cocok dengan “{keyword}” di bucket ini.");
+    expect(src).toContain("Pencarian member gagal dimuat. Coba lagi atau hapus pencarian.");
+    expect(src).toContain("<Stat label=\"Verified\" value={globalCounts.verified}");
+    expect(src).not.toContain("anyApi");
+  });
 });

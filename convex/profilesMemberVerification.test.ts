@@ -38,6 +38,22 @@ describe("member verification search matching", () => {
     });
   });
 
+  it("normalizes MLBB ID separators and searches the authorized identity fields only", () => {
+    expect(findMemberVerificationSearchMatch(adam as never, "310 (123)-59")).toMatchObject({
+      field: "mlbbId",
+      kind: "exact",
+    });
+    expect(findMemberVerificationSearchMatch(adam as never, "31012")).toMatchObject({
+      field: "mlbbId",
+      kind: "prefix",
+    });
+    expect(findMemberVerificationSearchMatch(adam as never, "adam wa")).toMatchObject({
+      field: "whatsappName",
+      kind: "exact",
+    });
+    expect(findMemberVerificationSearchMatch(adam as never, "jawa barat")).toBeNull();
+  });
+
   it("does not match unrelated fields or expose internal identifiers", () => {
     expect(findMemberVerificationSearchMatch(adam as never, "verified member")).toBeNull();
     expect(findMemberVerificationSearchMatch(adam as never, "user_raw_should_not_render")).toBeNull();

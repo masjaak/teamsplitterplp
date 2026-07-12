@@ -124,6 +124,88 @@ describe("Phase 4A bounded admin reads", () => {
     expect(JSON.stringify(result.rows)).not.toContain("private-clerk-");
   });
 
+  it("returns a stable, bucket-scoped search page for normalized MLBB IDs", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("profiles", {
+        clerkUserId: "private-daddy",
+        displayName: "Daddy Display",
+        whatsappName: "Daddy WA",
+        ingameNickname: "Daddy",
+        mobileLegendId: "00123-456 (789)",
+        mainRole: "Mid",
+        currentRank: "Mythic",
+        memberStatus: "verified_member",
+        participationStatus: "active",
+        allowNotifications: true,
+        calendarConnected: false,
+        registrationMode: "solo",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.insert("profiles", {
+        clerkUserId: "private-other-bucket",
+        displayName: "Daddy Other Bucket",
+        whatsappName: "Other WA",
+        ingameNickname: "Daddy",
+        mobileLegendId: "00123456789",
+        mainRole: "Mid",
+        currentRank: "Mythic",
+        memberStatus: "needs_review",
+        participationStatus: "active",
+        allowNotifications: true,
+        calendarConnected: false,
+        registrationMode: "solo",
+        createdAt: now + 1,
+        updatedAt: now + 1,
+      });
+    });
+
+    const idResult = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "00123 456-789",
+      pageSize: 25,
+    });
+    expect(idResult).toMatchObject({ nextCursor: null, isDone: true, capped: false });
+    expect(idResult.rows).toHaveLength(1);
+    expect(idResult.rows[0]?.displayName).toBe("Daddy Display");
+
+    const nicknameResult = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "daddy",
+      pageSize: 25,
+    });
+    expect(nicknameResult.rows.map((row) => row.displayName)).toEqual(["Daddy Display"]);
+
+    const emptyResult = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "guaranteed-missing",
+      pageSize: 25,
+    });
+    expect(emptyResult).toMatchObject({ rows: [], nextCursor: null, isDone: true, capped: false });
+  });
+
+  it("handles malformed search cursors with a stable empty page", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedProfiles(t, 1);
+
+    await expect(
+      t.query(api.profiles.listMemberVerificationProfiles, {
+        adminToken: ADMIN_TOKEN,
+        section: "verified",
+        search: "verified",
+        cursor: "search:not-a-number",
+        pageSize: 25,
+      }),
+    ).resolves.toMatchObject({ rows: [], nextCursor: null, isDone: true, capped: false });
+  });
+
   it("keeps verification bucket counts separately authorized", async () => {
     const t = createTest();
     await seedProfiles(t, 3);

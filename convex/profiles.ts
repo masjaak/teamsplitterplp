@@ -812,16 +812,15 @@ type VerificationSearchField =
   | "mlbbNickname"
   | "whatsappName"
   | "discordUsername"
-  | "username"
-  | "province"
-  | "city"
-  | "role"
-  | "rank";
+  | "username";
 type VerificationSearchKind = "exact" | "prefix" | "token" | "substring";
 
-function normalizeVerificationSearchValue(value: string, compact = false) {
-  const normalized = value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-  return compact ? normalized.replace(/[\s\-()]/g, "") : normalized.replace(/^@/, "");
+function normalizeVerificationSearchValue(value: string) {
+  return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ").replace(/^@/, "");
+}
+
+function normalizeMlbbId(value: string) {
+  return value.normalize("NFKC").trim().replace(/[\s\-()]/g, "");
 }
 
 export function findMemberVerificationSearchMatch(
@@ -830,7 +829,7 @@ export function findMemberVerificationSearchMatch(
 ): { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null {
   const search = normalizeVerificationSearchValue(input);
   if (!search) return { field: "displayName", kind: "substring", score: 0 };
-  const compactSearch = normalizeVerificationSearchValue(input, true);
+  const normalizedMlbbId = normalizeMlbbId(input);
   const fields: Array<[VerificationSearchField, string | undefined, number, boolean?]> = [
     ["mlbbId", row.mobileLegendId, 0, true],
     ["displayName", row.displayName, 10],
@@ -838,16 +837,12 @@ export function findMemberVerificationSearchMatch(
     ["whatsappName", row.whatsappName, 30],
     ["discordUsername", row.discordUsername, 40],
     ["username", row.plpUsername, 50],
-    ["province", row.province, 80],
-    ["city", row.cityOrRegency, 90],
-    ["role", row.mainRole, 100],
-    ["rank", row.currentRank, 110],
   ];
   let best: { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null = null;
   for (const [field, value, priority, compact] of fields) {
     if (!value) continue;
-    const candidate = normalizeVerificationSearchValue(value, compact);
-    const needle = compact ? compactSearch : search;
+    const candidate = compact ? normalizeMlbbId(value) : normalizeVerificationSearchValue(value);
+    const needle = compact ? normalizedMlbbId : search;
     const kind =
       candidate === needle
         ? "exact"
@@ -1046,20 +1041,26 @@ export const listMemberVerificationProfiles = query({
     ),
     cursor: v.optional(v.string()),
     pageSize: v.optional(v.number()),
+    requestKey: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     if (args.section) {
       const pageSize = Math.min(Math.max(args.pageSize ?? 25, 1), 50);
       const search = (args.search ?? "").trim().toLowerCase();
-      const paginationOpts = { numItems: pageSize, cursor: args.cursor ?? null };
+      const emptyPage = () => ({ rows: [], nextCursor: null, isDone: true, capped: false });
 
       if (args.section === "updates") {
-        const result = await ctx.db
-          .query("profileUpdateRequests")
-          .withIndex("by_status", (q) => q.eq("status", "pending"))
-          .order("desc")
-          .paginate(paginationOpts);
+        let result;
+        try {
+          result = await ctx.db
+            .query("profileUpdateRequests")
+            .withIndex("by_status", (q) => q.eq("status", "pending"))
+            .order("desc")
+            .paginate({ numItems: pageSize, cursor: args.cursor ?? null });
+        } catch {
+          return emptyPage();
+        }
         const rows = (
           await Promise.all(
             (result.page as ProfileUpdateRequestDoc[]).map(async (request) => {
@@ -1099,10 +1100,9 @@ export const listMemberVerificationProfiles = query({
       const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
 
       const rows: MemberVerificationAdminProfile[] = [];
-      const searchOffset = search && args.cursor?.startsWith("search:")
-        ? Number(args.cursor.slice("search:".length))
-        : 0;
-      const cursorTimestamp = search ? null : (args.cursor ? Number(args.cursor) : null);
+      const searchOffset = search ? parseMemberVerificationSearchOffset(args.cursor) : 0;
+      const cursorTimestamp = search ? null : parseMemberVerificationTimestampCursor(args.cursor);
+      if (searchOffset === null || cursorTimestamp === undefined) return emptyPage();
       let lastScannedUpdatedAt = cursorTimestamp;
 
       let query = ctx.db.query("profiles");
@@ -1173,7 +1173,7 @@ export const listMemberVerificationProfiles = query({
         rows,
         nextCursor,
         isDone,
-        capped: search && scanned.length === scanLimit,
+        capped: Boolean(search) && scanned.length === scanLimit,
       };
     }
 
@@ -1194,6 +1194,20 @@ export const listMemberVerificationProfiles = query({
     });
   },
 });
+
+function parseMemberVerificationSearchOffset(cursor: string | undefined): number | null {
+  if (!cursor) return 0;
+  if (!cursor.startsWith("search:")) return null;
+  const offset = Number(cursor.slice("search:".length));
+  return Number.isSafeInteger(offset) && offset >= 0 ? offset : null;
+}
+
+function parseMemberVerificationTimestampCursor(cursor: string | undefined): number | null | undefined {
+  if (!cursor) return null;
+  if (!/^\d+$/.test(cursor)) return undefined;
+  const timestamp = Number(cursor);
+  return Number.isSafeInteger(timestamp) ? timestamp : undefined;
+}
 
 export const getMemberVerificationCounts = query({
   args: { adminToken: v.string() },
