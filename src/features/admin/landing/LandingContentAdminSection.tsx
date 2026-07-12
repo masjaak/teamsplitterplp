@@ -974,7 +974,7 @@ function UpcomingEventSlideEditor({
         <div>
           <AssetImagePreview
             label={displayName}
-            imageUrl={slide.imageUrl}
+            imageUrl={slide.imageUrl ?? null}
             recommendedRatio="16:7"
           />
           {!slide.hasImage ? (

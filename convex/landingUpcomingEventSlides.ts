@@ -39,6 +39,37 @@ export type UpcomingEventSlideLike = {
   imageUrl?: string | null;
 };
 
+export type PublicUpcomingEventSlide = {
+  id: string;
+  slideKey: string;
+  label: string;
+  description: string;
+  altText: string;
+  caption: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export function normalizePublicUpcomingEventSlide(
+  slide: UpcomingEventSlideLike,
+): PublicUpcomingEventSlide {
+  const slideKey = slide.slideKey ?? slide.slotKey;
+  return {
+    id: slideKey,
+    slideKey,
+    label: slide.label,
+    description: slide.description ?? "",
+    altText: slide.altText,
+    caption: slide.caption ?? null,
+    imageUrl: slide.imageUrl ?? null,
+    sortOrder: slide.sortOrder ?? 0,
+    createdAt: slide.createdAt,
+    updatedAt: slide.updatedAt,
+  };
+}
+
 export function isUpcomingEventSlide(
   slide: Pick<UpcomingEventSlideLike, "slotKey" | "slideKey" | "sectionKey">,
 ) {

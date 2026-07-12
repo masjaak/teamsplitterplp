@@ -7,6 +7,7 @@ import {
   selectPublicUpcomingEventSlides,
   canActivateUpcomingEventSlide,
   buildUpcomingEventInitializationPlan,
+  normalizePublicUpcomingEventSlide,
   type UpcomingEventSlideLike,
 } from "./landingUpcomingEventSlides";
 
@@ -110,6 +111,34 @@ describe("selectPublicUpcomingEventSlides", () => {
     expect(selectPublicUpcomingEventSlides(slides).map((slide) => slide.id)).toEqual(
       slides.slice(0, 8).map((slide) => slide.id),
     );
+  });
+});
+
+describe("normalizePublicUpcomingEventSlide", () => {
+  it("uses a deterministic opaque key and nulls optional public fields", () => {
+    expect(
+      normalizePublicUpcomingEventSlide({
+        id: "internal-document-id",
+        slotKey: "upcoming_event_charity_match",
+        label: "Charity Match",
+        altText: "Banner",
+        isActive: true,
+        createdAt: 1,
+        updatedAt: 2,
+        hasImage: true,
+      }),
+    ).toEqual({
+      id: "upcoming_event_charity_match",
+      slideKey: "upcoming_event_charity_match",
+      label: "Charity Match",
+      description: "",
+      altText: "Banner",
+      caption: null,
+      imageUrl: null,
+      sortOrder: 0,
+      createdAt: 1,
+      updatedAt: 2,
+    });
   });
 });
 

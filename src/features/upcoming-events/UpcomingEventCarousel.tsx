@@ -18,7 +18,7 @@ export type PublicUpcomingEventSlide = {
   description: string;
   altText: string;
   caption: string | null;
-  imageUrl: string;
+  imageUrl: string | null;
   sortOrder: number;
 };
 

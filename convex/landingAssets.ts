@@ -19,6 +19,7 @@ import {
   buildUpcomingEventInitializationPlan,
   canActivateUpcomingEventSlide,
   isUpcomingEventSlide,
+  normalizePublicUpcomingEventSlide,
   reorderUpcomingEventSlides as reorderUpcomingEventSlideRows,
   selectPublicUpcomingEventSlides,
   sortUpcomingEventSlides,
@@ -468,18 +469,7 @@ export const listUpcomingEventPublic = query({
           (await ctx.db.query("landingImageAssets").take(16)) as LandingAssetRow[],
         );
     const resolved = await Promise.all(rows.map((row) => resolveUpcomingEventSlide(ctx, row)));
-    return selectPublicUpcomingEventSlides(resolved).map((slide) => ({
-      id: slide.slideKey,
-      slideKey: slide.slideKey,
-      label: slide.label,
-      description: slide.description ?? "",
-      altText: slide.altText,
-      caption: slide.caption ?? null,
-      imageUrl: slide.imageUrl,
-      sortOrder: slide.sortOrder ?? 0,
-      createdAt: slide.createdAt,
-      updatedAt: slide.updatedAt,
-    }));
+    return selectPublicUpcomingEventSlides(resolved).map(normalizePublicUpcomingEventSlide);
   },
 });
 
