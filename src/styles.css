@@ -5741,6 +5741,11 @@ select.dialog-input option {
   background: #111f32;
 }
 
+.upcoming-mobile-caption,
+.upcoming-mobile-sheet {
+  display: none;
+}
+
 .upcoming-detail-section {
   margin-top: 42px;
 }
@@ -5925,12 +5930,73 @@ select.dialog-input option {
   }
 
   .upcoming-carousel-slide {
-    min-height: 320px;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
     border-radius: 24px;
   }
 
+  .upcoming-carousel-overlay,
   .upcoming-carousel-copy {
-    width: 100%;
+    display: none;
+  }
+
+  .upcoming-mobile-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    border: 0;
+    padding: 0;
+    color: var(--ink);
+    background: transparent;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .upcoming-mobile-caption span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .upcoming-mobile-caption:focus-visible {
+    border-radius: 8px;
+    outline: 2px solid var(--action);
+    outline-offset: 3px;
+  }
+
+  .upcoming-mobile-chevron {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--ink-muted);
+  }
+
+  .upcoming-carousel-wrap {
+    gap: 10px;
+  }
+
+  .upcoming-carousel-dots {
+    gap: 6px;
+    margin-top: -2px;
+  }
+
+  .upcoming-carousel-dot {
+    width: 8px;
+    height: 4px;
+  }
+
+  .upcoming-carousel-dot[data-active="true"] {
+    width: 18px;
+  }
+
+  .upcoming-mobile-sheet {
+    display: block;
   }
 
   .upcoming-carousel-cta,
