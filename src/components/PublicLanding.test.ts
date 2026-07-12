@@ -11,6 +11,11 @@ const navSource = readFileSync(
 );
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const homeRoute = readFileSync(new URL("../routes/index.tsx", import.meta.url), "utf8");
+const memberHomeSource = readFileSync(new URL("./HomeTab.tsx", import.meta.url), "utf8");
+const publicUpcomingSource = readFileSync(
+  new URL("../features/upcoming-events/UpcomingEventCarousel.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("PublicLanding content contract", () => {
   it("keeps the public landing focused on PLP editorial sports community value", () => {
@@ -42,6 +47,17 @@ describe("PublicLanding content contract", () => {
     expect(source).toContain("safeUpcomingEventSlides.length > 0");
     expect(source).toContain("slides={safeUpcomingEventSlides}");
     expect(source).not.toContain("UPCOMING_EVENT_ITEMS");
+  });
+
+  it("keeps the approved public overlay separate from the member-home card presentation", () => {
+    expect(publicUpcomingSource).toContain("upcoming-carousel-overlay");
+    expect(publicUpcomingSource).toContain("upcoming-carousel-copy");
+    expect(publicUpcomingSource).toContain("upcoming-liquid-pill");
+    expect(publicUpcomingSource).not.toContain("data-home-event-title-row");
+    expect(memberHomeSource).toContain('data-home-upcoming-card="memberHome"');
+    expect(memberHomeSource).toContain("data-home-event-title-row");
+    expect(memberHomeSource).not.toContain('data-home-slide-copy="event"');
+    expect(memberHomeSource).not.toContain("upcoming-liquid-pill");
   });
 
   it("renders the required A through I editorial sections in order", () => {

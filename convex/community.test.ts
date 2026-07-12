@@ -10,6 +10,7 @@ import {
   buildChampionShowcaseSlide,
   buildUpcomingEventSlide,
   reorderSlidesByIds,
+  selectMemberHomeUpcomingEvents,
   selectPublicChampionShowcases,
   selectPublicUpcomingEvents,
   toggleSlideActive,
@@ -73,6 +74,30 @@ describe("community homepage slide helpers", () => {
 
     expect(selectPublicUpcomingEvents([inactive, imageless, expired, visible], now)).toEqual([
       expect.objectContaining({ id: "visible" }),
+    ]);
+  });
+
+  it("keeps member-home fallbacks reachable without showing inactive or expired slides", () => {
+    const now = Date.parse("2026-07-10T00:00:00Z");
+    const cases = [
+      { id: "active", title: "Active", imageUrl: "/active.png", isActive: true, sortOrder: 3 },
+      { id: "missing-image", title: "Poster fallback", imageUrl: null, isActive: true, sortOrder: 1 },
+      { id: "missing-title", title: "", imageUrl: "/untitled.png", isActive: true, sortOrder: 2 },
+      { id: "inactive", title: "Inactive", imageUrl: "/inactive.png", isActive: false, sortOrder: 0 },
+      {
+        id: "expired",
+        title: "Expired",
+        imageUrl: "/expired.png",
+        isActive: true,
+        sortOrder: 4,
+        endsAt: now - 1,
+      },
+    ].map((slide) => buildUpcomingEventSlide(slide, now));
+
+    expect(selectMemberHomeUpcomingEvents(cases, now).map((slide) => slide.id)).toEqual([
+      "missing-image",
+      "missing-title",
+      "active",
     ]);
   });
 

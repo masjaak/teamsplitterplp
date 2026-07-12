@@ -38,8 +38,8 @@ import { InstallAppPrompt } from "./InstallAppPrompt";
 import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
 import {
   isExternalHomepageHref,
+  selectMemberHomeUpcomingEvents,
   selectPublicChampionShowcases,
-  selectPublicUpcomingEvents,
 } from "@/lib/homepage-slides";
 import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
 
@@ -250,44 +250,6 @@ function includesHomepageSlideText(
   );
 }
 
-function isGenericUpcomingEventText(value: string | null | undefined): boolean {
-  const normalized = normalizeHomepageSlideText(value);
-  return (
-    normalized === "upcoming event" ||
-    normalized === "upcoming events" ||
-    normalized === "event" ||
-    normalized.startsWith("upcoming event ")
-  );
-}
-
-function getUpcomingEventOverlayCopy(slide: HomeUpcomingEventSlide): {
-  badge: string | null;
-  title: string;
-  subtitle: string | null;
-} {
-  const badge = slide.badge?.trim() || null;
-  const rawTitle = slide.title.trim();
-  const rawSubtitle = slide.subtitle?.trim() || null;
-  const shouldPromoteSubtitle =
-    Boolean(rawSubtitle) &&
-    !isSameHomepageSlideText(rawSubtitle, rawTitle) &&
-    ((badge && isSameHomepageSlideText(rawTitle, badge)) || isGenericUpcomingEventText(rawTitle));
-  const title = shouldPromoteSubtitle && rawSubtitle ? rawSubtitle : rawTitle;
-  const subtitle =
-    !shouldPromoteSubtitle &&
-    rawSubtitle &&
-    !isSameHomepageSlideText(rawSubtitle, title) &&
-    !isSameHomepageSlideText(rawSubtitle, badge)
-      ? rawSubtitle
-      : null;
-  const compactBadge =
-    badge && !isGenericUpcomingEventText(badge) && !isSameHomepageSlideText(badge, title)
-      ? badge
-      : null;
-
-  return { badge: compactBadge, title, subtitle };
-}
-
 function getChampionShowcaseOverlayCopy(slide: HomeChampionShowcaseSlide): {
   seasonLabel: string;
   label: string;
@@ -334,7 +296,7 @@ export function HomeTab() {
     settings?.sosmedLinks && settings.sosmedLinks.length > 0
       ? settings.sosmedLinks
       : DEFAULT_SOSMED;
-  const upcomingEvents = selectPublicUpcomingEvents(settings?.upcomingEvents ?? []);
+  const upcomingEvents = selectMemberHomeUpcomingEvents(settings?.upcomingEvents ?? []);
   const championShowcases = selectPublicChampionShowcases(settings?.championShowcases ?? []);
   const champPhoto = settings?.championPhotoUrl ?? null;
   const storedChampionTeam = settings?.championTeamName?.trim() ?? "";
@@ -421,6 +383,7 @@ export function HomeTab() {
               slides={upcomingEvents}
               ariaLabel="Upcoming event carousel"
               getDotLabel={(slide) => `Tampilkan slide ${slide.title}`}
+              indicatorVariant="memberHomeEvent"
               renderSlide={(slide) => <HomeUpcomingEventCard slide={slide} />}
             />
           </section>
@@ -700,54 +663,79 @@ export function HomeTab() {
 }
 
 function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
-  const copy = getUpcomingEventOverlayCopy(slide);
+  const title = slide.title.trim() || "Upcoming Event";
 
   return (
-    <article className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[#132537] shadow-[0_14px_28px_rgba(15,23,42,0.12)] sm:rounded-[26px]">
-      <div className="relative aspect-[16/9] w-full">
+    <article
+      className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_8px_20px_rgba(15,23,42,0.08)] sm:rounded-[26px]"
+      data-home-upcoming-card="memberHome"
+    >
+      <div
+        className="relative aspect-[16/9] w-full overflow-hidden bg-[#132537]"
+        data-home-event-media="true"
+      >
         <HomepageSlideMedia
           imageUrl={slide.imageUrl}
           mobileImageUrl={slide.mobileImageUrl}
-          alt={slide.title}
-          fallbackLabel={slide.title}
+          alt={title}
+          fallbackLabel={title}
           kind="event"
         />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,13,20,0.03)_0%,rgba(8,13,20,0.08)_34%,rgba(8,13,20,0.34)_58%,rgba(8,13,20,0.82)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-[56%] bg-[radial-gradient(circle_at_bottom,rgba(15,23,42,0.18),transparent_68%)]" />
-        <div
-          className="relative z-10 flex h-full flex-col justify-end p-3 pb-9 text-white sm:p-4 sm:pb-10 md:p-5 md:pb-11"
-          data-home-slide-copy="event"
-        >
-          <div className="flex max-w-[74%] flex-col gap-1 sm:max-w-[70%] sm:gap-1.5 md:max-w-[68%]">
-            {copy.badge && (
-              <span
-                className="inline-flex w-fit rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold leading-none tracking-[0.14em] uppercase text-white/82 ring-1 ring-white/16 backdrop-blur-[2px] sm:px-2.5 sm:text-[11px]"
-                data-home-slide-badge="event"
-              >
-                {copy.badge}
-              </span>
-            )}
-            <h3
-              className="line-clamp-2 max-w-[18ch] text-[1rem] font-extrabold leading-[1.12] tracking-[-0.015em] sm:text-[1.3rem] md:text-[1.55rem]"
-              data-home-slide-title="event"
-            >
-              {copy.title}
-            </h3>
-            {copy.subtitle && (
-              <p
-                className="hidden max-w-[26ch] line-clamp-2 text-[12px] leading-[1.2] text-white/72 min-[390px]:block sm:max-w-[30ch] sm:text-[13px] md:text-[14px]"
-                data-home-slide-subtitle="event"
-              >
-                {copy.subtitle}
-              </p>
-            )}
-          </div>
-          {slide.ctaHref && slide.ctaLabel && (
-            <HomepageSlideCta href={slide.ctaHref} label={slide.ctaLabel} />
-          )}
-        </div>
       </div>
+      <HomeUpcomingEventTitleRow title={title} href={slide.ctaHref} />
     </article>
+  );
+}
+
+function HomeUpcomingEventTitleRow({ title, href }: { title: string; href: string | null }) {
+  const className =
+    "flex h-12 min-w-0 items-center gap-3 px-4 text-left text-[15px] font-semibold text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--action)] sm:text-base";
+  const content = (
+    <>
+      <span className="truncate min-w-0 flex-1">{title}</span>
+      <ChevronRight
+        className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+        aria-hidden="true"
+        data-home-event-chevron="true"
+      />
+    </>
+  );
+
+  if (!href) {
+    return (
+      <div
+        className="flex h-12 min-w-0 items-center px-4 text-[15px] font-semibold text-[var(--ink)] sm:text-base"
+        data-home-event-title-row="informational"
+      >
+        <span className="truncate min-w-0 flex-1">{title}</span>
+      </div>
+    );
+  }
+
+  if (isExternalHomepageHref(href)) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        aria-label={`Buka ${title}`}
+        data-home-event-title-row="action"
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      to={href}
+      className={className}
+      aria-label={`Buka ${title}`}
+      data-home-event-title-row="action"
+    >
+      {content}
+    </Link>
   );
 }
 
@@ -851,7 +839,9 @@ function HomepageSlideMedia({
       <img
         src={imageUrl}
         alt={alt}
-        className="absolute inset-0 h-full w-full object-cover"
+        className={
+          "absolute inset-0 h-full w-full " + (kind === "event" ? "object-contain" : "object-cover")
+        }
         loading="lazy"
         onError={() => setFailed(true)}
       />

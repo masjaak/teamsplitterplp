@@ -65,7 +65,7 @@ describe("HomepageAutoCarousel indicators", () => {
 
   it("places the indicator wrapper inside Carousel without the old external margin", () => {
     const carouselStart = source.indexOf("<Carousel");
-    const selectorStart = source.indexOf('data-home-carousel-placement="inside"');
+    const selectorStart = source.indexOf("data-home-carousel-placement={");
     const carouselEnd = source.indexOf("</Carousel>", carouselStart);
     expect(carouselStart).toBeGreaterThan(-1);
     expect(selectorStart).toBeGreaterThan(carouselStart);
@@ -80,8 +80,25 @@ describe("HomepageAutoCarousel indicators", () => {
     expect(source).toContain("}, 5000);");
   });
 
-  it("keeps Upcoming Event and Champion Showcase on the same shared component and safe area", () => {
+  it("supports member-home event dots inside the poster without changing the default carousel", () => {
+    expect(source).toContain('indicatorVariant?: "default" | "memberHomeEvent"');
+    expect(source).toContain('data-home-carousel-variant={indicatorVariant}');
+    expect(source).toContain("bottom-[60px]");
+    expect(source).toContain("h-11 w-11");
+    expect(source).toContain("rounded-full bg-[var(--action)]");
+    expect(source).toContain("rounded-full bg-white/70");
+    expect(homeSource).toContain('indicatorVariant="memberHomeEvent"');
+  });
+
+  it("syncs the active dot after swipe/select and preserves reduced-motion behavior", () => {
+    expect(source).toContain("setActiveIndex(api.selectedScrollSnap())");
+    expect(source).toContain('api.on("select", syncSelected)');
+    expect(source).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(source).toContain("prefersReducedMotion");
+  });
+
+  it("keeps Upcoming Event and Champion Showcase on the same shared carousel shell", () => {
     expect(homeSource.match(/<HomepageAutoCarousel/g)).toHaveLength(2);
-    expect(homeSource.match(/pb-9 text-white sm:p-4 sm:pb-10 md:p-5 md:pb-11/g)).toHaveLength(2);
+    expect(homeSource.match(/indicatorVariant="memberHomeEvent"/g)).toHaveLength(1);
   });
 });

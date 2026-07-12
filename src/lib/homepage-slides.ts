@@ -252,6 +252,24 @@ export function selectPublicUpcomingEvents(
   );
 }
 
+export function selectMemberHomeUpcomingEvents(
+  slides: Array<UpcomingEventSlideResolved | null | undefined> | null | undefined,
+  now = Date.now(),
+): UpcomingEventSlideResolved[] {
+  const list = Array.isArray(slides) ? slides : [];
+  return sortSlidesByOrder(
+    list
+      .filter((slide): slide is UpcomingEventSlideResolved => Boolean(slide))
+      .map((slide) => buildUpcomingEventSlide(slide, now))
+      .filter(
+        (slide) =>
+          slide.isActive &&
+          !(slide.startsAt !== null && slide.endsAt !== null && slide.endsAt < slide.startsAt) &&
+          !(slide.endsAt !== null && slide.endsAt < now),
+      ),
+  );
+}
+
 export function selectPublicChampionShowcases(
   slides: Array<ChampionShowcaseSlideResolved | null | undefined> | null | undefined,
 ): ChampionShowcaseSlideResolved[] {

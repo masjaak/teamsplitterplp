@@ -171,6 +171,50 @@ describe("HomeTab homepage content", () => {
     expect(html).toContain("Agenda yang lagi disiapin");
   });
 
+  it("keeps member-home event poster artwork unobstructed and moves the title below it", () => {
+    const html = renderHomeTab({
+      settings: {
+        ...baseSettings,
+        upcomingEvents: [
+          {
+            id: "event-1",
+            title: "Season 8 Grand Final dengan judul yang sangat panjang",
+            subtitle: "Description that must stay out of the poster",
+            imageUrl: "https://cdn.example.com/event-1.png",
+            mobileImageUrl: null,
+            badge: "Final Night",
+            ctaLabel: "Lihat detail",
+            ctaHref: "/jadwal",
+            isActive: true,
+            sortOrder: 1,
+            startsAt: null,
+            endsAt: null,
+          },
+        ],
+      },
+    });
+
+    const mediaIndex = html.indexOf('data-home-event-media="true"');
+    const titleRowIndex = html.indexOf('data-home-event-title-row="action"');
+
+    expect(mediaIndex).toBeGreaterThan(-1);
+    expect(titleRowIndex).toBeGreaterThan(mediaIndex);
+    expect(html).toContain('data-home-upcoming-card="memberHome"');
+    expect(html).toContain('class="truncate');
+    expect(html).toContain("h-12");
+    expect(html).toContain("object-contain");
+    expect(html).toContain('href="/jadwal"');
+    expect(html).toContain('aria-label="Buka Season 8 Grand Final dengan judul yang sangat panjang"');
+    expect(html).toContain('data-home-event-chevron="true"');
+    expect(html).not.toContain('data-home-slide-copy="event"');
+    expect(html).not.toContain('data-home-slide-badge="event"');
+    expect(html).not.toContain('data-home-slide-subtitle="event"');
+    expect(html).not.toContain('data-home-slide-cta="true"');
+    expect(html).not.toContain("Description that must stay out of the poster");
+    expect(html).not.toContain("Final Night");
+    expect(html).not.toContain("Lihat detail");
+  });
+
   it("renders a static upcoming event card when only one slide exists", () => {
     const html = renderHomeTab({
       settings: {
@@ -239,7 +283,7 @@ describe("HomeTab homepage content", () => {
     expect(html).toContain('data-home-carousel-dots="true"');
   });
 
-  it("keeps homepage carousel copy wrappers compact for event and champion slides", () => {
+  it("keeps the member event row and champion overlay independently compact", () => {
     const html = renderHomeTab({
       settings: {
         ...baseSettings,
@@ -277,32 +321,30 @@ describe("HomeTab homepage content", () => {
       },
     });
 
-    expect(html).toContain('data-home-slide-copy="event"');
+    expect(html).toContain('data-home-event-title-row="action"');
     expect(html).toContain('data-home-slide-copy="champion"');
-    expect(html).toContain('data-home-slide-title="event"');
+    expect(html).not.toContain('data-home-slide-title="event"');
     expect(html).toContain('data-home-slide-title="champion"');
     expect(html).toContain("max-w-[74%]");
-    expect(html).toContain("text-[1rem]");
     expect(html).toContain("text-[1.06rem]");
-    expect(html).toContain("hidden max-w-[26ch] line-clamp-2");
     expect(html).toContain("hidden max-w-[26ch] line-clamp-1");
     expect(html).toContain("min-[390px]:block");
   });
 
-  it("uses a distinct compact event title instead of repeating the same badge copy", () => {
+  it("renders no fake interaction or chevron when an event has no action", () => {
     const html = renderHomeTab({
       settings: {
         ...baseSettings,
         upcomingEvents: [
           {
             id: "event-1",
-            title: "CHARITY MATCH",
-            subtitle: "Charity Match oleh Tim Anomali",
+            title: "Informational Event",
+            subtitle: "Extra detail",
             imageUrl: "https://cdn.example.com/event-1.png",
             mobileImageUrl: null,
-            badge: "CHARITY MATCH",
-            ctaLabel: "Lihat detail",
-            ctaHref: "/jadwal",
+            badge: "Category",
+            ctaLabel: null,
+            ctaHref: null,
             isActive: true,
             sortOrder: 1,
             startsAt: null,
@@ -312,13 +354,12 @@ describe("HomeTab homepage content", () => {
       },
     });
 
-    expect(html).toMatch(/data-home-slide-badge="event"[^>]*>CHARITY MATCH</);
-    expect(html).toMatch(
-      /data-home-slide-title="event"[^>]*>Charity Match oleh Tim Anomali</,
-    );
-    expect(html).not.toMatch(
-      /data-home-slide-subtitle="event"[^>]*>Charity Match oleh Tim Anomali</,
-    );
+    expect(html).toContain('data-home-event-title-row="informational"');
+    expect(html).not.toContain('data-home-event-title-row="action"');
+    expect(html).not.toContain('data-home-event-chevron="true"');
+    expect(html).not.toContain('aria-label="Buka Informational Event"');
+    expect(html).not.toContain("Extra detail");
+    expect(html).not.toContain("Category");
   });
 
   it("falls back to a compact champion label when the admin title repeats the team name", () => {
@@ -391,14 +432,14 @@ describe("HomeTab homepage content", () => {
     expect(html).not.toContain('data-home-upcoming-section="true"');
   });
 
-  it("ignores active slides without images instead of crashing the homepage", () => {
+  it("uses controlled poster and title fallbacks for incomplete active slides", () => {
     const html = renderHomeTab({
       settings: {
         ...baseSettings,
         upcomingEvents: [
           {
             id: "event-1",
-            title: "Imageless",
+            title: "",
             subtitle: null,
             imageUrl: null,
             mobileImageUrl: null,
@@ -415,7 +456,11 @@ describe("HomeTab homepage content", () => {
     });
 
     expect(html).toContain("Halo, Bapak Test");
-    expect(html).not.toContain('data-home-upcoming-section="true"');
+    expect(html).toContain('data-home-upcoming-section="true"');
+    expect(html).toContain('data-home-event-media="true"');
+    expect(html).toContain("Upcoming Event");
+    expect(html).toContain('data-home-event-title-row="informational"');
+    expect(html).toContain("lucide-calendar");
   });
 
   it("does not render a broken CTA when href is empty", () => {
