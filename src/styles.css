@@ -5530,8 +5530,8 @@ select.dialog-input option {
 }
 
 .upcoming-carousel-wrap {
+  position: relative;
   display: grid;
-  gap: 14px;
 }
 
 .upcoming-carousel-slide {
@@ -5539,7 +5539,9 @@ select.dialog-input option {
   min-height: clamp(300px, 39vw, 500px);
   border-radius: 30px;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: #0f1722;
+  box-shadow: 0 20px 48px rgba(3, 10, 20, 0.24);
 }
 
 .upcoming-carousel-image,
@@ -5599,24 +5601,28 @@ select.dialog-input option {
 .upcoming-carousel-overlay {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(7, 12, 20, 0.9) 0%, rgba(7, 12, 20, 0.62) 44%, rgba(7, 12, 20, 0.18) 100%),
-    linear-gradient(180deg, rgba(7, 12, 20, 0.12) 0%, rgba(7, 12, 20, 0.72) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(7, 12, 20, 0) 42%,
+    rgba(7, 12, 20, 0.18) 65%,
+    rgba(7, 12, 20, 0.72) 100%
+  );
 }
 
 .upcoming-carousel-copy {
-  position: relative;
+  position: absolute;
+  left: 0;
+  bottom: 46px;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  width: min(100%, 620px);
-  min-height: 100%;
-  padding: clamp(24px, 4vw, 40px);
+  width: min(calc(100% - 32px), 520px);
+  padding: clamp(24px, 3vw, 34px);
   color: #fff;
 }
 
 .upcoming-carousel-chip,
+.upcoming-liquid-pill,
 .upcoming-detail-badge {
   display: inline-flex;
   align-items: center;
@@ -5629,44 +5635,47 @@ select.dialog-input option {
   text-transform: uppercase;
 }
 
-.upcoming-carousel-slide[data-tone="warm"] .upcoming-carousel-chip,
+.upcoming-liquid-pill {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 8px 24px rgba(3, 10, 20, 0.14);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
 .upcoming-detail-card[data-tone="warm"] .upcoming-detail-badge {
   color: #3e1d0a;
   background: #ffcc94;
 }
 
-.upcoming-carousel-slide[data-tone="prestige"] .upcoming-carousel-chip,
 .upcoming-detail-card[data-tone="prestige"] .upcoming-detail-badge {
   color: #dcecff;
   background: rgba(143, 191, 255, 0.16);
 }
 
 .upcoming-carousel-copy h2 {
-  margin-top: 14px;
-  font-size: clamp(2rem, 4vw, 3.25rem);
+  margin-top: 12px;
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
   font-weight: 950;
-  line-height: 0.94;
-  letter-spacing: -0.04em;
+  line-height: 1;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
 }
 
 .upcoming-carousel-subtitle {
-  margin-top: 10px;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: clamp(1rem, 1.35vw, 1.15rem);
-  font-weight: 700;
-  line-height: 1.45;
-}
-
-.upcoming-carousel-description {
   display: -webkit-box;
-  margin-top: 12px;
+  margin-top: 10px;
+  max-width: 44ch;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: clamp(0.92rem, 1.05vw, 1rem);
-  line-height: 1.68;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: clamp(0.9rem, 1vw, 1rem);
+  font-weight: 600;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .upcoming-carousel-cta,
@@ -5718,18 +5727,29 @@ select.dialog-input option {
 }
 
 .upcoming-carousel-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(8, 15, 25, 0.2);
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .upcoming-carousel-dot {
-  width: 11px;
-  height: 11px;
+  width: 8px;
+  height: 6px;
   border: 0;
   border-radius: 999px;
-  background: rgba(19, 26, 36, 0.2);
+  background: rgba(255, 255, 255, 0.42);
   cursor: pointer;
   transition:
     width 140ms,
@@ -5737,11 +5757,11 @@ select.dialog-input option {
 }
 
 .upcoming-carousel-dot[data-active="true"] {
-  width: 30px;
-  background: #111f32;
+  width: 22px;
+  background: rgba(255, 255, 255, 0.92);
 }
 
-.upcoming-mobile-caption,
+.upcoming-mobile-content,
 .upcoming-mobile-sheet {
   display: none;
 }
@@ -5932,7 +5952,9 @@ select.dialog-input option {
   .upcoming-carousel-slide {
     min-height: 0;
     aspect-ratio: 16 / 9;
-    border-radius: 24px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .upcoming-carousel-overlay,
@@ -5940,33 +5962,67 @@ select.dialog-input option {
     display: none;
   }
 
-  .upcoming-mobile-caption {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 44px;
-    border: 0;
-    padding: 0;
-    color: var(--ink);
-    background: transparent;
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 1.25;
-    text-align: left;
-    cursor: pointer;
+  .upcoming-carousel-wrap {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    background: #0d1928;
+    box-shadow: 0 18px 42px rgba(3, 10, 20, 0.24);
   }
 
-  .upcoming-mobile-caption span {
-    min-width: 0;
+  .upcoming-mobile-content {
+    display: grid;
+    justify-items: start;
+    padding: 16px 16px 12px;
+    color: #fff;
+  }
+
+  .upcoming-mobile-content h3 {
+    width: 100%;
+    margin-top: 12px;
     overflow: hidden;
+    color: #fff;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .upcoming-mobile-caption:focus-visible {
-    border-radius: 8px;
-    outline: 2px solid var(--action);
+  .upcoming-mobile-content > p {
+    display: -webkit-box;
+    margin-top: 8px;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .upcoming-mobile-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-top: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    padding: 9px 14px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .upcoming-mobile-cta:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.9);
     outline-offset: 3px;
   }
 
@@ -5977,13 +6033,15 @@ select.dialog-input option {
     color: var(--ink-muted);
   }
 
-  .upcoming-carousel-wrap {
-    gap: 10px;
-  }
-
   .upcoming-carousel-dots {
+    position: static;
     gap: 6px;
-    margin-top: -2px;
+    padding: 0 16px 16px;
+    border: 0;
+    background: transparent;
+    transform: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .upcoming-carousel-dot {

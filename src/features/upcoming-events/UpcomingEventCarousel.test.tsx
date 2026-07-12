@@ -25,8 +25,9 @@ describe("UpcomingEventCarousel", () => {
   it("renders one slide statically without carousel dots", () => {
     const html = renderToStaticMarkup(<UpcomingEventCarousel slides={[slide("one", 0)]} />);
     expect(html).toContain("Slide one");
-    expect(html).toContain("upcoming-mobile-caption");
-    expect(html).toContain('aria-label="Lihat detail Slide one"');
+    expect(html).toContain("upcoming-mobile-content");
+    expect(html).toContain("upcoming-liquid-pill");
+    expect(html).toContain("Lihat Detail");
     expect(html).not.toContain("upcoming-carousel-dots");
     expect(html).not.toContain("Slide selector");
   });
@@ -39,19 +40,28 @@ describe("UpcomingEventCarousel", () => {
     expect(html).toContain("Slide two");
     expect(html).toContain("Slide three");
     expect(html).toContain("upcoming-carousel-dots");
-    expect(html).toContain("upcoming-mobile-chevron");
+    expect(html).toContain("upcoming-mobile-cta");
     expect(html).toContain('aria-label="Lihat detail Slide one"');
   });
 
-  it("keeps desktop overlay content while mobile CSS removes it from the poster", () => {
+  it("uses a restrained desktop overlay, liquid-glass pill, and in-frame dots", () => {
     const html = renderToStaticMarkup(<UpcomingEventCarousel slides={[slide("one", 0)]} />);
     const styles = readFileSync(resolve(__dirname, "../../styles.css"), "utf8");
 
     expect(html).toContain("upcoming-carousel-overlay");
     expect(html).toContain("upcoming-carousel-copy");
-    expect(styles).toContain(".upcoming-mobile-caption");
-    expect(styles).toContain(".upcoming-carousel-overlay,");
-    expect(styles).toContain(".upcoming-carousel-copy {\n    display: none;");
+    expect(html).toContain("upcoming-liquid-pill");
+    expect(styles).toContain("backdrop-filter: blur(14px) saturate(140%)");
+    expect(styles).toContain(".upcoming-carousel-dots {\n  position: absolute;");
+    expect(styles).not.toContain("rgba(7, 12, 20, 0.9)");
+  });
+
+  it("uses a two-area mobile card with poster, content body, and light CTA", () => {
+    const styles = readFileSync(resolve(__dirname, "../../styles.css"), "utf8");
+
+    expect(styles).toContain(".upcoming-mobile-content");
+    expect(styles).toContain(".upcoming-mobile-cta");
+    expect(styles).toContain("-webkit-line-clamp: 2");
     expect(styles).toContain("aspect-ratio: 16 / 9");
     expect(readFileSync(resolve(__dirname, "UpcomingEventCarousel.tsx"), "utf8")).toContain(
       "prefers-reduced-motion: reduce",

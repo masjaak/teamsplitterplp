@@ -32,6 +32,10 @@ function slideTitle(slide: PublicUpcomingEventSlide): string {
   return typeof slide.label === "string" && slide.label.trim() ? slide.label.trim() : "Upcoming Event";
 }
 
+function slideSummary(slide: PublicUpcomingEventSlide): string {
+  return slide.caption?.trim() || slide.description?.trim() || "Detail event akan diumumkan segera.";
+}
+
 function UpcomingEventSlideCard({
   slide,
   index,
@@ -69,12 +73,9 @@ function UpcomingEventSlideCard({
       )}
       <div className="upcoming-carousel-overlay" />
       <div className="upcoming-carousel-copy">
-        <span className="upcoming-carousel-chip">Upcoming Event</span>
+        <span className="upcoming-carousel-chip upcoming-liquid-pill">Upcoming Event</span>
         <h2>{title}</h2>
-        {slide.caption ? <p className="upcoming-carousel-subtitle">{slide.caption}</p> : null}
-        {slide.description ? (
-          <p className="upcoming-carousel-description">{slide.description}</p>
-        ) : null}
+        <p className="upcoming-carousel-subtitle">{slideSummary(slide)}</p>
       </div>
     </article>
   );
@@ -186,16 +187,21 @@ export function UpcomingEventCarousel({
         </Carousel>
       )}
 
-      <button
-        ref={detailTriggerRef}
-        type="button"
-        className="upcoming-mobile-caption"
-        aria-label={`Lihat detail ${slideTitle(activeSlide)}`}
-        onClick={() => setDrawerOpen(true)}
-      >
-        <span>{slideTitle(activeSlide)}</span>
-        <ChevronRight className="upcoming-mobile-chevron" aria-hidden="true" />
-      </button>
+      <div className="upcoming-mobile-content">
+        <span className="upcoming-liquid-pill">Upcoming Event</span>
+        <h3>{slideTitle(activeSlide)}</h3>
+        <p>{slideSummary(activeSlide)}</p>
+        <button
+          ref={detailTriggerRef}
+          type="button"
+          className="upcoming-mobile-cta"
+          aria-label={`Lihat detail ${slideTitle(activeSlide)}`}
+          onClick={() => setDrawerOpen(true)}
+        >
+          <span>Lihat Detail</span>
+          <ChevronRight className="upcoming-mobile-chevron" aria-hidden="true" />
+        </button>
+      </div>
 
       {safeSlides.length > 1 ? (
         <div className="upcoming-carousel-dots" aria-label="Slide selector">
