@@ -212,13 +212,14 @@ function RootComponent() {
 
   useEffect(() => {
     if (typeof document === "undefined") return;
+    if (!clientMounted) return;
     document.documentElement.dataset.plpHydrated = "true";
     try {
       window.sessionStorage.removeItem("plp-sw-recovered");
     } catch {
       // Non-fatal: recovery only needs best-effort session storage.
     }
-  }, []);
+  }, [clientMounted]);
 
   useEffect(() => {
     return registerPlpServiceWorker();

@@ -154,7 +154,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
           returnByValue: true,
         });
         state = JSON.parse(evaluation.result?.value ?? '{"text":"","hydrated":false}');
-        if (state.hydrated) break;
+        if (state.hydrated && state.text.trim()) break;
       }
       await delay(200);
     }
