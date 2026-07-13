@@ -153,7 +153,7 @@ export function MemberVerificationAdminSection() {
   }, [pageResult]);
   const result = useMemo(() => {
     if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
-    if (!pageResult) return null;
+    if (!pageResult) return normalizeVerificationDashboard(queryResult);
     return buildMemberVerificationPageDashboard({
       counts: globalCounts,
       page: { ...pageResult, rows: [...pageResult.rows, ...extraRows] },

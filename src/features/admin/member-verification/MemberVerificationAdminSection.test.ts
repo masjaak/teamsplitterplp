@@ -24,4 +24,8 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).toContain("<Stat label=\"Verified\" value={globalCounts.verified}");
     expect(src).not.toContain("anyApi");
   });
+
+  it("renders the legacy production dashboard when the paginated response is unavailable", () => {
+    expect(src).toContain("if (!pageResult) return normalizeVerificationDashboard(queryResult);");
+  });
 });
