@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useConvex, useQuery_experimental } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -123,22 +123,21 @@ export function MemberVerificationAdminSection() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const countsQuery = useQuery_experimental({
-    query: api.profiles.getMemberVerificationCounts,
-    args: adminToken ? { adminToken } : "skip",
-  });
-  const profilesQuery = useQuery_experimental({
-    query: api.profiles.listMemberVerificationProfiles,
-    args: adminToken
+  const counts = useQuery(
+    api.profiles.getMemberVerificationCounts,
+    adminToken ? { adminToken } : "skip",
+  );
+  const queryResult = useQuery(
+    api.profiles.listMemberVerificationProfiles,
+    adminToken
       ? section === "diagnostics"
         ? { adminToken, limit: 2_000, requestKey }
         : { adminToken, section, search: debouncedSearch || undefined, pageSize: 25, requestKey }
       : "skip",
-  });
-  const counts = countsQuery.status === "success" ? countsQuery.data : null;
+  );
+  const profilesQueryStatus = queryResult === undefined ? "pending" : "success";
   if (counts) lastKnownCountsRef.current = counts;
   const globalCounts = counts ?? lastKnownCountsRef.current ?? EMPTY_COUNTS;
-  const queryResult = profilesQuery.status === "success" ? profilesQuery.data : undefined;
   const pageResult = isMemberVerificationProfilesPage(queryResult) ? queryResult : null;
   const queryKey = `${section}\u0000${debouncedSearch}`;
   currentQueryKeyRef.current = queryKey;
@@ -170,15 +169,14 @@ export function MemberVerificationAdminSection() {
         : resolveMemberVerificationSearchState({
             search: search.trim(),
             debouncedSearch,
-            queryStatus: profilesQuery.status,
+            queryStatus: profilesQueryStatus,
             rowCount: activeRows.length,
           });
   const bodyIsLoading =
     section === "diagnostics"
-      ? profilesQuery.status === "pending"
-      : searchState === "loading" || (searchState === "idle" && profilesQuery.status === "pending");
-  const bodyHasError =
-    section === "diagnostics" ? profilesQuery.status === "error" : searchState === "error";
+      ? profilesQueryStatus === "pending"
+      : searchState === "loading" || (searchState === "idle" && profilesQueryStatus === "pending");
+  const bodyHasError = searchState === "error";
 
   function clearSearch() {
     setSearch("");
@@ -222,13 +220,13 @@ export function MemberVerificationAdminSection() {
   useEffect(() => {
     setLatestMemberVerificationDebugState({
       functionName: "profiles.listMemberVerificationProfiles",
-      queryState: adminToken === null ? "auth-loading" : profilesQuery.status === "pending" ? "query-loading" : "ready",
+      queryState: adminToken === null ? "auth-loading" : profilesQueryStatus === "pending" ? "query-loading" : "ready",
       hasDashboard: result !== null,
       counts: globalCounts,
       section,
       searchState: search.trim() ? "set" : "empty",
     });
-  }, [adminToken, globalCounts, profilesQuery.status, result, search, section]);
+  }, [adminToken, globalCounts, profilesQueryStatus, result, search, section]);
 
   async function runAction(
     profileId: string,

@@ -28,4 +28,9 @@ describe("MemberVerificationAdminSection", () => {
   it("renders the legacy production dashboard when the paginated response is unavailable", () => {
     expect(src).toContain("if (!pageResult) return normalizeVerificationDashboard(queryResult);");
   });
+
+  it("uses the stable Convex subscription so list results cannot resolve into a blank state", () => {
+    expect(src).toContain('import { useConvex, useQuery } from "convex/react";');
+    expect(src).not.toContain("useQuery_experimental");
+  });
 });
