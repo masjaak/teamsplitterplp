@@ -230,6 +230,14 @@ describe("member verification admin view state", () => {
   it("resolves every search lifecycle state without a silent empty body", () => {
     expect(
       resolveMemberVerificationSearchState({
+        search: "",
+        debouncedSearch: "",
+        queryStatus: "error",
+        rowCount: 0,
+      }),
+    ).toBe("error");
+    expect(
+      resolveMemberVerificationSearchState({
         search: "Daddy",
         debouncedSearch: "",
         queryStatus: "success",

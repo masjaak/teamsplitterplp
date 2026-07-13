@@ -157,9 +157,9 @@ export function resolveMemberVerificationSearchState({
   queryStatus: "pending" | "success" | "error";
   rowCount: number;
 }): MemberVerificationSearchState {
+  if (queryStatus === "error") return "error";
   if (!search) return "idle";
   if (search !== debouncedSearch) return "debouncing";
-  if (queryStatus === "error") return "error";
   if (queryStatus === "pending") return "loading";
   return rowCount > 0 ? "results" : "no_results";
 }
@@ -230,7 +230,6 @@ export function getLatestMemberVerificationDebugState() {
 export function normalizeVerificationDashboard(input: unknown): VerificationDashboard | null {
   if (!isRecord(input)) return null;
   if ("rows" in input && !("counts" in input)) return null;
-
 
   const needsUpdate = dedupeProfilesById([
     ...normalizeProfileArray(input.needsUpdate ?? input.legacy),
@@ -434,7 +433,9 @@ function normalizeStatus(input: unknown): VerificationStatus {
   return "needs_update";
 }
 
-function normalizeCurrentMemberStatus(input: unknown): Exclude<VerificationStatus, "needs_update"> | null {
+function normalizeCurrentMemberStatus(
+  input: unknown,
+): Exclude<VerificationStatus, "needs_update"> | null {
   if (
     input === "pending_review" ||
     input === "verified_member" ||
