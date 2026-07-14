@@ -18,8 +18,8 @@ describe("MemberVerificationAdminSection", () => {
   });
 
   it("keeps global count cards and visible search lifecycle states without scoped anyApi", () => {
-    expect(src).toContain("resolveMemberVerificationSearchState");
-    expect(src).toContain("Tidak ada member yang cocok dengan “{keyword}” di bucket ini.");
+    expect(src).toContain("resolveMemberVerificationLifecycle");
+    expect(src).toContain("Tidak ada member yang cocok dengan “{keyword}” di kategori ini.");
     expect(src).toContain("Pencarian member gagal dimuat. Coba lagi atau hapus pencarian.");
     expect(src).toContain('<Stat label="Verified" value={globalCounts.verified}');
     expect(src).not.toContain("anyApi");
@@ -49,5 +49,19 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).toContain("{globalCounts ? (");
     expect(src).toContain("Memuat ringkasan verifikasi...");
     expect(src).toContain("Ringkasan verifikasi gagal dimuat.");
+  });
+
+  it("shows load-more only for an explicit matching continuation with rendered rows", () => {
+    expect(src).toContain("pageResult.hasMore");
+    expect(src).toContain("activeRows.length > 0");
+    expect(src).toContain("mergeMemberVerificationRows");
+    expect(src).not.toContain('searchState !== "no_results"');
+    expect(src).toContain('lifecycle.rows === "ready" || lifecycle.rows === "search_results"');
+  });
+
+  it("discards stale pages and never silently returns a blank section", () => {
+    expect(src).toContain("currentQueryKeyRef.current !== requestQueryKey");
+    expect(src).toContain("rowsAreRenderable");
+    expect(src).toContain('return (\n    <section className="soft-card');
   });
 });

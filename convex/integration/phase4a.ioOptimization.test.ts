@@ -122,6 +122,24 @@ describe("Phase 4A bounded admin reads", () => {
     expect(result.rows).toHaveLength(25);
     expect(result.isDone).toBe(false);
     expect(JSON.stringify(result.rows)).not.toContain("private-clerk-");
+    const second = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      pageSize: 25,
+      cursor: result.nextCursor ?? undefined,
+    });
+    const third = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      pageSize: 25,
+      cursor: second.nextCursor ?? undefined,
+    });
+    expect(second).toMatchObject({ rows: expect.any(Array), hasMore: true, totalMatched: 60 });
+    expect(third).toMatchObject({ hasMore: false, nextCursor: null, totalMatched: 60 });
+    expect(
+      new Set([...result.rows, ...second.rows, ...third.rows].map((row) => String(row.profileId)))
+        .size,
+    ).toBe(60);
   });
 
   it("returns a stable, bucket-scoped search page for normalized MLBB IDs", async () => {
@@ -129,7 +147,7 @@ describe("Phase 4A bounded admin reads", () => {
     await seedAdmin(t);
     await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("profiles", {
+      const daddyProfileId = await ctx.db.insert("profiles", {
         clerkUserId: "private-daddy",
         displayName: "Daddy Display",
         whatsappName: "Daddy WA",
@@ -138,12 +156,22 @@ describe("Phase 4A bounded admin reads", () => {
         mainRole: "Mid",
         currentRank: "Mythic",
         memberStatus: "verified_member",
+        plpUsername: "legacy-daddy",
         participationStatus: "active",
         allowNotifications: true,
         calendarConnected: false,
         registrationMode: "solo",
         createdAt: now,
         updatedAt: now,
+      });
+      await ctx.db.insert("signedUsers", {
+        clerkUserId: "private-daddy",
+        username: "current-daddy",
+        profileId: daddyProfileId,
+        createdAt: now,
+        updatedAt: now,
+        lastSeenAt: now,
+        appLastOpenedAt: now,
       });
       await ctx.db.insert("profiles", {
         clerkUserId: "private-other-bucket",
@@ -169,7 +197,13 @@ describe("Phase 4A bounded admin reads", () => {
       search: "00123 456-789",
       pageSize: 25,
     });
-    expect(idResult).toMatchObject({ nextCursor: null, isDone: true, capped: false });
+    expect(idResult).toMatchObject({
+      nextCursor: null,
+      hasMore: false,
+      isDone: true,
+      capped: false,
+      totalMatched: 1,
+    });
     expect(idResult.rows).toHaveLength(1);
     expect(idResult.rows[0]?.displayName).toBe("Daddy Display");
 
@@ -181,13 +215,30 @@ describe("Phase 4A bounded admin reads", () => {
     });
     expect(nicknameResult.rows.map((row) => row.displayName)).toEqual(["Daddy Display"]);
 
+    for (const username of ["@current-daddy", "legacy-daddy"]) {
+      const usernameResult = await t.query(api.profiles.listMemberVerificationProfiles, {
+        adminToken: ADMIN_TOKEN,
+        section: "verified",
+        search: username,
+        pageSize: 25,
+      });
+      expect(usernameResult.rows.map((row) => row.displayName)).toEqual(["Daddy Display"]);
+    }
+
     const emptyResult = await t.query(api.profiles.listMemberVerificationProfiles, {
       adminToken: ADMIN_TOKEN,
       section: "verified",
       search: "guaranteed-missing",
       pageSize: 25,
     });
-    expect(emptyResult).toMatchObject({ rows: [], nextCursor: null, isDone: true, capped: false });
+    expect(emptyResult).toMatchObject({
+      rows: [],
+      nextCursor: null,
+      hasMore: false,
+      isDone: true,
+      capped: false,
+      totalMatched: 0,
+    });
   });
 
   it("handles malformed search cursors with a stable empty page", async () => {
@@ -203,19 +254,144 @@ describe("Phase 4A bounded admin reads", () => {
         cursor: "search:not-a-number",
         pageSize: 25,
       }),
-    ).resolves.toMatchObject({ rows: [], nextCursor: null, isDone: true, capped: false });
+    ).resolves.toMatchObject({
+      rows: [],
+      nextCursor: null,
+      hasMore: false,
+      isDone: true,
+      capped: false,
+      totalMatched: 0,
+    });
   });
 
   it("keeps verification bucket counts separately authorized", async () => {
     const t = createTest();
     await seedProfiles(t, 3);
-    await expect(t.query(api.profiles.getMemberVerificationCounts, { adminToken: "" })).rejects.toThrow(
-      "Akses admin ditolak.",
-    );
+    await expect(
+      t.query(api.profiles.getMemberVerificationCounts, { adminToken: "" }),
+    ).rejects.toThrow("Akses admin ditolak.");
     await seedAdmin(t);
     await expect(
       t.query(api.profiles.getMemberVerificationCounts, { adminToken: ADMIN_TOKEN }),
     ).resolves.toMatchObject({ verified: 3 });
+  });
+
+  it("rejects invalid admin sessions for the active bucket query", async () => {
+    const t = createTest();
+    await seedProfiles(t, 1);
+    await expect(
+      t.query(api.profiles.listMemberVerificationProfiles, {
+        adminToken: "signed-in-but-not-admin",
+        section: "verified",
+        pageSize: 25,
+      }),
+    ).rejects.toThrow("Akses admin ditolak.");
+  });
+
+  it("keeps count and first-page rows identical for canonical legacy classification", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      for (let index = 0; index < 7; index += 1) {
+        await ctx.db.insert("profiles", {
+          clerkUserId: `legacy-${index}`,
+          displayName: `Legacy ${index}`,
+          whatsappName: `Legacy ${index}`,
+          ingameNickname: `legacy-${index}`,
+          mobileLegendId: `000${index}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + index,
+          updatedAt: now + index,
+        });
+      }
+    });
+    const counts = await t.query(api.profiles.getMemberVerificationCounts, {
+      adminToken: ADMIN_TOKEN,
+    });
+    const page = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "update",
+      pageSize: 25,
+    });
+    expect(counts.needsUpdate).toBe(7);
+    expect(page).toMatchObject({ totalMatched: counts.needsUpdate, hasMore: false });
+    expect(page.rows).toHaveLength(counts.needsUpdate);
+  });
+
+  it("paginates only the ranked matching search stream with stable ordering", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      for (let index = 0; index < 30; index += 1) {
+        await ctx.db.insert("profiles", {
+          clerkUserId: `matching-${index}`,
+          displayName: `Searchable Member ${index}`,
+          whatsappName: `Searchable ${index}`,
+          ingameNickname: `matching-${index}`,
+          mobileLegendId: `400${index}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          memberStatus: "verified_member",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + index,
+          updatedAt: now + index,
+        });
+        await ctx.db.insert("profiles", {
+          clerkUserId: `unrelated-${index}`,
+          displayName: `Unrelated Member ${index}`,
+          whatsappName: `Unrelated ${index}`,
+          ingameNickname: `unrelated-${index}`,
+          mobileLegendId: `500${index}`,
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          memberStatus: "verified_member",
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now + 100 + index,
+          updatedAt: now + 100 + index,
+        });
+      }
+    });
+    const first = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "searchable",
+      pageSize: 25,
+    });
+    const second = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "searchable",
+      pageSize: 25,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(first).toMatchObject({ hasMore: true, totalMatched: 30 });
+    expect(second).toMatchObject({ hasMore: false, nextCursor: null, totalMatched: 30 });
+    expect([...first.rows, ...second.rows]).toHaveLength(30);
+    expect(
+      [...first.rows, ...second.rows].every((row) => row.displayName?.startsWith("Searchable")),
+    ).toBe(true);
+    const repeated = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      search: "searchable",
+      pageSize: 25,
+    });
+    expect(repeated.rows.map((row) => row.profileId)).toEqual(
+      first.rows.map((row) => row.profileId),
+    );
   });
 
   it("paginates internally to avoid returning empty pages when matching records exist further down", async () => {
@@ -264,8 +440,8 @@ describe("Phase 4A bounded admin reads", () => {
         });
       }
 
-      // 15 verified (newest)
-      for (let i = 0; i < 15; i++) {
+      // More than the old raw scan limit: matching rows must still reach page one.
+      for (let i = 0; i < 175; i++) {
         await ctx.db.insert("profiles", {
           clerkUserId: `clerk-new-${i}`,
           displayName: `New Verified ${i}`,
@@ -293,6 +469,28 @@ describe("Phase 4A bounded admin reads", () => {
 
     expect(result.rows).toHaveLength(5);
     expect(result.rows[0].displayName).toContain("Needs Update");
+    expect(result).toMatchObject({ hasMore: false, nextCursor: null, totalMatched: 5 });
+  });
+
+  it("keys matching cursors to the selected bucket and normalized search", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedProfiles(t, 60);
+    const first = await t.query(api.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "verified",
+      pageSize: 25,
+    });
+    expect(first).toMatchObject({ hasMore: true, totalMatched: 60 });
+    expect(first.nextCursor).toBeTypeOf("string");
+    await expect(
+      t.query(api.profiles.listMemberVerificationProfiles, {
+        adminToken: ADMIN_TOKEN,
+        section: "needs",
+        cursor: first.nextCursor ?? undefined,
+        pageSize: 25,
+      }),
+    ).resolves.toMatchObject({ rows: [], nextCursor: null, hasMore: false, totalMatched: 0 });
   });
 });
 

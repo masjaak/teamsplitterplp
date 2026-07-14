@@ -10,8 +10,9 @@ import {
   buildMemberVerificationPageDashboard,
   getSectionRows,
   isMemberVerificationProfilesPage,
+  mergeMemberVerificationRows,
   normalizeVerificationDashboard,
-  resolveMemberVerificationSearchState,
+  resolveMemberVerificationLifecycle,
   setLatestMemberVerificationDebugState,
   type RolloutReport,
   type SectionId,
@@ -69,6 +70,20 @@ const EMPTY_COUNTS: VerificationDashboard["counts"] = {
   rejected: 0,
   banned: 0,
 };
+
+function getSectionCount(
+  counts: VerificationDashboard["counts"] | null,
+  section: SectionId,
+): number | null {
+  if (!counts || section === "diagnostics") return null;
+  if (section === "update") return counts.needsUpdate;
+  if (section === "pending") return counts.pendingReview;
+  if (section === "updates") return counts.profileUpdates;
+  if (section === "needs") return counts.needsReview;
+  if (section === "verified") return counts.verified;
+  if (section === "rejected") return counts.rejected;
+  return counts.banned;
+}
 
 export function MemberVerificationAdminSection() {
   const adminToken = getAdminToken();
@@ -164,39 +179,50 @@ export function MemberVerificationAdminSection() {
     if (countsQuery.status === "success") setManualCounts(null);
   }, [countsQuery.status]);
   useEffect(() => {
-    if (pageResult) setNextCursor(pageResult.nextCursor);
+    if (pageResult) setNextCursor(pageResult.hasMore ? pageResult.nextCursor : null);
   }, [pageResult]);
   const result = useMemo(() => {
     if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
     if (!pageResult) return normalizeVerificationDashboard(queryResult);
     return buildMemberVerificationPageDashboard({
       counts: globalCounts ?? EMPTY_COUNTS,
-      page: { ...pageResult, rows: [...pageResult.rows, ...extraRows] },
+      page: {
+        ...pageResult,
+        rows: mergeMemberVerificationRows(pageResult.rows, extraRows),
+      },
       section,
     });
   }, [extraRows, globalCounts, pageResult, queryResult, section]);
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
-  const activeMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
-  const searchState =
-    section === "diagnostics"
-      ? "idle"
-      : loadMoreError
-        ? "error"
-        : resolveMemberVerificationSearchState({
-            search: search.trim(),
-            debouncedSearch,
-            queryStatus: profilesQueryStatus,
-            rowCount: activeRows.length,
-          });
-  const bodyIsLoading =
-    retryingRows ||
-    (section === "diagnostics"
-      ? profilesQueryStatus === "pending"
-      : searchState === "loading" || (searchState === "idle" && profilesQueryStatus === "pending"));
-  const bodyHasError =
-    !retryingRows &&
-    (loadMoreError !== null ||
-      (profilesQuery.status === "error" && manualQueryResult === undefined));
+  const countsStatus =
+    countsRetryError || (countsQuery.status === "error" && manualCounts === null)
+      ? "error"
+      : retryingCounts
+        ? "pending"
+        : globalCounts
+          ? "success"
+          : countsQuery.status;
+  const rowsStatus =
+    loadMoreError || (profilesQuery.status === "error" && manualQueryResult === undefined)
+      ? "error"
+      : retryingRows
+        ? "pending"
+        : profilesQueryStatus;
+  const lifecycle = resolveMemberVerificationLifecycle({
+    countsStatus,
+    rowsStatus,
+    search: section === "diagnostics" ? "" : search.trim(),
+    debouncedSearch,
+    rowCount: activeRows.length,
+    bucketCount: getSectionCount(globalCounts, section),
+    loadingMore,
+  });
+  const bodyIsLoading = lifecycle.rows === "loading_rows" || lifecycle.rows === "loading_search";
+  const bodyHasError = lifecycle.rows === "rows_error" || lifecycle.rows === "search_error";
+  const rowsAreRenderable =
+    lifecycle.rows === "ready" ||
+    lifecycle.rows === "search_results" ||
+    lifecycle.rows === "loading_more";
 
   function clearSearch() {
     setSearch("");
@@ -224,7 +250,9 @@ export function MemberVerificationAdminSection() {
       if (currentQueryKeyRef.current !== requestQueryKey) return;
       setExtraRows([]);
       setManualQueryResult(next);
-      setNextCursor(isMemberVerificationProfilesPage(next) ? next.nextCursor : null);
+      setNextCursor(
+        isMemberVerificationProfilesPage(next) && next.hasMore ? next.nextCursor : null,
+      );
     } catch (error) {
       if (currentQueryKeyRef.current === requestQueryKey) {
         setLoadMoreError(error instanceof Error ? error : new Error("Pencarian gagal."));
@@ -265,8 +293,8 @@ export function MemberVerificationAdminSection() {
       if (!isMemberVerificationProfilesPage(next))
         throw new Error("Respons pencarian tidak valid.");
       if (currentQueryKeyRef.current !== requestQueryKey) return;
-      setExtraRows((rows) => [...rows, ...next.rows]);
-      setNextCursor(next.nextCursor);
+      setExtraRows((rows) => mergeMemberVerificationRows(rows, next.rows));
+      setNextCursor(next.hasMore ? next.nextCursor : null);
     } catch (error) {
       if (currentQueryKeyRef.current === requestQueryKey) {
         setLoadMoreError(error instanceof Error ? error : new Error("Pencarian gagal."));
@@ -432,12 +460,12 @@ export function MemberVerificationAdminSection() {
               <Stat label="Rejected" value={globalCounts.rejected} tone="rose" />
               <Stat label="Banned" value={globalCounts.banned} />
             </div>
-          ) : countsQuery.status === "pending" ? (
+          ) : lifecycle.counts === "loading_counts" ? (
             <p className="text-xs text-[var(--ink-muted)]" aria-busy="true">
               Memuat ringkasan verifikasi...
             </p>
           ) : null}
-          {(countsQuery.status === "error" && manualCounts === null) || countsRetryError ? (
+          {lifecycle.counts === "counts_error" ? (
             <CountErrorState retrying={retryingCounts} onRetry={() => void retryCountsQuery()} />
           ) : null}
         </div>
@@ -471,7 +499,7 @@ export function MemberVerificationAdminSection() {
         ))}
       </div>
 
-      {searchState === "debouncing" ? (
+      {lifecycle.rows === "debouncing_search" ? (
         <p className="mt-4 text-xs font-semibold text-[var(--ink-muted)]">
           Menyiapkan pencarian member...
         </p>
@@ -481,14 +509,14 @@ export function MemberVerificationAdminSection() {
 
       {bodyHasError ? (
         <SearchErrorState
-          searchActive={Boolean(search.trim())}
+          searchActive={lifecycle.rows === "search_error"}
           retrying={retryingRows}
           onRetry={() => void retryRows()}
           onClearSearch={clearSearch}
         />
       ) : null}
 
-      {!bodyIsLoading && !bodyHasError && searchState === "no_results" ? (
+      {!bodyIsLoading && !bodyHasError && lifecycle.rows === "no_results" ? (
         <SearchEmptyState keyword={debouncedSearch} onClearSearch={clearSearch} />
       ) : null}
 
@@ -496,13 +524,14 @@ export function MemberVerificationAdminSection() {
       !bodyHasError &&
       result &&
       section !== "diagnostics" &&
-      searchState === "idle" &&
+      lifecycle.rows === "ready" &&
       activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member pada kategori ini.</p>
       ) : null}
 
       {!bodyIsLoading &&
       !bodyHasError &&
+      rowsAreRenderable &&
       result &&
       section === "updates" &&
       activeRows.length > 0 ? (
@@ -520,6 +549,7 @@ export function MemberVerificationAdminSection() {
 
       {!bodyIsLoading &&
       !bodyHasError &&
+      rowsAreRenderable &&
       result &&
       section !== "diagnostics" &&
       section !== "updates" &&
@@ -550,16 +580,22 @@ export function MemberVerificationAdminSection() {
       {!bodyIsLoading &&
       !bodyHasError &&
       section !== "diagnostics" &&
-      searchState !== "no_results" &&
-      nextCursor ? (
+      activeRows.length > 0 &&
+      pageResult?.hasMore === true &&
+      nextCursor !== null &&
+      (lifecycle.rows === "ready" || lifecycle.rows === "search_results") ? (
         <button
           type="button"
           className="soft-button-secondary mt-4 text-xs"
-          disabled={loadingMore}
           onClick={() => void loadMore()}
         >
-          {loadingMore ? "Memuat…" : "Muat 25 lagi"}
+          Muat 25 lagi
         </button>
+      ) : null}
+      {lifecycle.rows === "loading_more" ? (
+        <p className="mt-4 text-xs font-semibold text-[var(--ink-muted)]" aria-busy="true">
+          Memuat halaman berikutnya...
+        </p>
       ) : null}
     </section>
   );
@@ -810,7 +846,7 @@ function SearchEmptyState({
 }) {
   return (
     <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-secondary)]">
-      <p>Tidak ada member yang cocok dengan “{keyword}” di bucket ini.</p>
+      <p>Tidak ada member yang cocok dengan “{keyword}” di kategori ini.</p>
       <button type="button" onClick={onClearSearch} className="soft-button-secondary mt-3 text-xs">
         Hapus pencarian
       </button>

@@ -6,6 +6,7 @@ import {
   buildMemberVerificationPatch,
   buildProfileUpdateApprovalPatch,
   buildProfileUpdateReviewRequest,
+  classifyMemberVerificationRow,
   hasCompleteVerificationSubmission,
 } from "./profiles";
 
@@ -18,7 +19,7 @@ describe("member verification search matching", () => {
     ingameNickname: "maddummy",
     ingameNicknameDisplay: "MadDummy",
     mobileLegendId: "310-123-59",
-    discordUsername: "@MadDummy",
+    discordUsername: "@adam-discord",
     plpUsername: "adamplp",
     memberStatus: "verified_member",
   };
@@ -38,6 +39,21 @@ describe("member verification search matching", () => {
     });
   });
 
+  it("ranks current and legacy usernames independently after exact identity fields", () => {
+    expect(
+      findMemberVerificationSearchMatch(adam as never, "@current-adam", {
+        currentUsername: "current-adam",
+        legacyUsername: "legacy-adam",
+      }),
+    ).toMatchObject({ field: "currentUsername", kind: "exact" });
+    expect(
+      findMemberVerificationSearchMatch(adam as never, "legacy-adam", {
+        currentUsername: "current-adam",
+        legacyUsername: "legacy-adam",
+      }),
+    ).toMatchObject({ field: "legacyUsername", kind: "exact" });
+  });
+
   it("normalizes MLBB ID separators and searches the authorized identity fields only", () => {
     expect(findMemberVerificationSearchMatch(adam as never, "310 (123)-59")).toMatchObject({
       field: "mlbbId",
@@ -54,9 +70,59 @@ describe("member verification search matching", () => {
     expect(findMemberVerificationSearchMatch(adam as never, "jawa barat")).toBeNull();
   });
 
+  it("matches every authorized text identity field case-insensitively", () => {
+    const cases = [
+      ["adam pratama", "displayName"],
+      ["MADDUMMY", "mlbbNickname"],
+      ["adam wa", "whatsappName"],
+      ["@ADAM-DISCORD", "discordUsername"],
+      ["adamplp", "legacyUsername"],
+    ] as const;
+    for (const [search, field] of cases) {
+      expect(findMemberVerificationSearchMatch(adam as never, search)).toMatchObject({ field });
+    }
+  });
+
+  it("orders exact matches before prefix, complete token, and substring matches", () => {
+    const scores = [
+      findMemberVerificationSearchMatch({ ...adam, displayName: "Adam" } as never, "adam")?.score,
+      findMemberVerificationSearchMatch(
+        {
+          ...adam,
+          displayName: "Adam Junior",
+          ingameNickname: "other",
+          ingameNicknameDisplay: "Other",
+        } as never,
+        "adam",
+      )?.score,
+      findMemberVerificationSearchMatch(
+        {
+          ...adam,
+          displayName: "Pak Adam Member",
+          ingameNickname: "other",
+          ingameNicknameDisplay: "Other",
+        } as never,
+        "adam",
+      )?.score,
+      findMemberVerificationSearchMatch(
+        {
+          ...adam,
+          displayName: "Madam",
+          ingameNickname: "other",
+          ingameNicknameDisplay: "Other",
+        } as never,
+        "adam",
+      )?.score,
+    ];
+    expect(scores.every((score) => typeof score === "number")).toBe(true);
+    expect(scores).toEqual([...scores].sort((left, right) => left! - right!));
+  });
+
   it("does not match unrelated fields or expose internal identifiers", () => {
     expect(findMemberVerificationSearchMatch(adam as never, "verified member")).toBeNull();
-    expect(findMemberVerificationSearchMatch(adam as never, "user_raw_should_not_render")).toBeNull();
+    expect(
+      findMemberVerificationSearchMatch(adam as never, "user_raw_should_not_render"),
+    ).toBeNull();
   });
 });
 
@@ -91,6 +157,15 @@ const baseProfile = {
 };
 
 describe("member verification admin dashboard shape", () => {
+  it("uses the exported canonical classifier for legacy field combinations", () => {
+    expect(
+      classifyMemberVerificationRow({
+        ...baseProfile,
+        memberStatus: "pending_review",
+        province: undefined,
+      } as never),
+    ).toMatchObject({ bucket: "needs_update", currentMemberStatus: "pending_review" });
+  });
   it("returns grouped lists, counts, rollout report, and no raw Clerk user ID", () => {
     const dashboard = buildMemberVerificationDashboard([
       { ...baseProfile, _id: "pending", memberStatus: "pending_review" },
@@ -123,7 +198,15 @@ describe("member verification admin dashboard shape", () => {
 
   it("keeps missing memberStatus out of pending review and tracks needs update count", () => {
     const dashboard = buildMemberVerificationDashboard([
-      { ...baseProfile, updatedAt: baseProfile.createdAt, displayName: undefined, province: undefined, cityOrRegency: undefined, reasonToJoin: undefined, cultureConsent: undefined },
+      {
+        ...baseProfile,
+        updatedAt: baseProfile.createdAt,
+        displayName: undefined,
+        province: undefined,
+        cityOrRegency: undefined,
+        reasonToJoin: undefined,
+        cultureConsent: undefined,
+      },
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(0);
@@ -231,7 +314,11 @@ describe("member verification admin dashboard shape", () => {
     expect(hasCompleteVerificationSubmission(completeWithoutLegacyFields)).toBe(true);
 
     const dashboard = buildMemberVerificationDashboard([
-      { ...completeWithoutLegacyFields, _id: "complete_without_legacy", memberStatus: "pending_review" },
+      {
+        ...completeWithoutLegacyFields,
+        _id: "complete_without_legacy",
+        memberStatus: "pending_review",
+      },
     ] as never);
 
     expect(dashboard.counts.pendingReview).toBe(1);
@@ -362,7 +449,8 @@ describe("member verification admin dashboard shape", () => {
       buildMemberVerificationDashboard([row] as never, { search: "81814987" }).needsUpdate,
     ).toHaveLength(1);
     expect(
-      buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" }).needsUpdate,
+      buildMemberVerificationDashboard([row] as never, { search: "Belum isi domisili" })
+        .needsUpdate,
     ).toHaveLength(0);
   });
 

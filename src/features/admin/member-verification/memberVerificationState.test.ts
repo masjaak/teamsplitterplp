@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   MEMBER_VERIFICATION_ERROR_MESSAGE,
   getSectionRows,
+  mergeMemberVerificationRows,
   normalizeVerificationDashboard,
-  resolveMemberVerificationSearchState,
+  resolveMemberVerificationLifecycle,
   resolveVerificationDashboardView,
 } from "./memberVerificationState";
 
@@ -30,6 +31,134 @@ const emptyQueryResult = {
 };
 
 describe("member verification admin view state", () => {
+  const lifecycleCases = [
+    {
+      expected: { counts: "loading_counts", rows: "loading_rows" },
+      countsStatus: "pending",
+      rowsStatus: "pending",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 0,
+      bucketCount: null,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "counts_error", rows: "ready" },
+      countsStatus: "error",
+      rowsStatus: "success",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 1,
+      bucketCount: null,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "debouncing_search" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "Daddy",
+      debouncedSearch: "",
+      rowCount: 1,
+      bucketCount: 1,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "loading_search" },
+      countsStatus: "success",
+      rowsStatus: "pending",
+      search: "Daddy",
+      debouncedSearch: "Daddy",
+      rowCount: 0,
+      bucketCount: 1,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "search_results" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "Daddy",
+      debouncedSearch: "Daddy",
+      rowCount: 1,
+      bucketCount: 1,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "no_results" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "missing",
+      debouncedSearch: "missing",
+      rowCount: 0,
+      bucketCount: 1,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "search_error" },
+      countsStatus: "success",
+      rowsStatus: "error",
+      search: "Daddy",
+      debouncedSearch: "Daddy",
+      rowCount: 0,
+      bucketCount: 1,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "rows_error" },
+      countsStatus: "success",
+      rowsStatus: "error",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 0,
+      bucketCount: 0,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "rows_error" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 0,
+      bucketCount: 56,
+      loadingMore: false,
+    },
+    {
+      expected: { counts: "ready", rows: "loading_more" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 25,
+      bucketCount: 56,
+      loadingMore: true,
+    },
+    {
+      expected: { counts: "ready", rows: "ready" },
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "",
+      debouncedSearch: "",
+      rowCount: 0,
+      bucketCount: 0,
+      loadingMore: false,
+    },
+  ] as const;
+
+  it("documents every independent count and row lifecycle state", () => {
+    for (const testCase of lifecycleCases) {
+      expect(resolveMemberVerificationLifecycle(testCase)).toEqual(testCase.expected);
+    }
+  });
+
+  it("deduplicates stale or repeated load-more rows by stable row identity", () => {
+    expect(
+      mergeMemberVerificationRows(
+        [{ profileId: "profile_1" }, { profileId: "profile_2" }],
+        [{ profileId: "profile_2" }, { profileId: "profile_3" }],
+      ),
+    ).toEqual([{ profileId: "profile_1" }, { profileId: "profile_2" }, { profileId: "profile_3" }]);
+  });
+
   it("treats an undefined query result as loading, not as an error", () => {
     const view = resolveVerificationDashboardView({
       adminToken: "admin-token",
@@ -225,64 +354,5 @@ describe("member verification admin view state", () => {
     });
 
     expect(JSON.stringify(dashboard)).not.toContain("user_raw_should_not_render");
-  });
-
-  it("resolves every search lifecycle state without a silent empty body", () => {
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "",
-        debouncedSearch: "",
-        queryStatus: "error",
-        rowCount: 0,
-      }),
-    ).toBe("error");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "Daddy",
-        debouncedSearch: "",
-        queryStatus: "success",
-        rowCount: 0,
-      }),
-    ).toBe("debouncing");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "Daddy",
-        debouncedSearch: "Daddy",
-        queryStatus: "pending",
-        rowCount: 0,
-      }),
-    ).toBe("loading");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "Daddy",
-        debouncedSearch: "Daddy",
-        queryStatus: "success",
-        rowCount: 1,
-      }),
-    ).toBe("results");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "missing",
-        debouncedSearch: "missing",
-        queryStatus: "success",
-        rowCount: 0,
-      }),
-    ).toBe("no_results");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "Daddy",
-        debouncedSearch: "Daddy",
-        queryStatus: "error",
-        rowCount: 0,
-      }),
-    ).toBe("error");
-    expect(
-      resolveMemberVerificationSearchState({
-        search: "",
-        debouncedSearch: "",
-        queryStatus: "success",
-        rowCount: 0,
-      }),
-    ).toBe("idle");
   });
 });

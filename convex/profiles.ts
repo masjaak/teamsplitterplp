@@ -106,6 +106,7 @@ type ProfileDoc = {
 type SignedUserDoc = {
   _id: unknown;
   clerkUserId: string;
+  username?: string;
   profileId?: unknown;
   profileStatus?: string;
 };
@@ -361,7 +362,7 @@ type MemberVerificationClassification = {
   hasVerificationActivity: boolean;
 };
 
-function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificationClassification {
+export function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificationClassification {
   const currentMemberStatus = storedMemberStatus(row);
   const missingRequiredFields = getMissingVerificationFields(row);
   const complete = missingRequiredFields.length === 0;
@@ -685,7 +686,11 @@ function valuesEqual(a: unknown, b: unknown): boolean {
 function pickReviewableProposedChanges(
   row: ProfileDoc,
   proposed: Record<string, unknown>,
-): { currentSnapshot: Record<string, unknown>; proposedChanges: Record<string, unknown>; changedFields: string[] } {
+): {
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+} {
   const currentSnapshot = profileSnapshot(row);
   const proposedChanges: Record<string, unknown> = {};
   const changedFields: string[] = [];
@@ -812,49 +817,63 @@ type VerificationSearchField =
   | "mlbbNickname"
   | "whatsappName"
   | "discordUsername"
-  | "username";
+  | "currentUsername"
+  | "legacyUsername";
 type VerificationSearchKind = "exact" | "prefix" | "token" | "substring";
+
+type VerificationSearchIdentity = {
+  currentUsername?: string | null;
+  legacyUsername?: string | null;
+};
 
 function normalizeVerificationSearchValue(value: string) {
   return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ").replace(/^@/, "");
 }
 
 function normalizeMlbbId(value: string) {
-  return value.normalize("NFKC").trim().replace(/[\s\-()]/g, "");
+  return value
+    .normalize("NFKC")
+    .trim()
+    .replace(/[\s\-()]/g, "");
 }
 
 export function findMemberVerificationSearchMatch(
   row: ProfileDoc,
   input: string,
+  identity: VerificationSearchIdentity = {},
 ): { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null {
   const search = normalizeVerificationSearchValue(input);
-  if (!search) return { field: "displayName", kind: "substring", score: 0 };
+  if (!search) return null;
   const normalizedMlbbId = normalizeMlbbId(input);
   const fields: Array<[VerificationSearchField, string | undefined, number, boolean?]> = [
     ["mlbbId", row.mobileLegendId, 0, true],
-    ["displayName", row.displayName, 10],
-    ["mlbbNickname", row.ingameNicknameDisplay ?? row.ingameNickname, 20],
-    ["whatsappName", row.whatsappName, 30],
-    ["discordUsername", row.discordUsername, 40],
-    ["username", row.plpUsername, 50],
+    ["displayName", row.displayName, 1],
+    ["mlbbNickname", row.ingameNicknameDisplay ?? row.ingameNickname, 2],
+    ["whatsappName", row.whatsappName, 3],
+    ["discordUsername", row.discordUsername, 4],
+    ["currentUsername", identity.currentUsername ?? undefined, 5],
+    ["legacyUsername", identity.legacyUsername ?? row.plpUsername, 6],
   ];
-  let best: { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null = null;
+  let best: { field: VerificationSearchField; kind: VerificationSearchKind; score: number } | null =
+    null;
   for (const [field, value, priority, compact] of fields) {
     if (!value) continue;
     const candidate = compact ? normalizeMlbbId(value) : normalizeVerificationSearchValue(value);
     const needle = compact ? normalizedMlbbId : search;
+    const candidateTokens = candidate.split(" ");
+    const needleTokens = needle.split(" ");
     const kind =
       candidate === needle
         ? "exact"
         : candidate.startsWith(needle)
           ? "prefix"
-          : candidate.split(" ").includes(needle)
+          : !compact && needleTokens.every((token) => candidateTokens.includes(token))
             ? "token"
             : candidate.includes(needle)
               ? "substring"
               : null;
     if (!kind) continue;
-    const score = ({ exact: 0, prefix: 1_000, token: 2_000, substring: 3_000 } as const)[kind] + priority;
+    const score = ({ exact: 0, prefix: 100, token: 200, substring: 300 } as const)[kind] + priority;
     if (!best || score < best.score) best = { field, kind, score };
   }
   return best;
@@ -971,12 +990,12 @@ export function buildMemberVerificationDashboard(
 function buildMemberVerificationDiagnostics(
   rows: ProfileDoc[],
   signedUsers: SignedUserDoc[],
-    dashboard?: Pick<
-      MemberVerificationDashboard,
-      | "needsUpdate"
-      | "pendingReview"
-      | "profileUpdates"
-      | "needsReview"
+  dashboard?: Pick<
+    MemberVerificationDashboard,
+    | "needsUpdate"
+    | "pendingReview"
+    | "profileUpdates"
+    | "needsReview"
     | "verified"
     | "rejected"
     | "banned"
@@ -1023,6 +1042,71 @@ function buildMemberVerificationDiagnostics(
   };
 }
 
+const MEMBER_VERIFICATION_SCAN_LIMIT = 2_000;
+
+type MemberVerificationSection =
+  | "update"
+  | "pending"
+  | "updates"
+  | "needs"
+  | "verified"
+  | "rejected"
+  | "banned";
+
+function memberVerificationEmptyPage(scannedCount = 0) {
+  return {
+    rows: [],
+    nextCursor: null,
+    hasMore: false,
+    totalMatched: 0,
+    scannedCount,
+    isDone: true,
+    capped: false,
+  };
+}
+
+function memberVerificationCursor(
+  section: MemberVerificationSection,
+  search: string,
+  offset: number,
+): string {
+  return `mv1:${section}:${encodeURIComponent(search)}:${offset}`;
+}
+
+function parseMemberVerificationCursor(
+  cursor: string | undefined,
+  section: MemberVerificationSection,
+  search: string,
+): number | null {
+  if (!cursor) return 0;
+  const match = /^mv1:([^:]+):([^:]*):(\d+)$/.exec(cursor);
+  if (!match) return null;
+  try {
+    const offset = Number(match[3]);
+    return match[1] === section &&
+      decodeURIComponent(match[2]) === search &&
+      Number.isSafeInteger(offset)
+      ? offset
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function isVisibleProfileUpdate(profile: ProfileDoc | null): profile is ProfileDoc {
+  return Boolean(
+    profile &&
+    storedMemberStatus(profile) === "verified_member" &&
+    profile.moderationStatus !== "blocked",
+  );
+}
+
+function signedUsernameByClerkId(rows: SignedUserDoc[]) {
+  return new Map(
+    rows.flatMap((row) => (row.username ? [[row.clerkUserId, row.username] as const] : [])),
+  );
+}
+
 export const listMemberVerificationProfiles = query({
   args: {
     adminToken: v.string(),
@@ -1046,47 +1130,66 @@ export const listMemberVerificationProfiles = query({
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     if (args.section) {
+      const section = args.section;
       const pageSize = Math.min(Math.max(args.pageSize ?? 25, 1), 50);
-      const search = (args.search ?? "").trim().toLowerCase();
-      const emptyPage = () => ({ rows: [], nextCursor: null, isDone: true, capped: false });
+      const search = normalizeVerificationSearchValue(args.search ?? "");
+      const offset = parseMemberVerificationCursor(args.cursor, section, search);
+      if (offset === null) return memberVerificationEmptyPage();
 
-      if (args.section === "updates") {
-        let result;
-        try {
-          result = await ctx.db
+      if (section === "updates") {
+        const [requests, signedUsers] = await Promise.all([
+          ctx.db
             .query("profileUpdateRequests")
             .withIndex("by_status", (q) => q.eq("status", "pending"))
             .order("desc")
-            .paginate({ numItems: pageSize, cursor: args.cursor ?? null });
-        } catch {
-          return emptyPage();
-        }
-        const rows = (
+            .take(MEMBER_VERIFICATION_SCAN_LIMIT),
+          search
+            ? ctx.db.query("signedUsers").take(MEMBER_VERIFICATION_SCAN_LIMIT)
+            : Promise.resolve([]),
+        ]);
+        const usernames = signedUsernameByClerkId(signedUsers as SignedUserDoc[]);
+        const matches = (
           await Promise.all(
-            (result.page as ProfileUpdateRequestDoc[]).map(async (request) => {
+            (requests as ProfileUpdateRequestDoc[]).map(async (request) => {
               const profile = (await ctx.db.get(request.profileId)) as ProfileDoc | null;
-              if (!profile || storedMemberStatus(profile) !== "verified_member") return null;
-              if (profile.moderationStatus === "blocked") return null;
-              if (search && !matchesProfileUpdateSearch(profile, search)) return null;
-              return publicSafeProfileUpdateRequest(request, profile);
+              if (!isVisibleProfileUpdate(profile)) return null;
+              const match = search
+                ? findMemberVerificationSearchMatch(profile, search, {
+                    currentUsername: usernames.get(profile.clerkUserId),
+                    legacyUsername: profile.plpUsername,
+                  })
+                : null;
+              if (search && !match) return null;
+              return {
+                row: publicSafeProfileUpdateRequest(request, profile),
+                score: match?.score ?? 0,
+                updatedAt: request.updatedAt,
+                id: String(request._id),
+              };
             }),
           )
         ).filter((row): row is NonNullable<typeof row> => row !== null);
+        matches.sort(
+          (left, right) =>
+            left.score - right.score ||
+            right.updatedAt - left.updatedAt ||
+            left.id.localeCompare(right.id),
+        );
+        const rows = matches.slice(offset, offset + pageSize).map(({ row }) => row);
+        const hasMore = offset + rows.length < matches.length;
         return {
           rows,
-          nextCursor: result.isDone ? null : result.continueCursor,
-          isDone: result.isDone,
-          capped: false,
+          nextCursor: hasMore
+            ? memberVerificationCursor(section, search, offset + rows.length)
+            : null,
+          hasMore,
+          totalMatched: matches.length,
+          scannedCount: requests.length,
+          isDone: !hasMore,
+          capped: requests.length === MEMBER_VERIFICATION_SCAN_LIMIT,
         };
       }
 
-      const storedStatusBySection = {
-        pending: "pending_review",
-        needs: "needs_review",
-        verified: "verified_member",
-        rejected: "rejected",
-        banned: "banned",
-      } as const;
       const bucketBySection = {
         update: "needs_update",
         pending: "pending_review",
@@ -1095,39 +1198,20 @@ export const listMemberVerificationProfiles = query({
         rejected: "rejected",
         banned: "banned",
       } as const;
-      const expectedBucket = bucketBySection[args.section];
-
-      const storedStatus = storedStatusBySection[args.section as keyof typeof storedStatusBySection];
-
-      const rows: MemberVerificationAdminProfile[] = [];
-      const searchOffset = search ? parseMemberVerificationSearchOffset(args.cursor) : 0;
-      const cursorTimestamp = search ? null : parseMemberVerificationTimestampCursor(args.cursor);
-      if (searchOffset === null || cursorTimestamp === undefined) return emptyPage();
-      let lastScannedUpdatedAt = cursorTimestamp;
-
-      let query = ctx.db.query("profiles");
-      let indexQuery;
-
-      if (args.section === "update" || args.section === "banned") {
-        if (cursorTimestamp !== null) {
-          indexQuery = query.withIndex("by_updatedAt", (q) => q.lt("updatedAt", cursorTimestamp));
-        } else {
-          indexQuery = query.withIndex("by_updatedAt");
-        }
-      } else {
-        if (cursorTimestamp !== null) {
-          indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
-            q.eq("memberStatus", storedStatus!).lt("updatedAt", cursorTimestamp)
-          );
-        } else {
-          indexQuery = query.withIndex("by_memberStatus_updatedAt", (q) =>
-            q.eq("memberStatus", storedStatus!)
-          );
-        }
-      }
-
-      const scanLimit = search ? 1_000 : 150;
-      const scanned = await indexQuery.order("desc").take(scanLimit);
+      const expectedBucket = bucketBySection[section];
+      // ponytail: bounded O(n) classification keeps counts, rows, and ranking identical;
+      // add a persisted bucket/search index only when the 2k ceiling is approached.
+      const [scanned, signedUsers] = await Promise.all([
+        ctx.db
+          .query("profiles")
+          .withIndex("by_updatedAt")
+          .order("desc")
+          .take(MEMBER_VERIFICATION_SCAN_LIMIT),
+        search
+          ? ctx.db.query("signedUsers").take(MEMBER_VERIFICATION_SCAN_LIMIT)
+          : Promise.resolve([]),
+      ]);
+      const usernames = signedUsernameByClerkId(signedUsers as SignedUserDoc[]);
       const matches: Array<{
         profile: MemberVerificationAdminProfile;
         score: number;
@@ -1135,45 +1219,42 @@ export const listMemberVerificationProfiles = query({
         id: string;
       }> = [];
 
-      for (const row of scanned) {
-        lastScannedUpdatedAt = row.updatedAt;
-        const bucket = classifyMemberVerificationRow(row).bucket;
-        if (bucket !== expectedBucket) continue;
-        const match = search ? findMemberVerificationSearchMatch(row, search) : null;
+      for (const row of scanned as ProfileDoc[]) {
+        const classification = classifyMemberVerificationRow(row);
+        if (classification.bucket !== expectedBucket) continue;
+        const match = search
+          ? findMemberVerificationSearchMatch(row, search, {
+              currentUsername: usernames.get(row.clerkUserId),
+              legacyUsername: row.plpUsername,
+            })
+          : null;
         if (search && !match) continue;
-        if (match) {
-          matches.push({
-            profile: publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)),
-            score: match.score,
-            updatedAt: row.updatedAt,
-            id: String(row._id),
-          });
-          continue;
-        }
-        rows.push(publicSafeMemberVerificationProfile(row, classifyMemberVerificationRow(row)));
-        if (rows.length >= pageSize) break;
+        matches.push({
+          profile: publicSafeMemberVerificationProfile(row, classification),
+          score: match?.score ?? 0,
+          updatedAt: row.updatedAt,
+          id: String(row._id),
+        });
       }
-      if (search) {
-        matches
-          .sort((left, right) => left.score - right.score || right.updatedAt - left.updatedAt || left.id.localeCompare(right.id))
-          .slice(searchOffset, searchOffset + pageSize)
-          .forEach(({ profile }) => rows.push(profile));
-      }
-
-      const isDone = search
-        ? searchOffset + rows.length >= matches.length
-        : scanned.length < scanLimit && rows.length < pageSize;
-      const nextCursor = isDone
-        ? null
-        : search
-          ? `search:${searchOffset + rows.length}`
-          : (lastScannedUpdatedAt !== null ? String(lastScannedUpdatedAt) : null);
+      matches.sort(
+        (left, right) =>
+          left.score - right.score ||
+          right.updatedAt - left.updatedAt ||
+          left.id.localeCompare(right.id),
+      );
+      const rows = matches.slice(offset, offset + pageSize).map(({ profile }) => profile);
+      const hasMore = offset + rows.length < matches.length;
 
       return {
         rows,
-        nextCursor,
-        isDone,
-        capped: Boolean(search) && scanned.length === scanLimit,
+        nextCursor: hasMore
+          ? memberVerificationCursor(section, search, offset + rows.length)
+          : null,
+        hasMore,
+        totalMatched: matches.length,
+        scannedCount: scanned.length,
+        isDone: !hasMore,
+        capped: scanned.length === MEMBER_VERIFICATION_SCAN_LIMIT,
       };
     }
 
@@ -1195,36 +1276,32 @@ export const listMemberVerificationProfiles = query({
   },
 });
 
-function parseMemberVerificationSearchOffset(cursor: string | undefined): number | null {
-  if (!cursor) return 0;
-  if (!cursor.startsWith("search:")) return null;
-  const offset = Number(cursor.slice("search:".length));
-  return Number.isSafeInteger(offset) && offset >= 0 ? offset : null;
-}
-
-function parseMemberVerificationTimestampCursor(cursor: string | undefined): number | null | undefined {
-  if (!cursor) return null;
-  if (!/^\d+$/.test(cursor)) return undefined;
-  const timestamp = Number(cursor);
-  return Number.isSafeInteger(timestamp) ? timestamp : undefined;
-}
-
 export const getMemberVerificationCounts = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
-    const scanLimit = 2_000;
     const [rows, pendingUpdates] = await Promise.all([
-      ctx.db.query("profiles").withIndex("by_updatedAt").order("desc").take(scanLimit),
+      ctx.db
+        .query("profiles")
+        .withIndex("by_updatedAt")
+        .order("desc")
+        .take(MEMBER_VERIFICATION_SCAN_LIMIT),
       ctx.db
         .query("profileUpdateRequests")
         .withIndex("by_status", (q) => q.eq("status", "pending"))
-        .take(scanLimit),
+        .take(MEMBER_VERIFICATION_SCAN_LIMIT),
     ]);
+    const visiblePendingUpdates = (
+      await Promise.all(
+        (pendingUpdates as ProfileUpdateRequestDoc[]).map(async (request) =>
+          isVisibleProfileUpdate((await ctx.db.get(request.profileId)) as ProfileDoc | null),
+        ),
+      )
+    ).filter(Boolean).length;
     const counts = {
       needsUpdate: 0,
       pendingReview: 0,
-      profileUpdates: pendingUpdates.length,
+      profileUpdates: visiblePendingUpdates,
       needsReview: 0,
       verified: 0,
       rejected: 0,
@@ -1241,9 +1318,13 @@ export const getMemberVerificationCounts = query({
     }
     return {
       ...counts,
-      authoritative: rows.length < scanLimit && pendingUpdates.length < scanLimit,
-      capped: rows.length >= scanLimit || pendingUpdates.length >= scanLimit,
-      scanLimit,
+      authoritative:
+        rows.length < MEMBER_VERIFICATION_SCAN_LIMIT &&
+        pendingUpdates.length < MEMBER_VERIFICATION_SCAN_LIMIT,
+      capped:
+        rows.length >= MEMBER_VERIFICATION_SCAN_LIMIT ||
+        pendingUpdates.length >= MEMBER_VERIFICATION_SCAN_LIMIT,
+      scanLimit: MEMBER_VERIFICATION_SCAN_LIMIT,
     };
   },
 });
@@ -1567,7 +1648,11 @@ export const submitOnboarding = mutation({
 
     const now = Date.now();
     const currentStatus = storedMemberStatus(row);
-    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+    if (
+      currentStatus === "rejected" ||
+      currentStatus === "banned" ||
+      row.moderationStatus === "blocked"
+    ) {
       throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
     }
     const proposedProfileUpdate = {
@@ -1688,7 +1773,11 @@ export const updateProfile = mutation({
     if (!row) throw new ConvexError("Profil belum dibuat.");
     const currentStatus = storedMemberStatus(row as ProfileDoc);
     const currentStoredStatus = storedMemberStatus(row as ProfileDoc);
-    if (currentStatus === "rejected" || currentStatus === "banned" || row.moderationStatus === "blocked") {
+    if (
+      currentStatus === "rejected" ||
+      currentStatus === "banned" ||
+      row.moderationStatus === "blocked"
+    ) {
       throw new ConvexError("Status member belum bisa update profile. Hubungi admin PLP.");
     }
 
@@ -1858,7 +1947,8 @@ export const approveProfileUpdateRequest = mutation({
     const admin = await requireAdmin(ctx, args.adminToken);
     const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
     if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
-    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    if (request.status !== "pending")
+      throw new ConvexError("Request update profile sudah diproses.");
     const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
     if (!profile) throw new ConvexError("Profil tidak ditemukan.");
     if (storedMemberStatus(profile) !== "verified_member") {
@@ -1899,7 +1989,8 @@ export const rejectProfileUpdateRequest = mutation({
     const admin = await requireAdmin(ctx, args.adminToken);
     const request = (await ctx.db.get(args.requestId)) as ProfileUpdateRequestDoc | null;
     if (!request) throw new ConvexError("Request update profile tidak ditemukan.");
-    if (request.status !== "pending") throw new ConvexError("Request update profile sudah diproses.");
+    if (request.status !== "pending")
+      throw new ConvexError("Request update profile sudah diproses.");
     const profile = (await ctx.db.get(request.profileId as never)) as ProfileDoc | null;
     if (!profile) throw new ConvexError("Profil tidak ditemukan.");
     const now = Date.now();

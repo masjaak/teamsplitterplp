@@ -131,37 +131,89 @@ export type MemberVerificationDebugState = {
   searchState: "empty" | "set";
 };
 
-export type MemberVerificationSearchState =
-  | "idle"
-  | "debouncing"
-  | "loading"
-  | "results"
-  | "no_results"
-  | "error";
-
 export type MemberVerificationProfilesPage = {
   rows: unknown[];
   nextCursor: string | null;
+  hasMore: boolean;
+  totalMatched: number;
+  scannedCount: number;
   isDone: boolean;
   capped: boolean;
 };
 
-export function resolveMemberVerificationSearchState({
+export type MemberVerificationLifecycle = {
+  counts: "loading_counts" | "ready" | "counts_error";
+  rows:
+    | "loading_rows"
+    | "ready"
+    | "debouncing_search"
+    | "loading_search"
+    | "search_results"
+    | "no_results"
+    | "rows_error"
+    | "search_error"
+    | "loading_more";
+};
+
+export function resolveMemberVerificationLifecycle({
+  countsStatus,
+  rowsStatus,
   search,
   debouncedSearch,
-  queryStatus,
   rowCount,
+  bucketCount,
+  loadingMore,
 }: {
+  countsStatus: "pending" | "success" | "error";
+  rowsStatus: "pending" | "success" | "error";
   search: string;
   debouncedSearch: string;
-  queryStatus: "pending" | "success" | "error";
   rowCount: number;
-}): MemberVerificationSearchState {
-  if (queryStatus === "error") return "error";
-  if (!search) return "idle";
-  if (search !== debouncedSearch) return "debouncing";
-  if (queryStatus === "pending") return "loading";
-  return rowCount > 0 ? "results" : "no_results";
+  bucketCount: number | null;
+  loadingMore: boolean;
+}): MemberVerificationLifecycle {
+  const counts =
+    countsStatus === "pending"
+      ? "loading_counts"
+      : countsStatus === "error"
+        ? "counts_error"
+        : "ready";
+  if (loadingMore) return { counts, rows: "loading_more" };
+  if (rowsStatus === "error") {
+    return { counts, rows: search ? "search_error" : "rows_error" };
+  }
+  if (search) {
+    if (search !== debouncedSearch) return { counts, rows: "debouncing_search" };
+    if (rowsStatus === "pending") return { counts, rows: "loading_search" };
+    return { counts, rows: rowCount > 0 ? "search_results" : "no_results" };
+  }
+  if (rowsStatus === "pending") return { counts, rows: "loading_rows" };
+  if (bucketCount !== null && bucketCount > 0 && rowCount === 0) {
+    return { counts, rows: "rows_error" };
+  }
+  return { counts, rows: "ready" };
+}
+
+export function mergeMemberVerificationRows(current: unknown[], incoming: unknown[]): unknown[] {
+  const seen = new Set(current.map(memberVerificationRowIdentity).filter(Boolean));
+  return [
+    ...current,
+    ...incoming.filter((row) => {
+      const identity = memberVerificationRowIdentity(row);
+      if (!identity) return true;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    }),
+  ];
+}
+
+function memberVerificationRowIdentity(row: unknown): string | null {
+  if (!isRecord(row)) return null;
+  const profileId = stringValue(row.profileId);
+  if (profileId) return `profile:${profileId}`;
+  const requestId = stringValue(row.requestId);
+  return requestId ? `request:${requestId}` : null;
 }
 
 export function isMemberVerificationProfilesPage(
@@ -171,8 +223,16 @@ export function isMemberVerificationProfilesPage(
     isRecord(input) &&
     Array.isArray(input.rows) &&
     (typeof input.nextCursor === "string" || input.nextCursor === null) &&
+    typeof input.hasMore === "boolean" &&
+    typeof input.totalMatched === "number" &&
+    Number.isSafeInteger(input.totalMatched) &&
+    input.totalMatched >= 0 &&
+    typeof input.scannedCount === "number" &&
+    Number.isSafeInteger(input.scannedCount) &&
+    input.scannedCount >= 0 &&
     typeof input.isDone === "boolean" &&
-    typeof input.capped === "boolean"
+    typeof input.capped === "boolean" &&
+    (input.hasMore ? input.nextCursor !== null : input.nextCursor === null)
   );
 }
 
