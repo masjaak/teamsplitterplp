@@ -104,12 +104,20 @@ async function inspectRoute(debugPort, baseUrl, route) {
   const events = [];
   const requestUrls = new Map();
   let navigationCount = 0;
+  let lastNavigationUrl = "";
   let documentCount = 0;
   let loadFinished = false;
+  const recordNavigation = (url) => {
+    if (url === lastNavigationUrl) return;
+    lastNavigationUrl = url;
+    navigationCount += 1;
+  };
   cdp.onEvent(({ method, params }) => {
     if (method === "Page.loadEventFired") loadFinished = true;
-    if (method === "Page.frameNavigated" && !params.frame.parentId) navigationCount += 1;
-    if (method === "Page.navigatedWithinDocument") navigationCount += 1;
+    if (method === "Page.frameNavigated" && !params.frame.parentId) {
+      recordNavigation(params.frame.url);
+    }
+    if (method === "Page.navigatedWithinDocument") recordNavigation(params.url);
     if (method === "Runtime.consoleAPICalled" && params.type === "error") {
       events.push(`console.error: ${formatConsoleArguments(params.args)}`);
     }

@@ -60,10 +60,9 @@ export function evaluateRouteHealth({
   if (isAppLaunch && finalUrl) {
     const final = new URL(finalUrl);
     const unchanged = final.pathname === route.split("?")[0];
-    if (
-      (!unchanged || requireLaunchDestination) &&
-      `${final.pathname}${final.search}` !== "/sign-in?redirectTo=/home"
-    ) {
+    const expectedDestination =
+      final.pathname === "/sign-in" && final.searchParams.get("redirectTo") === "/home";
+    if ((!unchanged || requireLaunchDestination) && !expectedDestination) {
       failures.push(`ended at unexpected route ${final.pathname}${final.search}`);
     }
   }

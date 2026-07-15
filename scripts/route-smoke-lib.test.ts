@@ -125,6 +125,24 @@ describe("browser route smoke health rules", () => {
     ).toEqual(["/app-launch: ended at unexpected route /app-launch"]);
   });
 
+  it("accepts the safely encoded canonical sign-in destination", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/app-launch",
+        text: "Masuk PakLoginPak",
+        hydrated: true,
+        events: [],
+        navigationCount: 2,
+        documentCount: 1,
+        finalUrl: "https://pakloginpak.web.id/sign-in?redirectTo=%2Fhome",
+        serviceWorkerRegistered: true,
+        serviceWorkerUnregisterCount: 0,
+        cacheDeleteCount: 0,
+        requireLaunchDestination: true,
+      }),
+    ).toEqual([]);
+  });
+
   it("redacts credentials from diagnostics", () => {
     expect(redactDiagnostic("authorization: Bearer secret-value token=abc123")).not.toContain(
       "secret-value",
