@@ -1,4 +1,10 @@
 export type RootHydrationPhase = "neutral" | "public" | "auth-ready";
+export type RootBootState =
+  | "initial_splash"
+  | "clerk_loading"
+  | "clerk_slow"
+  | "clerk_error"
+  | "auth_ready";
 
 export function getRootHydrationPhase({
   clientMounted,
@@ -13,4 +19,27 @@ export function getRootHydrationPhase({
   if (canRenderWithoutAuth) return "public";
   if (!clerkLoaded) return "neutral";
   return "auth-ready";
+}
+
+export function getRootBootState({
+  clientMounted,
+  clerkLoaded,
+  clerkFailed,
+  bootHoldElapsed,
+  slowElapsed,
+  terminalElapsed,
+}: {
+  clientMounted: boolean;
+  clerkLoaded: boolean;
+  clerkFailed: boolean;
+  bootHoldElapsed: boolean;
+  slowElapsed: boolean;
+  terminalElapsed: boolean;
+}): RootBootState {
+  if (clerkFailed) return "clerk_error";
+  if (!clientMounted || !bootHoldElapsed) return "initial_splash";
+  if (clerkLoaded) return "auth_ready";
+  if (terminalElapsed) return "clerk_error";
+  if (slowElapsed) return "clerk_slow";
+  return "clerk_loading";
 }

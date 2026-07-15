@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/komunitas-mobile-legends-bapak-bapak")({
   head: () => {
-    const canonical = "https://www.pakloginpak.web.id/komunitas-mobile-legends-bapak-bapak";
+    const canonical = "https://pakloginpak.web.id/komunitas-mobile-legends-bapak-bapak";
     const title = "Komunitas Mobile Legends Bapak-Bapak — Pak Login Pak";
     const description = "Tempat mabar MLBB khusus bapak-bapak dan dewasa di Indonesia. Main santai, komunikasi rapi, no toxic, dan anti drama.";
     
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/komunitas-mobile-legends-bapak-bapak")({
               "@type": "ListItem",
               position: 1,
               name: "Home",
-              item: "https://www.pakloginpak.web.id/",
+              item: "https://pakloginpak.web.id/",
             },
             {
               "@type": "ListItem",
@@ -74,11 +74,11 @@ export const Route = createFileRoute("/komunitas-mobile-legends-bapak-bapak")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: canonical },
-        { property: "og:image", content: "https://www.pakloginpak.web.id/og-image.png" },
+        { property: "og:image", content: "https://pakloginpak.web.id/og-image.png" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
-        { name: "twitter:image", content: "https://www.pakloginpak.web.id/og-image.png" },
+        { name: "twitter:image", content: "https://pakloginpak.web.id/og-image.png" },
         { name: "robots", content: "index, follow" }
       ],
       links: [

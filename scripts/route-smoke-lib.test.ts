@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { evaluateRouteHealth, redactDiagnostic } from "./route-smoke-lib.mjs";
+import { CRITICAL_ROUTES, evaluateRouteHealth, redactDiagnostic } from "./route-smoke-lib.mjs";
 
 describe("browser route smoke health rules", () => {
+  it("covers the signed-out Clerk routes", () => {
+    expect(CRITICAL_ROUTES).toContain("/sign-in");
+    expect(CRITICAL_ROUTES).toContain("/sign-up");
+  });
+
   it("rejects generic fatal error copy and reports its route", () => {
     expect(
       evaluateRouteHealth({

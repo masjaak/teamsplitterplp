@@ -8,7 +8,7 @@ import {
   useUser,
 } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { ConvexProvider, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
@@ -46,7 +46,7 @@ import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInp
 import { GlobalPortalGate } from "../components/PortalGate";
 import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
 import { readStandaloneRootLaunchTarget } from "../lib/pwa-launch";
-import { getRootHydrationPhase } from "../lib/root-hydration-state";
+import { getRootBootState, getRootHydrationPhase } from "../lib/root-hydration-state";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
@@ -191,13 +191,51 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
-        <ClerkProvider telemetry={false} localization={plpClerkLocalization}>
-          {children}
-          <Scripts />
-        </ClerkProvider>
+      <body className="min-h-screen">
+        <ClerkBootErrorBoundary>
+          <ClerkProvider telemetry={false} localization={plpClerkLocalization}>
+            {children}
+            <Scripts />
+          </ClerkProvider>
+        </ClerkBootErrorBoundary>
       </body>
     </html>
+  );
+}
+
+class ClerkBootErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Clerk initialization failed", error, info);
+  }
+
+  render() {
+    return this.state.failed ? <ClerkBootErrorScreen /> : this.props.children;
+  }
+}
+
+function ClerkBootErrorScreen() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[var(--surface-frame)] px-4">
+      <section className="soft-card w-full max-w-md p-7 text-center shadow-xl">
+        <h1 className="text-lg font-bold text-[var(--ink)]">Sesi login belum berhasil dimuat.</h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+          Coba muat ulang halaman atau buka kembali lewat pakloginpak.web.id.
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="soft-button-primary mt-6 w-full"
+        >
+          Coba Lagi
+        </button>
+      </section>
+    </main>
   );
 }
 
@@ -297,10 +335,16 @@ function RootComponent() {
     clerkLoaded,
     canRenderWithoutAuth,
   });
-  const showBootSplash =
-    !isSsoCallback && hydrationPhase === "neutral" && !isAppLaunchRoute && !bootHoldElapsed;
+  const bootState = getRootBootState({
+    clientMounted,
+    clerkLoaded,
+    clerkFailed: false,
+    bootHoldElapsed,
+    slowElapsed: bootSlow,
+    terminalElapsed: bootTimedOut,
+  });
   useEffect(() => {
-    if (hydrationPhase === "auth-ready") return;
+    if (hydrationPhase !== "neutral") return;
     const slow = window.setTimeout(() => setBootSlow(true), 2200);
     const timeout = window.setTimeout(() => setBootTimedOut(true), 8000);
     return () => {
@@ -356,67 +400,21 @@ function RootComponent() {
     </RouteErrorBoundary>
   ) : (
     <>
-      {showBootSplash &&
-        (bootTimedOut ? (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)] px-4">
-            <div className="soft-card flex max-w-md flex-col items-center gap-5 p-8 text-center shadow-xl">
-              <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="text-red-500"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" x2="12" y1="8" y2="12" />
-                  <line x1="12" x2="12.01" y1="16" y2="16" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-[var(--ink)]">Gagal Menghubungkan Auth</h2>
-                <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-relaxed">
-                  Sistem autentikasi (Clerk) tidak dapat dihubungi. Hal ini biasanya terjadi jika
-                  variabel lingkungan
-                  <code className="mx-1 rounded bg-[var(--surface-frame)] px-1.5 py-0.5 text-xs text-destructive font-mono">
-                    VITE_CLERK_PUBLISHABLE_KEY
-                  </code>
-                  belum dikonfigurasi di Vercel atau nilainya tidak valid.
-                </p>
-                <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                  Silakan hubungi administrator untuk memeriksa konfigurasi Clerk Production.
-                </p>
-              </div>
-              <div className="flex w-full flex-col gap-2 mt-4">
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="soft-button-primary w-full"
-                >
-                  Refresh Halaman
-                </button>
-                <Link to="/" className="soft-button-secondary w-full text-center">
-                  Kembali ke Beranda
-                </Link>
-              </div>
-            </div>
-          </div>
-        ) : bootSlow ? (
-          <PlpLoadingScreen message="Lagi nyambungin sesi lu Pak..." />
-        ) : (
-          <PlpSplash />
-        ))}
+      {hydrationPhase !== "public" && bootState === "initial_splash" && <PlpSplash />}
+      {hydrationPhase !== "public" &&
+        (bootState === "clerk_loading" || bootState === "clerk_slow") && (
+          <PlpLoadingScreen
+            title="Menyiapkan sesi login..."
+            message="Tunggu sebentar, Pak. Sistem sedang menyambungkan akun."
+          />
+        )}
+      {hydrationPhase !== "public" && bootState === "clerk_error" && <ClerkBootErrorScreen />}
       {hydrationPhase === "public" && (
         <RouteErrorBoundary>
           <Outlet />
         </RouteErrorBoundary>
       )}
-      {hydrationPhase === "auth-ready" && <ClerkLoaded>
+      {hydrationPhase === "auth-ready" && bootState === "auth_ready" && <ClerkLoaded>
         <Show when="signed-in">
           {/* User is logged in — gate by profile completion. */}
           {isAuthPath(pathname) ? (

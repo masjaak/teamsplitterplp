@@ -29,6 +29,6 @@ describe("/upcoming-event route", () => {
   it("stays out of the public marketing nav while remaining crawlable", () => {
     expect(navSrc).not.toContain('label: "Upcoming Event"');
     expect(navSrc).not.toContain('to: "/upcoming-event"');
-    expect(sitemap).toContain("<loc>https://www.pakloginpak.web.id/upcoming-event</loc>");
+    expect(sitemap).toContain("<loc>https://pakloginpak.web.id/upcoming-event</loc>");
   });
 });

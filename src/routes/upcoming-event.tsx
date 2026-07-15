@@ -19,7 +19,7 @@ export const Route = createFileRoute("/upcoming-event")({
           "Lihat event terbaru Pak Login Pak: Charity Match bersama Tim ANOMALI dan Perang Bintang antara champion Season 1 dan Season 2.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://www.pakloginpak.web.id/upcoming-event" },
+      { property: "og:url", content: "https://pakloginpak.web.id/upcoming-event" },
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/upcoming-event")({
       },
       { name: "robots", content: "index, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pakloginpak.web.id/upcoming-event" }],
+    links: [{ rel: "canonical", href: "https://pakloginpak.web.id/upcoming-event" }],
   }),
   beforeLoad: () => {
     throw redirect({ to: "/", hash: "upcoming-event" });

@@ -26,4 +26,4 @@ Disallow: /sign-up
 Disallow: /internal
 Disallow: /member
 
-Sitemap: https://www.pakloginpak.web.id/sitemap.xml
+Sitemap: https://pakloginpak.web.id/sitemap.xml

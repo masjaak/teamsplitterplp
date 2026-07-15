@@ -12,17 +12,17 @@ Pak Login Pak (PLP) is an Indonesian gaming community specifically tailored for 
 
 ## Main Public Pages
 
-- [Beranda / Home](https://www.pakloginpak.web.id/) - Main landing page of the community.
-- [Tentang Kami / About](https://www.pakloginpak.web.id/about) - Origin story and community values.
-- [Peta Distribusi / Distribution Map](https://www.pakloginpak.web.id/distribution-map) - Geographical distribution map of members.
-- [Informasi Turnamen / Tournament](https://www.pakloginpak.web.id/turnamen) - Tournaments overview.
-- [Pertanyaan Umum / FAQ](https://www.pakloginpak.web.id/faq) - Frequently asked questions about the community.
+- [Beranda / Home](https://pakloginpak.web.id/) - Main landing page of the community.
+- [Tentang Kami / About](https://pakloginpak.web.id/about) - Origin story and community values.
+- [Peta Distribusi / Distribution Map](https://pakloginpak.web.id/distribution-map) - Geographical distribution map of members.
+- [Informasi Turnamen / Tournament](https://pakloginpak.web.id/turnamen) - Tournaments overview.
+- [Pertanyaan Umum / FAQ](https://pakloginpak.web.id/faq) - Frequently asked questions about the community.
 
 ## Specialized Content Landing Pages (PSEO)
 
-- [Komunitas Mobile Legends Bapak-Bapak](https://www.pakloginpak.web.id/komunitas-mobile-legends-bapak-bapak) - Why Pak Login Pak is the ideal sanctuary for mature players.
-- [Turnamen MLBB Komunitas](https://www.pakloginpak.web.id/turnamen-mlbb-komunitas) - Our fun, competitive internal tournament system and structure.
-- [Mabar MLBB Malam](https://www.pakloginpak.web.id/mabar-mlbb-malam) - The night matchmaking culture of mature working adults.
-- [Komunitas MLBB Indonesia](https://www.pakloginpak.web.id/komunitas-mlbb-indonesia) - Contributing a positive, mature gaming vibe to the Indonesian MLBB landscape.
-- [Jadwal Turnamen](https://www.pakloginpak.web.id/jadwal-turnamen) - Matches, schedules, and when to watch live community gaming.
-- [Sponsor Komunitas Gaming](https://www.pakloginpak.web.id/sponsor-komunitas-gaming) - Sponsorship opportunities for brands targeting mature gamers in Indonesia.
+- [Komunitas Mobile Legends Bapak-Bapak](https://pakloginpak.web.id/komunitas-mobile-legends-bapak-bapak) - Why Pak Login Pak is the ideal sanctuary for mature players.
+- [Turnamen MLBB Komunitas](https://pakloginpak.web.id/turnamen-mlbb-komunitas) - Our fun, competitive internal tournament system and structure.
+- [Mabar MLBB Malam](https://pakloginpak.web.id/mabar-mlbb-malam) - The night matchmaking culture of mature working adults.
+- [Komunitas MLBB Indonesia](https://pakloginpak.web.id/komunitas-mlbb-indonesia) - Contributing a positive, mature gaming vibe to the Indonesian MLBB landscape.
+- [Jadwal Turnamen](https://pakloginpak.web.id/jadwal-turnamen) - Matches, schedules, and when to watch live community gaming.
+- [Sponsor Komunitas Gaming](https://pakloginpak.web.id/sponsor-komunitas-gaming) - Sponsorship opportunities for brands targeting mature gamers in Indonesia.

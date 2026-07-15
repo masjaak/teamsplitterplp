@@ -163,7 +163,7 @@ describe("PublicLanding content contract", () => {
     expect(homeRoute).toContain(
       "Pak Login Pak adalah komunitas Mobile Legends untuk bapak-bapak yang ingin mabar rapi, ikut turnamen komunitas, cari teman push rank malam, dan menikmati esports dengan suasana dewasa, santai, tapi tetap kompetitif.",
     );
-    expect(homeRoute).toContain("https://www.pakloginpak.web.id/og-image.png");
+    expect(homeRoute).toContain("https://pakloginpak.web.id/og-image.png");
     expect(homeRoute).toContain("summary_large_image");
   });
 

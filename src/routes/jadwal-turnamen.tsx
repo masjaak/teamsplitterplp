@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/jadwal-turnamen")({
   head: () => {
-    const canonical = "https://www.pakloginpak.web.id/jadwal-turnamen";
+    const canonical = "https://pakloginpak.web.id/jadwal-turnamen";
     const title = "Jadwal Turnamen MLBB Komunitas Harian — Pak Login Pak";
     const description = "Jadwal turnamen internal, mini-league, dan agenda mabar malam komunitas Pak Login Pak. Temukan waktu tanding dan tautan streaming langsung.";
     
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/jadwal-turnamen")({
               "@type": "ListItem",
               position: 1,
               name: "Home",
-              item: "https://www.pakloginpak.web.id/",
+              item: "https://pakloginpak.web.id/",
             },
             {
               "@type": "ListItem",
@@ -74,11 +74,11 @@ export const Route = createFileRoute("/jadwal-turnamen")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: canonical },
-        { property: "og:image", content: "https://www.pakloginpak.web.id/og-image.png" },
+        { property: "og:image", content: "https://pakloginpak.web.id/og-image.png" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
-        { name: "twitter:image", content: "https://www.pakloginpak.web.id/og-image.png" },
+        { name: "twitter:image", content: "https://pakloginpak.web.id/og-image.png" },
         { name: "robots", content: "index, follow" }
       ],
       links: [

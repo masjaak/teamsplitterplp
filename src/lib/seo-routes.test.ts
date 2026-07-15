@@ -28,14 +28,14 @@ const PRIVATE_ROUTES = [
 describe("sitemap.xml", () => {
   it("includes every public route", () => {
     for (const r of PUBLIC_ROUTES) {
-      const loc = r === "/" ? "https://www.pakloginpak.web.id/" : `https://www.pakloginpak.web.id${r}`;
+      const loc = r === "/" ? "https://pakloginpak.web.id/" : `https://pakloginpak.web.id${r}`;
       expect(sitemap).toContain(`<loc>${loc}</loc>`);
     }
   });
 
   it("never lists private/app/admin routes", () => {
     for (const r of PRIVATE_ROUTES) {
-      expect(sitemap).not.toContain(`<loc>https://www.pakloginpak.web.id${r}</loc>`);
+      expect(sitemap).not.toContain(`<loc>https://pakloginpak.web.id${r}</loc>`);
     }
   });
 });
@@ -45,6 +45,6 @@ describe("robots.txt", () => {
     for (const r of PRIVATE_ROUTES) {
       expect(robots).toContain(`Disallow: ${r}`);
     }
-    expect(robots).toContain("Sitemap: https://www.pakloginpak.web.id/sitemap.xml");
+    expect(robots).toContain("Sitemap: https://pakloginpak.web.id/sitemap.xml");
   });
 });

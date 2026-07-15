@@ -1,5 +1,7 @@
 export const CRITICAL_ROUTES = [
   "/",
+  "/sign-in",
+  "/sign-up",
   "/home",
   "/profile",
   "/history",

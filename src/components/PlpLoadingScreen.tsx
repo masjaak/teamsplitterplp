@@ -15,9 +15,11 @@
 import { useState } from "react";
 
 export function PlpLoadingScreen({
+  title,
   message,
   action,
 }: {
+  title?: string;
   message?: string;
   action?: { label: string; onClick: () => void };
 }) {
@@ -27,7 +29,7 @@ export function PlpLoadingScreen({
         <SpinningCoin size={80} />
         <div>
           <p className="eyebrow">Pak Login Pak</p>
-          <h1 className="hero-display-md mt-1">Team Splitter</h1>
+          <h1 className="hero-display-md mt-1">{title ?? "Team Splitter"}</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
           </p>
