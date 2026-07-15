@@ -317,17 +317,18 @@ function RootComponent() {
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded } = useAuth();
   useEffect(() => {
-    if (!clientMounted || !clerkLoaded) return;
+    if (!clientMounted) return;
     const target = readStandaloneRootLaunchTarget(pathname);
     if (!target) return;
-    void router.navigate({ to: "/home", search: { source: "pwa" }, replace: true });
-  }, [clientMounted, clerkLoaded, pathname, router]);
+    void router.navigate({ href: target, replace: true });
+  }, [clientMounted, pathname, router]);
   const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
   // Public marketing, public room, and admin routes render WITHOUT Clerk
   // on the first pass. Admin owns auth via adminSessions, so routing it
   // through ClerkLoaded leaves the server tree nearly empty and causes
   // client hydration to diverge once the real admin UI mounts.
-  const canRenderWithoutAuth = isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
+  const canRenderWithoutAuth =
+    isAppLaunchRoute || isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const hydrationPhase = getRootHydrationPhase({
@@ -394,11 +395,7 @@ function RootComponent() {
     );
   }
 
-  const appContent = isAppLaunchRoute ? (
-    <RouteErrorBoundary>
-      <Outlet />
-    </RouteErrorBoundary>
-  ) : (
+  const appContent = (
     <>
       {hydrationPhase !== "public" && bootState === "initial_splash" && <PlpSplash />}
       {hydrationPhase !== "public" &&

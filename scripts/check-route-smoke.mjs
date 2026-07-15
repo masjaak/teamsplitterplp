@@ -47,7 +47,9 @@ async function waitForUrl(url, label, timeoutMs = 30000) {
     }
     await delay(200);
   }
-  throw new Error(`${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`);
+  throw new Error(
+    `${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`,
+  );
 }
 
 function createCdpClient(webSocketUrl) {
@@ -91,6 +93,7 @@ function createCdpClient(webSocketUrl) {
 }
 
 async function inspectRoute(debugPort, baseUrl, route) {
+  const localPreview = ["127.0.0.1", "localhost", "::1"].includes(new URL(baseUrl).hostname);
   const targetResponse = await fetch(
     `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent("about:blank")}`,
     { method: "PUT" },
@@ -101,18 +104,23 @@ async function inspectRoute(debugPort, baseUrl, route) {
   const events = [];
   const requestUrls = new Map();
   let navigationCount = 0;
+  let documentCount = 0;
   let loadFinished = false;
   cdp.onEvent(({ method, params }) => {
     if (method === "Page.loadEventFired") loadFinished = true;
     if (method === "Page.frameNavigated" && !params.frame.parentId) navigationCount += 1;
+    if (method === "Page.navigatedWithinDocument") navigationCount += 1;
     if (method === "Runtime.consoleAPICalled" && params.type === "error") {
       events.push(`console.error: ${formatConsoleArguments(params.args)}`);
     }
     if (method === "Runtime.exceptionThrown") {
-      events.push(`uncaught page error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
+      events.push(
+        `uncaught page error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`,
+      );
     }
     if (method === "Network.requestWillBeSent") {
       requestUrls.set(params.requestId, params.request.url);
+      if (params.type === "Document") documentCount += 1;
     }
     if (method === "Log.entryAdded" && params.entry.level === "error") {
       events.push(`browser error: ${params.entry.text}`);
@@ -144,21 +152,72 @@ async function inspectRoute(debugPort, baseUrl, route) {
       cdp.send("Network.enable"),
       cdp.send("Log.enable"),
     ]);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `
+        window.__plpSmokeServiceWorkerUnregisterCount = 0;
+        window.__plpSmokeCacheDeleteCount = 0;
+        if (globalThis.ServiceWorkerRegistration) {
+          const originalUnregister = ServiceWorkerRegistration.prototype.unregister;
+          ServiceWorkerRegistration.prototype.unregister = function (...args) {
+            window.__plpSmokeServiceWorkerUnregisterCount += 1;
+            return originalUnregister.apply(this, args);
+          };
+        }
+        if (globalThis.CacheStorage) {
+          const originalDelete = CacheStorage.prototype.delete;
+          CacheStorage.prototype.delete = function (...args) {
+            window.__plpSmokeCacheDeleteCount += 1;
+            return originalDelete.apply(this, args);
+          };
+        }
+      `,
+    });
+    if (route.includes("source=pwa")) {
+      await cdp.send("Emulation.setEmulatedMedia", {
+        media: "screen",
+        features: [{ name: "display-mode", value: "standalone" }],
+      });
+    }
     await cdp.send("Page.navigate", { url: new URL(route, baseUrl).toString() });
     const deadline = Date.now() + 20000;
-    let state = { text: "", hydrated: false };
+    let state = { text: "", hydrated: false, url: "" };
     while (Date.now() < deadline) {
       if (loadFinished) {
         const evaluation = await cdp.send("Runtime.evaluate", {
-          expression: `JSON.stringify({text: document.body?.innerText ?? "", hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
+          expression: `JSON.stringify({url: location.href, text: document.body?.innerText ?? "", hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
           returnByValue: true,
         });
-        state = JSON.parse(evaluation.result?.value ?? '{"text":"","hydrated":false}');
-        if (state.hydrated && state.text.trim()) break;
+        state = JSON.parse(evaluation.result?.value ?? '{"text":"","hydrated":false,"url":""}');
+        const launchReady =
+          !route.startsWith("/app-launch") ||
+          new URL(state.url).pathname === "/sign-in" ||
+          (localPreview && state.text.includes("Menyiapkan aplikasi PLP..."));
+        if (state.hydrated && state.text.trim() && launchReady) break;
       }
       await delay(200);
     }
-    return evaluateRouteHealth({ route, ...state, events, navigationCount });
+    if (route.startsWith("/app-launch")) await delay(1000);
+    const browserState = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => JSON.stringify({
+        finalUrl: location.href,
+        serviceWorkerRegistered: "serviceWorker" in navigator
+          ? (await navigator.serviceWorker.getRegistrations()).length > 0
+          : false,
+        serviceWorkerUnregisterCount: window.__plpSmokeServiceWorkerUnregisterCount ?? 0,
+        cacheDeleteCount: window.__plpSmokeCacheDeleteCount ?? 0
+      }))()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    return evaluateRouteHealth({
+      route,
+      ...state,
+      ...JSON.parse(browserState.result?.value ?? "{}"),
+      events,
+      navigationCount,
+      documentCount,
+      requireLaunchDestination: !localPreview,
+    });
   } finally {
     cdp.close();
     await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`).catch(() => undefined);
@@ -167,7 +226,9 @@ async function inspectRoute(debugPort, baseUrl, route) {
 
 const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chrome) {
-  console.error("❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.");
+  console.error(
+    "❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.",
+  );
   process.exit(1);
 }
 
@@ -180,11 +241,15 @@ let browser;
 
 try {
   if (previewPort) {
-    preview = spawn("npm", ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)], {
-      cwd: process.cwd(),
-      stdio: ["ignore", "pipe", "pipe"],
-      detached: process.platform !== "win32",
-    });
+    preview = spawn(
+      "npm",
+      ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)],
+      {
+        cwd: process.cwd(),
+        stdio: ["ignore", "pipe", "pipe"],
+        detached: process.platform !== "win32",
+      },
+    );
     await waitForUrl(baseUrl, "production preview");
   } else {
     await waitForUrl(baseUrl, "configured smoke target");

@@ -17,6 +17,13 @@ describe("root hydration state", () => {
     ).toBe("neutral");
   });
 
+  it("keeps app-launch neutral for both the server and first client tree", () => {
+    const appLaunchInput = { clerkLoaded: false, canRenderWithoutAuth: true };
+
+    expect(getRootHydrationPhase({ ...appLaunchInput, clientMounted: false })).toBe("neutral");
+    expect(getRootHydrationPhase({ ...appLaunchInput, clientMounted: true })).toBe("public");
+  });
+
   it("keeps public and admin routes neutral for the shared shell render", () => {
     expect(
       getRootHydrationPhase({ clientMounted: false, clerkLoaded: false, canRenderWithoutAuth: true }),

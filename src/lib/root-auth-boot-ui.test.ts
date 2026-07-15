@@ -19,8 +19,12 @@ describe("root Clerk boot UI", () => {
     expect(source).not.toContain("hydrationPhase === \"neutral\" && !isAppLaunchRoute && !bootHoldElapsed");
   });
 
-  it("keeps app-launch separate and introduces no destructive recovery", () => {
-    expect(source).toContain("const appContent = isAppLaunchRoute ?");
+  it("keeps app-launch inside the shared neutral hydration branch", () => {
+    expect(source).not.toContain("const appContent = isAppLaunchRoute ?");
+    expect(source).toContain("const canRenderWithoutAuth =\n    isAppLaunchRoute ||");
+  });
+
+  it("introduces no destructive recovery", () => {
     expect(source).not.toContain("localStorage.clear");
     expect(source).not.toContain("sessionStorage.clear");
     expect(source).not.toContain("caches.delete");

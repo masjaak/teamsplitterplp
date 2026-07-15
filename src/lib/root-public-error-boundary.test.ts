@@ -28,6 +28,10 @@ describe("root public route error boundaries", () => {
     expect(rootRouteSource).toContain("if (onAdminPath) {");
   });
 
+  it("releases app-launch after mount without entering the member profile gate", () => {
+    expect(rootRouteSource).toContain("const canRenderWithoutAuth =\n    isAppLaunchRoute ||");
+  });
+
   it("keeps signed-in auth pages out of the member profile gate", () => {
     const signedInBranchStart = rootRouteSource.indexOf('<Show when="signed-in">');
     expect(signedInBranchStart).toBeGreaterThan(-1);

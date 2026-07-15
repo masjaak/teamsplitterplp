@@ -7,6 +7,11 @@ describe("browser route smoke health rules", () => {
     expect(CRITICAL_ROUTES).toContain("/sign-up");
   });
 
+  it("covers direct and PWA app-launch entry points", () => {
+    expect(CRITICAL_ROUTES).toContain("/app-launch");
+    expect(CRITICAL_ROUTES).toContain("/app-launch?source=pwa");
+  });
+
   it("rejects generic fatal error copy and reports its route", () => {
     expect(
       evaluateRouteHealth({
@@ -41,6 +46,83 @@ describe("browser route smoke health rules", () => {
         navigationCount: 1,
       }),
     ).toEqual([]);
+  });
+
+  it("rejects extra app-launch redirects and repeated document bootstraps", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/app-launch",
+        text: "Masuk PakLoginPak",
+        hydrated: true,
+        events: [],
+        navigationCount: 3,
+        documentCount: 2,
+        finalUrl: "http://127.0.0.1/sign-in?redirectTo=/home",
+        serviceWorkerRegistered: true,
+        serviceWorkerUnregisterCount: 0,
+        cacheDeleteCount: 0,
+      }),
+    ).toEqual([
+      "/app-launch: exceeded launch navigation bound (3 navigations)",
+      "/app-launch: repeated document bootstrap (2 documents)",
+    ]);
+  });
+
+  it("rejects the wrong launch destination or destructive PWA recovery", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/app-launch?source=pwa",
+        text: "Home",
+        hydrated: true,
+        events: [],
+        navigationCount: 2,
+        documentCount: 1,
+        finalUrl: "http://127.0.0.1/home",
+        serviceWorkerRegistered: false,
+        serviceWorkerUnregisterCount: 1,
+        cacheDeleteCount: 1,
+      }),
+    ).toEqual([
+      "/app-launch?source=pwa: ended at unexpected route /home",
+      "/app-launch?source=pwa: service worker is not registered",
+      "/app-launch?source=pwa: service worker was unregistered",
+      "/app-launch?source=pwa: browser cache was deleted",
+    ]);
+  });
+
+  it("accepts a visible unresolved launch when local Clerk cannot resolve auth", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/app-launch",
+        text: "Menyiapkan aplikasi PLP...",
+        hydrated: true,
+        events: [],
+        navigationCount: 1,
+        documentCount: 1,
+        finalUrl: "http://127.0.0.1/app-launch",
+        serviceWorkerRegistered: true,
+        serviceWorkerUnregisterCount: 0,
+        cacheDeleteCount: 0,
+      }),
+    ).toEqual([]);
+  });
+
+  it("requires the final sign-in route for production launch smoke", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/app-launch",
+        text: "Menyiapkan aplikasi PLP...",
+        hydrated: true,
+        events: [],
+        navigationCount: 1,
+        documentCount: 1,
+        finalUrl: "https://pakloginpak.web.id/app-launch",
+        serviceWorkerRegistered: true,
+        serviceWorkerUnregisterCount: 0,
+        cacheDeleteCount: 0,
+        requireLaunchDestination: true,
+      }),
+    ).toEqual(["/app-launch: ended at unexpected route /app-launch"]);
   });
 
   it("redacts credentials from diagnostics", () => {
