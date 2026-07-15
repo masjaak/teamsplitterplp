@@ -4,15 +4,22 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./ProfileForm.tsx", import.meta.url), "utf8");
 
 describe("ProfileForm simplified member identity fields", () => {
-  it("requires Nama WhatsApp with verification helper copy", () => {
-    expect(source).toContain('Field label="Nama WhatsApp" required');
-    expect(source).toContain("Nama WhatsApp wajib diisi.");
+  it("collects and validates a numeric WhatsApp number", () => {
+    expect(source).toContain('Field label="Nomor WhatsApp" required');
+    expect(source).toContain('placeholder="Contoh: 081234567890"');
+    expect(source).toContain('type="tel"');
+    expect(source).toContain('inputMode="numeric"');
     expect(source).toContain(
-      "Isi sesuai nama yang dipakai di grup PLP biar admin gampang verifikasi.",
+      "Masukkan nomor WhatsApp aktif yang digunakan untuk bergabung di grup PLP agar admin mudah melakukan verifikasi.",
     );
+    expect(source).toContain("validateWhatsappNumber(whatsappName)");
+    expect(source).toContain("whatsappName: whatsappResult.value");
   });
 
-  it("does not render PLP username or MLBB server fields", () => {
+  it("leaves the other onboarding identity fields unchanged", () => {
+    expect(source).toContain('Field label="Discord username (opsional)"');
+    expect(source).toContain('Field label="Nickname MLBB" required');
+    expect(source).toContain('Field label="ID MLBB" required');
     expect(source).not.toContain('Field label="Username PLP"');
     expect(source).not.toContain('Field label="Server MLBB"');
     expect(source).not.toContain("Username PLP wajib diisi.");

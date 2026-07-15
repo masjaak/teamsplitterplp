@@ -13,8 +13,9 @@ const legacyActiveProfile = {
 };
 
 describe("legacy profile verification eligibility", () => {
-  it("allows active legacy profiles with trusted member fields", () => {
+  it("keeps existing name-based WhatsApp data readable without migration", () => {
     expect(isTrustedExistingMemberProfile(legacyActiveProfile)).toBe(true);
+    expect(legacyActiveProfile.whatsappName).toBe("Reza Pahlevi");
   });
 
   it("does not verify profiles that already have a canonical status", () => {

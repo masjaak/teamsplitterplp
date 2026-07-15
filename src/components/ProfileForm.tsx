@@ -9,6 +9,7 @@ import { useState } from "react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { toast } from "sonner";
 import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
+import { validateWhatsappNumber } from "@/lib/whatsapp-number";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
 export const PROFILE_RANKS = [
@@ -100,8 +101,9 @@ export function ProfileForm({
       toast.error("Nama panggilan wajib diisi.");
       return;
     }
-    if (!whatsappName.trim()) {
-      toast.error("Nama WhatsApp wajib diisi.");
+    const whatsappResult = validateWhatsappNumber(whatsappName);
+    if (!whatsappResult.ok) {
+      toast.error(whatsappResult.error);
       return;
     }
     if (!mainRole) {
@@ -136,7 +138,7 @@ export function ProfileForm({
         displayName: displayName.trim(),
         plpUsername: initial?.plpUsername?.trim() ?? "",
         discordUsername: discordUsername.trim(),
-        whatsappName: whatsappName.trim(),
+        whatsappName: whatsappResult.value,
         ingameNickname: ingameNickname.trim(),
         mobileLegendId: mobileLegendId.trim(),
         mlbbServer: initial?.mlbbServer?.trim() ?? "",
@@ -184,17 +186,19 @@ export function ProfileForm({
           />
         </Field>
 
-        <Field label="Nama WhatsApp" required>
+        <Field label="Nomor WhatsApp" required>
           <input
             className="soft-input"
-            placeholder="Contoh: Reza Pahlevi"
+            type="tel"
+            inputMode="numeric"
+            placeholder="Contoh: 081234567890"
             value={whatsappName}
             onChange={(e) => setWhatsappName(e.target.value)}
             maxLength={80}
             required
           />
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Isi sesuai nama yang dipakai di grup PLP biar admin gampang verifikasi.
+            Masukkan nomor WhatsApp aktif yang digunakan untuk bergabung di grup PLP agar admin mudah melakukan verifikasi.
           </p>
         </Field>
       </div>

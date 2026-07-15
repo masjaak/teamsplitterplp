@@ -10,7 +10,7 @@ const validCreateInput = {
   displayName: "Reza",
   plpUsername: "reza.plp",
   discordUsername: "reza.plp",
-  whatsappName: "Reza Pahlevi",
+  whatsappName: "081234567890",
   ingameNickname: "DaddyMissWar",
   mobileLegendId: "28844695 (1234)",
   mlbbServer: "1234",
@@ -38,7 +38,7 @@ describe("profile backend validation", () => {
     const result = validateCreateProfileInput(validCreateInput);
 
     expect(result).toMatchObject({
-      whatsappName: "Reza Pahlevi",
+      whatsappName: "081234567890",
       displayName: "Reza",
       plpUsername: "reza.plp",
       ingameNicknameDisplay: "DaddyMissWar",
@@ -61,14 +61,15 @@ describe("profile backend validation", () => {
   it("trims text fields before saving", () => {
     const result = validateCreateProfileInput({
       ...validCreateInput,
-      whatsappName: "  Reza Pahlevi  ",
+      whatsappName: "  +62 812-3456-7890  ",
       ingameNickname: "  DaddyMissWar  ",
       mobileLegendId: "  28844695 (Server 1234)  ",
       secondaryRole: "  Roam  ",
       avatar: "  https://img.clerk.com/avatar.png  ",
     });
 
-    expect(result.whatsappName).toBe("Reza Pahlevi");
+    expect(result.whatsappName).toBe("6281234567890");
+    expect(typeof result.whatsappName).toBe("string");
     expect(result.ingameNicknameDisplay).toBe("DaddyMissWar");
     expect(result.ingameNickname).toBe("daddymisswar");
     expect(result.mobileLegendId).toBe("28844695 (Server 1234)");
@@ -99,7 +100,7 @@ describe("profile backend validation", () => {
     );
     expectInvalid(
       () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "   " }),
-      "Nama WhatsApp wajib diisi.",
+      "Masukkan nomor WhatsApp berupa angka.",
     );
   });
 
@@ -112,7 +113,7 @@ describe("profile backend validation", () => {
 
     expect(result.plpUsername).toBeUndefined();
     expect(result.mlbbServer).toBeUndefined();
-    expect(result.whatsappName).toBe("Reza Pahlevi");
+    expect(result.whatsappName).toBe("081234567890");
   });
 
   it("does not require usual play time", () => {
@@ -124,10 +125,26 @@ describe("profile backend validation", () => {
     expect(result.usualPlayTime).toBeUndefined();
   });
 
-  it("rejects too-long profile text", () => {
+  it("rejects invalid WhatsApp input when the frontend is bypassed", () => {
     expectInvalid(
-      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "a".repeat(81) }),
-      "Nama WhatsApp terlalu panjang (max 80 karakter).",
+      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "Reza Pahlevi" }),
+      "Masukkan nomor WhatsApp berupa angka.",
+    );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "@MasJak" }),
+      "Masukkan nomor WhatsApp berupa angka.",
+    );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "0812abc789" }),
+      "Masukkan nomor WhatsApp berupa angka.",
+    );
+    expectInvalid(
+      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "0812345" }),
+      "Nomor WhatsApp tidak valid.",
+    );
+    expectInvalid(
+      () => validateProfilePatch({ whatsappName: "1012345678" }),
+      "Gunakan format 08xxxxxxxxxx atau 62xxxxxxxxxx.",
     );
     expectInvalid(
       () => validateCreateProfileInput({ ...validCreateInput, ingameNickname: "a".repeat(33) }),
@@ -233,10 +250,6 @@ describe("profile backend validation", () => {
   });
 
   it("rejects control characters in submitted text", () => {
-    expectInvalid(
-      () => validateCreateProfileInput({ ...validCreateInput, whatsappName: "Reza\u0000Pahlevi" }),
-      "Nama WhatsApp mengandung karakter tidak valid.",
-    );
     expectInvalid(
       () => validateCreateProfileInput({ ...validCreateInput, ingameNickname: "Daddy\nWar" }),
       "Nickname in-game mengandung karakter tidak valid.",

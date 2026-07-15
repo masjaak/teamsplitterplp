@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { validateWhatsappNumber } from "../src/lib/whatsapp-number";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "./lib/securityText";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
@@ -247,6 +248,12 @@ export function validateMlbbId(input: string): string {
   return value;
 }
 
+function cleanWhatsappNumber(input: string): string {
+  const result = validateWhatsappNumber(input);
+  if (!result.ok) throw new ConvexError(result.error);
+  return result.value;
+}
+
 export function validateMlbbServer(input: string): string {
   const value = cleanRequiredText(input, "Server MLBB", SERVER_MAX);
   if (!MLBB_SERVER_PATTERN.test(value)) {
@@ -356,7 +363,7 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
     displayName: cleanRequiredText(input.displayName, "Nama panggilan", NAME_MAX),
     plpUsername: validateOptionalPlpUsername(input.plpUsername),
     discordUsername: cleanOptionalText(input.discordUsername, "Username Discord", SHORT_TEXT_MAX),
-    whatsappName: cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX),
+    whatsappName: cleanWhatsappNumber(input.whatsappName),
     ingameNickname: ingameNicknameDisplay.toLowerCase(),
     ingameNicknameDisplay,
     mobileLegendId: validateMlbbId(input.mobileLegendId),
@@ -398,7 +405,7 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     );
   }
   if (input.whatsappName !== undefined) {
-    patch.whatsappName = cleanRequiredText(input.whatsappName, "Nama WhatsApp", NAME_MAX);
+    patch.whatsappName = cleanWhatsappNumber(input.whatsappName);
   }
   if (input.ingameNickname !== undefined) {
     const display = cleanRequiredText(input.ingameNickname, "Nickname in-game", NICKNAME_MAX);
