@@ -60,23 +60,22 @@ async function getRoom(ctx: any, roomId: string) {
   return room;
 }
 
-async function findMemberPlayer(ctx: any, roomId: string, profile: any) {
-  const byUser = await ctx.db
+async function findOwnedPlayer(ctx: any, roomId: string, clerkUserId: string) {
+  return await ctx.db
     .query("players")
     .withIndex("by_roomId_clerkUserId", (q: any) =>
-      q.eq("roomId", roomId).eq("clerkUserId", profile.clerkUserId),
+      q.eq("roomId", roomId).eq("clerkUserId", clerkUserId),
     )
     .first();
-  if (byUser) return byUser;
+}
 
-  // Absorb old anonymous registration with the same ML nickname so a Gmail
-  // member does not create a duplicate participant row.
+async function hasAmbiguousNicknameRow(ctx: any, roomId: string, nickname: string) {
   const roomPlayers = await ctx.db
     .query("players")
     .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
     .collect();
-  const nick = normalize(profile.ingameNickname);
-  return roomPlayers.find((p: any) => normalize(p.nickname) === nick) ?? null;
+  const nick = normalize(nickname);
+  return roomPlayers.some((player: any) => normalize(player.nickname) === nick);
 }
 
 function playerPatchFromProfile(profile: any, mode: "solo" | "party") {
@@ -113,7 +112,7 @@ export const getMyTournamentParticipation = query({
   handler: async (ctx, { roomId }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
 
-    const participant = await findMemberPlayer(ctx, roomId, profile);
+    const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
     if (!participant) {
       return {
         isLoggedIn: true,
@@ -261,8 +260,15 @@ export const leaveTournament = mutation({
   handler: async (ctx, { roomId }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
     await getRoom(ctx, roomId);
-    const existing = await findMemberPlayer(ctx, roomId, profile);
-    if (!existing) return { action: "noop" as const };
+    const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
+    if (!existing) {
+      if (await hasAmbiguousNicknameRow(ctx, roomId, profile.ingameNickname)) {
+        throw new ConvexError(
+          "Kepemilikan participant belum terverifikasi. Hubungi admin PLP untuk rekonsiliasi.",
+        );
+      }
+      return { action: "noop" as const };
+    }
     assertEditablePlayer(existing);
     await ctx.db.patch(existing._id, {
       isValid: false,
