@@ -90,6 +90,14 @@ export async function requireEligibleMemberProfile(ctx: QueryCtx | MutationCtx) 
   if (!isEligibleMemberProfile(profile)) {
     throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
   }
+  return profile!;
+}
+
+export async function requireRoomEligibleMemberProfile(ctx: QueryCtx | MutationCtx) {
+  const profile = await requireEligibleMemberProfile(ctx);
+  if (profile.participationStatus !== "active") {
+    throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
+  }
   return profile;
 }
 

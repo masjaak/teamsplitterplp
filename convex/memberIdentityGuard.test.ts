@@ -88,7 +88,11 @@ describe("member-owned Convex functions derive identity server-side", () => {
 
   it.each(MEMBER_OWNED_FUNCTIONS)("$file:$name requires server-derived identity", (target) => {
     const body = extractExportedFunction(readConvexFile(target.file), target);
+    const guard =
+      target.file === "tournamentParticipation.ts"
+        ? "requireRoomEligibleMemberProfile(ctx)"
+        : "requireCurrentClerkUserId(ctx)";
 
-    expect(body).toContain("requireCurrentClerkUserId(ctx)");
+    expect(body).toContain(guard);
   });
 });

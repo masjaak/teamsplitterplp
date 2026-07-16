@@ -6,7 +6,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireCurrentClerkUserId } from "./authz";
+import { requireRoomEligibleMemberProfile } from "./authz";
 import { toPreferredTeammateRow, toSafeMemberPickerOption } from "./dataStrip";
 import { assertRoomRegistrationAllowed } from "./room_registration";
 
@@ -60,18 +60,6 @@ async function getRoom(ctx: any, roomId: string) {
   return room;
 }
 
-async function getProfile(ctx: any, clerkUserId: string) {
-  if (!clerkUserId) throw new ConvexError("Login dulu pak.");
-  const profile = await ctx.db
-    .query("profiles")
-    .withIndex("by_clerkUserId", (q: any) => q.eq("clerkUserId", clerkUserId))
-    .unique();
-  if (!profile) {
-    throw new ConvexError("Lengkapi profil dulu pak sebelum ikut turney.");
-  }
-  return profile;
-}
-
 async function findMemberPlayer(ctx: any, roomId: string, profile: any) {
   const byUser = await ctx.db
     .query("players")
@@ -123,24 +111,7 @@ async function hydratePreferredTeammates(ctx: any, ids: string[] | undefined) {
 export const getMyTournamentParticipation = query({
   args: { clerkUserId: v.optional(v.string()), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-      .unique();
-    if (!profile) {
-      return {
-        isLoggedIn: true,
-        memberProfile: null,
-        participant: null,
-        preferredTeammates: [],
-        assignedTeam: null,
-        participationMode: null,
-        status: "missing_profile",
-        canEdit: false,
-        canLeave: false,
-      };
-    }
+    const profile = await requireRoomEligibleMemberProfile(ctx);
 
     const participant = await findMemberPlayer(ctx, roomId, profile);
     if (!participant) {
@@ -185,12 +156,7 @@ export const listMemberPickerOptions = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, { roomId, search }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
-    const current = await ctx.db
-      .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-      .unique();
-    if (!current) return [];
+    const current = await requireRoomEligibleMemberProfile(ctx);
     const term = normalize(search ?? "");
     const profiles = await ctx.db.query("profiles").collect();
     const roomPlayers = await ctx.db
@@ -219,13 +185,13 @@ export const listMemberPickerOptions = query({
 export const joinTournamentSolo = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
-    const [room, profile] = await Promise.all([getRoom(ctx, roomId), getProfile(ctx, clerkUserId)]);
+    const profile = await requireRoomEligibleMemberProfile(ctx);
+    const room = await getRoom(ctx, roomId);
     await assertRoomRegistrationAllowed(ctx, {
       roomId,
       requestedSlots: 1,
       nicknames: [profile.ingameNickname],
-      clerkUserId,
+      clerkUserId: profile.clerkUserId,
     });
     const now = Date.now();
 
@@ -248,7 +214,7 @@ export const joinTournamentWithParty = mutation({
     selectedMemberIds: v.array(v.id("profiles")),
   },
   handler: async (ctx, { roomId, selectedMemberIds }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const profile = await requireRoomEligibleMemberProfile(ctx);
     const uniqueIds = Array.from(new Set(selectedMemberIds));
     if (uniqueIds.length === 0) {
       throw new ConvexError("Pilih minimal satu temen mabar dulu pak.");
@@ -257,7 +223,7 @@ export const joinTournamentWithParty = mutation({
       throw new ConvexError("Maksimal pilih 4 temen mabar.");
     }
 
-    const [room, profile] = await Promise.all([getRoom(ctx, roomId), getProfile(ctx, clerkUserId)]);
+    const room = await getRoom(ctx, roomId);
     if (uniqueIds.includes(profile._id)) {
       throw new ConvexError("Lu otomatis ikut, gak perlu pilih diri sendiri.");
     }
@@ -274,7 +240,7 @@ export const joinTournamentWithParty = mutation({
       roomId,
       requestedSlots: 1,
       nicknames: [profile.ingameNickname],
-      clerkUserId,
+      clerkUserId: profile.clerkUserId,
     });
     const now = Date.now();
 
@@ -293,9 +259,8 @@ export const joinTournamentWithParty = mutation({
 export const leaveTournament = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const profile = await requireRoomEligibleMemberProfile(ctx);
     await getRoom(ctx, roomId);
-    const profile = await getProfile(ctx, clerkUserId);
     const existing = await findMemberPlayer(ctx, roomId, profile);
     if (!existing) return { action: "noop" as const };
     assertEditablePlayer(existing);
