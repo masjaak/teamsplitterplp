@@ -477,7 +477,7 @@ function RoomFormInner() {
               {/* Back link to the room list. Lets users browse multiple
                * mabar sessions without typing URLs. */}
               <Link
-                to="/"
+                to="/jadwal"
                 className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
               >
                 ← Kembali ke daftar room

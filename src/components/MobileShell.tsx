@@ -25,38 +25,36 @@ import {
   markInAppNotificationSeen,
   setPlpAppBadge,
 } from "@/lib/in-app-notifications";
+import { resolveMemberTab, type MemberTab } from "@/lib/member-shell";
 
 type TabSpec = {
+  id: MemberTab;
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  /** Match prefix → tab is active when pathname starts with this. */
-  match: string;
 };
 
 const TABS: TabSpec[] = [
-  { to: "/home", label: "Home", icon: Home, match: "/home" },
-  { to: "/jadwal", label: "Room", icon: Users, match: "/jadwal" },
-  { to: "/map", label: "Map", icon: MapPin, match: "/map" },
-  { to: "/history", label: "History", icon: History, match: "/history" },
-  { to: "/profile", label: "Profil", icon: User, match: "/profile" },
+  { id: "home", to: "/home", label: "Home", icon: Home },
+  { id: "room", to: "/jadwal", label: "Room", icon: Users },
+  { id: "map", to: "/map", label: "Map", icon: MapPin },
+  { id: "history", to: "/history", label: "History", icon: History },
+  { id: "profile", to: "/profile", label: "Profil", icon: User },
 ];
-
-function isActive(currentPath: string, match: string): boolean {
-  if (match === "/") return currentPath === "/";
-  return currentPath === match || currentPath.startsWith(match + "/");
-}
 
 export function MobileShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = router.state.location.pathname;
+  const activeTab = resolveMemberTab(pathname);
 
   return (
     <>
       <LiveAnnouncementPopup />
 
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
-      <div className="min-h-screen pb-[5.5rem] sm:pb-24">{children}</div>
+      <div className="min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        {children}
+      </div>
 
       <nav
         role="navigation"
@@ -65,7 +63,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
       >
         <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
           {TABS.map((tab) => {
-            const active = isActive(pathname, tab.match);
+            const active = activeTab === tab.id;
             const Icon = tab.icon;
             return (
               <li key={tab.to} className="flex-1">

@@ -8,6 +8,10 @@ export const CRITICAL_ROUTES = [
   "/app-launch?source=pwa",
   "/complete-profile",
   "/home",
+  "/jadwal",
+  "/room",
+  "/room?source=test",
+  "/room/__route_smoke_invalid__",
   "/profile",
   "/history",
   "/admin",
@@ -52,6 +56,8 @@ export function evaluateRouteHealth({
   requireLaunchDestination = false,
 }) {
   const failures = [];
+  const initialUrl = new URL(route, "http://127.0.0.1");
+  const isRoomAlias = initialUrl.pathname === "/room";
   const isAppLaunch = route.startsWith("/app-launch");
   const isAuthLifecycle =
     route.startsWith("/auth-callback") ||
@@ -65,6 +71,21 @@ export function evaluateRouteHealth({
     failures.push("rendered a zero-size body");
   }
   if (!hydrated) failures.push("did not finish client hydration");
+  if (isRoomAlias && navigationCount > 2) {
+    failures.push(`exceeded Room alias navigation bound (${navigationCount} navigations)`);
+  }
+  if (isRoomAlias && documentCount > 1) {
+    failures.push(`Room alias performed a hard reload (${documentCount} documents)`);
+  }
+  if (isRoomAlias && finalUrl) {
+    const final = new URL(finalUrl);
+    if (final.pathname !== "/jadwal") {
+      failures.push(`ended at unexpected route ${final.pathname}`);
+    }
+    if (final.search !== initialUrl.search) {
+      failures.push("did not preserve query string");
+    }
+  }
   if (isAppLaunch && navigationCount > 2) {
     failures.push(`exceeded launch navigation bound (${navigationCount} navigations)`);
   } else if (!isAppLaunch && navigationCount > 10) {

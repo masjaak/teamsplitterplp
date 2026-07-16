@@ -24,6 +24,50 @@ describe("browser route smoke health rules", () => {
     }
   });
 
+  it("covers the canonical Room list, alias, query preservation, and invalid detail", () => {
+    for (const route of [
+      "/jadwal",
+      "/room",
+      "/room?source=test",
+      "/room/__route_smoke_invalid__",
+    ]) {
+      expect(CRITICAL_ROUTES).toContain(route);
+    }
+  });
+
+  it("accepts the Room alias only when it uses one document and preserves the query", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/room?source=test",
+        text: "Jadwal Turney",
+        hydrated: true,
+        events: [],
+        navigationCount: 2,
+        documentCount: 1,
+        finalUrl: "http://127.0.0.1/jadwal?source=test",
+      }),
+    ).toEqual([]);
+  });
+
+  it("rejects a looping, hard-reloading, or query-dropping Room alias", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/room?source=test",
+        text: "Jadwal Turney",
+        hydrated: true,
+        events: [],
+        navigationCount: 3,
+        documentCount: 2,
+        finalUrl: "http://127.0.0.1/room",
+      }),
+    ).toEqual([
+      "/room?source=test: exceeded Room alias navigation bound (3 navigations)",
+      "/room?source=test: Room alias performed a hard reload (2 documents)",
+      "/room?source=test: ended at unexpected route /room",
+      "/room?source=test: did not preserve query string",
+    ]);
+  });
+
   it("rejects generic fatal error copy and reports its route", () => {
     expect(
       evaluateRouteHealth({

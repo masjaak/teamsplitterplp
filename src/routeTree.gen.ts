@@ -17,6 +17,7 @@ import { Route as SponsorKomunitasGamingRouteImport } from './routes/sponsor-kom
 import { Route as SpaShellRouteImport } from './routes/spa-shell'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as RoomRouteImport } from './routes/room_'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
@@ -94,6 +95,11 @@ const SignUpRoute = SignUpRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoomRoute = RoomRouteImport.update({
+  id: '/room_',
+  path: '/room',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
+  '/room': typeof RoomRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spa-shell': typeof SpaShellRoute
@@ -355,6 +362,7 @@ export interface FileRoutesByTo {
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
+  '/room': typeof RoomRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spa-shell': typeof SpaShellRoute
@@ -404,6 +412,7 @@ export interface FileRoutesById {
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
   '/profile': typeof ProfileRoute
+  '/room_': typeof RoomRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spa-shell': typeof SpaShellRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/profile'
+    | '/room'
     | '/sign-in'
     | '/sign-up'
     | '/spa-shell'
@@ -502,6 +512,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/profile'
+    | '/room'
     | '/sign-in'
     | '/sign-up'
     | '/spa-shell'
@@ -550,6 +561,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/profile'
+    | '/room_'
     | '/sign-in'
     | '/sign-up'
     | '/spa-shell'
@@ -599,6 +611,7 @@ export interface RootRouteChildren {
   MapRoute: typeof MapRoute
   MembersRoute: typeof MembersRoute
   ProfileRoute: typeof ProfileRoute
+  RoomRoute: typeof RoomRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   SpaShellRoute: typeof SpaShellRoute
@@ -684,6 +697,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/room_': {
+      id: '/room_'
+      path: '/room'
+      fullPath: '/room'
+      preLoaderRoute: typeof RoomRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -986,6 +1006,7 @@ const rootRouteChildren: RootRouteChildren = {
   MapRoute: MapRoute,
   MembersRoute: MembersRoute,
   ProfileRoute: ProfileRoute,
+  RoomRoute: RoomRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SpaShellRoute: SpaShellRoute,

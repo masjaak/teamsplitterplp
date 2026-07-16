@@ -21,6 +21,7 @@ const STABLE_ROUTE_FILES = [
   "src/routes/history.tsx", // /history
   "src/routes/map.tsx", // /map
   "src/routes/jadwal.tsx", // /jadwal
+  "src/routes/room_.tsx", // /room -> /jadwal
   "src/routes/room.$roomCode.tsx", // /room/:code
   // Admin routes that must keep loading (own AdminLoginGate auth).
   "src/routes/admin.tsx", // /admin

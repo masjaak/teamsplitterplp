@@ -52,6 +52,7 @@ import {
   getCanonicalMemberStatus,
   type MemberVerificationState,
 } from "../lib/member-status";
+import { resolveMemberTab } from "../lib/member-shell";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
 // hides its built-in header, so the <SignIn>/<SignUp> form blends into
@@ -270,7 +271,9 @@ function RootComponent() {
   const pathname = router.state.location.pathname;
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
-  const isPublicRoomRoute = pathname.startsWith("/room/");
+  // The exact alias must mount its client-router <Navigate>; running
+  // this redirect in beforeLoad would turn a direct request into HTTP 307.
+  const isPublicRoomRoute = pathname === "/room" || pathname.startsWith("/room/");
   // Admin routes own their auth via AdminLoginGate (server-side
   // adminToken). Treat them like public-room paths in this Clerk
   // gate — admin must reach the page without being forced through
@@ -315,7 +318,8 @@ function RootComponent() {
   // splash instances; when ClerkLoaded fired before bootHold
   // elapsed, the inner unmounted+remounted causing the pop to
   // restart, looking like "two splashes".
-  const { isLoaded: clerkLoaded } = useAuth();
+  const { isLoaded: clerkLoaded, isSignedIn } = useAuth();
+  const showPublicRoomShell = isSignedIn && pathname.startsWith("/room/");
   useEffect(() => {
     if (!clientMounted) return;
     const target = readStandaloneRootLaunchTarget(pathname);
@@ -407,9 +411,17 @@ function RootComponent() {
         )}
       {hydrationPhase !== "public" && bootState === "clerk_error" && <ClerkBootErrorScreen />}
       {hydrationPhase === "public" && (
-        <RouteErrorBoundary>
-          <Outlet />
-        </RouteErrorBoundary>
+        showPublicRoomShell ? (
+          <MobileShell>
+            <RouteErrorBoundary>
+              <Outlet />
+            </RouteErrorBoundary>
+          </MobileShell>
+        ) : (
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
+        )
       )}
       {hydrationPhase === "auth-ready" && bootState === "auth_ready" && <ClerkLoaded>
         <Show when="signed-in">
@@ -691,10 +703,7 @@ function SignedInWithProfileGate() {
 
   // Member routes get the PWA shell (5-tab bottom nav). Admin routes
   // stay desktop-only — bracket editor etc. need wider screens.
-  const memberShellRoutes = ["/home", "/jadwal", "/map", "/history", "/profile"];
-  const showMobileShell =
-    memberShellRoutes.some((r) => pathname === r || pathname.startsWith(r + "/")) &&
-    !pathname.startsWith("/admin");
+  const showMobileShell = resolveMemberTab(pathname) !== null;
 
   return (
     <>
