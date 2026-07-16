@@ -6,6 +6,12 @@
 // hardened yet; do not use it for new user-owned reads or writes.
 
 import { ConvexError } from "convex/values";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  canAccessMemberFeature,
+  getMissingMemberVerificationFields,
+  type MemberStatusProfile,
+} from "../src/lib/member-status";
 
 /** Marker for the still-unverified legacy path. Grep this to find every
  *  place that currently trusts a client-supplied identity. */
@@ -61,6 +67,30 @@ export async function requireCurrentClerkUserId(ctx: AuthCtx): Promise<string> {
     throw new ConvexError("Unauthorized");
   }
   return clerkUserId;
+}
+
+export const MEMBER_ELIGIBILITY_ERROR = "Akses member belum tersedia.";
+
+export function isEligibleMemberProfile(
+  profile: MemberStatusProfile | null | undefined,
+): boolean {
+  return (
+    canAccessMemberFeature(profile) &&
+    profile?.moderationStatus !== "security_review" &&
+    getMissingMemberVerificationFields(profile).length === 0
+  );
+}
+
+export async function requireEligibleMemberProfile(ctx: QueryCtx | MutationCtx) {
+  const clerkUserId = await requireCurrentClerkUserId(ctx);
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+    .unique();
+  if (!isEligibleMemberProfile(profile)) {
+    throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
+  }
+  return profile;
 }
 
 /**

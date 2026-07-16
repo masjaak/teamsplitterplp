@@ -38,7 +38,7 @@ describe("toSafeMemberDatabaseRow", () => {
     expect(safe.mlbbNickname).toBe("Bedebah");
   });
 
-  it("keeps nickname/role/rank/city/province + derives isClaimed", () => {
+  it("keeps UI display fields without internal linkage or claim metadata", () => {
     const safe = toSafeMemberDatabaseRow(
       raw({
         mlbbNickname: "Bedebah",
@@ -54,8 +54,10 @@ describe("toSafeMemberDatabaseRow", () => {
     expect(safe.rank).toBe("Mythic");
     expect(safe.city).toBe("Semarang");
     expect(safe.province).toBe("Jawa Tengah");
-    expect(safe.isClaimed).toBe(true);
-    expect(safe.matchedProfileId).toBe("prof_1");
+    expect(safe).not.toHaveProperty("id");
+    expect(safe).not.toHaveProperty("mlbbId");
+    expect(safe).not.toHaveProperty("isClaimed");
+    expect(safe).not.toHaveProperty("matchedProfileId");
   });
 
   it("normalizes null fields to undefined", () => {

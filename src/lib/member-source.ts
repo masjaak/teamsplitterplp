@@ -32,18 +32,14 @@ export interface RawMemberRow {
 
 /** Member/public-safe row — NEVER contains phone/email/rawRow. */
 export interface SafeMemberDatabaseRow {
-  id: string;
   displayName?: string;
   plpUsername?: string;
   mlbbNickname?: string;
-  mlbbId?: string;
   role?: string;
   rank?: string;
   city?: string;
   province?: string;
   status: MemberStatus;
-  isClaimed: boolean;
-  matchedProfileId?: string;
 }
 
 const clean = (v: string | null | undefined): string | undefined => {
@@ -54,18 +50,14 @@ const clean = (v: string | null | undefined): string | undefined => {
 /** Project a raw row to the safe shape. Drops phone/email/rawRow entirely. */
 export function toSafeMemberDatabaseRow(row: RawMemberRow): SafeMemberDatabaseRow {
   return {
-    id: row.id,
     displayName: clean(row.displayName),
     plpUsername: clean(row.plpUsername),
     mlbbNickname: clean(row.mlbbNickname),
-    mlbbId: clean(row.mlbbId),
     role: clean(row.role),
     rank: clean(row.rank),
     city: clean(row.city),
     province: clean(row.province),
     status: row.status,
-    isClaimed: row.status === "claimed",
-    matchedProfileId: clean(row.matchedProfileId),
   };
 }
 

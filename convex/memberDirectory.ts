@@ -3,9 +3,8 @@
 // Three read models:
 //   - getMemberDistributionFromDatabase: PUBLIC, returns aggregate counts
 //     only (no names/PII) for the community map.
-//   - searchSafeMemberDatabaseRows: member-facing directory search. Safe
-//     BY SHAPE — never returns email/phone/rawRow regardless of caller —
-//     and excludes duplicate/inactive/needs_review.
+//   - searchSafeMemberDatabaseRows: eligible-member directory search with
+//     an explicit UI-only projection and no internal linkage/contact fields.
 //   - adminSearchMemberDatabaseForAssignment: requireAdmin; safe fields +
 //     matchedProfileId for the assignment picker (still no phone/rawRow).
 //
@@ -17,6 +16,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import { requireEligibleMemberProfile } from "./authz";
 
 const MAX_SCAN = 5000;
 
@@ -37,20 +37,26 @@ function isUsable(status: string): boolean {
   return status === "unclaimed" || status === "claimed";
 }
 
-// Safe projection — NEVER includes phone/email/rawRow/notes.
-function safeRow(row: RowDoc) {
+// Member projection — only fields rendered by /members.
+function memberRow(row: RowDoc) {
   return {
-    id: String(row._id),
     displayName: clean(row.displayName) ?? null,
     plpUsername: clean(row.plpUsername) ?? null,
     mlbbNickname: clean(row.mlbbNickname) ?? null,
-    mlbbId: clean(row.mlbbId) ?? null,
     role: clean(row.role) ?? null,
     rank: clean(row.rank) ?? null,
     city: clean(row.city) ?? null,
     province: clean(row.province) ?? null,
     status: row.status,
-    isClaimed: row.status === "claimed",
+  };
+}
+
+// Admin assignment needs stable row/link references, still without private contact/raw fields.
+function adminRow(row: RowDoc) {
+  return {
+    ...memberRow(row),
+    id: String(row._id),
+    mlbbId: clean(row.mlbbId) ?? null,
     matchedProfileId: clean(row.matchedProfileId) ?? null,
   };
 }
@@ -170,6 +176,7 @@ export const searchSafeMemberDatabaseRows = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireEligibleMemberProfile(ctx);
     const limit = Math.min(Math.max(args.limit ?? 25, 1), 100);
 
     // Restrict to usable statuses up front (by_status index).
@@ -186,7 +193,7 @@ export const searchSafeMemberDatabaseRows = query({
     const filtered = applyTextFilters(rows, args).slice(0, limit);
     return {
       total: filtered.length,
-      rows: filtered.map(safeRow),
+      rows: filtered.map(memberRow),
     };
   },
 });
@@ -230,7 +237,7 @@ export const adminSearchMemberDatabaseForAssignment = query({
     // helps link an existing profile if present.
     return {
       total: filtered.length,
-      rows: filtered.map(safeRow),
+      rows: filtered.map(adminRow),
     };
   },
 });

@@ -1,10 +1,8 @@
 // /members — internal member directory (authenticated app shell).
 //
 // Phase 4: members/admins search the Database Member as the source of
-// truth. Uses searchSafeMemberDatabaseRows which is SAFE BY SHAPE
-// (never returns email/phone/rawRow) and excludes duplicate / inactive /
-// needs_review. NOT a public directory — it lives behind the signed-in
-// app shell; the underlying query is safe regardless of caller.
+// truth. The server requires an eligible linked member profile and returns
+// only the fields rendered here. The app shell is UX, not the auth boundary.
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -125,8 +123,8 @@ function MembersPage() {
 
         {rows.length > 0 && (
           <div className="mt-6 space-y-2">
-            {rows.map((row) => (
-              <MemberCard key={row.id} row={row} />
+            {rows.map((row, index) => (
+              <MemberCard key={index} row={row} />
             ))}
           </div>
         )}
