@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = resolve(__dirname, "..", "..");
 const historySrc = readFileSync(resolve(ROOT, "src/routes/history.tsx"), "utf-8");
 const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
+const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
 
 describe("/history route safety", () => {
@@ -105,9 +106,9 @@ describe("/history query stability", () => {
 
 describe("/history route error boundary", () => {
   it("history is listed as a member shell route that gets a RouteErrorBoundary around Outlet", () => {
-    expect(rootSrc).toContain('"/history"');
-    expect(rootSrc).toContain('memberShellRoutes.some');
-    expect(rootSrc).toContain("<RouteErrorBoundary>");
+    expect(memberShellSrc).toContain('tab: "history", roots: ["/history"]');
+    expect(rootSrc).toContain("resolveMemberTab(pathname) !== null");
+    expect(rootSrc).toContain("<RouteErrorBoundary key={pathname}>");
     expect(rootSrc).toContain("<Outlet />");
     expect(rootSrc).toContain("</RouteErrorBoundary>");
   });

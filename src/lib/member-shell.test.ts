@@ -61,10 +61,10 @@ describe("member shell integration", () => {
       rootSource.indexOf('{hydrationPhase === "auth-ready"'),
     );
     expect(publicBranch).toMatch(
-      /showPublicRoomShell \? \(\s*<MobileShell>\s*<RouteErrorBoundary>\s*<Outlet \/>\s*<\/RouteErrorBoundary>\s*<\/MobileShell>/,
+      /showPublicRoomShell \? \(\s*<MobileShell>\s*<RouteErrorBoundary key=\{pathname\}>\s*<Outlet \/>\s*<\/RouteErrorBoundary>\s*<\/MobileShell>/,
     );
     expect(publicBranch).toMatch(
-      /<\/MobileShell>\s*\) : \(\s*<RouteErrorBoundary>\s*<Outlet \/>\s*<\/RouteErrorBoundary>/,
+      /<\/MobileShell>\s*\) : \(\s*<RouteErrorBoundary key=\{pathname\}>\s*<Outlet \/>\s*<\/RouteErrorBoundary>/,
     );
   });
 

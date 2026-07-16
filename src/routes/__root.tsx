@@ -413,12 +413,12 @@ function RootComponent() {
       {hydrationPhase === "public" && (
         showPublicRoomShell ? (
           <MobileShell>
-            <RouteErrorBoundary>
+            <RouteErrorBoundary key={pathname}>
               <Outlet />
             </RouteErrorBoundary>
           </MobileShell>
         ) : (
-          <RouteErrorBoundary>
+          <RouteErrorBoundary key={pathname}>
             <Outlet />
           </RouteErrorBoundary>
         )
@@ -429,7 +429,7 @@ function RootComponent() {
           {isAuthPath(pathname) ? (
             <SignedInAuthPageRedirect target={authRedirectTarget} />
           ) : isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
-            <RouteErrorBoundary>
+            <RouteErrorBoundary key={pathname}>
               <Outlet />
             </RouteErrorBoundary>
           ) : (
@@ -444,7 +444,7 @@ function RootComponent() {
               sees "Pak Login Pak" instead. The Clerk component still
               mounts behind it so OAuth handshake completes. */}
           {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute ? (
-            <RouteErrorBoundary>
+            <RouteErrorBoundary key={pathname}>
               {isPublicMarketingRoute ? (
                 <Outlet />
               ) : (
@@ -649,7 +649,7 @@ function SignedInWithProfileGate() {
 
   if (onAuthCallbackPath) {
     return (
-      <RouteErrorBoundary>
+      <RouteErrorBoundary key={pathname}>
         <Outlet />
       </RouteErrorBoundary>
     );
@@ -657,7 +657,7 @@ function SignedInWithProfileGate() {
 
   if (onAdminPath) {
     return (
-      <RouteErrorBoundary>
+      <RouteErrorBoundary key={pathname}>
         <Outlet />
       </RouteErrorBoundary>
     );
@@ -713,12 +713,12 @@ function SignedInWithProfileGate() {
               Convex fn not yet deployed to this env) shows a graceful
               fallback while the bottom nav stays alive, so the user
               can tap to a working tab instead of the whole app dying. */}
-          <RouteErrorBoundary>
+          <RouteErrorBoundary key={pathname}>
             <Outlet />
           </RouteErrorBoundary>
         </MobileShell>
       ) : (
-        <RouteErrorBoundary>
+        <RouteErrorBoundary key={pathname}>
           <Outlet />
         </RouteErrorBoundary>
       )}

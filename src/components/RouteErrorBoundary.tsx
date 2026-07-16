@@ -12,6 +12,7 @@
 
 import { Component, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 type Props = {
   children: ReactNode;
@@ -67,13 +68,18 @@ export class RouteErrorBoundary extends Component<Props, State> {
                 atau pindah ke menu lain di bawah.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={this.handleRetry}
-              className="soft-button-secondary inline-flex items-center gap-2"
-            >
-              <RefreshCw className="h-4 w-4" /> Coba lagi
-            </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={this.handleRetry}
+                className="soft-button-secondary inline-flex items-center gap-2"
+              >
+                <RefreshCw className="h-4 w-4" /> Coba Lagi
+              </button>
+              <Link to="/home" className="soft-button-secondary inline-flex items-center">
+                Kembali ke Home
+              </Link>
+            </div>
           </div>
         </div>
       </main>

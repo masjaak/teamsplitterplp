@@ -15,7 +15,7 @@ describe("root public route error boundaries", () => {
       rootRouteSource.indexOf(": (", publicBranchStart),
     );
 
-    expect(publicBranch).toContain("<RouteErrorBoundary>");
+    expect(publicBranch).toContain("<RouteErrorBoundary key={pathname}>");
     expect(publicBranch).toContain("isPublicMarketingRoute ? (");
     expect(publicBranch).toContain("<Outlet />");
   });
