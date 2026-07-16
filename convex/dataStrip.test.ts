@@ -64,6 +64,21 @@ describe("Phase 3A public data stripping", () => {
   });
 
   it("public distribution snapshots omit raw members and uploader identity", () => {
+    const data = JSON.stringify({
+      cities: [
+        {
+          city: "Jakarta",
+          province: "DKI Jakarta",
+          count: 2,
+          lat: -6.2,
+          lng: 106.8,
+          resolved: true,
+          members: ["Private Member", { name: "Nested Member", email: "nested@example.com" }],
+          profileId: "profile_secret",
+        },
+      ],
+      provinces: [{ province: "DKI Jakarta", count: 2, auditMetadata: "secret" }],
+    });
     const row = {
       _id: "snapshot_1",
       name: "Community Census",
@@ -74,7 +89,7 @@ describe("Phase 3A public data stripping", () => {
       totalCities: 12,
       totalProvinces: 5,
       coverage: 91,
-      data: '{"cities":[],"provinces":[]}',
+      data,
       members: '[{"email":"secret@example.com","phone":"628123","rawRow":{"A":"secret"}}]',
       createdAt: 25,
     };
@@ -91,11 +106,27 @@ describe("Phase 3A public data stripping", () => {
       totalCities: 12,
       totalProvinces: 5,
       coverage: 91,
-      data: '{"cities":[],"provinces":[]}',
+      data: JSON.stringify({
+        cities: [
+          {
+            city: "Jakarta",
+            province: "DKI Jakarta",
+            count: 2,
+            lat: -6.2,
+            lng: 106.8,
+            resolved: true,
+          },
+        ],
+        provinces: [{ province: "DKI Jakarta", count: 2 }],
+      }),
       createdAt: 25,
     });
     expect("members" in shaped).toBe(false);
     expect(JSON.stringify(shaped)).not.toContain("secret@example.com");
+    expect(JSON.stringify(shaped)).not.toContain("Private Member");
+    expect(JSON.stringify(shaped)).not.toContain("Nested Member");
+    expect(JSON.stringify(shaped)).not.toContain("profile_secret");
+    expect(JSON.parse(row.data).cities[0].members).toHaveLength(2);
   });
 
   it("admin distribution snapshots preserve raw members for gated admin tools", () => {

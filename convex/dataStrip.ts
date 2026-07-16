@@ -4,6 +4,48 @@ function withDefined<T extends Record<string, unknown>>(row: T): T {
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T;
 }
 
+function record(value: unknown): AnyRow | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as AnyRow)
+    : null;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function publicDistributionData(value: unknown): string {
+  let parsed: AnyRow | null = null;
+  try {
+    parsed = record(typeof value === "string" ? JSON.parse(value) : value);
+  } catch {
+    // A malformed stored aggregate must fail closed without changing the row.
+  }
+
+  const cities = (Array.isArray(parsed?.cities) ? parsed.cities : []).flatMap((value) => {
+    const row = record(value);
+    if (!row || typeof row.city !== "string" || typeof row.province !== "string") return [];
+    return [
+      withDefined({
+        city: row.city,
+        province: row.province,
+        count: finiteNumber(row.count),
+        lat: finiteNumber(row.lat),
+        lng: finiteNumber(row.lng),
+        resolved: typeof row.resolved === "boolean" ? row.resolved : undefined,
+        approx: typeof row.approx === "boolean" ? row.approx : undefined,
+      }),
+    ];
+  });
+  const provinces = (Array.isArray(parsed?.provinces) ? parsed.provinces : []).flatMap((value) => {
+    const row = record(value);
+    if (!row || typeof row.province !== "string") return [];
+    return [withDefined({ province: row.province, count: finiteNumber(row.count) })];
+  });
+
+  return JSON.stringify({ cities, provinces });
+}
+
 export function toPublicPlayerRow(row: AnyRow) {
   return withDefined({
     _id: row._id,
@@ -38,7 +80,7 @@ export function toPublicDistributionSnapshot(row: AnyRow) {
     totalCities: row.totalCities,
     totalProvinces: row.totalProvinces,
     coverage: row.coverage,
-    data: row.data,
+    data: publicDistributionData(row.data),
     createdAt: row.createdAt,
   };
 }

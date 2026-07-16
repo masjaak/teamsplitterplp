@@ -64,7 +64,13 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
   try {
     const parsed = JSON.parse(r.data);
     if (parsed && Array.isArray(parsed.cities) && Array.isArray(parsed.provinces)) {
-      data = parsed as SnapshotData;
+      data = {
+        cities: (parsed.cities as Array<Omit<CityData, "members">>).map((city) => ({
+          ...city,
+          members: [],
+        })),
+        provinces: parsed.provinces as ProvinceData[],
+      };
     }
   } catch {
     data = { cities: [], provinces: [] };
