@@ -2,8 +2,11 @@ export const CRITICAL_ROUTES = [
   "/",
   "/sign-in",
   "/sign-up",
+  "/auth-callback",
+  "/auth-callback?oauth=failed",
   "/app-launch",
   "/app-launch?source=pwa",
+  "/complete-profile",
   "/home",
   "/profile",
   "/history",
@@ -27,6 +30,7 @@ export function redactDiagnostic(value) {
   return String(value)
     .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+/gi, "Bearer [REDACTED]")
     .replace(/(authorization|token|session|cookie)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
+    .replace(/([?&](?:code|state)=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED_JWT]");
 }
 
@@ -41,13 +45,25 @@ export function evaluateRouteHealth({
   serviceWorkerRegistered,
   serviceWorkerUnregisterCount,
   cacheDeleteCount,
+  bodyWidth,
+  bodyHeight,
+  timedOutWaiting = false,
+  callbackTerminalState,
   requireLaunchDestination = false,
 }) {
   const failures = [];
   const isAppLaunch = route.startsWith("/app-launch");
+  const isAuthLifecycle =
+    route.startsWith("/auth-callback") ||
+    route.startsWith("/sign-in") ||
+    route.startsWith("/sign-up") ||
+    route.startsWith("/complete-profile");
   const marker = FATAL_COPY_MARKERS.find((candidate) => text.includes(candidate));
   if (marker) failures.push(`rendered fatal copy: "${marker}"`);
   if (!text.trim()) failures.push("rendered a blank page");
+  if ((bodyWidth === 0 || bodyHeight === 0) && text.trim()) {
+    failures.push("rendered a zero-size body");
+  }
   if (!hydrated) failures.push("did not finish client hydration");
   if (isAppLaunch && navigationCount > 2) {
     failures.push(`exceeded launch navigation bound (${navigationCount} navigations)`);
@@ -56,6 +72,15 @@ export function evaluateRouteHealth({
   }
   if (isAppLaunch && documentCount > 1) {
     failures.push(`repeated document bootstrap (${documentCount} documents)`);
+  }
+  if (isAuthLifecycle && documentCount > 1) {
+    failures.push(`repeated document bootstrap (${documentCount} documents)`);
+  }
+  if (route.startsWith("/auth-callback") && timedOutWaiting) {
+    failures.push("callback remained in loading state beyond the bound");
+  }
+  if (route.startsWith("/auth-callback") && callbackTerminalState === "unknown") {
+    failures.push("did not reach a redirect or visible terminal state");
   }
   if (isAppLaunch && finalUrl) {
     const final = new URL(finalUrl);

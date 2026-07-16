@@ -12,6 +12,18 @@ describe("browser route smoke health rules", () => {
     expect(CRITICAL_ROUTES).toContain("/app-launch?source=pwa");
   });
 
+  it("covers callback, failure, onboarding, and member destinations", () => {
+    for (const route of [
+      "/auth-callback",
+      "/auth-callback?oauth=failed",
+      "/complete-profile",
+      "/home",
+      "/profile",
+    ]) {
+      expect(CRITICAL_ROUTES).toContain(route);
+    }
+  });
+
   it("rejects generic fatal error copy and reports its route", () => {
     expect(
       evaluateRouteHealth({
@@ -66,6 +78,54 @@ describe("browser route smoke health rules", () => {
       "/app-launch: exceeded launch navigation bound (3 navigations)",
       "/app-launch: repeated document bootstrap (2 documents)",
     ]);
+  });
+
+  it("rejects hard reloads and unbounded loading in auth lifecycles", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/auth-callback",
+        text: "Menghubungkan akun ke aplikasi PLP...",
+        hydrated: true,
+        events: [],
+        navigationCount: 2,
+        documentCount: 2,
+        timedOutWaiting: true,
+        bodyWidth: 390,
+        bodyHeight: 844,
+      }),
+    ).toEqual([
+      "/auth-callback: repeated document bootstrap (2 documents)",
+      "/auth-callback: callback remained in loading state beyond the bound",
+    ]);
+  });
+
+  it("rejects a zero-size body even when text exists", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/complete-profile",
+        text: "Loading...",
+        hydrated: true,
+        events: [],
+        navigationCount: 1,
+        documentCount: 1,
+        bodyWidth: 0,
+        bodyHeight: 0,
+      }),
+    ).toEqual(["/complete-profile: rendered a zero-size body"]);
+  });
+
+  it("rejects an unknown callback terminal state", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/auth-callback",
+        text: "Unexpected callback screen",
+        hydrated: true,
+        events: [],
+        navigationCount: 1,
+        documentCount: 1,
+        callbackTerminalState: "unknown",
+      }),
+    ).toEqual(["/auth-callback: did not reach a redirect or visible terminal state"]);
   });
 
   it("rejects the wrong launch destination or destructive PWA recovery", () => {
@@ -149,6 +209,9 @@ describe("browser route smoke health rules", () => {
     );
     expect(redactDiagnostic("authorization: Bearer secret-value token=abc123")).not.toContain(
       "abc123",
+    );
+    expect(redactDiagnostic("/auth-callback?code=oauth-secret&state=state-secret")).not.toContain(
+      "oauth-secret",
     );
   });
 });

@@ -8,7 +8,7 @@ import {
   useUser,
 } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { ConvexProvider, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
@@ -521,10 +521,33 @@ function RootComponent() {
 }
 
 function SignedInAuthPageRedirect({ target }: { target: string | null }) {
+  const router = useRouter();
+  const attemptedDestination = useRef<string | null>(null);
+  const [navigationFailed, setNavigationFailed] = useState(false);
+  const [retryCycle, setRetryCycle] = useState(0);
+  const destination = target
+    ? `/auth-callback?redirectTo=${encodeURIComponent(target)}`
+    : "/auth-callback";
+
   useEffect(() => {
-    const params = target ? `?redirectTo=${encodeURIComponent(target)}` : "";
-    window.location.replace(`/auth-callback${params}`);
-  }, [target]);
+    if (attemptedDestination.current !== null) return;
+    attemptedDestination.current = destination;
+    void router
+      .navigate({ href: destination, replace: true })
+      .catch(() => setNavigationFailed(true));
+  }, [destination, retryCycle, router]);
+
+  if (navigationFailed) {
+    return (
+      <InternalNavigationErrorScreen
+        onRetry={() => {
+          attemptedDestination.current = null;
+          setNavigationFailed(false);
+          setRetryCycle((cycle) => cycle + 1);
+        }}
+      />
+    );
+  }
 
   return <PlpLoadingScreen message="Ngecek profil lu Pak..." />;
 }
@@ -543,6 +566,9 @@ function SignedInAuthPageRedirect({ target }: { target: string | null }) {
 function SignedInWithProfileGate() {
   const { user, isLoaded: userLoaded } = useUser();
   const router = useRouter();
+  const attemptedDestination = useRef<string | null>(null);
+  const [navigationFailed, setNavigationFailed] = useState(false);
+  const [retryCycle, setRetryCycle] = useState(0);
   const upsertSignedUserSeen = useMutation(anyApi.signedUsers.upsertCurrentUserSeen);
   const pathname = router.state.location.pathname;
   const onCompleteProfilePath = pathname === "/complete-profile";
@@ -590,6 +616,25 @@ function SignedInWithProfileGate() {
     | null
     | undefined;
 
+  const internalDestination =
+    profile === null && !onCompleteProfilePath && !onAdminPath
+      ? buildOnboardingPath(
+          typeof window === "undefined"
+            ? null
+            : captureRedirectTarget(pathname, window.location.search),
+        )
+      : profile !== null && profile !== undefined && isAuthPath(pathname)
+        ? DEFAULT_AUTHENTICATED_APP_ROUTE
+        : null;
+
+  useEffect(() => {
+    if (!internalDestination || attemptedDestination.current === internalDestination) return;
+    attemptedDestination.current = internalDestination;
+    void router
+      .navigate({ href: internalDestination, replace: true })
+      .catch(() => setNavigationFailed(true));
+  }, [internalDestination, retryCycle, router]);
+
   if (onAuthCallbackPath) {
     return (
       <RouteErrorBoundary>
@@ -606,32 +651,33 @@ function SignedInWithProfileGate() {
     );
   }
 
+  if (navigationFailed) {
+    return (
+      <InternalNavigationErrorScreen
+        onRetry={() => {
+          attemptedDestination.current = null;
+          setNavigationFailed(false);
+          setRetryCycle((cycle) => cycle + 1);
+        }}
+      />
+    );
+  }
+
   // Loading state — Clerk user still resolving OR profile query still
   // in flight.
   if (!userLoaded || profile === undefined) {
     return <PlpLoadingScreen message="Loading profil lu Pak..." />;
   }
 
-  // Profile not yet created — force onboarding.
+  // Profile not yet created — route to onboarding once.
   if (profile === null && !onCompleteProfilePath && !onAdminPath) {
-    if (typeof window !== "undefined") {
-      // Hard redirect since TanStack Router navigation here might
-      // bounce due to render order. Hard nav is reliable + fast.
-      // Carry where they wanted to go so onboarding returns them there.
-      const target = captureRedirectTarget(pathname, window.location.search);
-      window.location.replace(buildOnboardingPath(target));
-    }
     return <PlpLoadingScreen message="Mengarahkan ke onboarding..." />;
   }
 
   // Signed-in members must never sit on the auth pages (/sign-up,
   // /sign-in). Profile-null was already bounced to onboarding above;
-  // a complete profile goes home. Hard nav for the same render-order
-  // reliability as the onboarding bounce.
+  // a complete profile goes home through the same guarded router effect.
   if (profile !== null && isAuthPath(pathname)) {
-    if (typeof window !== "undefined") {
-      window.location.replace(DEFAULT_AUTHENTICATED_APP_ROUTE);
-    }
     return <PlpLoadingScreen message="Mengarahkan..." />;
   }
 
@@ -668,6 +714,21 @@ function SignedInWithProfileGate() {
         </RouteErrorBoundary>
       )}
     </>
+  );
+}
+
+function InternalNavigationErrorScreen({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+      <section className="soft-card w-full max-w-md p-6 text-center">
+        <h1 className="text-lg font-semibold text-[var(--ink)]">
+          Halaman tujuan belum berhasil dibuka.
+        </h1>
+        <button type="button" onClick={onRetry} className="soft-button-primary mt-5">
+          Coba Lagi
+        </button>
+      </section>
+    </main>
   );
 }
 

@@ -5,7 +5,7 @@
 // Layout reuses tokens from styles.css: soft-card, soft-input, eyebrow,
 // hero-display-md, ink/ink-secondary/ink-muted CSS variables.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { toast } from "sonner";
 import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
@@ -94,9 +94,11 @@ export function ProfileForm({
   const [cultureConsent, setCultureConsent] = useState(initial?.cultureConsent ?? false);
   const [allowNotifications, setAllowNotifications] = useState(initial?.allowNotifications ?? true);
   const [submitting, setSubmitting] = useState(false);
+  const submitInFlight = useRef(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitInFlight.current) return;
     if (!displayName.trim()) {
       toast.error("Nama panggilan wajib diisi.");
       return;
@@ -132,6 +134,7 @@ export function ProfileForm({
       toast.error("Consent kultur PLP wajib dicentang.");
       return;
     }
+    submitInFlight.current = true;
     setSubmitting(true);
     try {
       await onSubmit({
@@ -158,6 +161,7 @@ export function ProfileForm({
         allowNotifications,
       });
     } finally {
+      submitInFlight.current = false;
       setSubmitting(false);
     }
   }

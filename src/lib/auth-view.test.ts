@@ -13,6 +13,7 @@ import {
   isAppLaunchPath,
   isAuthPath,
   isPublicMarketingPath,
+  sanitizeAuthDestination,
   resolveAuthenticatedAppRedirect,
   resolveAuthView,
 } from "./auth-view";
@@ -139,6 +140,33 @@ describe("captureRedirectTarget", () => {
     expect(captureRedirectTarget("/sign-up", "?redirectTo=//evil.com")).toBeNull();
     expect(captureRedirectTarget("/jadwal", "?redirectTo=https://evil.com")).toBeNull();
   });
+
+  it("rejects malformed encoded and lifecycle-loop targets", () => {
+    expect(captureRedirectTarget("/sign-in", "?redirectTo=%E0%A4%A")).toBeNull();
+    expect(captureRedirectTarget("/sign-in", "?redirectTo=%2Fauth-callback")).toBeNull();
+    expect(
+      captureRedirectTarget("/sign-in", "?redirectTo=%2Fapp-launch%3Fsource%3Dpwa"),
+    ).toBeNull();
+  });
+});
+
+describe("sanitizeAuthDestination", () => {
+  it.each([
+    ["/home", "/home"],
+    ["/history?tab=mine#latest", "/history?tab=mine#latest"],
+    ["https://evil.example", null],
+    ["//evil.example", null],
+    ["javascript:alert(1)", null],
+    ["/auth-callback", null],
+    ["/auth-callback/again", null],
+    ["/sign-in", null],
+    ["/sign-up", null],
+    ["/app-launch", null],
+    ["/complete-profile", null],
+    ["/home\\evil", null],
+  ])("sanitizes %s to %s", (requested, expected) => {
+    expect(sanitizeAuthDestination(requested)).toBe(expected);
+  });
 });
 
 describe("buildOnboardingPath", () => {
@@ -211,32 +239,52 @@ describe("getAuthRedirectUrls", () => {
   });
 });
 
-// Auth callback state machine:
-//   states: Clerk loading, signed out, Convex loading, Convex auth
-//           unavailable, profile loading/null/object
-//   event:  auth callback route rendered after Clerk success
-//   guards: same-origin redirectTo already sanitized by captureRedirectTarget
-//   side effects: route component performs hard navigation for redirect states
+// Auth callback transition table:
+// waiting_for_mount -> waiting_for_clerk -> waiting_for_convex
+// -> loading_profile_state -> onboarding_required | redirecting
+// waiting_for_convex --timeout--> retry_available --retry+timeout--> terminal_error
+// any mounted state --provider/navigation/profile failure--> terminal_error
+// Side effects are isolated in the route: one guarded router replacement or one retry action.
 describe("getAuthCallbackDecision", () => {
   const signedInBase = {
+    clientMounted: true,
     clerkLoaded: true,
     signedIn: true,
     convexLoading: false,
     convexAuthenticated: true,
+    syncTimedOut: false,
+    retryCount: 0 as 0 | 1,
+    providerFailed: false,
+    navigationFailed: false,
     profileState: "object" as const,
     redirectTo: null,
   };
 
-  it("keeps loading while Clerk is loading", () => {
+  it.each([
+    ["first render", { clientMounted: false }, { state: "waiting_for_mount" }],
+    [
+      "Clerk unresolved",
+      { clerkLoaded: false, signedIn: undefined },
+      { state: "waiting_for_clerk" },
+    ],
+    [
+      "Convex initializing",
+      { convexLoading: true, convexAuthenticated: false },
+      { state: "waiting_for_convex" },
+    ],
+    [
+      "Convex unsynchronized before timeout",
+      { convexAuthenticated: false },
+      { state: "waiting_for_convex" },
+    ],
+    ["profile unresolved", { profileState: "loading" }, { state: "loading_profile_state" }],
+  ] as const)("returns one explicit visible state for %s", (_name, input, expected) => {
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
-        clerkLoaded: false,
-        signedIn: false,
-        convexAuthenticated: false,
-        profileState: "loading",
+        ...input,
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual(expected);
   });
 
   it("sends signed-out users to sign-in with OAuth failure marker", () => {
@@ -247,61 +295,51 @@ describe("getAuthCallbackDecision", () => {
         convexAuthenticated: false,
         profileState: "loading",
       }),
-    ).toEqual({ state: "redirect", to: "/sign-in?oauth=failed" });
+    ).toEqual({ state: "redirecting", to: "/sign-in?oauth=failed" });
   });
 
-  it("keeps loading while Convex auth is loading", () => {
-    expect(
-      getAuthCallbackDecision({
-        ...signedInBase,
-        convexLoading: true,
-        convexAuthenticated: false,
-        profileState: "loading",
-      }),
-    ).toEqual({ state: "loading" });
-  });
-
-  it("starts an automatic retry when Clerk is signed in but Convex is not authenticated", () => {
+  it("offers one explicit retry after the Convex synchronization timeout", () => {
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
-        convexAuthTimedOut: true,
+        syncTimedOut: true,
         profileState: "loading",
       }),
-    ).toEqual({ state: "convex-auth-retry" });
+    ).toEqual({ state: "retry_available" });
   });
 
-  it("shows an error after the automatic Convex auth retry was already used", () => {
+  it("shows a terminal error after the one retry was used", () => {
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
-        convexAuthTimedOut: true,
-        convexAuthRetryAvailable: false,
+        syncTimedOut: true,
+        retryCount: 1,
         profileState: "loading",
       }),
-    ).toEqual({ state: "convex-auth-error" });
+    ).toEqual({ state: "terminal_error", reason: "sync_timeout" });
   });
 
-  it("keeps waiting before the Convex auth timeout trips", () => {
+  it("surfaces provider, profile, and navigation failures", () => {
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
-        convexAuthenticated: false,
-        convexAuthTimedOut: false,
-        profileState: "loading",
+        providerFailed: true,
       }),
-    ).toEqual({ state: "loading" });
-  });
-
-  it("keeps loading while the profile query is unresolved", () => {
+    ).toEqual({ state: "terminal_error", reason: "provider_failure" });
     expect(
       getAuthCallbackDecision({
         ...signedInBase,
-        profileState: "loading",
+        profileState: "error",
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual({ state: "terminal_error", reason: "profile_failure" });
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        navigationFailed: true,
+      }),
+    ).toEqual({ state: "terminal_error", reason: "navigation_failure" });
   });
 
   it("sends signed-in users without a profile to onboarding", () => {
@@ -310,7 +348,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         profileState: "null",
       }),
-    ).toEqual({ state: "redirect", to: "/complete-profile" });
+    ).toEqual({ state: "onboarding_required", to: "/complete-profile" });
   });
 
   it("preserves a safe redirect target through onboarding", () => {
@@ -321,13 +359,13 @@ describe("getAuthCallbackDecision", () => {
         redirectTo: "/room/abc",
       }),
     ).toEqual({
-      state: "redirect",
+      state: "onboarding_required",
       to: "/complete-profile?redirectTo=%2Froom%2Fabc",
     });
   });
 
   it("sends signed-in users with a profile to the member app route by default", () => {
-    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/home" });
+    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirecting", to: "/home" });
   });
 
   it("does not send signed-in users with a profile to public landing even if carried as target", () => {
@@ -336,7 +374,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         redirectTo: "/",
       }),
-    ).toEqual({ state: "redirect", to: "/home" });
+    ).toEqual({ state: "redirecting", to: "/home" });
   });
 
   it("sends signed-in users with a profile to their safe redirect target", () => {
@@ -345,7 +383,42 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         redirectTo: "/jadwal?tab=besok",
       }),
-    ).toEqual({ state: "redirect", to: "/jadwal?tab=besok" });
+    ).toEqual({ state: "redirecting", to: "/jadwal?tab=besok" });
+  });
+
+  it("falls unsafe late-bound destinations back to home", () => {
+    expect(
+      getAuthCallbackDecision({
+        ...signedInBase,
+        redirectTo: "/auth-callback",
+      }),
+    ).toEqual({ state: "redirecting", to: "/home" });
+  });
+
+  it("returns no silent or invalid state for every boolean combination", () => {
+    const states = new Set([
+      "waiting_for_mount",
+      "waiting_for_clerk",
+      "waiting_for_convex",
+      "loading_profile_state",
+      "onboarding_required",
+      "redirecting",
+      "retry_available",
+      "terminal_error",
+    ]);
+    for (let bits = 0; bits < 256; bits += 1) {
+      const result = getAuthCallbackDecision({
+        ...signedInBase,
+        clientMounted: Boolean(bits & 1),
+        clerkLoaded: Boolean(bits & 2),
+        signedIn: bits & 4 ? true : bits & 8 ? false : undefined,
+        convexLoading: Boolean(bits & 16),
+        convexAuthenticated: Boolean(bits & 32),
+        syncTimedOut: Boolean(bits & 64),
+        retryCount: bits & 128 ? 1 : 0,
+      });
+      expect(states.has(result.state)).toBe(true);
+    }
   });
 });
 

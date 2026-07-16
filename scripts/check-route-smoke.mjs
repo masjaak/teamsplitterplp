@@ -103,21 +103,26 @@ async function inspectRoute(debugPort, baseUrl, route) {
   const cdp = createCdpClient(target.webSocketDebuggerUrl);
   const events = [];
   const requestUrls = new Map();
+  const redirectChain = [];
+  const loadingMessages = new Set();
   let navigationCount = 0;
+  let spaNavigationCount = 0;
   let lastNavigationUrl = "";
   let documentCount = 0;
   let loadFinished = false;
-  const recordNavigation = (url) => {
+  const recordNavigation = (url, kind) => {
     if (url === lastNavigationUrl) return;
     lastNavigationUrl = url;
     navigationCount += 1;
+    redirectChain.push(url);
+    if (kind === "spa") spaNavigationCount += 1;
   };
   cdp.onEvent(({ method, params }) => {
     if (method === "Page.loadEventFired") loadFinished = true;
     if (method === "Page.frameNavigated" && !params.frame.parentId) {
-      recordNavigation(params.frame.url);
+      recordNavigation(params.frame.url, "document");
     }
-    if (method === "Page.navigatedWithinDocument") recordNavigation(params.url);
+    if (method === "Page.navigatedWithinDocument") recordNavigation(params.url, "spa");
     if (method === "Runtime.consoleAPICalled" && params.type === "error") {
       events.push(`console.error: ${formatConsoleArguments(params.args)}`);
     }
@@ -188,19 +193,38 @@ async function inspectRoute(debugPort, baseUrl, route) {
     }
     await cdp.send("Page.navigate", { url: new URL(route, baseUrl).toString() });
     const deadline = Date.now() + 20000;
-    let state = { text: "", hydrated: false, url: "" };
+    let state = { text: "", hydrated: false, url: "", bodyWidth: 0, bodyHeight: 0 };
+    let routeReady = false;
     while (Date.now() < deadline) {
       if (loadFinished) {
         const evaluation = await cdp.send("Runtime.evaluate", {
-          expression: `JSON.stringify({url: location.href, text: document.body?.innerText ?? "", hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
+          expression: `JSON.stringify({url: location.href, text: document.body?.innerText ?? "", bodyWidth: document.body?.getBoundingClientRect().width ?? 0, bodyHeight: document.body?.getBoundingClientRect().height ?? 0, hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
           returnByValue: true,
         });
-        state = JSON.parse(evaluation.result?.value ?? '{"text":"","hydrated":false,"url":""}');
+        state = JSON.parse(
+          evaluation.result?.value ??
+            '{"text":"","hydrated":false,"url":"","bodyWidth":0,"bodyHeight":0}',
+        );
+        for (const message of [
+          "Menyelesaikan login...",
+          "Menghubungkan akun ke aplikasi PLP...",
+          "Memeriksa data member...",
+        ]) {
+          if (state.text.includes(message)) loadingMessages.add(message);
+        }
         const launchReady =
           !route.startsWith("/app-launch") ||
           new URL(state.url).pathname === "/sign-in" ||
           (localPreview && state.text.includes("Menyiapkan aplikasi PLP..."));
-        if (state.hydrated && state.text.trim() && launchReady) break;
+        const callbackReady =
+          !route.startsWith("/auth-callback") ||
+          new URL(state.url).pathname !== "/auth-callback" ||
+          state.text.includes("Login belum berhasil diselesaikan.") ||
+          state.text.includes("Login melalui akun tersebut gagal.");
+        if (state.hydrated && state.text.trim() && launchReady && callbackReady) {
+          routeReady = true;
+          break;
+        }
       }
       await delay(200);
     }
@@ -217,15 +241,60 @@ async function inspectRoute(debugPort, baseUrl, route) {
       awaitPromise: true,
       returnByValue: true,
     });
-    return evaluateRouteHealth({
+    const finalState = JSON.parse(browserState.result?.value ?? "{}");
+    const timedOutWaiting =
+      !routeReady &&
+      route.startsWith("/auth-callback") &&
+      new URL(state.url).pathname === "/auth-callback" &&
+      loadingMessages.size > 0;
+    const finalPath = finalState.finalUrl ? new URL(finalState.finalUrl).pathname : null;
+    const callbackTerminalState = state.text.includes("Login melalui akun tersebut gagal.")
+      ? "provider_failure"
+      : state.text.includes("Login belum berhasil diselesaikan.")
+        ? "terminal_error"
+        : finalPath !== "/auth-callback"
+          ? "redirected"
+          : state.text.includes("Sesi login belum berhasil dimuat.")
+            ? "root_auth_error"
+            : loadingMessages.size > 0
+              ? "loading"
+              : "unknown";
+    const failures = evaluateRouteHealth({
       route,
       ...state,
-      ...JSON.parse(browserState.result?.value ?? "{}"),
+      ...finalState,
       events,
       navigationCount,
       documentCount,
+      timedOutWaiting,
+      callbackTerminalState: route.startsWith("/auth-callback")
+        ? callbackTerminalState
+        : undefined,
       requireLaunchDestination: !localPreview,
     });
+    return {
+      failures,
+      report: {
+        initialRoute: route,
+        redirectChain: redirectChain.map(redactDiagnostic),
+        documentNavigationCount: documentCount,
+        spaNavigationCount,
+        finalUrl: finalState.finalUrl,
+        loadingMessages: [...loadingMessages],
+        firstConsoleError: events.find((event) => event.startsWith("console.error"))
+          ? redactDiagnostic(events.find((event) => event.startsWith("console.error")))
+          : null,
+        pageErrors: events.filter((event) => event.includes("page error")).map(redactDiagnostic),
+        failedRequests: events.filter((event) => event.startsWith("failed")).map(redactDiagnostic),
+        reactHydrationErrors: events
+          .filter((event) => /#418|hydrat/i.test(event))
+          .map(redactDiagnostic),
+        bodyDimensions: { width: state.bodyWidth, height: state.bodyHeight },
+        callbackTerminalState: route.startsWith("/auth-callback")
+          ? callbackTerminalState
+          : null,
+      },
+    };
   } finally {
     cdp.close();
     await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`).catch(() => undefined);
@@ -283,8 +352,9 @@ try {
   const failures = [];
   for (const route of CRITICAL_ROUTES) {
     try {
-      const routeFailures = await inspectRoute(debugPort, baseUrl, route);
-      if (routeFailures.length) failures.push(...routeFailures);
+      const result = await inspectRoute(debugPort, baseUrl, route);
+      console.log(`🧭 ${JSON.stringify(result.report)}`);
+      if (result.failures.length) failures.push(...result.failures);
       else console.log(`✅ ${route} rendered, hydrated, and stayed runtime-clean`);
     } catch (error) {
       failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`);

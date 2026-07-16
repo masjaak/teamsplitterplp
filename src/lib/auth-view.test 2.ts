@@ -194,18 +194,19 @@ describe("getAuthRedirectUrls", () => {
   });
 });
 
-// Auth callback state machine:
-//   states: Clerk loading, signed out, Convex loading, Convex auth
-//           unavailable, profile loading/null/object
-//   event:  auth callback route rendered after Clerk success
-//   guards: same-origin redirectTo already sanitized by captureRedirectTarget
-//   side effects: route component performs hard navigation for redirect states
+// Auth callback state machine compatibility copy; the canonical transition
+// table and exhaustive cases live in auth-view.test.ts.
 describe("getAuthCallbackDecision", () => {
   const signedInBase = {
+    clientMounted: true,
     clerkLoaded: true,
     signedIn: true,
     convexLoading: false,
     convexAuthenticated: true,
+    syncTimedOut: false,
+    retryCount: 0 as 0 | 1,
+    providerFailed: false,
+    navigationFailed: false,
     profileState: "object" as const,
     redirectTo: null,
   };
@@ -219,7 +220,7 @@ describe("getAuthCallbackDecision", () => {
         convexAuthenticated: false,
         profileState: "loading",
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual({ state: "waiting_for_clerk" });
   });
 
   it("sends signed-out users to sign-in with OAuth failure marker", () => {
@@ -230,7 +231,7 @@ describe("getAuthCallbackDecision", () => {
         convexAuthenticated: false,
         profileState: "loading",
       }),
-    ).toEqual({ state: "redirect", to: "/sign-in?oauth=failed" });
+    ).toEqual({ state: "redirecting", to: "/sign-in?oauth=failed" });
   });
 
   it("keeps loading while Convex auth is loading", () => {
@@ -241,7 +242,7 @@ describe("getAuthCallbackDecision", () => {
         convexAuthenticated: false,
         profileState: "loading",
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual({ state: "waiting_for_convex" });
   });
 
   it("shows retry state when Clerk is signed in but Convex is not authenticated", () => {
@@ -249,10 +250,10 @@ describe("getAuthCallbackDecision", () => {
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
-        convexAuthTimedOut: true,
+        syncTimedOut: true,
         profileState: "loading",
       }),
-    ).toEqual({ state: "convex-auth-error" });
+    ).toEqual({ state: "retry_available" });
   });
 
   it("keeps waiting before the Convex auth timeout trips", () => {
@@ -260,10 +261,10 @@ describe("getAuthCallbackDecision", () => {
       getAuthCallbackDecision({
         ...signedInBase,
         convexAuthenticated: false,
-        convexAuthTimedOut: false,
+        syncTimedOut: false,
         profileState: "loading",
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual({ state: "waiting_for_convex" });
   });
 
   it("keeps loading while the profile query is unresolved", () => {
@@ -272,7 +273,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         profileState: "loading",
       }),
-    ).toEqual({ state: "loading" });
+    ).toEqual({ state: "loading_profile_state" });
   });
 
   it("sends signed-in users without a profile to onboarding", () => {
@@ -281,7 +282,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         profileState: "null",
       }),
-    ).toEqual({ state: "redirect", to: "/complete-profile" });
+    ).toEqual({ state: "onboarding_required", to: "/complete-profile" });
   });
 
   it("preserves a safe redirect target through onboarding", () => {
@@ -292,13 +293,13 @@ describe("getAuthCallbackDecision", () => {
         redirectTo: "/room/abc",
       }),
     ).toEqual({
-      state: "redirect",
+      state: "onboarding_required",
       to: "/complete-profile?redirectTo=%2Froom%2Fabc",
     });
   });
 
   it("sends signed-in users with a profile home by default", () => {
-    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirect", to: "/" });
+    expect(getAuthCallbackDecision(signedInBase)).toEqual({ state: "redirecting", to: "/home" });
   });
 
   it("sends signed-in users with a profile to their safe redirect target", () => {
@@ -307,7 +308,7 @@ describe("getAuthCallbackDecision", () => {
         ...signedInBase,
         redirectTo: "/jadwal?tab=besok",
       }),
-    ).toEqual({ state: "redirect", to: "/jadwal?tab=besok" });
+    ).toEqual({ state: "redirecting", to: "/jadwal?tab=besok" });
   });
 });
 

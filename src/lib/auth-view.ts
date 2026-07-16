@@ -101,10 +101,44 @@ export function isPublicMarketingPath(pathname: string): boolean {
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 
-/** Only allow same-origin internal paths — blocks open-redirect abuse. */
-function sanitizeInternalPath(value: string | null): string | null {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  return value;
+/** One validator for every internal post-auth destination. */
+export function sanitizeAuthDestination(value: string | null | undefined): string | null {
+  if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  try {
+    const url = new URL(value, "https://pakloginpak.web.id");
+    if (url.origin !== "https://pakloginpak.web.id") return null;
+    if (
+      isAuthPath(url.pathname) ||
+      isAuthCallbackPath(url.pathname) ||
+      isAppLaunchPath(url.pathname) ||
+      url.pathname === "/complete-profile" ||
+      url.pathname.startsWith("/complete-profile/")
+    ) {
+      return null;
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+function readEncodedRedirectTarget(search: string): string | null {
+  const raw = search
+    .replace(/^\?/, "")
+    .split("&")
+    .find((part) => {
+      try {
+        return decodeURIComponent(part.split("=", 1)[0].replaceAll("+", " ")) === "redirectTo";
+      } catch {
+        return false;
+      }
+    });
+  if (raw === undefined) return null;
+  try {
+    return decodeURIComponent(raw.slice(raw.indexOf("=") + 1).replaceAll("+", " "));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -121,7 +155,7 @@ export function captureRedirectTarget(pathname: string, search = ""): string | n
   if (params.has("redirectTo")) {
     // Explicitly provided — honor only if same-origin safe, else give up
     // (don't silently fall through to an off-origin target).
-    return sanitizeInternalPath(params.get("redirectTo"));
+    return sanitizeAuthDestination(readEncodedRedirectTarget(search));
   }
   if (
     pathname === "/" ||
@@ -131,24 +165,29 @@ export function captureRedirectTarget(pathname: string, search = ""): string | n
   ) {
     return null;
   }
-  return sanitizeInternalPath(pathname + search);
+  return sanitizeAuthDestination(pathname + search);
 }
 
 /** Onboarding URL, carrying the post-onboarding return target if any. */
 export function buildOnboardingPath(target: string | null): string {
-  return target
-    ? `/complete-profile?redirectTo=${encodeURIComponent(target)}`
+  const safeTarget = sanitizeAuthDestination(target);
+  return safeTarget
+    ? `/complete-profile?redirectTo=${encodeURIComponent(safeTarget)}`
     : "/complete-profile";
 }
 
 /** Auth callback URL, carrying the post-profile-gate return target if any. */
 export function buildAuthCallbackPath(target: string | null): string {
-  return target ? `/auth-callback?redirectTo=${encodeURIComponent(target)}` : "/auth-callback";
+  const safeTarget = sanitizeAuthDestination(target);
+  return safeTarget
+    ? `/auth-callback?redirectTo=${encodeURIComponent(safeTarget)}`
+    : "/auth-callback";
 }
 
 /** Default completed auth/onboarding away from the public landing page. */
 export function resolveAuthenticatedAppRedirect(target: string | null): string {
-  return target && target !== "/" ? target : DEFAULT_AUTHENTICATED_APP_ROUTE;
+  const safeTarget = sanitizeAuthDestination(target);
+  return safeTarget && safeTarget !== "/" ? safeTarget : DEFAULT_AUTHENTICATED_APP_ROUTE;
 }
 
 type ClerkRedirectUrls = {
@@ -185,25 +224,36 @@ export function getAuthRedirectUrls(target: string | null): {
 }
 
 type AuthCallbackDecisionInput = {
+  clientMounted: boolean;
   clerkLoaded: boolean;
-  signedIn: boolean;
+  signedIn: boolean | undefined;
   convexLoading: boolean;
   convexAuthenticated: boolean;
-  convexAuthTimedOut?: boolean;
-  convexAuthRetryAvailable?: boolean;
+  syncTimedOut: boolean;
+  retryCount: 0 | 1;
+  providerFailed: boolean;
+  navigationFailed: boolean;
   profileState: "loading" | "null" | "object" | "error";
   redirectTo: string | null;
 };
 
 export type AuthCallbackDecision =
-  | { state: "loading" }
-  | { state: "convex-auth-retry" }
-  | { state: "convex-auth-error" }
-  | { state: "redirect"; to: string };
+  | { state: "waiting_for_mount" }
+  | { state: "waiting_for_clerk" }
+  | { state: "waiting_for_convex" }
+  | { state: "loading_profile_state" }
+  | { state: "onboarding_required"; to: string }
+  | { state: "redirecting"; to: string }
+  | { state: "retry_available" }
+  | {
+      state: "terminal_error";
+      reason: "provider_failure" | "sync_timeout" | "profile_failure" | "navigation_failure";
+    };
 
 function buildSignInFailurePath(target: string | null): string {
   const params = new URLSearchParams({ oauth: "failed" });
-  if (target) params.set("redirectTo", target);
+  const safeTarget = sanitizeAuthDestination(target);
+  if (safeTarget) params.set("redirectTo", safeTarget);
   return `/sign-in?${params.toString()}`;
 }
 
@@ -214,33 +264,39 @@ function buildSignInFailurePath(target: string | null): string {
  * - Clerk loading -> loading
  * - signed out after Clerk load -> sign-in failure
  * - signed in while Convex auth/profile is loading -> loading
- * - Clerk signed in but Convex unauthenticated -> automatic retry/error state
+ * - Clerk signed in but Convex unauthenticated -> bounded retry/error state
  * - profile null -> onboarding
  * - profile object -> app target
  */
 export function getAuthCallbackDecision({
+  clientMounted,
   clerkLoaded,
   signedIn,
   convexLoading,
   convexAuthenticated,
-  convexAuthTimedOut = false,
-  convexAuthRetryAvailable = true,
+  syncTimedOut,
+  retryCount,
+  providerFailed,
+  navigationFailed,
   profileState,
   redirectTo,
 }: AuthCallbackDecisionInput): AuthCallbackDecision {
-  if (!clerkLoaded) return { state: "loading" };
-  if (!signedIn) return { state: "redirect", to: buildSignInFailurePath(redirectTo) };
-  if (convexLoading) return { state: "loading" };
+  if (!clientMounted) return { state: "waiting_for_mount" };
+  if (providerFailed) return { state: "terminal_error", reason: "provider_failure" };
+  if (navigationFailed) return { state: "terminal_error", reason: "navigation_failure" };
+  if (!clerkLoaded || signedIn === undefined) return { state: "waiting_for_clerk" };
+  if (!signedIn) return { state: "redirecting", to: buildSignInFailurePath(redirectTo) };
+  if (convexLoading) return { state: "waiting_for_convex" };
   if (!convexAuthenticated) {
-    if (!convexAuthTimedOut) return { state: "loading" };
-    return convexAuthRetryAvailable
-      ? { state: "convex-auth-retry" }
-      : { state: "convex-auth-error" };
+    if (!syncTimedOut) return { state: "waiting_for_convex" };
+    return retryCount === 0
+      ? { state: "retry_available" }
+      : { state: "terminal_error", reason: "sync_timeout" };
   }
-  if (profileState === "loading") return { state: "loading" };
-  if (profileState === "error") return { state: "convex-auth-error" };
+  if (profileState === "loading") return { state: "loading_profile_state" };
+  if (profileState === "error") return { state: "terminal_error", reason: "profile_failure" };
   if (profileState === "null") {
-    return { state: "redirect", to: buildOnboardingPath(redirectTo) };
+    return { state: "onboarding_required", to: buildOnboardingPath(redirectTo) };
   }
-  return { state: "redirect", to: resolveAuthenticatedAppRedirect(redirectTo) };
+  return { state: "redirecting", to: resolveAuthenticatedAppRedirect(redirectTo) };
 }

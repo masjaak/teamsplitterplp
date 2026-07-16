@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useConvexAuth, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -8,14 +8,17 @@ import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import { captureRedirectTarget, getAuthCallbackDecision } from "@/lib/auth-view";
 import { getConvexUrl } from "@/lib/convex";
 
-const CONVEX_AUTH_RETRY_KEY = "plp-convex-auth-callback-retried";
-const CONVEX_APPLICATION_ID = "convex";
+const CONVEX_AUTH_TIMEOUT_MS = 20000;
 
 export const Route = createFileRoute("/auth-callback")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    oauth: search.oauth === "failed" ? "failed" : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Nyiapin akun — Pak Login Pak" }],
   }),
   component: AuthCallback,
+  errorComponent: AuthCallbackRouteError,
 });
 
 type Profile =
@@ -29,43 +32,9 @@ type Profile =
   | null
   | undefined;
 
-type JwtClaimDebug = {
-  tokenGenerated: boolean;
-  tokenError: string | null;
-  iss: string | null;
-  aud: string | null;
-  hasSub: boolean;
-  hasExp: boolean;
-  audMatchesApplicationId: boolean | null;
-};
-
-const initialJwtClaimDebug: JwtClaimDebug = {
-  tokenGenerated: false,
-  tokenError: null,
-  iss: null,
-  aud: null,
-  hasSub: false,
-  hasExp: false,
-  audMatchesApplicationId: null,
-};
-
 function isDebugAuthEnabled() {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("debugAuth") === "1";
-}
-
-function decodeJwtPayload(token: string): Record<string, unknown> {
-  const [, payload] = token.split(".");
-  if (!payload) throw new Error("JWT payload missing");
-  const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  return JSON.parse(window.atob(padded)) as Record<string, unknown>;
-}
-
-function summarizeError(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return "Unknown token error";
 }
 
 function getConvexUrlHost() {
@@ -86,40 +55,32 @@ function getClerkKeyMode() {
 }
 
 function AuthCallback() {
-  const { isLoaded: clerkLoaded, isSignedIn, userId, getToken } = useAuth();
+  const router = useRouter();
+  const { oauth } = Route.useSearch();
+  const { isLoaded: clerkLoaded, isSignedIn, userId } = useAuth();
   const { isLoading: convexLoading, isAuthenticated: convexAuthenticated } = useConvexAuth();
   const debugAuth = isDebugAuthEnabled();
-  const [jwtClaimDebug, setJwtClaimDebug] = useState<JwtClaimDebug>(initialJwtClaimDebug);
+  const [clientMounted, setClientMounted] = useState(false);
+  const [syncTimedOut, setSyncTimedOut] = useState(false);
+  const [retryCount, setRetryCount] = useState<0 | 1>(0);
+  const [navigationFailed, setNavigationFailed] = useState(false);
+  const attemptedDestination = useRef<string | null>(null);
+  const retryAttempted = useRef(false);
   const redirectTo =
     typeof window === "undefined"
       ? null
       : captureRedirectTarget("/auth-callback", window.location.search);
 
-  // Grace period to prevent showing "database session unreadable" error prematurely.
-  // Convex authentication can lag behind Clerk after OAuth redirects, especially on
-  // production custom domains while the JWT template handshake settles.
-  const [authTimedOut, setAuthTimedOut] = useState(false);
-  const [retryAvailable, setRetryAvailable] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return window.sessionStorage.getItem(CONVEX_AUTH_RETRY_KEY) !== "1";
-  });
   useEffect(() => {
-    if (clerkLoaded && isSignedIn && !convexLoading && !convexAuthenticated) {
-      const t = setTimeout(() => setAuthTimedOut(true), 20000);
-      return () => clearTimeout(t);
-    } else {
-      setAuthTimedOut(false);
-    }
-  }, [clerkLoaded, isSignedIn, convexLoading, convexAuthenticated]);
+    setClientMounted(true);
+  }, []);
 
+  const waitingForConvex = clientMounted && clerkLoaded && isSignedIn && !convexAuthenticated;
   useEffect(() => {
-    if (!convexAuthenticated) return;
-    try {
-      window.sessionStorage.removeItem(CONVEX_AUTH_RETRY_KEY);
-    } catch {
-      // Best effort only; auth state is already healthy.
-    }
-  }, [convexAuthenticated]);
+    if (!waitingForConvex) return;
+    const timer = window.setTimeout(() => setSyncTimedOut(true), CONVEX_AUTH_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [retryCount, waitingForConvex]);
 
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
@@ -143,84 +104,35 @@ function AuthCallback() {
       redirectTarget: redirectTo,
       convexUrlHost: getConvexUrlHost(),
       clerkKeyMode: getClerkKeyMode(),
-      tokenGenerated: jwtClaimDebug.tokenGenerated,
-      tokenError: jwtClaimDebug.tokenError,
-      iss: jwtClaimDebug.iss,
-      aud: jwtClaimDebug.aud,
-      hasSub: jwtClaimDebug.hasSub,
-      hasExp: jwtClaimDebug.hasExp,
-      audMatchesApplicationId: jwtClaimDebug.audMatchesApplicationId,
+      retryCount,
+      syncTimedOut,
     }),
     [
       clerkLoaded,
       convexAuthenticated,
       convexLoading,
       isSignedIn,
-      jwtClaimDebug.aud,
-      jwtClaimDebug.audMatchesApplicationId,
-      jwtClaimDebug.hasExp,
-      jwtClaimDebug.hasSub,
-      jwtClaimDebug.iss,
-      jwtClaimDebug.tokenError,
-      jwtClaimDebug.tokenGenerated,
       profile,
       profileState,
       redirectTo,
+      retryCount,
+      syncTimedOut,
       userId,
     ],
   );
   const decision = getAuthCallbackDecision({
+    clientMounted,
     clerkLoaded,
-    signedIn: Boolean(isSignedIn),
+    signedIn: isSignedIn,
     convexLoading,
     convexAuthenticated,
-    convexAuthTimedOut: authTimedOut,
-    convexAuthRetryAvailable: retryAvailable,
+    syncTimedOut,
+    retryCount,
+    providerFailed: oauth === "failed",
+    navigationFailed,
     profileState,
     redirectTo,
   });
-
-  useEffect(() => {
-    if (!debugAuth || !clerkLoaded || !isSignedIn) return;
-    let cancelled = false;
-    getToken({ template: CONVEX_APPLICATION_ID })
-      .then((token) => {
-        if (cancelled) return;
-        if (!token) {
-          setJwtClaimDebug({
-            ...initialJwtClaimDebug,
-            tokenError: "Clerk returned no token for template convex",
-          });
-          return;
-        }
-        const claims = decodeJwtPayload(token);
-        const aud = claims.aud;
-        setJwtClaimDebug({
-          tokenGenerated: true,
-          tokenError: null,
-          iss: typeof claims.iss === "string" ? claims.iss : null,
-          aud: typeof aud === "string" ? aud : Array.isArray(aud) ? aud.join(",") : null,
-          hasSub: typeof claims.sub === "string" && claims.sub.length > 0,
-          hasExp: typeof claims.exp === "number",
-          audMatchesApplicationId:
-            typeof aud === "string"
-              ? aud === CONVEX_APPLICATION_ID
-              : Array.isArray(aud)
-                ? aud.includes(CONVEX_APPLICATION_ID)
-                : false,
-        });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setJwtClaimDebug({
-          ...initialJwtClaimDebug,
-          tokenError: summarizeError(error),
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [debugAuth, clerkLoaded, getToken, isSignedIn]);
 
   useEffect(() => {
     if (!debugAuth) return;
@@ -228,54 +140,124 @@ function AuthCallback() {
   }, [debugAuth, debugFields]);
 
   useEffect(() => {
-    if (decision.state !== "redirect") return;
-    window.location.replace(decision.to);
-  }, [decision]);
+    if (decision.state !== "redirecting" && decision.state !== "onboarding_required") return;
+    if (attemptedDestination.current !== null) return;
+    attemptedDestination.current = decision.to;
+    void router
+      .navigate({
+        href: decision.to,
+        replace: true,
+      })
+      .catch(() => setNavigationFailed(true));
+  }, [decision, router]);
 
-  useEffect(() => {
-    if (decision.state !== "convex-auth-retry") return;
-    try {
-      window.sessionStorage.setItem(CONVEX_AUTH_RETRY_KEY, "1");
-    } catch {
-      // If storage is blocked, still do the one recovery navigation.
-    }
-    setRetryAvailable(false);
-    window.location.replace(window.location.href);
-  }, [decision]);
+  const backToSignIn = () => {
+    const target = redirectTo ? `?redirectTo=${encodeURIComponent(redirectTo)}` : "";
+    void router.navigate({ href: `/sign-in${target}`, replace: true });
+  };
 
-  if (decision.state === "convex-auth-error") {
+  if (decision.state === "retry_available") {
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-        <div className="soft-card w-full max-w-md p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--ink)]">Login udah masuk, pak.</p>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Tapi sesi database belum kebaca setelah dicoba ulang otomatis. Ini biasanya berarti
-            konfigurasi Clerk production dan Convex production belum cocok.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 soft-button-primary"
-          >
-            Refresh ulang
-          </button>
-          <AuthDebugPanel enabled={debugAuth} fields={debugFields} />
-        </div>
-      </main>
+      <CallbackError
+        title="Login belum berhasil diselesaikan."
+        description="Sesi akun sudah diterima, tetapi aplikasi belum berhasil menyambungkannya."
+        primaryAction={{
+          label: "Coba Lagi",
+          run: () => {
+            if (retryAttempted.current) return;
+            retryAttempted.current = true;
+            setSyncTimedOut(false);
+            setRetryCount(1);
+          },
+        }}
+        secondaryAction={{ label: "Kembali ke Halaman Login", run: backToSignIn }}
+      >
+        <AuthDebugPanel enabled={debugAuth} fields={debugFields} />
+      </CallbackError>
     );
   }
 
+  if (decision.state === "terminal_error") {
+    const providerFailure = decision.reason === "provider_failure";
+    return (
+      <CallbackError
+        title={
+          providerFailure
+            ? "Login melalui akun tersebut gagal."
+            : "Login belum berhasil diselesaikan."
+        }
+        description={
+          providerFailure
+            ? "Coba ulangi login atau gunakan metode login lain."
+            : "Sesi akun sudah diterima, tetapi aplikasi belum berhasil menyambungkannya."
+        }
+        primaryAction={{ label: "Kembali ke Halaman Login", run: backToSignIn }}
+      >
+        <AuthDebugPanel enabled={debugAuth} fields={debugFields} />
+      </CallbackError>
+    );
+  }
+
+  const loadingMessage =
+    decision.state === "waiting_for_mount" || decision.state === "waiting_for_clerk"
+      ? "Menyelesaikan login..."
+      : decision.state === "waiting_for_convex"
+        ? "Menghubungkan akun ke aplikasi PLP..."
+        : "Memeriksa data member...";
+
   return (
     <>
-      <PlpLoadingScreen
-        message={
-          decision.state === "redirect"
-            ? "Mengarahkan..."
-            : "Nyiapin akun lu dulu, pak... Sebentar, lagi nyambungin login."
-        }
-      />
+      <PlpLoadingScreen message={loadingMessage} />
       <AuthDebugPanel enabled={debugAuth} fields={debugFields} />
     </>
+  );
+}
+
+function AuthCallbackRouteError() {
+  const router = useRouter();
+  return (
+    <CallbackError
+      title="Login belum berhasil diselesaikan."
+      description="Sesi akun sudah diterima, tetapi aplikasi belum berhasil menyambungkannya."
+      primaryAction={{
+        label: "Kembali ke Halaman Login",
+        run: () => void router.navigate({ to: "/sign-in", replace: true }),
+      }}
+    />
+  );
+}
+
+function CallbackError({
+  title,
+  description,
+  primaryAction,
+  secondaryAction,
+  children,
+}: {
+  title: string;
+  description: string;
+  primaryAction: { label: string; run: () => void };
+  secondaryAction?: { label: string; run: () => void };
+  children?: React.ReactNode;
+}) {
+  return (
+    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+      <div className="soft-card w-full max-w-md p-6 text-center">
+        <h1 className="text-lg font-semibold text-[var(--ink)]">{title}</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">{description}</p>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <button type="button" onClick={primaryAction.run} className="soft-button-primary">
+            {primaryAction.label}
+          </button>
+          {secondaryAction && (
+            <button type="button" onClick={secondaryAction.run} className="soft-button-secondary">
+              {secondaryAction.label}
+            </button>
+          )}
+        </div>
+        {children}
+      </div>
+    </main>
   );
 }
 
@@ -284,7 +266,7 @@ function AuthDebugPanel({
   fields,
 }: {
   enabled: boolean;
-  fields: Record<string, string | boolean | null>;
+  fields: Record<string, string | number | boolean | null>;
 }) {
   if (!enabled) return null;
   return (

@@ -11,8 +11,8 @@
 // Private fields (phone/raw row) are never returned by the status query;
 // only safe preview fields + a masked email are shown.
 
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
@@ -57,11 +57,27 @@ type LinkStatus =
   | { state: "claim_candidates"; candidates: SafeRow[] };
 
 function CompleteProfile() {
+  const router = useRouter();
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
+  const attemptedDestination = useRef<string | null>(null);
+  const [navigationFailed, setNavigationFailed] = useState(false);
+  const navigateAfterOnboarding = useCallback(
+    async (destination: string) => {
+      if (attemptedDestination.current !== null) return;
+      const safeDestination = resolveAuthenticatedAppRedirect(destination);
+      attemptedDestination.current = safeDestination;
+      try {
+        await router.navigate({ href: safeDestination, replace: true });
+      } catch {
+        setNavigationFailed(true);
+      }
+    },
+    [router],
+  );
   const accountLabel = user?.primaryEmailAddress?.emailAddress ?? "akun ini";
 
   // The ACTUAL profiles-table check (not legacy member-database data).
@@ -97,6 +113,30 @@ function CompleteProfile() {
       }
     | null
     | undefined;
+
+  if (navigationFailed) {
+    return (
+      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+        <section className="soft-card w-full max-w-md p-6 text-center">
+          <h1 className="text-lg font-semibold text-[var(--ink)]">
+            Profil tersimpan, tetapi halaman berikutnya belum berhasil dibuka.
+          </h1>
+          <button
+            type="button"
+            onClick={() => {
+              const destination = attemptedDestination.current ?? DEFAULT_AUTHENTICATED_APP_ROUTE;
+              attemptedDestination.current = null;
+              setNavigationFailed(false);
+              void navigateAfterOnboarding(destination);
+            }}
+            className="soft-button-primary mt-5"
+          >
+            Coba Lagi
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   if (!isLoaded || !user) {
     return slowLoading ? (
@@ -203,9 +243,7 @@ function CompleteProfile() {
                   ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
                   : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
               );
-              if (typeof window !== "undefined") {
-                window.location.replace(redirectTo);
-              }
+              await navigateAfterOnboarding(redirectTo);
             }}
           />
         </div>
@@ -223,10 +261,7 @@ function CompleteProfile() {
           <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
-            <span className="font-semibold text-[var(--ink)]">
-              {accountLabel}
-            </span>
-            .
+            <span className="font-semibold text-[var(--ink)]">{accountLabel}</span>.
           </p>
           <button
             type="button"
@@ -273,6 +308,7 @@ function CompleteProfile() {
             });
           }}
           redirectTo={redirectTo}
+          navigateAfterOnboarding={navigateAfterOnboarding}
         />
       </div>
     </main>
@@ -286,6 +322,7 @@ function OnboardingFlow({
   fullName,
   onCreateProfile,
   redirectTo,
+  navigateAfterOnboarding,
 }: {
   clerkUserId: string;
   email?: string;
@@ -294,6 +331,7 @@ function OnboardingFlow({
   avatar?: string;
   onCreateProfile: (values: ProfileFormValues) => Promise<void>;
   redirectTo: string;
+  navigateAfterOnboarding: (destination: string) => Promise<void>;
 }) {
   const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
     clerkUserId,
@@ -332,7 +370,7 @@ function OnboardingFlow({
       };
       if (res.profileExists) {
         toast.success("Data member tersambung. Selamat datang kembali, pak!");
-        if (typeof window !== "undefined") window.location.replace(redirectTo);
+        await navigateAfterOnboarding(redirectTo);
         return;
       }
       // New user: prefill the form from the matched row, let them confirm.
@@ -385,7 +423,7 @@ function OnboardingFlow({
           toast.success(
             "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
           );
-          if (typeof window !== "undefined") window.location.replace("/profile");
+          await navigateAfterOnboarding("/profile");
         } catch (err) {
           toast.error(extractErrorMessage(err, "Gagal save profil."));
           throw err;
@@ -560,9 +598,7 @@ function normalizeClaimReason(
 
 function getSafeRedirectTo() {
   if (typeof window === "undefined") return DEFAULT_AUTHENTICATED_APP_ROUTE;
-  const value = new URLSearchParams(window.location.search).get("redirectTo");
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return DEFAULT_AUTHENTICATED_APP_ROUTE;
-  }
-  return resolveAuthenticatedAppRedirect(value);
+  return resolveAuthenticatedAppRedirect(
+    new URLSearchParams(window.location.search).get("redirectTo"),
+  );
 }
