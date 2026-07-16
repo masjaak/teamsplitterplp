@@ -362,9 +362,7 @@ function RoomFormInner() {
               : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."}
           </p>
           <a href="/profile" className="soft-button-primary mt-5 inline-flex justify-center">
-            {status === "needs_update"
-              ? "Update Data Member"
-              : "Buka Profil"}
+            {status === "needs_update" ? "Update Data Member" : "Buka Profil"}
           </a>
         </section>
       </main>
@@ -746,6 +744,7 @@ function TournamentParticipationCard({
   const [memberSearch, setMemberSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState<"solo" | "party" | "leave" | null>(null);
+  const busyRef = useRef(false);
 
   useEffect(() => {
     if (!participation || participation.participationMode !== "party") return;
@@ -765,41 +764,61 @@ function TournamentParticipationCard({
 
   const teamLocked = participationView?.status === "assigned";
   const maxFriends = 4;
+  const lifecycleExpectation = participationView?.participant
+    ? { expectedActive: participationView.participant.isValid }
+    : {};
 
   const submitSolo = async () => {
-    if (!user) return;
+    if (!user || busyRef.current) return;
+    busyRef.current = true;
     setBusy("solo");
     try {
-      await joinSolo({ clerkUserId: user.id, roomId: room.id as never });
+      await joinSolo({
+        clerkUserId: user.id,
+        roomId: room.id as never,
+        ...lifecycleExpectation,
+      });
       setPartyOpen(false);
+      setSelected([]);
       toast.success("Siap pak, lu masuk pool solo. Nanti tinggal tunggu pembagian team.");
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal masuk pool solo."));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
 
   const submitParty = async () => {
-    if (!user) return;
+    if (!user || busyRef.current) return;
+    busyRef.current = true;
     setBusy("party");
     try {
       await joinParty({
         clerkUserId: user.id,
         roomId: room.id as never,
         selectedMemberIds: selected as never,
+        ...lifecycleExpectation,
       });
       setPartyOpen(false);
       toast.success("Pilihan temen mabar disimpan. Admin/system bakal coba masukin satu team.");
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan pilihan temen."));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
 
   const leave = async () => {
-    if (!user || !confirm("Keluar dari turney ini pak? Data lu keluar dari pool aktif.")) return;
+    if (
+      !user ||
+      busyRef.current ||
+      !confirm("Keluar dari turney ini pak? Data lu keluar dari pool aktif.")
+    ) {
+      return;
+    }
+    busyRef.current = true;
     setBusy("leave");
     try {
       await leaveTournament({ clerkUserId: user.id, roomId: room.id as never });
@@ -809,11 +828,13 @@ function TournamentParticipationCard({
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal keluar dari turney."));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
 
   const toggleMember = (id: string) => {
+    if (busyRef.current) return;
     setSelected((current) => {
       if (current.includes(id)) return current.filter((x) => x !== id);
       if (current.length >= maxFriends) {
@@ -999,13 +1020,15 @@ function TournamentParticipationCard({
             ) : (
               options.map((m) => {
                 const active = selected.includes(m._id);
+                const unavailable = m.joinedThisTournament === true && !active;
                 return (
                   <button
                     key={m._id}
                     type="button"
                     onClick={() => toggleMember(m._id)}
+                    disabled={busy !== null || unavailable}
                     className={
-                      "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors " +
+                      "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 " +
                       (active
                         ? "border-[var(--action)] bg-[var(--action)]/10"
                         : "border-[var(--line)] bg-white/60 hover:bg-white")

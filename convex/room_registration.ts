@@ -30,13 +30,18 @@ function normalize(value: string): string {
 }
 
 function isValidLegacyTime(value: unknown): boolean {
-  const match = /^(\d{1,2})[.:](\d{2})(?:\s*(?:WIB|WITA|WIT))?$/i.exec(
-    String(value ?? "").trim(),
-  );
+  const match = /^(\d{1,2})[.:](\d{2})(?:\s*(?:WIB|WITA|WIT))?$/i.exec(String(value ?? "").trim());
   if (!match) return false;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  return Number.isInteger(hours) && hours >= 0 && hours <= 23 && Number.isInteger(minutes) && minutes >= 0 && minutes <= 59;
+  return (
+    Number.isInteger(hours) &&
+    hours >= 0 &&
+    hours <= 23 &&
+    Number.isInteger(minutes) &&
+    minutes >= 0 &&
+    minutes <= 59
+  );
 }
 
 type RegistrationDb = {
@@ -48,15 +53,64 @@ export type RoomRegistrationIntent = {
   /** Exactly one trusted room locator is required. */
   roomCode?: string;
   roomId?: string;
-  /** Number of player rows this mutation will create. */
+  /** Number of active player rows represented after this mutation. */
   requestedSlots: number;
   /** Candidate ML nicknames, used for per-room duplicate protection. */
   nicknames?: string[];
   /** Authenticated-member identity, when the caller has one. */
   clerkUserId?: string;
+  /** Exact owned row being replaced; never inferred from nickname. */
+  existingPlayerId?: string;
+  /** Authenticated profile identity, used to reject another party's active claim. */
+  profileId?: string;
   /** Registered squad identity, when the caller is a team submission. */
   teamName?: string;
 };
+
+type OwnedRegistration = {
+  isValid?: boolean;
+  participationMode?: string;
+  teamName?: string;
+};
+
+export type OwnedRegistrationState =
+  | "missing"
+  | "active_solo"
+  | "active_party"
+  | "cancelled_solo"
+  | "cancelled_party"
+  | "locked";
+
+export function resolveOwnedRegistrationTransition(
+  existing: OwnedRegistration | null,
+  targetMode: "solo" | "party",
+) {
+  if (existing?.teamName?.trim()) {
+    return {
+      allowed: false as const,
+      previousState: "locked" as const,
+      code: "REGISTRATION_LOCKED" as const,
+    };
+  }
+
+  const active = existing ? existing.isValid !== false : false;
+  const previousState: OwnedRegistrationState = existing
+    ? `${active ? "active" : "cancelled"}_${existing.participationMode === "party" ? "party" : "solo"}`
+    : "missing";
+  return {
+    allowed: true as const,
+    previousState,
+    resultingState: `active_${targetMode}` as "active_solo" | "active_party",
+    mutationMode: existing ? ("update" as const) : ("insert" as const),
+    action: existing
+      ? active
+        ? ("updated" as const)
+        : ("reactivated" as const)
+      : ("created" as const),
+    capacityDelta: existing && active ? 0 : 1,
+    requiresPartyValidation: targetMode === "party",
+  };
+}
 
 /**
  * Loads a room from persisted data and asserts every condition required to
@@ -102,7 +156,8 @@ export async function assertRoomRegistrationAllowed(
   // field retain the existing roomTime fallback to registrationDeadline.
   if (
     room.registrationDeadlineAt !== undefined &&
-    (!room.registrationDeadlineAt.trim() || Number.isNaN(new Date(room.registrationDeadlineAt).getTime()))
+    (!room.registrationDeadlineAt.trim() ||
+      Number.isNaN(new Date(room.registrationDeadlineAt).getTime()))
   ) {
     registrationError("INVALID_REGISTRATION_STATE", "Jadwal pendaftaran room tidak valid.");
   }
@@ -120,7 +175,19 @@ export async function assertRoomRegistrationAllowed(
     .query("players")
     .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
     .collect();
+  const existingPlayer = intent.existingPlayerId
+    ? players.find((player: any) => String(player._id) === String(intent.existingPlayerId))
+    : null;
+  if (
+    intent.existingPlayerId &&
+    (!existingPlayer || !intent.clerkUserId || existingPlayer.clerkUserId !== intent.clerkUserId)
+  ) {
+    registrationError("INVALID_REGISTRATION_STATE", "Kepemilikan pendaftaran tidak valid.");
+  }
+
   const currentOccupancy = players.filter((player: any) => player.isValid === true).length;
+  const replacedActiveSlots = existingPlayer?.isValid === true ? 1 : 0;
+  const resultingOccupancy = currentOccupancy - replacedActiveSlots + intent.requestedSlots;
   const effective = getRoomEffectiveStatus(room, currentOccupancy, new Date());
   if (effective.reason === "deadline_passed") {
     registrationError("REGISTRATION_EXPIRED", effective.message);
@@ -129,9 +196,12 @@ export async function assertRoomRegistrationAllowed(
     registrationError("REGISTRATION_CLOSED", effective.message);
   }
   if (effective.reason !== "open" && effective.reason !== "quota_full") {
-    registrationError("REGISTRATION_CLOSED", effective.message || "Pendaftaran room tidak tersedia.");
+    registrationError(
+      "REGISTRATION_CLOSED",
+      effective.message || "Pendaftaran room tidak tersedia.",
+    );
   }
-  if (currentOccupancy + intent.requestedSlots > room.maxPlayers) {
+  if (resultingOccupancy > room.maxPlayers) {
     registrationError("ROOM_FULL", "Slot mabar sudah penuh.");
   }
 
@@ -145,14 +215,34 @@ export async function assertRoomRegistrationAllowed(
   }
   const teamName = intent.teamName ? normalize(intent.teamName) : "";
   for (const player of players) {
+    if (existingPlayer && String(player._id) === String(existingPlayer._id)) continue;
     if (nicknameSet.has(normalize(player.nickname))) {
       registrationError("DUPLICATE_REGISTRATION", "Nickname ini sudah terdaftar di room ini.");
     }
     if (intent.clerkUserId && player.clerkUserId === intent.clerkUserId) {
       registrationError("DUPLICATE_REGISTRATION", "Member ini sudah terdaftar di room ini.");
     }
+    if (
+      intent.profileId &&
+      player.isValid === true &&
+      String(player.profileId ?? "") === String(intent.profileId)
+    ) {
+      registrationError("DUPLICATE_REGISTRATION", "Member ini sudah terdaftar di room ini.");
+    }
     if (teamName && normalize(player.registeredTeamName ?? "") === teamName) {
       registrationError("DUPLICATE_REGISTRATION", "Nama tim sudah dipakai di room ini.");
+    }
+    if (
+      intent.profileId &&
+      player.isValid === true &&
+      (player.preferredTeammateProfileIds ?? []).some(
+        (profileId: unknown) => String(profileId) === String(intent.profileId),
+      )
+    ) {
+      registrationError(
+        "DUPLICATE_REGISTRATION",
+        "Member ini sudah terikat pada pendaftaran party lain.",
+      );
     }
   }
 
@@ -160,7 +250,9 @@ export async function assertRoomRegistrationAllowed(
     room,
     players,
     currentOccupancy,
+    resultingOccupancy,
+    capacityDelta: intent.requestedSlots - replacedActiveSlots,
     requestedSlots: intent.requestedSlots,
-    remainingSlots: room.maxPlayers - currentOccupancy,
+    remainingSlots: room.maxPlayers - resultingOccupancy,
   };
 }

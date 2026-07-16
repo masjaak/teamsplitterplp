@@ -6,13 +6,21 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireRoomEligibleMemberProfile } from "./authz";
+import {
+  isEligibleMemberProfile,
+  MEMBER_ELIGIBILITY_ERROR,
+  requireRoomEligibleMemberProfile,
+} from "./authz";
 import {
   resolvePublicDisplayName,
   toPreferredTeammateRow,
   toSafeMemberPickerOption,
 } from "./dataStrip";
-import { assertRoomRegistrationAllowed } from "./room_registration";
+import {
+  assertRoomRegistrationAllowed,
+  registrationError,
+  resolveOwnedRegistrationTransition,
+} from "./room_registration";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -71,6 +79,19 @@ async function findOwnedPlayer(ctx: any, roomId: string, clerkUserId: string) {
       q.eq("roomId", roomId).eq("clerkUserId", clerkUserId),
     )
     .first();
+}
+
+function assertExpectedLifecycle(
+  existing: { isValid?: boolean } | null,
+  expectedActive: boolean | undefined,
+) {
+  if (expectedActive === undefined) return;
+  if (!existing || existing.isValid !== expectedActive) {
+    registrationError(
+      "INVALID_REGISTRATION_STATE",
+      "Status pendaftaran sudah berubah. Muat ulang lalu coba lagi.",
+    );
+  }
 }
 
 async function hasAmbiguousNicknameRow(ctx: any, roomId: string, nickname: string) {
@@ -177,13 +198,25 @@ export const listMemberPickerOptions = query({
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
       .collect();
+    const ownedPlayer = roomPlayers.find((player) => player.clerkUserId === current.clerkUserId);
     const joinedByClerk = new Set(
       roomPlayers.filter((p) => p.isValid !== false && p.clerkUserId).map((p) => p.clerkUserId),
+    );
+    const joinedByProfile = new Set(
+      roomPlayers
+        .filter((player) => player.isValid !== false && player.profileId)
+        .map((player) => String(player.profileId)),
+    );
+    const claimedProfileIds = new Set(
+      roomPlayers
+        .filter((player) => player.isValid !== false && player._id !== ownedPlayer?._id)
+        .flatMap((player) => player.preferredTeammateProfileIds ?? [])
+        .map(String),
     );
 
     return profiles
       .filter((p) => p._id !== current?._id)
-      .filter((p) => p.participationStatus !== "paused")
+      .filter((p) => isEligibleMemberProfile(p) && p.participationStatus === "active")
       .filter((p) => {
         if (!term) return true;
         return (
@@ -192,32 +225,58 @@ export const listMemberPickerOptions = query({
       })
       .sort((a, b) => a.ingameNickname.localeCompare(b.ingameNickname))
       .slice(0, 40)
-      .map((p) => toSafeMemberPickerOption(p, joinedByClerk.has(p.clerkUserId)));
+      .map((p) =>
+        toSafeMemberPickerOption(
+          p,
+          joinedByClerk.has(p.clerkUserId) ||
+            joinedByProfile.has(String(p._id)) ||
+            claimedProfileIds.has(String(p._id)),
+        ),
+      );
   },
 });
 
 export const joinTournamentSolo = mutation({
-  args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
+  args: {
+    clerkUserId: v.string(),
+    roomId: v.id("rooms"),
+    expectedActive: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { roomId, expectedActive }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
-    const room = await getRoom(ctx, roomId);
-    await assertRoomRegistrationAllowed(ctx, {
+    const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
+    assertExpectedLifecycle(existing, expectedActive);
+    const transition = resolveOwnedRegistrationTransition(existing, "solo");
+    if (!transition.allowed) {
+      throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
+    }
+    const registration = await assertRoomRegistrationAllowed(ctx, {
       roomId,
       requestedSlots: 1,
       nicknames: [profile.ingameNickname],
       clerkUserId: profile.clerkUserId,
+      profileId: profile._id,
+      existingPlayerId: existing?._id,
     });
     const now = Date.now();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        ...playerPatchFromProfile(profile, "solo"),
+        preferredTeammateProfileIds: undefined,
+      });
+      return { id: existing._id, action: transition.action };
+    }
 
     const id = await ctx.db.insert("players", {
       ...playerPatchFromProfile(profile, "solo"),
       secondaryRole: profile.secondaryRole ? mapProfileRole(profile.secondaryRole) : "",
       roomId,
-      roomCode: room.roomCode,
+      roomCode: registration.room.roomCode,
       createdAt: now,
       updatedAt: now,
     });
-    return { id, action: "created" as const };
+    return { id, action: transition.action };
   },
 });
 
@@ -226,10 +285,14 @@ export const joinTournamentWithParty = mutation({
     clerkUserId: v.string(),
     roomId: v.id("rooms"),
     selectedMemberIds: v.array(v.id("profiles")),
+    expectedActive: v.optional(v.boolean()),
   },
-  handler: async (ctx, { roomId, selectedMemberIds }) => {
+  handler: async (ctx, { roomId, selectedMemberIds, expectedActive }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
     const uniqueIds = Array.from(new Set(selectedMemberIds));
+    if (uniqueIds.length !== selectedMemberIds.length) {
+      registrationError("DUPLICATE_REGISTRATION", "Member party tidak boleh dipilih dua kali.");
+    }
     if (uniqueIds.length === 0) {
       throw new ConvexError("Pilih minimal satu temen mabar dulu pak.");
     }
@@ -237,36 +300,70 @@ export const joinTournamentWithParty = mutation({
       throw new ConvexError("Maksimal pilih 4 temen mabar.");
     }
 
-    const room = await getRoom(ctx, roomId);
     if (uniqueIds.includes(profile._id)) {
       throw new ConvexError("Lu otomatis ikut, gak perlu pilih diri sendiri.");
     }
 
+    const teammates = [];
     for (const id of uniqueIds) {
       const teammate = await ctx.db.get(id);
       if (!teammate) throw new ConvexError("Ada member pilihan yang tidak valid.");
-      if (teammate.participationStatus === "paused") {
-        throw new ConvexError(`${teammate.ingameNickname} lagi pause dari turney.`);
+      if (!isEligibleMemberProfile(teammate) || teammate.participationStatus !== "active") {
+        throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
       }
+      teammates.push(teammate);
     }
 
-    await assertRoomRegistrationAllowed(ctx, {
+    const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
+    assertExpectedLifecycle(existing, expectedActive);
+    const transition = resolveOwnedRegistrationTransition(existing, "party");
+    if (!transition.allowed) {
+      throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
+    }
+    const registration = await assertRoomRegistrationAllowed(ctx, {
       roomId,
       requestedSlots: 1,
       nicknames: [profile.ingameNickname],
       clerkUserId: profile.clerkUserId,
+      profileId: profile._id,
+      existingPlayerId: existing?._id,
     });
+    const teammateProfileIds = new Set(uniqueIds.map(String));
+    const teammateClerkUserIds = new Set(teammates.map((teammate) => teammate.clerkUserId));
+    for (const player of registration.players) {
+      if (player.isValid === false || player._id === existing?._id) continue;
+      if (
+        (player.clerkUserId && teammateClerkUserIds.has(player.clerkUserId)) ||
+        (player.profileId && teammateProfileIds.has(String(player.profileId))) ||
+        (player.preferredTeammateProfileIds ?? []).some((id: unknown) =>
+          teammateProfileIds.has(String(id)),
+        )
+      ) {
+        registrationError(
+          "DUPLICATE_REGISTRATION",
+          "Member pilihan sudah terikat pada pendaftaran lain.",
+        );
+      }
+    }
     const now = Date.now();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        ...playerPatchFromProfile(profile, "party"),
+        preferredTeammateProfileIds: uniqueIds,
+      });
+      return { id: existing._id, action: transition.action };
+    }
 
     const id = await ctx.db.insert("players", {
       ...playerPatchFromProfile(profile, "party"),
       roomId,
-      roomCode: room.roomCode,
+      roomCode: registration.room.roomCode,
       preferredTeammateProfileIds: uniqueIds,
       createdAt: now,
       updatedAt: now,
     });
-    return { id, action: "created" as const };
+    return { id, action: transition.action };
   },
 });
 
