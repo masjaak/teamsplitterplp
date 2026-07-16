@@ -40,7 +40,7 @@ describe("Phase 3A public data stripping", () => {
 
     expect(shaped).toEqual({
       _id: "player_1",
-      name: "Pak Budi",
+      name: "BudiJungler",
       nickname: "BudiJungler",
       mainRole: "Jungler",
       secondaryRole: "Roamer",

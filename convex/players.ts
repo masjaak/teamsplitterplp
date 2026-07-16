@@ -18,7 +18,7 @@ import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { deriveRosterLockState, checkRosterOperation } from "../src/lib/roster-lock-state";
 import { requireAdmin } from "./admin_auth";
-import { toPublicPlayerRow } from "./dataStrip";
+import { resolvePublicDisplayName, toPublicPlayerRow } from "./dataStrip";
 import type { Id } from "./_generated/dataModel";
 import { evaluateManualRoomPlayerAdd } from "./manual_room_player";
 import { assertRoomRegistrationAllowed, registrationError } from "./room_registration";
@@ -226,6 +226,12 @@ export const adminSearchManualRoomPlayerCandidates = query({
     const profiles = await ctx.db.query("profiles").take(5000);
     for (const profile of profiles) {
       const displayNickname = profile.ingameNicknameDisplay ?? profile.ingameNickname;
+      const publicDisplayName = resolvePublicDisplayName({
+        approvedNickname: displayNickname,
+        plpUsername: profile.plpUsername,
+        displayName: profile.displayName,
+        legacyDisplayName: profile.ingameNickname,
+      });
       if (
         !candidateMatchesSearch(
           [profile.whatsappName, displayNickname, profile.ingameNickname, profile.mobileLegendId],
@@ -237,8 +243,8 @@ export const adminSearchManualRoomPlayerCandidates = query({
       rows.push({
         id: String(profile._id),
         source: "profile",
-        displayName: profile.whatsappName,
-        nickname: displayNickname,
+        displayName: publicDisplayName,
+        nickname: publicDisplayName,
         mlbbId: profile.mobileLegendId,
         role: coercePlayerRole(profile.mainRole),
         rank: coercePlayerRank(profile.currentRank),
@@ -262,11 +268,16 @@ export const adminSearchManualRoomPlayerCandidates = query({
           const nickname = String(row.mlbbNickname ?? "").trim();
           const displayName = String(row.displayName ?? row.plpUsername ?? nickname).trim();
           if (!nickname && !displayName) continue;
+          const publicDisplayName = resolvePublicDisplayName({
+            approvedNickname: nickname,
+            plpUsername: row.plpUsername,
+            displayName,
+          });
           rows.push({
             id: String(row._id),
             source: "member_database",
-            displayName: displayName || nickname,
-            nickname: nickname || displayName,
+            displayName: publicDisplayName,
+            nickname: publicDisplayName,
             mlbbId: row.mlbbId ?? null,
             role: coercePlayerRole(row.role),
             rank: coercePlayerRank(row.rank),
@@ -541,8 +552,12 @@ export const addManualPlayerToRoom = mutation({
       const profile = await ctx.db.get(args.profileId);
       if (!profile) throw new ConvexError("Profile tidak ditemukan.");
       profileId = args.profileId;
-      name = profile.whatsappName;
-      nickname = profile.ingameNicknameDisplay ?? profile.ingameNickname;
+      nickname = resolvePublicDisplayName({
+        approvedNickname: profile.ingameNicknameDisplay ?? profile.ingameNickname,
+        plpUsername: profile.plpUsername,
+        displayName: profile.displayName,
+      });
+      name = nickname;
       mlbbId = profile.mobileLegendId;
       mainRole = coercePlayerRole(roleOverride ?? profile.mainRole);
       rank = coercePlayerRank(profile.currentRank);
@@ -577,6 +592,9 @@ export const addManualPlayerToRoom = mutation({
       secondaryRole = normalized.secondaryRole;
       source = "admin_manual";
     }
+
+    name = resolvePublicDisplayName({ displayName: name, legacyDisplayName: nickname });
+    nickname = resolvePublicDisplayName({ approvedNickname: nickname, displayName: name });
 
     name = cleanRequiredManualText(name, "Nama player", TEXT_MAX.name);
     nickname = cleanRequiredManualText(nickname, "Nickname ML", TEXT_MAX.nickname);
@@ -662,10 +680,18 @@ export const submitPlayer = mutation({
         "Versi app lu perlu diperbarui dulu sebelum daftar room. Tutup dan buka ulang app, Pak.",
       );
     }
-    const name = args.name.trim();
-    const nickname = args.nickname.trim();
-    if (!name) throw new ConvexError("Nama belum diisi.");
-    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
+    const submittedName = args.name.trim();
+    const submittedNickname = args.nickname.trim();
+    if (!submittedName) throw new ConvexError("Nama belum diisi.");
+    if (!submittedNickname) throw new ConvexError("Nickname ML belum diisi.");
+    const nickname = resolvePublicDisplayName({
+      approvedNickname: submittedNickname,
+      displayName: submittedName,
+    });
+    const name = resolvePublicDisplayName({
+      displayName: submittedName,
+      legacyDisplayName: nickname,
+    });
     if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
     if (!args.rank) throw new ConvexError("Pilih rank dulu.");
     if (!args.status) throw new ConvexError("Pilih status dulu.");
@@ -707,10 +733,18 @@ export const submitPlayerToRoom = mutation({
   },
   handler: async (ctx, args) => {
     await rejectIfPortalMaintenance(ctx);
-    const name = args.name.trim();
-    const nickname = args.nickname.trim();
-    if (!name) throw new ConvexError("Nama belum diisi.");
-    if (!nickname) throw new ConvexError("Nickname ML belum diisi.");
+    const submittedName = args.name.trim();
+    const submittedNickname = args.nickname.trim();
+    if (!submittedName) throw new ConvexError("Nama belum diisi.");
+    if (!submittedNickname) throw new ConvexError("Nickname ML belum diisi.");
+    const nickname = resolvePublicDisplayName({
+      approvedNickname: submittedNickname,
+      displayName: submittedName,
+    });
+    const name = resolvePublicDisplayName({
+      displayName: submittedName,
+      legacyDisplayName: nickname,
+    });
     if (!args.mainRole) throw new ConvexError("Pilih role utama dulu.");
     if (!args.rank) throw new ConvexError("Pilih rank dulu.");
     if (!args.status) throw new ConvexError("Pilih status dulu.");
@@ -768,21 +802,32 @@ export const updatePlayer = mutation({
 
     const next: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
 
-    if (patch.name !== undefined) {
-      const name = patch.name.trim();
-      if (!name) throw new ConvexError("Nama tidak boleh kosong.");
+    if (patch.name !== undefined || patch.nickname !== undefined) {
+      const submittedName = (patch.name ?? existing.name).trim();
+      const submittedNickname = (patch.nickname ?? existing.nickname).trim();
+      if (!submittedName) throw new ConvexError("Nama tidak boleh kosong.");
+      if (!submittedNickname) throw new ConvexError("Nickname tidak boleh kosong.");
+      const nickname = resolvePublicDisplayName({
+        approvedNickname: submittedNickname,
+        plpUsername: existing.nickname,
+        displayName: submittedName,
+        legacyDisplayName: existing.name,
+      });
+      const name = resolvePublicDisplayName({
+        displayName: submittedName,
+        legacyDisplayName: nickname,
+      });
       next.name = name;
-    }
-    if (patch.nickname !== undefined) {
-      const nickname = patch.nickname.trim();
-      if (!nickname) throw new ConvexError("Nickname tidak boleh kosong.");
-      // Dup check scoped to the player's own room (by roomId, not roomCode,
-      // so orphan players from a deleted room can't cause false matches).
-      const dup = await findDup(ctx, nickname, (existing as { roomId?: string }).roomId);
-      if (dup && (dup as { _id: unknown })._id !== id) {
-        throw new ConvexError("Nickname ini sudah dipakai player lain.");
-      }
       next.nickname = nickname;
+
+      if (patch.nickname !== undefined) {
+        // Dup check scoped to the player's own room (by roomId, not roomCode,
+        // so orphan players from a deleted room can't cause false matches).
+        const dup = await findDup(ctx, nickname, (existing as { roomId?: string }).roomId);
+        if (dup && (dup as { _id: unknown })._id !== id) {
+          throw new ConvexError("Nickname ini sudah dipakai player lain.");
+        }
+      }
     }
 
     // Active-team capacity guard.
@@ -1514,8 +1559,14 @@ export const submitTeamToRoom = mutation({
       if (!m.mainRole) throw new ConvexError("Role pemain belum dipilih.");
       if (!m.rank) throw new ConvexError("Rank pemain belum dipilih.");
       return {
-        name: m.name.trim(),
-        nickname: m.nickname.trim(),
+        name: resolvePublicDisplayName({
+          displayName: m.name,
+          legacyDisplayName: m.nickname,
+        }),
+        nickname: resolvePublicDisplayName({
+          approvedNickname: m.nickname,
+          displayName: m.name,
+        }),
         mainRole: m.mainRole,
         secondaryRole: m.secondaryRole ?? "",
         rank: m.rank,

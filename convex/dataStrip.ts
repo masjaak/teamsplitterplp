@@ -14,6 +14,38 @@ function finiteNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+const PUBLIC_PLAYER_FALLBACK = "Member PLP";
+
+function safePublicDisplayValue(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  if (/\S+@\S+\.\S+/.test(text)) return null;
+  if (/^(?:user|profile)_[a-z0-9_-]{8,}$/i.test(text)) return null;
+
+  const digits = text.replace(/\D/g, "");
+  if (digits.length >= 8 && digits.length <= 15) return null;
+  return text;
+}
+
+export function resolvePublicDisplayName(candidates: {
+  approvedNickname?: unknown;
+  plpUsername?: unknown;
+  displayName?: unknown;
+  legacyDisplayName?: unknown;
+}): string {
+  for (const candidate of [
+    candidates.approvedNickname,
+    candidates.plpUsername,
+    candidates.displayName,
+    candidates.legacyDisplayName,
+  ]) {
+    const safe = safePublicDisplayValue(candidate);
+    if (safe) return safe;
+  }
+  return PUBLIC_PLAYER_FALLBACK;
+}
+
 function publicDistributionData(value: unknown): string {
   let parsed: AnyRow | null = null;
   try {
@@ -47,10 +79,14 @@ function publicDistributionData(value: unknown): string {
 }
 
 export function toPublicPlayerRow(row: AnyRow) {
+  const displayName = resolvePublicDisplayName({
+    approvedNickname: row.nickname,
+    legacyDisplayName: row.name,
+  });
   return withDefined({
     _id: row._id,
-    name: row.name,
-    nickname: row.nickname,
+    name: displayName,
+    nickname: displayName,
     mainRole: row.mainRole,
     secondaryRole: row.secondaryRole,
     rank: row.rank,

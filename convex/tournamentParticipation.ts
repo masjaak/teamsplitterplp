@@ -7,7 +7,11 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireRoomEligibleMemberProfile } from "./authz";
-import { toPreferredTeammateRow, toSafeMemberPickerOption } from "./dataStrip";
+import {
+  resolvePublicDisplayName,
+  toPreferredTeammateRow,
+  toSafeMemberPickerOption,
+} from "./dataStrip";
 import { assertRoomRegistrationAllowed } from "./room_registration";
 
 const MAX_PREFERRED_TEAMMATES = 4;
@@ -79,9 +83,20 @@ async function hasAmbiguousNicknameRow(ctx: any, roomId: string, nickname: strin
 }
 
 function playerPatchFromProfile(profile: any, mode: "solo" | "party") {
+  const nickname = resolvePublicDisplayName({
+    approvedNickname: profile.ingameNickname,
+    plpUsername: profile.plpUsername,
+    displayName: profile.displayName,
+  });
+  const name = resolvePublicDisplayName({
+    approvedNickname: profile.ingameNicknameDisplay,
+    plpUsername: profile.plpUsername,
+    displayName: profile.displayName,
+    legacyDisplayName: nickname,
+  });
   return {
-    name: profile.whatsappName,
-    nickname: profile.ingameNickname,
+    name,
+    nickname,
     mainRole: mapProfileRole(profile.mainRole),
     secondaryRole: profile.secondaryRole ? mapProfileRole(profile.secondaryRole) : "",
     rank: profile.currentRank,
