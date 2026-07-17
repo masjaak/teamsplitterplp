@@ -30,4 +30,31 @@ describe("public distribution snapshot adapter", () => {
 
     expect(snapshot.data.cities[0]).toMatchObject({ city: "Jakarta", count: 2, members: [] });
   });
+
+  it("maps lifecycle metadata for canonical aggregates", () => {
+    const snapshot = rowToSnapshot({
+      _id: "snapshot_2",
+      name: "Canonical aggregate",
+      status: "draft",
+      uploadedBy: "Admin",
+      uploadedAt: 10,
+      generatedAt: 10,
+      sourceMemberCount: 3,
+      freshnessStatus: "fresh",
+      totalMembers: 3,
+      totalCities: 1,
+      totalProvinces: 1,
+      coverage: 100,
+      data: JSON.stringify({
+        cities: [{ city: "Bandung", province: "Jawa Barat", count: 3 }],
+        provinces: [{ province: "Jawa Barat", count: 3 }],
+      }),
+    });
+
+    expect(snapshot.status).toBe("draft");
+    expect(snapshot.generatedAt).toBe(10);
+    expect(snapshot.sourceMemberCount).toBe(3);
+    expect(snapshot.freshnessStatus).toBe("fresh");
+    expect(snapshot.data.cities[0]).toMatchObject({ city: "Bandung", count: 3, members: [] });
+  });
 });

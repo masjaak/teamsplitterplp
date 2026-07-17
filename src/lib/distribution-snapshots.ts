@@ -15,13 +15,17 @@ export interface SnapshotData {
 export interface DistributionSnapshot {
   id: string;
   name: string;
-  status: "active" | "archived";
+  status: "draft" | "active" | "archived";
   uploadedBy: string;
   uploadedAt: number;
   totalMembers: number;
   totalCities: number;
   totalProvinces: number;
   coverage: number;
+  generatedAt?: number;
+  publishedAt?: number;
+  sourceMemberCount?: number;
+  freshnessStatus?: "fresh" | "outdated" | "unknown";
   data: SnapshotData;
   /** Parsed raw rows. Set when the snapshot was published with the
    *  long-term refactor in place; null on legacy snapshots. The
@@ -41,6 +45,15 @@ export interface SnapshotRow {
   totalProvinces: number;
   coverage: number;
   data: string;
+  generatedAt?: number;
+  publishedAt?: number;
+  sourceMemberCount?: number;
+  sourceUpdatedAt?: number;
+  unknownLocationCount?: number;
+  sourceDiagnostics?: string;
+  liveTotalMembers?: number;
+  deltaMembers?: number;
+  freshnessStatus?: "fresh" | "outdated" | "unknown";
   /** Raw members JSON, populated for snapshots published with the
    *  long-term refactor in place. Legacy snapshots leave this
    *  undefined and the dashboard falls back to the cached `data`. */
@@ -78,13 +91,17 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
   return {
     id: r._id,
     name: r.name,
-    status: r.status === "active" ? "active" : "archived",
+    status: r.status === "active" || r.status === "draft" ? r.status : "archived",
     uploadedBy: r.uploadedBy,
     uploadedAt: r.uploadedAt,
     totalMembers: r.totalMembers,
     totalCities: r.totalCities,
     totalProvinces: r.totalProvinces,
     coverage: r.coverage,
+    generatedAt: r.generatedAt,
+    publishedAt: r.publishedAt,
+    sourceMemberCount: r.sourceMemberCount,
+    freshnessStatus: r.freshnessStatus,
     data,
     members,
   };
@@ -121,6 +138,14 @@ export async function publishSnapshot(input: PublishInput): Promise<string> {
       ...(members ? { members: JSON.stringify(members) } : {}),
     },
   );
+}
+
+export async function generateSnapshot(name: string, uploadedBy: string): Promise<string> {
+  return await adminMutation(api.distributionSnapshots.generate, { name, uploadedBy });
+}
+
+export async function publishGeneratedSnapshot(id: string): Promise<void> {
+  await adminMutation(api.distributionSnapshots.publishGenerated, { id });
 }
 
 export async function archiveSnapshot(id: string): Promise<void> {

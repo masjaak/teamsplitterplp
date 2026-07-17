@@ -4,19 +4,31 @@ interface DatasetInfoCardProps {
   name: string;
   uploadedBy: string;
   uploadedAt: number;
+  generatedAt?: number;
+  publishedAt?: number;
+  freshnessStatus?: "fresh" | "outdated" | "unknown";
   totalMembers: number;
 }
 
-export function DatasetInfoCard({ name, uploadedBy, uploadedAt, totalMembers }: DatasetInfoCardProps) {
-  const updated = new Date(uploadedAt).toLocaleDateString("en-GB", {
+export function DatasetInfoCard({
+  name,
+  uploadedBy,
+  uploadedAt,
+  generatedAt,
+  publishedAt,
+  freshnessStatus,
+  totalMembers,
+}: DatasetInfoCardProps) {
+  const updated = new Date(publishedAt ?? generatedAt ?? uploadedAt).toLocaleString("id-ID", {
     day: "2-digit",
-    month: "short",
+    month: "long",
     year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
     timeZone: "Asia/Jakarta",
   });
 
   const fields = [
-    { label: "Updated", value: updated },
     { label: "Uploaded by", value: uploadedBy },
     { label: "Total members", value: totalMembers.toLocaleString() },
   ];
@@ -32,6 +44,10 @@ export function DatasetInfoCard({ name, uploadedBy, uploadedAt, totalMembers }: 
             Current Dataset
           </p>
           <p className="text-lg font-semibold text-[var(--ink)]">{name}</p>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            Data diperbarui pada {updated} WIB
+            {freshnessStatus === "outdated" ? " · menunggu publikasi data terbaru" : ""}
+          </p>
         </div>
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-2">

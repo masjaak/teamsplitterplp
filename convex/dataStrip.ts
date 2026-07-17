@@ -106,7 +106,7 @@ export function toPublicPlayerRow(row: AnyRow) {
 }
 
 export function toPublicDistributionSnapshot(row: AnyRow) {
-  return {
+  return withDefined({
     _id: row._id,
     name: row.name,
     status: row.status,
@@ -117,8 +117,11 @@ export function toPublicDistributionSnapshot(row: AnyRow) {
     totalProvinces: row.totalProvinces,
     coverage: row.coverage,
     data: publicDistributionData(row.data),
+    generatedAt: row.generatedAt,
+    publishedAt: row.publishedAt,
+    sourceMemberCount: row.sourceMemberCount,
     createdAt: row.createdAt,
-  };
+  });
 }
 
 export function toAdminDistributionSnapshot(row: AnyRow) {
@@ -134,6 +137,12 @@ export function toAdminDistributionSnapshot(row: AnyRow) {
     coverage: row.coverage,
     data: row.data,
     members: row.members,
+    generatedAt: row.generatedAt,
+    publishedAt: row.publishedAt,
+    sourceMemberCount: row.sourceMemberCount,
+    sourceUpdatedAt: row.sourceUpdatedAt,
+    unknownLocationCount: row.unknownLocationCount,
+    sourceDiagnostics: row.sourceDiagnostics,
     createdAt: row.createdAt,
   });
 }

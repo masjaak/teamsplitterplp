@@ -554,9 +554,22 @@ export function rebucketCitiesByCanonicalKey(
     if (!key) continue;
     const existing = map.get(key);
     if (!existing) {
+      const stored = Number.isFinite(c.lat) && Number.isFinite(c.lng);
+      const exact = stored ? null : getStaticCoords(key);
+      const approximate = stored || exact ? null : getProvinceCentroid(c.province);
+      const coordinates = stored
+        ? ([c.lat, c.lng] as [number, number])
+        : (exact ?? approximate ?? INDONESIA_CENTER);
       // Title-case the canonical key so the merged display name
       // never echoes raw user input ("tangsel", "JAKSEL").
-      map.set(key, { ...c, city: titleCaseCity(key) });
+      map.set(key, {
+        ...c,
+        city: titleCaseCity(key),
+        lat: coordinates[0],
+        lng: coordinates[1],
+        resolved: stored ? c.resolved : !!(exact ?? approximate),
+        approx: stored ? c.approx : !exact && !!approximate,
+      });
       continue;
     }
     existing.count += c.count;

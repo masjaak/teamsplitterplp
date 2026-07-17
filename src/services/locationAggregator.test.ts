@@ -204,6 +204,26 @@ describe("aggregateByCity merging", () => {
 });
 
 describe("rebucketCitiesByCanonicalKey", () => {
+  it("adds safe coordinates to canonical aggregate rows that omit stored coordinates", async () => {
+    const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
+    const out = rebucketCitiesByCanonicalKey([
+      {
+        city: "Bandung",
+        province: "Jawa Barat",
+        count: 3,
+        members: [],
+      } as never,
+    ]);
+
+    expect(out[0]).toMatchObject({
+      city: "Bandung",
+      lat: -6.9175,
+      lng: 107.6191,
+      resolved: true,
+      approx: false,
+    });
+  });
+
   it("merges legacy CityData entries that resolve to the same canonical key", async () => {
     const { rebucketCitiesByCanonicalKey } = await import("./locationAggregator");
     const out = rebucketCitiesByCanonicalKey([

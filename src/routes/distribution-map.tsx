@@ -209,6 +209,9 @@ function DashboardPage() {
               name={snapshot.name}
               uploadedBy={snapshot.uploadedBy}
               uploadedAt={snapshot.uploadedAt}
+              generatedAt={snapshot.generatedAt}
+              publishedAt={snapshot.publishedAt}
+              freshnessStatus={snapshot.freshnessStatus}
               totalMembers={snapshot.totalMembers}
             />
 

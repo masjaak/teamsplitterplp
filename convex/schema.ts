@@ -282,7 +282,7 @@ export default defineSchema({
   // ---------------------------------------------------------------------------
   distributionSnapshots: defineTable({
     name: v.string(),
-    status: v.string(), // "active" | "archived"
+    status: v.string(), // "draft" | "active" | "archived"
     uploadedBy: v.string(),
     uploadedAt: v.number(),
     totalMembers: v.number(),
@@ -297,6 +297,14 @@ export default defineSchema({
     // alias / parser logic improves, the dashboard re-aggregates
     // live from raw members on every load (no re-upload needed).
     members: v.optional(v.string()),
+    // Additive lifecycle metadata. Legacy snapshots remain valid and are
+    // sanitized by the public projection without an in-place migration.
+    generatedAt: v.optional(v.number()),
+    publishedAt: v.optional(v.number()),
+    sourceMemberCount: v.optional(v.number()),
+    sourceUpdatedAt: v.optional(v.number()),
+    unknownLocationCount: v.optional(v.number()),
+    sourceDiagnostics: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_status", ["status"]),
 
