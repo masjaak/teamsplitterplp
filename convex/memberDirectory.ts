@@ -8,15 +8,15 @@
 //   - adminSearchMemberDatabaseForAssignment: requireAdmin; safe fields +
 //     matchedProfileId for the assignment picker (still no phone/rawRow).
 //
-// Usable statuses (claimed/unclaimed) and aggregation mirror the
-// unit-tested src/lib/member-source.ts (kept inline so the Convex deploy
-// bundle stays self-contained).
+// The public map projection resolves approved Profile locations on the
+// server and falls back to imported rows without exposing either record.
 
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import { requireEligibleMemberProfile } from "./authz";
+import { getCanonicalMemberDistribution } from "./memberDistributionProjection";
 
 const MAX_SCAN = 5000;
 
@@ -31,11 +31,6 @@ type RowDoc = Record<string, unknown> & {
   _id: Id<"memberDatabaseRows">;
   status: string;
 };
-
-// Usable = selectable member record. Excludes duplicate/inactive/needs_review.
-function isUsable(status: string): boolean {
-  return status === "unclaimed" || status === "claimed";
-}
 
 // Member projection — only fields rendered by /members.
 function memberRow(row: RowDoc) {
@@ -67,79 +62,7 @@ function adminRow(row: RowDoc) {
 
 export const getMemberDistributionFromDatabase = query({
   args: {},
-  handler: async (ctx) => {
-    // Only scan usable statuses via the by_status index (two small reads)
-    // instead of the whole table.
-    const unclaimed = (await ctx.db
-      .query("memberDatabaseRows")
-      .withIndex("by_status", (q) => q.eq("status", "unclaimed"))
-      .take(MAX_SCAN)) as RowDoc[];
-    const claimed = (await ctx.db
-      .query("memberDatabaseRows")
-      .withIndex("by_status", (q) => q.eq("status", "claimed"))
-      .take(MAX_SCAN)) as RowDoc[];
-    const rows = [...unclaimed, ...claimed];
-
-    const provinceMap = new Map<
-      string,
-      { count: number; claimed: number; unclaimed: number; cities: Map<string, number> }
-    >();
-    const distinctCities = new Set<string>();
-    let totalClaimed = 0;
-    let totalUnclaimed = 0;
-    let unknownLocationCount = 0;
-
-    for (const row of rows) {
-      if (!isUsable(row.status)) continue;
-      if (row.status === "claimed") totalClaimed += 1;
-      else totalUnclaimed += 1;
-
-      const city = clean(row.city);
-      const province = clean(row.province);
-      if (!city && !province) {
-        unknownLocationCount += 1;
-        continue;
-      }
-      const key = province ?? "Tanpa Provinsi";
-      const entry = provinceMap.get(key) ?? {
-        count: 0,
-        claimed: 0,
-        unclaimed: 0,
-        cities: new Map<string, number>(),
-      };
-      entry.count += 1;
-      if (row.status === "claimed") entry.claimed += 1;
-      else entry.unclaimed += 1;
-      if (city) {
-        entry.cities.set(city, (entry.cities.get(city) ?? 0) + 1);
-        distinctCities.add(city);
-      }
-      provinceMap.set(key, entry);
-    }
-
-    const provinces = [...provinceMap.entries()]
-      .map(([province, e]) => ({
-        province,
-        count: e.count,
-        claimedCount: e.claimed,
-        unclaimedCount: e.unclaimed,
-        cities: [...e.cities.entries()]
-          .map(([city, count]) => ({ city, count }))
-          .sort((a, b) => b.count - a.count || a.city.localeCompare(b.city)),
-      }))
-      .sort((a, b) => b.count - a.count || a.province.localeCompare(b.province));
-
-    return {
-      totalMembers: totalClaimed + totalUnclaimed,
-      totalClaimed,
-      totalUnclaimed,
-      totalCities: distinctCities.size,
-      totalProvinces: provinceMap.size,
-      unknownLocationCount,
-      capped: unclaimed.length >= MAX_SCAN || claimed.length >= MAX_SCAN,
-      provinces,
-    };
-  },
+  handler: async (ctx) => await getCanonicalMemberDistribution(ctx),
 });
 
 // ---------------------------------------------------------------------------

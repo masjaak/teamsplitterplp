@@ -40,6 +40,7 @@ import type * as manual_room_player from "../manual_room_player.js";
 import type * as memberDatabase from "../memberDatabase.js";
 import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
 import type * as memberDirectory from "../memberDirectory.js";
+import type * as memberDistributionProjection from "../memberDistributionProjection.js";
 import type * as memberLink from "../memberLink.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
@@ -114,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   memberDatabase: typeof memberDatabase;
   memberDatabaseAdmin: typeof memberDatabaseAdmin;
   memberDirectory: typeof memberDirectory;
+  memberDistributionProjection: typeof memberDistributionProjection;
   memberLink: typeof memberLink;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
