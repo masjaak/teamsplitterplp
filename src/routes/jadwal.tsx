@@ -8,14 +8,10 @@
 // and must not wait for the global portal/profile/auth gate.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import {
-  rowToRoom,
-  type ConvexRoomWithCountRow,
-  type Room,
-} from "@/lib/rooms";
+import { rowToRoom, type ConvexRoomWithCountRow, type Room } from "@/lib/rooms";
 import { getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
 import { deriveCardStatus, statusBadgeClasses, type RoomCardStatus } from "@/lib/room-card-status";
 import {
@@ -27,6 +23,7 @@ import {
 } from "@/lib/room-filter";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 
 export const Route = createFileRoute("/jadwal")({
   head: () => ({
@@ -59,15 +56,84 @@ type RoomCardData = {
 };
 
 function JadwalPage() {
-  return <JadwalInner />;
+  const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
+  const tabAutoPicked = useRef(false);
+
+  return (
+    <main className="page-shell calm">
+      <div className="page-frame mx-auto max-w-2xl py-6">
+        <header className="mb-5">
+          <p className="eyebrow">Tournament</p>
+          <h1 className="hero-display-md mt-1">Jadwal Turney</h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Pilih room mabar di bawah. Tiap mabar punya room sendiri biar data peserta gak bercampur
+            antar sesi.
+          </p>
+        </header>
+
+        <section>
+          <h2 className="text-base font-semibold text-[var(--ink)]">Room Mabar</h2>
+          <div
+            role="tablist"
+            aria-label="Filter room"
+            className="mt-3 flex gap-2 overflow-x-auto pb-1"
+          >
+            {ROOM_FILTER_TABS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="tab"
+                aria-selected={tab === item}
+                onClick={() => setTab(item)}
+                className={
+                  "inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 py-2 text-xs font-semibold transition-colors " +
+                  (tab === item
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]")
+                }
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+
+          <RouteErrorBoundary
+            fallback={(retry) => (
+              <div className="soft-card-empty mt-5 text-sm">
+                <p className="font-semibold text-[var(--ink)]">
+                  Daftar Room belum berhasil dimuat.
+                </p>
+                <p className="mt-1 text-[var(--ink-secondary)]">Periksa koneksi lalu coba lagi.</p>
+                <button
+                  type="button"
+                  onClick={retry}
+                  className="soft-button-secondary mt-3 text-xs"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            )}
+          >
+            <RoomListQuery tab={tab} setTab={setTab} tabAutoPicked={tabAutoPicked} />
+          </RouteErrorBoundary>
+        </section>
+      </div>
+    </main>
+  );
 }
 
-function JadwalInner() {
+function RoomListQuery({
+  tab,
+  setTab,
+  tabAutoPicked,
+}: {
+  tab: RoomFilterTab;
+  setTab: (tab: RoomFilterTab) => void;
+  tabAutoPicked: RefObject<boolean>;
+}) {
   const rows = useQuery(anyApi.rooms.listRoomsWithCounts, {}) as
     | ConvexRoomWithCountRow[]
     | undefined;
-  const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
-  const tabAutoPicked = useRef(false);
   const [now, setNow] = useState(() => new Date());
   // Convex retains the previous value during subscription updates, so only
   // the first undefined result owns the initial loading state. Query errors
@@ -96,9 +162,7 @@ function JadwalInner() {
     return cards.sort((a, b) => {
       const band = SORT_BAND[a.status.kind] - SORT_BAND[b.status.kind];
       if (band !== 0) return band;
-      return (
-        b.room.createdAt - a.room.createdAt || a.room.roomCode.localeCompare(b.room.roomCode)
-      );
+      return b.room.createdAt - a.room.createdAt || a.room.roomCode.localeCompare(b.room.roomCode);
     });
   }, [rows, now]);
 
@@ -114,107 +178,52 @@ function JadwalInner() {
   }, [sorted, tab]);
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-2xl py-6">
-        <header className="mb-5">
-          <p className="eyebrow">Tournament</p>
-          <h1 className="hero-display-md mt-1">Jadwal Turney</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Pilih room mabar di bawah. Tiap mabar punya room sendiri biar data peserta gak bercampur
-            antar sesi.
+    <>
+      {visible && <p className="mt-3 text-xs text-[var(--ink-muted)]">{visible.length} room</p>}
+      {loading && (
+        <p className="mt-5 text-sm text-[var(--ink-muted)]">
+          {slowLoading ? "Masih memuat daftar Room…" : "Memuat..."}
+        </p>
+      )}
+      {sorted && sorted.length === 0 && (
+        <div className="soft-card-empty mt-5 text-sm">
+          Belum ada room mabar. Tunggu admin bikin sesi baru.
+        </div>
+      )}
+      {sorted && sorted.length > 0 && visible && visible.length === 0 && (
+        <div className="soft-card-empty mt-5 text-sm">
+          <p>
+            {tab === "Dibuka"
+              ? "Belum ada room yang sedang dibuka."
+              : tab === "Berjalan"
+                ? "Belum ada room yang sedang berjalan."
+                : tab === "Selesai"
+                  ? "Belum ada room yang sudah selesai. Cek tab Arsip untuk room lama."
+                  : tab === "Arsip"
+                    ? "Belum ada room arsip."
+                    : "Tidak ada room di filter ini."}
           </p>
-        </header>
-
-        <section>
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--ink)]">Room Mabar</h2>
-            {visible && (
-              <span className="text-xs text-[var(--ink-muted)]">{visible.length} room</span>
-            )}
-          </div>
-
-          {sorted && sorted.length > 0 && (
-            <div
-              role="tablist"
-              aria-label="Filter room"
-              className="mt-3 flex gap-2 overflow-x-auto pb-1"
+          {tab !== "Semua" && (
+            <button
+              type="button"
+              onClick={() => setTab("Semua")}
+              className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
             >
-              {ROOM_FILTER_TABS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={
-                    "inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 py-2 text-xs font-semibold transition-colors " +
-                    (tab === t
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]")
-                  }
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+              Lihat semua room →
+            </button>
           )}
-
-          {loading &&
-            (slowLoading ? (
-              <div className="soft-card-empty mt-5 text-sm">
-                <p>Daftar room belum kebaca dari staging.</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-                >
-                  Refresh halaman
-                </button>
-              </div>
-            ) : (
-              <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
-            ))}
-          {sorted && sorted.length === 0 && (
-            <div className="soft-card-empty mt-5 text-sm">
-              Belum ada room mabar. Tunggu admin bikin sesi baru.
-            </div>
-          )}
-          {sorted && sorted.length > 0 && visible && visible.length === 0 && (
-            <div className="soft-card-empty mt-5 text-sm">
-              <p>
-                {tab === "Dibuka"
-                  ? "Belum ada room yang sedang dibuka."
-                  : tab === "Berjalan"
-                    ? "Belum ada room yang sedang berjalan."
-                    : tab === "Selesai"
-                      ? "Belum ada room yang sudah selesai. Cek tab Arsip untuk room lama."
-                      : tab === "Arsip"
-                        ? "Belum ada room arsip."
-                        : "Tidak ada room di filter ini."}
-              </p>
-              {tab !== "Semua" && (
-                <button
-                  type="button"
-                  onClick={() => setTab("Semua")}
-                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-                >
-                  Lihat semua room →
-                </button>
-              )}
-            </div>
-          )}
-          {visible && visible.length > 0 && (
-            <ul className="soft-card-flat mt-5 divide-y divide-[var(--line)]">
-              {visible.map((c) => (
-                <li key={c.room.id}>
-                  <RoomRow card={c} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </main>
+        </div>
+      )}
+      {visible && visible.length > 0 && (
+        <ul className="soft-card-flat mt-5 divide-y divide-[var(--line)]">
+          {visible.map((card) => (
+            <li key={card.room.id}>
+              <RoomRow card={card} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
