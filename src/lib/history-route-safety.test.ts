@@ -4,29 +4,28 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "..", "..");
 const historySrc = readFileSync(resolve(ROOT, "src/routes/history.tsx"), "utf-8");
+const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"), "utf-8");
 const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
 
 describe("/history route safety", () => {
-  it("renders loading state when query result is undefined", () => {
-    expect(historySrc).toContain("queryResult === undefined");
+  it("classifies undefined as loading and renders a local skeleton", () => {
+    expect(historySrc).toContain("classifyHistoryResponse(isLoaded ? queryResult : undefined)");
+    expect(historySrc).toContain('classification.state === "loading"');
     expect(historySrc).toContain("animate-pulse");
   });
 
-  it("renders empty state when no history exists", () => {
-    expect(historySrc).toContain("Belum ada riwayat");
-    expect(historySrc).toContain("!hasHistory");
+  it("uses the genuine-empty copy only for an explicit empty classification", () => {
+    expect(historySrc).toContain('classification.state === "empty"');
+    expect(historySrc).toContain("Belum ada riwayat pertandingan.");
   });
 
-  it("does not crash when tournamentHistory is undefined — uses Array.isArray guard", () => {
-    expect(historySrc).toContain("Array.isArray(raw?.tournamentHistory)");
-    expect(historySrc).not.toContain("historyData.tournamentHistory.length");
-  });
-
-  it("does not crash when matchHistory is undefined — uses Array.isArray guard", () => {
-    expect(historySrc).toContain("Array.isArray(raw?.matchHistory)");
-    expect(historySrc).not.toContain("historyData.matchHistory.length");
+  it("does not coerce missing or invalid required collections to empty arrays", () => {
+    expect(classifierSrc).toContain('Object.hasOwn(value, "tournamentHistory")');
+    expect(classifierSrc).toContain('Object.hasOwn(value, "matchHistory")');
+    expect(classifierSrc).not.toContain("value.tournamentHistory ?? []");
+    expect(classifierSrc).not.toContain("value.matchHistory ?? []");
   });
 
   it("does not crash when achievements is undefined — achievementLabels is always an array on items", () => {
@@ -34,10 +33,11 @@ describe("/history route safety", () => {
     expect(historySrc).toContain("item.achievementLabels.length");
   });
 
-  it("does not crash when profile has no linked history — hasHistory check uses normalized empty arrays", () => {
-    const hasHistoryLine = historySrc.split("\n").find((l) => l.includes("const hasHistory"));
-    expect(hasHistoryLine).toBeDefined();
-    expect(hasHistoryLine).toContain("tournamentHistory.length > 0 || matchHistory.length > 0");
+  it("has separate malformed and query-error copy with local retry", () => {
+    expect(historySrc).toContain("Riwayat belum dapat dibaca.");
+    expect(historySrc).toContain("Riwayat belum berhasil dimuat.");
+    expect(historySrc).toContain("Coba Lagi");
+    expect(historySrc).toContain("retryMalformed");
   });
 
   it("renders safe fallback for missing bracketStage", () => {
@@ -54,7 +54,7 @@ describe("/history route safety", () => {
 
   it("renders safe fallback for missing date", () => {
     expect(historySrc).toContain("formatDate = (dateMs?: number)");
-    expect(historySrc).toContain("if (!dateMs) return \"\"");
+    expect(historySrc).toContain('if (!dateMs) return ""');
   });
 
   it("does not expose raw Clerk user ID in fallback text content or user-facing display", () => {
@@ -68,18 +68,17 @@ describe("/history route safety", () => {
     expect(historySrc).toContain('isLoaded && user ? {} : "skip"');
   });
 
-  it("normalizes tournamentHistory and matchHistory with safe defaults", () => {
-    expect(historySrc).toContain("tournamentHistory: TournamentHistoryItem[]");
-    expect(historySrc).toContain("matchHistory: MatchHistoryItem[]");
-    expect(historySrc).toContain("Array.isArray(raw?.matchHistory) ? raw.matchHistory as MatchHistoryItem[] : []");
+  it("keeps the route shell and tab state outside the query boundary", () => {
+    const boundaryIndex = historySrc.indexOf("<RouteErrorBoundary");
+    expect(historySrc.indexOf("History Match")).toBeLessThan(boundaryIndex);
+    expect(historySrc.indexOf("const [activeTab")).toBeLessThan(boundaryIndex);
+    expect(historySrc.indexOf("const queryResult = useQuery")).toBeGreaterThan(boundaryIndex);
   });
 
-  it("normalizes scalar fields with typeof checks", () => {
-    expect(historySrc).toContain('typeof raw?.tournamentsParticipated === "number"');
-    expect(historySrc).toContain('typeof raw?.tournamentsWon === "number"');
-    expect(historySrc).toContain('typeof raw?.rsvpYesCount === "number"');
-    expect(historySrc).toContain('typeof raw?.attendancePresentCount === "number"');
-    expect(historySrc).toContain('typeof raw?.mostPlayedRole === "string"');
+  it("does not use hard reload or polling for retry", () => {
+    expect(historySrc).not.toContain("window.location.reload");
+    expect(historySrc).not.toContain("setInterval");
+    expect(historySrc).toContain("if (retryStarted.current) return;");
   });
 });
 
@@ -113,9 +112,9 @@ describe("/history route error boundary", () => {
     expect(rootSrc).toContain("</RouteErrorBoundary>");
   });
 
-  it("error boundary is not triggered for empty history", () => {
-    expect(historySrc).toContain("!hasHistory");
+  it("uses a local boundary without removing the pathname-keyed route boundary", () => {
+    expect(historySrc).toContain("<RouteErrorBoundary");
     expect(historySrc).not.toContain("throw");
-    expect(historySrc).not.toContain("RouteErrorBoundary");
+    expect(rootSrc).toContain("<RouteErrorBoundary key={pathname}>");
   });
 });

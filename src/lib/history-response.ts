@@ -1,0 +1,185 @@
+export type TournamentHistoryItem = {
+  _id: string;
+  tournamentId: string;
+  roomCode: string;
+  tournamentName: string;
+  seasonLabel: string;
+  teamName: string;
+  rosterSnapshot: string[];
+  playerNameSnapshot: string;
+  mlbbNicknameSnapshot: string;
+  mlbbIdSnapshot?: string;
+  role?: string;
+  placement?: string | number;
+  resultLabel?: string;
+  achievementLabels: string[];
+  createdAt: number;
+};
+
+export type MatchHistoryItem = {
+  _id: string;
+  tournamentId: string;
+  roomCode: string;
+  matchId: string;
+  teamName: string;
+  opponentTeamName: string;
+  roundLabel: string;
+  bracketStage?: string;
+  matchDate?: number;
+  scoreFor: number;
+  scoreAgainst: number;
+  result: "win" | "loss" | "draw";
+};
+
+export type NormalizedHistory = {
+  tournamentHistory: TournamentHistoryItem[];
+  matchHistory: MatchHistoryItem[];
+  tournamentsParticipated: number;
+  tournamentsWon: number;
+  rsvpYesCount: number;
+  attendancePresentCount: number;
+  mostPlayedRole: string | null;
+};
+
+export type HistoryResponseClassification =
+  | { state: "loading" }
+  | { state: "malformed" }
+  | { state: "empty" | "ready" | "legacy_ready"; data: NormalizedHistory };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const isOptionalString = (value: unknown) => value === undefined || typeof value === "string";
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const hasStringFields = (value: Record<string, unknown>, fields: string[]) =>
+  fields.every((field) => typeof value[field] === "string");
+
+const isTournamentHistoryItem = (value: unknown): value is TournamentHistoryItem => {
+  if (!isRecord(value)) return false;
+
+  return (
+    hasStringFields(value, [
+      "_id",
+      "tournamentId",
+      "roomCode",
+      "tournamentName",
+      "seasonLabel",
+      "teamName",
+      "playerNameSnapshot",
+      "mlbbNicknameSnapshot",
+    ]) &&
+    isStringArray(value.rosterSnapshot) &&
+    isStringArray(value.achievementLabels) &&
+    isFiniteNumber(value.createdAt) &&
+    isOptionalString(value.mlbbIdSnapshot) &&
+    isOptionalString(value.role) &&
+    isOptionalString(value.resultLabel) &&
+    (value.placement === undefined ||
+      typeof value.placement === "string" ||
+      isFiniteNumber(value.placement))
+  );
+};
+
+const isMatchHistoryItem = (value: unknown): value is MatchHistoryItem => {
+  if (!isRecord(value)) return false;
+
+  return (
+    hasStringFields(value, [
+      "_id",
+      "tournamentId",
+      "roomCode",
+      "matchId",
+      "teamName",
+      "opponentTeamName",
+      "roundLabel",
+    ]) &&
+    isOptionalString(value.bracketStage) &&
+    (value.matchDate === undefined || isFiniteNumber(value.matchDate)) &&
+    isFiniteNumber(value.scoreFor) &&
+    isFiniteNumber(value.scoreAgainst) &&
+    (value.result === "win" || value.result === "loss" || value.result === "draw")
+  );
+};
+
+const optionalNumberIsValid = (value: unknown) => value === undefined || isFiniteNumber(value);
+
+const normalizeMetrics = (raw: Record<string, unknown>) => {
+  if (
+    !optionalNumberIsValid(raw.tournamentsParticipated) ||
+    !optionalNumberIsValid(raw.tournamentsWon) ||
+    !optionalNumberIsValid(raw.rsvpYesCount) ||
+    !optionalNumberIsValid(raw.attendancePresentCount) ||
+    (raw.mostPlayedRole !== undefined &&
+      raw.mostPlayedRole !== null &&
+      typeof raw.mostPlayedRole !== "string")
+  ) {
+    return null;
+  }
+
+  return {
+    tournamentsParticipated: raw.tournamentsParticipated ?? 0,
+    tournamentsWon: raw.tournamentsWon ?? 0,
+    rsvpYesCount: raw.rsvpYesCount ?? 0,
+    attendancePresentCount: raw.attendancePresentCount ?? 0,
+    mostPlayedRole: raw.mostPlayedRole ?? null,
+  } as const;
+};
+
+export function classifyHistoryResponse(value: unknown): HistoryResponseClassification {
+  if (value === undefined) return { state: "loading" };
+  if (!isRecord(value)) return { state: "malformed" };
+
+  const metrics = normalizeMetrics(value);
+  if (!metrics) return { state: "malformed" };
+
+  const hasTournamentHistory = Object.hasOwn(value, "tournamentHistory");
+  const hasMatchHistory = Object.hasOwn(value, "matchHistory");
+  if (hasTournamentHistory !== hasMatchHistory) return { state: "malformed" };
+
+  if (hasTournamentHistory && hasMatchHistory) {
+    if (!Array.isArray(value.tournamentHistory) || !Array.isArray(value.matchHistory)) {
+      return { state: "malformed" };
+    }
+    if (
+      !value.tournamentHistory.every(isTournamentHistoryItem) ||
+      !value.matchHistory.every(isMatchHistoryItem)
+    ) {
+      return { state: "malformed" };
+    }
+
+    const data: NormalizedHistory = {
+      ...metrics,
+      tournamentHistory: value.tournamentHistory,
+      matchHistory: value.matchHistory,
+    };
+    return {
+      state:
+        data.tournamentHistory.length === 0 && data.matchHistory.length === 0 ? "empty" : "ready",
+      data,
+    };
+  }
+
+  const legacyMetricFields = [
+    "tournamentsParticipated",
+    "tournamentsWon",
+    "rsvpYesCount",
+    "attendancePresentCount",
+    "mostPlayedRole",
+  ];
+  if (legacyMetricFields.every((field) => Object.hasOwn(value, field))) {
+    const data: NormalizedHistory = {
+      ...metrics,
+      tournamentHistory: [],
+      matchHistory: [],
+    };
+    return { state: "legacy_ready", data };
+  }
+
+  return { state: "malformed" };
+}
