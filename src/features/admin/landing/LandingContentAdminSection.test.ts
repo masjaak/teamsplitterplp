@@ -23,8 +23,10 @@ describe("LandingContentAdminSection", () => {
     );
     expect(source).toContain("api.landingAssets.listAdmin");
     expect(source).toContain("Tambah Slide Baru");
-    expect(source).toContain("Upload Banner");
-    expect(source).toContain("Replace Banner");
+    expect(source).toContain("Upload Desktop Banner");
+    expect(source).toContain("Replace Desktop Banner");
+    expect(source).toContain("Upload Mobile Banner");
+    expect(source).toContain("Replace Mobile Banner");
     expect(source).toContain("Activate");
     expect(source).toContain("Deactivate");
     expect(source).toContain("Delete Slide");

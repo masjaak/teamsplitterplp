@@ -44,6 +44,8 @@ describe("PublicLanding content contract", () => {
 
   it("reads the public Upcoming Event carousel from the dynamic slide query", () => {
     expect(source).toContain("landingAssets.listUpcomingEventPublic");
+    expect(memberHomeSource).toContain("landingAssets.listUpcomingEventPublic");
+    expect(memberHomeSource).not.toContain("settings?.upcomingEvents");
     expect(source).toContain("safeUpcomingEventSlides.length > 0");
     expect(source).toContain("slides={safeUpcomingEventSlides}");
     expect(source).not.toContain("UPCOMING_EVENT_ITEMS");

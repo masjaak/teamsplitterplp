@@ -92,12 +92,12 @@ describe("CommunityForm safety", () => {
     });
 
     expect(html).toContain("Community Settings");
-    expect(html).toContain("Belum ada upcoming event slide.");
+    expect(html).not.toContain("Upcoming Event Slider");
     expect(html).toContain("Belum ada champion showcase slide.");
     expect(html).not.toContain("Legacy Champion Fallback");
   });
 
-  it("renders safely when upcomingEvents is undefined", () => {
+  it("does not expose the deprecated community Upcoming Event editor", () => {
     const html = renderCommunityForm({
       ...{
         heroImageUrl: null,
@@ -112,8 +112,10 @@ describe("CommunityForm safety", () => {
       upcomingEvents: undefined,
     });
 
-    expect(html).toContain("Upcoming Event Slider");
-    expect(html).toContain("Belum ada upcoming event slide.");
+    expect(html).not.toContain("Upcoming Event Slider");
+    expect(useAdminMutationMock).not.toHaveBeenCalledWith(
+      "community:createUpcomingEventSlide",
+    );
   });
 
   it("renders safely when championShowcases is undefined", () => {

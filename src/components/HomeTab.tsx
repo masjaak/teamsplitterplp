@@ -38,7 +38,6 @@ import { InstallAppPrompt } from "./InstallAppPrompt";
 import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
 import {
   isExternalHomepageHref,
-  selectMemberHomeUpcomingEvents,
   selectPublicChampionShowcases,
 } from "@/lib/homepage-slides";
 import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
@@ -147,7 +146,6 @@ type CommunitySettings = {
   championPhotoUrl: string | null;
   championTeamName: string | null;
   championCaption: string | null;
-  upcomingEvents?: HomeUpcomingEventSlide[] | null;
   championShowcases?: HomeChampionShowcaseSlide[] | null;
 };
 
@@ -155,19 +153,11 @@ type HomeUpcomingEventSlide = {
   id: string;
   title: string;
   subtitle: string | null;
-  imageUrl: string | null;
-  mobileImageUrl: string | null;
-  badge: string | null;
-  ctaLabel: string | null;
-  ctaHref: string | null;
-  isActive: boolean;
-  sortOrder: number;
-  startsAt: number | null;
-  endsAt: number | null;
-  createdAt: number;
+  desktopImageUrl: string | null;
+  mobileImageUrl?: string | null;
+  actionUrl: string | null;
+  order: number;
   updatedAt: number;
-  hasImage: boolean;
-  willAppearOnHomepage: boolean;
 };
 
 type HomeChampionShowcaseSlide = {
@@ -291,12 +281,16 @@ export function HomeTab() {
   const announcements = useQuery(anyApi.push.listLatestAnnouncements, {
     limit: 3,
   }) as MemberAnnouncement[] | undefined;
+  const canonicalUpcomingEvents = useQuery(
+    anyApi.landingAssets.listUpcomingEventPublic,
+    {},
+  ) as HomeUpcomingEventSlide[] | undefined;
 
   const sosmedLinks =
     settings?.sosmedLinks && settings.sosmedLinks.length > 0
       ? settings.sosmedLinks
       : DEFAULT_SOSMED;
-  const upcomingEvents = selectMemberHomeUpcomingEvents(settings?.upcomingEvents ?? []);
+  const upcomingEvents = canonicalUpcomingEvents ?? [];
   const championShowcases = selectPublicChampionShowcases(settings?.championShowcases ?? []);
   const champPhoto = settings?.championPhotoUrl ?? null;
   const storedChampionTeam = settings?.championTeamName?.trim() ?? "";
@@ -675,14 +669,14 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
         data-home-event-media="true"
       >
         <HomepageSlideMedia
-          imageUrl={slide.imageUrl}
-          mobileImageUrl={slide.mobileImageUrl}
+          imageUrl={slide.desktopImageUrl}
+          mobileImageUrl={slide.mobileImageUrl ?? null}
           alt={title}
           fallbackLabel={title}
           kind="event"
         />
       </div>
-      <HomeUpcomingEventTitleRow title={title} href={slide.ctaHref} />
+      <HomeUpcomingEventTitleRow title={title} href={slide.actionUrl} />
     </article>
   );
 }

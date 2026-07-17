@@ -857,8 +857,11 @@ function UpcomingEventSlideEditor({
   const [description, setDescription] = useState(slide.description);
   const [altText, setAltText] = useState(slide.altText);
   const [caption, setCaption] = useState(slide.caption ?? "");
-  const [busy, setBusy] = useState<"save" | "upload" | "active" | "delete" | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<
+    "save" | "desktop-upload" | "mobile-upload" | "active" | "delete" | null
+  >(null);
+  const desktopFileInputRef = useRef<HTMLInputElement>(null);
+  const mobileFileInputRef = useRef<HTMLInputElement>(null);
   const generateUploadUrl = useMutation(api.landingAssets.generateUploadUrl);
   const updateSlide = useMutation(api.landingAssets.updateUpcomingEventSlide);
   const setSlideImage = useMutation(api.landingAssets.setUpcomingEventSlideImage);
@@ -897,10 +900,10 @@ function UpcomingEventSlideEditor({
     }
   }
 
-  async function upload(file: File) {
+  async function upload(file: File, imageSlot: 1 | 2) {
     if (!adminToken) return toast.error("Sesi admin tidak valid.");
     if (!file.type.startsWith("image/")) return toast.error("File harus berupa gambar.");
-    setBusy("upload");
+    setBusy(imageSlot === 1 ? "desktop-upload" : "mobile-upload");
     try {
       await persistMetadata();
       const uploadBody = await optimizePublicImageUpload(file);
@@ -916,14 +919,16 @@ function UpcomingEventSlideEditor({
         adminToken,
         id: slide.id,
         storageId,
+        imageSlot,
       });
       if (result.ok !== true) throw new Error("Banner tidak berhasil dikaitkan ke slide.");
-      toast.success(slide.hasImage ? "Banner diganti." : "Banner di-upload.");
+      toast.success(imageSlot === 1 ? "Desktop banner disimpan." : "Mobile banner disimpan.");
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal upload banner."));
     } finally {
       setBusy(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (desktopFileInputRef.current) desktopFileInputRef.current.value = "";
+      if (mobileFileInputRef.current) mobileFileInputRef.current.value = "";
     }
   }
 
@@ -1034,28 +1039,51 @@ function UpcomingEventSlideEditor({
       </div>
 
       <input
-        ref={fileInputRef}
+        ref={desktopFileInputRef}
         type="file"
         accept="image/*"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) void upload(file);
+          if (file) void upload(file, 1);
+        }}
+      />
+      <input
+        ref={mobileFileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file, 2);
         }}
       />
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => desktopFileInputRef.current?.click()}
           disabled={disabled}
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
         >
-          {busy === "upload" ? (
+          {busy === "desktop-upload" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          {slide.hasImage ? "Replace Banner" : "Upload Banner"}
+          {slide.hasImage ? "Replace Desktop Banner" : "Upload Desktop Banner"}
+        </button>
+        <button
+          type="button"
+          onClick={() => mobileFileInputRef.current?.click()}
+          disabled={disabled}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+        >
+          {busy === "mobile-upload" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Upload className="h-4 w-4" />
+          )}
+          {slide.mobileImageUrl ? "Replace Mobile Banner" : "Upload Mobile Banner"}
         </button>
         <button
           type="button"

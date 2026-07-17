@@ -250,11 +250,6 @@ export function CommunityForm() {
   const generateUploadUrl = useAdminMutation(anyApi.community.generateCommunityImageUploadUrl);
   const setHeroImage = useAdminMutation(anyApi.community.setHeroImage);
   const clearHeroImage = useAdminMutation(anyApi.community.clearHeroImage);
-  const createUpcomingEventSlide = useAdminMutation(anyApi.community.createUpcomingEventSlide);
-  const updateUpcomingEventSlide = useAdminMutation(anyApi.community.updateUpcomingEventSlide);
-  const deleteUpcomingEventSlide = useAdminMutation(anyApi.community.deleteUpcomingEventSlide);
-  const reorderUpcomingEventSlides = useAdminMutation(anyApi.community.reorderUpcomingEventSlides);
-  const toggleUpcomingEventSlide = useAdminMutation(anyApi.community.toggleUpcomingEventSlide);
   const createChampionShowcaseSlide = useAdminMutation(anyApi.community.createChampionShowcaseSlide);
   const updateChampionShowcaseSlide = useAdminMutation(anyApi.community.updateChampionShowcaseSlide);
   const deleteChampionShowcaseSlide = useAdminMutation(anyApi.community.deleteChampionShowcaseSlide);
@@ -346,15 +341,6 @@ export function CommunityForm() {
     }
   };
 
-  const handleCreateUpcomingSlide = async () => {
-    try {
-      await createUpcomingEventSlide({ title: "Upcoming Event Baru" });
-      toast.success("Slide upcoming event ditambahkan.");
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal tambah slide upcoming event."));
-    }
-  };
-
   const handleCreateChampionSlide = async () => {
     try {
       await createChampionShowcaseSlide({
@@ -383,7 +369,7 @@ export function CommunityForm() {
         <p className="eyebrow">Admin Panel</p>
         <h1 className="hero-display-md mt-1">Community Settings</h1>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-          Kelola konten homepage user: hero, intro, sosial, upcoming event slider, dan champion showcase slider.
+          Kelola konten homepage user: hero, intro, sosial, dan champion showcase slider.
         </p>
       </header>
 
@@ -441,67 +427,6 @@ export function CommunityForm() {
             }}
           />
         </label>
-      </section>
-
-      <section className="soft-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-[var(--ink)]">Upcoming Event Slider</h2>
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Tampil tepat di bawah hero banner homepage user. Hanya slide aktif + punya image yang muncul.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleCreateUpcomingSlide()}
-            className="soft-button-secondary inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            Tambah Slide
-          </button>
-        </div>
-
-        {settings && settings.upcomingEvents.length > 0 ? (
-          <div className="mt-4 space-y-4">
-            {settings.upcomingEvents.map((slide, index) => (
-              <UpcomingEventSlideEditor
-                key={slide.id}
-                slide={slide}
-                isFirst={index === 0}
-                isLast={index === settings.upcomingEvents.length - 1}
-                onSave={async (patch) => {
-                  await updateUpcomingEventSlide({ id: slide.id, ...patch });
-                }}
-                onDelete={async () => {
-                  await deleteUpcomingEventSlide({ id: slide.id });
-                }}
-                onUpload={async (file, target) => {
-                  const storageId = await uploadImage(file);
-                  await updateUpcomingEventSlide({
-                    id: slide.id,
-                    ...(target === "desktop"
-                      ? { imageStorageId: storageId as never }
-                      : { mobileImageStorageId: storageId as never }),
-                  });
-                }}
-                onToggle={async (isActive) => {
-                  await toggleUpcomingEventSlide({ id: slide.id, isActive });
-                }}
-                onMove={async (direction) => {
-                  const ids = moveIds(settings.upcomingEvents, slide.id, direction);
-                  if (!ids) return;
-                  await reorderUpcomingEventSlides({ ids });
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptySliderState
-            icon={<CalendarClock className="h-5 w-5" />}
-            title="Belum ada upcoming event slide."
-            body="Tambah slide dulu, lalu upload image dan aktifkan kalau sudah siap tampil."
-          />
-        )}
       </section>
 
       <section className="soft-card p-5 sm:p-6">

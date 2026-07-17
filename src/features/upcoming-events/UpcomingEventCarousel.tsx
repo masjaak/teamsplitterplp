@@ -25,6 +25,7 @@ export type PublicUpcomingEventSlide = {
   altText: string;
   caption: string | null;
   imageUrl: string | null;
+  mobileImageUrl?: string | null;
   sortOrder: number;
 };
 
@@ -51,13 +52,18 @@ function UpcomingEventSlideCard({
   return (
     <article className="upcoming-carousel-slide" data-tone={index % 2 === 0 ? "warm" : "prestige"}>
       {hasImage && shouldLoad ? (
-        <img
-          src={slide.imageUrl ?? undefined}
-          alt={slide.altText}
-          className="upcoming-carousel-image"
-          loading={index === 0 ? "eager" : "lazy"}
-          onError={() => setImageFailed(true)}
-        />
+        <picture>
+          {slide.mobileImageUrl ? (
+            <source media="(max-width: 767px)" srcSet={slide.mobileImageUrl} />
+          ) : null}
+          <img
+            src={slide.imageUrl ?? undefined}
+            alt={slide.altText}
+            className="upcoming-carousel-image"
+            loading={index === 0 ? "eager" : "lazy"}
+            onError={() => setImageFailed(true)}
+          />
+        </picture>
       ) : shouldLoad ? (
         <div className="upcoming-carousel-placeholder">
           <div className="upcoming-carousel-placeholder-badge">

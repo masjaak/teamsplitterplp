@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import {
   LANDING_SLOT_KEYS,
@@ -223,16 +223,24 @@ async function resolveUpcomingEventSlide(
   ctx: Parameters<typeof resolveAssetUrl>[0],
   row: LandingAssetRow,
 ): Promise<ResolvedUpcomingEventSlide> {
-  const firstImage = [...(row.images ?? [])]
+  const activeImages = [...(row.images ?? [])]
     .filter((image) => image.isActive !== false)
-    .sort((left, right) => left.sortOrder - right.sortOrder)[0];
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  const firstImage = activeImages[0];
+  const mobileImage = activeImages[1];
   const imageStorageId = firstImage?.storageId ?? row.storageId;
-  const imageUrl =
+  const directImageUrl =
     cleanDirectImageUrl(firstImage?.imageUrl) ||
     cleanDirectImageUrl(firstImage?.resolvedUrl) ||
     cleanDirectImageUrl(row.imageUrl) ||
-    cleanDirectImageUrl(row.resolvedUrl) ||
-    (await resolveAssetUrl(ctx, imageStorageId));
+    cleanDirectImageUrl(row.resolvedUrl);
+  const directMobileImageUrl =
+    cleanDirectImageUrl(mobileImage?.imageUrl) ||
+    cleanDirectImageUrl(mobileImage?.resolvedUrl);
+  const [imageUrl, mobileImageUrl] = await Promise.all([
+    directImageUrl || resolveAssetUrl(ctx, imageStorageId),
+    directMobileImageUrl || resolveAssetUrl(ctx, mobileImage?.storageId),
+  ]);
   return {
     _id: row._id,
     id: row._id,
@@ -250,7 +258,36 @@ async function resolveUpcomingEventSlide(
     updatedAt: row.updatedAt ?? row.createdAt ?? 0,
     hasImage: landingAssetRowHasImage(row),
     imageUrl,
+    mobileImageUrl,
     imageStorageId,
+  };
+}
+
+type LegacyUpcomingEvent = NonNullable<Doc<"communitySettings">["upcomingEvents"]>[number];
+
+async function resolveLegacyUpcomingEventSlide(
+  ctx: Parameters<typeof resolveAssetUrl>[0],
+  slide: LegacyUpcomingEvent,
+): Promise<UpcomingEventSlideLike> {
+  const [imageUrl, mobileImageUrl] = await Promise.all([
+    resolveAssetUrl(ctx, slide.imageWebStorageId ?? slide.imageStorageId),
+    resolveAssetUrl(ctx, slide.mobileImageWebStorageId ?? slide.mobileImageStorageId),
+  ]);
+  return {
+    id: `legacy-community:${slide.id}`,
+    slotKey: `legacy-community:${slide.id}`,
+    slideKey: `legacy-community:${slide.id}`,
+    label: slide.title,
+    description: slide.subtitle ?? "",
+    altText: slide.title,
+    caption: slide.subtitle ?? null,
+    isActive: slide.isActive,
+    sortOrder: slide.sortOrder,
+    createdAt: slide.createdAt,
+    updatedAt: slide.updatedAt,
+    hasImage: Boolean(imageUrl),
+    imageUrl,
+    mobileImageUrl,
   };
 }
 
@@ -466,10 +503,26 @@ export const listUpcomingEventPublic = query({
     const rows = indexedRows.length
       ? collectUpcomingEventRows(indexedRows)
       : collectUpcomingEventRows(
-          (await ctx.db.query("landingImageAssets").take(16)) as LandingAssetRow[],
+          (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[],
         );
-    const resolved = await Promise.all(rows.map((row) => resolveUpcomingEventSlide(ctx, row)));
-    return selectPublicUpcomingEventSlides(resolved).map(normalizePublicUpcomingEventSlide);
+    if (rows.length > 0) {
+      const resolved = await Promise.all(rows.map((row) => resolveUpcomingEventSlide(ctx, row)));
+      return selectPublicUpcomingEventSlides(resolved).map(normalizePublicUpcomingEventSlide);
+    }
+
+    // Deprecated compatibility path: never merge both sources. Once any
+    // canonical row exists (including an inactive draft), legacy content is ignored.
+    const settings = await ctx.db.query("communitySettings").first();
+    const legacy = await Promise.all(
+      (settings?.upcomingEvents ?? []).map((slide) => resolveLegacyUpcomingEventSlide(ctx, slide)),
+    );
+    return selectPublicUpcomingEventSlides(legacy).map((slide) => ({
+      ...normalizePublicUpcomingEventSlide(slide),
+      actionUrl:
+        settings?.upcomingEvents?.find(
+          (event) => `legacy-community:${event.id}` === slide.id,
+        )?.ctaHref ?? null,
+    }));
   },
 });
 
@@ -534,24 +587,27 @@ export const setUpcomingEventSlideImage = mutation({
     adminToken: v.string(),
     id: v.id("landingImageAssets"),
     storageId: v.id("_storage"),
+    imageSlot: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
     const row = await getUpcomingEventRowOrThrow(ctx, args.id);
     const now = Date.now();
+    const imageSlot = normalizeImageSlot(args.imageSlot);
+    const images = buildStoredImages({
+      existingImages: row.images,
+      legacyStorageId: row.storageId,
+      legacyAlt: row.altText,
+      legacyCaption: row.caption,
+      nextStorageId: args.storageId,
+      imageSlot,
+      altText: row.altText,
+      caption: row.caption,
+      now,
+    });
     await ctx.db.patch(args.id, {
-      storageId: args.storageId,
-      images: [
-        {
-          storageId: args.storageId,
-          alt: row.altText,
-          caption: row.caption,
-          sortOrder: 1,
-          isActive: true,
-          createdAt: row.images?.[0]?.createdAt ?? now,
-          updatedAt: now,
-        },
-      ],
+      storageId: images[0]?.storageId,
+      images,
       updatedBy: session.label,
       updatedAt: now,
     });

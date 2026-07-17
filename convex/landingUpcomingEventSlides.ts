@@ -37,6 +37,7 @@ export type UpcomingEventSlideLike = {
   updatedAt: number;
   hasImage: boolean;
   imageUrl?: string | null;
+  mobileImageUrl?: string | null;
 };
 
 export type PublicUpcomingEventSlide = {
@@ -47,6 +48,13 @@ export type PublicUpcomingEventSlide = {
   altText: string;
   caption: string | null;
   imageUrl: string | null;
+  mobileImageUrl: string | null;
+  title: string;
+  subtitle: string | null;
+  desktopImageUrl: string | null;
+  isActive: true;
+  order: number;
+  actionUrl: string | null;
   sortOrder: number;
   createdAt: number;
   updatedAt: number;
@@ -64,6 +72,13 @@ export function normalizePublicUpcomingEventSlide(
     altText: slide.altText,
     caption: slide.caption ?? null,
     imageUrl: slide.imageUrl ?? null,
+    mobileImageUrl: slide.mobileImageUrl ?? null,
+    title: slide.label,
+    subtitle: slide.description?.trim() || slide.caption?.trim() || null,
+    desktopImageUrl: slide.imageUrl ?? null,
+    isActive: true,
+    order: slide.sortOrder ?? 0,
+    actionUrl: null,
     sortOrder: slide.sortOrder ?? 0,
     createdAt: slide.createdAt,
     updatedAt: slide.updatedAt,

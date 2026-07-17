@@ -118,11 +118,24 @@ function renderHomeTab({
   stats?: unknown;
   announcements?: unknown[];
 } = {}) {
+  const legacyFixtureEvents = Array.isArray(
+    (settings as { upcomingEvents?: unknown[] } | null)?.upcomingEvents,
+  )
+    ? (settings as { upcomingEvents: Array<Record<string, unknown>> }).upcomingEvents.map(
+        (event) => ({
+          ...event,
+          desktopImageUrl: event.imageUrl ?? null,
+          actionUrl: event.ctaHref ?? null,
+          order: event.sortOrder ?? 0,
+        }),
+      )
+    : [];
   useQueryMock
     .mockImplementationOnce(() => profile)
     .mockImplementationOnce(() => settings)
     .mockImplementationOnce(() => stats)
-    .mockImplementationOnce(() => announcements);
+    .mockImplementationOnce(() => announcements)
+    .mockImplementationOnce(() => legacyFixtureEvents);
 
   return renderToStaticMarkup(React.createElement(HomeTab));
 }
