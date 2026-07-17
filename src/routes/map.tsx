@@ -36,13 +36,7 @@ type Distribution = {
   provinces: ProvinceDist[];
 };
 
-function MapPageInner() {
-  const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
-    | Distribution
-    | undefined;
-  const loading = dist === undefined;
-  const slowLoading = useSlowLoading(loading);
-
+function MapPage() {
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-2xl py-8">
@@ -53,117 +47,108 @@ function MapPageInner() {
             Data dihitung dari Database Member yang aktif.
           </p>
         </header>
-
-        {loading && slowLoading && (
-          <div className="soft-card p-6 text-center text-sm text-[var(--ink-muted)]">
-            Menghitung sebaran member…
-          </div>
-        )}
-
-        {!loading && dist.totalMembers === 0 && (
-          <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
-            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-frame)] text-[var(--ink-muted)]">
-              <MapPin className="h-7 w-7" aria-hidden />
+        <RouteErrorBoundary
+          fallback={(retry) => (
+            <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
+              <MapPin className="h-7 w-7 text-[var(--ink-muted)]" aria-hidden />
+              <div>
+                <p className="text-base font-semibold text-[var(--ink)]">
+                  Peta member belum berhasil dimuat.
+                </p>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                  Data lokasi tidak berubah. Coba sambungkan kembali.
+                </p>
+              </div>
+              <button type="button" onClick={retry} className="soft-button-secondary mt-1 text-xs">
+                Coba Lagi
+              </button>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Belum ada data member aktif. Import database member dulu dari Admin.
-            </p>
-          </div>
-        )}
-
-        {!loading && dist.totalMembers > 0 && (
-          <>
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <StatCard
-                icon={<Users className="h-4 w-4" />}
-                label="Member aktif"
-                value={dist.totalMembers}
-              />
-              <StatCard
-                icon={<Link2 className="h-4 w-4" />}
-                label="Tersambung"
-                value={dist.totalClaimed}
-              />
-              <StatCard label="Belum tersambung" value={dist.totalUnclaimed} />
-              <StatCard label="Kota" value={dist.totalCities} />
-              <StatCard label="Provinsi" value={dist.totalProvinces} />
-              {dist.unknownLocationCount > 0 && (
-                <StatCard
-                  icon={<CircleHelp className="h-4 w-4" />}
-                  label="Tanpa domisili"
-                  value={dist.unknownLocationCount}
-                />
-              )}
-            </div>
-
-            {/* Province / city breakdown (counts only) */}
-            <div className="mt-6 space-y-3">
-              {dist.provinces.map((p) => (
-                <details key={p.province} className="soft-card overflow-hidden p-0">
-                  <summary className="flex cursor-pointer items-center justify-between gap-3 p-4">
-                    <span className="font-semibold text-[var(--ink)]">{p.province}</span>
-                    <span className="text-sm text-[var(--ink-muted)]">
-                      {p.count} member · {p.claimedCount} tersambung
-                    </span>
-                  </summary>
-                  <div className="border-t border-[var(--line)] px-4 py-3">
-                    {p.cities.length === 0 ? (
-                      <p className="text-xs text-[var(--ink-muted)]">Kota belum diisi.</p>
-                    ) : (
-                      <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-[var(--ink-secondary)] sm:grid-cols-3">
-                        {p.cities.map((c) => (
-                          <li key={c.city} className="flex items-center justify-between gap-2">
-                            <span className="truncate">{c.city}</span>
-                            <span className="text-[var(--ink-muted)]">{c.count}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </details>
-              ))}
-            </div>
-          </>
-        )}
+          )}
+        >
+          <MapData />
+        </RouteErrorBoundary>
       </div>
     </main>
   );
 }
 
-// Route component — wraps the data-driven inner page in a Map-specific
-// error boundary. If the distribution query throws (e.g. its backend
-// table/index isn't deployed to this env yet), Map shows a friendly
-// local fallback instead of crashing — and because this boundary is
-// inside the route, the bottom nav + other tabs are never affected.
-function MapPage() {
+function MapData() {
+  const dist = useQuery(anyApi.memberDirectory.getMemberDistributionFromDatabase, {}) as
+    | Distribution
+    | undefined;
+  const loading = dist === undefined;
+  const slowLoading = useSlowLoading(loading);
+
+  if (loading) {
+    return slowLoading ? (
+      <div className="soft-card p-6 text-center text-sm text-[var(--ink-muted)]">
+        Menghitung sebaran member…
+      </div>
+    ) : null;
+  }
+
+  if (dist.totalMembers === 0) {
+    return (
+      <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
+        <MapPin className="h-7 w-7 text-[var(--ink-muted)]" aria-hidden />
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Belum ada data member aktif. Import database member dulu dari Admin.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <RouteErrorBoundary
-      fallback={
-        <main className="page-shell calm">
-          <div className="page-frame mx-auto max-w-2xl py-8">
-            <header className="mb-6">
-              <p className="eyebrow">Komunitas</p>
-              <h1 className="hero-display-md mt-1">Penyebaran Member PLP</h1>
-            </header>
-            <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
-              <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-frame)] text-[var(--ink-muted)]">
-                <MapPin className="h-7 w-7" aria-hidden />
-              </div>
-              <div>
-                <p className="text-base font-semibold text-[var(--ink)]">Peta belum bisa dimuat</p>
-                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Data sebaran member lagi disiapin Pak. Coba lagi sebentar, atau buka tab lain dulu
-                  di bawah.
-                </p>
-              </div>
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <StatCard
+          icon={<Users className="h-4 w-4" />}
+          label="Member aktif"
+          value={dist.totalMembers}
+        />
+        <StatCard
+          icon={<Link2 className="h-4 w-4" />}
+          label="Tersambung"
+          value={dist.totalClaimed}
+        />
+        <StatCard label="Belum tersambung" value={dist.totalUnclaimed} />
+        <StatCard label="Kota" value={dist.totalCities} />
+        <StatCard label="Provinsi" value={dist.totalProvinces} />
+        {dist.unknownLocationCount > 0 && (
+          <StatCard
+            icon={<CircleHelp className="h-4 w-4" />}
+            label="Tanpa domisili"
+            value={dist.unknownLocationCount}
+          />
+        )}
+      </div>
+      <div className="mt-6 space-y-3">
+        {dist.provinces.map((province) => (
+          <details key={province.province} className="soft-card overflow-hidden p-0">
+            <summary className="flex cursor-pointer items-center justify-between gap-3 p-4">
+              <span className="font-semibold text-[var(--ink)]">{province.province}</span>
+              <span className="text-sm text-[var(--ink-muted)]">
+                {province.count} member · {province.claimedCount} tersambung
+              </span>
+            </summary>
+            <div className="border-t border-[var(--line)] px-4 py-3">
+              {province.cities.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)]">Kota belum diisi.</p>
+              ) : (
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-[var(--ink-secondary)] sm:grid-cols-3">
+                  {province.cities.map((city) => (
+                    <li key={city.city} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{city.city}</span>
+                      <span className="text-[var(--ink-muted)]">{city.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          </div>
-        </main>
-      }
-    >
-      <MapPageInner />
-    </RouteErrorBoundary>
+          </details>
+        ))}
+      </div>
+    </>
   );
 }
 
