@@ -8,8 +8,14 @@
 // and must not wait for the global portal/profile/auth gate.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { listRoomsWithCounts, type Room } from "@/lib/rooms";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import {
+  rowToRoom,
+  type ConvexRoomWithCountRow,
+  type Room,
+} from "@/lib/rooms";
 import { getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
 import { deriveCardStatus, statusBadgeClasses, type RoomCardStatus } from "@/lib/room-card-status";
 import {
@@ -57,12 +63,16 @@ function JadwalPage() {
 }
 
 function JadwalInner() {
-  const [rooms, setRooms] = useState<RoomCardData[] | null>(null);
+  const rows = useQuery(anyApi.rooms.listRoomsWithCounts, {}) as
+    | ConvexRoomWithCountRow[]
+    | undefined;
   const [tab, setTab] = useState<RoomFilterTab>(DEFAULT_ROOM_FILTER_TAB);
-  const [tabAutoPicked, setTabAutoPicked] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const tabAutoPicked = useRef(false);
   const [now, setNow] = useState(() => new Date());
-  const loading = rooms === null && !error;
+  // Convex retains the previous value during subscription updates, so only
+  // the first undefined result owns the initial loading state. Query errors
+  // throw to the existing route boundary instead of masquerading as empty.
+  const loading = rows === undefined;
   const slowLoading = useSlowLoading(loading);
 
   useEffect(() => {
@@ -70,54 +80,33 @@ function JadwalInner() {
     return () => clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const all = await listRoomsWithCounts();
-        if (cancelled) return;
-        const cards: RoomCardData[] = all.map((room) => {
-          const count = room.validPlayerCount;
-          const eff = getRoomEffectiveStatus(room, count, now);
-          const status = deriveCardStatus(eff, room.status === "Archived");
-          return { room, count, status, effective: eff };
-        });
-        setRooms(cards);
-        if (!tabAutoPicked) {
-          setTab(pickInitialTab(cards));
-          setTabAutoPicked(true);
-        }
-      } catch (e) {
-        console.error(e);
-        if (!cancelled) setError("Gagal memuat daftar room.");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    setRooms((prev) =>
-      prev
-        ? prev.map((c) => {
-            const eff = getRoomEffectiveStatus(c.room, c.count, now);
-            const status = deriveCardStatus(eff, c.room.status === "Archived");
-            return { ...c, status, effective: eff };
-          })
-        : prev,
-    );
-  }, [now]);
-
   const sorted = useMemo(() => {
-    if (!rooms) return null;
-    return [...rooms].sort((a, b) => {
+    if (!rows) return null;
+    const cards: RoomCardData[] = rows.map((row) => {
+      const room = rowToRoom(row);
+      const count = row.validPlayerCount ?? 0;
+      const effective = getRoomEffectiveStatus(room, count, now);
+      return {
+        room,
+        count,
+        effective,
+        status: deriveCardStatus(effective, room.status === "Archived"),
+      };
+    });
+    return cards.sort((a, b) => {
       const band = SORT_BAND[a.status.kind] - SORT_BAND[b.status.kind];
       if (band !== 0) return band;
-      return b.room.createdAt - a.room.createdAt;
+      return (
+        b.room.createdAt - a.room.createdAt || a.room.roomCode.localeCompare(b.room.roomCode)
+      );
     });
-  }, [rooms]);
+  }, [rows, now]);
+
+  useEffect(() => {
+    if (!sorted || tabAutoPicked.current) return;
+    setTab(pickInitialTab(sorted));
+    tabAutoPicked.current = true;
+  }, [sorted]);
 
   const visible = useMemo(() => {
     if (!sorted) return null;
@@ -185,7 +174,6 @@ function JadwalInner() {
             ) : (
               <p className="mt-5 text-sm text-[var(--ink-muted)]">Memuat...</p>
             ))}
-          {error && <div className="soft-card-empty mt-5 text-sm">{error}</div>}
           {sorted && sorted.length === 0 && (
             <div className="soft-card-empty mt-5 text-sm">
               Belum ada room mabar. Tunggu admin bikin sesi baru.

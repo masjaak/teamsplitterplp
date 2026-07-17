@@ -51,7 +51,7 @@ function sanitizeTzLabel(value: string | undefined): TzLabel {
 // Pure helpers (exported for unit tests; no DB dependency)
 // ---------------------------------------------------------------------------
 
-type CreatedAtRow = { createdAt?: number };
+type CreatedAtRow = { createdAt?: number; roomCode?: string };
 
 /**
  * Sort rows newest-first by createdAt. Rows with a missing/undefined
@@ -59,7 +59,11 @@ type CreatedAtRow = { createdAt?: number };
  * would corrupt the sort.
  */
 export function sortRoomsByCreatedAtDesc<T extends CreatedAtRow>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  return [...rows].sort(
+    (a, b) =>
+      (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+      String(a.roomCode ?? "").localeCompare(String(b.roomCode ?? "")),
+  );
 }
 
 /**
