@@ -36,11 +36,9 @@ import { HomepageAutoCarousel } from "./home/HomepageAutoCarousel";
 import { PushOptInBanner } from "./PushOptInBanner";
 import { InstallAppPrompt } from "./InstallAppPrompt";
 import { getPreferredMemberDisplayName } from "@/lib/member-display-name";
-import {
-  isExternalHomepageHref,
-  selectPublicChampionShowcases,
-} from "@/lib/homepage-slides";
+import { isExternalHomepageHref, selectPublicChampionShowcases } from "@/lib/homepage-slides";
 import { clearPlpAppBadge, markInAppNotificationSeen } from "@/lib/in-app-notifications";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
 
 // ---------------------------------------------------------------------------
 // Defaults — used when admin hasn't curated communitySettings yet.
@@ -268,282 +266,31 @@ function getChampionShowcaseOverlayCopy(slide: HomeChampionShowcaseSlide): {
 }
 
 export function HomeTab() {
-  const { user, isLoaded } = useUser();
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as HomeProfile | null | undefined;
-  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
-  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as LiveStats | undefined;
-  const announcements = useQuery(anyApi.push.listLatestAnnouncements, {
-    limit: 3,
-  }) as MemberAnnouncement[] | undefined;
-  const canonicalUpcomingEvents = useQuery(
-    anyApi.landingAssets.listUpcomingEventPublic,
-    {},
-  ) as HomeUpcomingEventSlide[] | undefined;
-
-  const sosmedLinks =
-    settings?.sosmedLinks && settings.sosmedLinks.length > 0
-      ? settings.sosmedLinks
-      : DEFAULT_SOSMED;
-  const upcomingEvents = canonicalUpcomingEvents ?? [];
-  const championShowcases = selectPublicChampionShowcases(settings?.championShowcases ?? []);
-  const champPhoto = settings?.championPhotoUrl ?? null;
-  const storedChampionTeam = settings?.championTeamName?.trim() ?? "";
-  const champTeam = storedChampionTeam || "Juara Komunitas";
-  const champCaption = settings?.championCaption?.trim() || null;
-  const showManagedChampionShowcases = championShowcases.length > 0;
-  const hasLegacyChampionFallback = Boolean(champPhoto || storedChampionTeam || champCaption);
-  const championDetail = hasLegacyChampionFallback ? getChampionDetail(champTeam, champCaption) : null;
-  const [isChampionDetailOpen, setIsChampionDetailOpen] = useState(false);
-  // Hero banner + intro — restored after the updatehomepageUI commit
-  // dropped them. Data already lives in communitySettings; admin
-  // upload resolves to heroImageUrl. Fall back to default copy/visual.
-  const heroUrl = settings?.heroImageUrl ?? null;
-  const intro = settings?.introText?.trim() || DEFAULT_INTRO;
-
-  const displayName = getPreferredMemberDisplayName({
-    profile,
-    user: user
-      ? {
-          fullName: user.fullName,
-          firstName: user.firstName,
-          username: user.username,
-          email: user.primaryEmailAddress?.emailAddress,
-        }
-      : undefined,
-  });
-
   return (
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-2xl space-y-5 py-6">
-        {/* Install PWA prompt — shows on Android/iOS Safari/Desktop
-            Chrome until user dismisses (30 days) or installs. Hidden
-            silently for unsupported browsers + already-installed. */}
         <InstallAppPrompt />
-
-        {/* ===== Hero banner (admin-uploaded) =====
-            Renders the admin hero image from communitySettings. Falls
-            back to a branded navy block when none is set, so the
-            section never looks broken. */}
-        <section className="overflow-hidden rounded-2xl border border-[var(--line)]">
-          {heroUrl ? (
-            <div className="relative aspect-[16/9] w-full">
-              <img
-                src={heroUrl}
-                alt="Pak Login Pak"
-                className="h-full w-full object-cover"
-                loading="eager"
-                onError={(e) => {
-                  // Broken image → hide so we don't show a torn icon.
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                <p className="text-[11px] font-semibold tracking-[0.18em] uppercase opacity-90">
-                  Pak Login Pak
-                </p>
-                <p className="text-lg font-bold leading-tight">Basecamp mabar bapak-bapak MLBB</p>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 px-6 text-center text-white"
-              style={{ backgroundColor: "#1F3A5F" }}
-            >
-              <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-80">
-                Pak Login Pak
-              </p>
-              <p className="text-lg font-bold leading-tight sm:text-xl">
-                Basecamp mabar bapak-bapak MLBB
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* ===== A. Upcoming Event carousel ===== */}
-        {upcomingEvents.length > 0 && (
-          <section className="space-y-3" data-home-upcoming-section="true">
-            <div className="px-1">
-              <p className="eyebrow">Upcoming Event</p>
-              <h2 className="text-base font-bold text-[var(--ink)]">Agenda yang lagi disiapin</h2>
-            </div>
-            <HomepageAutoCarousel
-              slides={upcomingEvents}
-              ariaLabel="Upcoming event carousel"
-              getDotLabel={(slide) => `Tampilkan slide ${slide.title}`}
-              indicatorVariant="memberHomeEvent"
-              renderSlide={(slide) => <HomeUpcomingEventCard slide={slide} />}
-            />
-          </section>
-        )}
-
-        {/* ===== B. Greeting / welcome ===== */}
-        <section className="px-1 pt-1">
-          <p className="eyebrow">Home PLP</p>
-          <h1 className="mt-1 text-2xl font-extrabold leading-tight text-[var(--ink)] sm:text-3xl">
-            Halo, {displayName}
-          </h1>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Siap mabar hari ini, pak? Cek info turney, jadwal, dan room terbaru di sini.
-          </p>
-        </section>
-
-        {/* ===== C. Apa itu PLP + community stats =====
-            Warm intro (admin copy first, default fallback) + live
-            stats from getLiveCommunityStats. Stats degrade to "—"
-            when a value is zero/unavailable so the grid never looks
-            broken. */}
-        <section className="soft-card p-5 sm:p-6">
-          <p className="eyebrow">Tentang</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Apa itu Pak Login Pak?</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{intro}</p>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            <HomeStat
-              label="Member"
-              value={
-                stats?.totalMembers && stats.totalMembers > 0 ? String(stats.totalMembers) : "—"
-              }
-            />
-            <HomeStat
-              label="Provinsi"
-              value={
-                stats?.totalProvinces && stats.totalProvinces > 0
-                  ? String(stats.totalProvinces)
-                  : "—"
-              }
-            />
-            <HomeStat
-              label="Kota"
-              value={stats?.totalCities && stats.totalCities > 0 ? String(stats.totalCities) : "—"}
-            />
-          </div>
-        </section>
-
-        {/* ===== B. Today snapshot =====
-            Live data — render the latest active room as a featured
-            CTA when one exists. */}
-        {stats?.latestActiveRoom && (
-          <section className="soft-card overflow-hidden p-0">
-            <div className="px-5 py-4 sm:px-6 sm:py-5">
-              <div className="flex items-start gap-3">
-                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
-                  <Trophy className="h-5 w-5" aria-hidden />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="eyebrow text-emerald-700">Room Turney Aktif</p>
-                  <h2 className="text-base font-bold text-[var(--ink)]">
-                    {stats.latestActiveRoom.title}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                    Match {stats.latestActiveRoom.matchTime} WIB · max{" "}
-                    {stats.latestActiveRoom.maxPlayers} player
-                  </p>
-                  <span
-                    className={
-                      "mt-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
-                      (stats.latestActiveRoom.status === "Open"
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
-                        : "border-amber-500/40 bg-amber-500/10 text-amber-700")
-                    }
-                  >
-                    {stats.latestActiveRoom.status}
-                  </span>
-                </div>
-              </div>
-              <Link
-                to="/room/$roomCode"
-                params={{ roomCode: stats.latestActiveRoom.roomCode }}
-                className="soft-button-primary mt-4 inline-flex w-full items-center justify-between"
-              >
-                <span>
-                  {stats.latestActiveRoom.status === "Open" ? "Masuk Turney" : "Masuk Room"}
-                </span>
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {/* Push opt-in banner — display only. Permission/subscription logic
-            remains in the component. */}
-        <PushOptInBanner />
-
-        {/* ===== D. Latest admin announcements ===== */}
-        <section className="soft-card p-5 sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
-              <Megaphone className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="eyebrow">Announcement</p>
-              <h2 className="text-lg font-bold text-[var(--ink)]">Info terbaru admin</h2>
-            </div>
-          </div>
-          <div className="mt-4 space-y-3">
-            {announcements === undefined ? (
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-                <p className="text-sm font-semibold text-[var(--ink)]">Lagi cek info terbaru...</p>
-              </div>
-            ) : announcements.length > 0 ? (
-              announcements.map((announcement) => {
-                const content = (
-                  <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="min-w-0 text-sm font-bold leading-snug text-[var(--ink)]">
-                        {announcement.title}
-                      </h3>
-                      <span className="shrink-0 text-[10px] font-semibold text-[var(--ink-muted)]">
-                        {new Date(announcement.sentAt).toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {announcement.body}
-                    </p>
-                    {announcement.link && (
-                      <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1F3A5F]">
-                        Buka link <ChevronRight className="h-3.5 w-3.5" />
-                      </p>
-                    )}
-                  </div>
-                );
-
-                return announcement.link ? (
-                  <a
-                    key={announcement._id}
-                    href={announcement.link}
-                    className="block"
-                    onClick={() => {
-                      markInAppNotificationSeen(`announcement:${announcement._id}`);
-                      void clearPlpAppBadge();
-                    }}
-                  >
-                    {content}
-                  </a>
-                ) : (
-                  <div key={announcement._id}>{content}</div>
-                );
-              })
-            ) : (
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-                <p className="text-sm font-semibold text-[var(--ink)]">
-                  Belum ada announcement baru.
-                </p>
-                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Kalau ada info turney, nanti muncul di sini.
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
+        <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
+          <HomeHeroSection />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Upcoming Event belum berhasil dimuat.">
+          <HomeUpcomingEventSection />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Home member belum berhasil dimuat.">
+          <HomeCoreGreeting />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Statistik komunitas belum berhasil dimuat.">
+          <HomeCommunityStatsSection />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Room terbaru belum berhasil dimuat.">
+          <HomeRoomSummarySection />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
+          <PushOptInBanner />
+        </HomeSectionBoundary>
+        <HomeSectionBoundary title="Pengumuman belum berhasil dimuat.">
+          <HomeAnnouncementsSection />
+        </HomeSectionBoundary>
 
         {/* ===== E. Schedule shortcut ===== */}
         <section className="soft-card p-5 sm:p-6">
@@ -568,91 +315,375 @@ export function HomeTab() {
           </Link>
         </section>
 
-        {/* ===== F. Sosmed cards ===== */}
-        <section>
-          <div className="mb-3 flex items-center justify-between px-1">
-            <div>
-              <p className="eyebrow">Komunitas PLP</p>
-              <h2 className="text-base font-bold text-[var(--ink)]">Channel bapak-bapak</h2>
-            </div>
-            <span className="text-[11px] text-[var(--ink-muted)]">@pakloginpak</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {sosmedLinks.map((s) => {
-              const meta = SOSMED_META[s.platform] ?? SOSMED_META.threads;
-              return (
-                <a
-                  key={s.platform + s.url}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={
-                    "flex min-h-20 items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 ring-1 ring-transparent transition-colors hover:bg-[var(--surface-frame)] hover:" +
-                    meta.ring
-                  }
-                >
-                  <div
-                    className={
-                      "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg " +
-                      meta.bg
-                    }
-                  >
-                    <SosmedIcon platform={s.platform} className={"h-5 w-5 " + meta.iconColor} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[var(--ink-muted)]">{meta.label}</p>
-                    <p className="truncate text-sm font-bold text-[var(--ink)]">@{s.username}</p>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ===== G. Champion showcase ===== */}
-        {showManagedChampionShowcases ? (
-          <section className="space-y-3" data-home-champion-section="true">
-            <div className="mb-1 flex items-center justify-between px-1">
-              <div>
-                <p className="eyebrow">Champion Showcase</p>
-                <h2 className="text-base font-bold text-[var(--ink)]">Hall of fame lintas season</h2>
-              </div>
-              <span className="text-[11px] text-[var(--ink-muted)]">
-                {championShowcases.length} season
-              </span>
-            </div>
-            <HomepageAutoCarousel
-              slides={championShowcases}
-              ariaLabel="Champion showcase carousel"
-              getDotLabel={(slide) => `Tampilkan showcase ${slide.seasonLabel}`}
-              renderSlide={(slide) => <HomeChampionShowcaseCard slide={slide} />}
-            />
-          </section>
-        ) : hasLegacyChampionFallback ? (
-          <section>
-            <LegacyChampionShowcaseCard
-              champPhoto={champPhoto}
-              champTeam={champTeam}
-              champCaption={champCaption}
-              onOpen={() => setIsChampionDetailOpen(true)}
-            />
-          </section>
-        ) : null}
-
-        {championDetail && (
-          <ChampionDetailDialog
-            open={isChampionDetailOpen}
-            detail={championDetail}
-            photoUrl={champPhoto}
-            onClose={() => setIsChampionDetailOpen(false)}
-          />
-        )}
+        <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
+          <HomeSupportingSections />
+        </HomeSectionBoundary>
 
         <footer className="pt-2 text-center text-xs text-[var(--ink-muted)]">
           Pak Login Pak — komunitas mabar Mobile Legends.
         </footer>
       </div>
     </main>
+  );
+}
+
+function HomeSectionBoundary({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <RouteErrorBoundary fallback={(retry) => <HomeSectionError title={title} retry={retry} />}>
+      {children}
+    </RouteErrorBoundary>
+  );
+}
+
+function HomeSectionError({ title, retry }: { title: string; retry: () => void }) {
+  return (
+    <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+      <p className="font-semibold text-[var(--ink)]">{title}</p>
+      <p className="mt-1">Coba lagi tanpa perlu memuat ulang seluruh halaman.</p>
+      <button type="button" onClick={retry} className="soft-button-secondary mt-3 text-xs">
+        Coba Lagi
+      </button>
+    </section>
+  );
+}
+
+function HomeHeroSection() {
+  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
+    | CommunitySettings
+    | null
+    | undefined;
+  if (settings === undefined) {
+    return (
+      <section className="aspect-[16/9] animate-pulse rounded-2xl bg-[var(--surface-frame)]" />
+    );
+  }
+  const heroUrl = settings?.heroImageUrl ?? null;
+  return (
+    <section className="overflow-hidden rounded-2xl border border-[var(--line)]">
+      {heroUrl ? (
+        <div className="relative aspect-[16/9] w-full">
+          <img
+            src={heroUrl}
+            alt="Pak Login Pak"
+            className="h-full w-full object-cover"
+            loading="eager"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+          <div className="absolute right-0 bottom-0 left-0 p-4 text-white">
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase opacity-90">
+              Pak Login Pak
+            </p>
+            <p className="text-lg font-bold leading-tight">Basecamp mabar bapak-bapak MLBB</p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 bg-[#1F3A5F] px-6 text-center text-white">
+          <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-80">
+            Pak Login Pak
+          </p>
+          <p className="text-lg font-bold leading-tight sm:text-xl">
+            Basecamp mabar bapak-bapak MLBB
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function HomeUpcomingEventSection() {
+  const upcomingEvents = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
+    | HomeUpcomingEventSlide[]
+    | undefined;
+  if (upcomingEvents === undefined) {
+    return <p className="px-1 text-sm text-[var(--ink-muted)]">Memuat Upcoming Event…</p>;
+  }
+  if (upcomingEvents.length === 0) return null;
+  return (
+    <section className="space-y-3" data-home-upcoming-section="true">
+      <div className="px-1">
+        <p className="eyebrow">Upcoming Event</p>
+        <h2 className="text-base font-bold text-[var(--ink)]">Agenda yang lagi disiapin</h2>
+      </div>
+      <HomepageAutoCarousel
+        slides={upcomingEvents}
+        ariaLabel="Upcoming event carousel"
+        getDotLabel={(slide) => `Tampilkan slide ${slide.title}`}
+        indicatorVariant="memberHomeEvent"
+        renderSlide={(slide) => <HomeUpcomingEventCard slide={slide} />}
+      />
+    </section>
+  );
+}
+
+function HomeCoreGreeting() {
+  const { user, isLoaded } = useUser();
+  const profile = useQuery(
+    anyApi.profiles.getMyProfile,
+    isLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as HomeProfile | null | undefined;
+  if (!isLoaded || (user && profile === undefined)) {
+    return <section className="h-20 animate-pulse rounded-xl bg-[var(--surface-frame)]" />;
+  }
+  const displayName = getPreferredMemberDisplayName({
+    profile,
+    user: user
+      ? {
+          fullName: user.fullName,
+          firstName: user.firstName,
+          username: user.username,
+          email: user.primaryEmailAddress?.emailAddress,
+        }
+      : undefined,
+  });
+  return (
+    <section className="px-1 pt-1">
+      <p className="eyebrow">Home PLP</p>
+      <h1 className="mt-1 text-2xl leading-tight font-extrabold text-[var(--ink)] sm:text-3xl">
+        Halo, {displayName}
+      </h1>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+        Siap mabar hari ini, pak? Cek info turney, jadwal, dan room terbaru di sini.
+      </p>
+    </section>
+  );
+}
+
+function HomeCommunityStatsSection() {
+  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
+    | CommunitySettings
+    | null
+    | undefined;
+  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as LiveStats | undefined;
+  const loading = settings === undefined || stats === undefined;
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <p className="eyebrow">Tentang</p>
+      <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Apa itu Pak Login Pak?</h2>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+        {settings?.introText?.trim() || DEFAULT_INTRO}
+      </p>
+      {loading && (
+        <p className="mt-4 text-xs text-[var(--ink-muted)]">Memuat statistik komunitas…</p>
+      )}
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+        <HomeStat label="Member" value={stats?.totalMembers ? String(stats.totalMembers) : "—"} />
+        <HomeStat
+          label="Provinsi"
+          value={stats?.totalProvinces ? String(stats.totalProvinces) : "—"}
+        />
+        <HomeStat label="Kota" value={stats?.totalCities ? String(stats.totalCities) : "—"} />
+      </div>
+    </section>
+  );
+}
+
+function HomeRoomSummarySection() {
+  const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as LiveStats | undefined;
+  if (stats === undefined) {
+    return <section className="h-24 animate-pulse rounded-2xl bg-[var(--surface-frame)]" />;
+  }
+  if (!stats.latestActiveRoom) return null;
+  const room = stats.latestActiveRoom;
+  return (
+    <section className="soft-card overflow-hidden p-0">
+      <div className="px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-start gap-3">
+          <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
+            <Trophy className="h-5 w-5" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow text-emerald-700">Room Turney Aktif</p>
+            <h2 className="text-base font-bold text-[var(--ink)]">{room.title}</h2>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+              Match {room.matchTime} WIB · max {room.maxPlayers} player
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/room/$roomCode"
+          params={{ roomCode: room.roomCode }}
+          className="soft-button-primary mt-4 inline-flex w-full items-center justify-between"
+        >
+          <span>{room.status === "Open" ? "Masuk Turney" : "Masuk Room"}</span>
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function HomeAnnouncementsSection() {
+  const announcements = useQuery(anyApi.push.listLatestAnnouncements, { limit: 3 }) as
+    | MemberAnnouncement[]
+    | undefined;
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
+          <Megaphone className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="eyebrow">Announcement</p>
+          <h2 className="text-lg font-bold text-[var(--ink)]">Info terbaru admin</h2>
+        </div>
+      </div>
+      <div className="mt-4 space-y-3">
+        {announcements === undefined ? (
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+            Lagi cek info terbaru...
+          </div>
+        ) : announcements.length === 0 ? (
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+            <p className="text-sm font-semibold text-[var(--ink)]">Belum ada announcement baru.</p>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Kalau ada info turney, nanti muncul di sini.
+            </p>
+          </div>
+        ) : (
+          announcements.map((announcement) => {
+            const content = (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="min-w-0 text-sm leading-snug font-bold text-[var(--ink)]">
+                    {announcement.title}
+                  </h3>
+                  <span className="shrink-0 text-[10px] font-semibold text-[var(--ink-muted)]">
+                    {new Date(announcement.sentAt).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  {announcement.body}
+                </p>
+                {announcement.link && (
+                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1F3A5F]">
+                    Buka link <ChevronRight className="h-3.5 w-3.5" />
+                  </p>
+                )}
+              </div>
+            );
+            return announcement.link ? (
+              <a
+                key={announcement._id}
+                href={announcement.link}
+                className="block"
+                onClick={() => {
+                  markInAppNotificationSeen(`announcement:${announcement._id}`);
+                  void clearPlpAppBadge();
+                }}
+              >
+                {content}
+              </a>
+            ) : (
+              <div key={announcement._id}>{content}</div>
+            );
+          })
+        )}
+      </div>
+    </section>
+  );
+}
+
+function HomeSupportingSections() {
+  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
+    | CommunitySettings
+    | null
+    | undefined;
+  const [isChampionDetailOpen, setIsChampionDetailOpen] = useState(false);
+  if (settings === undefined)
+    return <div className="h-24 animate-pulse rounded-2xl bg-[var(--surface-frame)]" />;
+  const sosmedLinks = settings?.sosmedLinks?.length ? settings.sosmedLinks : DEFAULT_SOSMED;
+  const championShowcases = selectPublicChampionShowcases(settings?.championShowcases ?? []);
+  const champPhoto = settings?.championPhotoUrl ?? null;
+  const storedChampionTeam = settings?.championTeamName?.trim() ?? "";
+  const champTeam = storedChampionTeam || "Juara Komunitas";
+  const champCaption = settings?.championCaption?.trim() || null;
+  const championDetail =
+    champPhoto || storedChampionTeam || champCaption
+      ? getChampionDetail(champTeam, champCaption)
+      : null;
+  return (
+    <>
+      <section>
+        <div className="mb-3 flex items-center justify-between px-1">
+          <div>
+            <p className="eyebrow">Komunitas PLP</p>
+            <h2 className="text-base font-bold text-[var(--ink)]">Channel bapak-bapak</h2>
+          </div>
+          <span className="text-[11px] text-[var(--ink-muted)]">@pakloginpak</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {sosmedLinks.map((social) => {
+            const meta = SOSMED_META[social.platform] ?? SOSMED_META.threads;
+            return (
+              <a
+                key={social.platform + social.url}
+                href={social.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={
+                  "flex min-h-20 items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 ring-1 ring-transparent transition-colors hover:bg-[var(--surface-frame)] hover:" +
+                  meta.ring
+                }
+              >
+                <div
+                  className={
+                    "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg " + meta.bg
+                  }
+                >
+                  <SosmedIcon platform={social.platform} className={"h-5 w-5 " + meta.iconColor} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--ink-muted)]">{meta.label}</p>
+                  <p className="truncate text-sm font-bold text-[var(--ink)]">@{social.username}</p>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+      {championShowcases.length > 0 ? (
+        <section className="mt-5 space-y-3" data-home-champion-section="true">
+          <div className="mb-1 flex items-center justify-between px-1">
+            <div>
+              <p className="eyebrow">Champion Showcase</p>
+              <h2 className="text-base font-bold text-[var(--ink)]">Hall of fame lintas season</h2>
+            </div>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              {championShowcases.length} season
+            </span>
+          </div>
+          <HomepageAutoCarousel
+            slides={championShowcases}
+            ariaLabel="Champion showcase carousel"
+            getDotLabel={(slide) => `Tampilkan showcase ${slide.seasonLabel}`}
+            renderSlide={(slide) => <HomeChampionShowcaseCard slide={slide} />}
+          />
+        </section>
+      ) : championDetail ? (
+        <section className="mt-5">
+          <LegacyChampionShowcaseCard
+            champPhoto={champPhoto}
+            champTeam={champTeam}
+            champCaption={champCaption}
+            onOpen={() => setIsChampionDetailOpen(true)}
+          />
+        </section>
+      ) : null}
+      {championDetail && (
+        <ChampionDetailDialog
+          open={isChampionDetailOpen}
+          detail={championDetail}
+          photoUrl={champPhoto}
+          onClose={() => setIsChampionDetailOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -900,9 +931,7 @@ function LegacyChampionShowcaseCard({
           <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-amber-400" />
-              <p className="text-[11px] font-semibold tracking-wider uppercase">
-                Juara Komunitas
-              </p>
+              <p className="text-[11px] font-semibold tracking-wider uppercase">Juara Komunitas</p>
             </div>
             <p className="mt-1 text-lg font-bold leading-tight">{champTeam}</p>
             {champCaption && <p className="mt-1 text-xs text-white/80">{champCaption}</p>}

@@ -25,8 +25,7 @@ vi.mock("@tanstack/react-router", async () => {
       children: React.ReactNode;
       to?: string;
       href?: string;
-    }) =>
-      ReactModule.createElement("a", { href: to ?? href ?? "#", ...props }, children),
+    }) => ReactModule.createElement("a", { href: to ?? href ?? "#", ...props }, children),
   };
 });
 
@@ -50,15 +49,9 @@ vi.mock("./home/HomepageAutoCarousel", () => ({
       "div",
       { "data-home-carousel-mock": "true" },
       slides.map((slide, index) =>
-        React.createElement(
-          "div",
-          { key: index },
-          renderSlide(slide, index),
-        ),
+        React.createElement("div", { key: index }, renderSlide(slide, index)),
       ),
-      slides.length > 1
-        ? React.createElement("div", { "data-home-carousel-dots": "true" })
-        : null,
+      slides.length > 1 ? React.createElement("div", { "data-home-carousel-dots": "true" }) : null,
     ),
 }));
 
@@ -67,9 +60,8 @@ vi.mock("@/lib/member-display-name", () => ({
 }));
 
 vi.mock("@/lib/homepage-slides", async () => {
-  const actual = await vi.importActual<typeof import("../lib/homepage-slides")>(
-    "../lib/homepage-slides",
-  );
+  const actual =
+    await vi.importActual<typeof import("../lib/homepage-slides")>("../lib/homepage-slides");
   return actual;
 });
 
@@ -131,11 +123,14 @@ function renderHomeTab({
       )
     : [];
   useQueryMock
+    .mockImplementationOnce(() => settings)
+    .mockImplementationOnce(() => legacyFixtureEvents)
     .mockImplementationOnce(() => profile)
     .mockImplementationOnce(() => settings)
     .mockImplementationOnce(() => stats)
+    .mockImplementationOnce(() => stats)
     .mockImplementationOnce(() => announcements)
-    .mockImplementationOnce(() => legacyFixtureEvents);
+    .mockImplementationOnce(() => settings);
 
   return renderToStaticMarkup(React.createElement(HomeTab));
 }
@@ -217,7 +212,9 @@ describe("HomeTab homepage content", () => {
     expect(html).toContain("h-12");
     expect(html).toContain("object-contain");
     expect(html).toContain('href="/jadwal"');
-    expect(html).toContain('aria-label="Buka Season 8 Grand Final dengan judul yang sangat panjang"');
+    expect(html).toContain(
+      'aria-label="Buka Season 8 Grand Final dengan judul yang sangat panjang"',
+    );
     expect(html).toContain('data-home-event-chevron="true"');
     expect(html).not.toContain('data-home-slide-copy="event"');
     expect(html).not.toContain('data-home-slide-badge="event"');

@@ -10,7 +10,7 @@
 // errors). Pure-ish: state is a single boolean; reset clears it so the
 // user can retry without a full reload.
 
-import { Component, type ReactNode } from "react";
+import { Component, Fragment, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
@@ -24,32 +24,36 @@ type Props = {
    * sections so one section's backend error can't take down the whole
    * page. When omitted, the default full-card fallback is shown.
    */
-  fallback?: ReactNode;
+  fallback?: ReactNode | ((retry: () => void) => ReactNode);
 };
 
-type State = { hasError: boolean };
+type State = { hasError: boolean; retryKey: number };
 
 export class RouteErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, retryKey: 0 };
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError(): Pick<State, "hasError"> {
     return { hasError: true };
   }
 
-  componentDidCatch(error: unknown) {
-    // Log for diagnostics; never surface raw error text to members.
+  componentDidCatch() {
+    // Keep diagnostics generic; raw backend errors and IDs stay private.
     // eslint-disable-next-line no-console
-    console.error("[RouteErrorBoundary] render failed:", error);
+    console.error("[RouteErrorBoundary] render failed");
   }
 
   private handleRetry = () => {
-    this.setState({ hasError: false });
+    if (!this.state.hasError) return;
+    this.setState(({ retryKey }) => ({ hasError: false, retryKey: retryKey + 1 }));
   };
 
   render() {
-    if (!this.state.hasError) return this.props.children;
+    if (!this.state.hasError) {
+      return <Fragment key={this.state.retryKey}>{this.props.children}</Fragment>;
+    }
 
     // Custom fallback (incl. `null` for silent sections) takes priority.
+    if (typeof this.props.fallback === "function") return this.props.fallback(this.handleRetry);
     if (this.props.fallback !== undefined) return this.props.fallback;
 
     return (
@@ -64,8 +68,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
                 {this.props.label ?? "Halaman ini"} lagi ada kendala
               </p>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar,
-                atau pindah ke menu lain di bawah.
+                Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar, atau pindah ke menu lain di
+                bawah.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
