@@ -1,4 +1,5 @@
 import { query } from "./_generated/server";
+import { isActiveRoomStatus } from "./roomStatus";
 
 const MAX_SIGNED_USERS = 2000;
 
@@ -16,7 +17,7 @@ export const getLandingStats = query({
       .first();
 
     const rooms = await ctx.db.query("rooms").withIndex("by_createdAt").order("desc").take(100);
-    const activeRooms = rooms.filter((room) => room.status !== "Archived");
+    const activeRooms = rooms.filter((room) => isActiveRoomStatus(room.status));
 
     return {
       signedInMembersCount: signedUsers.length,

@@ -10,7 +10,7 @@ export default defineSchema({
   rooms: defineTable({
     roomCode: v.string(),
     title: v.string(),
-    status: v.string(), // "Open" | "Closed" | "Archived"
+    status: v.string(), // "Open" | "Closed" | "Finished" | "Archived"
     matchTime: v.string(),
     registrationDeadline: v.string(),
     maxPlayers: v.number(),

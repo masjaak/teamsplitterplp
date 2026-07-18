@@ -13,6 +13,7 @@ import { query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { buildLandingAssetStats } from "./landingAssetDefinitions";
 import { detectSuspiciousUserText } from "./lib/securityText";
+import { isActiveRoomStatus } from "./roomStatus";
 
 // Status values used by `rooms.status` field. Keep aligned with
 // `convex/rooms.ts` writes.
@@ -79,7 +80,7 @@ function buildDailyTrend(timestamps: number[], days = 7) {
 
 export function filterPublicActiveRooms<T extends PublicRoomRow>(rooms: readonly T[]): T[] {
   return rooms
-    .filter((room) => room.status !== ROOM_STATUS.archived)
+    .filter((room) => isActiveRoomStatus(room.status))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
@@ -115,7 +116,7 @@ export const getLiveCommunityStats = query({
     const totalCities = activeSnapshot?.totalCities ?? 0;
     const totalProvinces = activeSnapshot?.totalProvinces ?? 0;
 
-    // Latest active room (Open or Closed but not archived) for the
+    // Latest active room (Open or Closed) for the
     // "Tournament Aktif" card on Home.
     const activeRooms = filterPublicActiveRooms(allRooms);
     const latestActiveRoom = activeRooms[0]
@@ -253,7 +254,7 @@ export const getAdminDashboardStats = query({
         createdAt: review.createdAt,
       }));
     const latestActiveRoom = allRooms
-      .filter((room) => room.status !== ROOM_STATUS.archived)
+      .filter((room) => isActiveRoomStatus(room.status))
       .sort((a, b) => b.createdAt - a.createdAt)[0];
 
     return {

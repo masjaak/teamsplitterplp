@@ -7,6 +7,7 @@ import {
   SLUG_ERRORS,
 } from "./roomSlug";
 import { nextDefaultSchedule, type TzLabel } from "./roomTime";
+import { isActiveRoomStatus } from "./roomStatus";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -67,13 +68,13 @@ export function sortRoomsByCreatedAtDesc<T extends CreatedAtRow>(rows: T[]): T[]
 }
 
 /**
- * Picks the most recent live (non-Archived) room. Returns null when no
+ * Picks the most recent active (Open or Closed) room. Returns null when no
  * live rooms exist.
  */
 export function pickLatestActiveRoom<T extends CreatedAtRow & { status: string }>(
   rows: T[],
 ): T | null {
-  const live = rows.filter((r) => r.status !== "Archived");
+  const live = rows.filter((r) => isActiveRoomStatus(r.status));
   if (live.length === 0) return null;
   return sortRoomsByCreatedAtDesc(live)[0];
 }

@@ -61,6 +61,7 @@ describe("pickLatestActiveRoom", () => {
   const sample = [
     { id: "old-open", status: "Open", createdAt: 100 },
     { id: "newest-archived", status: "Archived", createdAt: 500 },
+    { id: "finished", status: "Finished", createdAt: 400 },
     { id: "mid-closed", status: "Closed", createdAt: 300 },
   ];
 
@@ -74,6 +75,10 @@ describe("pickLatestActiveRoom", () => {
   it("excludes Archived rooms even if they are the newest", () => {
     const picked = pickLatestActiveRoom(sample);
     expect(picked?.id).toBe("mid-closed");
+  });
+
+  it("excludes Finished rooms from active selection", () => {
+    expect(pickLatestActiveRoom(sample)?.id).toBe("mid-closed");
   });
 
   it("treats Open and Closed as live", () => {
