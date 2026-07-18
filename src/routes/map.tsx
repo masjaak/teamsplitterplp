@@ -122,6 +122,11 @@ function MapData() {
           />
         )}
       </div>
+      {dist.capped && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]" role="status">
+          Sebagian data member ditampilkan untuk menjaga performa.
+        </p>
+      )}
       <div className="mt-6 space-y-3">
         {dist.provinces.map((province) => (
           <details key={province.province} className="soft-card overflow-hidden p-0">

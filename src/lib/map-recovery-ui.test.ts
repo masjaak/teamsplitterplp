@@ -27,4 +27,13 @@ describe("/map local recovery", () => {
     expect(source).not.toContain("distributionSnapshots.generate");
     expect(source).not.toContain("distributionSnapshots.publishGenerated");
   });
+
+  it("shows capped data as information, not error or empty", () => {
+    expect(source).toContain("dist.capped &&");
+    expect(source).toContain("Sebagian data member ditampilkan untuk menjaga performa.");
+    expect(source.indexOf("dist.capped &&")).toBeGreaterThan(
+      source.indexOf("dist.totalMembers === 0"),
+    );
+    expect(source).not.toContain("capped ? retry");
+  });
 });

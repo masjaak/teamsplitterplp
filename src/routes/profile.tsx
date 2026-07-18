@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -40,7 +41,12 @@ import {
 import { extractErrorMessage } from "@/lib/errors";
 import { buildProfileMemberDisplay } from "@/lib/profile-member-display";
 import { PUBLIC_REVIEW_ROLE_LABELS, type PublicReviewRoleLabel } from "@/lib/publicReviewRoles";
-import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
+import {
+  detectSuspiciousUserText,
+  getInitialsSafe,
+  normalizePlainText,
+  validateUsername,
+} from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
 
@@ -209,12 +215,7 @@ function ProfilePage() {
     <main className="page-shell calm">
       <div className="page-frame mx-auto max-w-xl py-6">
         {/* ===== Profile card with avatar overlapping top border =====
-            Avatar is rendered as a raw <img> (NOT Clerk's UserButton)
-            so we can fully control size — UserButton's appearance API
-            ignored our overrides on mobile in some Clerk SDK versions
-            and rendered at the default ~36px regardless. Click on the
-            avatar opens Clerk's account modal via clerk.openUserProfile()
-            for the same UX (manage email, change avatar, sign-out).
+            Click opens Clerk's account modal for account/photo management.
 
             Layout maths:
               avatar = 128px (h-32 w-32), 50% above card top edge
@@ -230,19 +231,22 @@ function ProfilePage() {
             <div className="relative">
               {/* White ring around avatar so it pops above the card */}
               <div className="rounded-full bg-[var(--surface)] p-1.5 shadow-md ring-1 ring-[var(--line)]">
-                {user.imageUrl ? (
-                  <img
-                    src={user.imageUrl}
-                    alt={user.fullName ?? nickDisplay}
-                    className="h-32 w-32 rounded-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  // Fallback: initials on neutral bg.
-                  <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]">
-                    {(profile.ingameNickname || user.fullName || "?").slice(0, 2).toUpperCase()}
-                  </div>
-                )}
+                <Avatar className="h-32 w-32">
+                  {user.imageUrl && (
+                    <AvatarImage
+                      src={user.imageUrl}
+                      alt={user.fullName ?? nickDisplay}
+                      className="object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <AvatarFallback
+                    aria-label={user.fullName ?? nickDisplay}
+                    className="bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]"
+                  >
+                    {getInitialsSafe(nickDisplay || user.fullName || "PLP")}
+                  </AvatarFallback>
+                </Avatar>
               </div>
               {/* Pencil edit badge — sized to be visible but not overpowering. */}
               <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
