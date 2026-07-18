@@ -8,6 +8,7 @@ const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"),
 const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
+const historyDateSrc = readFileSync(resolve(ROOT, "src/lib/history-date.ts"), "utf-8");
 const profileSrc = readFileSync(resolve(ROOT, "src/routes/profile.tsx"), "utf-8");
 
 describe("/history route safety", () => {
@@ -50,8 +51,9 @@ describe("/history route safety", () => {
   });
 
   it("renders safe fallback for missing date", () => {
-    expect(historySrc).toContain("formatDate = (dateMs?: number)");
-    expect(historySrc).toContain('if (!dateMs) return ""');
+    expect(historySrc).toContain("formatHistoryDateWib(item.createdAt)");
+    expect(historySrc).toContain("formatHistoryDateWib(match.matchDate ?? match.createdAt)");
+    expect(historyDateSrc).toContain("timeZone: HISTORY_TIME_ZONE");
   });
 
   it("does not expose raw Clerk user ID in fallback text content or user-facing display", () => {

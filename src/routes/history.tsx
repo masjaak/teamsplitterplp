@@ -5,6 +5,7 @@ import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
 import { History as HistoryIcon, Trophy, Award, User } from "lucide-react";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import { formatHistoryDateWib } from "../lib/history-date";
 import {
   classifyHistoryPageResponse,
   mergeHistoryItems,
@@ -207,15 +208,6 @@ function HistoryReady({
   );
   const matchHistory = page.items.flatMap((item) => (item.type === "match" ? [item.data] : []));
 
-  const formatDate = (dateMs?: number) => {
-    if (!dateMs) return "";
-    return new Date(dateMs).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
   return (
     <div className="space-y-6">
       {/* Tabs */}
@@ -268,7 +260,7 @@ function HistoryReady({
                       </span>
                       <span className="h-1 w-1 rounded-full bg-[var(--ink-muted)]"></span>
                       <span className="text-xs text-[var(--ink-secondary)]">
-                        {formatDate(item.createdAt)}
+                        {formatHistoryDateWib(item.createdAt)}
                       </span>
                     </div>
                     <h3 className="mt-1 text-lg font-bold text-[var(--ink)]">
@@ -397,7 +389,7 @@ function HistoryReady({
                     {match.scoreFor} - {match.scoreAgainst}
                   </span>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
-                    {formatDate(match.matchDate ?? match.createdAt)}
+                    {formatHistoryDateWib(match.matchDate ?? match.createdAt)}
                   </p>
                 </div>
               </div>
