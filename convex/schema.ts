@@ -1114,6 +1114,11 @@ export default defineSchema({
   })
     .index("by_deterministicKey", ["deterministicKey"])
     .index("by_profileId", ["profileId"])
+    .index("by_profileId_createdAt_deterministicKey", [
+      "profileId",
+      "createdAt",
+      "deterministicKey",
+    ])
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_adminReviewStatus", ["adminReviewStatus"]),
 
@@ -1139,5 +1144,10 @@ export default defineSchema({
   })
     .index("by_deterministicKey", ["deterministicKey"])
     .index("by_profileId", ["profileId"])
+    .index("by_profileId_createdAt_deterministicKey", [
+      "profileId",
+      "createdAt",
+      "deterministicKey",
+    ])
     .index("by_clerkUserId", ["clerkUserId"]),
 });

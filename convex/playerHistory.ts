@@ -1,6 +1,8 @@
 // Phase 10 — Calendar engagement tracking + Player history aggregation + Tournament Backfill.
 import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { SEED_DATA } from "./seedData";
@@ -134,6 +136,225 @@ export const getPlayerHistory = query({
       mostPlayedRole,
       tournamentHistory: tournamentHistory.sort((a, b) => b.createdAt - a.createdAt),
       matchHistory: matchHistory.sort((a, b) => (b.matchDate ?? 0) - (a.matchDate ?? 0)),
+    };
+  },
+});
+
+export const DEFAULT_HISTORY_PAGE_SIZE = 20;
+export const MAX_HISTORY_PAGE_SIZE = 50;
+
+type HistoryType = "tournament" | "match";
+type HistoryCursor = {
+  version: 1;
+  timestamp: number;
+  type: HistoryType;
+  deterministicKey: string;
+};
+type HistoryCandidate = {
+  key: string;
+  type: HistoryType;
+  timestamp: number;
+  deterministicKey: string;
+  data: Record<string, unknown>;
+};
+
+function encodeHistoryCursor(cursor: HistoryCursor): string {
+  return Array.from(encodeURIComponent(JSON.stringify(cursor)))
+    .map((character) => character.charCodeAt(0).toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function decodeHistoryCursor(value: string | undefined): HistoryCursor | null {
+  if (!value) return null;
+  let parsed: Partial<HistoryCursor>;
+  try {
+    if (value.length > 4_096 || value.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(value)) {
+      throw new ConvexError("Cursor History tidak valid.");
+    }
+    let encoded = "";
+    for (let index = 0; index < value.length; index += 2) {
+      encoded += String.fromCharCode(Number.parseInt(value.slice(index, index + 2), 16));
+    }
+    parsed = JSON.parse(decodeURIComponent(encoded)) as Partial<HistoryCursor>;
+  } catch {
+    throw new ConvexError("Cursor History tidak valid.");
+  }
+  if (
+    parsed.version !== 1 ||
+    !Number.isFinite(parsed.timestamp) ||
+    (parsed.type !== "tournament" && parsed.type !== "match") ||
+    typeof parsed.deterministicKey !== "string" ||
+    parsed.deterministicKey.length === 0 ||
+    parsed.deterministicKey.length > 500
+  ) {
+    throw new ConvexError("Cursor History tidak valid.");
+  }
+  return parsed as HistoryCursor;
+}
+
+async function tournamentCandidates(
+  ctx: QueryCtx,
+  profileId: Id<"profiles">,
+  cursor: HistoryCursor | null,
+  take: number,
+) {
+  if (!cursor) {
+    return await ctx.db
+      .query("playerTournamentHistory")
+      .withIndex("by_profileId_createdAt_deterministicKey", (q) => q.eq("profileId", profileId))
+      .order("desc")
+      .take(take);
+  }
+  const sameTimestamp =
+    cursor.type === "tournament"
+      ? await ctx.db
+          .query("playerTournamentHistory")
+          .withIndex("by_profileId_createdAt_deterministicKey", (q) =>
+            q
+              .eq("profileId", profileId)
+              .eq("createdAt", cursor.timestamp)
+              .lt("deterministicKey", cursor.deterministicKey),
+          )
+          .order("desc")
+          .take(take)
+      : [];
+  const older = await ctx.db
+    .query("playerTournamentHistory")
+    .withIndex("by_profileId_createdAt_deterministicKey", (q) =>
+      q.eq("profileId", profileId).lt("createdAt", cursor.timestamp),
+    )
+    .order("desc")
+    .take(take);
+  return [...sameTimestamp, ...older];
+}
+
+async function matchCandidates(
+  ctx: QueryCtx,
+  profileId: Id<"profiles">,
+  cursor: HistoryCursor | null,
+  take: number,
+) {
+  if (!cursor) {
+    return await ctx.db
+      .query("playerMatchHistory")
+      .withIndex("by_profileId_createdAt_deterministicKey", (q) => q.eq("profileId", profileId))
+      .order("desc")
+      .take(take);
+  }
+  const sameTimestamp = await ctx.db
+    .query("playerMatchHistory")
+    .withIndex("by_profileId_createdAt_deterministicKey", (q) => {
+      const same = q.eq("profileId", profileId).eq("createdAt", cursor.timestamp);
+      return cursor.type === "match" ? same.lt("deterministicKey", cursor.deterministicKey) : same;
+    })
+    .order("desc")
+    .take(take);
+  const older = await ctx.db
+    .query("playerMatchHistory")
+    .withIndex("by_profileId_createdAt_deterministicKey", (q) =>
+      q.eq("profileId", profileId).lt("createdAt", cursor.timestamp),
+    )
+    .order("desc")
+    .take(take);
+  return [...sameTimestamp, ...older];
+}
+
+const typeRank = (type: HistoryType) => (type === "tournament" ? 0 : 1);
+const compareTextDescending = (left: string, right: string) =>
+  left === right ? 0 : left > right ? -1 : 1;
+
+export const getPlayerHistoryPage = query({
+  args: {
+    cursor: v.optional(v.string()),
+    limit: v.optional(v.number()),
+    // Deprecated compatibility input. Authorization always comes from ctx.auth.
+    clerkUserId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const cursor = decodeHistoryCursor(args.cursor);
+    const limit = Math.min(
+      Math.max(Math.trunc(args.limit ?? DEFAULT_HISTORY_PAGE_SIZE), 1),
+      MAX_HISTORY_PAGE_SIZE,
+    );
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+      .first();
+    if (!profile) return { items: [], nextCursor: null, hasMore: false };
+
+    const take = limit + 1;
+    const [tournaments, matches] = await Promise.all([
+      tournamentCandidates(ctx, profile._id, cursor, take),
+      matchCandidates(ctx, profile._id, cursor, take),
+    ]);
+    const candidates: HistoryCandidate[] = [
+      ...tournaments.map((row) => ({
+        key: `tournament:${row._id}`,
+        type: "tournament" as const,
+        timestamp: row.createdAt,
+        deterministicKey: row.deterministicKey,
+        data: {
+          _id: row._id,
+          tournamentId: row.tournamentId,
+          roomCode: row.roomCode,
+          tournamentName: row.tournamentName,
+          seasonLabel: row.seasonLabel,
+          teamName: row.teamName,
+          rosterSnapshot: row.rosterSnapshot,
+          playerNameSnapshot: row.playerNameSnapshot,
+          mlbbNicknameSnapshot: row.mlbbNicknameSnapshot,
+          mlbbIdSnapshot: row.mlbbIdSnapshot,
+          role: row.role,
+          placement: row.placement,
+          resultLabel: row.resultLabel,
+          achievementLabels: row.achievementLabels,
+          createdAt: row.createdAt,
+        },
+      })),
+      ...matches.map((row) => ({
+        key: `match:${row._id}`,
+        type: "match" as const,
+        timestamp: row.createdAt,
+        deterministicKey: row.deterministicKey,
+        data: {
+          _id: row._id,
+          tournamentId: row.tournamentId,
+          roomCode: row.roomCode,
+          matchId: row.matchId,
+          teamName: row.teamName,
+          opponentTeamName: row.opponentTeamName,
+          roundLabel: row.roundLabel,
+          bracketStage: row.bracketStage,
+          matchDate: row.matchDate,
+          scoreFor: row.scoreFor,
+          scoreAgainst: row.scoreAgainst,
+          result: row.result,
+          bestOf: row.bestOf,
+          createdAt: row.createdAt,
+        },
+      })),
+    ].sort(
+      (left, right) =>
+        right.timestamp - left.timestamp ||
+        typeRank(left.type) - typeRank(right.type) ||
+        compareTextDescending(left.deterministicKey, right.deterministicKey),
+    );
+    const hasMore = candidates.length > limit;
+    const page = candidates.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(({ deterministicKey: _sortKey, ...item }) => item),
+      nextCursor:
+        hasMore && last
+          ? encodeHistoryCursor({
+              version: 1,
+              timestamp: last.timestamp,
+              type: last.type,
+              deterministicKey: last.deterministicKey,
+            })
+          : null,
+      hasMore,
     };
   },
 });

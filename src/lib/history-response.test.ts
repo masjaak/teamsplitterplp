@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { classifyHistoryResponse } from "./history-response";
+import {
+  classifyHistoryPageResponse,
+  classifyHistoryResponse,
+  mergeHistoryItems,
+} from "./history-response";
 
 const emptyHistory = {
   tournamentHistory: [],
@@ -97,5 +101,51 @@ describe("classifyHistoryResponse", () => {
     expect(
       classifyHistoryResponse({ ...emptyHistory, matchHistory: [{ ...match, matchDate: "soon" }] }),
     ).toEqual({ state: "malformed" });
+  });
+});
+
+describe("paginated History response", () => {
+  const tournamentItem = {
+    key: "tournament:history-1",
+    type: "tournament" as const,
+    timestamp: 1,
+    data: tournament,
+  };
+
+  it("distinguishes initial loading, genuine empty, ready, and complete", () => {
+    expect(classifyHistoryPageResponse(undefined)).toEqual({ state: "initial_loading" });
+    expect(classifyHistoryPageResponse({ items: [], nextCursor: null, hasMore: false }).state).toBe(
+      "genuine_empty",
+    );
+    expect(
+      classifyHistoryPageResponse({ items: [tournamentItem], nextCursor: "opaque", hasMore: true })
+        .state,
+    ).toBe("ready");
+    expect(
+      classifyHistoryPageResponse({ items: [tournamentItem], nextCursor: null, hasMore: false })
+        .state,
+    ).toBe("complete");
+  });
+
+  it.each([
+    null,
+    {},
+    { items: [], nextCursor: "cursor", hasMore: false },
+    { items: [], nextCursor: null, hasMore: true },
+    { items: [{}], nextCursor: null, hasMore: false },
+  ])("rejects malformed page contracts", (value) => {
+    expect(classifyHistoryPageResponse(value)).toEqual({ state: "malformed" });
+  });
+
+  it("deduplicates retry results by stable key without dropping existing data", () => {
+    const next = {
+      ...tournamentItem,
+      key: "tournament:history-2",
+      data: { ...tournamentItem.data, _id: "history-2" },
+    };
+    expect(mergeHistoryItems([tournamentItem], [tournamentItem, next])).toEqual([
+      tournamentItem,
+      next,
+    ]);
   });
 });

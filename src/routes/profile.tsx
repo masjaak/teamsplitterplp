@@ -280,13 +280,6 @@ function ProfilePage() {
           </RouteErrorBoundary>
         )}
 
-        {/* ===== Phase 10 — History stats ===== */}
-        {loadInsights && (
-          <RouteErrorBoundary fallback={null}>
-            <ProfileHistorySection />
-          </RouteErrorBoundary>
-        )}
-
         {/* ===== Detail card / Edit form ===== */}
         <div className="mt-5">
           {editing ? (
@@ -968,78 +961,6 @@ function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
         })}
       </div>
     </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Phase 10 — History stats
-// ---------------------------------------------------------------------------
-
-function ProfileHistorySection() {
-  const history = useQuery(anyApi.playerHistory.getPlayerHistory, {}) as
-    | {
-        tournamentsParticipated: number;
-        tournamentsWon: number;
-        rsvpYesCount: number;
-        attendancePresentCount: number;
-        mostPlayedRole: string | null;
-      }
-    | undefined;
-
-  if (!history) return null;
-  // Hide entire section if member has no history yet — empty state
-  // would be more noise than info.
-  if (
-    history.tournamentsParticipated === 0 &&
-    history.rsvpYesCount === 0 &&
-    history.attendancePresentCount === 0
-  ) {
-    return null;
-  }
-
-  return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <h2 className="text-base font-bold text-[var(--ink)]">Riwayat Mabar</h2>
-      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-        Statistik turney + attendance lu di komunitas.
-      </p>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <HistoryPill label="Turney" value={history.tournamentsParticipated} />
-        <HistoryPill label="Juara" value={history.tournamentsWon} accent />
-        <HistoryPill label="RSVP" value={history.rsvpYesCount} />
-        <HistoryPill label="Hadir" value={history.attendancePresentCount} />
-      </div>
-      {history.mostPlayedRole && (
-        <p className="mt-3 text-xs text-[var(--ink-muted)]">
-          Role paling sering:{" "}
-          <span className="font-bold text-[var(--ink)]">{history.mostPlayedRole}</span>
-        </p>
-      )}
-    </section>
-  );
-}
-
-function HistoryPill({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
-  return (
-    <div
-      className={
-        "rounded-xl border p-3 text-center " +
-        (accent
-          ? "border-amber-500/40 bg-amber-50"
-          : "border-[var(--line)] bg-[var(--surface-frame)]")
-      }
-    >
-      <p
-        className={
-          "text-xl font-bold leading-none " + (accent ? "text-amber-700" : "text-[var(--ink)]")
-        }
-      >
-        {value}
-      </p>
-      <p className="mt-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-        {label}
-      </p>
-    </div>
   );
 }
 

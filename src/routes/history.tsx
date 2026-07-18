@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
-import { History as HistoryIcon, Trophy, Award, Users, Swords, User } from "lucide-react";
+import { History as HistoryIcon, Trophy, Award, User } from "lucide-react";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
-import { classifyHistoryResponse, type NormalizedHistory } from "../lib/history-response";
+import {
+  classifyHistoryPageResponse,
+  mergeHistoryItems,
+  type HistoryPage,
+  type HistoryPaginationLifecycle,
+} from "../lib/history-response";
 
 export const Route = createFileRoute("/history")({
   head: () => ({ meta: [{ title: "History — Pak Login Pak" }] }),
@@ -70,14 +75,18 @@ function HistoryQueryAttempt({
   retryMalformed: () => void;
 }) {
   const { user, isLoaded } = useUser();
+  const convex = useConvex();
   const queryResult = useQuery(
-    anyApi.playerHistory.getPlayerHistory,
+    anyApi.playerHistory.getPlayerHistoryPage,
     isLoaded && user ? {} : "skip",
   );
   const retryStarted = useRef(false);
-  const classification = classifyHistoryResponse(isLoaded ? queryResult : undefined);
+  const loadMoreStarted = useRef(false);
+  const [loadedPage, setLoadedPage] = useState<HistoryPage | null>(null);
+  const [loadMoreState, setLoadMoreState] = useState<HistoryPaginationLifecycle>("ready");
+  const classification = classifyHistoryPageResponse(isLoaded ? queryResult : undefined);
 
-  if (classification.state === "loading") {
+  if (classification.state === "initial_loading") {
     return (
       <div className="space-y-4" aria-label="Memuat riwayat">
         <div className="h-24 w-full rounded-2xl bg-[var(--surface-frame)] animate-pulse" />
@@ -100,7 +109,7 @@ function HistoryQueryAttempt({
     );
   }
 
-  if (classification.state === "empty") {
+  if (classification.state === "genuine_empty") {
     return (
       <div className="soft-card flex flex-col items-center gap-4 p-10 text-center">
         <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-frame)] text-[var(--ink-muted)]">
@@ -119,8 +128,41 @@ function HistoryQueryAttempt({
     );
   }
 
+  const currentPage = loadedPage ?? classification.data;
+
+  const loadMore = async () => {
+    if (!currentPage.hasMore || !currentPage.nextCursor) return;
+    if (loadMoreStarted.current) return;
+    loadMoreStarted.current = true;
+    setLoadMoreState("loading_more");
+    try {
+      const next = classifyHistoryPageResponse(
+        await convex.query(anyApi.playerHistory.getPlayerHistoryPage, {
+          cursor: currentPage.nextCursor,
+        }),
+      );
+      if (!("data" in next)) throw new Error("Malformed History page");
+      setLoadedPage({
+        items: mergeHistoryItems(currentPage.items, next.data.items),
+        nextCursor: next.data.nextCursor,
+        hasMore: next.data.hasMore,
+      });
+      setLoadMoreState(next.data.hasMore ? "ready" : "complete");
+    } catch {
+      setLoadMoreState("load_more_error");
+    } finally {
+      loadMoreStarted.current = false;
+    }
+  };
+
   return (
-    <HistoryReady data={classification.data} activeTab={activeTab} setActiveTab={setActiveTab} />
+    <HistoryReady
+      page={currentPage}
+      lifecycle={currentPage.hasMore ? loadMoreState : "complete"}
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      onLoadMore={loadMore}
+    />
   );
 }
 
@@ -148,23 +190,22 @@ function HistoryMessage({
 }
 
 function HistoryReady({
-  data,
+  page,
+  lifecycle,
   activeTab,
   setActiveTab,
+  onLoadMore,
 }: {
-  data: NormalizedHistory;
+  page: HistoryPage;
+  lifecycle: HistoryPaginationLifecycle;
   activeTab: "tournaments" | "matches";
   setActiveTab: (tab: "tournaments" | "matches") => void;
+  onLoadMore: () => void;
 }) {
-  const {
-    tournamentHistory,
-    matchHistory,
-    tournamentsParticipated,
-    tournamentsWon,
-    rsvpYesCount,
-    attendancePresentCount,
-    mostPlayedRole,
-  } = data;
+  const tournamentHistory = page.items.flatMap((item) =>
+    item.type === "tournament" ? [item.data] : [],
+  );
+  const matchHistory = page.items.flatMap((item) => (item.type === "match" ? [item.data] : []));
 
   const formatDate = (dateMs?: number) => {
     if (!dateMs) return "";
@@ -177,32 +218,6 @@ function HistoryReady({
 
   return (
     <div className="space-y-6">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="soft-card p-4 text-center">
-          <p className="text-xs font-semibold text-[var(--ink-secondary)]">Ikut Turnamen</p>
-          <p className="mt-2 text-2xl font-bold text-[var(--ink)]">{tournamentsParticipated}</p>
-        </div>
-        <div className="soft-card p-4 text-center border-amber-500/20 bg-amber-50/10">
-          <p className="text-xs font-semibold text-amber-700/80">Total Juara 1</p>
-          <p className="mt-2 text-2xl font-bold text-amber-600">{tournamentsWon}</p>
-        </div>
-        <div className="soft-card p-4 text-center">
-          <p className="text-xs font-semibold text-[var(--ink-secondary)]">Role Terbanyak</p>
-          <p className="mt-2 text-lg font-bold text-[var(--ink)] truncate">
-            {mostPlayedRole || "—"}
-          </p>
-        </div>
-        <div className="soft-card p-4 text-center">
-          <p className="text-xs font-semibold text-[var(--ink-secondary)]">Kehadiran Mabar</p>
-          <p className="mt-2 text-2xl font-bold text-[var(--ink)]">
-            {rsvpYesCount > 0
-              ? `${Math.round((attendancePresentCount / rsvpYesCount) * 100)}%`
-              : "—"}
-          </p>
-        </div>
-      </div>
-
       {/* Tabs */}
       <div className="flex border-b border-[var(--line)]">
         <button
@@ -382,12 +397,32 @@ function HistoryReady({
                     {match.scoreFor} - {match.scoreAgainst}
                   </span>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
-                    {formatDate(match.matchDate)}
+                    {formatDate(match.matchDate ?? match.createdAt)}
                   </p>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {page.hasMore && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          {lifecycle === "load_more_error" && (
+            <p className="text-sm text-red-700">Riwayat berikutnya belum berhasil dimuat.</p>
+          )}
+          <button
+            type="button"
+            className="soft-button-secondary text-sm"
+            disabled={lifecycle === "loading_more"}
+            onClick={onLoadMore}
+          >
+            {lifecycle === "loading_more"
+              ? "Memuat riwayat..."
+              : lifecycle === "load_more_error"
+                ? "Coba Lagi"
+                : "Muat Riwayat Lainnya"}
+          </button>
         </div>
       )}
     </div>

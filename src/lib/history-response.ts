@@ -26,10 +26,36 @@ export type MatchHistoryItem = {
   roundLabel: string;
   bracketStage?: string;
   matchDate?: number;
+  createdAt?: number;
   scoreFor: number;
   scoreAgainst: number;
   result: "win" | "loss" | "draw";
 };
+
+export type HistoryPageItem =
+  | { key: string; type: "tournament"; timestamp: number; data: TournamentHistoryItem }
+  | { key: string; type: "match"; timestamp: number; data: MatchHistoryItem };
+
+export type HistoryPage = {
+  items: HistoryPageItem[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
+
+export type HistoryPaginationLifecycle =
+  | "initial_loading"
+  | "ready"
+  | "genuine_empty"
+  | "loading_more"
+  | "load_more_error"
+  | "malformed"
+  | "query_error"
+  | "complete";
+
+export type HistoryPageClassification =
+  | { state: "initial_loading" }
+  | { state: "malformed" }
+  | { state: "ready" | "genuine_empty" | "complete"; data: HistoryPage };
 
 export type NormalizedHistory = {
   tournamentHistory: TournamentHistoryItem[];
@@ -101,11 +127,46 @@ const isMatchHistoryItem = (value: unknown): value is MatchHistoryItem => {
     ]) &&
     isOptionalString(value.bracketStage) &&
     (value.matchDate === undefined || isFiniteNumber(value.matchDate)) &&
+    (value.createdAt === undefined || isFiniteNumber(value.createdAt)) &&
     isFiniteNumber(value.scoreFor) &&
     isFiniteNumber(value.scoreAgainst) &&
     (value.result === "win" || value.result === "loss" || value.result === "draw")
   );
 };
+
+const isHistoryPageItem = (value: unknown): value is HistoryPageItem => {
+  if (!isRecord(value) || typeof value.key !== "string" || !isFiniteNumber(value.timestamp)) {
+    return false;
+  }
+  if (value.type === "tournament") return isTournamentHistoryItem(value.data);
+  if (value.type === "match") return isMatchHistoryItem(value.data);
+  return false;
+};
+
+export function classifyHistoryPageResponse(value: unknown): HistoryPageClassification {
+  if (value === undefined) return { state: "initial_loading" };
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.items) ||
+    !value.items.every(isHistoryPageItem) ||
+    typeof value.hasMore !== "boolean" ||
+    (value.nextCursor !== null && typeof value.nextCursor !== "string") ||
+    (value.hasMore ? typeof value.nextCursor !== "string" : value.nextCursor !== null)
+  ) {
+    return { state: "malformed" };
+  }
+  const data = value as HistoryPage;
+  if (data.items.length === 0) return { state: "genuine_empty", data };
+  return { state: data.hasMore ? "ready" : "complete", data };
+}
+
+export function mergeHistoryItems(
+  existing: HistoryPageItem[],
+  incoming: HistoryPageItem[],
+): HistoryPageItem[] {
+  const keys = new Set(existing.map((item) => item.key));
+  return [...existing, ...incoming.filter((item) => !keys.has(item.key))];
+}
 
 const optionalNumberIsValid = (value: unknown) => value === undefined || isFiniteNumber(value);
 

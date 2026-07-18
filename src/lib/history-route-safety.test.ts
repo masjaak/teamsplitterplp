@@ -8,16 +8,17 @@ const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"),
 const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
+const profileSrc = readFileSync(resolve(ROOT, "src/routes/profile.tsx"), "utf-8");
 
 describe("/history route safety", () => {
   it("classifies undefined as loading and renders a local skeleton", () => {
-    expect(historySrc).toContain("classifyHistoryResponse(isLoaded ? queryResult : undefined)");
-    expect(historySrc).toContain('classification.state === "loading"');
+    expect(historySrc).toContain("classifyHistoryPageResponse(isLoaded ? queryResult : undefined)");
+    expect(historySrc).toContain('classification.state === "initial_loading"');
     expect(historySrc).toContain("animate-pulse");
   });
 
   it("uses the genuine-empty copy only for an explicit empty classification", () => {
-    expect(historySrc).toContain('classification.state === "empty"');
+    expect(historySrc).toContain('classification.state === "genuine_empty"');
     expect(historySrc).toContain("Belum ada riwayat pertandingan.");
   });
 
@@ -46,10 +47,6 @@ describe("/history route safety", () => {
 
   it("renders safe fallback for missing role", () => {
     expect(historySrc).toContain('item.role || "—"');
-  });
-
-  it("renders safe fallback for missing mostPlayedRole", () => {
-    expect(historySrc).toContain('mostPlayedRole || "—"');
   });
 
   it("renders safe fallback for missing date", () => {
@@ -83,6 +80,29 @@ describe("/history route safety", () => {
 });
 
 describe("/history query stability", () => {
+  it("uses a bounded paginated path while preserving the legacy query", () => {
+    expect(playerHistorySrc).toContain("export const getPlayerHistoryPage");
+    expect(playerHistorySrc).toContain("DEFAULT_HISTORY_PAGE_SIZE = 20");
+    expect(playerHistorySrc).toContain("MAX_HISTORY_PAGE_SIZE = 50");
+    const paginatedPath = playerHistorySrc.slice(
+      playerHistorySrc.indexOf("export const getPlayerHistoryPage"),
+      playerHistorySrc.indexOf(
+        "// ---------------------------------------------------------------------------\n// Phase 10 — Backfill",
+      ),
+    );
+    expect(paginatedPath).not.toContain(".collect()");
+    expect(playerHistorySrc).toContain("export const getPlayerHistory = query");
+    expect(profileSrc).not.toContain("anyApi.playerHistory.getPlayerHistory,");
+  });
+
+  it("keeps load-more local, single-flight, retryable, and non-destructive", () => {
+    expect(historySrc).toContain("Muat Riwayat Lainnya");
+    expect(historySrc).toContain("Memuat riwayat...");
+    expect(historySrc).toContain("Riwayat berikutnya belum berhasil dimuat.");
+    expect(historySrc).toContain("if (loadMoreStarted.current) return;");
+    expect(historySrc).toContain("mergeHistoryItems");
+  });
+
   it("getPlayerHistory returns empty tournamentHistory and matchHistory arrays when profile is missing", () => {
     expect(playerHistorySrc).toContain("tournamentHistory: []");
     expect(playerHistorySrc).toContain("matchHistory: []");
@@ -114,7 +134,7 @@ describe("/history route error boundary", () => {
 
   it("uses a local boundary without removing the pathname-keyed route boundary", () => {
     expect(historySrc).toContain("<RouteErrorBoundary");
-    expect(historySrc).not.toContain("throw");
+    expect(historySrc).toContain('setLoadMoreState("load_more_error")');
     expect(rootSrc).toContain("<RouteErrorBoundary key={pathname}>");
   });
 });
