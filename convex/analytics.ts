@@ -18,6 +18,8 @@ export const recordEvent = mutation({
     eventId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const clerkUserId = cleanText(identity?.subject, 96) || undefined;
     const eventId = cleanText(args.eventId, 240) || undefined;
     if (eventId) {
       const existing = await ctx.db
@@ -32,7 +34,7 @@ export const recordEvent = mutation({
       path: cleanText(args.path, 120) || "/",
       referrer: cleanText(args.referrer, 160) || undefined,
       anonymousSessionId: cleanText(args.anonymousSessionId, 80) || undefined,
-      clerkUserId: cleanText(args.clerkUserId, 96) || undefined,
+      clerkUserId,
       eventId,
       createdAt: now,
     });
