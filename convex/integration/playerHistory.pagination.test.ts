@@ -94,6 +94,26 @@ describe("paginated member History", () => {
     expect(JSON.stringify(result)).not.toContain("clerk-history-owner-secret");
   });
 
+  it("fails closed when the authenticated identity has ambiguous profile linkage", async () => {
+    const t = createTest();
+    await seedHistory(t, { tournaments: 1 });
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query("profiles")
+        .withIndex("by_clerkUserId", (q) =>
+          q.eq("clerkUserId", "clerk-history-owner-secret"),
+        )
+        .first();
+      if (!profile) throw new Error("test profile missing");
+      const { _id: _profileId, _creationTime: _created, ...duplicate } = profile;
+      await ctx.db.insert("profiles", duplicate);
+    });
+
+    await expect(owner(t).query(api.playerHistory.getPlayerHistoryPage, {})).rejects.toThrow(
+      "Linkage profile History ambigu",
+    );
+  });
+
   it.each([
     [0, 0],
     [1, 1],

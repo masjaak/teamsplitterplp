@@ -277,11 +277,13 @@ export const getPlayerHistoryPage = query({
       Math.max(Math.trunc(args.limit ?? DEFAULT_HISTORY_PAGE_SIZE), 1),
       MAX_HISTORY_PAGE_SIZE,
     );
-    const profile = await ctx.db
+    const profiles = await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-      .first();
-    if (!profile) return { items: [], nextCursor: null, hasMore: false };
+      .take(2);
+    if (profiles.length === 0) return { items: [], nextCursor: null, hasMore: false };
+    if (profiles.length !== 1) throw new ConvexError("Linkage profile History ambigu.");
+    const profile = profiles[0];
 
     const take = limit + 1;
     const [tournaments, matches] = await Promise.all([
