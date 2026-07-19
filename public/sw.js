@@ -19,7 +19,7 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v16";
+const CACHE_VERSION = "v17";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192-v3.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
@@ -202,6 +202,18 @@ function resolveClientUrl(target) {
   }
 }
 
+function resolveNotificationInboxUrl(data) {
+  if (!Object.prototype.hasOwnProperty.call(data, "notificationId")) return null;
+  const notificationId = data.notificationId;
+  if (
+    typeof notificationId === "string" &&
+    /^[A-Za-z0-9_-]{10,80}$/.test(notificationId)
+  ) {
+    return new URL(`/inbox/${notificationId}`, self.location.origin);
+  }
+  return new URL("/inbox", self.location.origin);
+}
+
 function toAbsoluteUrl(value) {
   if (!value || typeof value !== "string") return undefined;
   try {
@@ -361,22 +373,23 @@ self.addEventListener("notificationclick", (event) => {
   const data = event.notification.data || {};
   const payloadTarget = data.url ?? data.targetUrl ?? "/";
   let target = payloadTarget;
-  if (event.action === "open_home") {
+  const inboxUrl = resolveNotificationInboxUrl(data);
+  if (!inboxUrl && event.action === "open_home") {
     target = NOTIFICATION_ACTION_TARGETS.open_home;
-  } else if (event.action === "open_schedule") {
+  } else if (!inboxUrl && event.action === "open_schedule") {
     target = NOTIFICATION_ACTION_TARGETS.open_schedule;
-  } else if (
+  } else if (!inboxUrl && (
     event.action === "open_announcement" ||
     event.action === "open_room" ||
     event.action === "open_match"
-  ) {
+  )) {
     target = payloadTarget;
   }
 
   event.waitUntil(
     (async () => {
       await clearWorkerBadge();
-      const targetUrl = resolveClientUrl(target);
+      const targetUrl = inboxUrl ?? resolveClientUrl(target);
       const allClients = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,

@@ -764,8 +764,8 @@ export default defineSchema({
   // Phase 5 — Native Web Push subscriptions.
   // One row per (clerkUserId, endpoint). Endpoint is the browser push
   // service URL which uniquely identifies a device's subscription.
-  // Upserted on opt-in, deleted on opt-out OR if web-push returns 410
-  // (subscription expired/revoked). Admin fan-out reads all rows + sends.
+  // Upserted on opt-in and deactivated on opt-out or a 410 response
+  // (subscription expired/revoked). Historical rows are not deleted.
   // ---------------------------------------------------------------------------
   pushSubscriptions: defineTable({
     clerkUserId: v.string(),
@@ -820,6 +820,19 @@ export default defineSchema({
     createdAt: v.number(),
     readAt: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
+    pushDeliveryStatus: v.optional(
+      v.union(
+        v.literal("queued"),
+        v.literal("no_subscription"),
+        v.literal("sent"),
+        v.literal("partial_failure"),
+        v.literal("failed"),
+      ),
+    ),
+    pushSubscriptionsFound: v.optional(v.number()),
+    pushSentCount: v.optional(v.number()),
+    pushFailedCount: v.optional(v.number()),
+    pushLastAttemptAt: v.optional(v.number()),
   })
     .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
     .index("by_recipient_readAt_createdAt", ["recipientClerkUserId", "readAt", "createdAt"])

@@ -59,6 +59,10 @@ export const deliverNotification = internalAction({
       { recipientClerkUserId: notification.recipientClerkUserId },
     )) as SubscriptionForDelivery[];
     if (subscriptions.length === 0) {
+      await ctx.runMutation(internal.notifications._internalRefreshDispatchSummary, {
+        notificationId,
+        noSubscription: true,
+      });
       return { subscriptionsFound: 0, sent: 0, failed: 0 };
     }
 
@@ -131,6 +135,9 @@ export const deliverNotification = internalAction({
         });
       }
     }
+    await ctx.runMutation(internal.notifications._internalRefreshDispatchSummary, {
+      notificationId,
+    });
     return { subscriptionsFound: subscriptions.length, sent, failed };
   },
 });

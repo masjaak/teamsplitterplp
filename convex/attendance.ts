@@ -12,7 +12,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import { requireCurrentClerkUserId } from "./authz";
+import { isEligibleMemberProfile, requireCurrentClerkUserId } from "./authz";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
 import { toAdminAttendanceRow } from "./dataStrip";
 
@@ -302,6 +302,26 @@ export const _internalGetRsvpYesSubscribers = internalQuery({
       }
     }
     return subs;
+  },
+});
+
+export const _internalGetRsvpYesRecipients = internalQuery({
+  args: { roomId: v.id("rooms") },
+  handler: async (ctx, { roomId }) => {
+    const responses = await ctx.db
+      .query("tournamentResponses")
+      .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
+      .collect();
+    const recipients = new Set<string>();
+    for (const response of responses) {
+      if (response.response !== "yes") continue;
+      const profile = await ctx.db
+        .query("profiles")
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", response.clerkUserId))
+        .unique();
+      if (isEligibleMemberProfile(profile)) recipients.add(response.clerkUserId);
+    }
+    return [...recipients];
   },
 });
 

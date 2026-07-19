@@ -28,6 +28,7 @@ export type PlpNotificationPayload = {
   vibrate?: number[];
   actions?: PlpNotificationAction[];
   data?: {
+    notificationId?: string;
     url?: string;
     targetUrl?: string;
     platform?: string;

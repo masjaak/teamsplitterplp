@@ -155,6 +155,85 @@ describe("Notification Center Stage 1 persistence and authorization", () => {
     expect(result.pushQueued).toBe(true);
   });
 
+  it("creates one Inbox row per eligible announcement recipient in one idempotent commit", async () => {
+    const t = createTest();
+    await seedEligibleProfile(t, "user-a", "user-a");
+    await seedEligibleProfile(t, "user-b", "user-b");
+    await seedAdmin(t);
+
+    const input = {
+      adminToken: ADMIN_TOKEN,
+      title: "Jadwal komunitas diperbarui",
+      body: "Buka Inbox untuk membaca pengumuman terbaru.",
+      idempotencyKey: "announcement-stage1-1",
+    };
+    const first = await t.mutation(anyApi.notifications._internalCreateAnnouncement, input);
+    const retry = await t.mutation(anyApi.notifications._internalCreateAnnouncement, input);
+    const state = await t.run(async (ctx) => ({
+      announcements: await ctx.db.query("pushAnnouncements").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+
+    expect(first).toMatchObject({ recipientCount: 2, inboxCreated: 2, pushQueued: 2 });
+    expect(retry).toMatchObject({ recipientCount: 2, inboxCreated: 0, pushQueued: 0 });
+    expect(state.announcements).toHaveLength(1);
+    expect(state.notifications).toHaveLength(2);
+    expect(new Set(state.notifications.map((row) => row.recipientClerkUserId))).toEqual(
+      new Set(["user-a", "user-b"]),
+    );
+    expect(state.scheduled).toHaveLength(2);
+  });
+
+  it("rejects an arbitrary announcement link before any Inbox write", async () => {
+    const t = createTest();
+    await seedEligibleProfile(t, "user-a", "user-a");
+    await seedAdmin(t);
+    await expect(
+      t.mutation(anyApi.notifications._internalCreateAnnouncement, {
+        adminToken: ADMIN_TOKEN,
+        title: "Tautan tidak aman",
+        body: "Payload ini tidak boleh tersimpan.",
+        link: "https://evil.example/steal",
+        idempotencyKey: "announcement-invalid-link",
+      }),
+    ).rejects.toThrow("route internal");
+    const rows = await t.run((ctx) => ctx.db.query("userNotifications").collect());
+    expect(rows).toHaveLength(0);
+  });
+
+  it("resolves an eligible Room reminder recipient without requiring a subscription", async () => {
+    const t = createTest();
+    await seedEligibleProfile(t, "user-no-push", "user-no-push");
+    const roomId = await t.run(async (ctx) => {
+      const now = Date.now();
+      const id = await ctx.db.insert("rooms", {
+        roomCode: "ROOM-NO-PUSH",
+        title: "Room tanpa push",
+        status: "Open",
+        matchTime: "20.00",
+        registrationDeadline: "19.00",
+        maxPlayers: 10,
+        closedMessage: "Ditutup",
+        matchAt: new Date(now + 30 * 60 * 1000).toISOString(),
+        timezoneLabel: "WIB",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.insert("tournamentResponses", {
+        clerkUserId: "user-no-push",
+        roomId: id,
+        response: "yes",
+        createdAt: now,
+        updatedAt: now,
+      });
+      return id;
+    });
+    expect(
+      await t.query(anyApi.attendance._internalGetRsvpYesRecipients, { roomId }),
+    ).toEqual(["user-no-push"]);
+  });
+
   it("rejects signed-out reads and hides another user's notification", async () => {
     const t = createTest();
     await seedEligibleProfile(t, "user-a", "user-a");
@@ -326,5 +405,31 @@ describe("Notification delivery state machine", () => {
     expect(JSON.stringify(deliveries)).not.toContain("push.example.test");
     expect(JSON.stringify(deliveries)).not.toContain("public-key-secret");
     expect(JSON.stringify(deliveries)).not.toContain("auth-secret");
+  });
+
+  it("persists a no-subscription delivery summary without exposing it to the member", async () => {
+    const t = createTest();
+    await seedEligibleProfile(t, "user-owner", "owner");
+    const { notificationId } = await t.mutation(
+      anyApi.notifications._internalCreate,
+      notificationInput("user-owner", "delivery:no-subscription"),
+    );
+    await t.mutation(anyApi.notifications._internalRefreshDispatchSummary, {
+      notificationId,
+      noSubscription: true,
+    });
+    const stored = await t.run((ctx) => ctx.db.get(notificationId));
+    const detail = await owner(t, "user-owner").query(anyApi.notifications.getMine, {
+      notificationId,
+    });
+
+    expect(stored).toMatchObject({
+      pushDeliveryStatus: "no_subscription",
+      pushSubscriptionsFound: 0,
+      pushSentCount: 0,
+      pushFailedCount: 0,
+    });
+    expect(JSON.stringify(detail)).not.toContain("pushDelivery");
+    expect(JSON.stringify(detail)).not.toContain("pushSubscriptionsFound");
   });
 });

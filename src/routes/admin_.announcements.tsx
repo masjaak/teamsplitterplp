@@ -90,6 +90,9 @@ type PushActionResult = {
   removedOrInactive: number;
   success: number;
   failure: number;
+  inboxCreated: number | boolean;
+  pushQueued: number | boolean;
+  subscriptionsFound: number;
 };
 
 function AnnouncementsPanel() {
@@ -122,6 +125,8 @@ function AnnouncementsPanel() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const pendingTestKey = useRef<string | null>(null);
+  const pendingBroadcastKey = useRef<string | null>(null);
 
   const generateUploadUrl = useMutation(anyApi.push.generateAnnouncementImageUploadUrl);
   // Convex client for the imperative `query()` call inside the upload
@@ -195,19 +200,16 @@ function AnnouncementsPanel() {
     if (!adminToken) return;
     setBusy(true);
     try {
+      pendingTestKey.current ??= crypto.randomUUID();
       const result = (await sendAdminTestToSelf({
         adminToken,
         clerkUserId: user.id,
+        idempotencyKey: pendingTestKey.current,
       })) as Omit<PushActionResult, "pushRecipients">;
-      if (!result.configured) {
-        toast.warning("Push native belum aktif karena VAPID belum diset.");
-      } else if (result.recipients === 0) {
-        toast.warning(
-          "Lu belum aktifin notifikasi di device manapun. Buka /profile dulu, opt-in, baru test.",
-        );
-      } else {
-        toast.success(`Test sent. ${result.sent}/${result.attempted} device berhasil.`);
-      }
+      toast.success(
+        `Inbox dibuat: ${result.inboxCreated}. Push antre: ${result.pushQueued}. Device ditemukan: ${result.subscriptionsFound}. Push terkirim: ${result.sent}. Push gagal: ${result.failed}.`,
+      );
+      pendingTestKey.current = null;
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal test notifikasi."));
     } finally {
@@ -229,24 +231,19 @@ function AnnouncementsPanel() {
       return;
     setBusy(true);
     try {
+      pendingBroadcastKey.current ??= crypto.randomUUID();
       const result = (await sendToAll({
         adminToken,
         title: title.trim(),
         body: body.trim(),
         link: link.trim() || undefined,
         imageUrl: imageUrl.trim() || undefined,
+        idempotencyKey: pendingBroadcastKey.current,
       })) as PushActionResult;
-      if (!result.configured) {
-        toast.success(
-          "Announcement tersimpan dan muncul di Home member. Push native belum aktif karena VAPID belum diset.",
-        );
-      } else if (result.pushRecipients === 0) {
-        toast.success("Announcement tersimpan. Belum ada device yang opt-in notifikasi.");
-      } else {
-        toast.success(
-          `Announcement tersimpan. Push terkirim ke ${result.sent} device, gagal ${result.failed}.`,
-        );
-      }
+      toast.success(
+        `Inbox dibuat: ${result.inboxCreated}. Push antre: ${result.pushQueued}. Device ditemukan: ${result.subscriptionsFound}. Push terkirim: ${result.sent}. Push gagal: ${result.failed}.`,
+      );
+      pendingBroadcastKey.current = null;
       reset();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Broadcast gagal."));
@@ -339,16 +336,16 @@ function AnnouncementsPanel() {
 
         <label className="block">
           <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Link (opsional)
+            Route internal (opsional)
           </p>
           <input
             value={link}
             onChange={(e) => setLink(e.target.value)}
-            placeholder="/room/pakloginpakseason3 atau https://..."
+            placeholder="/room/pakloginpakseason3, /upcoming-event, atau /profile"
             className="soft-input mt-1.5 w-full"
           />
           <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
-            Member tap notif → buka link ini.
+            Hanya route internal terkontrol. Push tetap membuka detail Inbox terlebih dahulu.
           </p>
         </label>
 
@@ -403,7 +400,7 @@ function AnnouncementsPanel() {
             </label>
           )}
           <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
-            Dipakai sebagai banner rich notification Android. iOS tetap payload bersih.
+            Dipakai pada announcement di aplikasi. Payload push tetap ringkas.
           </p>
         </div>
 

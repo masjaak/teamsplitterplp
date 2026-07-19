@@ -8,19 +8,17 @@
 // this lives in a separate file with the "use node" directive.
 //
 // Failure handling:
-//   - 404 / 410 → subscription is dead, delete from DB
+//   - 404 / 410 → subscription is dead, mark inactive in DB
 //   - other errors → counted as failure but kept (transient network)
 
 import { ConvexError, v } from "convex/values";
 import webpush from "web-push";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { requireCurrentClerkUserId } from "./authz";
-import { mapWebPushError } from "../src/lib/push-error-reason";
 import type { Id } from "./_generated/dataModel";
+import { requireCurrentClerkUserId } from "./authz";
 import {
   PLP_ANDROID_NOTIFICATION_DEFAULTS,
-  buildAndroidNotificationPayload,
   buildIosNotificationPayload,
   isIosLike,
   isValidNotificationImageUrl,
@@ -49,6 +47,10 @@ function getPushConfig(): PushConfig {
 
 function configureVapid(config: Extract<PushConfig, { configured: true }>) {
   webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+}
+
+function legacyIdempotencyKey(prefix: string) {
+  return `${prefix}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }
 
 type PushPayload = PlpNotificationPayload;
@@ -84,10 +86,37 @@ type PushSelfResult = PushDeliverySummary & {
 
 type BroadcastResult = PushSelfResult & {
   pushRecipients: number;
+  inboxCreated: number;
+  pushQueued: number;
+  subscriptionsFound: number;
 };
 
-type AnnouncementAudienceStats = {
-  targetMembers: number;
+type PersistentTestResult = PushSelfResult & {
+  notificationId: Id<"userNotifications">;
+  inboxCreated: boolean;
+  pushQueued: boolean;
+  subscriptionsFound: number;
+};
+
+type AdminTestCreation = {
+  notificationId: Id<"userNotifications">;
+  inboxCreated: boolean;
+  pushQueued: boolean;
+  subscriptionsFound: number;
+};
+
+type AnnouncementCreation = {
+  announcementId: Id<"pushAnnouncements">;
+  recipientCount: number;
+  inboxCreated: number;
+  pushQueued: number;
+  notificationIds: Id<"userNotifications">[];
+};
+
+type NotificationDeliveryResult = {
+  subscriptionsFound: number;
+  sent: number;
+  failed: number;
 };
 
 function withPlpDefaults(payload: PushPayload, target?: RawPushSubscription): PushPayload {
@@ -116,28 +145,6 @@ function withPlpDefaults(payload: PushPayload, target?: RawPushSubscription): Pu
     return buildIosNotificationPayload(androidPayload);
   }
   return androidPayload;
-}
-
-function buildAnnouncementPayload(args: {
-  announcementId: string;
-  title: string;
-  body: string;
-  link?: string;
-  imageUrl?: string;
-  target?: RawPushSubscription;
-}): PushPayload {
-  const targetUrl = args.link || "/member/home";
-  return withPlpDefaults(
-    buildAndroidNotificationPayload({
-      type: "announcement",
-      title: args.title,
-      body: args.body,
-      targetUrl,
-      imageUrl: args.imageUrl,
-      tagId: args.announcementId,
-    }),
-    args.target,
-  );
 }
 
 async function sendOne(
@@ -256,74 +263,35 @@ export const sendAdminTestPushToSelf = action({
   args: {
     adminToken: v.string(),
     clerkUserId: v.string(),
+    idempotencyKey: v.optional(v.string()),
   },
-  handler: async (ctx, { adminToken, clerkUserId }): Promise<PushSelfResult> => {
-    await ctx.runQuery(internal.push._internalValidateAdminToken, {
-      adminToken,
-    });
-
-    const subs = (await ctx.runQuery(internal.push._internalGetMySubscriptions, {
-      clerkUserId,
-    })) as RawPushSubscription[];
-    const config = getPushConfig();
-    if (!config.configured) {
-      return {
-        configured: false,
-        reason: config.reason,
-        recipients: subs.length,
-        attempted: 0,
-        sent: 0,
-        failed: 0,
-        removedOrInactive: 0,
-        success: 0,
-        failure: 0,
-      };
-    }
-
-    configureVapid(config);
-
-    const basePayload = {
-      title: "Pak, Ada Info Baru Buat Mabar",
-      body: "Kalau notif ini rapi tanpa frame putih kosong, berarti iOS aman.",
-      icon: "/icons/plp-icon-192-v3.png",
-      badge: "/icons/plp-badge-96.png",
-      tag: "plp-test-notification",
-      renotify: true,
-      requireInteraction: true,
-      vibrate: [200, 100, 200],
-      data: {
-        url: "/member/home",
-        targetUrl: "/member/home",
+  handler: async (
+    ctx,
+    { adminToken, clerkUserId, idempotencyKey },
+  ): Promise<PersistentTestResult> => {
+    const result = (await ctx.runMutation(
+      internal.notifications._internalCreateAdminTestNotification,
+      {
+        adminToken,
+        recipientClerkUserId: clerkUserId,
+        idempotencyKey: idempotencyKey ?? legacyIdempotencyKey("admin-test"),
       },
-    } satisfies PushPayload;
-
-    let success = 0;
-    let failure = 0;
-    let removedOrInactive = 0;
-    for (const sub of subs) {
-      const payload = withPlpDefaults(basePayload, sub);
-      const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
-      if (result.ok) success += 1;
-      else {
-        failure += 1;
-        if (result.gone) removedOrInactive += 1;
-      }
-      await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
-        endpoint: sub.endpoint,
-        ok: result.ok,
-        gone: result.gone,
-        failureReason: result.error,
-      });
-    }
+    )) as AdminTestCreation;
+    const delivery = (await ctx.runAction(internal.notificationActions.deliverNotification, {
+      notificationId: result.notificationId,
+    })) as NotificationDeliveryResult;
+    const config = getPushConfig();
     return {
-      configured: true,
-      recipients: subs.length,
-      attempted: subs.length,
-      sent: success,
-      failed: failure,
-      removedOrInactive,
-      success,
-      failure,
+      configured: config.configured,
+      reason: config.configured ? undefined : config.reason,
+      recipients: delivery.subscriptionsFound,
+      attempted: delivery.subscriptionsFound,
+      sent: delivery.sent,
+      failed: delivery.failed,
+      removedOrInactive: 0,
+      success: delivery.sent,
+      failure: delivery.failed,
+      ...result,
     };
   },
 });
@@ -339,14 +307,12 @@ export const sendPushToAllMembers = action({
     body: v.string(),
     link: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
+    idempotencyKey: v.optional(v.string()),
   },
-  handler: async (ctx, { adminToken, title, body, link, imageUrl }): Promise<BroadcastResult> => {
-    // Validate admin via internal query (actions can't call requireAdmin
-    // directly because requireAdmin needs ctx.db).
-    await ctx.runQuery(internal.push._internalValidateAdminToken, {
-      adminToken,
-    });
-
+  handler: async (
+    ctx,
+    { adminToken, title, body, link, imageUrl, idempotencyKey },
+  ): Promise<BroadcastResult> => {
     if (!title.trim()) throw new ConvexError("Judul kosong.");
     if (!body.trim()) throw new ConvexError("Pesan kosong.");
     if (title.length > 100) throw new ConvexError("Judul max 100 karakter.");
@@ -356,102 +322,48 @@ export const sendPushToAllMembers = action({
       throw new ConvexError("URL gambar harus berupa https://... atau path publik /images/...");
     }
 
-    const allSubs = (await ctx.runQuery(
-      internal.push._internalListAllSubscriptions,
-      {},
-    )) as RawPushSubscription[];
-    const audience = (await ctx.runQuery(
-      internal.push._internalGetAnnouncementAudienceStats,
-      {},
-    )) as AnnouncementAudienceStats;
-    const config = getPushConfig();
-
-    const announcementId = (await ctx.runMutation(internal.push._internalLogAnnouncement, {
+    const created = (await ctx.runMutation(internal.notifications._internalCreateAnnouncement, {
+      adminToken,
       title,
       body,
       link,
       imageUrl: cleanImageUrl || undefined,
-      sentBy: undefined,
-      recipientCount: audience.targetMembers,
-      successCount: 0,
-      failureCount: 0,
-    })) as Id<"pushAnnouncements">;
-
-    let success = 0;
-    let failure = 0;
-    let removedOrInactive = 0;
-    if (config.configured && allSubs.length > 0) {
-      configureVapid(config);
-      for (const sub of allSubs) {
-        const payload = buildAnnouncementPayload({
-          announcementId,
-          title,
-          body,
-          link,
-          imageUrl: cleanImageUrl,
-          target: sub,
-        });
-        const result = await sendOne(sub.endpoint, sub.p256dh, sub.auth, payload);
-        if (result.ok) success += 1;
-        else {
-          failure += 1;
-          if (result.gone) removedOrInactive += 1;
-        }
-        await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
-          endpoint: sub.endpoint,
-          ok: result.ok,
-          gone: result.gone,
-          failureReason: result.error,
-        });
-        // Per-recipient audit log — admin sees who failed and why.
-        // Endpoint URL is fingerprinted (last 8 chars) so a device-
-        // identifying push URL never lands in user-visible logs.
-        const fingerprint = sub.endpoint.slice(-8);
-        if (result.ok) {
-          await ctx.runMutation(internal.push._internalLogDelivery, {
-            announcementId,
-            clerkUserId: sub.clerkUserId,
-            memberName: sub.memberName,
-            deviceLabel: sub.deviceLabel,
-            endpointFingerprint: fingerprint,
-            status: "delivered",
-          });
-        } else {
-          const verdict = mapWebPushError(
-            result.statusCode,
-            result.errorMessage ?? "",
-          );
-          await ctx.runMutation(internal.push._internalLogDelivery, {
-            announcementId,
-            clerkUserId: sub.clerkUserId,
-            memberName: sub.memberName,
-            deviceLabel: sub.deviceLabel,
-            endpointFingerprint: fingerprint,
-            status: "failed",
-            errorCode: verdict.errorCode,
-            errorMessage: verdict.reason,
-          });
-        }
-      }
+      idempotencyKey: idempotencyKey ?? legacyIdempotencyKey("announcement"),
+    })) as AnnouncementCreation;
+    let subscriptionsFound = 0;
+    let sent = 0;
+    let failed = 0;
+    for (const notificationId of created.notificationIds) {
+      const delivery = (await ctx.runAction(internal.notificationActions.deliverNotification, {
+        notificationId,
+      })) as NotificationDeliveryResult;
+      subscriptionsFound += delivery.subscriptionsFound;
+      sent += delivery.sent;
+      failed += delivery.failed;
     }
-
-    await ctx.runMutation(internal.push._internalUpdateAnnouncementDelivery, {
-      announcementId,
-      successCount: success,
-      failureCount: failure,
-    });
+    if (created.notificationIds.length > 0) {
+      await ctx.runMutation(internal.push._internalUpdateAnnouncementDelivery, {
+        announcementId: created.announcementId,
+        successCount: sent,
+        failureCount: failed,
+      });
+    }
+    const config = getPushConfig();
 
     return {
       configured: config.configured,
       reason: config.configured ? undefined : config.reason,
-      recipients: audience.targetMembers,
-      pushRecipients: allSubs.length,
-      attempted: config.configured ? allSubs.length : 0,
-      sent: success,
-      failed: failure,
-      removedOrInactive,
-      success,
-      failure,
+      recipients: created.recipientCount,
+      pushRecipients: subscriptionsFound,
+      attempted: subscriptionsFound,
+      sent,
+      failed,
+      removedOrInactive: 0,
+      success: sent,
+      failure: failed,
+      inboxCreated: created.inboxCreated,
+      pushQueued: created.pushQueued,
+      subscriptionsFound,
     };
   },
 });

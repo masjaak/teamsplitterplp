@@ -145,11 +145,59 @@ async function createNotification(ctx: MutationCtx, input: CreateNotificationInp
     dedupeKey,
     createdAt,
     expiresAt: input.expiresAt,
+    pushDeliveryStatus: "queued",
   });
   await ctx.scheduler.runAfter(0, internal.notificationActions.deliverNotification, {
     notificationId,
   });
   return { notificationId, created: true as const };
+}
+
+function resolveAnnouncementAction(link: string | undefined): {
+  link?: string;
+  actionType: CreateNotificationInput["actionType"];
+  actionReference?: string;
+} {
+  const clean = link?.trim();
+  if (!clean || clean === "/" || clean === "/home" || clean === "/member/home") {
+    return { link: clean, actionType: "open_inbox" };
+  }
+  const room = clean.match(/^\/room\/([A-Za-z0-9][A-Za-z0-9._:-]{0,119})$/);
+  if (room) return { link: clean, actionType: "open_room", actionReference: room[1] };
+  if (clean === "/upcoming-event") return { link: clean, actionType: "open_event" };
+  if (clean === "/profile") return { link: clean, actionType: "open_profile" };
+  throw new ConvexError("Tujuan announcement harus berupa route internal yang didukung.");
+}
+
+async function createAuthorizedAdminTest(
+  ctx: MutationCtx,
+  args: { recipientClerkUserId: string; idempotencyKey: string },
+) {
+  const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
+  const result = await createNotification(ctx, {
+    recipientClerkUserId: args.recipientClerkUserId,
+    type: "system",
+    title: "Test Notifikasi Pak Login Pak",
+    body: "Notifikasi ini digunakan untuk memastikan Inbox dan push perangkatmu bekerja.",
+    priority: "normal",
+    actionType: "open_inbox",
+    sourceType: "admin_test",
+    sourceReference: idempotencyKey,
+    dedupeKey: `admin-test:${idempotencyKey}`,
+  });
+  const subscriptionsFound = await ctx.db
+    .query("pushSubscriptions")
+    .withIndex("by_clerkUserId", (q) =>
+      q.eq("clerkUserId", args.recipientClerkUserId.trim()),
+    )
+    .filter((q) => q.neq(q.field("isActive"), false))
+    .take(50);
+  return {
+    notificationId: result.notificationId,
+    inboxCreated: result.created,
+    pushQueued: result.created,
+    subscriptionsFound: subscriptionsFound.length,
+  };
 }
 
 function projectListRow(row: Doc<"userNotifications">) {
@@ -185,29 +233,96 @@ export const createAdminTestNotification = mutation({
     recipientClerkUserId: v.string(),
     idempotencyKey: v.string(),
   },
-  handler: async (ctx, { adminToken, recipientClerkUserId, idempotencyKey }) => {
-    await requireAdmin(ctx, adminToken);
-    const result = await createNotification(ctx, {
-      recipientClerkUserId,
-      type: "system",
-      title: "Test Notifikasi Pak Login Pak",
-      body: "Notifikasi ini digunakan untuk memastikan Inbox dan push perangkatmu bekerja.",
-      priority: "normal",
-      actionType: "open_inbox",
-      sourceType: "admin_test",
-      sourceReference: idempotencyKey,
-      dedupeKey: `admin-test:${idempotencyKey}`,
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    return createAuthorizedAdminTest(ctx, args);
+  },
+});
+
+export const _internalCreateAdminTestNotification = internalMutation({
+  args: {
+    adminToken: v.string(),
+    recipientClerkUserId: v.string(),
+    idempotencyKey: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    return createAuthorizedAdminTest(ctx, args);
+  },
+});
+
+export const _internalCreateAnnouncement = internalMutation({
+  args: {
+    adminToken: v.string(),
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    idempotencyKey: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
+    const existing = await ctx.db
+      .query("pushAnnouncements")
+      .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
+      .first();
+    if (existing) {
+      return {
+        announcementId: existing._id,
+        recipientCount: existing.recipientCount,
+        inboxCreated: 0,
+        pushQueued: 0,
+        notificationIds: [] as Id<"userNotifications">[],
+      };
+    }
+
+    const title = requiredText(args.title, "Judul", 100);
+    const body = requiredText(args.body, "Isi", 300);
+    const action = resolveAnnouncementAction(args.link);
+    const profiles = await ctx.db.query("profiles").collect();
+    const recipientClerkUserIds = [
+      ...new Set(
+        profiles
+          .filter((profile) => isEligibleMemberProfile(profile))
+          .map((profile) => profile.clerkUserId),
+      ),
+    ];
+    const announcementId = await ctx.db.insert("pushAnnouncements", {
+      title,
+      body,
+      link: action.link,
+      imageUrl: args.imageUrl,
+      recipientCount: recipientClerkUserIds.length,
+      successCount: 0,
+      failureCount: 0,
+      idempotencyKey,
+      sentAt: Date.now(),
     });
-    const subscriptionsFound = await ctx.db
-      .query("pushSubscriptions")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", recipientClerkUserId.trim()))
-      .filter((q) => q.neq(q.field("isActive"), false))
-      .take(50);
+    let inboxCreated = 0;
+    const notificationIds: Id<"userNotifications">[] = [];
+    for (const recipientClerkUserId of recipientClerkUserIds) {
+      const created = await createNotification(ctx, {
+        recipientClerkUserId,
+        type: "announcement",
+        title,
+        body,
+        priority: "normal",
+        actionType: action.actionType,
+        actionReference: action.actionReference,
+        sourceType: "announcement",
+        sourceReference: String(announcementId),
+        dedupeKey: `announcement:${announcementId}`,
+      });
+      if (created.created) inboxCreated += 1;
+      if (created.created) notificationIds.push(created.notificationId);
+    }
     return {
-      notificationId: result.notificationId,
-      inboxCreated: result.created,
-      pushQueued: result.created,
-      subscriptionsFound: subscriptionsFound.length,
+      announcementId,
+      recipientCount: recipientClerkUserIds.length,
+      inboxCreated,
+      pushQueued: inboxCreated,
+      notificationIds,
     };
   },
 });
@@ -401,6 +516,51 @@ export const _internalCompleteDelivery = internalMutation({
       failureCategory,
       sentAt: status === "sent" ? now : undefined,
       failedAt: status === "failed" || status === "subscription_expired" ? now : undefined,
+    });
+    return null;
+  },
+});
+
+export const _internalRefreshDispatchSummary = internalMutation({
+  args: {
+    notificationId: v.id("userNotifications"),
+    noSubscription: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { notificationId, noSubscription }) => {
+    const notification = await ctx.db.get(notificationId);
+    if (!notification) return null;
+    if (noSubscription) {
+      await ctx.db.patch(notificationId, {
+        pushDeliveryStatus: "no_subscription",
+        pushSubscriptionsFound: 0,
+        pushSentCount: 0,
+        pushFailedCount: 0,
+        pushLastAttemptAt: Date.now(),
+      });
+      return null;
+    }
+    const rows = await ctx.db
+      .query("notificationDeliveries")
+      .withIndex("by_notification", (q) => q.eq("notificationId", notificationId))
+      .collect();
+    const sent = rows.filter((row) => row.status === "sent").length;
+    const failed = rows.filter(
+      (row) => row.status === "failed" || row.status === "subscription_expired",
+    ).length;
+    const pushDeliveryStatus =
+      rows.length === 0 || rows.some((row) => row.status === "queued")
+        ? ("queued" as const)
+        : sent === rows.length
+          ? ("sent" as const)
+          : failed === rows.length
+            ? ("failed" as const)
+            : ("partial_failure" as const);
+    await ctx.db.patch(notificationId, {
+      pushDeliveryStatus,
+      pushSubscriptionsFound: rows.length,
+      pushSentCount: sent,
+      pushFailedCount: failed,
+      pushLastAttemptAt: Date.now(),
     });
     return null;
   },
