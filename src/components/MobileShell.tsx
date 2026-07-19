@@ -17,8 +17,9 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { History, Home, MapPin, User, Users } from "lucide-react";
+import { Bell, History, Home, MapPin, User, Users } from "lucide-react";
 import { InAppNotificationPopup } from "./InAppNotificationPopup";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import {
   clearPlpAppBadge,
   hasSeenInAppNotification,
@@ -26,6 +27,11 @@ import {
   setPlpAppBadge,
 } from "@/lib/in-app-notifications";
 import { resolveMemberTab, type MemberTab } from "@/lib/member-shell";
+import {
+  formatUnreadBadge,
+  unreadInboxLabel,
+  type UnreadSummary,
+} from "@/lib/notification-center";
 
 type TabSpec = {
   id: MemberTab;
@@ -53,6 +59,13 @@ export function MobileShell({ children }: { children: ReactNode }) {
 
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
       <div className="min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <header className="sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-full max-w-2xl items-center justify-end px-4">
+            <RouteErrorBoundary fallback={null}>
+              <InboxBell />
+            </RouteErrorBoundary>
+          </div>
+        </header>
         {children}
       </div>
 
@@ -94,6 +107,28 @@ export function MobileShell({ children }: { children: ReactNode }) {
         </ul>
       </nav>
     </>
+  );
+}
+
+function InboxBell() {
+  const summary = useQuery(anyApi.notifications.unreadSummary, {}) as UnreadSummary | undefined;
+  const current = summary ?? { count: 0, capped: false };
+  const badge = formatUnreadBadge(current);
+
+  return (
+    <Link
+      to="/inbox"
+      preload={false}
+      aria-label={unreadInboxLabel(current)}
+      className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+    >
+      <Bell className="h-5 w-5" aria-hidden />
+      {badge ? (
+        <span className="absolute right-0 top-0 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+          {badge}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

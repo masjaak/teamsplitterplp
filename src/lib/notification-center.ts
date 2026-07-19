@@ -114,3 +114,18 @@ export function resolveNotificationAction(
 export function isSafeNotificationId(value: string) {
   return /^[A-Za-z0-9_-]{10,80}$/.test(value);
 }
+
+export type UnreadSummary = { count: number; capped: boolean };
+
+export function formatUnreadBadge(summary: UnreadSummary) {
+  if (summary.count <= 0) return null;
+  return summary.capped || summary.count > 99 ? "99+" : String(summary.count);
+}
+
+export function unreadInboxLabel(summary: UnreadSummary) {
+  if (summary.count <= 0) return "Buka Inbox";
+  if (summary.capped || summary.count > 99) {
+    return "Buka Inbox, lebih dari 99 notifikasi belum dibaca";
+  }
+  return `Buka Inbox, ${summary.count} notifikasi belum dibaca`;
+}
