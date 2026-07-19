@@ -111,4 +111,10 @@ describe("password recovery UI contract", () => {
     expect(rootSource).toContain("<SignIn");
     expect(rootSource).toContain("<SignUp");
   });
+
+  it("does not apply the Clerk username DOM patch to the recovery email field", () => {
+    expect(rootSource).toContain(
+      "{!showPasswordRecovery && <ClerkIdentifierInputPatch />}",
+    );
+  });
 });

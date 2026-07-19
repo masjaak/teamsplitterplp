@@ -533,7 +533,7 @@ function AuthPage({
     <>
       {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
       <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
-        <ClerkIdentifierInputPatch />
+        {!showPasswordRecovery && <ClerkIdentifierInputPatch />}
         <div className="w-full max-w-md">
           <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
             <img
