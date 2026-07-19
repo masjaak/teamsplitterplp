@@ -6,7 +6,7 @@ const rootRouteSource = readFileSync(new URL("../routes/__root.tsx", import.meta
 describe("root public route error boundaries", () => {
   it("keeps public marketing routes inside an error boundary without the portal gate", () => {
     const publicBranchStart = rootRouteSource.indexOf(
-      "isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute",
+      "isPublicRoomRoute ||\n                isAdminRoute ||\n                isPublicMarketingRoute ||\n                isAuthCallbackRoute",
     );
     expect(publicBranchStart).toBeGreaterThan(-1);
 
@@ -33,18 +33,16 @@ describe("root public route error boundaries", () => {
   });
 
   it("keeps signed-in auth pages out of the member profile gate", () => {
-    const signedInBranchStart = rootRouteSource.indexOf('<Show when="signed-in">');
-    expect(signedInBranchStart).toBeGreaterThan(-1);
-    const signedInBranch = rootRouteSource.slice(
-      signedInBranchStart,
-      rootRouteSource.indexOf('<Show when="signed-out">', signedInBranchStart),
+    const authPageBranch = rootRouteSource.indexOf(
+      "isAuthPath(pathname) && !isAuthCallbackRoute ? (",
     );
-
-    expect(signedInBranch).toContain("isAuthPath(pathname) ? (");
-    expect(signedInBranch).toContain("<SignedInAuthPageRedirect target={authRedirectTarget} />");
-    expect(
-      signedInBranch.indexOf("<SignedInAuthPageRedirect target={authRedirectTarget} />"),
-    ).toBeLessThan(signedInBranch.indexOf("<SignedInWithProfileGate />"));
+    const signedInBranch = rootRouteSource.indexOf(
+      '<Show when="signed-in" treatPendingAsSignedOut={false}>',
+    );
+    expect(authPageBranch).toBeGreaterThan(-1);
+    expect(signedInBranch).toBeGreaterThan(authPageBranch);
+    expect(rootRouteSource).toContain("<ExistingSessionRedirect destination={signInRedirect} />");
+    expect(rootRouteSource).toContain("<SignedInWithProfileGate />");
   });
 
   it("uses the plain Convex provider only for public/admin/auth-card routes", () => {

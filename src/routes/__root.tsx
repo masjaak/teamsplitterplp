@@ -4,7 +4,11 @@ import {
   Show,
   SignIn,
   SignUp,
+  TaskChooseOrganization,
+  TaskResetPassword,
+  TaskSetupMFA,
   useAuth,
+  useSession,
   useUser,
 } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -54,6 +58,7 @@ import {
   type MemberVerificationState,
 } from "../lib/member-status";
 import { resolveMemberTab } from "../lib/member-shell";
+import { resolveSessionGateState } from "../lib/auth-session-lifecycle";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
 // hides its built-in header, so the <SignIn>/<SignUp> form blends into
@@ -424,32 +429,9 @@ function RootComponent() {
           </RouteErrorBoundary>
         )
       )}
-      {hydrationPhase === "auth-ready" && bootState === "auth_ready" && <ClerkLoaded>
-        <Show when="signed-in">
-          {isAuthPath(pathname) ? (
-            <SignedInAuthPageRedirect target={authRedirectTarget} />
-          ) : isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
-            <RouteErrorBoundary key={pathname}>
-              <Outlet />
-            </RouteErrorBoundary>
-          ) : (
-            <GlobalPortalGate pathname={pathname}>
-              <SignedInWithProfileGate />
-            </GlobalPortalGate>
-          )}
-        </Show>
-        <Show when="signed-out">
-          {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute ? (
-            <RouteErrorBoundary key={pathname}>
-              {isPublicMarketingRoute ? (
-                <Outlet />
-              ) : (
-                <GlobalPortalGate pathname={pathname}>
-                  <Outlet />
-                </GlobalPortalGate>
-              )}
-            </RouteErrorBoundary>
-          ) : (
+      {hydrationPhase === "auth-ready" && bootState === "auth_ready" && (
+        <ClerkLoaded>
+          {isAuthPath(pathname) && !isAuthCallbackRoute ? (
             <AuthPage
               authView={authView}
               routing={clerkAuthPathProps.routing}
@@ -457,10 +439,53 @@ function RootComponent() {
               signInRedirect={authRedirectUrls.signIn.fallbackRedirectUrl}
               signUpRedirect={authRedirectUrls.signUp.fallbackRedirectUrl}
               isSsoCallback={isSsoCallback}
+              initiallySignedIn={Boolean(isSignedIn)}
             />
+          ) : (
+            <>
+              <Show when="signed-in" treatPendingAsSignedOut={false}>
+                <PendingSessionGate>
+                  {isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
+                    <RouteErrorBoundary key={pathname}>
+                      <Outlet />
+                    </RouteErrorBoundary>
+                  ) : (
+                    <GlobalPortalGate pathname={pathname}>
+                      <SignedInWithProfileGate />
+                    </GlobalPortalGate>
+                  )}
+                </PendingSessionGate>
+              </Show>
+              <Show when="signed-out" treatPendingAsSignedOut={false}>
+                {isPublicRoomRoute ||
+                isAdminRoute ||
+                isPublicMarketingRoute ||
+                isAuthCallbackRoute ? (
+                  <RouteErrorBoundary key={pathname}>
+                    {isPublicMarketingRoute ? (
+                      <Outlet />
+                    ) : (
+                      <GlobalPortalGate pathname={pathname}>
+                        <Outlet />
+                      </GlobalPortalGate>
+                    )}
+                  </RouteErrorBoundary>
+                ) : (
+                  <AuthPage
+                    authView={authView}
+                    routing={clerkAuthPathProps.routing}
+                    path={clerkAuthPathProps.path}
+                    signInRedirect={authRedirectUrls.signIn.fallbackRedirectUrl}
+                    signUpRedirect={authRedirectUrls.signUp.fallbackRedirectUrl}
+                    isSsoCallback={isSsoCallback}
+                    initiallySignedIn={false}
+                  />
+                )}
+              </Show>
+            </>
           )}
-        </Show>
-      </ClerkLoaded>}
+        </ClerkLoaded>
+      )}
       <Toaster position="top-center" richColors />
     </>
   );
@@ -485,6 +510,7 @@ function AuthPage({
   signInRedirect,
   signUpRedirect,
   isSsoCallback,
+  initiallySignedIn,
 }: {
   authView: "sign-in" | "sign-up";
   routing: "path";
@@ -492,12 +518,16 @@ function AuthPage({
   signInRedirect: string;
   signUpRedirect: string;
   isSsoCallback: boolean;
+  initiallySignedIn: boolean;
 }) {
   const [showPasswordRecovery, setShowPasswordRecovery] = useState(false);
+  const initiallyActive = useRef(initiallySignedIn).current;
 
   useEffect(() => {
     if (authView !== "sign-in") setShowPasswordRecovery(false);
   }, [authView]);
+
+  if (initiallyActive) return <ExistingSessionRedirect destination={signInRedirect} />;
 
   return (
     <>
@@ -569,14 +599,11 @@ function AuthPage({
   );
 }
 
-function SignedInAuthPageRedirect({ target }: { target: string | null }) {
+function ExistingSessionRedirect({ destination }: { destination: string }) {
   const router = useRouter();
   const attemptedDestination = useRef<string | null>(null);
   const [navigationFailed, setNavigationFailed] = useState(false);
   const [retryCycle, setRetryCycle] = useState(0);
-  const destination = target
-    ? `/auth-callback?redirectTo=${encodeURIComponent(target)}`
-    : "/auth-callback";
 
   useEffect(() => {
     if (attemptedDestination.current !== null) return;
@@ -599,6 +626,59 @@ function SignedInAuthPageRedirect({ target }: { target: string | null }) {
   }
 
   return <PlpLoadingScreen message="Ngecek profil lu Pak..." />;
+}
+
+function PendingSessionGate({ children }: { children: ReactNode }) {
+  const { isLoaded, session } = useSession();
+  const task = session?.currentTask?.key;
+  const state = resolveSessionGateState({
+    clerkLoaded: isLoaded,
+    sessionStatus: session?.status ?? (isLoaded ? null : undefined),
+    task,
+  });
+
+  if (state.state === "waiting_for_clerk" || state.state === "signed_out") {
+    return <PlpLoadingScreen message="Menyelesaikan sesi login..." />;
+  }
+  if (state.state === "session_ready") return children;
+  if (state.state === "session_task_pending" && state.task !== "unknown") {
+    return (
+      <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+          {state.task === "reset-password" ? (
+            <TaskResetPassword
+              redirectUrlComplete="/auth-callback"
+              appearance={AUTH_CARD_APPEARANCE}
+            />
+          ) : state.task === "setup-mfa" ? (
+            <TaskSetupMFA
+              redirectUrlComplete="/auth-callback"
+              appearance={AUTH_CARD_APPEARANCE}
+            />
+          ) : (
+            <TaskChooseOrganization
+              redirectUrlComplete="/auth-callback"
+              appearance={AUTH_CARD_APPEARANCE}
+            />
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
+      <section className="soft-card w-full max-w-md p-6 text-center">
+        <h1 className="text-lg font-semibold text-[var(--ink)]">Sesi login perlu diselesaikan.</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          Lanjutkan langkah keamanan Clerk sebelum membuka aplikasi.
+        </p>
+        <Link to="/sign-in" className="soft-button-primary mt-5 inline-flex justify-center">
+          Lanjutkan Login
+        </Link>
+      </section>
+    </main>
+  );
 }
 
 /**
