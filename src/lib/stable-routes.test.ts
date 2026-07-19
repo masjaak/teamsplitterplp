@@ -19,6 +19,8 @@ const MEMBER_ROUTES = [
   "/map",
   "/history",
   "/profile",
+  "/inbox",
+  "/inbox/jh76abcDEF_1234567890",
 ] as const;
 
 const ADMIN_ROUTES = [

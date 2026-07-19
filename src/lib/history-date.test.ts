@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatHistoryDateWib, HISTORY_TIME_ZONE } from "./history-date";
+import {
+  formatHistoryDateWib,
+  formatNotificationDateTimeWib,
+  HISTORY_TIME_ZONE,
+} from "./history-date";
 
 describe("History WIB formatter", () => {
   it("uses the Indonesian locale and Asia/Jakarta timezone", () => {
@@ -24,5 +28,17 @@ describe("History WIB formatter", () => {
       "1 Jan 2027",
       "1 Jan 2027",
     ]);
+  });
+});
+
+describe("Notification WIB formatter", () => {
+  it("includes a deterministic WIB time", () => {
+    expect(formatNotificationDateTimeWib(Date.parse("2026-07-18T17:30:00Z"))).toBe(
+      "19 Jul 2026, 00.30 WIB",
+    );
+  });
+
+  it("uses a safe fallback for invalid values", () => {
+    expect(formatNotificationDateTimeWib(Number.NaN)).toBe("Waktu tidak tersedia");
   });
 });

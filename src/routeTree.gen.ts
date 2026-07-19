@@ -26,6 +26,7 @@ import { Route as KomunitasMobileLegendsBapakBapakRouteImport } from './routes/k
 import { Route as KomunitasMlbbIndonesiaRouteImport } from './routes/komunitas-mlbb-indonesia'
 import { Route as JadwalTurnamenRouteImport } from './routes/jadwal-turnamen'
 import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -37,6 +38,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
 import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
@@ -143,6 +145,11 @@ const JadwalRoute = JadwalRouteImport.update({
   path: '/jadwal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -197,6 +204,11 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   id: '/room/$roomCode',
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
+} as any)
+const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
+  id: '/$notificationId',
+  path: '/$notificationId',
+  getParentRoute: () => InboxRoute,
 } as any)
 const AdminTeamsRoute = AdminTeamsRouteImport.update({
   id: '/admin_/teams',
@@ -305,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/inbox': typeof InboxRouteWithChildren
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -338,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
+  '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -354,6 +368,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/inbox': typeof InboxRouteWithChildren
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -387,6 +402,7 @@ export interface FileRoutesByTo {
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
+  '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -404,6 +420,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/inbox': typeof InboxRouteWithChildren
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -437,6 +454,7 @@ export interface FileRoutesById {
   '/admin_/review-approval': typeof AdminReviewApprovalRoute
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
+  '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -455,6 +473,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/history'
     | '/home'
+    | '/inbox'
     | '/jadwal'
     | '/jadwal-turnamen'
     | '/komunitas-mlbb-indonesia'
@@ -488,6 +507,7 @@ export interface FileRouteTypes {
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
+    | '/inbox/$notificationId'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -504,6 +524,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/history'
     | '/home'
+    | '/inbox'
     | '/jadwal'
     | '/jadwal-turnamen'
     | '/komunitas-mlbb-indonesia'
@@ -537,6 +558,7 @@ export interface FileRouteTypes {
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
+    | '/inbox/$notificationId'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -553,6 +575,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/history'
     | '/home'
+    | '/inbox'
     | '/jadwal'
     | '/jadwal-turnamen'
     | '/komunitas-mlbb-indonesia'
@@ -586,6 +609,7 @@ export interface FileRouteTypes {
     | '/admin_/review-approval'
     | '/admin_/team-management'
     | '/admin_/teams'
+    | '/inbox/$notificationId'
     | '/room/$roomCode'
     | '/admin_/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -603,6 +627,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   HistoryRoute: typeof HistoryRoute
   HomeRoute: typeof HomeRoute
+  InboxRoute: typeof InboxRouteWithChildren
   JadwalRoute: typeof JadwalRoute
   JadwalTurnamenRoute: typeof JadwalTurnamenRoute
   KomunitasMlbbIndonesiaRoute: typeof KomunitasMlbbIndonesiaRoute
@@ -762,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JadwalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/home': {
       id: '/home'
       path: '/home'
@@ -838,6 +870,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/room/$roomCode'
       preLoaderRoute: typeof RoomRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/inbox/$notificationId': {
+      id: '/inbox/$notificationId'
+      path: '/$notificationId'
+      fullPath: '/inbox/$notificationId'
+      preLoaderRoute: typeof InboxNotificationIdRouteImport
+      parentRoute: typeof InboxRoute
     }
     '/admin_/teams': {
       id: '/admin_/teams'
@@ -975,6 +1014,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface InboxRouteChildren {
+  InboxNotificationIdRoute: typeof InboxNotificationIdRoute
+}
+
+const InboxRouteChildren: InboxRouteChildren = {
+  InboxNotificationIdRoute: InboxNotificationIdRoute,
+}
+
+const InboxRouteWithChildren = InboxRoute._addFileChildren(InboxRouteChildren)
+
 interface RoomRoomCodeRouteChildren {
   RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
 }
@@ -998,6 +1047,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   HistoryRoute: HistoryRoute,
   HomeRoute: HomeRoute,
+  InboxRoute: InboxRouteWithChildren,
   JadwalRoute: JadwalRoute,
   JadwalTurnamenRoute: JadwalTurnamenRoute,
   KomunitasMlbbIndonesiaRoute: KomunitasMlbbIndonesiaRoute,

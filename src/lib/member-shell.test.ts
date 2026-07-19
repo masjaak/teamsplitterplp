@@ -19,6 +19,8 @@ describe("member shell route resolver", () => {
     ["/map", "map"],
     ["/history/matches", "history"],
     ["/profile", "profile"],
+    ["/inbox", "inbox"],
+    ["/inbox/jh76abcDEF_1234567890", "inbox"],
   ] as const)("maps %s to the %s tab", (pathname, tab) => {
     expect(resolveMemberTab(pathname)).toBe(tab);
   });

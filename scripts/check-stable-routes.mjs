@@ -19,6 +19,8 @@ const STABLE_ROUTE_FILES = [
   "src/routes/index.tsx", // /
   "src/routes/profile.tsx", // /profile
   "src/routes/history.tsx", // /history
+  "src/routes/inbox.tsx", // /inbox
+  "src/routes/inbox.$notificationId.tsx", // /inbox/:notificationId
   "src/routes/map.tsx", // /map
   "src/routes/jadwal.tsx", // /jadwal
   "src/routes/room_.tsx", // /room -> /jadwal
