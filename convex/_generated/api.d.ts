@@ -55,6 +55,7 @@ import type * as publicReviews from "../publicReviews.js";
 import type * as push from "../push.js";
 import type * as pushActions from "../pushActions.js";
 import type * as roomSlug from "../roomSlug.js";
+import type * as roomStatus from "../roomStatus.js";
 import type * as roomTime from "../roomTime.js";
 import type * as room_registration from "../room_registration.js";
 import type * as rooms from "../rooms.js";
@@ -130,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   pushActions: typeof pushActions;
   roomSlug: typeof roomSlug;
+  roomStatus: typeof roomStatus;
   roomTime: typeof roomTime;
   room_registration: typeof room_registration;
   rooms: typeof rooms;
