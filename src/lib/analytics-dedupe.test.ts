@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildAnalyticsEventId, claimAnalyticsEvent } from "./analytics-dedupe";
+import {
+  buildAnalyticsEventId,
+  claimAnalyticsEvent,
+  getAnalyticsSessionId,
+} from "./analytics-dedupe";
 
 function memoryStorage() {
   const values = new Map<string, string>();
@@ -10,6 +14,13 @@ function memoryStorage() {
 }
 
 describe("analytics session dedupe", () => {
+  it("reuses an anonymous session id without a member identity", () => {
+    const storage = memoryStorage();
+    const sessionId = getAnalyticsSessionId(storage);
+    expect(sessionId).toBeTruthy();
+    expect(getAnalyticsSessionId(storage)).toBe(sessionId);
+  });
+
   it("builds a stable event id for one event, path, and session", () => {
     const input = { eventType: "landing_view", path: "/", sessionId: "anon-1" } as const;
     expect(buildAnalyticsEventId(input)).toBe(buildAnalyticsEventId(input));

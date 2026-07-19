@@ -9,7 +9,11 @@ import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect } from "react";
 import { HomeTab } from "@/components/HomeTab";
-import { buildAnalyticsEventId, claimAnalyticsEvent } from "@/lib/analytics-dedupe";
+import {
+  buildAnalyticsEventId,
+  claimAnalyticsEvent,
+  getAnalyticsSessionId,
+} from "@/lib/analytics-dedupe";
 
 export const Route = createFileRoute("/home")({
   head: () => ({ meta: [{ title: "Home — Pak Login Pak" }] }),
@@ -25,13 +29,12 @@ function HomeRoute() {
     const eventId = buildAnalyticsEventId({
       eventType: "app_open",
       path: window.location.pathname,
-      sessionId: user.id,
+      sessionId: getAnalyticsSessionId(window.sessionStorage),
     });
     if (!claimAnalyticsEvent(window.sessionStorage, eventId)) return;
     void recordEvent({
       eventType: "app_open",
       path: window.location.pathname,
-      clerkUserId: user.id,
       eventId,
     }).catch(() => {});
   }, [isLoaded, recordEvent, user]);

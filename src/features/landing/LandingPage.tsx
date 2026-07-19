@@ -15,7 +15,11 @@ import {
   type PublicUpcomingEventSlide,
 } from "@/features/upcoming-events/UpcomingEventCarousel";
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
-import { buildAnalyticsEventId, claimAnalyticsEvent } from "@/lib/analytics-dedupe";
+import {
+  buildAnalyticsEventId,
+  claimAnalyticsEvent,
+  getAnalyticsSessionId,
+} from "@/lib/analytics-dedupe";
 import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
@@ -281,7 +285,7 @@ function PublicLandingWithQueries() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const sessionId = getAnonymousSessionId();
+    const sessionId = getAnalyticsSessionId(window.sessionStorage);
     const eventId = buildAnalyticsEventId({
       eventType: "landing_view",
       path: window.location.pathname,
@@ -940,18 +944,6 @@ function formatPublicReviewerName(publicTag: string | undefined, displayName: st
   const cleanTag = publicTag?.trim();
   if (!cleanTag) return displayName;
   return cleanTag.startsWith("@") ? cleanTag : `@${cleanTag}`;
-}
-
-function getAnonymousSessionId() {
-  const key = "plpLandingSessionId";
-  const existing = window.sessionStorage.getItem(key);
-  if (existing) return existing;
-  const generated =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  window.sessionStorage.setItem(key, generated);
-  return generated;
 }
 
 function getInitials(displayName: string) {

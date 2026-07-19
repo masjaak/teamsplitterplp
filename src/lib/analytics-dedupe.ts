@@ -1,5 +1,17 @@
 type SessionStorageLike = Pick<Storage, "getItem" | "setItem">;
 
+export function getAnalyticsSessionId(storage: SessionStorageLike) {
+  const key = "plpAnalyticsSessionId";
+  const existing = storage.getItem(key);
+  if (existing) return existing;
+  const generated =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  storage.setItem(key, generated);
+  return generated;
+}
+
 function normalizePart(value: string) {
   return value.replace(/\s+/g, " ").trim().slice(0, 120);
 }
