@@ -43,6 +43,7 @@ import {
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
+import { PasswordRecovery } from "../components/auth/PasswordRecovery";
 import { GlobalPortalGate } from "../components/PortalGate";
 import { registerPlpServiceWorker } from "../lib/pwa-update-manager";
 import { readStandaloneRootLaunchTarget } from "../lib/pwa-launch";
@@ -425,7 +426,6 @@ function RootComponent() {
       )}
       {hydrationPhase === "auth-ready" && bootState === "auth_ready" && <ClerkLoaded>
         <Show when="signed-in">
-          {/* User is logged in — gate by profile completion. */}
           {isAuthPath(pathname) ? (
             <SignedInAuthPageRedirect target={authRedirectTarget} />
           ) : isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
@@ -439,10 +439,6 @@ function RootComponent() {
           )}
         </Show>
         <Show when="signed-out">
-          {/* Clerk's OAuth callback step shows an empty card with a tiny
-              spinner — overlay our branded loading screen so the user
-              sees "Pak Login Pak" instead. The Clerk component still
-              mounts behind it so OAuth handshake completes. */}
           {isPublicRoomRoute || isAdminRoute || isPublicMarketingRoute || isAuthCallbackRoute ? (
             <RouteErrorBoundary key={pathname}>
               {isPublicMarketingRoute ? (
@@ -454,64 +450,14 @@ function RootComponent() {
               )}
             </RouteErrorBoundary>
           ) : (
-            <>
-              {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-              <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
-                {/* Relaxes Clerk's identifier input type=email → text
-                        so usernames aren't blocked by browser validation.
-                        Scoped to .auth-shell; renders nothing. */}
-                <ClerkIdentifierInputPatch />
-                <div className="w-full max-w-md">
-                  {/* One unified card: PLP branding + Clerk form. The
-                        Clerk component's own card chrome + header are
-                        stripped via `appearance` so it blends into this
-                        single soft-card instead of looking like a
-                        card-inside-a-card. */}
-                  <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
-                    <img
-                      src="/plp-logo.png"
-                      alt="Pak Login Pak"
-                      className="h-16 w-16 rounded-2xl object-contain"
-                      loading="eager"
-                      onError={(e) => {
-                        const img = e.currentTarget as HTMLImageElement;
-                        if (!img.src.endsWith("/apple-touch-icon-v3.png")) {
-                          img.src = "/apple-touch-icon-v3.png";
-                        }
-                      }}
-                    />
-                    <h1 className="hero-display-md mt-4 text-center">
-                      {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
-                    </h1>
-                    <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {authView === "sign-in"
-                        ? "Pakai email atau username yang udah lu daftarin."
-                        : "Biar data mabar, jadwal match, & notif turney lu aman."}
-                    </p>
-
-                    <div className="mt-6 w-full">
-                      {authView === "sign-in" ? (
-                        <SignIn
-                          routing={clerkAuthPathProps.routing}
-                          path={clerkAuthPathProps.path}
-                          signUpUrl="/sign-up"
-                          fallbackRedirectUrl={authRedirectUrls.signIn.fallbackRedirectUrl}
-                          appearance={AUTH_CARD_APPEARANCE}
-                        />
-                      ) : (
-                        <SignUp
-                          routing={clerkAuthPathProps.routing}
-                          path={clerkAuthPathProps.path}
-                          signInUrl="/sign-in"
-                          fallbackRedirectUrl={authRedirectUrls.signUp.fallbackRedirectUrl}
-                          appearance={AUTH_CARD_APPEARANCE}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </main>
-            </>
+            <AuthPage
+              authView={authView}
+              routing={clerkAuthPathProps.routing}
+              path={clerkAuthPathProps.path}
+              signInRedirect={authRedirectUrls.signIn.fallbackRedirectUrl}
+              signUpRedirect={authRedirectUrls.signUp.fallbackRedirectUrl}
+              isSsoCallback={isSsoCallback}
+            />
           )}
         </Show>
       </ClerkLoaded>}
@@ -529,6 +475,97 @@ function RootComponent() {
         </ConvexProviderWithClerk>
       )}
     </QueryClientProvider>
+  );
+}
+
+function AuthPage({
+  authView,
+  routing,
+  path,
+  signInRedirect,
+  signUpRedirect,
+  isSsoCallback,
+}: {
+  authView: "sign-in" | "sign-up";
+  routing: "path";
+  path: "/sign-in" | "/sign-up";
+  signInRedirect: string;
+  signUpRedirect: string;
+  isSsoCallback: boolean;
+}) {
+  const [showPasswordRecovery, setShowPasswordRecovery] = useState(false);
+
+  useEffect(() => {
+    if (authView !== "sign-in") setShowPasswordRecovery(false);
+  }, [authView]);
+
+  return (
+    <>
+      {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
+      <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+        <ClerkIdentifierInputPatch />
+        <div className="w-full max-w-md">
+          <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
+            <img
+              src="/plp-logo.png"
+              alt="Pak Login Pak"
+              className="h-16 w-16 rounded-2xl object-contain"
+              loading="eager"
+              onError={(event) => {
+                const image = event.currentTarget as HTMLImageElement;
+                if (!image.src.endsWith("/apple-touch-icon-v3.png")) {
+                  image.src = "/apple-touch-icon-v3.png";
+                }
+              }}
+            />
+            <h1 className="hero-display-md mt-4 text-center">
+              {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
+            </h1>
+            <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
+              {authView === "sign-in"
+                ? "Pakai email atau username yang udah lu daftarin."
+                : "Biar data mabar, jadwal match, & notif turney lu aman."}
+            </p>
+
+            <div className="mt-6 w-full">
+              {authView === "sign-in" ? (
+                showPasswordRecovery ? (
+                  <PasswordRecovery
+                    redirectUrl={signInRedirect}
+                    onBackToSignIn={() => setShowPasswordRecovery(false)}
+                  />
+                ) : (
+                  <>
+                    <SignIn
+                      routing={routing}
+                      path={path}
+                      signUpUrl="/sign-up"
+                      fallbackRedirectUrl={signInRedirect}
+                      appearance={AUTH_CARD_APPEARANCE}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordRecovery(true)}
+                      className="mt-3 min-h-11 w-full text-sm font-medium underline"
+                    >
+                      Lupa Password?
+                    </button>
+                  </>
+                )
+              ) : (
+                <SignUp
+                  routing={routing}
+                  path={path}
+                  signInUrl="/sign-in"
+                  fallbackRedirectUrl={signUpRedirect}
+                  appearance={AUTH_CARD_APPEARANCE}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    </>
   );
 }
 
