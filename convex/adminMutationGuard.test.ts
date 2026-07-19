@@ -70,6 +70,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Lightweight page/app open counters; stores event type, path, timestamp, anonymous session or Clerk user id only.",
   "signedUsers.ts:upsertCurrentUserSeen":
     "Logged-in user updates own signed-user presence snapshot (clerkUserId enforced).",
+  "notifications.ts:markRead":
+    "Eligible member marks only an Inbox notification owned by their server-derived Clerk identity.",
 
   // Phase 2 (member↔database linking) — member-facing. clerkUserId is
   // client-supplied (same staging trust model as profiles). Server

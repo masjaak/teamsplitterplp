@@ -44,6 +44,8 @@ import type * as memberDistributionProjection from "../memberDistributionProject
 import type * as memberLink from "../memberLink.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
+import type * as notificationActions from "../notificationActions.js";
+import type * as notifications from "../notifications.js";
 import type * as pin_rate_limit from "../pin_rate_limit.js";
 import type * as playerHistory from "../playerHistory.js";
 import type * as player_badges from "../player_badges.js";
@@ -120,6 +122,8 @@ declare const fullApi: ApiFromModules<{
   memberLink: typeof memberLink;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
+  notificationActions: typeof notificationActions;
+  notifications: typeof notifications;
   pin_rate_limit: typeof pin_rate_limit;
   playerHistory: typeof playerHistory;
   player_badges: typeof player_badges;

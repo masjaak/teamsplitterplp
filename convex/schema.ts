@@ -791,6 +791,73 @@ export default defineSchema({
     .index("by_endpoint", ["endpoint"])
     .index("by_isActive", ["isActive"]),
 
+  // Persistent member Inbox. Push is only a delivery channel for these rows.
+  userNotifications: defineTable({
+    recipientClerkUserId: v.string(),
+    type: v.union(
+      v.literal("system"),
+      v.literal("announcement"),
+      v.literal("verification"),
+      v.literal("event"),
+      v.literal("room"),
+      v.literal("community_invite"),
+    ),
+    title: v.string(),
+    body: v.string(),
+    priority: v.union(v.literal("normal"), v.literal("high")),
+    actionType: v.union(
+      v.literal("none"),
+      v.literal("open_inbox"),
+      v.literal("open_room"),
+      v.literal("open_event"),
+      v.literal("open_profile"),
+      v.literal("community_invite"),
+    ),
+    actionReference: v.optional(v.string()),
+    sourceType: v.optional(v.string()),
+    sourceReference: v.optional(v.string()),
+    dedupeKey: v.optional(v.string()),
+    createdAt: v.number(),
+    readAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+  })
+    .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
+    .index("by_recipient_readAt_createdAt", ["recipientClerkUserId", "readAt", "createdAt"])
+    .index("by_recipient_dedupeKey", ["recipientClerkUserId", "dedupeKey"]),
+
+  // One row per Inbox notification and push subscription/device.
+  notificationDeliveries: defineTable({
+    notificationId: v.id("userNotifications"),
+    subscriptionId: v.id("pushSubscriptions"),
+    channel: v.literal("push"),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sent"),
+      v.literal("failed"),
+      v.literal("subscription_expired"),
+      v.literal("skipped"),
+    ),
+    attemptCount: v.number(),
+    createdAt: v.number(),
+    lastAttemptAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    failedAt: v.optional(v.number()),
+    failureCategory: v.optional(
+      v.union(
+        v.literal("subscription_expired"),
+        v.literal("permission_revoked"),
+        v.literal("network_provider"),
+        v.literal("vapid_auth"),
+        v.literal("invalid_subscription"),
+        v.literal("unknown_retryable"),
+      ),
+    ),
+  })
+    .index("by_notification", ["notificationId"])
+    .index("by_subscription", ["subscriptionId"])
+    .index("by_notification_subscription", ["notificationId", "subscriptionId"])
+    .index("by_status_createdAt", ["status", "createdAt"]),
+
   // ---------------------------------------------------------------------------
   // Phase 5 — Admin announcement history.
   // Light log of broadcast pushes sent so admin can see send history +
@@ -805,8 +872,11 @@ export default defineSchema({
     recipientCount: v.number(),
     successCount: v.number(),
     failureCount: v.number(),
+    idempotencyKey: v.optional(v.string()),
     sentAt: v.number(),
-  }).index("by_sentAt", ["sentAt"]),
+  })
+    .index("by_sentAt", ["sentAt"])
+    .index("by_idempotencyKey", ["idempotencyKey"]),
 
   // ---------------------------------------------------------------------------
   // Phase: per-recipient delivery log.
