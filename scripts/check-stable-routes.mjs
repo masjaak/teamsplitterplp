@@ -23,6 +23,8 @@ const STABLE_ROUTE_FILES = [
   "src/routes/inbox.$notificationId.tsx", // /inbox/:notificationId
   "src/routes/map.tsx", // /map
   "src/routes/jadwal.tsx", // /jadwal
+  "src/routes/merch.tsx", // /merch
+  "src/routes/merch.$slug.tsx", // /merch/:slug
   "src/routes/room_.tsx", // /room -> /jadwal
   "src/routes/room.$roomCode.tsx", // /room/:code
   // Admin routes that must keep loading (own AdminLoginGate auth).

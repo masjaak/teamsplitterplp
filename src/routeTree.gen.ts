@@ -36,6 +36,8 @@ import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
 import { Route as AppLaunchRouteImport } from './routes/app-launch'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as MerchRouteImport } from './routes/merch'
+import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
@@ -195,6 +197,16 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MerchRoute = MerchRouteImport.update({
+  id: '/merch',
+  path: '/merch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MerchSlugRoute = MerchSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => MerchRoute,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -308,6 +320,8 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/merch': typeof MerchRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -359,6 +373,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/merch': typeof MerchRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -411,6 +426,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/merch': typeof MerchRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -464,6 +481,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/merch'
+    | '/merch/$slug'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -515,6 +534,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/merch'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -566,6 +586,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/merch'
+    | '/merch/$slug'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -618,6 +640,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  MerchRoute: typeof MerchRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   AppLaunchRoute: typeof AppLaunchRoute
@@ -850,6 +873,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+     '/merch/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/merch/$slug'
+      preLoaderRoute: typeof MerchSlugRouteImport
+      parentRoute: typeof MerchRouteImport
+    }
+    '/merch': {
+      id: '/merch'
+      path: '/merch'
+      fullPath: '/merch'
+      preLoaderRoute: typeof MerchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -1014,6 +1051,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface MerchRouteChildren {
+  MerchSlugRoute: typeof MerchSlugRoute
+}
+
+const MerchRouteChildren: MerchRouteChildren = {
+  MerchSlugRoute: MerchSlugRoute,
+}
+
+const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
+
 interface InboxRouteChildren {
   InboxNotificationIdRoute: typeof InboxNotificationIdRoute
 }
@@ -1038,6 +1085,7 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  MerchRoute: MerchRouteWithChildren,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   AppLaunchRoute: AppLaunchRoute,

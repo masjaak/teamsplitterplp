@@ -97,6 +97,7 @@ export function isPublicMarketingPath(pathname: string): boolean {
     "/faq",
     "/distribution-map",
     "/team",
+    "/merch",
   ];
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }

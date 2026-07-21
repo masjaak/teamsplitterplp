@@ -35,6 +35,8 @@ const ADMIN_ROUTES = [
   "/admin/bracket/season2",
 ] as const;
 
+const PUBLIC_MERCH_ROUTES = ["/merch", "/merch/jersey-plp"] as const;
+
 const AUTH_ROUTES = ["/sign-in", "/sign-up", "/sign-in/factor-one"] as const;
 
 describe("stable route contract — member routes are NOT admin/auth", () => {
@@ -70,6 +72,17 @@ describe("stable route contract — auth pages classified correctly", () => {
     });
     it(`${route} is NOT an admin path`, () => {
       expect(isAdminPath(route)).toBe(false);
+    });
+  }
+});
+
+describe("stable route contract — public merch routes are NOT admin/auth", () => {
+  for (const route of PUBLIC_MERCH_ROUTES) {
+    it(`${route} must NOT be classified as an admin path`, () => {
+      expect(isAdminPath(route)).toBe(false);
+    });
+    it(`${route} must NOT be classified as an auth page`, () => {
+      expect(isAuthPath(route)).toBe(false);
     });
   }
 });

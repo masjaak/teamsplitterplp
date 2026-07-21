@@ -6068,3 +6068,89 @@ select.dialog-input option {
     animation: none;
   }
 }
+
+/* ===== MERCH PAGE ===== */
+
+.merch-shell {
+  --merch-content: min(100% - 32px, 1200px);
+}
+
+.merch-slider {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.merch-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.merch-slide {
+  scroll-snap-align: start;
+  width: 82vw;
+  max-width: 320px;
+}
+
+.merch-slider-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.merch-slider-arrow:hover {
+  background: var(--ink);
+  color: white;
+}
+
+.merch-slider-arrow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.merch-slider-arrow-left {
+  left: -12px;
+}
+
+.merch-slider-arrow-right {
+  right: -12px;
+}
+
+@media (min-width: 768px) {
+  .merch-slide {
+    width: calc(50% - 8px);
+    max-width: 360px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .merch-slide {
+    width: calc(33.333% - 11px);
+    max-width: 380px;
+  }
+
+  .merch-slider-arrow {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merch-slider {
+    scroll-behavior: auto;
+  }
+  .merch-slide img {
+    transition: none;
+  }
+}

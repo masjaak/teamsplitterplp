@@ -4,6 +4,7 @@ Allow: /about
 Allow: /distribution-map
 Allow: /turnamen
 Allow: /faq
+Allow: /merch
 Allow: /komunitas-mobile-legends-bapak-bapak
 Allow: /turnamen-mlbb-komunitas
 Allow: /mabar-mlbb-malam

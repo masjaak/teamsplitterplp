@@ -419,6 +419,30 @@ export function PublicLandingContent({
         </SectionShell>
       ) : null}
 
+      {/* Merch Teaser — inserted after Upcoming Event */}
+      <SectionShell marker="J / Merch" className="landing-section-light">
+        <div className="landing-merch-teaser">
+          <div className="landing-merch-teaser-content">
+            <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
+            <h2 className="landing-merch-title">Merch Pak Login Pak</h2>
+            <p className="landing-merch-copy">
+              Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri,
+              dan bos.
+            </p>
+            <Link to="/merch" className="landing-button landing-button-lime">
+              Lihat Merch
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
+            <div className="landing-merch-frame">
+              <img src="/plp-logo.png" alt="" className="h-10 w-10" />
+              <span>Official Community Merch</span>
+            </div>
+          </div>
+        </div>
+      </SectionShell>
+
       <SectionShell marker="C / Community" className="landing-section-light">
         <div className="landing-community-grid">
           <div>

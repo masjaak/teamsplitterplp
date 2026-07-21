@@ -493,6 +493,8 @@ describe("isPublicMarketingPath", () => {
     expect(isPublicMarketingPath("/turnamen/season-1")).toBe(true);
     expect(isPublicMarketingPath("/distribution-map")).toBe(true);
     expect(isPublicMarketingPath("/team/room123/team-a")).toBe(true);
+    expect(isPublicMarketingPath("/merch")).toBe(true);
+    expect(isPublicMarketingPath("/merch/jersey-plp")).toBe(true);
   });
 
   it("does NOT treat app/admin/member routes as public", () => {

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500">
+  <rect width="400" height="500" fill="#f0f0eb" rx="12"/>
+  <text x="200" y="220" text-anchor="middle" fill="#1F3A5F" font-family="system-ui" font-size="20" font-weight="600">Sticker PLP</text>
+  <text x="200" y="250" text-anchor="middle" fill="#7a7d85" font-family="system-ui" font-size="14">Visual produk segera hadir</text>
+  <rect x="140" y="300" width="120" height="120" rx="60" fill="#e0dfda" stroke="#c0bfba" stroke-width="2"/>
+  <text x="200" y="368" text-anchor="middle" fill="#7a7d85" font-family="system-ui" font-size="28">?</text>
+</svg>

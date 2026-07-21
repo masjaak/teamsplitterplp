@@ -1,6 +1,7 @@
 export const PUBLIC_MARKETING_NAV_ITEMS = [
   { label: "Home", to: "/" },
   { label: "Mabar", to: "/jadwal" },
+  { label: "Merch", to: "/merch" },
   { label: "Turnamen", to: "/turnamen" },
   { label: "Map", to: "/distribution-map" },
   { label: "History", to: "/history" },
