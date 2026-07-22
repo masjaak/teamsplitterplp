@@ -12,6 +12,7 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { buildProductPayload, type MerchDraft } from "@/lib/admin-merch-serializer";
 
 export const Route = createFileRoute("/admin_/merch")({
   head: () => ({ meta: [{ title: "Merch Management — Admin" }] }),
@@ -179,6 +180,10 @@ function MerchContent() {
     setEditId(null);
   };
 
+  const handleCreated = (id: Id<"merchProducts">) => {
+    setEditId(id);
+  };
+
   if (view === "editor") {
     return (
       <MerchEditor
@@ -186,6 +191,7 @@ function MerchContent() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onBack={handleBack}
+        onCreated={handleCreated}
       />
     );
   }
@@ -490,7 +496,7 @@ function ActionButton({
 // Editor
 // ---------------------------------------------------------------------------
 
-const EMPTY_PRODUCT: Omit<ProductDetail, "_id" | "createdAt" | "updatedAt" | "images"> = {
+const EMPTY_PRODUCT: MerchDraft = {
   slug: "",
   name: "",
   category: "apparel",
@@ -516,22 +522,25 @@ function MerchEditor({
   activeTab,
   onTabChange,
   onBack,
+  onCreated,
 }: {
   productId: Id<"merchProducts"> | null;
   activeTab: "detail" | "media" | "preview";
   onTabChange: (tab: "detail" | "media" | "preview") => void;
   onBack: () => void;
+  onCreated?: (id: Id<"merchProducts">) => void;
 }) {
   const adminToken = getAdminToken() ?? "";
   const existingProduct = useQuery(
     api.merch.getAdminById,
     productId ? { adminToken, id: productId } : "skip",
   );
-  const [draft, setDraft] = useState<Omit<ProductDetail, "_id" | "createdAt" | "updatedAt" | "images">>(EMPTY_PRODUCT);
+  const [draft, setDraft] = useState<MerchDraft>(EMPTY_PRODUCT);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const createProduct = useMutation(api.merch.createProduct);
   const updateProduct = useMutation(api.merch.updateProduct);
@@ -561,7 +570,13 @@ function MerchEditor({
     }
   }, [existingProduct, productId]);
 
-  const updateField = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
+  };
+
+  const updateField = <K extends keyof MerchDraft>(key: K, value: MerchDraft[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
     setErrors((prev) => {
@@ -582,37 +597,28 @@ function MerchEditor({
   };
 
   const handleSave = async (publish = false) => {
+    if (saving) return;
     if (!validate()) return;
     setSaving(true);
     try {
-      const payload = {
-        adminToken,
-        ...draft,
-        description: draft.description || undefined,
-        story: draft.story || undefined,
-        priceAmount: draft.priceAmount ?? undefined,
-        priceLabel: draft.priceLabel || undefined,
-        sizeLabels: draft.sizeLabels.length > 0 ? draft.sizeLabels : undefined,
-        sizeGuideText: draft.sizeGuideText || undefined,
-        materials: draft.materials || undefined,
-        careInstructions: draft.careInstructions || undefined,
-        productionNote: draft.productionNote || undefined,
-        isVisible: publish ? true : draft.isVisible,
-      };
+      const payload = buildProductPayload(draft, adminToken);
+      payload.isVisible = publish ? true : draft.isVisible;
 
       if (productId) {
         await updateProduct({ ...payload, id: productId });
+        setDirty(false);
+        showToast(publish ? "Produk dipublikasikan" : "Disimpan");
       } else {
         const result = await createProduct(payload);
-        setToast("Produk berhasil dibuat");
+        onCreated?.(result._id);
+        setDirty(false);
+        showToast(publish ? "Produk dipublikasikan" : "Disimpan");
       }
-      setDirty(false);
-      setToast(publish ? "Produk dipublikasikan" : "Disimpan");
     } catch (err) {
-      setToast(extractErrorMessage(err, "Gagal menyimpan"));
+      const msg = extractErrorMessage(err, "Gagal menyimpan");
+      showToast(msg);
     } finally {
       setSaving(false);
-      setTimeout(() => setToast(null), 3000);
     }
   };
 
@@ -717,8 +723,8 @@ function DetailTab({
   updateField,
   errors,
 }: {
-  draft: Omit<ProductDetail, "_id" | "createdAt" | "updatedAt" | "images">;
-  updateField: <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => void;
+  draft: MerchDraft;
+  updateField: <K extends keyof MerchDraft>(key: K, value: MerchDraft[K]) => void;
   errors: Record<string, string>;
 }) {
   return (
