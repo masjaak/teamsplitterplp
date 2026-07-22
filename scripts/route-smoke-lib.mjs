@@ -19,6 +19,10 @@ export const CRITICAL_ROUTES = [
   "/admin/review-approval",
   "/admin/community-settings",
   "/admin/landing-assets",
+  "/merch",
+  "/merch/jersey-plp",
+  "/merch/__route_smoke_invalid__",
+  "/admin/merch",
 ];
 
 export const FATAL_COPY_MARKERS = [

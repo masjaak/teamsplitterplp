@@ -24,6 +24,17 @@ describe("browser route smoke health rules", () => {
     }
   });
 
+  it("covers public and admin merch routes", () => {
+    for (const route of [
+      "/merch",
+      "/merch/jersey-plp",
+      "/merch/__route_smoke_invalid__",
+      "/admin/merch",
+    ]) {
+      expect(CRITICAL_ROUTES).toContain(route);
+    }
+  });
+
   it("covers the canonical Room list, alias, query preservation, and invalid detail", () => {
     for (const route of [
       "/jadwal",

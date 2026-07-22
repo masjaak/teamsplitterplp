@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { MerchProduct } from "@/data/merch";
-import { ImageIcon } from "lucide-react";
 
 const STATUS_LABEL: Record<string, string> = {
   coming_soon: "Coming Soon",
@@ -10,8 +9,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  coming_soon: "bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/20",
-  in_development: "bg-blue-50 text-blue-700 border-blue-100",
+  coming_soon: "bg-[var(--landing-blue)]/10 text-[var(--landing-blue)] border-[var(--landing-blue)]/20",
+  in_development: "bg-amber-50 text-amber-700 border-amber-100",
   preview: "bg-purple-50 text-purple-700 border-purple-100",
 };
 
@@ -23,22 +22,25 @@ export function ProductCard({ product }: { product: MerchProduct }) {
     <Link
       to="/merch/$slug"
       params={{ slug: product.slug }}
-      className="group flex w-full flex-col rounded-2xl border border-[var(--line)] bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
+      className="merch-card group flex w-full flex-col rounded-2xl border border-[var(--line)] bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
       aria-label={`Lihat detail ${product.name}`}
     >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-t-2xl bg-[var(--surface-frame)]">
+      <div className="merch-card-img relative aspect-[4/5] overflow-hidden rounded-t-2xl bg-[var(--surface-frame)]">
         {mainImage && !imgFailed ? (
           <img
             src={mainImage.src}
             alt={mainImage.alt}
-            className="h-full w-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
             onError={() => setImgFailed(true)}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--ink-muted)]">
-            <ImageIcon className="h-8 w-8" aria-hidden />
-            <span className="text-xs">Visual produk segera hadir</span>
+          <div className="merch-card-placeholder flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--landing-dark)] p-4 text-center">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--landing-blue)]">
+              {product.category}
+            </span>
+            <span className="text-sm font-bold text-white/80">{product.name}</span>
+            <span className="text-xs text-white/40">Visual produk segera hadir</span>
           </div>
         )}
         <span

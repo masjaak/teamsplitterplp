@@ -1,10 +1,10 @@
-import { useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { useState, useEffect } from "react";
+import { useConvex } from "convex/react";
+import { anyApi } from "convex/server";
 import {
   getAllProducts,
   getProductBySlug,
   getFeaturedProduct,
-  MERCH_PRODUCTS,
   type MerchProduct,
   type MerchImage,
 } from "@/data/merch";
@@ -38,52 +38,97 @@ function managedToMerchProduct(p: any): MerchProduct {
 }
 
 export function useMerchProducts(): MerchProduct[] {
-  const sourceMode = useQuery(api.merch.getSourceMode);
-  const managedProducts = useQuery(api.merch.listPublic);
+  const convex = useConvex();
+  const [products, setProducts] = useState<MerchProduct[]>(getAllProducts);
 
-  if (sourceMode !== "managed" || !managedProducts) {
-    return getAllProducts();
-  }
+  useEffect(() => {
+    let cancelled = false;
+    convex
+      .query(anyApi.merch.getSourceMode)
+      .then((mode: any) => {
+        if (cancelled) return;
+        if (mode === "managed") {
+          return convex.query(anyApi.merch.listPublic).then((managed: any) => {
+            if (cancelled) return;
+            setProducts(managed ? managed.map(managedToMerchProduct) : []);
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [convex]);
 
-  return managedProducts.map(managedToMerchProduct);
+  return products;
 }
 
 export function useMerchProductBySlug(
   slug: string,
 ): MerchProduct | null | undefined {
-  const sourceMode = useQuery(api.merch.getSourceMode);
-  const managedProduct = useQuery(api.merch.getPublicBySlug, { slug });
+  const convex = useConvex();
+  const [result, setResult] = useState<MerchProduct | null | undefined>(
+    () => getProductBySlug(slug) ?? undefined,
+  );
 
-  if (sourceMode === undefined) {
-    const staticProduct = getProductBySlug(slug);
-    if (staticProduct) return staticProduct;
-    return undefined;
-  }
+  useEffect(() => {
+    let cancelled = false;
+    convex
+      .query(anyApi.merch.getSourceMode)
+      .then((mode: any) => {
+        if (cancelled) return;
+        if (mode === "managed") {
+          return convex
+            .query(anyApi.merch.getPublicBySlug, { slug })
+            .then((managed: any) => {
+              if (cancelled) return;
+              if (managed) {
+                setResult(managedToMerchProduct(managed));
+              } else if (!getProductBySlug(slug)) {
+                setResult(null);
+              }
+            });
+        }
+        if (!getProductBySlug(slug)) setResult(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        if (!getProductBySlug(slug)) setResult(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [convex, slug]);
 
-  if (sourceMode !== "managed") {
-    return getProductBySlug(slug);
-  }
-
-  if (managedProduct === undefined) return undefined;
-
-  return managedProduct ? managedToMerchProduct(managedProduct) : null;
+  return result;
 }
 
 export function useFeaturedMerchProduct(): MerchProduct | null | undefined {
-  const sourceMode = useQuery(api.merch.getSourceMode);
-  const managedFeatured = useQuery(api.merch.getFeaturedPublic);
+  const convex = useConvex();
+  const [result, setResult] = useState<MerchProduct | null | undefined>(
+    () => getFeaturedProduct() ?? undefined,
+  );
 
-  if (sourceMode === undefined) {
-    const staticFeatured = getFeaturedProduct();
-    if (staticFeatured) return staticFeatured;
-    return undefined;
-  }
+  useEffect(() => {
+    let cancelled = false;
+    convex
+      .query(anyApi.merch.getSourceMode)
+      .then((mode: any) => {
+        if (cancelled) return;
+        if (mode === "managed") {
+          return convex
+            .query(anyApi.merch.getFeaturedPublic)
+            .then((managed: any) => {
+              if (cancelled) return;
+              if (managed) setResult(managedToMerchProduct(managed));
+            });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [convex]);
 
-  if (sourceMode !== "managed") {
-    return getFeaturedProduct();
-  }
-
-  if (managedFeatured === undefined) return undefined;
-
-  return managedFeatured ? managedToMerchProduct(managedFeatured) : null;
+  return result;
 }

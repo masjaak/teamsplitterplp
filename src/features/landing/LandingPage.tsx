@@ -449,14 +449,15 @@ export function PublicLandingContent({
                 <img
                   src={featuredProduct.images[0].src}
                   alt={featuredProduct.images[0].alt}
-                  className="h-16 w-16 rounded-lg object-contain"
+                  className="landing-merch-frame-img"
                 />
-                <span>{featuredProduct.name}</span>
+                <span className="landing-merch-frame-label">{featuredProduct.name}</span>
               </div>
             ) : (
-              <div className="landing-merch-frame">
-                <img src="/plp-logo.png" alt="" className="h-10 w-10" />
-                <span>Official Community Merch</span>
+              <div className="landing-merch-frame landing-merch-frame--placeholder">
+                <span className="landing-merch-frame-category">Official Community Merch</span>
+                <span className="landing-merch-frame-heading">Merch Pak Login Pak</span>
+                <span className="landing-merch-frame-hint">Visual produk segera hadir</span>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, ChevronRight, ImageIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { MerchProduct } from "@/data/merch";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -10,8 +10,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  coming_soon: "bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/20",
-  in_development: "bg-blue-50 text-blue-700 border-blue-100",
+  coming_soon: "bg-[var(--landing-blue)]/10 text-[var(--landing-blue)] border-[var(--landing-blue)]/20",
+  in_development: "bg-amber-50 text-amber-700 border-amber-100",
   preview: "bg-purple-50 text-purple-700 border-purple-100",
 };
 
@@ -34,7 +34,7 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
         <div className="grid gap-8 sm:grid-cols-2 sm:gap-12">
           {/* Gallery */}
           <div className="flex flex-col gap-3">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)]">
+            <div className="merch-detail-gallery-main relative aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)]">
               {product.images[selectedImage] && !imgFailed[selectedImage] ? (
                 <img
                   src={product.images[selectedImage].src}
@@ -43,9 +43,12 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                   onError={() => setImgFailed((prev) => ({ ...prev, [selectedImage]: true }))}
                 />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--ink-muted)]">
-                  <ImageIcon className="h-10 w-10" aria-hidden />
-                  <span className="text-sm">Visual produk segera hadir</span>
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--landing-dark)] p-6 text-center">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--landing-blue)]">
+                    {product.category}
+                  </span>
+                  <span className="text-sm font-bold text-white/80">{product.name}</span>
+                  <span className="text-xs text-white/40">Visual produk segera hadir</span>
                 </div>
               )}
             </div>

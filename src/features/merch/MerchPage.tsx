@@ -1,76 +1,105 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMerchProducts } from "@/lib/use-merch";
 import { ProductSlider } from "./ProductSlider";
+import { getFeaturedProduct } from "@/data/merch";
 
 export function MerchPage() {
   const products = useMerchProducts();
-
-  const handleScrollToShowcase = () => {
-    const el = document.getElementById("merch-showcase");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  };
+  const featured = products.find((p) => p.featured) ?? products[0] ?? null;
 
   return (
     <main className="merch-shell min-h-screen bg-[var(--surface-body)]">
       <MerchNav />
 
       {/* Hero */}
-      <section className="merch-hero relative overflow-hidden bg-[var(--landing-dark)] px-4 py-20 sm:px-6 sm:py-28">
-        <div className="mx-auto max-w-6xl">
-          <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--landing-blue)]">
-            PAK LOGIN PAK MERCH
-          </p>
-          <h1 className="mt-4 text-[clamp(2rem,5vw,3.5rem)] font-black leading-tight tracking-tight text-white">
-            Bawa Vibe Mabar
-            <br />
-            ke Dunia Nyata.
-          </h1>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--landing-muted)]">
-            Koleksi merchandise resmi Pak Login Pak yang dibuat dari cerita, aktivitas, dan
-            kekacauan mabar komunitas.
-          </p>
-          <p className="mt-2 text-sm text-[var(--landing-blue-light)]/70">
-            Koleksi pertama sedang dipersiapkan.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleScrollToShowcase}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2.5 text-sm font-bold text-[var(--landing-dark)] transition-colors hover:bg-[var(--landing-blue-light)] focus-visible:outline-2 focus-visible:outline-[var(--landing-blue)]"
-            >
-              Lihat Koleksi
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </button>
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
-            >
-              Kembali ke Pak Login Pak
-            </Link>
+      <section className="merch-hero relative overflow-hidden bg-[var(--landing-dark)] px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--landing-blue)]">
+              PAK LOGIN PAK MERCH
+            </p>
+            <h1 className="mt-4 text-[clamp(2rem,5vw,3.5rem)] font-black leading-tight tracking-tight text-white">
+              Bawa Vibe Mabar
+              <br />
+              ke Dunia Nyata.
+            </h1>
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--landing-muted)]">
+              Koleksi merchandise resmi Pak Login Pak yang dibuat dari cerita, aktivitas, dan
+              kekacauan mabar komunitas.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/merch"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2.5 text-sm font-bold text-[var(--landing-dark)] transition-colors hover:bg-[var(--landing-blue-light)] focus-visible:outline-2 focus-visible:outline-[var(--landing-blue)]"
+              >
+                Lihat Koleksi
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+              >
+                Kembali ke Pak Login Pak
+              </Link>
+            </div>
+          </div>
+          <div className="merch-hero-visual">
+            {featured && featured.images[0] ? (
+              <div className="merch-hero-card">
+                <div className="merch-hero-card-img-wrap">
+                  <img
+                    src={featured.images[0].src}
+                    alt={featured.images[0].alt}
+                    className="merch-hero-card-img"
+                  />
+                </div>
+                <div className="merch-hero-card-info">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                    {featured.category}
+                  </p>
+                  <p className="text-sm font-bold text-[var(--ink)]">{featured.name}</p>
+                  <span className="merch-hero-card-badge">
+                    {featured.status === "in_development"
+                      ? "In Development"
+                      : featured.status === "preview"
+                        ? "Preview"
+                        : "Coming Soon"}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="merch-hero-placeholder">
+                <div className="merch-hero-placeholder-icon">
+                  <span className="text-4xl">🎽</span>
+                </div>
+                <p className="text-sm font-semibold text-white/60">Koleksi Sedang Disiapkan</p>
+                <p className="text-xs text-white/40">Merch perdana akan segera diperkenalkan.</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
       {/* Product Slider */}
-      <section id="merch-showcase" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-        <div className="mb-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-            OFFICIAL MERCH
-          </p>
-        </div>
-        <div className="flex items-end justify-between gap-4">
+      <section id="merch-showcase" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mb-8 flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-tight tracking-tight text-[var(--ink)]">
-              Koleksi yang Sedang Disiapkan
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
+              OFFICIAL MERCH
+            </p>
+            <h2 className="mt-1 text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-tight tracking-tight text-[var(--ink)]">
+              {products.length > 0 ? "Koleksi Pak Login Pak" : "Koleksi yang Sedang Disiapkan"}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Geser untuk melihat merchandise Pak Login Pak yang sedang dan akan diproduksi.
+              {products.length > 0
+                ? "Geser untuk melihat merchandise Pak Login Pak."
+                : "Koleksi pertama Pak Login Pak akan segera diperkenalkan."}
             </p>
           </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-2">
           {products.length > 0 ? (
             <ProductSlider products={products} />
           ) : (
@@ -90,29 +119,28 @@ export function MerchPage() {
         </div>
 
         {products.length > 0 && (
-          <div className="mt-12">
+          <div className="mt-16 sm:mt-20">
             <MerchStory />
           </div>
         )}
       </section>
 
       {/* Coming Soon Info */}
-      <section className="border-t border-[var(--line)] bg-white px-4 py-16 sm:px-6 sm:py-20">
+      <section className="bg-[var(--landing-dark)] px-4 py-16 sm:px-6 sm:py-20">
         <div className="mx-auto max-w-6xl">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-[clamp(1.25rem,2.5vw,2rem)] font-black leading-tight tracking-tight text-[var(--ink)]">
-              Pemesanan Segera Dibuka
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Detail harga, ukuran, dan jadwal pemesanan akan diumumkan setelah produksi siap.
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--landing-blue)]">
+              PEMESANAN
             </p>
-            <p className="mt-2 text-sm text-[var(--ink-muted)]">
-              Ketika sistem pemesanan dibuka, update akan tersedia melalui aplikasi dan Inbox Pak
-              Login Pak.
+            <h2 className="mt-3 text-[clamp(1.25rem,2.5vw,2rem)] font-black leading-tight tracking-tight text-white">
+              Segera Dibuka
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--landing-muted)]">
+              Detail harga, ukuran, dan jadwal pemesanan akan diumumkan setelah produksi siap.
             </p>
             <Link
               to="/sign-in"
-              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--action)] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[var(--action-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2.5 text-sm font-bold text-[var(--landing-dark)] transition-colors hover:bg-[var(--landing-blue-light)] focus-visible:outline-2 focus-visible:outline-[var(--landing-blue)]"
             >
               Masuk ke Aplikasi PLP
               <ChevronRight className="h-4 w-4" aria-hidden />
@@ -128,32 +156,50 @@ export function MerchPage() {
 
 function MerchStory() {
   return (
-    <div className="rounded-2xl border border-[var(--line)] bg-white p-6 sm:p-8">
+    <div className="merch-story">
       <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
         CERITA KOMUNITAS
       </p>
-      <p className="mt-3 text-[15px] leading-7 text-[var(--ink-secondary)]">
-        Merch Pak Login Pak bukan cuma logo yang ditempel ke kaos. Setiap produknya diambil dari
-        kebiasaan, candaan, event, dan momen mabar komunitas.
-      </p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="text-sm font-bold text-[var(--ink)]">Dibuat dari cerita komunitas</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Setiap produk terinspirasi dari aktivitas dan momen nyata bapak-bapak PLP.
-          </p>
+      <h3 className="merch-story-heading">Bukan Sekadar Logo di Kaos.</h3>
+      <div className="merch-story-body">
+        <p>
+          Merch Pak Login Pak bukan cuma logo yang ditempel ke kaos. Setiap produknya diambil dari
+          kebiasaan, candaan, event, dan momen mabar komunitas.
+        </p>
+      </div>
+      <div className="merch-story-principles">
+        <div className="merch-story-principle">
+          <div className="merch-story-principle-icon">
+            <span>01</span>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[var(--ink)]">Dibuat dari cerita komunitas</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Setiap produk terinspirasi dari aktivitas dan momen nyata bapak-bapak PLP.
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="text-sm font-bold text-[var(--ink)]">Diproduksi secara terbatas</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Beberapa koleksi dapat diproduksi terbatas sesuai kebutuhan komunitas.
-          </p>
+        <div className="merch-story-principle">
+          <div className="merch-story-principle-icon">
+            <span>02</span>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[var(--ink)]">Dikembangkan untuk kebutuhan member</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Bukan sekadar merchandise—tapi perlengkapan yang relevan untuk komunitas.
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="text-sm font-bold text-[var(--ink)]">Diprioritaskan untuk member PLP</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Member PLP akan mendapat akses dan informasi pemesanan lebih awal.
-          </p>
+        <div className="merch-story-principle">
+          <div className="merch-story-principle-icon">
+            <span>03</span>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[var(--ink)]">Diproduksi secara bertahap</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Setiap koleksi diproduksi terbatas sesuai prioritas dan kebutuhan komunitas.
+            </p>
+          </div>
         </div>
       </div>
     </div>
