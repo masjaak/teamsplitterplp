@@ -737,7 +737,7 @@ function MemberStatusNotice({
     status === "verified_member" && hasPendingProfileUpdate
       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
       : status === "verified_member"
-      ? "Verified Member. Akses room dan fitur member sudah terbuka."
+      ? "Member Disetujui. Status member Pak Login Pak sudah disetujui."
       : status === "needs_update"
         ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
       : status === "pending_review"

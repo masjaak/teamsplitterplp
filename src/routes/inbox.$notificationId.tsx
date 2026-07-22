@@ -48,6 +48,8 @@ type JoinClaimState = {
   claimedAt?: number;
   reviewedAt?: number | null;
   reviewNote: string | null;
+  memberStatus?: string | null;
+  approvedAt?: number | null;
   canSubmit: boolean;
   canResubmit: boolean;
   cooldownRemainingMs: number;
@@ -292,11 +294,18 @@ function JoinClaimPanel({
             Klaimmu sudah diterima dan sedang diperiksa oleh admin Pak Login Pak.
           </p>
         </>
+      ) : claim.status === "confirmed" && claim.memberStatus === "verified_member" ? (
+        <>
+          <p className="font-semibold text-[var(--ink)]">Member Disetujui</p>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Status member Pak Login Pak sudah disetujui.
+          </p>
+        </>
       ) : claim.status === "confirmed" ? (
         <>
           <p className="font-semibold text-[var(--ink)]">Bergabung Dikonfirmasi</p>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Admin telah mengonfirmasi bahwa kamu sudah bergabung ke grup. Status member akan diproses pada tahap berikutnya.
+            Admin sudah mengonfirmasi keanggotaan grup. Status member masih menunggu persetujuan akhir.
           </p>
         </>
       ) : (
