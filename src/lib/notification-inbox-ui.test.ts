@@ -60,4 +60,26 @@ describe("member Notification Inbox routes", () => {
     expect(resolver).toContain("window.location.replace");
     expect(resolver).not.toContain("chat.whatsapp.com");
   });
+
+  it("keeps join claim UI server-owned, explicit, and separate from member approval", () => {
+    const source = readFileSync(detailPath, "utf8");
+    for (const contract of [
+      "getMyJoinClaim",
+      "submitMyJoinClaim",
+      "Saya Sudah Bergabung",
+      "Sudah bergabung ke grup?",
+      "Menunggu Konfirmasi Admin",
+      "Bergabung Dikonfirmasi",
+      "Klaim Belum Dikonfirmasi",
+      "Kirim Ulang Klaim",
+      "Klaim ini tidak langsung mengubah status akun.",
+      "AlertDialog",
+      "aria-live",
+      "min-h-11",
+    ]) {
+      expect(source).toContain(contract);
+    }
+    expect(source).not.toContain("Approve Member");
+    expect(source).not.toContain("chat.whatsapp.com");
+  });
 });

@@ -3,8 +3,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { ArrowLeft, Bell } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../components/ui/alert-dialog";
+import { extractErrorMessage } from "../lib/errors";
 import { formatNotificationDateTimeWib } from "../lib/history-date";
 import {
   isSafeNotificationId,
@@ -29,6 +40,17 @@ type NotificationDetail = {
   createdAt: number;
   readAt: number | null;
   expiresAt: number | null;
+};
+
+type JoinClaimState = {
+  status: "none" | "pending" | "confirmed" | "rejected";
+  attemptCount?: number;
+  claimedAt?: number;
+  reviewedAt?: number | null;
+  reviewNote: string | null;
+  canSubmit: boolean;
+  canResubmit: boolean;
+  cooldownRemainingMs: number;
 };
 
 function NotificationDetailPage() {
@@ -153,9 +175,32 @@ function CommunityInviteAction({
   notificationId: string;
   state: "active" | "cancelled" | "expired" | "unavailable" | undefined;
 }) {
-  if (state === "active") {
-    return (
-      <div className="mt-6">
+  const claim = useQuery(anyApi.communityInviteJoinClaims.getMyJoinClaim, {
+    notificationId,
+  }) as JoinClaimState | undefined;
+  const submitClaim = useMutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sendClaim = async () => {
+    if (submitting) return;
+    setConfirmOpen(false);
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submitClaim({ notificationId });
+    } catch (submitError) {
+      setError(extractErrorMessage(submitError, "Klaim belum dapat dikirim."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-6">
+      {state === "active" ? (
+        <>
         <a
           href={`/community-invite/${encodeURIComponent(notificationId)}`}
           target="_blank"
@@ -167,27 +212,119 @@ function CommunityInviteAction({
         <p className="mt-3 text-sm text-[var(--ink-muted)]">
           Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
         </p>
-      </div>
-    );
-  }
-  if (state === "expired") {
-    return (
+        </>
+      ) : state === "expired" ? (
       <p className="mt-6 text-sm text-[var(--ink-muted)]">
         Undangan sudah berakhir. Hubungi admin Pak Login Pak untuk mendapatkan undangan terbaru.
       </p>
-    );
-  }
-  if (state === "cancelled") {
-    return <p className="mt-6 text-sm text-[var(--ink-muted)]">Undangan ini sudah tidak aktif.</p>;
-  }
-  if (state === "unavailable") {
-    return (
+      ) : state === "cancelled" ? (
+        <p className="mt-6 text-sm text-[var(--ink-muted)]">Undangan ini sudah tidak aktif.</p>
+      ) : state === "unavailable" ? (
       <p className="mt-6 text-sm text-[var(--ink-muted)]">
         Undangan tidak tersedia untuk status akun saat ini.
       </p>
-    );
-  }
-  return <p className="mt-6 text-sm text-[var(--ink-muted)]">Memeriksa status undangan…</p>;
+      ) : (
+        <p className="text-sm text-[var(--ink-muted)]">Memeriksa status undangan…</p>
+      )}
+
+      {claim ? (
+        <JoinClaimPanel
+          claim={claim}
+          submitting={submitting}
+          error={error}
+          onOpenConfirmation={() => setConfirmOpen(true)}
+        />
+      ) : null}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sudah bergabung ke grup?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Admin akan memeriksa keanggotaanmu di grup. Klaim ini tidak langsung mengubah status akun.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Belum</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void sendClaim()} disabled={submitting}>
+              Ya, Kirim Klaim
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function JoinClaimPanel({
+  claim,
+  submitting,
+  error,
+  onOpenConfirmation,
+}: {
+  claim: JoinClaimState;
+  submitting: boolean;
+  error: string | null;
+  onOpenConfirmation: () => void;
+}) {
+  if (claim.status === "none" && !claim.canSubmit) return null;
+  const cooldownMinutes = Math.max(1, Math.ceil(claim.cooldownRemainingMs / 60_000));
+  return (
+    <section className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4" aria-live="polite">
+      {claim.status === "none" ? (
+        <>
+          <button
+            type="button"
+            onClick={onOpenConfirmation}
+            disabled={submitting}
+            className="soft-button-secondary min-h-11 disabled:opacity-50"
+          >
+            Saya Sudah Bergabung
+          </button>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Gunakan tombol ini setelah kamu benar-benar masuk ke grup WhatsApp Pak Login Pak.
+          </p>
+        </>
+      ) : claim.status === "pending" ? (
+        <>
+          <p className="font-semibold text-[var(--ink)]">Menunggu Konfirmasi Admin</p>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Klaimmu sudah diterima dan sedang diperiksa oleh admin Pak Login Pak.
+          </p>
+        </>
+      ) : claim.status === "confirmed" ? (
+        <>
+          <p className="font-semibold text-[var(--ink)]">Bergabung Dikonfirmasi</p>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Admin telah mengonfirmasi bahwa kamu sudah bergabung ke grup. Status member akan diproses pada tahap berikutnya.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="font-semibold text-[var(--ink)]">Klaim Belum Dikonfirmasi</p>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Admin belum dapat menemukan atau mengonfirmasi keanggotaanmu di grup.
+          </p>
+          {claim.reviewNote ? <p className="mt-2 text-sm text-[var(--ink-secondary)]">{claim.reviewNote}</p> : null}
+          {claim.canResubmit ? (
+            <button
+              type="button"
+              onClick={onOpenConfirmation}
+              disabled={submitting}
+              className="soft-button-secondary mt-3 min-h-11 disabled:opacity-50"
+            >
+              Kirim Ulang Klaim
+            </button>
+          ) : claim.cooldownRemainingMs > 0 ? (
+            <p className="mt-3 text-sm text-[var(--ink-muted)]">
+              Tunggu sekitar {cooldownMinutes} menit sebelum mengirim ulang.
+            </p>
+          ) : null}
+        </>
+      )}
+      {error ? <p className="mt-3 text-sm text-red-700" role="alert">{error}</p> : null}
+    </section>
+  );
 }
 
 function UnavailableNotification({
