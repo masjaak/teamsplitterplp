@@ -3,6 +3,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
+import { JoinClaimsPanel } from "./JoinClaimsPanel";
 import type { VerificationProfile } from "./memberVerificationState";
 import {
   deriveInviteStatus,
@@ -81,6 +82,13 @@ type CampaignDetail = {
   audit: Array<{ _id: string; action: string; actorLabel?: string; createdAt: number }>;
 };
 
+function joinClaimLabel(status: "pending" | "confirmed" | "rejected" | null | undefined) {
+  if (status === "pending") return "Menunggu Konfirmasi";
+  if (status === "confirmed") return "Bergabung Dikonfirmasi";
+  if (status === "rejected") return "Klaim Ditolak";
+  return "Belum Klaim";
+}
+
 function newIdempotencyKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? `community-invite:${crypto.randomUUID()}`
@@ -110,7 +118,8 @@ export function CommunityInviteNeedsReviewTools({
   const [selected, setSelected] = useState<string[]>([]);
   const [allEligible, setAllEligible] = useState(false);
   const [inviteFilter, setInviteFilter] = useState("all");
-  const [view, setView] = useState<"recipients" | "campaigns">("recipients");
+  const [claimFilter, setClaimFilter] = useState("all");
+  const [view, setView] = useState<"recipients" | "campaigns" | "claims">("recipients");
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -132,6 +141,10 @@ export function CommunityInviteNeedsReviewTools({
     anyApi.communityInviteCampaigns.getNeedsReviewInviteStatuses,
     adminToken && rows.length > 0 ? { adminToken, profileIds: rows.map((row) => row.profileId) } : "skip",
   ) as Record<string, InviteStatusData | null> | undefined;
+  const joinClaimStatusByProfile = useQuery(
+    anyApi.communityInviteJoinClaims.getNeedsReviewJoinClaimStatuses,
+    adminToken && rows.length > 0 ? { adminToken, profileIds: rows.map((row) => row.profileId) } : "skip",
+  ) as Record<string, "pending" | "confirmed" | "rejected" | null> | undefined;
   const campaigns = useQuery(
     anyApi.communityInviteCampaigns.listCampaigns,
     adminToken ? { adminToken, limit: 25 } : "skip",
@@ -145,11 +158,14 @@ export function CommunityInviteNeedsReviewTools({
   const visibleRows = useMemo(
     () =>
       rows.filter((row) => {
-        if (inviteFilter === "all") return true;
-        const status = deriveInviteStatus(statusByProfile?.[row.profileId] ?? {});
-        return status === inviteFilter;
+        const inviteStatus = deriveInviteStatus(statusByProfile?.[row.profileId] ?? {});
+        const claimStatus = joinClaimStatusByProfile?.[row.profileId] ?? "none";
+        return (
+          (inviteFilter === "all" || inviteStatus === inviteFilter) &&
+          (claimFilter === "all" || claimStatus === claimFilter)
+        );
       }),
-    [inviteFilter, rows, statusByProfile],
+    [claimFilter, inviteFilter, joinClaimStatusByProfile, rows, statusByProfile],
   );
 
   useEffect(() => {
@@ -262,9 +278,18 @@ export function CommunityInviteNeedsReviewTools({
         >
           Invite Campaigns
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "claims"}
+          onClick={() => setView("claims")}
+          className="soft-button-secondary min-h-11 text-xs"
+        >
+          Join Claims
+        </button>
       </div>
 
-      {view === "campaigns" ? (
+      {view === "claims" ? <JoinClaimsPanel adminToken={adminToken} /> : view === "campaigns" ? (
         <>
           <CampaignList
             campaigns={campaigns}
@@ -321,6 +346,20 @@ export function CommunityInviteNeedsReviewTools({
                   <option value="Gagal Diproses">Gagal Diproses</option>
                 </select>
               </label>
+              <label className="flex min-h-11 items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                Join Claim
+                <select
+                  value={claimFilter}
+                  onChange={(event) => setClaimFilter(event.target.value)}
+                  className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-2"
+                >
+                  <option value="all">Semua</option>
+                  <option value="none">Belum Klaim</option>
+                  <option value="pending">Menunggu Konfirmasi</option>
+                  <option value="confirmed">Bergabung Dikonfirmasi</option>
+                  <option value="rejected">Klaim Ditolak</option>
+                </select>
+              </label>
             </div>
             <p className="mt-2 text-xs text-[var(--ink-muted)]" aria-live="polite">
               {allEligible
@@ -347,9 +386,14 @@ export function CommunityInviteNeedsReviewTools({
                       />
                       Pilih untuk undangan
                     </label>
-                    <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
-                      {status}
-                    </span>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
+                        {status}
+                      </span>
+                      <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
+                        {joinClaimLabel(joinClaimStatusByProfile?.[row.profileId])}
+                      </span>
+                    </div>
                   </div>
                   {renderProfile(row)}
                 </div>
