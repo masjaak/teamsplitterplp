@@ -134,8 +134,11 @@ describe("Quick View modal contract", () => {
     expect(modalSource).toContain('to="/merch/$slug"');
   });
 
-  it("modal contains disabled ordering CTA", () => {
-    expect(modalSource).toContain("Pemesanan Belum Dibuka");
+  it("modal contains disabled ordering reason when cart not eligible", () => {
+    const hasDisabledReason = modalSource.includes("Harga numerik belum tersedia")
+      || modalSource.includes("Pilih ukuran terlebih dahulu")
+      || modalSource.includes("Ukuran produk belum tersedia");
+    expect(hasDisabledReason).toBe(true);
     expect(modalSource).toContain("merch-quick-view-cta");
   });
 

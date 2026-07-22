@@ -6933,3 +6933,155 @@ select.dialog-input option {
   width: 100%;
   max-width: 480px;
 }
+
+/* ===== MERCH CART BUTTON ===== */
+
+.merch-cart-btn {
+  transition: color 0.15s;
+}
+
+.merch-cart-badge {
+  pointer-events: none;
+  transform: translate(25%, -25%);
+  box-shadow: 0 0 0 2px white;
+}
+
+/* ===== MERCH CART DRAWER ===== */
+
+.merch-cart-drawer-content {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  transform: none !important;
+  width: min(100vw, 400px) !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.12);
+  display: flex;
+  flex-direction: column;
+}
+
+.merch-cart-drawer-content[data-state="open"] {
+  animation: merch-cart-slide-in 0.25s ease-out;
+}
+
+.merch-cart-drawer-content[data-state="closed"] {
+  animation: merch-cart-slide-out 0.2s ease-in;
+}
+
+@keyframes merch-cart-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes merch-cart-slide-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+.merch-cart-drawer {
+  height: 100%;
+  max-height: 100vh;
+}
+
+.merch-cart-drawer-header {
+  flex-shrink: 0;
+}
+
+.merch-cart-drawer-close {
+  transition: background-color 0.15s;
+}
+
+.merch-cart-drawer-empty {
+  min-height: 300px;
+}
+
+.merch-cart-drawer-items {
+  overscroll-behavior: contain;
+}
+
+.merch-cart-drawer-item {
+  transition: background-color 0.15s;
+}
+
+.merch-cart-drawer-item-thumb {
+  flex-shrink: 0;
+}
+
+.merch-cart-drawer-qty {
+  width: fit-content;
+}
+
+.merch-cart-qty-btn {
+  transition: background-color 0.15s, opacity 0.15s;
+}
+
+.merch-cart-qty-btn:hover:not(:disabled) {
+  background: var(--surface-frame);
+}
+
+.merch-cart-qty-btn:disabled {
+  cursor: default;
+}
+
+.merch-cart-qty-value {
+  user-select: none;
+}
+
+.merch-cart-remove-btn {
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.merch-cart-drawer-summary {
+  flex-shrink: 0;
+}
+
+.merch-cart-drawer-checkout-btn {
+  cursor: default;
+  transition: opacity 0.15s;
+}
+
+/* Quick View error state */
+
+.merch-quick-view-error {
+  min-height: 200px;
+}
+
+.merch-quick-view-error-btn {
+  transition: opacity 0.15s;
+}
+
+.merch-quick-view-error-btn:hover {
+  opacity: 0.9;
+}
+
+/* Quick View active Add to Cart */
+
+.merch-quick-view-cta-btn--primary {
+  border-color: var(--landing-blue) !important;
+  background: var(--landing-blue) !important;
+  color: var(--landing-dark) !important;
+  cursor: pointer !important;
+}
+
+.merch-quick-view-cta-btn--primary:hover {
+  opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .merch-cart-drawer-content {
+    width: 100vw !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merch-cart-drawer-content[data-state="open"],
+  .merch-cart-drawer-content[data-state="closed"] {
+    animation: none;
+  }
+}

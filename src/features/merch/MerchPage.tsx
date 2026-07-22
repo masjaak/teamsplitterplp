@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ShoppingCart } from "lucide-react";
 import { useMerchProducts } from "@/lib/use-merch";
+import { useMerchCart } from "@/lib/use-merch-cart";
 import { ProductSlider } from "./ProductSlider";
 import { ProductCard } from "./ProductCard";
 import { MerchQuickViewModal } from "./MerchQuickViewModal";
+import { MerchCartDrawer } from "./MerchCartDrawer";
 import { getFeaturedProduct } from "@/data/merch";
 import type { MerchProduct } from "@/data/merch";
 
@@ -12,6 +14,9 @@ export function MerchPage() {
   const products = useMerchProducts();
   const featured = products.find((p) => p.featured) ?? products[0] ?? null;
   const [quickViewProduct, setQuickViewProduct] = useState<MerchProduct | null>(null);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const cart = useMerchCart();
 
   const productCount = products.length;
   const isOneProduct = productCount === 1;
@@ -32,7 +37,7 @@ export function MerchPage() {
 
   return (
     <main className="merch-shell min-h-screen bg-[var(--surface-body)]">
-      <MerchNav />
+      <MerchNav onCartClick={() => setIsCartOpen(true)} cartTotalQuantity={cart.totalQuantity} />
 
       {/* Hero */}
       <section className="merch-hero relative overflow-hidden bg-[var(--landing-dark)] px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
@@ -155,7 +160,22 @@ export function MerchPage() {
       <MerchQuickViewModal
         product={quickViewProduct}
         open={quickViewProduct !== null}
-        onOpenChange={(open) => { if (!open) setQuickViewProduct(null); }}
+        onOpenChange={(open) => {
+          if (!open) { setQuickViewProduct(null); }
+          else { setIsCartOpen(false); }
+        }}
+      />
+
+      <MerchCartDrawer
+        open={isCartOpen}
+        onOpenChange={setIsCartOpen}
+        items={cart.items}
+        totalQuantity={cart.totalQuantity}
+        subtotalAmount={cart.subtotalAmount}
+        onIncrement={cart.incrementItem}
+        onDecrement={cart.decrementItem}
+        onRemove={cart.removeItem}
+        onClear={cart.clearCart}
       />
 
       {/* Coming Soon Info */}
@@ -239,7 +259,7 @@ function MerchStory() {
   );
 }
 
-function MerchNav() {
+function MerchNav({ onCartClick, cartTotalQuantity }: { onCartClick: () => void; cartTotalQuantity: number }) {
   return (
     <header className="merch-nav sticky top-0 z-40 border-b border-[var(--line)] bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -261,6 +281,19 @@ function MerchNav() {
           >
             Merch
           </Link>
+          <button
+            type="button"
+            onClick={onCartClick}
+            className="merch-cart-btn relative flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+            aria-label={`Keranjang, ${cartTotalQuantity} item`}
+          >
+            <ShoppingCart className="h-5 w-5" aria-hidden />
+            {cartTotalQuantity > 0 && (
+              <span className="merch-cart-badge absolute -right-0.5 -top-0.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--landing-blue)] px-1 text-[10px] font-bold leading-none text-[var(--landing-dark)]">
+                {cartTotalQuantity}
+              </span>
+            )}
+          </button>
           <Link
             to="/sign-in"
             className="rounded-full bg-[var(--action)] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--action-hover)]"

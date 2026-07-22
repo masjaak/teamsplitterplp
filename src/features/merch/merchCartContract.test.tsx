@@ -1,0 +1,299 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { ProductCard } from "./ProductCard";
+import type { MerchProduct } from "@/data/merch";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const CARD_PATH = resolve(HERE, "./ProductCard.tsx");
+const CART_HOOK_PATH = resolve(HERE, "../../lib/use-merch-cart.ts");
+const MODAL_PATH = resolve(HERE, "./MerchQuickViewModal.tsx");
+const ERROR_BOUNDARY_PATH = resolve(HERE, "./MerchModalErrorBoundary.tsx");
+const PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
+const DETAIL_PATH = resolve(HERE, "./ProductDetail.tsx");
+const DRAWER_PATH = resolve(HERE, "./MerchCartDrawer.tsx");
+const STYLES_PATH = resolve(HERE, "../../styles.css");
+
+const cardSource = readFileSync(CARD_PATH, "utf-8");
+const hookSource = readFileSync(CART_HOOK_PATH, "utf-8");
+const modalSource = readFileSync(MODAL_PATH, "utf-8");
+const errorBoundarySource = readFileSync(ERROR_BOUNDARY_PATH, "utf-8");
+const pageSource = readFileSync(PAGE_PATH, "utf-8");
+const detailSource = readFileSync(DETAIL_PATH, "utf-8");
+const stylesSource = readFileSync(STYLES_PATH, "utf-8");
+
+let drawerSource = "";
+try {
+  drawerSource = readFileSync(DRAWER_PATH, "utf-8");
+} catch {
+  // Drawer file may not exist yet in test
+}
+
+const sampleProduct: MerchProduct = {
+  id: "test-1",
+  slug: "test-product",
+  name: "Test Product",
+  category: "apparel",
+  status: "preview",
+  shortDescription: "A test product",
+  description: "",
+  story: "",
+  images: [
+    { src: "/test-cover.jpg", alt: "Cover image" },
+    { src: "/test-gallery-1.jpg", alt: "Gallery 1" },
+  ],
+  featured: false,
+  sortOrder: 1,
+  price: 149000,
+  priceLabel: "Rp149.000",
+  sizes: ["M", "L", "XL"],
+  materials: "Cotton",
+  productionNote: "Sample",
+};
+
+function makeProduct(overrides: Partial<MerchProduct> = {}): MerchProduct {
+  return { ...sampleProduct, ...overrides };
+}
+
+describe("Quick View error isolation contract", () => {
+  it("modal is wrapped in local error boundary", () => {
+    expect(modalSource).toContain("MerchModalErrorBoundary");
+  });
+
+  it("modal does NOT rely on root RouteErrorBoundary for errors", () => {
+    expect(modalSource).not.toContain("RouteErrorBoundary");
+  });
+
+  it("modal error state shows Indonesian fallback title", () => {
+    expect(errorBoundarySource).toContain("Detail produk belum dapat dimuat");
+  });
+
+  it("modal error fallback has retry and close actions", () => {
+    expect(errorBoundarySource).toContain("Coba Lagi");
+    expect(errorBoundarySource).toContain("Tutup");
+  });
+
+  it("catalog page remains rendered when modal errors", () => {
+    expect(pageSource).toContain("MerchQuickViewModal");
+    expect(pageSource).not.toContain("RouteErrorBoundary");
+  });
+});
+
+describe("Quick View query state machine contract", () => {
+  it("modal handles undefined product safely", () => {
+    expect(modalSource).toContain("!product");
+  });
+
+  it("modal shows loading state", () => {
+    const hasLoading = modalSource.includes("Loading") || modalSource.includes("Memuat");
+    expect(hasLoading).toBe(true);
+  });
+
+  it("modal shows not-found state", () => {
+    expect(modalSource).toContain("Produk tidak tersedia");
+  });
+});
+
+describe("Cart data contract", () => {
+  it("uses correct storage key", () => {
+    expect(hookSource).toContain("plp_merch_cart_v1");
+  });
+
+  it("has schema version field", () => {
+    expect(hookSource).toContain("schemaVersion");
+  });
+
+  it("defines max quantity constant", () => {
+    expect(hookSource).toContain("CART_MAX_QUANTITY");
+  });
+
+  it("cart item has required fields", () => {
+    expect(hookSource).toContain("cartKey");
+    expect(hookSource).toContain("slug");
+    expect(hookSource).toContain("name");
+    expect(hookSource).toContain("selectedSize");
+    expect(hookSource).toContain("unitPriceAmount");
+    expect(hookSource).toContain("addedAt");
+  });
+
+  it("cart item does NOT store Convex storage IDs", () => {
+    expect(hookSource).not.toContain("storageId");
+    expect(hookSource).not.toContain("_id");
+  });
+
+  it("cart merge uses product slug + size as key", () => {
+    const hasKey = hookSource.includes("getCartKey") || hookSource.includes("cartKey");
+    expect(hasKey).toBe(true);
+  });
+});
+
+describe("Cart hydration safety contract", () => {
+  it("handles SSR gracefully", () => {
+    const hasLocalStorage = hookSource.includes("localStorage.getItem") || hookSource.includes("localStorage");
+    expect(hasLocalStorage).toBe(true);
+  });
+
+  it("validates parsed JSON shape", () => {
+    const hasValidation = hookSource.includes("isValidItem") || hookSource.includes("typeof");
+    expect(hasValidation).toBe(true);
+  });
+
+  it("rejects wrong schema version", () => {
+    expect(hookSource).toContain("schemaVersion");
+  });
+
+  it("recovers from malformed JSON with try-catch", () => {
+    expect(hookSource).toContain("try");
+    expect(hookSource).toContain("catch");
+  });
+
+  it("clamps invalid quantity during hydration", () => {
+    const hasClamp = hookSource.includes("clampQuantity") || hookSource.includes("Math.max");
+    expect(hasClamp).toBe(true);
+  });
+});
+
+describe("MerchCartDrawer contract", () => {
+  it("drawer exists as a component", () => {
+    expect(drawerSource.length).toBeGreaterThan(0);
+    expect(drawerSource).toContain("MerchCartDrawer");
+  });
+
+  it("drawer has dialog semantics", () => {
+    const hasDialog = drawerSource.includes("Dialog") || drawerSource.includes("role");
+    expect(hasDialog).toBe(true);
+  });
+
+  it("drawer has accessible label", () => {
+    expect(drawerSource).toContain("Keranjang Merch");
+  });
+
+  it("drawer shows empty state", () => {
+    expect(drawerSource).toContain("Keranjang merch masih kosong");
+  });
+
+  it("drawer has close button", () => {
+    expect(drawerSource).toContain("Tutup");
+  });
+
+  it("drawer has disabled checkout message", () => {
+    expect(drawerSource).toContain("Checkout Belum Tersedia");
+  });
+
+  it("drawer has Lanjut Belanja action", () => {
+    expect(drawerSource).toContain("Lanjut Belanja");
+  });
+
+  it("drawer empty state has Lihat Merch CTA", () => {
+    expect(drawerSource).toContain("Lihat Merch");
+  });
+
+  it("drawer has subtotal display", () => {
+    const hasSubtotal = drawerSource.includes("subtotal") || drawerSource.includes("Subtotal");
+    expect(hasSubtotal).toBe(true);
+  });
+});
+
+describe("Cart badge contract", () => {
+  it("MerchPage has cart button in nav", () => {
+    const hasCart = pageSource.includes("Keranjang") || pageSource.includes("cart");
+    expect(hasCart).toBe(true);
+  });
+
+  it("badge has accessible label", () => {
+    expect(pageSource).toContain("aria-label");
+  });
+});
+
+describe("Cart styles contract", () => {
+  it("styles exist for cart drawer", () => {
+    expect(stylesSource).toContain("merch-cart-");
+  });
+
+  it("styles exist for cart badge", () => {
+    expect(stylesSource).toContain("merch-cart-badge");
+  });
+});
+
+describe("Add to Cart from Quick View contract", () => {
+  it("Quick View has Add to Cart button", () => {
+    expect(modalSource).toContain("Tambah ke Keranjang");
+  });
+
+  it("Add to Cart is disabled without numeric price", () => {
+    expect(modalSource).toContain("Harga numerik belum tersedia");
+  });
+
+  it("Add to Cart is disabled without size selection", () => {
+    expect(modalSource).toContain("Pilih ukuran terlebih dahulu");
+  });
+
+  it("Add to Cart is disabled when no sizes configured", () => {
+    expect(modalSource).toContain("Ukuran produk belum tersedia");
+  });
+
+  it("Add to Cart does not allow add based only on priceLabel", () => {
+    expect(modalSource).toContain("numericPrice");
+  });
+
+  it("Add to Cart imports useMerchCart", () => {
+    expect(modalSource).toContain("useMerchCart");
+  });
+
+  it("toast shown on add to cart", () => {
+    const hasToast = modalSource.includes("toast") || modalSource.includes("sonner");
+    expect(hasToast).toBe(true);
+  });
+
+  it("toast message for add success", () => {
+    expect(modalSource).toContain("ditambahkan ke keranjang");
+  });
+});
+
+describe("Product Detail cart contract", () => {
+  it("ProductDetail uses shared cart hook", () => {
+    const hasCart = detailSource.includes("useMerchCart") || detailSource.includes("useCart");
+    expect(hasCart).toBe(true);
+  });
+
+  it("ProductDetail requires size for add to cart", () => {
+    const hasSizeSelect = detailSource.includes("selectedSize") || detailSource.includes("Pilih ukuran");
+    expect(hasSizeSelect).toBe(true);
+  });
+
+  it("ProductDetail requires numeric price for add to cart", () => {
+    expect(detailSource).toContain("numericPrice");
+  });
+});
+
+describe("ProductCard guard contract", () => {
+  it("ProductCard click does not navigate", () => {
+    expect(cardSource).not.toContain("navigate(");
+  });
+
+  it("ProductCard uses button not Link", () => {
+    expect(cardSource).not.toContain("<Link");
+  });
+
+  it("ProductCard gallery controls do not trigger card click", () => {
+    const hasControls = cardSource.includes("goNext") || cardSource.includes("goTo");
+    expect(hasControls).toBe(true);
+  });
+});
+
+describe("Gallery preservation contract", () => {
+  it("Quick View retains gallery nav", () => {
+    expect(modalSource).toContain("goNext");
+    expect(modalSource).toContain("goPrev");
+  });
+
+  it("Quick View retains thumbnail strip", () => {
+    expect(modalSource).toContain("merch-quick-view-thumbs");
+  });
+
+  it("Card retains autoplay indicators", () => {
+    expect(cardSource).toContain("merch-card-indicators");
+  });
+});

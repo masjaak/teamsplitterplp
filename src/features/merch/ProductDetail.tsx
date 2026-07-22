@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { useCallback, useState } from "react";
+import { ArrowLeft, ChevronRight, Minus, Plus, ShoppingCart } from "lucide-react";
+import { toast } from "sonner";
 import type { MerchProduct } from "@/data/merch";
+import { useMerchCart, CART_MIN_QUANTITY, CART_MAX_QUANTITY } from "@/lib/use-merch-cart";
 
 const STATUS_LABEL: Record<string, string> = {
   coming_soon: "Coming Soon",
@@ -15,17 +17,65 @@ const STATUS_STYLE: Record<string, string> = {
   preview: "bg-purple-50 text-purple-700 border-purple-100",
 };
 
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function ProductDetail({ product }: { product: MerchProduct }) {
   const [selectedImage, setSelectedImage] = useState(0);
   const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(CART_MIN_QUANTITY);
+  const cart = useMerchCart();
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   const images = product.images ?? [];
   const safeImageIndex = Math.min(selectedImage, Math.max(0, images.length - 1));
   const currentImage = images[safeImageIndex];
 
+  const sizes = product.sizes ?? [];
+  const numericPrice = product.price;
+  const hasNumericPrice = numericPrice !== undefined && numericPrice > 0;
+  const hasSizes = sizes.length > 0;
+  const canAddToCart = hasNumericPrice && selectedSize !== null && hasSizes;
+
+  const decQuantity = () => setQuantity((q) => Math.max(CART_MIN_QUANTITY, q - 1));
+  const incQuantity = () => setQuantity((q) => Math.min(CART_MAX_QUANTITY, q + 1));
+
+  const handleAddToCart = useCallback(() => {
+    if (!canAddToCart) return;
+    cart.addItem({
+      slug: product.slug,
+      name: product.name,
+      coverUrl: product.images[0]?.src ?? "",
+      coverAlt: product.images[0]?.alt ?? product.name,
+      selectedSize: selectedSize!,
+      quantity,
+      unitPriceAmount: numericPrice!,
+    });
+    setIsCartOpen(true);
+    toast.success("Produk ditambahkan ke keranjang");
+  }, [canAddToCart, cart, product, selectedSize, quantity, numericPrice]);
+
+  const addToCartDisabledReason = !hasNumericPrice
+    ? "Harga numerik belum tersedia"
+    : !hasSizes
+      ? "Ukuran produk belum tersedia"
+      : !selectedSize
+        ? "Pilih ukuran terlebih dahulu"
+        : "";
+
   return (
     <main className="min-h-screen bg-[var(--surface-body)]">
-      <MerchDetailNav />
+      <MerchDetailNav
+        cartTotalQuantity={cart.totalQuantity}
+        onCartClick={() => setIsCartOpen(true)}
+      />
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <Link
@@ -112,28 +162,81 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                 {product.priceLabel
                   ? product.priceLabel
                   : product.price
-                    ? `${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(product.price)}`
+                    ? formatCurrency(product.price)
                     : "Harga akan diumumkan"}
               </p>
             </div>
 
-            {/* Sizes */}
-            {product.sizes && product.sizes.length > 0 && (
+            {/* Size Selector */}
+            {hasSizes && (
               <div>
-                <p className="text-xs font-semibold text-[var(--ink-muted)]">Ukuran Tersedia</p>
+                <p className="text-xs font-semibold text-[var(--ink-muted)]">Ukuran</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {product.sizes.map((size) => (
-                    <span
+                  {sizes.map((size) => (
+                    <button
                       key={size}
-                      className="rounded-lg border border-[var(--line-strong)] px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)]"
+                      type="button"
+                      onClick={() => setSelectedSize(size)}
+                      className={`min-h-11 rounded-lg border-2 px-4 py-1.5 text-sm font-medium transition-colors ${
+                        selectedSize === size
+                          ? "border-[var(--landing-blue)] bg-[var(--landing-blue)] text-white"
+                          : "border-[var(--line-strong)] text-[var(--ink-secondary)] hover:border-[var(--landing-blue)] hover:text-[var(--landing-blue)]"
+                      }`}
+                      aria-pressed={selectedSize === size}
                     >
                       {size}
-                    </span>
+                    </button>
                   ))}
                 </div>
                 {product.sizeGuide && (
                   <p className="mt-2 text-xs text-[var(--ink-muted)]">{product.sizeGuide}</p>
                 )}
+              </div>
+            )}
+
+            {/* Quantity Selector */}
+            {hasNumericPrice && (
+              <div>
+                <p className="text-xs font-semibold text-[var(--ink-muted)]">Jumlah</p>
+                <div className="mt-2 flex w-fit items-center rounded-xl border border-[var(--line-strong)]">
+                  <button
+                    type="button"
+                    onClick={decQuantity}
+                    disabled={quantity <= CART_MIN_QUANTITY}
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-l-xl transition-colors hover:bg-[var(--surface-frame)] disabled:opacity-30"
+                    aria-label="Kurangi jumlah"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden />
+                  </button>
+                  <span
+                    className="flex min-w-[44px] items-center justify-center text-sm font-bold text-[var(--ink)]"
+                    aria-live="polite"
+                  >
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={incQuantity}
+                    disabled={quantity >= CART_MAX_QUANTITY}
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-r-xl transition-colors hover:bg-[var(--surface-frame)] disabled:opacity-30"
+                    aria-label="Tambah jumlah"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Price Estimate */}
+            {hasNumericPrice && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                <p className="text-xs text-[var(--ink-muted)]">Estimasi</p>
+                <p className="mt-1 text-lg font-bold text-[var(--ink)]">
+                  {formatCurrency(numericPrice! * quantity)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                  Belum termasuk proses pemesanan dan pembayaran.
+                </p>
               </div>
             )}
 
@@ -185,20 +288,34 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
               </div>
             )}
 
-            {/* Disabled CTA */}
+            {/* Add to Cart CTA */}
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-center">
-              <button
-                type="button"
-                disabled
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink-muted)]/20 px-6 py-2.5 text-sm font-bold text-[var(--ink-muted)]"
-                aria-disabled="true"
-                aria-label="Pemesanan belum dibuka"
-              >
-                Pemesanan Belum Dibuka
-              </button>
-              <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                Sistem pemesanan melalui akun PLP akan tersedia pada fase berikutnya.
-              </p>
+              {canAddToCart ? (
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2.5 text-sm font-bold text-[var(--landing-dark)] transition-colors hover:bg-[var(--landing-blue-light)]"
+                  aria-label={`Tambah ke Keranjang, ${quantity} ${product.name} ukuran ${selectedSize}`}
+                >
+                  <ShoppingCart className="h-4 w-4" aria-hidden />
+                  Tambah ke Keranjang
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink-muted)]/20 px-6 py-2.5 text-sm font-bold text-[var(--ink-muted)]"
+                    aria-disabled="true"
+                    aria-label={addToCartDisabledReason}
+                  >
+                    {addToCartDisabledReason}
+                  </button>
+                  <p className="mt-2 text-xs text-[var(--ink-muted)]">
+                    Sistem pemesanan melalui akun PLP akan tersedia pada fase berikutnya.
+                  </p>
+                </>
+              )}
             </div>
 
             <Link
@@ -217,7 +334,7 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
   );
 }
 
-function MerchDetailNav() {
+function MerchDetailNav({ onCartClick, cartTotalQuantity }: { onCartClick: () => void; cartTotalQuantity: number }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -238,6 +355,19 @@ function MerchDetailNav() {
           >
             Merch
           </Link>
+          <button
+            type="button"
+            onClick={onCartClick}
+            className="merch-cart-btn relative flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+            aria-label={`Keranjang, ${cartTotalQuantity} item`}
+          >
+            <ShoppingCart className="h-5 w-5" aria-hidden />
+            {cartTotalQuantity > 0 && (
+              <span className="merch-cart-badge absolute -right-0.5 -top-0.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--landing-blue)] px-1 text-[10px] font-bold leading-none text-[var(--landing-dark)]">
+                {cartTotalQuantity}
+              </span>
+            )}
+          </button>
         </nav>
       </div>
     </header>
