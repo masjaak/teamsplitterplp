@@ -9,12 +9,14 @@ import type { MerchProduct } from "@/data/merch";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const MERCH_PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const MODAL_PATH = resolve(HERE, "./MerchQuickViewModal.tsx");
+const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const ROUTE_MERCH_PATH = resolve(HERE, "../../../src/routes/merch.tsx");
 const ROUTE_SLUG_PATH = resolve(HERE, "../../../src/routes/merch.$slug.tsx");
 const STYLES_PATH = resolve(HERE, "../../../src/styles.css");
 
 const merchPageSource = readFileSync(MERCH_PAGE_PATH, "utf-8");
 const modalSource = readFileSync(MODAL_PATH, "utf-8");
+const contentSource = readFileSync(CONTENT_PATH, "utf-8");
 const routeMerchSource = readFileSync(ROUTE_MERCH_PATH, "utf-8");
 const routeSlugSource = readFileSync(ROUTE_SLUG_PATH, "utf-8");
 const css = readFileSync(STYLES_PATH, "utf-8");
@@ -129,37 +131,42 @@ describe("Card interaction contract", () => {
 });
 
 describe("Quick View modal contract", () => {
-  it("modal contains Lihat Detail Lengkap link to /merch/$slug", () => {
-    expect(modalSource).toContain("Lihat Detail Lengkap");
-    expect(modalSource).toContain('to="/merch/$slug"');
+  it("modal content has Lihat Detail Lengkap link to /merch/$slug", () => {
+    expect(contentSource).toContain("Lihat Detail Lengkap");
+    expect(contentSource).toContain('to="/merch/$slug"');
   });
 
-  it("modal contains disabled ordering reason when cart not eligible", () => {
-    const hasDisabledReason = modalSource.includes("Harga numerik belum tersedia")
-      || modalSource.includes("Pilih ukuran terlebih dahulu")
-      || modalSource.includes("Ukuran produk belum tersedia");
+  it("modal content has disabled ordering reason when cart not eligible", () => {
+    const hasDisabledReason = contentSource.includes("Harga numerik belum tersedia")
+      || contentSource.includes("Pilih ukuran terlebih dahulu")
+      || contentSource.includes("Ukuran produk belum tersedia");
     expect(hasDisabledReason).toBe(true);
-    expect(modalSource).toContain("merch-quick-view-cta");
+    expect(contentSource).toContain("merch-quick-view-cta");
   });
 
-  it("modal displays gallery with navigation", () => {
-    expect(modalSource).toContain("selectedImage");
-    expect(modalSource).toContain("goNext");
-    expect(modalSource).toContain("goPrev");
-    expect(modalSource).toContain("ArrowLeft");
-    expect(modalSource).toContain("ArrowRight");
+  it("modal content displays gallery with navigation", () => {
+    expect(contentSource).toContain("selectedImage");
+    expect(contentSource).toContain("goNext");
+    expect(contentSource).toContain("goPrev");
+    expect(contentSource).toContain("ArrowLeft");
+    expect(contentSource).toContain("ArrowRight");
   });
 
-  it("modal renders thumbnails for multiple images", () => {
-    expect(modalSource).toContain("merch-quick-view-thumb");
-    expect(modalSource).toContain("merch-quick-view-thumbs");
+  it("modal content renders thumbnails for multiple images", () => {
+    expect(contentSource).toContain("merch-quick-view-thumb");
+    expect(contentSource).toContain("merch-quick-view-thumbs");
   });
 
-  it("modal shows image counter", () => {
-    expect(modalSource).toContain("merch-quick-view-counter");
+  it("modal content shows image counter", () => {
+    expect(contentSource).toContain("merch-quick-view-counter");
   });
 
-  it("modal displays product status", () => {
+  it("modal shell renders error boundary wrapping content", () => {
+    expect(modalSource).toContain("MerchModalErrorBoundary");
+    expect(modalSource).toContain("MerchQuickViewContent");
+  });
+
+  it("modal displays product status on card", () => {
     const html = renderToStaticMarkup(
       <ProductCard product={sampleProduct} onQuickView={() => {}} />,
     );

@@ -9,6 +9,7 @@ import type { MerchProduct } from "@/data/merch";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const CARD_PATH = resolve(HERE, "./ProductCard.tsx");
 const MODAL_PATH = resolve(HERE, "./MerchQuickViewModal.tsx");
+const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const DETAIL_PATH = resolve(HERE, "./ProductDetail.tsx");
 const SLUG_ROUTE_PATH = resolve(HERE, "../../../src/routes/merch.$slug.tsx");
@@ -16,6 +17,7 @@ const LANDING_PATH = resolve(HERE, "../landing/LandingPage.tsx");
 
 const cardSource = readFileSync(CARD_PATH, "utf-8");
 const modalSource = readFileSync(MODAL_PATH, "utf-8");
+const contentSource = readFileSync(CONTENT_PATH, "utf-8");
 const pageSource = readFileSync(PAGE_PATH, "utf-8");
 const detailSource = readFileSync(DETAIL_PATH, "utf-8");
 const slugRouteSource = readFileSync(SLUG_ROUTE_PATH, "utf-8");
@@ -97,7 +99,6 @@ describe("Landing page Quick View contract", () => {
   });
 
   it("LandingMerchShowcase opens Quick View not detail route", () => {
-    // The showcase image button calls setQuickViewProduct to open modal
     expect(landingSource).toContain("setQuickViewProduct(product)");
   });
 });
@@ -143,91 +144,114 @@ describe("Card gallery autoplay contract", () => {
 });
 
 describe("Quick View modal gallery contract", () => {
-  it("modal shows all images with next/prev navigation", () => {
-    expect(modalSource).toContain("selectedImage");
-    expect(modalSource).toContain("goNext");
-    expect(modalSource).toContain("goPrev");
-    expect(modalSource).toContain("ArrowLeft");
-    expect(modalSource).toContain("ArrowRight");
+  it("modal content has image state and navigation", () => {
+    expect(contentSource).toContain("selectedImage");
+    expect(contentSource).toContain("goNext");
+    expect(contentSource).toContain("goPrev");
+    expect(contentSource).toContain("ArrowLeft");
+    expect(contentSource).toContain("ArrowRight");
   });
 
-  it("modal displays image counter", () => {
-    expect(modalSource).toContain("merch-quick-view-counter");
+  it("modal content displays image counter", () => {
+    expect(contentSource).toContain("merch-quick-view-counter");
   });
 
-  it("modal shows thumbnail strip", () => {
-    expect(modalSource).toContain("merch-quick-view-thumb");
-    expect(modalSource).toContain("merch-quick-view-thumbs");
+  it("modal content shows thumbnail strip", () => {
+    expect(contentSource).toContain("merch-quick-view-thumb");
+    expect(contentSource).toContain("merch-quick-view-thumbs");
   });
 
-  it("modal hides arrows for single image", () => {
-    // modal should conditionally render arrows
-    expect(modalSource).toContain("hasMultiple");
+  it("modal content hides arrows for single image", () => {
+    expect(contentSource).toContain("hasMultiple");
   });
 });
 
 describe("Quick View modal size selector contract", () => {
-  it("modal renders size selector pills", () => {
-    expect(modalSource).toContain("selectedSize");
-    expect(modalSource).toContain("setSelectedSize");
+  it("modal content renders size selector pills", () => {
+    expect(contentSource).toContain("selectedSize");
+    expect(contentSource).toContain("setSelectedSize");
   });
 
   it("size pills are keyboard accessible", () => {
-    expect(modalSource).toContain("merch-quick-view-size");
-    expect(modalSource).toContain("onClick");
-    expect(modalSource).toContain("selected");
+    expect(contentSource).toContain("merch-quick-view-size");
+    expect(contentSource).toContain("onClick");
+    expect(contentSource).toContain("selected");
   });
 
   it("no-sizes fallback message shown when sizes empty", () => {
-    expect(modalSource).toContain("Informasi ukuran segera tersedia");
+    expect(contentSource).toContain("Informasi ukuran segera tersedia");
   });
 });
 
 describe("Quick View modal quantity selector contract", () => {
-  it("modal renders quantity selector", () => {
-    expect(modalSource).toContain("quantity");
-    expect(modalSource).toContain("setQuantity");
+  it("modal content renders quantity selector", () => {
+    expect(contentSource).toContain("quantity");
+    expect(contentSource).toContain("setQuantity");
   });
 
   it("quantity starts at 1", () => {
-    expect(modalSource).toContain("QUANTITY_MIN");
-    expect(modalSource).toContain("Math.max");
+    expect(contentSource).toContain("QUANTITY_MIN");
+    expect(contentSource).toContain("Math.max");
   });
 
   it("quantity has minimum 1 and maximum 10", () => {
-    expect(modalSource).toContain("1");
-    expect(modalSource).toContain("10");
+    expect(contentSource).toContain("1");
+    expect(contentSource).toContain("10");
   });
 
   it("quantity resets when modal opens new product", () => {
-    expect(modalSource).toContain("useEffect");
-    expect(modalSource).toContain("open");
-    expect(modalSource).toContain("setQuantity");
-    expect(modalSource).toContain("setSelectedSize");
+    expect(contentSource).toContain("useEffect");
+    expect(contentSource).toContain("setQuantity");
+    expect(contentSource).toContain("setSelectedSize");
   });
 
   it("estimate displays when priceAmount available", () => {
-    expect(modalSource).toContain("Estimasi");
-    expect(modalSource).toContain("Belum termasuk");
+    expect(contentSource).toContain("Estimasi");
+    expect(contentSource).toContain("Belum termasuk");
   });
 });
 
 describe("Quick View modal CTA contract", () => {
-  it("modal has Lihat Detail Lengkap link to /merch/$slug", () => {
-    expect(modalSource).toContain("Lihat Detail Lengkap");
-    expect(modalSource).toContain('to="/merch/$slug"');
+  it("modal content has Lihat Detail Lengkap link to /merch/$slug", () => {
+    expect(contentSource).toContain("Lihat Detail Lengkap");
+    expect(contentSource).toContain('to="/merch/$slug"');
   });
 
-  it("modal has disabled state when cart not eligible", () => {
-    const hasDisabledReason = modalSource.includes("Harga numerik belum tersedia")
-      || modalSource.includes("Pilih ukuran terlebih dahulu")
-      || modalSource.includes("Ukuran produk belum tersedia");
+  it("modal content has disabled state when cart not eligible", () => {
+    const hasDisabledReason = contentSource.includes("Harga numerik belum tersedia")
+      || contentSource.includes("Pilih ukuran terlebih dahulu")
+      || contentSource.includes("Ukuran produk belum tersedia");
     expect(hasDisabledReason).toBe(true);
-    expect(modalSource).toContain("disabled");
+    expect(contentSource).toContain("disabled");
   });
 
-  it("modal explains ordering is unavailable", () => {
-    expect(modalSource).toContain("Pemesanan melalui akun Pak Login Pak");
+  it("modal content explains ordering is unavailable", () => {
+    expect(contentSource).toContain("Pemesanan melalui akun Pak Login Pak");
+  });
+});
+
+describe("Modal shell contract", () => {
+  it("modal shell uses dialog semantics", () => {
+    expect(modalSource).toContain("Dialog");
+    expect(modalSource).toContain("DialogContent");
+    expect(modalSource).toContain("DialogTitle");
+  });
+
+  it("modal shell wraps content in error boundary", () => {
+    expect(modalSource).toContain("MerchModalErrorBoundary");
+    expect(modalSource).toContain("MerchQuickViewContent");
+  });
+
+  it("modal shell has close button", () => {
+    expect(modalSource).toContain("merch-quick-view-close");
+  });
+
+  it("modal shell escape calls onOpenChange", () => {
+    expect(modalSource).toContain("onOpenChange");
+  });
+
+  it("modal shell handles null product with empty dialog", () => {
+    expect(modalSource).toContain("if (!product)");
   });
 });
 
@@ -246,9 +270,7 @@ describe("Detail route contract", () => {
   });
 
   it("ProductDetail handles optional fields safely", () => {
-    // Must use nullish coalescing or conditional rendering
     expect(detailSource).toContain("product.images ??");
-    // Gallery safeImageIndex prevents out-of-bounds access
     expect(detailSource).toContain("safeImageIndex");
   });
 
@@ -260,23 +282,22 @@ describe("Detail route contract", () => {
   });
 
   it("detail route uses error boundary for unexpected errors", () => {
-    // Route should have an errorComponent or wrap in RouteErrorBoundary
     expect(slugRouteSource).toContain("errorComponent");
   });
 });
 
 describe("Accessibility contract", () => {
-  it("modal uses dialog semantics", () => {
+  it("modal shell uses dialog semantics", () => {
     expect(modalSource).toContain("Dialog");
     expect(modalSource).toContain("DialogContent");
     expect(modalSource).toContain("DialogTitle");
   });
 
-  it("modal escape closes", () => {
+  it("modal shell escape closes", () => {
     expect(modalSource).toContain("onOpenChange");
   });
 
-  it("modal close button minimum 44px", () => {
+  it("modal shell close button minimum 44px", () => {
     expect(modalSource).toContain("merch-quick-view-close");
   });
 
@@ -286,5 +307,28 @@ describe("Accessibility contract", () => {
     );
     expect(html).toContain("aria-label");
     expect(html).toContain("ringkasan");
+  });
+});
+
+describe("Error isolation regression", () => {
+  it("MerchQuickViewModal loads MerchQuickViewContent inside error boundary", () => {
+    expect(modalSource).toContain("MerchModalErrorBoundary");
+    expect(modalSource).toContain("MerchQuickViewContent");
+    const boundaryIndex = modalSource.indexOf("MerchModalErrorBoundary");
+    const contentIndex = modalSource.indexOf("MerchQuickViewContent");
+    expect(contentIndex).toBeGreaterThan(boundaryIndex);
+  });
+
+  it("MerchQuickViewContent uses normalized product with nullish fallbacks", () => {
+    expect(contentSource).toContain("normalized.images ??");
+    expect(contentSource).toContain("normalized.sizes ??");
+  });
+
+  it("MerchQuickViewContent wraps info column in nested error boundary", () => {
+    expect(contentSource).toContain("MerchModalErrorBoundary");
+  });
+
+  it("MerchQuickViewModal handles null product early return", () => {
+    expect(modalSource).toContain("if (!product)");
   });
 });

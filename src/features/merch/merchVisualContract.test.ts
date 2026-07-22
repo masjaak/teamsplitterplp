@@ -38,9 +38,9 @@ describe("Merch full-bleed contract", () => {
 });
 
 describe("Merch Quick View gallery contract", () => {
-  it("MerchQuickViewModal handles multiple images with gallery navigation", () => {
+  it("MerchQuickViewContent has gallery navigation", () => {
     const content = readFileSync(
-      resolve(HERE, "../../../src/features/merch/MerchQuickViewModal.tsx"),
+      resolve(HERE, "../../../src/features/merch/MerchQuickViewContent.tsx"),
       "utf-8",
     );
     expect(content).toContain("selectedImage");
@@ -48,5 +48,14 @@ describe("Merch Quick View gallery contract", () => {
     expect(content).toContain("goPrev");
     expect(content).toContain("ArrowLeft");
     expect(content).toContain("ArrowRight");
+  });
+
+  it("MerchQuickViewModal wraps content in error boundary", () => {
+    const content = readFileSync(
+      resolve(HERE, "../../../src/features/merch/MerchQuickViewModal.tsx"),
+      "utf-8",
+    );
+    expect(content).toContain("MerchModalErrorBoundary");
+    expect(content).toContain("MerchQuickViewContent");
   });
 });

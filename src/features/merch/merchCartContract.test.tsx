@@ -10,6 +10,7 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const CARD_PATH = resolve(HERE, "./ProductCard.tsx");
 const CART_HOOK_PATH = resolve(HERE, "../../lib/use-merch-cart.ts");
 const MODAL_PATH = resolve(HERE, "./MerchQuickViewModal.tsx");
+const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const ERROR_BOUNDARY_PATH = resolve(HERE, "./MerchModalErrorBoundary.tsx");
 const PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const DETAIL_PATH = resolve(HERE, "./ProductDetail.tsx");
@@ -19,6 +20,7 @@ const STYLES_PATH = resolve(HERE, "../../styles.css");
 const cardSource = readFileSync(CARD_PATH, "utf-8");
 const hookSource = readFileSync(CART_HOOK_PATH, "utf-8");
 const modalSource = readFileSync(MODAL_PATH, "utf-8");
+const contentSource = readFileSync(CONTENT_PATH, "utf-8");
 const errorBoundarySource = readFileSync(ERROR_BOUNDARY_PATH, "utf-8");
 const pageSource = readFileSync(PAGE_PATH, "utf-8");
 const detailSource = readFileSync(DETAIL_PATH, "utf-8");
@@ -91,8 +93,8 @@ describe("Quick View query state machine contract", () => {
     expect(hasLoading).toBe(true);
   });
 
-  it("modal shows not-found state", () => {
-    expect(modalSource).toContain("Produk tidak tersedia");
+  it("modal content shows not-found state", () => {
+    expect(contentSource).toContain("Produk tidak tersedia");
   });
 });
 
@@ -218,37 +220,37 @@ describe("Cart styles contract", () => {
 });
 
 describe("Add to Cart from Quick View contract", () => {
-  it("Quick View has Add to Cart button", () => {
-    expect(modalSource).toContain("Tambah ke Keranjang");
+  it("Quick View content has Add to Cart button", () => {
+    expect(contentSource).toContain("Tambah ke Keranjang");
   });
 
   it("Add to Cart is disabled without numeric price", () => {
-    expect(modalSource).toContain("Harga numerik belum tersedia");
+    expect(contentSource).toContain("Harga numerik belum tersedia");
   });
 
   it("Add to Cart is disabled without size selection", () => {
-    expect(modalSource).toContain("Pilih ukuran terlebih dahulu");
+    expect(contentSource).toContain("Pilih ukuran terlebih dahulu");
   });
 
   it("Add to Cart is disabled when no sizes configured", () => {
-    expect(modalSource).toContain("Ukuran produk belum tersedia");
+    expect(contentSource).toContain("Ukuran produk belum tersedia");
   });
 
   it("Add to Cart does not allow add based only on priceLabel", () => {
-    expect(modalSource).toContain("numericPrice");
+    expect(contentSource).toContain("numericPrice");
   });
 
   it("Add to Cart imports useMerchCart", () => {
-    expect(modalSource).toContain("useMerchCart");
+    expect(contentSource).toContain("useMerchCart");
   });
 
   it("toast shown on add to cart", () => {
-    const hasToast = modalSource.includes("toast") || modalSource.includes("sonner");
+    const hasToast = contentSource.includes("toast") || contentSource.includes("sonner");
     expect(hasToast).toBe(true);
   });
 
   it("toast message for add success", () => {
-    expect(modalSource).toContain("ditambahkan ke keranjang");
+    expect(contentSource).toContain("ditambahkan ke keranjang");
   });
 });
 
@@ -284,13 +286,13 @@ describe("ProductCard guard contract", () => {
 });
 
 describe("Gallery preservation contract", () => {
-  it("Quick View retains gallery nav", () => {
-    expect(modalSource).toContain("goNext");
-    expect(modalSource).toContain("goPrev");
+  it("Quick View content retains gallery nav", () => {
+    expect(contentSource).toContain("goNext");
+    expect(contentSource).toContain("goPrev");
   });
 
-  it("Quick View retains thumbnail strip", () => {
-    expect(modalSource).toContain("merch-quick-view-thumbs");
+  it("Quick View content retains thumbnail strip", () => {
+    expect(contentSource).toContain("merch-quick-view-thumbs");
   });
 
   it("Card retains autoplay indicators", () => {

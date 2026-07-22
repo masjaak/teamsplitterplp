@@ -6541,23 +6541,32 @@ select.dialog-input option {
 
 /* ===== MERCH QUICK VIEW MODAL ===== */
 
-.merch-quick-view-overlay {
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+/* Overlay — frosted dark backdrop to separate modal from page */
+div[data-radix-dialog-overlay] {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
+/* Modal shell — liquid glass floating panel */
 .merch-quick-view-content {
   max-height: 90vh;
   overflow-y: auto;
   width: min(90vw, 720px);
   max-width: min(90vw, 720px);
   border-radius: 24px;
-  background: var(--landing-white);
-  border: 1px solid var(--line);
-  box-shadow: 0 32px 80px rgba(6, 18, 33, 0.2);
+  background: rgba(248, 251, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 4px 6px rgba(6, 18, 33, 0.06),
+    0 12px 24px rgba(6, 18, 33, 0.08),
+    0 32px 80px rgba(6, 18, 33, 0.2);
   gap: 0;
 }
 
+/* Close button — glassy floating circle */
 .merch-quick-view-close {
   position: absolute;
   right: 16px;
@@ -6571,15 +6580,19 @@ select.dialog-input option {
   min-width: 44px;
   min-height: 44px;
   border-radius: 9999px;
-  border: 1px solid var(--line);
-  background: white;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.15s;
+  box-shadow: 0 2px 8px rgba(6, 18, 33, 0.1);
+  transition: background 0.15s, box-shadow 0.15s;
 }
 
 .merch-quick-view-close:hover {
-  background: var(--surface-frame);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 12px rgba(6, 18, 33, 0.15);
 }
 
 .merch-quick-view-grid {
@@ -6627,11 +6640,21 @@ select.dialog-input option {
   padding: 24px;
 }
 
+/* Info panel — near-solid surface inside glass shell for readability */
 .merch-quick-view-info {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 24px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+@media (min-width: 640px) {
+  .merch-quick-view-info {
+    border-radius: 0 0 24px 0;
+  }
 }
 
 .merch-quick-view-category {
@@ -6721,6 +6744,8 @@ select.dialog-input option {
   border-radius: 9999px;
   border: 1px solid rgba(255,255,255,0.25);
   background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   color: white;
   cursor: pointer;
   transition: background 0.15s;
@@ -6746,6 +6771,8 @@ select.dialog-input option {
   padding: 2px 8px;
   border-radius: 9999px;
   background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   color: rgba(255,255,255,0.85);
   font-size: 11px;
   font-weight: 600;
@@ -6849,6 +6876,7 @@ select.dialog-input option {
   border-radius: 12px;
   overflow: hidden;
   width: fit-content;
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .merch-quick-view-qty-btn {
@@ -6867,7 +6895,7 @@ select.dialog-input option {
 }
 
 .merch-quick-view-qty-btn:hover:not(:disabled) {
-  background: var(--surface-frame);
+  background: rgba(239, 239, 235, 0.6);
 }
 
 .merch-quick-view-qty-btn:disabled {
@@ -6910,6 +6938,17 @@ select.dialog-input option {
   font-size: 14px;
   font-weight: 700;
   cursor: default;
+}
+
+.merch-quick-view-cta-btn--primary {
+  border-color: var(--landing-blue) !important;
+  background: var(--landing-blue) !important;
+  color: var(--landing-dark) !important;
+  cursor: pointer !important;
+}
+
+.merch-quick-view-cta-btn--primary:hover {
+  opacity: 0.9;
 }
 
 .merch-quick-view-cta-note {
