@@ -10,6 +10,7 @@ import {
   createNotification,
   notificationIsExpired,
 } from "./notifications";
+import { applyMemberVerificationAction } from "./profiles";
 
 export const JOIN_CLAIM_STATUSES = ["pending", "confirmed", "rejected"] as const;
 export type JoinClaimStatus = (typeof JOIN_CLAIM_STATUSES)[number];
@@ -70,6 +71,16 @@ function statusOf(claim: Claim): JoinClaimStatus {
   return claim.status as JoinClaimStatus;
 }
 
+function memberBlocksApproval(profile: Doc<"profiles">) {
+  return (
+    profile.memberStatus === "banned" ||
+    profile.memberStatus === "rejected" ||
+    profile.moderationStatus === "blocked" ||
+    profile.moderationStatus === "security_review" ||
+    profile.participationStatus !== "active"
+  );
+}
+
 function claimProjection(claim: Claim) {
   return {
     status: statusOf(claim),
@@ -99,6 +110,20 @@ async function controlledClaimGate(ctx: QueryCtx | MutationCtx) {
     .withIndex("by_key", (q) => q.eq("key", "community_invite"))
     .unique();
   return (settings?.mode ?? "controlled_test") === "controlled_test";
+}
+
+async function controlledApprovalGate(
+  ctx: QueryCtx | MutationCtx,
+  profileId: Id<"profiles">,
+) {
+  const settings = await ctx.db
+    .query("communityInviteSettings")
+    .withIndex("by_key", (q) => q.eq("key", "community_invite"))
+    .unique();
+  return (
+    settings?.mode === "controlled_test" &&
+    (settings.controlledProfileIds ?? []).some((id) => id === profileId)
+  );
 }
 
 async function currentClaimContext(
@@ -206,6 +231,8 @@ export const getMyJoinClaim = query({
     const remaining = cooldownRemaining(claim);
     return {
       ...claimProjection(claim),
+      memberStatus: current.profile.memberStatus ?? null,
+      approvedAt: current.profile.approvedAt ?? null,
       canSubmit: false,
       canResubmit: statusOf(claim) === "rejected" && active && remaining === 0,
       cooldownRemainingMs: remaining,
@@ -273,7 +300,36 @@ function adminClaimProjection(
   campaign: Doc<"notificationCampaigns"> | null,
   recipient: Doc<"notificationCampaignRecipients"> | null,
   profile: Doc<"profiles"> | null,
+  controlled: boolean,
 ) {
+  const approvalHandoff =
+    statusOf(claim) !== "confirmed"
+      ? { status: "blocked" as const, reason: "Join claim belum dikonfirmasi." }
+      : !profile
+        ? { status: "blocked" as const, reason: "Profil canonical tidak tersedia." }
+        : memberBlocksApproval(profile)
+          ? { status: "blocked" as const, reason: "Status akun saat ini mencegah approval member." }
+          : profile.memberStatus === "verified_member" && claim.memberApprovedAt
+          ? {
+              status: "approved" as const,
+              reason: null,
+              approvedAt: claim.memberApprovedAt,
+              approvedBy: claim.memberApprovedBy ?? null,
+              approvalSource: "community_invite_join_claim" as const,
+              onboardingNotificationCreated: claim.onboardingNotificationCreated === true,
+            }
+          : profile.memberStatus === "verified_member"
+            ? {
+                status: "already_approved" as const,
+                reason: null,
+                approvedAt: profile.approvedAt ?? null,
+                approvedBy: profile.approvedBy ?? null,
+                approvalSource: "existing_approval" as const,
+                onboardingNotificationCreated: false,
+              }
+            : !controlled || evaluateCommunityInviteRecipient(profile).status !== "eligible"
+              ? { status: "blocked" as const, reason: "Status akun atau controlled test gate mencegah approval." }
+              : { status: "ready" as const, reason: null };
   return {
     claimId: claim._id,
     status: statusOf(claim),
@@ -283,6 +339,7 @@ function adminClaimProjection(
     reviewedAt: claim.reviewedAt ?? null,
     reviewNote: claim.reviewNote ?? null,
     confirmedAt: claim.confirmedAt ?? null,
+    confirmedBy: claim.reviewedBy ?? null,
     rejectedAt: claim.rejectedAt ?? null,
     campaign: campaign
       ? { campaignId: campaign._id, title: campaign.title, status: campaign.status, expiresAt: campaign.expiresAt ?? null }
@@ -296,17 +353,31 @@ function adminClaimProjection(
       invitedAt: recipient?.inboxCreatedAt ?? null,
       openedAt: recipient?.openedAt ?? null,
       ctaClickedAt: recipient?.ctaClickedAt ?? null,
+      accessState:
+        profile?.memberStatus === "verified_member" && !memberBlocksApproval(profile)
+          ? "member"
+          : "restricted",
     },
+    approvalHandoff,
   };
 }
 
-async function expandAdminClaim(ctx: QueryCtx, claim: Claim) {
+async function expandAdminClaim(
+  ctx: QueryCtx,
+  claim: Claim,
+  settings?: Doc<"communityInviteSettings"> | null,
+) {
   const [campaign, recipient, profile] = await Promise.all([
     ctx.db.get(claim.campaignId),
     ctx.db.get(claim.campaignRecipientId),
     claim.profileId ? ctx.db.get(claim.profileId) : null,
   ]);
-  return adminClaimProjection(claim, campaign, recipient, profile);
+  const controlled = Boolean(
+    profile &&
+      settings?.mode === "controlled_test" &&
+      (settings.controlledProfileIds ?? []).some((id) => id === profile._id),
+  );
+  return adminClaimProjection(claim, campaign, recipient, profile, controlled);
 }
 
 export const listJoinClaims = query({
@@ -341,7 +412,14 @@ export const listJoinClaims = query({
             .withIndex("by_claimedAt")
             .order("desc")
             .paginate({ numItems, cursor });
-    return { ...result, page: await Promise.all(result.page.map((claim) => expandAdminClaim(ctx, claim))) };
+    const settings = await ctx.db
+      .query("communityInviteSettings")
+      .withIndex("by_key", (q) => q.eq("key", "community_invite"))
+      .unique();
+    return {
+      ...result,
+      page: await Promise.all(result.page.map((claim) => expandAdminClaim(ctx, claim, settings))),
+    };
   },
 });
 
@@ -391,8 +469,12 @@ export const getJoinClaimForAdmin = query({
     await requireAdmin(ctx, args.adminToken);
     const claim = await ctx.db.get(args.claimId);
     if (!claim) return null;
+    const settings = await ctx.db
+      .query("communityInviteSettings")
+      .withIndex("by_key", (q) => q.eq("key", "community_invite"))
+      .unique();
     const [detail, audit] = await Promise.all([
-      expandAdminClaim(ctx, claim),
+      expandAdminClaim(ctx, claim, settings),
       ctx.db
         .query("communityInviteJoinClaimAuditLogs")
         .withIndex("by_claim_createdAt", (q) => q.eq("claimId", claim._id))
@@ -513,5 +595,88 @@ export const rejectJoinClaim = mutation({
     await appendClaimAudit(ctx, updated, "rejected", "admin", admin.label, reviewNote);
     await notifyDecision(ctx, updated, "rejected", profile);
     return claimProjection(updated);
+  },
+});
+
+async function approvalAuditForClaim(ctx: QueryCtx | MutationCtx, claimId: Id<"communityInviteJoinClaims">) {
+  return await ctx.db
+    .query("profileVerificationAuditLogs")
+    .withIndex("by_approvalSource", (q) =>
+      q
+        .eq("approvalSourceType", "community_invite_join_claim")
+        .eq("approvalSourceId", String(claimId)),
+    )
+    .first();
+}
+
+export const approveMemberFromJoinClaim = mutation({
+  args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx, args.adminToken);
+    const { claim, recipient, profile } = await reviewableClaimContext(ctx, args.claimId);
+    if (statusOf(claim) !== "confirmed") {
+      throw new ConvexError("Join claim harus dikonfirmasi sebelum approval member.");
+    }
+    if (memberBlocksApproval(profile)) {
+      throw new ConvexError("Status akun saat ini mencegah approval member.");
+    }
+
+    const existingAudit = await approvalAuditForClaim(ctx, claim._id);
+    if (profile.memberStatus === "verified_member") {
+      return {
+        status: existingAudit ? ("approved" as const) : ("already_approved" as const),
+        approvedAt: profile.approvedAt ?? existingAudit?.createdAt ?? null,
+        onboardingNotificationCreated: false,
+      };
+    }
+    if (existingAudit) {
+      throw new ConvexError("Status akun saat ini mencegah approval member.");
+    }
+    if (!(await controlledApprovalGate(ctx, profile._id))) {
+      throw new ConvexError("Approval claim diblokir oleh controlled test gate.");
+    }
+    if (evaluateCommunityInviteRecipient(profile).status !== "eligible") {
+      throw new ConvexError("Status akun saat ini mencegah approval member.");
+    }
+
+    const idempotencyKey = `member-approval:${claim._id}`;
+    const approval = await applyMemberVerificationAction(
+      ctx,
+      { profileId: profile._id },
+      "verified_member",
+      admin,
+      {
+        sourceType: "community_invite_join_claim",
+        sourceId: String(claim._id),
+        campaignRecipientId: recipient._id,
+        idempotencyKey,
+      },
+    );
+    const notification = await createNotification(ctx, {
+      recipientClerkUserId: profile.clerkUserId,
+      type: "verification",
+      title: "Selamat, Akunmu Sudah Disetujui",
+      body: "Statusmu sebagai member Pak Login Pak sudah disetujui. Kamu sekarang dapat menggunakan fitur member sesuai akses akunmu.",
+      priority: "high",
+      actionType: "open_profile",
+      sourceType: "member_approval",
+      sourceReference: String(claim._id),
+      dedupeKey: `member-approval:${profile._id}:${claim._id}`,
+    });
+    await ctx.db.patch(approval.auditId, {
+      onboardingNotificationId: notification.notificationId,
+      onboardingNotificationCreated: notification.created,
+    });
+    await ctx.db.patch(claim._id, {
+      memberApprovedAt: approval.transitionedAt,
+      memberApprovedBy: admin.label ?? "Admin PLP",
+      onboardingNotificationCreated: notification.created,
+      updatedAt: approval.transitionedAt,
+    });
+    return {
+      status: "approved" as const,
+      approvedAt: approval.transitionedAt,
+      onboardingNotificationCreated: notification.created,
+    };
   },
 });

@@ -475,9 +475,16 @@ export default defineSchema({
     beforeStatus: v.optional(v.string()),
     afterStatus: v.optional(v.string()),
     reason: v.optional(v.string()),
+    approvalSourceType: v.optional(v.literal("community_invite_join_claim")),
+    approvalSourceId: v.optional(v.string()),
+    campaignRecipientId: v.optional(v.id("notificationCampaignRecipients")),
+    idempotencyKey: v.optional(v.string()),
+    onboardingNotificationId: v.optional(v.id("userNotifications")),
+    onboardingNotificationCreated: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_profileId_createdAt", ["profileId", "createdAt"])
+    .index("by_approvalSource", ["approvalSourceType", "approvalSourceId"])
     .index("by_createdAt", ["createdAt"]),
 
   profileUpdateRequests: defineTable({
@@ -983,6 +990,9 @@ export default defineSchema({
     reviewNote: v.optional(v.string()),
     rejectedAt: v.optional(v.number()),
     confirmedAt: v.optional(v.number()),
+    memberApprovedAt: v.optional(v.number()),
+    memberApprovedBy: v.optional(v.string()),
+    onboardingNotificationCreated: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

@@ -11,7 +11,7 @@
 //   - Convex derives the current Clerk user from ctx.auth.getUserIdentity().
 
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
@@ -2136,12 +2136,17 @@ export function buildMemberVerificationPatch(input: {
   return patch;
 }
 
-async function applyMemberVerificationAction(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ctx: any,
-  args: { adminToken: string; profileId: never },
+export async function applyMemberVerificationAction(
+  ctx: MutationCtx,
+  args: { profileId: Id<"profiles"> },
   nextStatus: MemberStatus,
   admin: { label?: string },
+  approval?: {
+    sourceType: "community_invite_join_claim";
+    sourceId: string;
+    campaignRecipientId: Id<"notificationCampaignRecipients">;
+    idempotencyKey: string;
+  },
 ) {
   const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
   if (!row) throw new ConvexError("Profil tidak ditemukan.");
@@ -2179,7 +2184,7 @@ async function applyMemberVerificationAction(
     moderationStatus: row.moderationStatus,
   });
   await ctx.db.patch(args.profileId, patch);
-  await ctx.db.insert("profileVerificationAuditLogs", {
+  const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
     profileId: args.profileId,
     action: "member_status_changed",
     actorLabel: admin.label ?? "Admin PLP",
@@ -2193,9 +2198,13 @@ async function applyMemberVerificationAction(
           : typeof patch.bannedReason === "string"
             ? patch.bannedReason
             : undefined,
+    approvalSourceType: approval?.sourceType,
+    approvalSourceId: approval?.sourceId,
+    campaignRecipientId: approval?.campaignRecipientId,
+    idempotencyKey: approval?.idempotencyKey,
     createdAt: now,
   });
-  return { ok: true, profileId: args.profileId, memberStatus: nextStatus };
+  return { ok: true, profileId: args.profileId, memberStatus: nextStatus, transitionedAt: now, auditId };
 }
 
 export const approveMemberVerificationProfile = mutation({
@@ -2205,7 +2214,7 @@ export const approveMemberVerificationProfile = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    return applyMemberVerificationAction(ctx, args as never, "verified_member", admin);
+    return applyMemberVerificationAction(ctx, args, "verified_member", admin);
   },
 });
 
@@ -2216,7 +2225,7 @@ export const markMemberVerificationNeedsReview = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    return applyMemberVerificationAction(ctx, args as never, "needs_review", admin);
+    return applyMemberVerificationAction(ctx, args, "needs_review", admin);
   },
 });
 
@@ -2227,7 +2236,7 @@ export const rejectMemberVerificationProfile = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    return applyMemberVerificationAction(ctx, args as never, "rejected", admin);
+    return applyMemberVerificationAction(ctx, args, "rejected", admin);
   },
 });
 
@@ -2238,7 +2247,7 @@ export const banMemberVerificationProfile = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    return applyMemberVerificationAction(ctx, args as never, "banned", admin);
+    return applyMemberVerificationAction(ctx, args, "banned", admin);
   },
 });
 
@@ -2249,7 +2258,7 @@ export const restoreMemberVerificationPending = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    return applyMemberVerificationAction(ctx, args as never, "pending_review", admin);
+    return applyMemberVerificationAction(ctx, args, "pending_review", admin);
   },
 });
 
