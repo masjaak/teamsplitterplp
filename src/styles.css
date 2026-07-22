@@ -6350,7 +6350,7 @@ select.dialog-input option {
 
 .landing-merch-frame {
   width: 100%;
-  max-width: 280px;
+  max-width: 360px;
   aspect-ratio: 4/5;
   border-radius: 16px;
   overflow: hidden;

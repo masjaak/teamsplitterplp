@@ -40,7 +40,7 @@ export function ProductCard({ product }: { product: MerchProduct }) {
               {product.category}
             </span>
             <span className="text-sm font-bold text-white/80">{product.name}</span>
-            <span className="text-xs text-white/40">Visual produk segera hadir</span>
+            <span className="text-xs text-white/40">Desain dalam pengembangan</span>
           </div>
         )}
         <span

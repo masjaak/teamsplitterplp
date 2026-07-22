@@ -62,17 +62,18 @@ describe("PublicLanding content contract", () => {
     expect(memberHomeSource).not.toContain("upcoming-liquid-pill");
   });
 
-  it("renders the required A through I editorial sections in order", () => {
+  it("renders the required A through J editorial sections in order", () => {
     const sections = [
       "A / Hero",
       "B / Upcoming Event",
-      "C / Community",
-      "D / Mabar & Turnamen",
-      "E / Fitur Apps",
-      "F / Sebaran Member",
-      "G / Community Voice",
-      "H / FAQ",
-      "I / Contact / CTA",
+      "C / Merch",
+      "D / Community",
+      "E / Mabar & Turnamen",
+      "F / Fitur Apps",
+      "G / Sebaran Member",
+      "H / Community Voice",
+      "I / FAQ",
+      "J / Contact / CTA",
     ];
 
     const orderStart = source.indexOf("LANDING_SECTION_ORDER");

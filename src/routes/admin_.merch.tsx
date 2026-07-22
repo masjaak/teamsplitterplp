@@ -6,7 +6,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import {
   ChevronLeft, ChevronRight, Eye, EyeOff, Plus, Star, StarOff,
   Archive, RotateCcw, Loader2, Upload, Trash2, ImageIcon,
-  GripVertical, Check, X, RefreshCw,
+  GripVertical, Check, X, RefreshCw, AlertTriangle,
 } from "lucide-react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
@@ -160,8 +160,14 @@ function MerchContent() {
   const [editId, setEditId] = useState<Id<"merchProducts"> | null>(null);
   const [activeTab, setActiveTab] = useState<"detail" | "media" | "preview">("detail");
 
-  const products = useQuery(api.merch.listAdmin, { adminToken: getAdminToken() ?? "" });
-  const summary = useQuery(api.merch.getCatalogSummary, { adminToken: getAdminToken() ?? "" });
+  const adminToken = getAdminToken() ?? "";
+  const products = useQuery(api.merch.listAdmin, { adminToken });
+  const summary = useQuery(api.merch.getCatalogSummary, { adminToken });
+  const settings = useQuery(api.merch.getAdminSettings, { adminToken });
+  const activateManaged = useMutation(api.merch.activateManagedCatalog);
+  const setSourceMode = useMutation(api.merch.setSourceMode);
+  const [activating, setActivating] = useState(false);
+  const [sourceToast, setSourceToast] = useState<string | null>(null);
 
   const handleEdit = (id: Id<"merchProducts">) => {
     setEditId(id);
@@ -184,6 +190,34 @@ function MerchContent() {
     setEditId(id);
   };
 
+  const isManaged = settings?.sourceMode === "managed";
+
+  const handleActivate = async () => {
+    setActivating(true);
+    try {
+      await activateManaged({ adminToken });
+      setSourceToast("Managed catalog activated. Public pages now use Convex data.");
+    } catch (err) {
+      setSourceToast(extractErrorMessage(err, "Activation failed"));
+    } finally {
+      setActivating(false);
+      setTimeout(() => setSourceToast(null), 4000);
+    }
+  };
+
+  const handleDeactivate = async () => {
+    setActivating(true);
+    try {
+      await setSourceMode({ adminToken, sourceMode: "static_fallback" });
+      setSourceToast("Reverted to static fallback. Public pages use static data.");
+    } catch (err) {
+      setSourceToast(extractErrorMessage(err, "Deactivation failed"));
+    } finally {
+      setActivating(false);
+      setTimeout(() => setSourceToast(null), 4000);
+    }
+  };
+
   if (view === "editor") {
     return (
       <MerchEditor
@@ -197,13 +231,73 @@ function MerchContent() {
   }
 
   return (
-    <MerchProductList
-      products={products ?? undefined}
-      summary={summary ?? undefined}
-      loading={products === undefined}
-      onEdit={handleEdit}
-      onCreate={handleCreate}
-    />
+    <div>
+      {sourceToast && (
+        <div className="fixed right-4 top-4 z-50 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-lg">
+          {sourceToast}
+        </div>
+      )}
+
+      {/* Source Mode Banner */}
+      {settings ? (
+        <div
+          className={
+            "mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 " +
+            (isManaged
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-amber-200 bg-amber-50")
+          }
+        >
+          <div className="flex items-center gap-3">
+            {!isManaged && <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />}
+            <div>
+              <p className="text-sm font-bold text-[var(--ink)]">
+                Source Mode:{" "}
+                <span className={isManaged ? "text-emerald-700" : "text-amber-700"}>
+                  {isManaged ? "Managed (Convex)" : "Static Fallback"}
+                </span>
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                {isManaged
+                  ? "Public pages use managed products from Convex."
+                  : "Public pages use local static data. Activate to show managed products."}
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {isManaged ? (
+              <button
+                type="button"
+                onClick={handleDeactivate}
+                disabled={activating}
+                className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+              >
+                {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                Deactivate
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleActivate}
+                disabled={activating}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                Activate Managed
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      <MerchProductList
+        products={products ?? undefined}
+        summary={summary ?? undefined}
+        loading={products === undefined}
+        onEdit={handleEdit}
+        onCreate={handleCreate}
+      />
+    </div>
   );
 }
 
@@ -1286,7 +1380,7 @@ function PreviewTab({ productId }: { productId: Id<"merchProducts"> }) {
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-2 bg-[var(--surface-frame)] p-4 text-center">
                   <p className="text-sm font-bold text-[var(--ink)]">{preview.name}</p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">Visual produk segera hadir</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">Desain dalam pengembangan</p>
                 </div>
               )}
             </div>

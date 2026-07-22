@@ -71,7 +71,7 @@ export function MerchPage() {
             ) : (
               <div className="merch-hero-placeholder">
                 <div className="merch-hero-placeholder-icon">
-                  <span className="text-4xl">🎽</span>
+                  <span className="text-xl font-black text-[var(--landing-blue)]">PLP</span>
                 </div>
                 <p className="text-sm font-semibold text-white/60">Koleksi Sedang Disiapkan</p>
                 <p className="text-xs text-white/40">Merch perdana akan segera diperkenalkan.</p>

@@ -235,13 +235,14 @@ const socialPlatforms = ["Instagram", "TikTok", "YouTube", "Threads", "Discord"]
 export const LANDING_SECTION_ORDER = [
   "A / Hero",
   "B / Upcoming Event",
-  "C / Community",
-  "D / Mabar & Turnamen",
-  "E / Fitur Apps",
-  "F / Sebaran Member",
-  "G / Community Voice",
-  "H / FAQ",
-  "I / Contact / CTA",
+  "C / Merch",
+  "D / Community",
+  "E / Mabar & Turnamen",
+  "F / Fitur Apps",
+  "G / Sebaran Member",
+  "H / Community Voice",
+  "I / FAQ",
+  "J / Contact / CTA",
 ] as const;
 
 export interface PublicLandingProps {
@@ -426,7 +427,7 @@ export function PublicLandingContent({
       ) : null}
 
       {/* Merch Teaser */}
-      <SectionShell marker="J / Merch" className="landing-section-light">
+      <SectionShell marker="C / Merch" className="landing-section-light">
         <div className="landing-merch-teaser">
           <div className="landing-merch-teaser-content">
             <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
@@ -438,10 +439,18 @@ export function PublicLandingContent({
                 ? featuredProduct.shortDescription
                 : "Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri, dan bos."}
             </p>
-            <Link to="/merch" className="landing-button landing-button-lime">
-              {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
-              <ChevronRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/merch" className="landing-button landing-button-lime">
+                {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+              {featuredProduct && (
+                <Link to="/merch" className="landing-button landing-button-outline">
+                  Lihat Semua Koleksi
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+              )}
+            </div>
           </div>
           <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
             {featuredProduct && featuredProduct.images[0] ? (
@@ -457,14 +466,14 @@ export function PublicLandingContent({
               <div className="landing-merch-frame landing-merch-frame--placeholder">
                 <span className="landing-merch-frame-category">Official Community Merch</span>
                 <span className="landing-merch-frame-heading">Merch Pak Login Pak</span>
-                <span className="landing-merch-frame-hint">Visual produk segera hadir</span>
+                <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
               </div>
             )}
           </div>
         </div>
       </SectionShell>
 
-      <SectionShell marker="C / Community" className="landing-section-light">
+      <SectionShell marker="D / Community" className="landing-section-light">
         <div className="landing-community-grid">
           <div>
             <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
@@ -492,7 +501,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="D / Mabar & Turnamen" className="landing-section-dark">
+      <SectionShell marker="E / Mabar & Turnamen" className="landing-section-dark">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Aktivitas komunitas</p>
@@ -518,7 +527,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="E / Fitur Apps" className="landing-section-light landing-app-section">
+      <SectionShell marker="F / Fitur Apps" className="landing-section-light landing-app-section">
         <div className="landing-app-copy">
           <p className="landing-kicker">PLP Apps</p>
           <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
@@ -565,7 +574,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="F / Sebaran Member" className="landing-section-map">
+      <SectionShell marker="G / Sebaran Member" className="landing-section-map">
         <div className="landing-map-copy">
           <p className="landing-kicker">Distribution map</p>
           <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
@@ -626,7 +635,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="G / Community Voice" className="landing-section-light">
+      <SectionShell marker="H / Community Voice" className="landing-section-light">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Suara komunitas</p>
@@ -647,7 +656,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="H / FAQ" className="landing-section-light landing-faq-section">
+      <SectionShell marker="I / FAQ" className="landing-section-light landing-faq-section">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">FAQ</p>
@@ -667,7 +676,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="I / Contact / CTA" className="landing-final-section">
+      <SectionShell marker="J / Contact / CTA" className="landing-final-section">
         <div className="landing-final-grid">
           <div>
             <p className="landing-kicker">Pak Login Pak</p>
