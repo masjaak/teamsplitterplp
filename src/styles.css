@@ -6816,51 +6816,14 @@ select.dialog-input option {
 /* ===== MERCH ONE-PRODUCT LAYOUT ===== */
 
 .merch-one-product {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   padding: 24px 0;
-}
-
-.merch-one-product-grid {
-  display: grid;
-  gap: 32px;
-  align-items: start;
-}
-
-@media (min-width: 768px) {
-  .merch-one-product-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-  }
 }
 
 .merch-one-product .merch-card {
   width: 100%;
-  max-width: 360px;
-}
-
-@media (min-width: 768px) {
-  .merch-one-product .merch-card {
-    max-width: none;
-  }
-}
-
-.merch-one-product-editorial {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.merch-one-product-story {
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-
-.merch-one-product-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.merch-one-product-cta {
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
+  max-width: 480px;
 }

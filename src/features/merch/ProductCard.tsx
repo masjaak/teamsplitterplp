@@ -24,7 +24,7 @@ export function ProductCard({ product, onQuickView }: { product: MerchProduct; o
   const sharedClasses = "merch-card group flex w-full flex-col rounded-2xl border border-[var(--line)] bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2";
   const cardProps: ButtonHTMLAttributes<HTMLButtonElement> = {
     className: `${sharedClasses} cursor-pointer text-left`,
-    "aria-label": `Lihat detail ${product.name}`,
+    "aria-label": `Lihat ringkasan ${product.name}`,
     type: "button",
     onClick: handleClick,
   };
@@ -65,6 +65,9 @@ export function ProductCard({ product, onQuickView }: { product: MerchProduct; o
         </p>
         <p className="mt-auto pt-1 text-xs font-medium text-[var(--ink-muted)]">
           {product.priceLabel ?? "Harga akan diumumkan"}
+        </p>
+        <p className="mt-1 text-[11px] font-semibold text-[var(--landing-blue)]">
+          Lihat Ringkasan
         </p>
       </div>
     </button>
