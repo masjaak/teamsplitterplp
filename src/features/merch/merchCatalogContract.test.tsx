@@ -135,7 +135,7 @@ describe("Quick View modal contract", () => {
   });
 
   it("modal contains disabled ordering CTA", () => {
-    expect(modalSource).toContain("Pemesanan Segera Dibuka");
+    expect(modalSource).toContain("Pemesanan Belum Dibuka");
     expect(modalSource).toContain("merch-quick-view-cta");
   });
 

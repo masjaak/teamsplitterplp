@@ -19,6 +19,10 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
   const [selectedImage, setSelectedImage] = useState(0);
   const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
 
+  const images = product.images ?? [];
+  const safeImageIndex = Math.min(selectedImage, Math.max(0, images.length - 1));
+  const currentImage = images[safeImageIndex];
+
   return (
     <main className="min-h-screen bg-[var(--surface-body)]">
       <MerchDetailNav />
@@ -35,12 +39,12 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
           {/* Gallery */}
           <div className="flex flex-col gap-3">
             <div className="merch-detail-gallery-main relative aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)]">
-              {product.images[selectedImage] && !imgFailed[selectedImage] ? (
+              {currentImage && !imgFailed[safeImageIndex] ? (
                 <img
-                  src={product.images[selectedImage].src}
-                  alt={product.images[selectedImage].alt}
+                  src={currentImage.src}
+                  alt={currentImage.alt}
                   className="h-full w-full object-cover"
-                  onError={() => setImgFailed((prev) => ({ ...prev, [selectedImage]: true }))}
+                  onError={() => setImgFailed((prev) => ({ ...prev, [safeImageIndex]: true }))}
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--landing-dark)] p-6 text-center">
@@ -52,18 +56,18 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                 </div>
               )}
             </div>
-            {product.images.length > 1 && (
+            {images.length > 1 && (
               <div className="flex gap-2" role="tablist" aria-label="Product image thumbnails">
-                {product.images.map((img, index) => (
+                {images.map((img, index) => (
                   <button
                     key={index}
                     type="button"
                     role="tab"
-                    aria-selected={selectedImage === index}
+                    aria-selected={safeImageIndex === index}
                     aria-label={`View image ${index + 1}`}
                     onClick={() => setSelectedImage(index)}
                     className={`h-16 w-16 overflow-hidden rounded-lg border-2 transition-colors ${
-                      selectedImage === index
+                      safeImageIndex === index
                         ? "border-[var(--ring)]"
                         : "border-transparent opacity-70 hover:opacity-100"
                     }`}
@@ -105,7 +109,9 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
               <p className="text-xs text-[var(--ink-muted)]">Harga</p>
               <p className="mt-1 text-lg font-bold text-[var(--ink)]">
-                {product.priceLabel ?? "Harga akan diumumkan"}
+                {product.priceLabel ?? product.price
+                  ? `Rp${new Intl.NumberFormat("id-ID").format(product.price!)}`
+                  : "Harga akan diumumkan"}
               </p>
             </div>
 
@@ -130,28 +136,40 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
             )}
 
             {/* Description */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                Deskripsi
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                {product.description}
-              </p>
-            </div>
+            {product.description && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  Deskripsi
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  {product.description}
+                </p>
+              </div>
+            )}
 
             {/* Story */}
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-xs font-semibold text-[var(--ink-muted)]">Cerita Produk</p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                {product.story}
-              </p>
-            </div>
+            {product.story && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                <p className="text-xs font-semibold text-[var(--ink-muted)]">Cerita Produk</p>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  {product.story}
+                </p>
+              </div>
+            )}
 
             {/* Materials */}
             {product.materials && (
               <div>
                 <p className="text-xs font-semibold text-[var(--ink-muted)]">Bahan</p>
                 <p className="mt-1 text-sm text-[var(--ink-secondary)]">{product.materials}</p>
+              </div>
+            )}
+
+            {/* Care Instructions */}
+            {product.careInstructions && (
+              <div>
+                <p className="text-xs font-semibold text-[var(--ink-muted)]">Perawatan</p>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">{product.careInstructions}</p>
               </div>
             )}
 
@@ -164,17 +182,6 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                 </p>
               </div>
             )}
-
-            {/* Release */}
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-xs text-[var(--ink-muted)]">Status Produksi</p>
-              <p className="mt-1 text-sm font-bold text-[var(--ink)]">
-                {product.releaseLabel ?? "Coming Soon"}
-              </p>
-              <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                Jadwal pemesanan akan diumumkan melalui website dan Inbox PLP.
-              </p>
-            </div>
 
             {/* Disabled CTA */}
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-center">

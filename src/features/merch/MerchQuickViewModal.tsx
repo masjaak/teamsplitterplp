@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { MerchProduct } from "@/data/merch";
 
@@ -16,12 +16,15 @@ interface QuickViewProduct {
   status: string;
   shortDescription: string;
   description?: string;
+  price?: number;
   priceLabel?: string | null;
   images?: Array<{ src: string; alt: string }>;
   coverUrl?: string;
   coverAlt?: string;
-  materials?: string | null;
   sizes?: string[];
+  sizeGuide?: string | null;
+  materials?: string | null;
+  careInstructions?: string | null;
   productionNote?: string | null;
   slug?: string;
 }
@@ -59,14 +62,30 @@ function formatPrice(label: string): string {
   );
 }
 
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+const QUANTITY_MIN = 1;
+const QUANTITY_MAX = 10;
+
 export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickViewModalProps) {
   const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
   const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(QUANTITY_MIN);
 
   useEffect(() => {
     if (open) {
       setSelectedImage(0);
       setImgFailed({});
+      setSelectedSize(null);
+      setQuantity(QUANTITY_MIN);
     }
   }, [open]);
 
@@ -79,6 +98,7 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
   const currentImage = images[selectedImage];
   const showImage = currentImage && !imgFailed[selectedImage];
   const productSlug = normalized.slug ?? ("slug" in product ? (product as any).slug : undefined);
+  const sizes = normalized.sizes ?? [];
 
   const goTo = useCallback((index: number) => {
     setSelectedImage(Math.max(0, Math.min(index, imageCount - 1)));
@@ -103,6 +123,11 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
   }, [open, hasMultiple, goNext, goPrev]);
 
   const formattedPrice = normalized.priceLabel ? formatPrice(normalized.priceLabel) : null;
+  const numericPrice = normalized.price;
+  const showEstimate = numericPrice !== undefined && numericPrice > 0;
+
+  const decQuantity = () => setQuantity((q) => Math.max(QUANTITY_MIN, q - 1));
+  const incQuantity = () => setQuantity((q) => Math.min(QUANTITY_MAX, q + 1));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -209,12 +234,74 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
               </div>
             )}
 
-            {normalized.sizes && normalized.sizes.length > 0 && (
-              <div className="merch-quick-view-detail-row">
-                <span className="merch-quick-view-detail-label">Ukuran Tersedia</span>
-                <span className="merch-quick-view-detail-value">
-                  {normalized.sizes.join(", ")}
+            {/* Size Selector */}
+            <div className="merch-quick-view-detail-row">
+              <span className="merch-quick-view-detail-label">Ukuran</span>
+              {sizes.length > 0 ? (
+                <div className="merch-quick-view-sizes">
+                  {sizes.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setSelectedSize(size)}
+                      className={`merch-quick-view-size ${selectedSize === size ? "selected" : ""}`}
+                      aria-pressed={selectedSize === size}
+                      aria-label={`Ukuran ${size}`}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="merch-quick-view-detail-value text-xs text-[var(--ink-muted)]">
+                  Informasi ukuran segera tersedia
                 </span>
+              )}
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                Pilihan ukuran ini belum mengirim pesanan.
+              </p>
+            </div>
+
+            {/* Quantity Selector */}
+            <div className="merch-quick-view-detail-row">
+              <span className="merch-quick-view-detail-label">Jumlah</span>
+              <div className="merch-quick-view-quantity">
+                <button
+                  type="button"
+                  onClick={decQuantity}
+                  disabled={quantity <= QUANTITY_MIN}
+                  className="merch-quick-view-qty-btn"
+                  aria-label="Kurangi jumlah"
+                >
+                  <Minus className="h-4 w-4" aria-hidden />
+                </button>
+                <span className="merch-quick-view-qty-value" aria-live="polite">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={incQuantity}
+                  disabled={quantity >= QUANTITY_MAX}
+                  className="merch-quick-view-qty-btn"
+                  aria-label="Tambah jumlah"
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            </div>
+
+            {/* Estimate */}
+            {showEstimate && (
+              <div className="merch-quick-view-detail-row">
+                <span className="merch-quick-view-detail-label">Estimasi</span>
+                <div>
+                  <span className="merch-quick-view-detail-value">
+                    {formatCurrency(numericPrice! * quantity)}
+                  </span>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    Belum termasuk proses pemesanan dan pembayaran.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -222,6 +309,13 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
               <div className="merch-quick-view-detail-row">
                 <span className="merch-quick-view-detail-label">Bahan</span>
                 <span className="merch-quick-view-detail-value">{normalized.materials}</span>
+              </div>
+            )}
+
+            {normalized.careInstructions && (
+              <div className="merch-quick-view-detail-row">
+                <span className="merch-quick-view-detail-label">Perawatan</span>
+                <span className="merch-quick-view-detail-value">{normalized.careInstructions}</span>
               </div>
             )}
 
@@ -244,8 +338,18 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
               </Link>
             )}
 
-            <div className="merch-quick-view-cta">
-              Pemesanan Segera Dibuka
+            <div className="merch-quick-view-cta" aria-disabled="true">
+              <button
+                type="button"
+                disabled
+                className="merch-quick-view-cta-btn"
+                aria-label="Pemesanan Belum Dibuka"
+              >
+                Pemesanan Belum Dibuka
+              </button>
+              <p className="merch-quick-view-cta-note">
+                Pemesanan melalui akun Pak Login Pak akan tersedia pada fase berikutnya.
+              </p>
             </div>
           </div>
         </div>

@@ -27,6 +27,7 @@ function managedToMerchProduct(p: any): MerchProduct {
     images: p.images?.map(managedImageToMerchImage) ?? [],
     featured: p.isFeatured ?? false,
     sortOrder: p.sortOrder ?? 0,
+    price: p.priceAmount ?? undefined,
     priceLabel: p.priceLabel ?? null,
     sizes: p.sizeLabels ?? [],
     sizeGuide: p.sizeGuideText ?? null,

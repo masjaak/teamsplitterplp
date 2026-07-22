@@ -1266,14 +1266,14 @@ function LandingMerchShowcase({
             {product.shortDescription}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link
-              to="/merch/$slug"
-              params={{ slug: product.slug }}
+            <button
+              type="button"
+              onClick={() => setQuickViewProduct(product)}
               className="landing-button landing-button-lime"
             >
               Lihat Detail
               <ChevronRight className="h-4 w-4" />
-            </Link>
+            </button>
             <Link to="/merch" className="landing-button landing-button-outline">
               Lihat Semua Koleksi
               <ChevronRight className="h-4 w-4" />

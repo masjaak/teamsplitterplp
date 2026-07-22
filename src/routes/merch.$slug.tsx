@@ -49,7 +49,12 @@ export const Route = createFileRoute("/merch/$slug")({
     };
   },
   component: MerchDetailRoute,
+  errorComponent: MerchDetailError,
 });
+
+function MerchDetailError() {
+  return <ProductNotFound />;
+}
 
 function MerchDetailRoute() {
   const { slug } = Route.useParams();
