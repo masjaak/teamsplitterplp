@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+
 import { getMissingMemberVerificationFields, type MemberStatusProfile } from "../src/lib/member-status";
 
 export const COMMUNITY_INVITE_CAMPAIGN_STATES = [

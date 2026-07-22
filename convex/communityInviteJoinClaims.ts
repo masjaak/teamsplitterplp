@@ -45,11 +45,11 @@ const claimStatusValidator = v.union(
   v.literal("rejected"),
 );
 
-function unavailableClaim() {
+function unavailableClaim(): never {
   throw new ConvexError("Klaim tidak tersedia untuk undangan ini.");
 }
 
-function inactiveClaim() {
+function inactiveClaim(): never {
   throw new ConvexError("Undangan sudah tidak aktif.");
 }
 
