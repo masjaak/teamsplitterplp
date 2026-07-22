@@ -134,6 +134,17 @@ function validateAction(actionType: CreateNotificationInput["actionType"], refer
   return clean;
 }
 
+export function canReceiveVerificationNotification(profile: Doc<"profiles"> | null) {
+  return Boolean(
+    profile &&
+      profile.memberStatus !== "rejected" &&
+      profile.memberStatus !== "banned" &&
+      profile.moderationStatus !== "blocked" &&
+      profile.moderationStatus !== "security_review" &&
+      profile.participationStatus === "active",
+  );
+}
+
 export async function createNotification(ctx: MutationCtx, input: CreateNotificationInput) {
   const recipientClerkUserId = input.recipientClerkUserId.trim();
   if (!recipientClerkUserId) throw new ConvexError("Penerima notifikasi tidak valid.");
@@ -144,7 +155,9 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   const canReceive =
     input.type === "community_invite"
       ? evaluateCommunityInviteRecipient(profile).status === "eligible"
-      : isEligibleMemberProfile(profile);
+      : input.type === "verification" && input.sourceType === "join_claim"
+        ? canReceiveVerificationNotification(profile)
+        : isEligibleMemberProfile(profile);
   if (!canReceive) {
     throw new ConvexError("Penerima notifikasi tidak tersedia.");
   }

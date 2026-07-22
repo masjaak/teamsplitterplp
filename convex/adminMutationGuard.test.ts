@@ -76,6 +76,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Inbox owner records only the first open of their server-derived community invite.",
   "communityInviteCampaigns.ts:resolveInvite":
     "Inbox owner resolves only their active community invite through server-derived Clerk identity.",
+  "communityInviteJoinClaims.ts:submitMyJoinClaim":
+    "Inbox owner submits only for their clicked invite through server-derived Clerk identity.",
 
   // Phase 2 (member↔database linking) — member-facing. clerkUserId is
   // client-supplied (same staging trust model as profiles). Server
