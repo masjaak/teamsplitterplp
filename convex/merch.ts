@@ -53,6 +53,17 @@ async function assertUniqueSlug(ctx: { db: { query: Function } }, slug: string, 
   }
 }
 
+/** Check if a product has at least one cover image. */
+async function hasValidCover(ctx: any, productId: Id<"merchProducts">): Promise<boolean> {
+  const cover = await ctx.db
+    .query("merchProductImages")
+    .withIndex("by_productId_role_sortOrder", (q: any) =>
+      q.eq("productId", productId).eq("role", "cover"),
+    )
+    .first();
+  return cover !== null;
+}
+
 async function resolveStorageUrl(
   ctx: { storage: { getUrl: (id: Id<"_storage">) => Promise<string | null> } },
   storageId: Id<"_storage"> | undefined,
@@ -146,6 +157,19 @@ export const getSourceMode = query({
   },
 });
 
+/** Public: get landing page autoplay settings. */
+export const getPublicLandingSettings = query({
+  args: {},
+  handler: async (ctx) => {
+    const settings = await ctx.db.query("merchSettings").first();
+    return {
+      sourceMode: settings?.sourceMode ?? "static_fallback",
+      landingAutoplayEnabled: settings?.landingAutoplayEnabled ?? true,
+      landingAutoplayIntervalMs: settings?.landingAutoplayIntervalMs ?? 6000,
+    };
+  },
+});
+
 async function buildPublicProduct(
   ctx: any,
   product: MerchProductDoc,
@@ -233,6 +257,8 @@ export const listAdmin = query({
           isVisible: p.isVisible,
           isFeatured: p.isFeatured,
           sortOrder: p.sortOrder,
+          showOnLanding: p.showOnLanding ?? false,
+          landingSortOrder: p.landingSortOrder ?? null,
           archivedAt: p.archivedAt ?? null,
           hasCover: images.some((img) => img.role === "cover"),
           coverUrl,
@@ -541,16 +567,17 @@ export const setVisibility = mutation({
     if (product.archivedAt) throw new ConvexError("Produk yang diarsipkan tidak dapat diubah visibilitasnya.");
 
     if (isVisible) {
-      const cover = await ctx.db
-        .query("merchProductImages")
-        .withIndex("by_productId_role_sortOrder", (q: any) =>
-          q.eq("productId", id).eq("role", "cover"),
-        )
-        .first();
-      if (!cover) throw new ConvexError("Produk harus memiliki cover image sebelum ditampilkan.");
+      if (!await hasValidCover(ctx, id)) {
+        throw new ConvexError("Produk harus memiliki cover image sebelum ditampilkan.");
+      }
     }
 
-    await ctx.db.patch(id, { isVisible, updatedAt: Date.now(), updatedBy: session.label });
+    const patch: Record<string, unknown> = { isVisible, updatedAt: Date.now(), updatedBy: session.label };
+    if (!isVisible && product.showOnLanding) {
+      patch.showOnLanding = undefined;
+    }
+
+    await ctx.db.patch(id, patch);
     return { ok: true, isVisible };
   },
 });
@@ -638,6 +665,7 @@ export const archiveProduct = mutation({
       archivedAt: now,
       isVisible: false,
       isFeatured: false,
+      showOnLanding: undefined,
       updatedAt: now,
       updatedBy: session.label,
     });
@@ -786,9 +814,11 @@ export const removeImage = mutation({
     imageId: v.id("merchProductImages"),
   },
   handler: async (ctx, { adminToken, imageId }) => {
-    await requireAdmin(ctx, adminToken);
+    const session = await requireAdmin(ctx, adminToken);
     const image = await ctx.db.get(imageId);
     if (!image) throw new ConvexError("Gambar tidak ditemukan.");
+
+    const wasCover = image.role === "cover";
 
     try {
       await ctx.storage.delete(image.storageId);
@@ -797,7 +827,205 @@ export const removeImage = mutation({
     }
 
     await ctx.db.delete(imageId);
+
+    // If the last cover was removed, unset showOnLanding for the product.
+    if (wasCover) {
+      const remainingCovers = await ctx.db
+        .query("merchProductImages")
+        .withIndex("by_productId_role_sortOrder", (q: any) =>
+          q.eq("productId", image.productId).eq("role", "cover"),
+        )
+        .collect();
+      if (remainingCovers.length === 0) {
+        const product = await ctx.db.get(image.productId);
+        if (product && product.showOnLanding) {
+          await ctx.db.patch(image.productId, { showOnLanding: undefined, updatedAt: Date.now(), updatedBy: session.label });
+        }
+      }
+    }
+
     return { ok: true };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Homepage Showcase
+// ---------------------------------------------------------------------------
+
+/** Public: get products selected for the landing page showcase. */
+export const getLandingShowcase = query({
+  args: {},
+  handler: async (ctx) => {
+    const settings = await ctx.db.query("merchSettings").first();
+    const sourceMode = settings?.sourceMode ?? "static_fallback";
+    if (sourceMode !== "managed") return null;
+
+    const candidates = await ctx.db
+      .query("merchProducts")
+      .withIndex("by_showOnLanding", (q: any) => q.eq("showOnLanding", true))
+      .collect();
+
+    const eligible = candidates.filter((p) => {
+      if (!p.isVisible || p.archivedAt) return false;
+      if (!p.showOnLanding) return false;
+      return true;
+    });
+
+    const withCovers = await Promise.all(
+      eligible.map(async (p) => {
+        const cover = await ctx.db
+          .query("merchProductImages")
+          .withIndex("by_productId_role_sortOrder", (q: any) =>
+            q.eq("productId", p._id).eq("role", "cover"),
+          )
+          .first();
+        if (!cover) return null;
+        const coverUrl = await resolveStorageUrl(ctx, cover.storageId);
+        if (!coverUrl) return null;
+        return {
+          slug: p.slug,
+          name: p.name,
+          category: p.category,
+          categoryLabel: CATEGORY_LABELS[p.category] ?? p.category,
+          status: p.status,
+          shortDescription: p.shortDescription,
+          priceLabel: p.priceLabel ?? null,
+          isFeatured: p.isFeatured,
+          landingSortOrder: p.landingSortOrder ?? 999,
+          coverUrl,
+          coverAlt: cover.alt,
+        };
+      }),
+    );
+
+    const valid = withCovers.filter(Boolean) as Array<{
+      slug: string;
+      name: string;
+      category: string;
+      categoryLabel: string;
+      status: string;
+      shortDescription: string;
+      priceLabel: string | null;
+      isFeatured: boolean;
+      landingSortOrder: number;
+      coverUrl: string;
+      coverAlt: string;
+    }>;
+
+    // Featured product first, then by landingSortOrder ascending, then by slug.
+    valid.sort((a, b) => {
+      if (a.isFeatured && !b.isFeatured) return -1;
+      if (!a.isFeatured && b.isFeatured) return 1;
+      const orderDiff = a.landingSortOrder - b.landingSortOrder;
+      if (orderDiff !== 0) return orderDiff;
+      return a.slug.localeCompare(b.slug);
+    });
+
+    return valid;
+  },
+});
+
+export const setShowOnLanding = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("merchProducts"),
+    showOnLanding: v.boolean(),
+  },
+  handler: async (ctx, { adminToken, id, showOnLanding }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const product = await ctx.db.get(id);
+    if (!product) throw new ConvexError("Produk tidak ditemukan.");
+
+    if (showOnLanding) {
+      if (!product.isVisible) throw new ConvexError("Produk harus visible sebelum ditampilkan di homepage.");
+      if (product.archivedAt) throw new ConvexError("Produk yang diarsipkan tidak bisa ditampilkan di homepage.");
+      if (!await hasValidCover(ctx, id)) throw new ConvexError("Produk harus memiliki cover image sebelum ditampilkan di homepage.");
+    }
+
+    await ctx.db.patch(id, {
+      showOnLanding: showOnLanding || undefined,
+      updatedAt: Date.now(),
+      updatedBy: session.label,
+    });
+
+    return { ok: true, showOnLanding };
+  },
+});
+
+export const setLandingSortOrder = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("merchProducts"),
+    landingSortOrder: v.number(),
+  },
+  handler: async (ctx, { adminToken, id, landingSortOrder }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const product = await ctx.db.get(id);
+    if (!product) throw new ConvexError("Produk tidak ditemukan.");
+
+    await ctx.db.patch(id, {
+      landingSortOrder,
+      updatedAt: Date.now(),
+      updatedBy: session.label,
+    });
+
+    return { ok: true, landingSortOrder };
+  },
+});
+
+export const reorderLandingProducts = mutation({
+  args: {
+    adminToken: v.string(),
+    ids: v.array(v.id("merchProducts")),
+  },
+  handler: async (ctx, { adminToken, ids }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const now = Date.now();
+    for (let i = 0; i < ids.length; i++) {
+      const product = await ctx.db.get(ids[i]);
+      if (!product) throw new ConvexError("Produk tidak ditemukan.");
+      await ctx.db.patch(ids[i], { landingSortOrder: i + 1, updatedAt: now, updatedBy: session.label });
+    }
+    return { ok: true };
+  },
+});
+
+const VALID_INTERVALS = [4000, 6000, 8000, 10000, 12000];
+
+export const updateLandingAutoplaySettings = mutation({
+  args: {
+    adminToken: v.string(),
+    landingAutoplayEnabled: v.boolean(),
+    landingAutoplayIntervalMs: v.number(),
+  },
+  handler: async (ctx, { adminToken, landingAutoplayEnabled, landingAutoplayIntervalMs }) => {
+    const session = await requireAdmin(ctx, adminToken);
+
+    if (!VALID_INTERVALS.includes(landingAutoplayIntervalMs)) {
+      throw new ConvexError(`Interval tidak valid. Pilih: ${VALID_INTERVALS.join(", ")} ms.`);
+    }
+
+    const existing = await ctx.db.query("merchSettings").first();
+    const now = Date.now();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        landingAutoplayEnabled,
+        landingAutoplayIntervalMs,
+        updatedAt: now,
+        updatedBy: session.label,
+      });
+    } else {
+      await ctx.db.insert("merchSettings", {
+        sourceMode: "static_fallback",
+        landingAutoplayEnabled,
+        landingAutoplayIntervalMs,
+        updatedAt: now,
+        updatedBy: session.label,
+      });
+    }
+
+    return { ok: true, landingAutoplayEnabled, landingAutoplayIntervalMs };
   },
 });
 
@@ -810,7 +1038,11 @@ export const getAdminSettings = query({
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
     const settings = await ctx.db.query("merchSettings").first();
-    return { sourceMode: settings?.sourceMode ?? "static_fallback" };
+    return {
+      sourceMode: settings?.sourceMode ?? "static_fallback",
+      landingAutoplayEnabled: settings?.landingAutoplayEnabled ?? true,
+      landingAutoplayIntervalMs: settings?.landingAutoplayIntervalMs ?? 6000,
+    };
   },
 });
 

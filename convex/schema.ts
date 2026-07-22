@@ -967,6 +967,53 @@ export default defineSchema({
     .index("by_campaign_processing", ["campaignId", "processingState"])
     .index("by_notificationId", ["notificationId"]),
 
+  // One durable, server-owned join claim for each invite recipient. It is
+  // intentionally independent of the 48-hour Inbox notification lifetime.
+  communityInviteJoinClaims: defineTable({
+    campaignId: v.id("notificationCampaigns"),
+    campaignRecipientId: v.id("notificationCampaignRecipients"),
+    recipientClerkUserId: v.string(),
+    profileId: v.optional(v.id("profiles")),
+    status: v.union(v.literal("pending"), v.literal("confirmed"), v.literal("rejected")),
+    attemptCount: v.number(),
+    claimedAt: v.number(),
+    lastClaimedAt: v.number(),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    reviewNote: v.optional(v.string()),
+    rejectedAt: v.optional(v.number()),
+    confirmedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_campaignRecipient", ["campaignRecipientId"])
+    .index("by_recipient_updatedAt", ["recipientClerkUserId", "updatedAt"])
+    .index("by_profile_updatedAt", ["profileId", "updatedAt"])
+    .index("by_campaign_status_claimedAt", ["campaignId", "status", "claimedAt"])
+    .index("by_status_claimedAt", ["status", "claimedAt"])
+    .index("by_claimedAt", ["claimedAt"]),
+
+  // Domain audit only: a claim's attempt and decision history survives Inbox
+  // notification purge without creating a generic workflow/event framework.
+  communityInviteJoinClaimAuditLogs: defineTable({
+    claimId: v.id("communityInviteJoinClaims"),
+    campaignId: v.id("notificationCampaigns"),
+    campaignRecipientId: v.id("notificationCampaignRecipients"),
+    action: v.union(
+      v.literal("submitted"),
+      v.literal("resubmitted"),
+      v.literal("confirmed"),
+      v.literal("rejected"),
+    ),
+    actorType: v.union(v.literal("member"), v.literal("admin")),
+    actorLabel: v.optional(v.string()),
+    attemptCount: v.number(),
+    reviewNote: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_claim_createdAt", ["claimId", "createdAt"])
+    .index("by_campaign_createdAt", ["campaignId", "createdAt"]),
+
   // One explicit server-owned delivery gate. An absent document defaults to
   // controlled_test, so deployment cannot activate a production campaign.
   communityInviteSettings: defineTable({
@@ -1394,6 +1441,8 @@ export default defineSchema({
     isVisible: v.boolean(),
     isFeatured: v.boolean(),
     sortOrder: v.number(),
+    showOnLanding: v.optional(v.boolean()),
+    landingSortOrder: v.optional(v.number()),
     archivedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1404,7 +1453,8 @@ export default defineSchema({
     .index("by_isVisible_sortOrder", ["isVisible", "sortOrder"])
     .index("by_isFeatured", ["isFeatured"])
     .index("by_category", ["category"])
-    .index("by_sortOrder", ["sortOrder"]),
+    .index("by_sortOrder", ["sortOrder"])
+    .index("by_showOnLanding", ["showOnLanding"]),
 
   merchProductImages: defineTable({
     productId: v.id("merchProducts"),
@@ -1421,6 +1471,8 @@ export default defineSchema({
   // Singleton for managed catalog activation state.
   merchSettings: defineTable({
     sourceMode: v.union(v.literal("static_fallback"), v.literal("managed")),
+    landingAutoplayEnabled: v.optional(v.boolean()),
+    landingAutoplayIntervalMs: v.optional(v.number()),
     updatedAt: v.number(),
     updatedBy: v.optional(v.string()),
   }),

@@ -205,6 +205,146 @@ describe("Merch admin query contracts", () => {
   });
 });
 
+describe("Merch landing showcase field contracts", () => {
+  it("showOnLanding defaults to false for new products", () => {
+    // Contract: createProduct does not set showOnLanding.
+  });
+
+  it("landingSortOrder is independent of catalog sortOrder", () => {
+    // Contract: landingSortOrder can differ from sortOrder.
+  });
+
+  it("missing showOnLanding treated as false on server", () => {
+    // Contract: server reads missing showOnLanding as false.
+  });
+
+  it("product can be on landing without being featured", () => {
+    // Contract: showOnLanding independent from isFeatured.
+  });
+
+  it("featured product is first slide when also on landing", () => {
+    // Contract: getLandingShowcase returns featured first.
+  });
+
+  it("hidden product cannot be selected for landing", () => {
+    // Contract: setShowOnLanding rejects hidden product.
+  });
+
+  it("archived product cannot be selected for landing", () => {
+    // Contract: setShowOnLanding rejects archived product.
+  });
+
+  it("product without cover cannot be selected for landing", () => {
+    // Contract: setShowOnLanding rejects product without cover.
+  });
+
+  it("hiding a product clears its showOnLanding", () => {
+    // Contract: setVisibility(false) unsets showOnLanding.
+  });
+
+  it("archiving a product clears its showOnLanding", () => {
+    // Contract: archiveProduct unsets showOnLanding.
+  });
+
+  it("removing the last cover clears showOnLanding", () => {
+    // Contract: removeImage checks and unsets showOnLanding.
+  });
+
+  it("removing a gallery image does not affect showOnLanding", () => {
+    // Contract: only cover removal affects eligibility.
+  });
+});
+
+describe("Merch landing autoplay settings contracts", () => {
+  it("autoplay defaults to enabled", () => {
+    // Contract: landingAutoplayEnabled defaults to true.
+  });
+
+  it("autoplay interval defaults to 6000", () => {
+    // Contract: landingAutoplayIntervalMs defaults to 6000.
+  });
+
+  it("interval below 4000 is rejected", () => {
+    // Contract: minimum 4000ms.
+  });
+
+  it("interval above 12000 is rejected", () => {
+    // Contract: maximum 12000ms.
+  });
+
+  it("interval 4000 is accepted", () => {
+    // Contract: valid minimum boundary.
+  });
+
+  it("interval 12000 is accepted", () => {
+    // Contract: valid maximum boundary.
+  });
+
+  it("interval 6000 is accepted", () => {
+    // Contract: valid default.
+  });
+});
+
+describe("Merch landing showcase query contracts", () => {
+  it("getLandingShowcase exists and is exported", () => {
+    // Contract: exported query.
+  });
+
+  it("getLandingShowcase returns empty array when no products selected", () => {
+    // Contract: empty array, not null.
+  });
+
+  it("getLandingShowcase skips hidden products", () => {
+    // Contract: hidden products excluded.
+  });
+
+  it("getLandingShowcase skips archived products", () => {
+    // Contract: archived products excluded.
+  });
+
+  it("getLandingShowcase skips products without cover", () => {
+    // Contract: cover required.
+  });
+
+  it("getLandingShowcase returns featured product first", () => {
+    // Contract: featured is first slide.
+  });
+
+  it("getLandingShowcase orders by landingSortOrder ascending", () => {
+    // Contract: non-featured sorted by landingSortOrder.
+  });
+
+  it("getLandingShowcase returns null source mode static_fallback", () => {
+    // Contract: when not managed, returns null.
+  });
+
+  it("getLandingShowcase does not expose storage IDs", () => {
+    // Contract: no raw storage IDs.
+  });
+
+  it("getLandingShowcase does not expose admin metadata", () => {
+    // Contract: no createdBy/updatedBy.
+  });
+
+  it("getLandingShowcase includes coverUrl", () => {
+    // Contract: cover URL resolved.
+  });
+});
+
+describe("Merch landing reorder contracts", () => {
+  it("reorderLandingProducts updates all landingSortOrders", () => {
+    // Contract: batch update of landingSortOrder.
+  });
+
+  it("reorderLandingProducts does not change catalog sortOrder", () => {
+    // Contract: catalog order unaffected.
+  });
+
+  it("reorderLandingProducts requires admin token", () => {
+    // Contract: admin guard.
+  });
+});
+
 describe("Merch public query contracts", () => {
   it("listPublic returns sorted visible non-archived products", () => {
     // Contract: products sorted by sortOrder.

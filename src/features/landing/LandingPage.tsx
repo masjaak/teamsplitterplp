@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { useFeaturedMerchProduct } from "@/lib/use-merch";
+import { useFeaturedMerchProduct, useLandingShowcase, type LandingShowcaseProduct } from "@/lib/use-merch";
 import {
   buildLandingAssetMap,
   getLandingAssetImages,
@@ -29,6 +29,7 @@ import {
   ArrowUpRight,
   BellRing,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   Camera,
   History,
@@ -46,8 +47,10 @@ import {
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -255,6 +258,8 @@ export interface PublicLandingProps {
   upcomingEventSlides?: PublicUpcomingEventSlide[];
   stats?: LandingStats;
   featuredProduct?: MerchProduct | null;
+  showcaseProducts?: LandingShowcaseProduct[] | null;
+  showcaseSettings?: { autoplayEnabled: boolean; autoplayIntervalMs: number };
 }
 
 export function PublicLanding() {
@@ -286,6 +291,10 @@ function PublicLandingWithQueries() {
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
   const featuredProduct = useFeaturedMerchProduct();
+  const { products: showcaseProducts, settings: showcaseSettingsRaw } = useLandingShowcase();
+  const showcaseSettings = showcaseSettingsRaw
+    ? { autoplayEnabled: showcaseSettingsRaw.landingAutoplayEnabled, autoplayIntervalMs: showcaseSettingsRaw.landingAutoplayIntervalMs }
+    : undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
@@ -317,6 +326,8 @@ function PublicLandingWithQueries() {
       upcomingEventSlides={upcomingEventSlides}
       stats={stats}
       featuredProduct={featuredProduct}
+      showcaseProducts={showcaseProducts ?? null}
+      showcaseSettings={showcaseSettings}
     />
   );
 }
@@ -331,6 +342,8 @@ export function PublicLandingContent({
   upcomingEventSlides,
   stats,
   featuredProduct,
+  showcaseProducts,
+  showcaseSettings,
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
@@ -426,51 +439,61 @@ export function PublicLandingContent({
         </SectionShell>
       ) : null}
 
-      {/* Merch Teaser */}
+      {/* Merch Teaser / Homepage Showcase */}
       <SectionShell marker="C / Merch" className="landing-section-light">
-        <div className="landing-merch-teaser">
-          <div className="landing-merch-teaser-content">
-            <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
-            <h2 className="landing-merch-title">
-              {featuredProduct ? featuredProduct.name : "Merch Pak Login Pak"}
-            </h2>
-            <p className="landing-merch-copy">
-              {featuredProduct
-                ? featuredProduct.shortDescription
-                : "Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri, dan bos."}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/merch" className="landing-button landing-button-lime">
-                {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-              {featuredProduct && (
-                <Link to="/merch" className="landing-button landing-button-outline">
-                  Lihat Semua Koleksi
+        {showcaseProducts !== null && showcaseProducts !== undefined ? (
+          /* Managed Showcase */
+          <LandingMerchShowcase
+            products={showcaseProducts}
+            autoplayEnabled={showcaseSettings?.autoplayEnabled ?? true}
+            autoplayIntervalMs={showcaseSettings?.autoplayIntervalMs ?? 6000}
+          />
+        ) : (
+          /* Static Fallback */
+          <div className="landing-merch-teaser">
+            <div className="landing-merch-teaser-content">
+              <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
+              <h2 className="landing-merch-title">
+                {featuredProduct ? featuredProduct.name : "Merch Pak Login Pak"}
+              </h2>
+              <p className="landing-merch-copy">
+                {featuredProduct
+                  ? featuredProduct.shortDescription
+                  : "Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri, dan bos."}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/merch" className="landing-button landing-button-lime">
+                  {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
                   <ChevronRight className="h-4 w-4" />
                 </Link>
+                {featuredProduct && (
+                  <Link to="/merch" className="landing-button landing-button-outline">
+                    Lihat Semua Koleksi
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
+            </div>
+            <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
+              {featuredProduct && featuredProduct.images[0] ? (
+                <div className="landing-merch-frame">
+                  <img
+                    src={featuredProduct.images[0].src}
+                    alt={featuredProduct.images[0].alt}
+                    className="landing-merch-frame-img"
+                  />
+                  <span className="landing-merch-frame-label">{featuredProduct.name}</span>
+                </div>
+              ) : (
+                <div className="landing-merch-frame landing-merch-frame--placeholder">
+                  <span className="landing-merch-frame-category">Official Community Merch</span>
+                  <span className="landing-merch-frame-heading">Merch Pak Login Pak</span>
+                  <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
+                </div>
               )}
             </div>
           </div>
-          <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
-            {featuredProduct && featuredProduct.images[0] ? (
-              <div className="landing-merch-frame">
-                <img
-                  src={featuredProduct.images[0].src}
-                  alt={featuredProduct.images[0].alt}
-                  className="landing-merch-frame-img"
-                />
-                <span className="landing-merch-frame-label">{featuredProduct.name}</span>
-              </div>
-            ) : (
-              <div className="landing-merch-frame landing-merch-frame--placeholder">
-                <span className="landing-merch-frame-category">Official Community Merch</span>
-                <span className="landing-merch-frame-heading">Merch Pak Login Pak</span>
-                <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
       </SectionShell>
 
       <SectionShell marker="D / Community" className="landing-section-light">
@@ -1106,4 +1129,224 @@ function buildReviewMarqueeRows(reviews: PublicReview[]): {
 function buildLoopItems(items: PublicReview[]): PublicReview[] {
   const base = items.length >= 2 ? items : [...items, ...items];
   return [...base, ...base];
+}
+
+// ---------------------------------------------------------------------------
+// Landing Merch Showcase
+// ---------------------------------------------------------------------------
+
+function LandingMerchShowcase({
+  products,
+  autoplayEnabled,
+  autoplayIntervalMs,
+}: {
+  products: LandingShowcaseProduct[];
+  autoplayEnabled: boolean;
+  autoplayIntervalMs: number;
+}) {
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useRef(false);
+
+  useEffect(() => {
+    prefersReducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }, []);
+
+  const slideCount = products.length;
+  const hasMultiple = slideCount > 1;
+  const shouldAutoplay = autoplayEnabled && hasMultiple && !prefersReducedMotion.current;
+
+  const goTo = useCallback((index: number) => {
+    setCurrentSlide(Math.max(0, Math.min(index, slideCount - 1)));
+  }, [slideCount]);
+
+  const goNext = useCallback(() => {
+    goTo(currentSlide + 1 >= slideCount ? 0 : currentSlide + 1);
+  }, [currentSlide, slideCount, goTo]);
+
+  const goPrev = useCallback(() => {
+    goTo(currentSlide - 1 < 0 ? slideCount - 1 : currentSlide - 1);
+  }, [currentSlide, slideCount, goTo]);
+
+  // Autoplay
+  useEffect(() => {
+    if (!shouldAutoplay || isPaused) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+
+    timerRef.current = setInterval(goNext, autoplayIntervalMs);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [shouldAutoplay, isPaused, autoplayIntervalMs, goNext]);
+
+  // Reset autoplay timer on manual navigation
+  const handleManualNext = useCallback(() => {
+    goNext();
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      if (shouldAutoplay && !isPaused) {
+        timerRef.current = setInterval(goNext, autoplayIntervalMs);
+      }
+    }
+  }, [goNext, shouldAutoplay, isPaused, autoplayIntervalMs]);
+
+  const handleManualPrev = useCallback(() => {
+    goPrev();
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      if (shouldAutoplay && !isPaused) {
+        timerRef.current = setInterval(goNext, autoplayIntervalMs);
+      }
+    }
+  }, [goPrev, shouldAutoplay, isPaused, autoplayIntervalMs, goNext]);
+
+  const handleIndicatorClick = useCallback((index: number) => {
+    goTo(index);
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      if (shouldAutoplay && !isPaused) {
+        timerRef.current = setInterval(goNext, autoplayIntervalMs);
+      }
+    }
+  }, [goTo, shouldAutoplay, isPaused, autoplayIntervalMs, goNext]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const el = sliderRef.current;
+    if (!el) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        handleManualPrev();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        handleManualNext();
+      }
+    };
+
+    el.addEventListener("keydown", handleKeyDown);
+    return () => el.removeEventListener("keydown", handleKeyDown);
+  }, [handleManualNext, handleManualPrev]);
+
+  const product = products[currentSlide];
+
+  return (
+    <div
+      ref={sliderRef}
+      className="landing-merch-showcase"
+      role="region"
+      aria-label="Merchandise Pak Login Pak"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
+    >
+      <div className="landing-merch-teaser">
+        <div className="landing-merch-teaser-content">
+          <p className="landing-kicker">{product.categoryLabel}</p>
+          <h2 className="landing-merch-title">
+            {product.name}
+          </h2>
+          <p className="landing-merch-copy">
+            {product.shortDescription}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/merch/$slug"
+              params={{ slug: product.slug }}
+              className="landing-button landing-button-lime"
+            >
+              Lihat Detail
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link to="/merch" className="landing-button landing-button-outline">
+              Lihat Semua Koleksi
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+        <div className="landing-merch-visual" aria-hidden="true">
+          <Link
+            to="/merch/$slug"
+            params={{ slug: product.slug }}
+            className="landing-merch-frame-link"
+            tabIndex={-1}
+          >
+            {product.coverUrl ? (
+              <div className="landing-merch-frame">
+                <img
+                  src={product.coverUrl}
+                  alt={product.coverAlt}
+                  className="landing-merch-frame-img"
+                />
+                <span className="landing-merch-frame-label">
+                  <span className="landing-merch-frame-category">{product.categoryLabel}</span>
+                  <span className="landing-merch-frame-name">{product.name}</span>
+                  {product.priceLabel && (
+                    <span className="landing-merch-frame-price">{product.priceLabel}</span>
+                  )}
+                </span>
+              </div>
+            ) : (
+              <div className="landing-merch-frame landing-merch-frame--placeholder">
+                <span className="landing-merch-frame-category">{product.categoryLabel}</span>
+                <span className="landing-merch-frame-heading">{product.name}</span>
+                <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
+              </div>
+            )}
+          </Link>
+        </div>
+      </div>
+
+      {/* Controls */}
+      {hasMultiple && (
+        <div className="landing-merch-showcase-controls">
+          <button
+            type="button"
+            onClick={handleManualPrev}
+            className="landing-merch-arrow"
+            aria-label="Produk sebelumnya"
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden />
+          </button>
+
+          <div className="landing-merch-indicators" role="tablist" aria-label="Indikator slide">
+            {products.map((p, i) => (
+              <button
+                key={p.slug}
+                type="button"
+                onClick={() => handleIndicatorClick(i)}
+                className={`landing-merch-indicator ${i === currentSlide ? "active" : ""}`}
+                role="tab"
+                aria-selected={i === currentSlide}
+                aria-label={`Produk ${i + 1} dari ${slideCount}: ${p.name}`}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleManualNext}
+            className="landing-merch-arrow"
+            aria-label="Produk berikutnya"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

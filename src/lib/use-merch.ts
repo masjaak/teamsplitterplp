@@ -98,6 +98,43 @@ export function useMerchProductBySlug(
   return managedToMerchProduct(managedProduct);
 }
 
+export type LandingShowcaseProduct = {
+  slug: string;
+  name: string;
+  category: string;
+  categoryLabel: string;
+  status: string;
+  shortDescription: string;
+  priceLabel: string | null;
+  isFeatured: boolean;
+  landingSortOrder: number;
+  coverUrl: string;
+  coverAlt: string;
+};
+
+export type LandingSettings = {
+  sourceMode: MerchSourceMode;
+  landingAutoplayEnabled: boolean;
+  landingAutoplayIntervalMs: number;
+};
+
+export function useLandingShowcase(): {
+  products: LandingShowcaseProduct[] | null | undefined;
+  settings: LandingSettings | undefined;
+} {
+  const sourceMode = useSourceMode();
+  const showcase = useQuery(
+    api.merch.getLandingShowcase,
+    sourceMode === "managed" ? {} : "skip",
+  );
+  const publicSettings = useQuery(api.merch.getPublicLandingSettings);
+
+  return {
+    products: showcase,
+    settings: publicSettings,
+  };
+}
+
 export function useFeaturedMerchProduct(): MerchProduct | null | undefined {
   const sourceMode = useSourceMode();
   const managedFeatured = useQuery(

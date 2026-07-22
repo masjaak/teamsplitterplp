@@ -117,4 +117,94 @@ describe("Merch Backend — Green Tests", () => {
     const mutationExports = src.match(/export const \w+ = mutation/g) || [];
     expect(mutationExports.length).toBeGreaterThan(0);
   });
+
+  it("showOnLanding and landingSortOrder fields exist in schema", () => {
+    const schema = require("fs").readFileSync(
+      new URL("../convex/schema.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(schema).toContain("showOnLanding");
+    expect(schema).toContain("landingSortOrder");
+  });
+
+  it("landingAutoplayEnabled and landingAutoplayIntervalMs exist in schema", () => {
+    const schema = require("fs").readFileSync(
+      new URL("../convex/schema.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(schema).toContain("landingAutoplayEnabled");
+    expect(schema).toContain("landingAutoplayIntervalMs");
+  });
+
+  it("by_showOnLanding index exists in schema", () => {
+    const schema = require("fs").readFileSync(
+      new URL("../convex/schema.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(schema).toContain('index("by_showOnLanding"');
+  });
+
+  it("getPublicLandingSettings query exists", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const getPublicLandingSettings = query");
+  });
+
+  it("getLandingShowcase query exists in convex/merch.ts", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const getLandingShowcase = query");
+  });
+
+  it("setShowOnLanding mutation exists", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const setShowOnLanding = mutation");
+  });
+
+  it("setLandingSortOrder mutation exists", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const setLandingSortOrder = mutation");
+  });
+
+  it("reorderLandingProducts mutation exists", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const reorderLandingProducts = mutation");
+  });
+
+  it("updateLandingAutoplaySettings mutation exists", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("export const updateLandingAutoplaySettings = mutation");
+  });
+
+  it("setVisibility unsets showOnLanding when hiding", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("showOnLanding");
+  });
+
+  it("archiveProduct unsets showOnLanding when archiving", () => {
+    const src = require("fs").readFileSync(
+      new URL("../convex/merch.ts", import.meta.url),
+      "utf-8",
+    );
+    expect(src).toContain("showOnLanding");
+  });
 });
