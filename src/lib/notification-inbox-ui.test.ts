@@ -30,16 +30,28 @@ describe("member Notification Inbox routes", () => {
     expect(source).toContain("formatNotificationDateTimeWib");
   });
 
-  it("marks detail read once and routes community invites through a secure internal tab", () => {
+  it("uses one accessible full-card Inbox link for every notification action", () => {
+    const source = readFileSync(inboxPath, "utf8");
+    const cardList = source.slice(source.indexOf("<ul"), source.indexOf("</ul>"));
+    expect(source).toContain('to="/inbox/$notificationId"');
+    expect(source).toContain("params={{ notificationId: notification.notificationId }}");
+    expect(source).toContain("min-h-24");
+    expect(source).toContain("focus-visible:ring-2");
+    expect(source).toContain("Belum dibaca");
+    expect(cardList).not.toContain("onClick");
+  });
+
+  it("marks each detail navigation read once and routes community invites through a secure internal tab", () => {
     const source = readFileSync(detailPath, "utf8");
-    expect(source).toContain("markReadStarted");
+    expect(source).toContain("markReadStartedFor");
     expect(source).toContain("recordInviteOpened");
     expect(source).toContain("getInviteState");
     expect(source).toContain("/community-invite/");
     expect(source).toContain('target="_blank"');
     expect(source).toContain("useEffect");
     expect(source).toContain("resolveNotificationAction");
-    expect(source).toContain("Notifikasi tidak tersedia.");
+    expect(source).toContain("Notifikasi Tidak Tersedia");
+    expect(source).toContain("Pesan ini sudah kedaluwarsa atau tidak lagi tersedia.");
     expect(source).not.toContain("window.location");
     expect(source).not.toContain("chat.whatsapp.com");
 

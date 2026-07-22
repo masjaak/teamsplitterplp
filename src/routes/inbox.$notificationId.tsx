@@ -63,8 +63,8 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
   ) as NotificationDetail | null | undefined;
   const markRead = useMutation(anyApi.notifications.markRead);
   const recordInviteOpened = useMutation(anyApi.communityInviteCampaigns.recordInviteOpened);
-  const markReadStarted = useRef(false);
-  const inviteOpenStarted = useRef(false);
+  const markReadStartedFor = useRef<string | null>(null);
+  const inviteOpenStartedFor = useRef<string | null>(null);
   const inviteState = useQuery(
     anyApi.communityInviteCampaigns.getInviteState,
     isLoaded && user && detail?.actionType === "community_invite"
@@ -73,16 +73,22 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
   ) as { state: "active" | "cancelled" | "expired" | "unavailable" } | undefined;
 
   useEffect(() => {
-    if (!detail || detail.readAt !== null || markReadStarted.current) return;
-    markReadStarted.current = true;
+    if (!detail || detail.readAt !== null || markReadStartedFor.current === detail.notificationId) return;
+    markReadStartedFor.current = detail.notificationId;
     void markRead({ notificationId: detail.notificationId }).catch(() => {
-      markReadStarted.current = false;
+      if (markReadStartedFor.current === detail.notificationId) markReadStartedFor.current = null;
     });
   }, [detail, markRead]);
 
   useEffect(() => {
-    if (!detail || detail.actionType !== "community_invite" || inviteOpenStarted.current) return;
-    inviteOpenStarted.current = true;
+    if (
+      !detail ||
+      detail.actionType !== "community_invite" ||
+      inviteOpenStartedFor.current === detail.notificationId
+    ) {
+      return;
+    }
+    inviteOpenStartedFor.current = detail.notificationId;
     void recordInviteOpened({ notificationId: detail.notificationId }).catch(() => {
       // Opening analytics is best-effort and must never hide the Inbox detail.
     });
@@ -186,7 +192,7 @@ function CommunityInviteAction({
 
 function UnavailableNotification({
   onRetry,
-  title = "Notifikasi tidak tersedia.",
+  title = "Notifikasi Tidak Tersedia",
 }: {
   onRetry?: () => void;
   title?: string;
@@ -197,7 +203,7 @@ function UnavailableNotification({
       <div>
         <p className="text-base font-semibold text-[var(--ink)]">{title}</p>
         <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-          Notifikasi mungkin sudah kedaluwarsa atau tidak dapat dibuka.
+          Pesan ini sudah kedaluwarsa atau tidak lagi tersedia.
         </p>
       </div>
       {onRetry ? (
