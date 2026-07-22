@@ -43,6 +43,10 @@ const failureCategory = v.union(
   v.literal("unknown_retryable"),
 );
 
+export const NOTIFICATION_RETENTION_MS = 48 * 60 * 60 * 1000;
+const CLEANUP_NOTIFICATION_BATCH_SIZE = 20;
+const CLEANUP_DELIVERY_BATCH_SIZE = 50;
+
 const createArgs = {
   recipientClerkUserId: v.string(),
   type: notificationType,
@@ -73,6 +77,30 @@ type CreateNotificationInput = {
 
 const safeReference = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
 const htmlTag = /<\/?[a-z][^>]*>/i;
+
+export function notificationEffectiveExpiresAt(input: {
+  createdAt: number;
+  expiresAt?: number;
+}) {
+  return input.expiresAt ?? input.createdAt + NOTIFICATION_RETENTION_MS;
+}
+
+export function notificationIsExpired(
+  input: { createdAt: number; expiresAt?: number },
+  now = Date.now(),
+) {
+  return now >= notificationEffectiveExpiresAt(input);
+}
+
+function notificationExpiryAt(createdAt: number, requestedExpiresAt?: number) {
+  if (
+    requestedExpiresAt !== undefined &&
+    (!Number.isFinite(requestedExpiresAt) || requestedExpiresAt <= createdAt)
+  ) {
+    throw new ConvexError("Waktu kedaluwarsa notifikasi tidak valid.");
+  }
+  return Math.min(requestedExpiresAt ?? createdAt + NOTIFICATION_RETENTION_MS, createdAt + NOTIFICATION_RETENTION_MS);
+}
 
 function requiredText(value: string, label: string, max: number) {
   const clean = value.trim();
@@ -138,6 +166,7 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   const sourceType = optionalReference(input.sourceType, "Tipe sumber", 80);
   const sourceReference = optionalReference(input.sourceReference, "Referensi sumber");
   const createdAt = Date.now();
+  const expiresAt = notificationExpiryAt(createdAt, input.expiresAt);
   const notificationId = await ctx.db.insert("userNotifications", {
     recipientClerkUserId,
     type: input.type,
@@ -150,7 +179,7 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
     sourceReference,
     dedupeKey,
     createdAt,
-    expiresAt: input.expiresAt,
+    expiresAt,
     pushDeliveryStatus: "queued",
   });
   await ctx.scheduler.runAfter(0, internal.notificationActions.deliverNotification, {
@@ -358,11 +387,22 @@ export const listMine = query({
     const profile = await requireInboxProfile(ctx);
     const requested = paginationOpts?.numItems ?? 20;
     const numItems = Math.min(Math.max(Math.floor(requested), 1), 50);
+    const now = Date.now();
+    const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
     try {
       const result = await ctx.db
         .query("userNotifications")
         .withIndex("by_recipient_createdAt", (q) =>
           q.eq("recipientClerkUserId", profile.clerkUserId),
+        )
+        .filter((q) =>
+          q.or(
+            q.gt(q.field("expiresAt"), now),
+            q.and(
+              q.eq(q.field("expiresAt"), undefined),
+              q.gt(q.field("createdAt"), legacyExpiryCutoff),
+            ),
+          ),
         )
         .order("desc")
         .paginate({ numItems, cursor: paginationOpts?.cursor ?? null });
@@ -381,7 +421,7 @@ export const getMine = query({
     if (
       !row ||
       row.recipientClerkUserId !== profile.clerkUserId ||
-      (row.type !== "community_invite" && row.expiresAt !== undefined && row.expiresAt <= Date.now())
+      notificationIsExpired(row)
     ) {
       return null;
     }
@@ -393,15 +433,25 @@ export const unreadSummary = query({
   args: {},
   handler: async (ctx) => {
     const profile = await requireInboxProfile(ctx);
+    const now = Date.now();
+    const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
     const rows = await ctx.db
       .query("userNotifications")
       .withIndex("by_recipient_readAt_createdAt", (q) =>
         q.eq("recipientClerkUserId", profile.clerkUserId).eq("readAt", undefined),
       )
+      .filter((q) =>
+        q.or(
+          q.gt(q.field("expiresAt"), now),
+          q.and(
+            q.eq(q.field("expiresAt"), undefined),
+            q.gt(q.field("createdAt"), legacyExpiryCutoff),
+          ),
+        ),
+      )
       .order("desc")
       .take(100);
-    const count = rows.filter((row) => row.expiresAt === undefined || row.expiresAt > Date.now()).length;
-    return { count, capped: rows.length === 100 };
+    return { count: rows.length, capped: rows.length === 100 };
   },
 });
 
@@ -410,7 +460,9 @@ export const markRead = mutation({
   handler: async (ctx, { notificationId }) => {
     const profile = await requireInboxProfile(ctx);
     const row = await ctx.db.get(notificationId);
-    if (!row || row.recipientClerkUserId !== profile.clerkUserId) return null;
+    if (!row || row.recipientClerkUserId !== profile.clerkUserId || notificationIsExpired(row)) {
+      return null;
+    }
     if (row.readAt !== undefined) return { readAt: row.readAt };
     const readAt = Date.now();
     await ctx.db.patch(notificationId, { readAt });
@@ -432,7 +484,7 @@ export const _internalGetForDelivery = internalQuery({
   args: { notificationId: v.id("userNotifications") },
   handler: async (ctx, { notificationId }) => {
     const row = await ctx.db.get(notificationId);
-    if (!row || (row.expiresAt !== undefined && row.expiresAt <= Date.now())) return null;
+    if (!row || notificationIsExpired(row)) return null;
     return {
       notificationId: row._id,
       recipientClerkUserId: row.recipientClerkUserId,
@@ -440,6 +492,80 @@ export const _internalGetForDelivery = internalQuery({
       title: row.title,
       body: row.body,
     };
+  },
+});
+
+async function expiredCleanupCandidates(ctx: MutationCtx, now: number) {
+  const explicitExpired = await ctx.db
+    .query("userNotifications")
+    .withIndex("by_expiresAt", (q) => q.gt("expiresAt", 0).lt("expiresAt", now))
+    .take(CLEANUP_NOTIFICATION_BATCH_SIZE);
+  if (explicitExpired.length >= CLEANUP_NOTIFICATION_BATCH_SIZE) return explicitExpired;
+  const legacyExpired = await ctx.db
+    .query("userNotifications")
+    .withIndex("by_createdAt", (q) => q.lt("createdAt", now - NOTIFICATION_RETENTION_MS))
+    .filter((q) => q.eq(q.field("expiresAt"), undefined))
+    .take(CLEANUP_NOTIFICATION_BATCH_SIZE - explicitExpired.length);
+  return explicitExpired.concat(legacyExpired);
+}
+
+async function hasExpiredNotifications(ctx: MutationCtx, now: number) {
+  const [explicitExpired, legacyExpired] = await Promise.all([
+    ctx.db
+      .query("userNotifications")
+      .withIndex("by_expiresAt", (q) => q.gt("expiresAt", 0).lt("expiresAt", now))
+      .take(1),
+    ctx.db
+      .query("userNotifications")
+      .withIndex("by_createdAt", (q) => q.lt("createdAt", now - NOTIFICATION_RETENTION_MS))
+      .filter((q) => q.eq(q.field("expiresAt"), undefined))
+      .take(1),
+  ]);
+  return explicitExpired.length > 0 || legacyExpired.length > 0;
+}
+
+export const _internalPurgeExpired = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const candidates = await expiredCleanupCandidates(ctx, now);
+    let deletedNotifications = 0;
+    let deletedDeliveries = 0;
+    let clearedCampaignRecipients = 0;
+
+    for (const notification of candidates) {
+      if (!notificationIsExpired(notification, now)) continue;
+      const deliveries = await ctx.db
+        .query("notificationDeliveries")
+        .withIndex("by_notification", (q) => q.eq("notificationId", notification._id))
+        .take(CLEANUP_DELIVERY_BATCH_SIZE);
+      for (const delivery of deliveries) {
+        await ctx.db.delete(delivery._id);
+        deletedDeliveries += 1;
+      }
+      if (deliveries.length === CLEANUP_DELIVERY_BATCH_SIZE) continue;
+
+      const recipients = await ctx.db
+        .query("notificationCampaignRecipients")
+        .withIndex("by_notificationId", (q) => q.eq("notificationId", notification._id))
+        .take(CLEANUP_DELIVERY_BATCH_SIZE);
+      if (recipients.length === CLEANUP_DELIVERY_BATCH_SIZE) continue;
+      for (const recipient of recipients) {
+        await ctx.db.patch(recipient._id, {
+          notificationId: undefined,
+          pushStatus: notification.pushDeliveryStatus,
+        });
+        clearedCampaignRecipients += 1;
+      }
+      await ctx.db.delete(notification._id);
+      deletedNotifications += 1;
+    }
+
+    const scheduledNextBatch = await hasExpiredNotifications(ctx, now);
+    if (scheduledNextBatch) {
+      await ctx.scheduler.runAfter(0, internal.notifications._internalPurgeExpired, {});
+    }
+    return { deletedNotifications, deletedDeliveries, clearedCampaignRecipients, scheduledNextBatch };
   },
 });
 

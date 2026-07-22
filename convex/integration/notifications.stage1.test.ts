@@ -330,6 +330,7 @@ describe("Notification Center Stage 1 persistence and authorization", () => {
     const t = createTest();
     await seedEligibleProfile(t, "user-owner", "owner");
     await t.run(async (ctx) => {
+      const now = Date.now();
       for (let index = 0; index < 105; index += 1) {
         await ctx.db.insert("userNotifications", {
           recipientClerkUserId: "user-owner",
@@ -338,7 +339,8 @@ describe("Notification Center Stage 1 persistence and authorization", () => {
           body: "Unread",
           priority: "normal",
           actionType: "none",
-          createdAt: index,
+          createdAt: now + index,
+          expiresAt: now + 48 * 60 * 60 * 1000 + index,
         });
       }
     });

@@ -19,7 +19,7 @@ import {
   type CommunityInviteGateMode,
   type CommunityInviteSkipReason,
 } from "./communityInvites";
-import { createNotification } from "./notifications";
+import { createNotification, notificationIsExpired } from "./notifications";
 
 const BATCH_SIZE = 50;
 const HARD_RECIPIENT_LIMIT = 200;
@@ -286,7 +286,9 @@ async function campaignDeliverySummary(ctx: QueryCtx, campaign: Campaign) {
       recipient.notificationId ? ctx.db.get(recipient.notificationId) : Promise.resolve(null),
     ),
   );
-  const pushStatus = notifications.map((notification) => notification?.pushDeliveryStatus);
+  const pushStatus = notifications.map(
+    (notification, index) => notification?.pushDeliveryStatus ?? recipients[index].pushStatus,
+  );
   return {
     recipients: recipients.length,
     inboxCreated: recipients.filter((recipient) => recipient.inboxCreatedAt !== undefined).length,
@@ -855,7 +857,8 @@ async function currentInviteContext(ctx: QueryCtx | MutationCtx, notificationId:
     !notification ||
     notification.recipientClerkUserId !== clerkUserId ||
     notification.type !== "community_invite" ||
-    notification.actionType !== "community_invite"
+    notification.actionType !== "community_invite" ||
+    notificationIsExpired(notification)
   ) {
     return null;
   }

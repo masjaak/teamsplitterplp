@@ -836,7 +836,9 @@ export default defineSchema({
   })
     .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
     .index("by_recipient_readAt_createdAt", ["recipientClerkUserId", "readAt", "createdAt"])
-    .index("by_recipient_dedupeKey", ["recipientClerkUserId", "dedupeKey"]),
+    .index("by_recipient_dedupeKey", ["recipientClerkUserId", "dedupeKey"])
+    .index("by_expiresAt", ["expiresAt"])
+    .index("by_createdAt", ["createdAt"]),
 
   // One row per Inbox notification and push subscription/device.
   notificationDeliveries: defineTable({

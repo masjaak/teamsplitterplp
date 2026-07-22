@@ -301,4 +301,38 @@ describe("community invite campaigns", () => {
       }),
     ).rejects.toThrow("Undangan tidak tersedia.");
   });
+
+  it("does not expose an active campaign invite after its Inbox notification expires", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-notification-expired");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+    const { campaignId } = await createReadyCampaign(
+      t,
+      String(profileId),
+      "community-invite-campaign-notification-expired",
+    );
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId, batchToken: 1 });
+    const notificationId = await t.run(async (ctx) => {
+      const row = (await ctx.db.query("userNotifications").unique())!;
+      await ctx.db.patch(row._id, { expiresAt: Date.now() - 1 });
+      return row._id;
+    });
+
+    expect(
+      await asOwner(t, "invite-notification-expired").query(anyApi.notifications.getMine, { notificationId }),
+    ).toBeNull();
+    await expect(
+      asOwner(t, "invite-notification-expired").mutation(
+        anyApi.communityInviteCampaigns.resolveInvite,
+        { notificationId },
+      ),
+    ).rejects.toThrow("Undangan tidak tersedia.");
+  });
 });

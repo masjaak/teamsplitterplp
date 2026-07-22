@@ -17,4 +17,10 @@ crons.interval(
   internal.attendanceActions.sendMatchReminders,
 );
 
+crons.interval(
+  "purge-expired-inbox-notifications",
+  { hours: 1 },
+  internal.notifications._internalPurgeExpired,
+);
+
 export default crons;
