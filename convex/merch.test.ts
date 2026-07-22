@@ -329,6 +329,14 @@ describe("Merch landing showcase query contracts", () => {
   it("getLandingShowcase includes coverUrl", () => {
     // Contract: cover URL resolved.
   });
+
+  it("getLandingShowcase includes images array with gallery", () => {
+    // Contract: returns cover + gallery images sorted by sortOrder.
+  });
+
+  it("getLandingShowcase image entries do not include storageId", () => {
+    // Contract: storage IDs excluded from public projection.
+  });
 });
 
 describe("Merch landing reorder contracts", () => {

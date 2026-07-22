@@ -39,7 +39,7 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                 <img
                   src={product.images[selectedImage].src}
                   alt={product.images[selectedImage].alt}
-                  className="h-full w-full object-contain p-6"
+                  className="h-full w-full object-cover"
                   onError={() => setImgFailed((prev) => ({ ...prev, [selectedImage]: true }))}
                 />
               ) : (

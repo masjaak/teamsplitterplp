@@ -110,6 +110,7 @@ export type LandingShowcaseProduct = {
   landingSortOrder: number;
   coverUrl: string;
   coverAlt: string;
+  images?: Array<{ src: string; alt: string }>;
 };
 
 export type LandingSettings = {

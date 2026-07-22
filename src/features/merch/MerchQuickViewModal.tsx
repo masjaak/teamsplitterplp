@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type { MerchProduct } from "@/data/merch";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -21,6 +23,7 @@ interface QuickViewProduct {
   materials?: string | null;
   sizes?: string[];
   productionNote?: string | null;
+  slug?: string;
 }
 
 interface MerchQuickViewModalProps {
@@ -43,14 +46,63 @@ function normalizeProduct(p: MerchProduct | QuickViewProduct): QuickViewProduct 
   return qv;
 }
 
+function formatPrice(label: string): string {
+  const trimmed = label.trim().toLowerCase();
+  if (trimmed === "harga akan diumumkan" || trimmed.includes("diumumkan")) return label;
+  const match = label.match(/(\d[\d.,]*)/);
+  if (!match) return label;
+  const num = parseFloat(match[1].replace(/\./g, "").replace(/,/g, "."));
+  if (isNaN(num)) return label;
+  return label.replace(
+    match[1],
+    new Intl.NumberFormat("id-ID").format(Math.round(num)),
+  );
+}
+
 export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickViewModalProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
+  const [selectedImage, setSelectedImage] = useState(0);
+
+  useEffect(() => {
+    if (open) {
+      setSelectedImage(0);
+      setImgFailed({});
+    }
+  }, [open]);
 
   if (!product) return null;
 
   const normalized = normalizeProduct(product);
-  const mainImage = normalized.images?.[0];
-  const showImage = mainImage && !imgFailed;
+  const images = normalized.images ?? [];
+  const imageCount = images.length;
+  const hasMultiple = imageCount > 1;
+  const currentImage = images[selectedImage];
+  const showImage = currentImage && !imgFailed[selectedImage];
+  const productSlug = normalized.slug ?? ("slug" in product ? (product as any).slug : undefined);
+
+  const goTo = useCallback((index: number) => {
+    setSelectedImage(Math.max(0, Math.min(index, imageCount - 1)));
+  }, [imageCount]);
+
+  const goNext = useCallback(() => {
+    goTo(selectedImage + 1 >= imageCount ? 0 : selectedImage + 1);
+  }, [selectedImage, imageCount, goTo]);
+
+  const goPrev = useCallback(() => {
+    goTo(selectedImage - 1 < 0 ? imageCount - 1 : selectedImage - 1);
+  }, [selectedImage, imageCount, goTo]);
+
+  useEffect(() => {
+    if (!open || !hasMultiple) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
+      if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, hasMultiple, goNext, goPrev]);
+
+  const formattedPrice = normalized.priceLabel ? formatPrice(normalized.priceLabel) : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -71,9 +123,9 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
           <div className="merch-quick-view-media">
             {showImage ? (
               <img
-                src={mainImage!.src}
-                alt={mainImage!.alt}
-                onError={() => setImgFailed(true)}
+                src={currentImage!.src}
+                alt={currentImage!.alt}
+                onError={() => setImgFailed((prev) => ({ ...prev, [selectedImage]: true }))}
               />
             ) : (
               <div className="merch-quick-view-media-placeholder">
@@ -82,6 +134,51 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
                 </span>
                 <span className="text-sm font-bold text-white/80">{normalized.name}</span>
                 <span className="text-xs text-white/40">Desain dalam pengembangan</span>
+              </div>
+            )}
+
+            {hasMultiple && showImage && (
+              <>
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  className="merch-quick-view-arrow left"
+                  aria-label="Gambar sebelumnya"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="merch-quick-view-arrow right"
+                  aria-label="Gambar berikutnya"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden />
+                </button>
+                <div className="merch-quick-view-counter">
+                  {selectedImage + 1} / {imageCount}
+                </div>
+              </>
+            )}
+
+            {hasMultiple && (
+              <div className="merch-quick-view-thumbs">
+                {images.map((img, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => goTo(i)}
+                    className={`merch-quick-view-thumb ${i === selectedImage ? "active" : ""}`}
+                    aria-label={`Gambar ${i + 1}`}
+                  >
+                    <img
+                      src={img.src}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                    />
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -105,10 +202,10 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
               </p>
             )}
 
-            {normalized.priceLabel && (
+            {formattedPrice && (
               <div className="merch-quick-view-detail-row">
                 <span className="merch-quick-view-detail-label">Harga</span>
-                <span className="merch-quick-view-detail-value">{normalized.priceLabel}</span>
+                <span className="merch-quick-view-detail-value">{formattedPrice}</span>
               </div>
             )}
 
@@ -133,6 +230,18 @@ export function MerchQuickViewModal({ product, open, onOpenChange }: MerchQuickV
                 <span className="merch-quick-view-detail-label">Catatan Produksi</span>
                 <span className="merch-quick-view-detail-value">{normalized.productionNote}</span>
               </div>
+            )}
+
+            {productSlug && (
+              <Link
+                to="/merch/$slug"
+                params={{ slug: productSlug }}
+                className="merch-quick-view-detail-link"
+                onClick={() => onOpenChange(false)}
+              >
+                Lihat Detail Lengkap
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
             )}
 
             <div className="merch-quick-view-cta">

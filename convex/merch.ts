@@ -902,6 +902,23 @@ export const getLandingShowcase = query({
         if (!cover) return null;
         const coverUrl = await resolveStorageUrl(ctx, cover.storageId);
         if (!coverUrl) return null;
+
+        const galleryImages = await ctx.db
+          .query("merchProductImages")
+          .withIndex("by_productId_role_sortOrder", (q: any) =>
+            q.eq("productId", p._id).eq("role", "gallery"),
+          )
+          .collect();
+
+        const allImages = [cover, ...galleryImages].sort((a, b) => a.sortOrder - b.sortOrder);
+
+        const resolvedImages = await Promise.all(
+          allImages.map(async (img) => ({
+            src: await resolveStorageUrl(ctx, img.storageId),
+            alt: img.alt,
+          })),
+        );
+
         return {
           slug: p.slug,
           name: p.name,
@@ -914,6 +931,7 @@ export const getLandingShowcase = query({
           landingSortOrder: p.landingSortOrder ?? 999,
           coverUrl,
           coverAlt: cover.alt,
+          images: resolvedImages.filter((img): img is { src: string; alt: string } => img.src !== null),
         };
       }),
     );
@@ -930,6 +948,7 @@ export const getLandingShowcase = query({
       landingSortOrder: number;
       coverUrl: string;
       coverAlt: string;
+      images: Array<{ src: string; alt: string }>;
     }>;
 
     // Featured product first, then by landingSortOrder ascending, then by slug.

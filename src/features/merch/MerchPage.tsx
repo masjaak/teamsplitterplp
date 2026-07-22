@@ -123,7 +123,50 @@ export function MerchPage() {
           {productCount > 0 ? (
             isOneProduct ? (
               <div className="merch-one-product">
-                <ProductCard product={products[0]} onQuickView={handleQuickView} />
+                <div className="merch-one-product-grid">
+                  <div>
+                    <ProductCard product={products[0]} onQuickView={handleQuickView} />
+                  </div>
+                  <div className="merch-one-product-editorial">
+                    <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--landing-blue)]">
+                      SATU KOLEKSI
+                    </p>
+                    <h3 className="mt-2 text-[clamp(1.25rem,2.5vw,1.75rem)] font-black leading-tight tracking-tight text-[var(--landing-dark)]">
+                      {products[0].name}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {products[0].description}
+                    </p>
+                    {products[0].story && (
+                      <div className="merch-one-product-story">
+                        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                          Cerita Produk
+                        </p>
+                        <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {products[0].story}
+                        </p>
+                      </div>
+                    )}
+                    {products[0].materials && (
+                      <div className="merch-one-product-detail">
+                        <span className="text-xs font-semibold text-[var(--ink-muted)]">Bahan</span>
+                        <span className="text-sm text-[var(--ink-secondary)]">{products[0].materials}</span>
+                      </div>
+                    )}
+                    {products[0].productionNote && (
+                      <div className="merch-one-product-detail">
+                        <span className="text-xs font-semibold text-[var(--ink-muted)]">Catatan Produksi</span>
+                        <span className="text-sm text-[var(--ink-secondary)]">{products[0].productionNote}</span>
+                      </div>
+                    )}
+                    <div className="merch-one-product-cta">
+                      <p className="text-xs text-[var(--ink-muted)]">Status Produksi</p>
+                      <p className="text-sm font-bold text-[var(--landing-dark)]">
+                        {products[0].releaseLabel ?? "Coming Soon"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : (
               <ProductSlider products={products} onQuickView={handleQuickView} />
