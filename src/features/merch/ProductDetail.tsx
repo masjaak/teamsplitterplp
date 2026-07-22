@@ -109,9 +109,11 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
               <p className="text-xs text-[var(--ink-muted)]">Harga</p>
               <p className="mt-1 text-lg font-bold text-[var(--ink)]">
-                {product.priceLabel ?? product.price
-                  ? `Rp${new Intl.NumberFormat("id-ID").format(product.price!)}`
-                  : "Harga akan diumumkan"}
+                {product.priceLabel
+                  ? product.priceLabel
+                  : product.price
+                    ? `${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(product.price)}`
+                    : "Harga akan diumumkan"}
               </p>
             </div>
 
