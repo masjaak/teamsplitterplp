@@ -41,10 +41,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
+import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
 import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
 import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
+import { Route as AdminMerchRouteImport } from './routes/admin_.merch'
 import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
 import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
@@ -222,6 +224,12 @@ const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
   path: '/$notificationId',
   getParentRoute: () => InboxRoute,
 } as any)
+const CommunityInviteNotificationIdRoute =
+  CommunityInviteNotificationIdRouteImport.update({
+    id: '/community-invite/$notificationId',
+    path: '/community-invite/$notificationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminTeamsRoute = AdminTeamsRouteImport.update({
   id: '/admin_/teams',
   path: '/admin/teams',
@@ -240,6 +248,11 @@ const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
 const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
   id: '/admin_/player-badges',
   path: '/admin/player-badges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMerchRoute = AdminMerchRouteImport.update({
+  id: '/admin_/merch',
+  path: '/admin/merch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminMemberVerificationRoute = AdminMemberVerificationRouteImport.update({
@@ -360,10 +373,12 @@ export interface FileRoutesByFullPath {
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
   '/admin/member-verification': typeof AdminMemberVerificationRoute
+  '/admin/merch': typeof AdminMerchRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
+  '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -413,10 +428,12 @@ export interface FileRoutesByTo {
   '/admin/distribution': typeof AdminDistributionRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
   '/admin/member-verification': typeof AdminMemberVerificationRoute
+  '/admin/merch': typeof AdminMerchRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
+  '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -467,10 +484,12 @@ export interface FileRoutesById {
   '/admin_/distribution': typeof AdminDistributionRoute
   '/admin_/landing-assets': typeof AdminLandingAssetsRoute
   '/admin_/member-verification': typeof AdminMemberVerificationRoute
+  '/admin_/merch': typeof AdminMerchRoute
   '/admin_/player-badges': typeof AdminPlayerBadgesRoute
   '/admin_/review-approval': typeof AdminReviewApprovalRoute
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
+  '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
@@ -522,10 +541,12 @@ export interface FileRouteTypes {
     | '/admin/distribution'
     | '/admin/landing-assets'
     | '/admin/member-verification'
+    | '/admin/merch'
     | '/admin/player-badges'
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
+    | '/community-invite/$notificationId'
     | '/inbox/$notificationId'
     | '/merch/$slug'
     | '/room/$roomCode'
@@ -575,10 +596,12 @@ export interface FileRouteTypes {
     | '/admin/distribution'
     | '/admin/landing-assets'
     | '/admin/member-verification'
+    | '/admin/merch'
     | '/admin/player-badges'
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
+    | '/community-invite/$notificationId'
     | '/inbox/$notificationId'
     | '/merch/$slug'
     | '/room/$roomCode'
@@ -628,10 +651,12 @@ export interface FileRouteTypes {
     | '/admin_/distribution'
     | '/admin_/landing-assets'
     | '/admin_/member-verification'
+    | '/admin_/merch'
     | '/admin_/player-badges'
     | '/admin_/review-approval'
     | '/admin_/team-management'
     | '/admin_/teams'
+    | '/community-invite/$notificationId'
     | '/inbox/$notificationId'
     | '/merch/$slug'
     | '/room/$roomCode'
@@ -682,10 +707,12 @@ export interface RootRouteChildren {
   AdminDistributionRoute: typeof AdminDistributionRoute
   AdminLandingAssetsRoute: typeof AdminLandingAssetsRoute
   AdminMemberVerificationRoute: typeof AdminMemberVerificationRoute
+  AdminMerchRoute: typeof AdminMerchRoute
   AdminPlayerBadgesRoute: typeof AdminPlayerBadgesRoute
   AdminReviewApprovalRoute: typeof AdminReviewApprovalRoute
   AdminTeamManagementRoute: typeof AdminTeamManagementRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
+  CommunityInviteNotificationIdRoute: typeof CommunityInviteNotificationIdRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
@@ -917,6 +944,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InboxNotificationIdRouteImport
       parentRoute: typeof InboxRoute
     }
+    '/community-invite/$notificationId': {
+      id: '/community-invite/$notificationId'
+      path: '/community-invite/$notificationId'
+      fullPath: '/community-invite/$notificationId'
+      preLoaderRoute: typeof CommunityInviteNotificationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/teams': {
       id: '/admin_/teams'
       path: '/admin/teams'
@@ -943,6 +977,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/player-badges'
       fullPath: '/admin/player-badges'
       preLoaderRoute: typeof AdminPlayerBadgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/merch': {
+      id: '/admin_/merch'
+      path: '/admin/merch'
+      fullPath: '/admin/merch'
+      preLoaderRoute: typeof AdminMerchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/member-verification': {
@@ -1127,10 +1168,12 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDistributionRoute: AdminDistributionRoute,
   AdminLandingAssetsRoute: AdminLandingAssetsRoute,
   AdminMemberVerificationRoute: AdminMemberVerificationRoute,
+  AdminMerchRoute: AdminMerchRoute,
   AdminPlayerBadgesRoute: AdminPlayerBadgesRoute,
   AdminReviewApprovalRoute: AdminReviewApprovalRoute,
   AdminTeamManagementRoute: AdminTeamManagementRoute,
   AdminTeamsRoute: AdminTeamsRoute,
+  CommunityInviteNotificationIdRoute: CommunityInviteNotificationIdRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,

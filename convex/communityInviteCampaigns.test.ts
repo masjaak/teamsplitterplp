@@ -1,0 +1,304 @@
+import { convexTest } from "convex-test";
+import { anyApi } from "convex/server";
+import { describe, expect, it } from "vitest";
+import schema from "./schema";
+import { convexModules } from "./test.setup";
+
+const ADMIN_TOKEN = "community-invite-admin-token";
+const INVITE_URL = "https://chat.whatsapp.com/AbCdEf123456";
+
+function createTest() {
+  return convexTest(schema, convexModules);
+}
+
+async function seedAdmin(t: ReturnType<typeof createTest>) {
+  await t.run(async (ctx) => {
+    await ctx.db.insert("adminSessions", {
+      token: ADMIN_TOKEN,
+      label: "Invite QA Admin",
+      expiresAt: Date.now() + 60_000,
+      createdAt: Date.now(),
+    });
+  });
+}
+
+async function seedNeedsReviewProfile(
+  t: ReturnType<typeof createTest>,
+  clerkUserId: string,
+  memberStatus: "needs_review" | "verified_member" | "rejected" | "banned" = "needs_review",
+) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    return await ctx.db.insert("profiles", {
+      clerkUserId,
+      displayName: "Pak Invite",
+      whatsappName: "Pak Invite",
+      ingameNickname: `invite-${clerkUserId}`,
+      mobileLegendId: "123456789",
+      mainRole: "Mid",
+      currentRank: "Mythic",
+      province: "DKI Jakarta",
+      cityOrRegency: "Jakarta Selatan",
+      reasonToJoin: "Mabar",
+      cultureConsent: true,
+      memberStatus,
+      submittedAt: now,
+      participationStatus: "active",
+      allowNotifications: true,
+      calendarConnected: false,
+      registrationMode: "solo",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+}
+
+const asOwner = (t: ReturnType<typeof createTest>, clerkUserId: string) =>
+  t.withIdentity({ subject: clerkUserId, issuer: "https://clerk.test" });
+
+async function createReadyCampaign(
+  t: ReturnType<typeof createTest>,
+  profileId: string,
+  key = "community-invite-campaign-1",
+) {
+  const draft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+    adminToken: ADMIN_TOKEN,
+    title: "Invite Needs Review",
+    notificationTitle: "Undangan Bergabung ke Grup Pak Login Pak",
+    body: "Buka Inbox untuk undangan grup resmi.",
+    inviteUrl: INVITE_URL,
+    recipientMode: "selected",
+    selectedProfileIds: [profileId],
+    idempotencyKey: key,
+  });
+  const preview = await t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+    adminToken: ADMIN_TOKEN,
+    campaignId: draft.campaignId,
+  });
+  await t.mutation(anyApi.communityInviteCampaigns.prepareCampaign, {
+    adminToken: ADMIN_TOKEN,
+    campaignId: draft.campaignId,
+  });
+  return { campaignId: draft.campaignId, preview };
+}
+
+describe("community invite campaigns", () => {
+  it("rejects a raw invite URL in member-facing copy before any campaign write", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-copy");
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+        adminToken: ADMIN_TOKEN,
+        title: "Invite copy",
+        notificationTitle: "Undangan",
+        body: `Buka ${INVITE_URL}`,
+        inviteUrl: INVITE_URL,
+        recipientMode: "selected",
+        selectedProfileIds: [profileId],
+        idempotencyKey: "community-invite-campaign-copy",
+      }),
+    ).rejects.toThrow("Pesan Inbox tidak valid.");
+    const campaigns = await t.run((ctx) => ctx.db.query("notificationCampaigns").collect());
+    expect(campaigns).toHaveLength(0);
+  });
+
+  it("keeps preview write-free, then snapshots and creates Inbox before push", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-owner");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+
+    const { campaignId, preview } = await createReadyCampaign(t, String(profileId));
+    expect(preview).toMatchObject({
+      selectedRows: 1,
+      eligibleRecipients: 1,
+      activePushRecipients: 0,
+      withoutPushRecipients: 1,
+    });
+    let state = await t.run(async (ctx) => ({
+      recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+    }));
+    expect(state.recipients).toHaveLength(0);
+    expect(state.notifications).toHaveLength(0);
+
+    expect(
+      await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+        adminToken: ADMIN_TOKEN,
+        campaignId,
+      }),
+    ).toEqual({ campaignId, queued: true });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId,
+      batchToken: 1,
+    });
+    state = await t.run(async (ctx) => ({
+      campaign: await ctx.db.get(campaignId),
+      recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+    }));
+    expect(state.campaign).toMatchObject({ status: "completed", inboxCreatedCount: 1 });
+    expect(state.recipients).toHaveLength(1);
+    expect(state.notifications).toHaveLength(1);
+    expect(state.notifications[0]).toMatchObject({
+      type: "community_invite",
+      actionType: "community_invite",
+      dedupeKey: `community-invite:${campaignId}:invite-owner`,
+    });
+    expect(JSON.stringify(state.notifications)).not.toContain(INVITE_URL);
+    expect(JSON.stringify(state.notifications)).not.toContain("chat.whatsapp.com");
+    const inbox = await asOwner(t, "invite-owner").query(anyApi.notifications.listMine, {
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(inbox.page).toHaveLength(1);
+    expect(JSON.stringify(inbox.page)).not.toContain(INVITE_URL);
+  });
+
+  it("blocks a production send by default and revalidates a recipient that became approved", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-approved");
+    const { campaignId } = await createReadyCampaign(t, String(profileId));
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId }),
+    ).rejects.toThrow("safety gate");
+
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, { memberStatus: "verified_member", approvedAt: Date.now() });
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    const state = await t.run(async (ctx) => ({
+      campaign: await ctx.db.get(campaignId),
+      recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+    }));
+    expect(state.campaign).toMatchObject({ snapshotRecipientCount: 1, skippedCount: 1 });
+    expect(state.recipients[0]).toMatchObject({ skipReason: "already_approved" });
+    expect(state.notifications).toHaveLength(0);
+  });
+
+  it("skips an ambiguous duplicate Clerk identity instead of guessing a recipient", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-duplicate");
+    await seedNeedsReviewProfile(t, "invite-duplicate");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+    const { campaignId, preview } = await createReadyCampaign(
+      t,
+      String(profileId),
+      "community-invite-campaign-duplicate",
+    );
+    expect(preview).toMatchObject({ eligibleRecipients: 0, skippedRecipients: 1 });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    const rows = await t.run((ctx) => ctx.db.query("notificationCampaignRecipients").collect());
+    expect(rows).toMatchObject([{ skipReason: "missing_identity" }]);
+    expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(0);
+  });
+
+  it("authorizes owner-only secure resolution and keeps first open/click idempotent", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-owner");
+    await seedNeedsReviewProfile(t, "invite-other");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+    const { campaignId } = await createReadyCampaign(t, String(profileId), "community-invite-campaign-2");
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId, batchToken: 1 });
+    const notificationId = await t.run(async (ctx) => (await ctx.db.query("userNotifications").unique())!._id);
+
+    await expect(
+      asOwner(t, "invite-other").mutation(anyApi.communityInviteCampaigns.resolveInvite, {
+        notificationId,
+      }),
+    ).rejects.toThrow("Undangan tidak tersedia.");
+    const firstOpen = await asOwner(t, "invite-owner").mutation(
+      anyApi.communityInviteCampaigns.recordInviteOpened,
+      { notificationId },
+    );
+    const secondOpen = await asOwner(t, "invite-owner").mutation(
+      anyApi.communityInviteCampaigns.recordInviteOpened,
+      { notificationId },
+    );
+    expect(secondOpen).toEqual(firstOpen);
+    const resolved = await asOwner(t, "invite-owner").mutation(
+      anyApi.communityInviteCampaigns.resolveInvite,
+      { notificationId },
+    );
+    expect(resolved.inviteUrl).toBe(INVITE_URL);
+    const repeated = await asOwner(t, "invite-owner").mutation(
+      anyApi.communityInviteCampaigns.resolveInvite,
+      { notificationId },
+    );
+    expect(repeated.ctaClickedAt).toBe(resolved.ctaClickedAt);
+    const state = await t.run((ctx) => ctx.db.get(profileId));
+    expect(state?.memberStatus).toBe("needs_review");
+  });
+
+  it("stops queued work after cancellation and never resolves an expired invite", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-expired");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      controlledProfileIds: [profileId],
+      maxRecipients: 1,
+    });
+    const { campaignId } = await createReadyCampaign(t, String(profileId), "community-invite-campaign-3");
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    await t.mutation(anyApi.communityInviteCampaigns.cancelCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    expect(
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId, batchToken: 1 }),
+    ).toMatchObject({ status: "ignored" });
+    expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(0);
+
+    const fresh = await createReadyCampaign(t, String(profileId), "community-invite-campaign-4");
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: fresh.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: fresh.campaignId,
+      batchToken: 1,
+    });
+    const notificationId = await t.run(async (ctx) => {
+      const rows = await ctx.db.query("userNotifications").collect();
+      return rows.find((row) => row.sourceReference === String(fresh.campaignId))!._id;
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fresh.campaignId, { expiresAt: Date.now() - 1, status: "completed" });
+    });
+    expect(
+      await asOwner(t, "invite-expired").query(anyApi.communityInviteCampaigns.getInviteState, {
+        notificationId,
+      }),
+    ).toEqual({ state: "expired" });
+    await expect(
+      asOwner(t, "invite-expired").mutation(anyApi.communityInviteCampaigns.resolveInvite, {
+        notificationId,
+      }),
+    ).rejects.toThrow("Undangan tidak tersedia.");
+  });
+});

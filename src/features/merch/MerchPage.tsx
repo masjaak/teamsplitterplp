@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import { getAllProducts } from "@/data/merch";
+import { useMerchProducts } from "@/lib/use-merch";
 import { ProductSlider } from "./ProductSlider";
 
 export function MerchPage() {
-  const products = getAllProducts();
+  const products = useMerchProducts();
 
   const handleScrollToShowcase = () => {
     const el = document.getElementById("merch-showcase");

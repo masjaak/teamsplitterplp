@@ -8,12 +8,14 @@ import {
   mutation,
   query,
   type MutationCtx,
+  type QueryCtx,
 } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import {
   isEligibleMemberProfile,
-  requireEligibleMemberProfile,
+  requireCurrentClerkUserId,
 } from "./authz";
+import { evaluateCommunityInviteRecipient } from "./communityInvites";
 
 const notificationType = v.union(
   v.literal("system"),
@@ -104,14 +106,18 @@ function validateAction(actionType: CreateNotificationInput["actionType"], refer
   return clean;
 }
 
-async function createNotification(ctx: MutationCtx, input: CreateNotificationInput) {
+export async function createNotification(ctx: MutationCtx, input: CreateNotificationInput) {
   const recipientClerkUserId = input.recipientClerkUserId.trim();
   if (!recipientClerkUserId) throw new ConvexError("Penerima notifikasi tidak valid.");
   const profile = await ctx.db
     .query("profiles")
     .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", recipientClerkUserId))
     .unique();
-  if (!isEligibleMemberProfile(profile)) {
+  const canReceive =
+    input.type === "community_invite"
+      ? evaluateCommunityInviteRecipient(profile).status === "eligible"
+      : isEligibleMemberProfile(profile);
+  if (!canReceive) {
     throw new ConvexError("Penerima notifikasi tidak tersedia.");
   }
 
@@ -151,6 +157,25 @@ async function createNotification(ctx: MutationCtx, input: CreateNotificationInp
     notificationId,
   });
   return { notificationId, created: true as const };
+}
+
+async function requireInboxProfile(ctx: MutationCtx | QueryCtx) {
+  const clerkUserId = await requireCurrentClerkUserId(ctx);
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+    .unique();
+  if (
+    !profile ||
+    profile.memberStatus === "rejected" ||
+    profile.memberStatus === "banned" ||
+    profile.moderationStatus === "blocked" ||
+    profile.moderationStatus === "security_review" ||
+    profile.participationStatus !== "active"
+  ) {
+    throw new ConvexError("Akses Inbox belum tersedia.");
+  }
+  return profile;
 }
 
 function resolveAnnouncementAction(link: string | undefined): {
@@ -330,7 +355,7 @@ export const _internalCreateAnnouncement = internalMutation({
 export const listMine = query({
   args: { paginationOpts: v.optional(paginationOptsValidator) },
   handler: async (ctx, { paginationOpts }) => {
-    const profile = await requireEligibleMemberProfile(ctx);
+    const profile = await requireInboxProfile(ctx);
     const requested = paginationOpts?.numItems ?? 20;
     const numItems = Math.min(Math.max(Math.floor(requested), 1), 50);
     try {
@@ -351,12 +376,12 @@ export const listMine = query({
 export const getMine = query({
   args: { notificationId: v.id("userNotifications") },
   handler: async (ctx, { notificationId }) => {
-    const profile = await requireEligibleMemberProfile(ctx);
+    const profile = await requireInboxProfile(ctx);
     const row = await ctx.db.get(notificationId);
     if (
       !row ||
       row.recipientClerkUserId !== profile.clerkUserId ||
-      (row.expiresAt !== undefined && row.expiresAt <= Date.now())
+      (row.type !== "community_invite" && row.expiresAt !== undefined && row.expiresAt <= Date.now())
     ) {
       return null;
     }
@@ -367,7 +392,7 @@ export const getMine = query({
 export const unreadSummary = query({
   args: {},
   handler: async (ctx) => {
-    const profile = await requireEligibleMemberProfile(ctx);
+    const profile = await requireInboxProfile(ctx);
     const rows = await ctx.db
       .query("userNotifications")
       .withIndex("by_recipient_readAt_createdAt", (q) =>
@@ -383,7 +408,7 @@ export const unreadSummary = query({
 export const markRead = mutation({
   args: { notificationId: v.id("userNotifications") },
   handler: async (ctx, { notificationId }) => {
-    const profile = await requireEligibleMemberProfile(ctx);
+    const profile = await requireInboxProfile(ctx);
     const row = await ctx.db.get(notificationId);
     if (!row || row.recipientClerkUserId !== profile.clerkUserId) return null;
     if (row.readAt !== undefined) return { readAt: row.readAt };

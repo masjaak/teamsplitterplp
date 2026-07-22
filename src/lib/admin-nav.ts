@@ -124,6 +124,18 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     ],
   },
   {
+    id: "merch",
+    label: "MERCH",
+    items: [
+      {
+        label: "Merch Management",
+        description: "Kelola produk, gambar, status, dan tampilan Merch.",
+        href: "/admin/merch",
+        icon: "ShoppingBag",
+      },
+    ],
+  },
+  {
     id: "settings",
     label: "Settings",
     items: [

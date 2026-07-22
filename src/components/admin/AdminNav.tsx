@@ -19,6 +19,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  ShoppingBag,
   Trophy,
   UserCheck,
   UserRound,
@@ -57,6 +58,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   MessageSquareText,
   ImageIcon,
   UserCheck,
+  ShoppingBag,
 };
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
@@ -111,6 +113,10 @@ const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin/backup": {
     title: "Backup Center",
     subtitle: "Export snapshot data PLP untuk arsip dan audit.",
+  },
+  "/admin/merch": {
+    title: "Merch Management",
+    subtitle: "Kelola produk, gambar, status, dan tampilan Merch Pak Login Pak.",
   },
 };
 

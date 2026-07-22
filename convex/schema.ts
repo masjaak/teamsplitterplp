@@ -871,6 +871,132 @@ export default defineSchema({
     .index("by_notification_subscription", ["notificationId", "subscriptionId"])
     .index("by_status_createdAt", ["status", "createdAt"]),
 
+  // Community Invite campaigns. Inbox remains the source of truth; this
+  // stores campaign-level state and the one protected WhatsApp group URL.
+  notificationCampaigns: defineTable({
+    type: v.literal("community_invite"),
+    title: v.string(),
+    notificationTitle: v.string(),
+    body: v.string(),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("ready"),
+      v.literal("queued"),
+      v.literal("sending"),
+      v.literal("completed"),
+      v.literal("partial_failed"),
+      v.literal("cancelled"),
+      v.literal("expired"),
+    ),
+    recipientMode: v.union(v.literal("selected"), v.literal("all_eligible")),
+    selectedProfileIds: v.optional(v.array(v.id("profiles"))),
+    includePreviouslyInvited: v.optional(v.boolean()),
+    // Admin-only raw value. Never project this to a member notification.
+    inviteUrl: v.string(),
+    expiresAt: v.optional(v.number()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    queuedAt: v.optional(v.number()),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    cancelledAt: v.optional(v.number()),
+    idempotencyKey: v.string(),
+    snapshotRecipientCount: v.optional(v.number()),
+    processedCount: v.optional(v.number()),
+    inboxCreatedCount: v.optional(v.number()),
+    skippedCount: v.optional(v.number()),
+    batchSize: v.optional(v.number()),
+    scheduledBatchToken: v.optional(v.number()),
+    lastErrorCategory: v.optional(v.string()),
+  })
+    .index("by_idempotencyKey", ["idempotencyKey"])
+    .index("by_status_createdAt", ["status", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // One immutable recipient snapshot per campaign and canonical Clerk identity.
+  notificationCampaignRecipients: defineTable({
+    campaignId: v.id("notificationCampaigns"),
+    profileId: v.optional(v.id("profiles")),
+    recipientClerkUserId: v.optional(v.string()),
+    eligibilitySnapshot: v.union(
+      v.literal("eligible"),
+      v.literal("missing_identity"),
+      v.literal("ineligible"),
+      v.literal("already_invited"),
+    ),
+    processingState: v.union(
+      v.literal("pending"),
+      v.literal("inbox_created"),
+      v.literal("skipped"),
+    ),
+    createdAt: v.number(),
+    notificationId: v.optional(v.id("userNotifications")),
+    inboxCreatedAt: v.optional(v.number()),
+    pushStatus: v.optional(
+      v.union(
+        v.literal("queued"),
+        v.literal("no_subscription"),
+        v.literal("sent"),
+        v.literal("partial_failure"),
+        v.literal("failed"),
+      ),
+    ),
+    openedAt: v.optional(v.number()),
+    ctaClickedAt: v.optional(v.number()),
+    skippedAt: v.optional(v.number()),
+    skipReason: v.optional(
+      v.union(
+        v.literal("missing_identity"),
+        v.literal("already_approved"),
+        v.literal("rejected"),
+        v.literal("banned"),
+        v.literal("suspended"),
+        v.literal("not_needs_review"),
+        v.literal("incomplete_profile"),
+        v.literal("already_invited"),
+      ),
+    ),
+  })
+    .index("by_campaign", ["campaignId"])
+    .index("by_campaign_recipient", ["campaignId", "recipientClerkUserId"])
+    .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
+    .index("by_profile_createdAt", ["profileId", "createdAt"])
+    .index("by_campaign_processing", ["campaignId", "processingState"])
+    .index("by_notificationId", ["notificationId"]),
+
+  // One explicit server-owned delivery gate. An absent document defaults to
+  // controlled_test, so deployment cannot activate a production campaign.
+  communityInviteSettings: defineTable({
+    key: v.literal("community_invite"),
+    mode: v.union(
+      v.literal("disabled"),
+      v.literal("controlled_test"),
+      v.literal("production_enabled"),
+    ),
+    controlledProfileIds: v.optional(v.array(v.id("profiles"))),
+    maxRecipients: v.optional(v.number()),
+    updatedBy: v.string(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  communityInviteAuditLogs: defineTable({
+    campaignId: v.id("notificationCampaigns"),
+    action: v.union(
+      v.literal("created"),
+      v.literal("ready"),
+      v.literal("queued"),
+      v.literal("sending"),
+      v.literal("completed"),
+      v.literal("partial_failed"),
+      v.literal("cancelled"),
+      v.literal("expired"),
+    ),
+    actorLabel: v.optional(v.string()),
+    recipientCount: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_campaign_createdAt", ["campaignId", "createdAt"]),
+
   // ---------------------------------------------------------------------------
   // Phase 5 — Admin announcement history.
   // Light log of broadcast pushes sent so admin can see send history +
@@ -1233,4 +1359,67 @@ export default defineSchema({
       "deterministicKey",
     ])
     .index("by_clerkUserId", ["clerkUserId"]),
+
+  // ---------------------------------------------------------------------------
+  // PLP Merch Phase 1.1 — Admin-managed product catalog.
+  // Additive tables. No existing data is affected.
+  // ---------------------------------------------------------------------------
+  merchProducts: defineTable({
+    slug: v.string(),
+    name: v.string(),
+    category: v.union(
+      v.literal("apparel"),
+      v.literal("sticker"),
+      v.literal("patch"),
+      v.literal("accessory"),
+      v.literal("other"),
+    ),
+    status: v.union(
+      v.literal("in_development"),
+      v.literal("coming_soon"),
+      v.literal("available"),
+    ),
+    shortDescription: v.string(),
+    description: v.optional(v.string()),
+    story: v.optional(v.string()),
+    priceAmount: v.optional(v.number()),
+    priceLabel: v.optional(v.string()),
+    sizeLabels: v.optional(v.array(v.string())),
+    sizeGuideText: v.optional(v.string()),
+    materials: v.optional(v.string()),
+    careInstructions: v.optional(v.string()),
+    productionNote: v.optional(v.string()),
+    isVisible: v.boolean(),
+    isFeatured: v.boolean(),
+    sortOrder: v.number(),
+    archivedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.optional(v.string()),
+    updatedBy: v.optional(v.string()),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_isVisible_sortOrder", ["isVisible", "sortOrder"])
+    .index("by_isFeatured", ["isFeatured"])
+    .index("by_category", ["category"])
+    .index("by_sortOrder", ["sortOrder"]),
+
+  merchProductImages: defineTable({
+    productId: v.id("merchProducts"),
+    storageId: v.id("_storage"),
+    role: v.union(v.literal("cover"), v.literal("gallery")),
+    alt: v.string(),
+    sortOrder: v.number(),
+    createdAt: v.number(),
+    createdBy: v.optional(v.string()),
+  })
+    .index("by_productId", ["productId"])
+    .index("by_productId_role_sortOrder", ["productId", "role", "sortOrder"]),
+
+  // Singleton for managed catalog activation state.
+  merchSettings: defineTable({
+    sourceMode: v.union(v.literal("static_fallback"), v.literal("managed")),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.string()),
+  }),
 });

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { useFeaturedMerchProduct } from "@/lib/use-merch";
 import {
   buildLandingAssetMap,
   getLandingAssetImages,
@@ -23,6 +24,7 @@ import {
 import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
 import type { CityData } from "@/services/locationAggregator";
+import type { MerchProduct } from "@/data/merch";
 import {
   ArrowUpRight,
   BellRing,
@@ -251,6 +253,7 @@ export interface PublicLandingProps {
   assets?: LandingImageAsset[];
   upcomingEventSlides?: PublicUpcomingEventSlide[];
   stats?: LandingStats;
+  featuredProduct?: MerchProduct | null;
 }
 
 export function PublicLanding() {
@@ -281,6 +284,7 @@ function PublicLandingWithQueries() {
   const assets = useQuery(api.landingAssets.listPublic, {});
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
+  const featuredProduct = useFeaturedMerchProduct();
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
@@ -311,6 +315,7 @@ function PublicLandingWithQueries() {
       assets={assets}
       upcomingEventSlides={upcomingEventSlides}
       stats={stats}
+      featuredProduct={featuredProduct}
     />
   );
 }
@@ -324,6 +329,7 @@ export function PublicLandingContent({
   assets,
   upcomingEventSlides,
   stats,
+  featuredProduct,
 }: PublicLandingProps = {}) {
   const socialLinks = buildSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
@@ -419,26 +425,40 @@ export function PublicLandingContent({
         </SectionShell>
       ) : null}
 
-      {/* Merch Teaser — inserted after Upcoming Event */}
+      {/* Merch Teaser */}
       <SectionShell marker="J / Merch" className="landing-section-light">
         <div className="landing-merch-teaser">
           <div className="landing-merch-teaser-content">
             <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
-            <h2 className="landing-merch-title">Merch Pak Login Pak</h2>
+            <h2 className="landing-merch-title">
+              {featuredProduct ? featuredProduct.name : "Merch Pak Login Pak"}
+            </h2>
             <p className="landing-merch-copy">
-              Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri,
-              dan bos.
+              {featuredProduct
+                ? featuredProduct.shortDescription
+                : "Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri, dan bos."}
             </p>
             <Link to="/merch" className="landing-button landing-button-lime">
-              Lihat Merch
+              {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
               <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
-            <div className="landing-merch-frame">
-              <img src="/plp-logo.png" alt="" className="h-10 w-10" />
-              <span>Official Community Merch</span>
-            </div>
+            {featuredProduct && featuredProduct.images[0] ? (
+              <div className="landing-merch-frame">
+                <img
+                  src={featuredProduct.images[0].src}
+                  alt={featuredProduct.images[0].alt}
+                  className="h-16 w-16 rounded-lg object-contain"
+                />
+                <span>{featuredProduct.name}</span>
+              </div>
+            ) : (
+              <div className="landing-merch-frame">
+                <img src="/plp-logo.png" alt="" className="h-10 w-10" />
+                <span>Official Community Merch</span>
+              </div>
+            )}
           </div>
         </div>
       </SectionShell>

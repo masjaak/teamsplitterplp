@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
+import { CommunityInviteNeedsReviewTools } from "./CommunityInviteNeedsReviewTools";
 import {
   buildMemberVerificationPageDashboard,
   getSectionRows,
@@ -551,8 +552,28 @@ export function MemberVerificationAdminSection() {
       !bodyHasError &&
       rowsAreRenderable &&
       result &&
+      section === "needs" ? (
+        <CommunityInviteNeedsReviewTools
+          adminToken={adminToken!}
+          rows={activeRows as VerificationProfile[]}
+          renderProfile={(row) => (
+            <VerificationProfileCard
+              row={row}
+              section="needs"
+              busy={busyId === row.profileId}
+              onAction={runAction}
+            />
+          )}
+        />
+      ) : null}
+
+      {!bodyIsLoading &&
+      !bodyHasError &&
+      rowsAreRenderable &&
+      result &&
       section !== "diagnostics" &&
       section !== "updates" &&
+      section !== "needs" &&
       activeRows.length > 0 ? (
         <div className="mt-4 space-y-3">
           {(activeRows as VerificationProfile[]).map((row) => (

@@ -72,6 +72,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Logged-in user updates own signed-user presence snapshot (clerkUserId enforced).",
   "notifications.ts:markRead":
     "Eligible member marks only an Inbox notification owned by their server-derived Clerk identity.",
+  "communityInviteCampaigns.ts:recordInviteOpened":
+    "Inbox owner records only the first open of their server-derived community invite.",
+  "communityInviteCampaigns.ts:resolveInvite":
+    "Inbox owner resolves only their active community invite through server-derived Clerk identity.",
 
   // Phase 2 (member↔database linking) — member-facing. clerkUserId is
   // client-supplied (same staging trust model as profiles). Server

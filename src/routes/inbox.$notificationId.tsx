@@ -28,6 +28,7 @@ type NotificationDetail = {
   actionReference: string | null;
   createdAt: number;
   readAt: number | null;
+  expiresAt: number | null;
 };
 
 function NotificationDetailPage() {
@@ -61,7 +62,15 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
     isLoaded && user && validId ? { notificationId } : "skip",
   ) as NotificationDetail | null | undefined;
   const markRead = useMutation(anyApi.notifications.markRead);
+  const recordInviteOpened = useMutation(anyApi.communityInviteCampaigns.recordInviteOpened);
   const markReadStarted = useRef(false);
+  const inviteOpenStarted = useRef(false);
+  const inviteState = useQuery(
+    anyApi.communityInviteCampaigns.getInviteState,
+    isLoaded && user && detail?.actionType === "community_invite"
+      ? { notificationId: detail.notificationId }
+      : "skip",
+  ) as { state: "active" | "cancelled" | "expired" | "unavailable" } | undefined;
 
   useEffect(() => {
     if (!detail || detail.readAt !== null || markReadStarted.current) return;
@@ -70,6 +79,14 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
       markReadStarted.current = false;
     });
   }, [detail, markRead]);
+
+  useEffect(() => {
+    if (!detail || detail.actionType !== "community_invite" || inviteOpenStarted.current) return;
+    inviteOpenStarted.current = true;
+    void recordInviteOpened({ notificationId: detail.notificationId }).catch(() => {
+      // Opening analytics is best-effort and must never hide the Inbox detail.
+    });
+  }, [detail, recordInviteOpened]);
 
   if (!validId) return <UnavailableNotification />;
   if (!isLoaded || detail === undefined) {
@@ -112,17 +129,59 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
         </div>
       </dl>
 
-      {action ? (
+      {detail.actionType === "community_invite" ? (
+        <CommunityInviteAction notificationId={detail.notificationId} state={inviteState?.state} />
+      ) : action ? (
         <Link to={action.to as never} className="soft-button-primary mt-6 inline-flex min-h-11 items-center">
           {action.label}
         </Link>
-      ) : detail.actionType === "community_invite" ? (
-        <p className="mt-6 text-sm text-[var(--ink-muted)]">
-          Aksi undangan komunitas belum tersedia.
-        </p>
       ) : null}
     </article>
   );
+}
+
+function CommunityInviteAction({
+  notificationId,
+  state,
+}: {
+  notificationId: string;
+  state: "active" | "cancelled" | "expired" | "unavailable" | undefined;
+}) {
+  if (state === "active") {
+    return (
+      <div className="mt-6">
+        <a
+          href={`/community-invite/${encodeURIComponent(notificationId)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="soft-button-primary inline-flex min-h-11 items-center"
+        >
+          Gabung Grup WhatsApp
+        </a>
+        <p className="mt-3 text-sm text-[var(--ink-muted)]">
+          Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
+        </p>
+      </div>
+    );
+  }
+  if (state === "expired") {
+    return (
+      <p className="mt-6 text-sm text-[var(--ink-muted)]">
+        Undangan sudah berakhir. Hubungi admin Pak Login Pak untuk mendapatkan undangan terbaru.
+      </p>
+    );
+  }
+  if (state === "cancelled") {
+    return <p className="mt-6 text-sm text-[var(--ink-muted)]">Undangan ini sudah tidak aktif.</p>;
+  }
+  if (state === "unavailable") {
+    return (
+      <p className="mt-6 text-sm text-[var(--ink-muted)]">
+        Undangan tidak tersedia untuk status akun saat ini.
+      </p>
+    );
+  }
+  return <p className="mt-6 text-sm text-[var(--ink-muted)]">Memeriksa status undangan…</p>;
 }
 
 function UnavailableNotification({

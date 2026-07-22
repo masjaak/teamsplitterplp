@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 const inboxPath = "src/routes/inbox.tsx";
 const detailPath = "src/routes/inbox.$notificationId.tsx";
+const inviteResolverPath = "src/routes/community-invite.$notificationId.tsx";
 
 describe("member Notification Inbox routes", () => {
   it("provides official list and detail routes", () => {
     expect(existsSync(inboxPath)).toBe(true);
     expect(existsSync(detailPath)).toBe(true);
+    expect(existsSync(inviteResolverPath)).toBe(true);
   });
 
   it("keeps every required list lifecycle local and explicit", () => {
@@ -28,13 +30,22 @@ describe("member Notification Inbox routes", () => {
     expect(source).toContain("formatNotificationDateTimeWib");
   });
 
-  it("marks detail read once without blocking render and keeps actions controlled", () => {
+  it("marks detail read once and routes community invites through a secure internal tab", () => {
     const source = readFileSync(detailPath, "utf8");
     expect(source).toContain("markReadStarted");
+    expect(source).toContain("recordInviteOpened");
+    expect(source).toContain("getInviteState");
+    expect(source).toContain("/community-invite/");
+    expect(source).toContain('target="_blank"');
     expect(source).toContain("useEffect");
     expect(source).toContain("resolveNotificationAction");
     expect(source).toContain("Notifikasi tidak tersedia.");
     expect(source).not.toContain("window.location");
-    expect(source).not.toContain("target=\"_blank\"");
+    expect(source).not.toContain("chat.whatsapp.com");
+
+    const resolver = readFileSync(inviteResolverPath, "utf8");
+    expect(resolver).toContain("resolveInvite");
+    expect(resolver).toContain("window.location.replace");
+    expect(resolver).not.toContain("chat.whatsapp.com");
   });
 });
