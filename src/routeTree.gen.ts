@@ -19,6 +19,7 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as RoomRouteImport } from './routes/room_'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as MerchRouteImport } from './routes/merch'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as MabarMlbbMalamRouteImport } from './routes/mabar-mlbb-malam'
@@ -36,10 +37,9 @@ import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
 import { Route as AppLaunchRouteImport } from './routes/app-launch'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as MerchRouteImport } from './routes/merch'
-import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
@@ -109,6 +109,11 @@ const RoomRoute = RoomRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MerchRoute = MerchRouteImport.update({
+  id: '/merch',
+  path: '/merch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembersRoute = MembersRouteImport.update({
@@ -197,16 +202,6 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MerchRoute = MerchRouteImport.update({
-  id: '/merch',
-  path: '/merch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MerchSlugRoute = MerchSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => MerchRoute,
-} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -216,6 +211,11 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   id: '/room/$roomCode',
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MerchSlugRoute = MerchSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => MerchRoute,
 } as any)
 const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
   id: '/$notificationId',
@@ -320,8 +320,6 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/merch': typeof MerchRoute
-  '/merch/$slug': typeof MerchSlugRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -339,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
+  '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
   '/sign-in': typeof SignInRoute
@@ -366,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -373,7 +373,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/merch': typeof MerchRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -391,6 +390,7 @@ export interface FileRoutesByTo {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
+  '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
   '/sign-in': typeof SignInRoute
@@ -418,6 +418,7 @@ export interface FileRoutesByTo {
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -426,8 +427,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/merch': typeof MerchRoute
-  '/merch/$slug': typeof MerchSlugRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/app-launch': typeof AppLaunchRoute
@@ -445,6 +444,7 @@ export interface FileRoutesById {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
+  '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room_': typeof RoomRoute
   '/sign-in': typeof SignInRoute
@@ -472,6 +472,7 @@ export interface FileRoutesById {
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
@@ -481,8 +482,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/merch'
-    | '/merch/$slug'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -500,6 +499,7 @@ export interface FileRouteTypes {
     | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
+    | '/merch'
     | '/profile'
     | '/room'
     | '/sign-in'
@@ -527,6 +527,7 @@ export interface FileRouteTypes {
     | '/admin/team-management'
     | '/admin/teams'
     | '/inbox/$notificationId'
+    | '/merch/$slug'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -534,7 +535,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/merch'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -552,6 +552,7 @@ export interface FileRouteTypes {
     | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
+    | '/merch'
     | '/profile'
     | '/room'
     | '/sign-in'
@@ -579,6 +580,7 @@ export interface FileRouteTypes {
     | '/admin/team-management'
     | '/admin/teams'
     | '/inbox/$notificationId'
+    | '/merch/$slug'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -586,8 +588,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/merch'
-    | '/merch/$slug'
     | '/about'
     | '/admin'
     | '/app-launch'
@@ -605,6 +605,7 @@ export interface FileRouteTypes {
     | '/mabar-mlbb-malam'
     | '/map'
     | '/members'
+    | '/merch'
     | '/profile'
     | '/room_'
     | '/sign-in'
@@ -632,6 +633,7 @@ export interface FileRouteTypes {
     | '/admin_/team-management'
     | '/admin_/teams'
     | '/inbox/$notificationId'
+    | '/merch/$slug'
     | '/room/$roomCode'
     | '/admin_/bracket/$roomCode'
     | '/room/$roomCode/bracket'
@@ -640,7 +642,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  MerchRoute: typeof MerchRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   AppLaunchRoute: typeof AppLaunchRoute
@@ -658,6 +659,7 @@ export interface RootRouteChildren {
   MabarMlbbMalamRoute: typeof MabarMlbbMalamRoute
   MapRoute: typeof MapRoute
   MembersRoute: typeof MembersRoute
+  MerchRoute: typeof MerchRouteWithChildren
   ProfileRoute: typeof ProfileRoute
   RoomRoute: typeof RoomRoute
   SignInRoute: typeof SignInRoute
@@ -759,6 +761,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merch': {
+      id: '/merch'
+      path: '/merch'
+      fullPath: '/merch'
+      preLoaderRoute: typeof MerchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/members': {
@@ -873,20 +882,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-     '/merch/$slug': {
-      id: '/$slug'
-      path: '/$slug'
-      fullPath: '/merch/$slug'
-      preLoaderRoute: typeof MerchSlugRouteImport
-      parentRoute: typeof MerchRouteImport
-    }
-    '/merch': {
-      id: '/merch'
-      path: '/merch'
-      fullPath: '/merch'
-      preLoaderRoute: typeof MerchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -907,6 +902,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/room/$roomCode'
       preLoaderRoute: typeof RoomRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/merch/$slug': {
+      id: '/merch/$slug'
+      path: '/$slug'
+      fullPath: '/merch/$slug'
+      preLoaderRoute: typeof MerchSlugRouteImport
+      parentRoute: typeof MerchRoute
     }
     '/inbox/$notificationId': {
       id: '/inbox/$notificationId'
@@ -1051,16 +1053,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface MerchRouteChildren {
-  MerchSlugRoute: typeof MerchSlugRoute
-}
-
-const MerchRouteChildren: MerchRouteChildren = {
-  MerchSlugRoute: MerchSlugRoute,
-}
-
-const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
-
 interface InboxRouteChildren {
   InboxNotificationIdRoute: typeof InboxNotificationIdRoute
 }
@@ -1070,6 +1062,16 @@ const InboxRouteChildren: InboxRouteChildren = {
 }
 
 const InboxRouteWithChildren = InboxRoute._addFileChildren(InboxRouteChildren)
+
+interface MerchRouteChildren {
+  MerchSlugRoute: typeof MerchSlugRoute
+}
+
+const MerchRouteChildren: MerchRouteChildren = {
+  MerchSlugRoute: MerchSlugRoute,
+}
+
+const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
 
 interface RoomRoomCodeRouteChildren {
   RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
@@ -1085,7 +1087,6 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  MerchRoute: MerchRouteWithChildren,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   AppLaunchRoute: AppLaunchRoute,
@@ -1103,6 +1104,7 @@ const rootRouteChildren: RootRouteChildren = {
   MabarMlbbMalamRoute: MabarMlbbMalamRoute,
   MapRoute: MapRoute,
   MembersRoute: MembersRoute,
+  MerchRoute: MerchRouteWithChildren,
   ProfileRoute: ProfileRoute,
   RoomRoute: RoomRoute,
   SignInRoute: SignInRoute,
