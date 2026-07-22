@@ -166,11 +166,6 @@ function MerchContent() {
   const adminToken = getAdminToken() ?? "";
   const products = useQuery(api.merch.listAdmin, { adminToken });
   const summary = useQuery(api.merch.getCatalogSummary, { adminToken });
-  const settings = useQuery(api.merch.getAdminSettings, { adminToken });
-  const activateManaged = useMutation(api.merch.activateManagedCatalog);
-  const setSourceMode = useMutation(api.merch.setSourceMode);
-  const [activating, setActivating] = useState(false);
-  const [sourceToast, setSourceToast] = useState<string | null>(null);
 
   const handleEdit = (id: Id<"merchProducts">) => {
     setEditId(id);
@@ -193,34 +188,6 @@ function MerchContent() {
     setEditId(id);
   };
 
-  const isManaged = settings?.sourceMode === "managed";
-
-  const handleActivate = async () => {
-    setActivating(true);
-    try {
-      await activateManaged({ adminToken });
-      setSourceToast("Managed catalog activated. Public pages now use Convex data.");
-    } catch (err) {
-      setSourceToast(extractErrorMessage(err, "Activation failed"));
-    } finally {
-      setActivating(false);
-      setTimeout(() => setSourceToast(null), 4000);
-    }
-  };
-
-  const handleDeactivate = async () => {
-    setActivating(true);
-    try {
-      await setSourceMode({ adminToken, sourceMode: "static_fallback" });
-      setSourceToast("Reverted to static fallback. Public pages use static data.");
-    } catch (err) {
-      setSourceToast(extractErrorMessage(err, "Deactivation failed"));
-    } finally {
-      setActivating(false);
-      setTimeout(() => setSourceToast(null), 4000);
-    }
-  };
-
   if (view === "editor") {
     return (
       <MerchEditor
@@ -235,69 +202,10 @@ function MerchContent() {
 
   return (
     <div>
-      {sourceToast && (
-        <div className="fixed right-4 top-4 z-50 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-lg">
-          {sourceToast}
-        </div>
-      )}
-
-      {/* Source Mode Banner */}
-      {settings ? (
-        <div
-          className={
-            "mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 " +
-            (isManaged
-              ? "border-emerald-200 bg-emerald-50"
-              : "border-amber-200 bg-amber-50")
-          }
-        >
-          <div className="flex items-center gap-3">
-            {!isManaged && <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />}
-            <div>
-              <p className="text-sm font-bold text-[var(--ink)]">
-                Source Mode:{" "}
-                <span className={isManaged ? "text-emerald-700" : "text-amber-700"}>
-                  {isManaged ? "Managed (Convex)" : "Static Fallback"}
-                </span>
-              </p>
-              <p className="text-xs text-[var(--ink-secondary)]">
-                {isManaged
-                  ? "Public pages use managed products from Convex."
-                  : "Public pages use local static data. Activate to show managed products."}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            {isManaged ? (
-              <button
-                type="button"
-                onClick={handleDeactivate}
-                disabled={activating}
-                className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
-              >
-                {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                Deactivate
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleActivate}
-                disabled={activating}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                Activate Managed
-              </button>
-            )}
-          </div>
-        </div>
-      ) : null}
-
       {/* Homepage Showcase */}
       <div className="mb-6">
         <HomepageShowcaseSection
           products={products ?? undefined}
-          settings={settings ?? undefined}
           adminToken={adminToken}
           onEdit={handleEdit}
         />
@@ -318,50 +226,22 @@ function MerchContent() {
 // Homepage Showcase Section
 // ---------------------------------------------------------------------------
 
-const AUTOPLAY_OPTIONS = [
-  { value: 4000, label: "4 Detik" },
-  { value: 6000, label: "6 Detik" },
-  { value: 8000, label: "8 Detik" },
-  { value: 10000, label: "10 Detik" },
-  { value: 12000, label: "12 Detik" },
-];
-
 function HomepageShowcaseSection({
   products,
-  settings,
   adminToken,
   onEdit,
 }: {
   products: ProductSummary[] | undefined;
-  settings: {
-    sourceMode: string;
-    landingAutoplayEnabled: boolean;
-    landingAutoplayIntervalMs: number;
-  } | undefined;
   adminToken: string;
   onEdit: (id: Id<"merchProducts">) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
-  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
   const [previewSlide, setPreviewSlide] = useState(0);
 
   const setShowOnLanding = useMutation(api.merch.setShowOnLanding);
   const setLandingSortOrder = useMutation(api.merch.setLandingSortOrder);
-  const updateAutoplay = useMutation(api.merch.updateLandingAutoplaySettings);
-
-  const [autoplayEnabled, setAutoplayEnabled] = useState(settings?.landingAutoplayEnabled ?? true);
-  const [autoplayInterval, setAutoplayInterval] = useState(settings?.landingAutoplayIntervalMs ?? 6000);
-  const [autoplayDirty, setAutoplayDirty] = useState(false);
-  const [savingAutoplay, setSavingAutoplay] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    if (settings) {
-      setAutoplayEnabled(settings.landingAutoplayEnabled);
-      setAutoplayInterval(settings.landingAutoplayIntervalMs);
-    }
-  }, [settings]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -381,9 +261,9 @@ function HomepageShowcaseSection({
     });
 
   const canSelectLanding = (p: ProductSummary) => {
-    if (!p.isVisible) return { ok: false, reason: "Produk tidak visible" };
+    if (!p.isVisible) return { ok: false, reason: "Produk disembunyikan" };
     if (p.archivedAt) return { ok: false, reason: "Produk diarsipkan" };
-    if (!p.hasCover) return { ok: false, reason: "Belum ada cover" };
+    if (!p.hasCover) return { ok: false, reason: "Cover belum tersedia" };
     return { ok: true, reason: "" };
   };
 
@@ -425,18 +305,7 @@ function HomepageShowcaseSection({
     }
   };
 
-  const handleSaveAutoplay = async () => {
-    setSavingAutoplay(true);
-    try {
-      await updateAutoplay({ adminToken, landingAutoplayEnabled: autoplayEnabled, landingAutoplayIntervalMs: autoplayInterval });
-      setAutoplayDirty(false);
-      showToast("Pengaturan autoplay disimpan");
-    } catch (err) {
-      showToast(extractErrorMessage(err, "Gagal menyimpan"));
-    } finally {
-      setSavingAutoplay(false);
-    }
-  };
+  const hasMultiple = selectedLandingProducts.length > 1;
 
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]">
@@ -464,9 +333,7 @@ function HomepageShowcaseSection({
               )}
             </p>
             <p className="text-xs text-[var(--ink-secondary)]">
-              {settings?.sourceMode === "managed"
-                ? "Produk yang tampil di halaman utama"
-                : "Aktifkan managed catalog untuk mengatur homepage"}
+              Pilih produk yang ingin ditampilkan di halaman utama.
             </p>
           </div>
         </div>
@@ -477,87 +344,27 @@ function HomepageShowcaseSection({
 
       {/* Content */}
       {expanded && (
-        <div className="border-t border-[var(--line)] p-4 space-y-6">
-          {/* Readiness Warning */}
-          {settings?.sourceMode !== "managed" && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-              <p className="text-xs font-semibold text-amber-700">
-                Source mode masih static fallback. Homepage hanya akan menampilkan managed products setelah aktivasi.
+        <div className="border-t border-[var(--line)] p-4 space-y-4">
+          {/* Featured info */}
+          {featuredProduct && (
+            <div className="rounded-xl border border-[var(--landing-blue)]/20 bg-[var(--landing-blue)]/5 p-3">
+              <p className="text-xs text-[var(--ink-secondary)]">
+                <strong className="text-[var(--ink)]">{featuredProduct.name}</strong> adalah produk featured.
+                Produk featured otomatis tampil sebagai slide pertama.
               </p>
             </div>
           )}
 
-          {/* Summary */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Dipilih</p>
-              <p className="mt-1 text-lg font-black text-[var(--ink)]">{selectedLandingProducts.length}</p>
-            </div>
-            <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Featured</p>
-              <p className="mt-1 text-sm font-bold text-[var(--ink)] truncate">
-                {featuredProduct?.name ?? "Tidak ada"}
-              </p>
-            </div>
-            <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Autoplay</p>
-              <p className="mt-1 text-sm font-bold text-[var(--ink)]">
-                {autoplayEnabled ? "Aktif" : "Nonaktif"}
-              </p>
-            </div>
-            <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Interval</p>
-              <p className="mt-1 text-sm font-bold text-[var(--ink)]">
-                {autoplayInterval / 1000} Detik
-              </p>
-            </div>
-          </div>
-
-          {/* Autoplay Settings */}
-          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-              Pengaturan Slide
+          {selectedLandingProducts.length <= 1 && (
+            <p className="text-xs text-[var(--ink-muted)]">
+              Produk akan tampil sebagai featured section tanpa slider.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
-                  <input
-                    type="checkbox"
-                    checked={autoplayEnabled}
-                    onChange={(e) => { setAutoplayEnabled(e.target.checked); setAutoplayDirty(true); }}
-                    className="h-4 w-4 rounded border-[var(--line-strong)]"
-                  />
-                  Slide Otomatis
-                </label>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Produk homepage akan berpindah otomatis jika lebih dari satu produk dipilih.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="text-sm font-medium text-[var(--ink)]">Durasi Per Slide</label>
-                <select
-                  value={autoplayInterval}
-                  onChange={(e) => { setAutoplayInterval(Number(e.target.value)); setAutoplayDirty(true); }}
-                  className="h-9 rounded-lg border border-[var(--line)] bg-white px-2 text-sm text-[var(--ink)]"
-                >
-                  {AUTOPLAY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {autoplayDirty && (
-              <button
-                type="button"
-                onClick={handleSaveAutoplay}
-                disabled={savingAutoplay}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[var(--action)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--action-hover)] disabled:opacity-50"
-              >
-                {savingAutoplay ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                Simpan Pengaturan
-              </button>
-            )}
-          </div>
+          )}
+          {hasMultiple && (
+            <p className="text-xs text-[var(--ink-muted)]">
+              Produk akan berpindah otomatis setiap 6 detik.
+            </p>
+          )}
 
           {/* Product Selection */}
           <div>
@@ -568,6 +375,7 @@ function HomepageShowcaseSection({
               {eligibleProducts.map((p) => {
                 const eligibility = canSelectLanding(p);
                 const isSelected = p.showOnLanding;
+                const isFeaturedProduct = p.isFeatured;
                 return (
                   <div
                     key={String(p._id)}
@@ -587,9 +395,16 @@ function HomepageShowcaseSection({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-[var(--ink)] truncate">{p.name}</p>
+                      <p className="text-sm font-bold text-[var(--ink)] truncate">
+                        {p.name}
+                        {isFeaturedProduct && (
+                          <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                            Featured
+                          </span>
+                        )}
+                      </p>
                       <p className="text-[11px] text-[var(--ink-muted)]">
-                        {p.category} {p.isFeatured && "· Featured"}
+                        {p.category}
                         {!eligibility.ok && ` · ${eligibility.reason}`}
                       </p>
                     </div>
@@ -623,16 +438,18 @@ function HomepageShowcaseSection({
                       >
                         Edit
                       </button>
-                      <label className="flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleLanding(p._id, isSelected)}
-                          disabled={!eligibility.ok || busy[`toggle-${p._id}`]}
-                          className="h-3.5 w-3.5 rounded border-[var(--line-strong)]"
-                        />
-                        Homepage
-                      </label>
+                      {!isFeaturedProduct && (
+                        <label className="flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleLanding(p._id, isSelected)}
+                            disabled={!eligibility.ok || busy[`toggle-${p._id}`]}
+                            className="h-3.5 w-3.5 rounded border-[var(--line-strong)]"
+                          />
+                          Homepage
+                        </label>
+                      )}
                     </div>
                   </div>
                 );
@@ -647,38 +464,37 @@ function HomepageShowcaseSection({
           {selectedLandingProducts.length > 0 && (
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Preview</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewSlide(Math.max(0, previewSlide - 1))}
-                    disabled={previewSlide === 0}
-                    className="rounded-lg border border-[var(--line)] bg-white p-1 text-[var(--ink-muted)] disabled:opacity-30"
-                  >
-                    <ChevronLeft className="h-3 w-3" />
-                  </button>
-                  <span className="text-xs text-[var(--ink-muted)]">
-                    {previewSlide + 1}/{selectedLandingProducts.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewSlide(Math.min(selectedLandingProducts.length - 1, previewSlide + 1))}
-                    disabled={previewSlide === selectedLandingProducts.length - 1}
-                    className="rounded-lg border border-[var(--line)] bg-white p-1 text-[var(--ink-muted)] disabled:opacity-30"
-                  >
-                    <ChevronRight className="h-3 w-3" />
-                  </button>
-                </div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  Preview tampilan produk di homepage.
+                </p>
+                {hasMultiple && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSlide(Math.max(0, previewSlide - 1))}
+                      disabled={previewSlide === 0}
+                      className="rounded-lg border border-[var(--line)] bg-white p-1 text-[var(--ink-muted)] disabled:opacity-30"
+                    >
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <span className="text-xs text-[var(--ink-muted)]">
+                      {previewSlide + 1}/{selectedLandingProducts.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSlide(Math.min(selectedLandingProducts.length - 1, previewSlide + 1))}
+                      disabled={previewSlide === selectedLandingProducts.length - 1}
+                      className="rounded-lg border border-[var(--line)] bg-white p-1 text-[var(--ink-muted)] disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
               </div>
-              <div
-                className={
-                  "overflow-hidden rounded-xl border border-[var(--line)] bg-white " +
-                  (previewMode === "mobile" ? "mx-auto max-w-[320px]" : "")
-                }
-              >
+              <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-white mx-auto max-w-[420px]">
                 {selectedLandingProducts[previewSlide] && (
-                  <div className="flex flex-col sm:flex-row">
-                    <div className="aspect-[4/5] sm:w-1/2 bg-[var(--surface-frame)]">
+                  <div>
+                    <div className="aspect-[4/5] bg-[var(--surface-frame)]">
                       {selectedLandingProducts[previewSlide].coverUrl ? (
                         <img
                           src={selectedLandingProducts[previewSlide].coverUrl!}
@@ -687,23 +503,16 @@ function HomepageShowcaseSection({
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center p-4 bg-[var(--landing-dark)]">
-                          <p className="text-xs text-white/60">No cover</p>
+                          <p className="text-xs text-white/60">Cover belum tersedia</p>
                         </div>
                       )}
                     </div>
-                    <div className="flex-1 p-4 flex flex-col justify-center gap-2">
+                    <div className="p-3 border-t border-[var(--line)]">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                         {selectedLandingProducts[previewSlide].category}
                       </p>
-                      <p className="text-lg font-black text-[var(--ink)]">
+                      <p className="text-sm font-black text-[var(--ink)] mt-0.5">
                         {selectedLandingProducts[previewSlide].name}
-                      </p>
-                      <p className="text-xs text-[var(--ink-secondary)]">
-                        {selectedLandingProducts[previewSlide].status === "available"
-                          ? "Tersedia"
-                          : selectedLandingProducts[previewSlide].status === "coming_soon"
-                            ? "Coming Soon"
-                            : "In Development"}
                       </p>
                     </div>
                   </div>

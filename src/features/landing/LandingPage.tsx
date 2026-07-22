@@ -4,6 +4,7 @@ import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useFeaturedMerchProduct, useLandingShowcase, type LandingShowcaseProduct } from "@/lib/use-merch";
+import { MerchQuickViewModal } from "@/features/merch/MerchQuickViewModal";
 import {
   buildLandingAssetMap,
   getLandingAssetImages,
@@ -1146,6 +1147,7 @@ function LandingMerchShowcase({
 }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<LandingShowcaseProduct | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useRef(false);
@@ -1279,9 +1281,9 @@ function LandingMerchShowcase({
           </div>
         </div>
         <div className="landing-merch-visual" aria-hidden="true">
-          <Link
-            to="/merch/$slug"
-            params={{ slug: product.slug }}
+          <button
+            type="button"
+            onClick={() => setQuickViewProduct(product)}
             className="landing-merch-frame-link"
             tabIndex={-1}
           >
@@ -1307,9 +1309,15 @@ function LandingMerchShowcase({
                 <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
               </div>
             )}
-          </Link>
+          </button>
         </div>
       </div>
+
+      <MerchQuickViewModal
+        product={quickViewProduct}
+        open={quickViewProduct !== null}
+        onOpenChange={(open) => { if (!open) setQuickViewProduct(null); }}
+      />
 
       {/* Controls */}
       {hasMultiple && (

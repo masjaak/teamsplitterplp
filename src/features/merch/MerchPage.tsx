@@ -1,12 +1,34 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useMerchProducts } from "@/lib/use-merch";
 import { ProductSlider } from "./ProductSlider";
+import { ProductCard } from "./ProductCard";
+import { MerchQuickViewModal } from "./MerchQuickViewModal";
 import { getFeaturedProduct } from "@/data/merch";
+import type { MerchProduct } from "@/data/merch";
 
 export function MerchPage() {
   const products = useMerchProducts();
   const featured = products.find((p) => p.featured) ?? products[0] ?? null;
+  const [quickViewProduct, setQuickViewProduct] = useState<MerchProduct | null>(null);
+
+  const productCount = products.length;
+  const isOneProduct = productCount === 1;
+
+  const headingCopy = isOneProduct
+    ? "Koleksi Terbaru dari Pak Login Pak."
+    : productCount > 1
+      ? "Koleksi Pak Login Pak"
+      : "Koleksi yang Sedang Disiapkan";
+
+  const subheadingCopy = productCount > 1
+    ? "Geser untuk melihat merchandise Pak Login Pak."
+    : productCount === 1
+      ? "Satu koleksi spesial untuk komunitas."
+      : "Koleksi pertama Pak Login Pak akan segera diperkenalkan.";
+
+  const handleQuickView = (p: MerchProduct) => setQuickViewProduct(p);
 
   return (
     <main className="merch-shell min-h-screen bg-[var(--surface-body)]">
@@ -81,7 +103,7 @@ export function MerchPage() {
         </div>
       </section>
 
-      {/* Product Slider */}
+      {/* Product Showcase */}
       <section id="merch-showcase" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
@@ -89,19 +111,23 @@ export function MerchPage() {
               OFFICIAL MERCH
             </p>
             <h2 className="mt-1 text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-tight tracking-tight text-[var(--ink)]">
-              {products.length > 0 ? "Koleksi Pak Login Pak" : "Koleksi yang Sedang Disiapkan"}
+              {headingCopy}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-              {products.length > 0
-                ? "Geser untuk melihat merchandise Pak Login Pak."
-                : "Koleksi pertama Pak Login Pak akan segera diperkenalkan."}
+              {subheadingCopy}
             </p>
           </div>
         </div>
 
         <div className="mt-2">
-          {products.length > 0 ? (
-            <ProductSlider products={products} />
+          {productCount > 0 ? (
+            isOneProduct ? (
+              <div className="merch-one-product">
+                <ProductCard product={products[0]} onQuickView={handleQuickView} />
+              </div>
+            ) : (
+              <ProductSlider products={products} onQuickView={handleQuickView} />
+            )
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] p-12 text-center">
               <p className="text-lg font-bold text-[var(--ink)]">Merch Sedang Dipersiapkan</p>
@@ -118,12 +144,18 @@ export function MerchPage() {
           )}
         </div>
 
-        {products.length > 0 && (
+        {productCount > 0 && (
           <div className="mt-16 sm:mt-20">
             <MerchStory />
           </div>
         )}
       </section>
+
+      <MerchQuickViewModal
+        product={quickViewProduct}
+        open={quickViewProduct !== null}
+        onOpenChange={(open) => { if (!open) setQuickViewProduct(null); }}
+      />
 
       {/* Coming Soon Info */}
       <section className="bg-[var(--landing-dark)] px-4 py-16 sm:px-6 sm:py-20">

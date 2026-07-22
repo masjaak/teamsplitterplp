@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ButtonHTMLAttributes } from "react";
 import type { MerchProduct } from "@/data/merch";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -14,17 +13,24 @@ const STATUS_STYLE: Record<string, string> = {
   preview: "bg-purple-50 text-purple-700 border-purple-100",
 };
 
-export function ProductCard({ product }: { product: MerchProduct }) {
+export function ProductCard({ product, onQuickView }: { product: MerchProduct; onQuickView?: (p: MerchProduct) => void }) {
   const [imgFailed, setImgFailed] = useState(false);
   const mainImage = product.images[0];
 
+  const handleClick = () => {
+    onQuickView?.(product);
+  };
+
+  const sharedClasses = "merch-card group flex w-full flex-col rounded-2xl border border-[var(--line)] bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2";
+  const cardProps: ButtonHTMLAttributes<HTMLButtonElement> = {
+    className: `${sharedClasses} cursor-pointer text-left`,
+    "aria-label": `Lihat detail ${product.name}`,
+    type: "button",
+    onClick: handleClick,
+  };
+
   return (
-    <Link
-      to="/merch/$slug"
-      params={{ slug: product.slug }}
-      className="merch-card group flex w-full flex-col rounded-2xl border border-[var(--line)] bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
-      aria-label={`Lihat detail ${product.name}`}
-    >
+    <button {...cardProps}>
       <div className="merch-card-img relative aspect-[4/5] overflow-hidden rounded-t-2xl bg-[var(--surface-frame)]">
         {mainImage && !imgFailed ? (
           <img
@@ -61,6 +67,6 @@ export function ProductCard({ product }: { product: MerchProduct }) {
           {product.priceLabel ?? "Harga akan diumumkan"}
         </p>
       </div>
-    </Link>
+    </button>
   );
 }

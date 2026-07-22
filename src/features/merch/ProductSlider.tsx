@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { MerchProduct } from "@/data/merch";
 import { ProductCard } from "./ProductCard";
 
-export function ProductSlider({ products }: { products: MerchProduct[] }) {
+export function ProductSlider({ products, onQuickView }: { products: MerchProduct[]; onQuickView?: (p: MerchProduct) => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   if (products.length === 0) return null;
@@ -18,28 +18,32 @@ export function ProductSlider({ products }: { products: MerchProduct[] }) {
     });
   }, []);
 
+  const hasMultiple = products.length > 1;
+
   return (
     <div className="merch-slider-wrap">
-      <div className="merch-slider-header">
-        <div className="merch-slider-arrows">
-          <button
-            type="button"
-            onClick={() => scroll("left")}
-            className="merch-slider-arrow-btn"
-            aria-label="Previous products"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll("right")}
-            className="merch-slider-arrow-btn"
-            aria-label="Next products"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden />
-          </button>
+      {hasMultiple && (
+        <div className="merch-slider-header">
+          <div className="merch-slider-arrows">
+            <button
+              type="button"
+              onClick={() => scroll("left")}
+              className="merch-slider-arrow-btn"
+              aria-label="Previous products"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => scroll("right")}
+              className="merch-slider-arrow-btn"
+              aria-label="Next products"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <div
         ref={scrollRef}
         className="merch-slider -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 scroll-smooth"
@@ -55,7 +59,7 @@ export function ProductSlider({ products }: { products: MerchProduct[] }) {
             aria-roledescription="slide"
             aria-label={`${product.name}, slide ${index + 1} of ${products.length}`}
           >
-            <ProductCard product={product} />
+            <ProductCard product={product} onQuickView={onQuickView} />
           </div>
         ))}
       </div>

@@ -609,7 +609,12 @@ export const setFeatured = mutation({
       }
     }
 
-    await ctx.db.patch(id, { isFeatured, updatedAt: Date.now(), updatedBy: session.label });
+    const patch: Record<string, unknown> = { isFeatured, updatedAt: Date.now(), updatedBy: session.label };
+    if (isFeatured) {
+      patch.showOnLanding = true;
+    }
+
+    await ctx.db.patch(id, patch);
 
     if (!isFeatured) {
       const featuredProducts = await ctx.db
@@ -860,16 +865,31 @@ export const getLandingShowcase = query({
     const sourceMode = settings?.sourceMode ?? "static_fallback";
     if (sourceMode !== "managed") return null;
 
-    const candidates = await ctx.db
+    // Featured product is always included if eligible.
+    const allVisible = await ctx.db
+      .query("merchProducts")
+      .withIndex("by_isVisible_sortOrder", (q: any) => q.eq("isVisible", true))
+      .collect();
+    const visibleNonArchived = allVisible.filter((p) => !p.archivedAt);
+
+    const featured = visibleNonArchived.filter((p) => p.isFeatured);
+
+    const explicitlySelected = await ctx.db
       .query("merchProducts")
       .withIndex("by_showOnLanding", (q: any) => q.eq("showOnLanding", true))
       .collect();
 
-    const eligible = candidates.filter((p) => {
-      if (!p.isVisible || p.archivedAt) return false;
-      if (!p.showOnLanding) return false;
-      return true;
-    });
+    const eligibleSet = new Map<string, typeof explicitlySelected[0]>();
+    for (const p of featured) {
+      eligibleSet.set(p._id, p);
+    }
+    for (const p of explicitlySelected) {
+      if (p.isVisible && !p.archivedAt && p.showOnLanding) {
+        eligibleSet.set(p._id, p);
+      }
+    }
+
+    const eligible = [...eligibleSet.values()];
 
     const withCovers = await Promise.all(
       eligible.map(async (p) => {
@@ -935,6 +955,10 @@ export const setShowOnLanding = mutation({
     const session = await requireAdmin(ctx, adminToken);
     const product = await ctx.db.get(id);
     if (!product) throw new ConvexError("Produk tidak ditemukan.");
+
+    if (!showOnLanding && product.isFeatured) {
+      throw new ConvexError("Produk featured tidak dapat dikeluarkan dari homepage. Unfeature terlebih dahulu.");
+    }
 
     if (showOnLanding) {
       if (!product.isVisible) throw new ConvexError("Produk harus visible sebelum ditampilkan di homepage.");
