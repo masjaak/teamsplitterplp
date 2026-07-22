@@ -25,6 +25,7 @@ type ClaimRow = {
   reviewedAt: number | null;
   reviewNote: string | null;
   confirmedAt: number | null;
+  confirmedBy: string | null;
   rejectedAt: number | null;
   campaign: { campaignId: string; title: string; status: string; expiresAt: number | null } | null;
   member: {
@@ -36,7 +37,19 @@ type ClaimRow = {
     invitedAt: number | null;
     openedAt: number | null;
     ctaClickedAt: number | null;
+    accessState: "member" | "restricted";
   };
+  approvalHandoff:
+    | { status: "ready"; reason: null }
+    | { status: "blocked"; reason: string }
+    | {
+        status: "approved" | "already_approved";
+        reason: null;
+        approvedAt: number | null;
+        approvedBy: string | null;
+        approvalSource: "community_invite_join_claim" | "existing_approval";
+        onboardingNotificationCreated: boolean;
+      };
 };
 
 type ClaimDetail = ClaimRow & {
@@ -73,6 +86,13 @@ function statusLabel(status: ClaimStatus) {
   return "Rejected";
 }
 
+function approvalLabel(status: ClaimRow["approvalHandoff"]["status"]) {
+  if (status === "ready") return "Siap Disetujui";
+  if (status === "approved") return "Member Disetujui";
+  if (status === "already_approved") return "Sudah Disetujui Sebelumnya";
+  return "Tidak Dapat Disetujui";
+}
+
 export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
   const [status, setStatus] = useState<"all" | ClaimStatus>("pending");
   const [campaignId, setCampaignId] = useState("");
@@ -80,8 +100,9 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
   const [search, setSearch] = useState("");
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
-  const [busy, setBusy] = useState<"confirm" | "reject" | null>(null);
+  const [busy, setBusy] = useState<"confirm" | "reject" | "approve" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const claims = useQuery(
     anyApi.communityInviteJoinClaims.listJoinClaims,
@@ -108,6 +129,7 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
   ) as ClaimDetail | null | undefined;
   const confirmClaim = useMutation(anyApi.communityInviteJoinClaims.confirmJoinClaim);
   const rejectClaim = useMutation(anyApi.communityInviteJoinClaims.rejectJoinClaim);
+  const approveMember = useMutation(anyApi.communityInviteJoinClaims.approveMemberFromJoinClaim);
 
   const rows = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase();
@@ -151,6 +173,20 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
       setReviewNote("");
     } catch (reviewError) {
       setError(extractErrorMessage(reviewError, "Klaim belum dapat ditolak."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const approve = async () => {
+    if (!detail || busy || detail.approvalHandoff.status !== "ready") return;
+    setBusy("approve");
+    setError(null);
+    try {
+      await approveMember({ adminToken, claimId: detail.claimId });
+      setApprovalOpen(false);
+    } catch (approvalError) {
+      setError(extractErrorMessage(approvalError, "Member belum dapat disetujui."));
     } finally {
       setBusy(null);
     }
@@ -207,8 +243,10 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate font-bold text-[var(--ink)]">{claim.member.displayName}</h3>
                 <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">{statusLabel(claim.status)}</span>
+                <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">{approvalLabel(claim.approvalHandoff.status)}</span>
               </div>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">{claim.member.username ? `@${claim.member.username} · ` : ""}{claim.campaign?.title ?? "Campaign tidak tersedia"}</p>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">Join Claim Status: {statusLabel(claim.status)} · Member Status: {claim.member.verificationStatus ?? "tidak tersedia"} · Approval Handoff: {approvalLabel(claim.approvalHandoff.status)}</p>
               <p className="mt-1 text-xs text-[var(--ink-muted)]">Klaim {formatNotificationDateTimeWib(claim.claimedAt)} · Percobaan {claim.attemptCount} · Link dibuka {claim.member.ctaClickedAt ? formatNotificationDateTimeWib(claim.member.ctaClickedAt) : "belum"}</p>
             </div>
             <button type="button" onClick={() => { setSelectedClaimId(claim.claimId); setError(null); setReviewNote(""); }} className="soft-button-secondary min-h-11 text-xs">
@@ -227,6 +265,7 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
           onReviewNote={setReviewNote}
           onConfirm={() => setConfirmOpen(true)}
           onReject={() => void reject()}
+          onApprove={() => setApprovalOpen(true)}
           onClose={() => setSelectedClaimId(null)}
         />
       ) : null}
@@ -243,6 +282,24 @@ export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={approvalOpen} onOpenChange={setApprovalOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Setujui sebagai Member PLP?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan mengubah status akun menjadi member yang disetujui, menghapusnya dari Needs Review, dan mengirim pesan onboarding melalui Inbox.
+              <span className="mt-2 block">Join claim sudah dikonfirmasi, tetapi approval tetap membutuhkan tindakan admin ini.</span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void approve()} disabled={busy !== null}>
+              {busy === "approve" ? "Menyetujui…" : "Ya, Setujui Member"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
@@ -255,15 +312,17 @@ function ClaimDetailPanel({
   onReviewNote,
   onConfirm,
   onReject,
+  onApprove,
   onClose,
 }: {
   claim: ClaimDetail;
   reviewNote: string;
   error: string | null;
-  busy: "confirm" | "reject" | null;
+  busy: "confirm" | "reject" | "approve" | null;
   onReviewNote: (value: string) => void;
   onConfirm: () => void;
   onReject: () => void;
+  onApprove: () => void;
   onClose: () => void;
 }) {
   return (
@@ -283,7 +342,12 @@ function ClaimDetailPanel({
         <p>Inbox dibuka: <strong>{claim.member.openedAt ? formatNotificationDateTimeWib(claim.member.openedAt) : "-"}</strong></p>
         <p>Link diklik: <strong>{claim.member.ctaClickedAt ? formatNotificationDateTimeWib(claim.member.ctaClickedAt) : "-"}</strong></p>
         <p>Klaim dikirim: <strong>{formatNotificationDateTimeWib(claim.claimedAt)}</strong></p>
+        <p>Join Claim Status: <strong>{statusLabel(claim.status)}</strong></p>
+        <p>Member Status: <strong>{claim.member.verificationStatus ?? "tidak tersedia"}</strong></p>
+        <p>Access: <strong>{claim.member.accessState}</strong></p>
+        <p>Approval Handoff: <strong>{approvalLabel(claim.approvalHandoff.status)}</strong></p>
       </div>
+      {claim.confirmedAt ? <p className="mt-3 text-sm text-[var(--ink-secondary)]">Dikonfirmasi {formatNotificationDateTimeWib(claim.confirmedAt)} oleh {claim.confirmedBy ?? "Admin PLP"}.</p> : null}
       <p className="mt-4 text-xs text-[var(--ink-muted)]">Riwayat: {claim.audit.map((row) => `${row.action} (attempt ${row.attemptCount})`).join(" · ") || "Belum ada"}</p>
 
       {claim.status === "pending" ? (
@@ -298,6 +362,28 @@ function ClaimDetailPanel({
           <button type="button" onClick={onReject} disabled={busy !== null} className="soft-button-secondary min-h-11 justify-self-start disabled:opacity-50">Tolak Klaim</button>
         </div>
       ) : claim.reviewNote ? <p className="mt-4 text-sm text-[var(--ink-secondary)]">Catatan review: {claim.reviewNote}</p> : null}
+      {claim.status === "confirmed" ? (
+        <div className="mt-5 grid gap-3 border-t border-[var(--line)] pt-4">
+          <div>
+            <p className="font-semibold text-[var(--ink)]">Dampak approval</p>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">Status berubah menjadi verified member, user keluar dari Needs Review, akses member mengikuti status canonical, dan Inbox onboarding dikirim.</p>
+          </div>
+          {claim.approvalHandoff.status === "ready" ? (
+            <button type="button" onClick={onApprove} disabled={busy !== null} className="soft-button-primary min-h-11 justify-self-start disabled:opacity-50">
+              Setujui sebagai Member PLP
+            </button>
+          ) : claim.approvalHandoff.status === "blocked" ? (
+            <p className="text-sm text-amber-800" role="status">{claim.approvalHandoff.reason}</p>
+          ) : (
+            <div className="text-sm text-[var(--ink-secondary)]" role="status">
+              <p>{approvalLabel(claim.approvalHandoff.status)}</p>
+              <p className="mt-1">Disetujui: {claim.approvalHandoff.approvedAt ? formatNotificationDateTimeWib(claim.approvalHandoff.approvedAt) : "waktu tidak tersedia"} · {claim.approvalHandoff.approvedBy ?? "Admin PLP"}</p>
+              <p className="mt-1">Sumber: {claim.approvalHandoff.approvalSource === "community_invite_join_claim" ? "Community Invite Join Claim" : "Approval existing"}</p>
+              <p className="mt-1">Onboarding Inbox: {claim.approvalHandoff.onboardingNotificationCreated ? "dibuat" : "tidak dibuat ulang"}</p>
+            </div>
+          )}
+        </div>
+      ) : null}
       {error ? <p id="join-claim-review-error" className="mt-3 text-sm text-red-700" role="alert">{error}</p> : null}
     </section>
   );
