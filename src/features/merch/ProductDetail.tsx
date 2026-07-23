@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight, Minus, Plus, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import type { MerchProduct } from "@/data/merch";
-import { useMerchCart, CART_MIN_QUANTITY, CART_MAX_QUANTITY } from "@/lib/use-merch-cart";
+import { useMerchCart, CART_MIN_QUANTITY, CART_MAX_QUANTITY, formatCurrency } from "@/lib/use-merch-cart";
 
 const STATUS_LABEL: Record<string, string> = {
   coming_soon: "Coming Soon",
@@ -17,19 +17,10 @@ const STATUS_STYLE: Record<string, string> = {
   preview: "bg-purple-50 text-purple-700 border-purple-100",
 };
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
 export function ProductDetail({ product }: { product: MerchProduct }) {
   const [selectedImage, setSelectedImage] = useState(0);
   const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(CART_MIN_QUANTITY);
   const cart = useMerchCart();
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -38,37 +29,54 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
   const safeImageIndex = Math.min(selectedImage, Math.max(0, images.length - 1));
   const currentImage = images[safeImageIndex];
 
-  const sizes = product.sizes ?? [];
-  const numericPrice = product.price;
-  const hasNumericPrice = numericPrice !== undefined && numericPrice > 0;
-  const hasSizes = sizes.length > 0;
-  const canAddToCart = hasNumericPrice && selectedSize !== null && hasSizes;
+  const activeVariants = useMemo(() => {
+    if (!product.variants) return [];
+    return product.variants
+      .filter((v) => v.resolvedPrice !== null)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [product.variants]);
+
+  const selectedVariant = useMemo(() => {
+    if (!selectedVariantId) return null;
+    return activeVariants.find((v) => v.variantId === selectedVariantId) ?? null;
+  }, [activeVariants, selectedVariantId]);
+
+  const resolvedPrice = selectedVariant?.resolvedPrice ?? product.price ?? null;
+  const hasNumericPrice = resolvedPrice !== null && resolvedPrice > 0;
+  const isOrderable = product.isOrderable ?? false;
+  const canAddToCart = hasNumericPrice && selectedVariantId !== null && activeVariants.length > 0 && isOrderable;
 
   const decQuantity = () => setQuantity((q) => Math.max(CART_MIN_QUANTITY, q - 1));
   const incQuantity = () => setQuantity((q) => Math.min(CART_MAX_QUANTITY, q + 1));
 
   const handleAddToCart = useCallback(() => {
-    if (!canAddToCart) return;
+    if (!canAddToCart || !selectedVariant) return;
     cart.addItem({
+      productId: product.slug,
+      variantId: selectedVariant.variantId,
       slug: product.slug,
-      name: product.name,
-      coverUrl: product.images[0]?.src ?? "",
-      coverAlt: product.images[0]?.alt ?? product.name,
-      selectedSize: selectedSize!,
+      productNameSnapshot: product.name,
+      variantNameSnapshot: selectedVariant.name,
+      sizeLabelSnapshot: selectedVariant.sizeLabel,
+      colorLabelSnapshot: selectedVariant.colorLabel,
+      skuSnapshot: selectedVariant.variantId,
       quantity,
-      unitPriceAmount: numericPrice!,
+      unitPriceAmountSnapshot: resolvedPrice!,
+      coverUrlSnapshot: product.images[0]?.src ?? "",
     });
     setIsCartOpen(true);
     toast.success("Produk ditambahkan ke keranjang");
-  }, [canAddToCart, cart, product, selectedSize, quantity, numericPrice]);
+  }, [canAddToCart, cart, product, selectedVariant, quantity, resolvedPrice]);
 
-  const addToCartDisabledReason = !hasNumericPrice
-    ? "Harga numerik belum tersedia"
-    : !hasSizes
-      ? "Ukuran produk belum tersedia"
-      : !selectedSize
-        ? "Pilih ukuran terlebih dahulu"
-        : "";
+  const addToCartDisabledReason = !isOrderable
+    ? "Pemesanan belum dibuka"
+    : !hasNumericPrice
+      ? "Harga numerik belum tersedia"
+      : activeVariants.length === 0
+        ? "Varian belum tersedia"
+        : !selectedVariantId
+          ? "Pilih varian terlebih dahulu"
+          : "";
 
   return (
     <main className="min-h-screen bg-[var(--surface-body)]">
@@ -159,32 +167,32 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
               <p className="text-xs text-[var(--ink-muted)]">Harga</p>
               <p className="mt-1 text-lg font-bold text-[var(--ink)]">
-                {product.priceLabel
-                  ? product.priceLabel
-                  : product.price
-                    ? formatCurrency(product.price)
+                {resolvedPrice
+                  ? formatCurrency(resolvedPrice)
+                  : product.priceLabel
+                    ? product.priceLabel
                     : "Harga akan diumumkan"}
               </p>
             </div>
 
-            {/* Size Selector */}
-            {hasSizes && (
+            {/* Variant Selector */}
+            {activeVariants.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-[var(--ink-muted)]">Ukuran</p>
+                <p className="text-xs font-semibold text-[var(--ink-muted)]">Varian</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {sizes.map((size) => (
+                  {activeVariants.map((v) => (
                     <button
-                      key={size}
+                      key={v.variantId}
                       type="button"
-                      onClick={() => setSelectedSize(size)}
+                      onClick={() => setSelectedVariantId(v.variantId)}
                       className={`min-h-11 rounded-lg border-2 px-4 py-1.5 text-sm font-medium transition-colors ${
-                        selectedSize === size
+                        selectedVariantId === v.variantId
                           ? "border-[var(--landing-blue)] bg-[var(--landing-blue)] text-white"
                           : "border-[var(--line-strong)] text-[var(--ink-secondary)] hover:border-[var(--landing-blue)] hover:text-[var(--landing-blue)]"
                       }`}
-                      aria-pressed={selectedSize === size}
+                      aria-pressed={selectedVariantId === v.variantId}
                     >
-                      {size}
+                      {v.sizeLabel ?? v.name}
                     </button>
                   ))}
                 </div>
@@ -232,7 +240,7 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
                 <p className="text-xs text-[var(--ink-muted)]">Estimasi</p>
                 <p className="mt-1 text-lg font-bold text-[var(--ink)]">
-                  {formatCurrency(numericPrice! * quantity)}
+                  {formatCurrency(resolvedPrice! * quantity)}
                 </p>
                 <p className="mt-1 text-xs text-[var(--ink-muted)]">
                   Belum termasuk proses pemesanan dan pembayaran.
@@ -295,7 +303,7 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                   type="button"
                   onClick={handleAddToCart}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2.5 text-sm font-bold text-[var(--landing-dark)] transition-colors hover:bg-[var(--landing-blue-light)]"
-                  aria-label={`Tambah ke Keranjang, ${quantity} ${product.name} ukuran ${selectedSize}`}
+                  aria-label={`Tambah ke Keranjang, ${quantity} ${product.name} varian ${selectedVariant?.name ?? selectedVariantId}`}
                 >
                   <ShoppingCart className="h-4 w-4" aria-hidden />
                   Tambah ke Keranjang
@@ -312,7 +320,9 @@ export function ProductDetail({ product }: { product: MerchProduct }) {
                     {addToCartDisabledReason}
                   </button>
                   <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                    Sistem pemesanan melalui akun PLP akan tersedia pada fase berikutnya.
+                    {addToCartDisabledReason === "Pemesanan belum dibuka"
+                      ? "Produk dan varian sedang disiapkan. Aktivasi pemesanan dilakukan setelah checkout tersedia."
+                      : "Sistem pemesanan melalui akun PLP akan tersedia pada fase berikutnya."}
                   </p>
                 </>
               )}

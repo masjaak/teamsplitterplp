@@ -166,20 +166,20 @@ describe("Quick View modal gallery contract", () => {
   });
 });
 
-describe("Quick View modal size selector contract", () => {
-  it("modal content renders size selector pills", () => {
-    expect(contentSource).toContain("selectedSize");
-    expect(contentSource).toContain("setSelectedSize");
+describe("Quick View modal variant selector contract", () => {
+  it("modal content renders variant selector pills", () => {
+    expect(contentSource).toContain("selectedVariantId");
+    expect(contentSource).toContain("setSelectedVariantId");
   });
 
-  it("size pills are keyboard accessible", () => {
+  it("variant pills are keyboard accessible", () => {
     expect(contentSource).toContain("merch-quick-view-size");
     expect(contentSource).toContain("onClick");
     expect(contentSource).toContain("selected");
   });
 
-  it("no-sizes fallback message shown when sizes empty", () => {
-    expect(contentSource).toContain("Informasi ukuran segera tersedia");
+  it("no-variants fallback message shown when variants empty", () => {
+    expect(contentSource).toContain("Varian belum tersedia");
   });
 });
 
@@ -202,7 +202,7 @@ describe("Quick View modal quantity selector contract", () => {
   it("quantity resets when modal opens new product", () => {
     expect(contentSource).toContain("useEffect");
     expect(contentSource).toContain("setQuantity");
-    expect(contentSource).toContain("setSelectedSize");
+    expect(contentSource).toContain("setSelectedVariantId");
   });
 
   it("estimate displays when priceAmount available", () => {
@@ -219,8 +219,8 @@ describe("Quick View modal CTA contract", () => {
 
   it("modal content has disabled state when cart not eligible", () => {
     const hasDisabledReason = contentSource.includes("Harga numerik belum tersedia")
-      || contentSource.includes("Pilih ukuran terlebih dahulu")
-      || contentSource.includes("Ukuran produk belum tersedia");
+      || contentSource.includes("Pilih varian terlebih dahulu")
+      || contentSource.includes("Varian belum tersedia");
     expect(hasDisabledReason).toBe(true);
     expect(contentSource).toContain("disabled");
   });
@@ -321,7 +321,7 @@ describe("Error isolation regression", () => {
 
   it("MerchQuickViewContent uses normalized product with nullish fallbacks", () => {
     expect(contentSource).toContain("normalized.images ??");
-    expect(contentSource).toContain("normalized.sizes ??");
+    expect(contentSource).toContain("product.variants");
   });
 
   it("MerchQuickViewContent wraps info column in nested error boundary", () => {

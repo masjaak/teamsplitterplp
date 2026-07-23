@@ -9,6 +9,15 @@ export interface MerchImage {
   alt: string;
 }
 
+export interface MerchVariant {
+  variantId: string;
+  name: string;
+  sizeLabel: string | null;
+  colorLabel: string | null;
+  resolvedPrice: number | null;
+  sortOrder: number;
+}
+
 export interface MerchProduct {
   id: string;
   slug: string;
@@ -25,7 +34,8 @@ export interface MerchProduct {
   priceLabel?: string;
   sizes?: string[];
   sizeGuide?: string;
-  variants?: Array<{ name: string; options: string[] }>;
+  variants?: MerchVariant[];
+  isOrderable?: boolean;
   materials?: string;
   careInstructions?: string;
   releaseLabel?: string;

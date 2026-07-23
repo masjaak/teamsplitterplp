@@ -6,12 +6,34 @@ import {
   getFeaturedProduct,
   type MerchProduct,
   type MerchImage,
+  type MerchVariant,
 } from "@/data/merch";
 
 function managedImageToMerchImage(
   img: { url: string | null; alt: string },
 ): MerchImage {
   return { src: img.url ?? "/merch/placeholder-generic.svg", alt: img.alt };
+}
+
+function managedVariantsToMerchVariants(
+  variants: Array<{
+    variantId: string;
+    name: string;
+    sizeLabel: string | null;
+    colorLabel: string | null;
+    resolvedPrice: number | null;
+    sortOrder: number;
+  }> | undefined,
+): MerchVariant[] | undefined {
+  if (!variants || variants.length === 0) return undefined;
+  return variants.map((v) => ({
+    variantId: v.variantId,
+    name: v.name,
+    sizeLabel: v.sizeLabel,
+    colorLabel: v.colorLabel,
+    resolvedPrice: v.resolvedPrice,
+    sortOrder: v.sortOrder,
+  }));
 }
 
 function managedToMerchProduct(p: any): MerchProduct {
@@ -31,6 +53,8 @@ function managedToMerchProduct(p: any): MerchProduct {
     priceLabel: p.priceLabel ?? null,
     sizes: p.sizeLabels ?? [],
     sizeGuide: p.sizeGuideText ?? null,
+    variants: managedVariantsToMerchVariants(p.variants),
+    isOrderable: p.isOrderable ?? false,
     materials: p.materials ?? null,
     careInstructions: p.careInstructions ?? null,
     productionNote: p.productionNote ?? null,

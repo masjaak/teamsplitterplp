@@ -46,6 +46,7 @@ import type * as memberDirectory from "../memberDirectory.js";
 import type * as memberDistributionProjection from "../memberDistributionProjection.js";
 import type * as memberLink from "../memberLink.js";
 import type * as merch from "../merch.js";
+import type * as merchVariants from "../merchVariants.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
 import type * as notificationActions from "../notificationActions.js";
@@ -128,6 +129,7 @@ declare const fullApi: ApiFromModules<{
   memberDistributionProjection: typeof memberDistributionProjection;
   memberLink: typeof memberLink;
   merch: typeof merch;
+  merchVariants: typeof merchVariants;
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
   notificationActions: typeof notificationActions;

@@ -170,12 +170,16 @@ export function MerchPage() {
         open={isCartOpen}
         onOpenChange={setIsCartOpen}
         items={cart.items}
+        validItems={cart.validItems}
+        staleItems={cart.staleItems}
         totalQuantity={cart.totalQuantity}
         subtotalAmount={cart.subtotalAmount}
         onIncrement={cart.incrementItem}
         onDecrement={cart.decrementItem}
         onRemove={cart.removeItem}
         onClear={cart.clearCart}
+        onUpdatePrice={cart.updatePriceSnapshot}
+        onMarkStale={cart.markStale}
       />
 
       {/* Coming Soon Info */}

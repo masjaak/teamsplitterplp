@@ -1,32 +1,39 @@
 import { Link } from "@tanstack/react-router";
-import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Trash2, X, AlertTriangle } from "lucide-react";
 import { useCallback } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CART_MIN_QUANTITY, CART_MAX_QUANTITY, formatCurrency } from "@/lib/use-merch-cart";
-import type { MerchCartItem } from "@/lib/use-merch-cart";
+import type { MerchCartItemV2 } from "@/lib/use-merch-cart";
 
 interface MerchCartDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  items: MerchCartItem[];
+  items: MerchCartItemV2[];
+  validItems: MerchCartItemV2[];
+  staleItems: MerchCartItemV2[];
   totalQuantity: number;
   subtotalAmount: number;
   onIncrement: (cartKey: string) => void;
   onDecrement: (cartKey: string) => void;
   onRemove: (cartKey: string) => void;
   onClear: () => void;
+  onUpdatePrice?: (cartKey: string, newPrice: number) => void;
+  onMarkStale?: (cartKey: string) => void;
 }
 
 export function MerchCartDrawer({
   open,
   onOpenChange,
   items,
+  validItems,
+  staleItems,
   totalQuantity,
   subtotalAmount,
   onIncrement,
   onDecrement,
   onRemove,
   onClear,
+  onUpdatePrice,
 }: MerchCartDrawerProps) {
   const isEmpty = items.length === 0;
 
@@ -82,8 +89,8 @@ export function MerchCartDrawer({
           ) : (
             <>
               <div className="merch-cart-drawer-items flex-1 overflow-y-auto px-4 py-3">
-                {items.map((item) => {
-                  const lineTotal = item.unitPriceAmount * item.quantity;
+                {validItems.map((item) => {
+                  const lineTotal = item.unitPriceAmountSnapshot * item.quantity;
                   return (
                     <div
                       key={item.cartKey}
@@ -91,19 +98,36 @@ export function MerchCartDrawer({
                     >
                       <div className="merch-cart-drawer-item-thumb h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-[var(--surface-frame)]">
                         <img
-                          src={item.coverUrl}
-                          alt={item.coverAlt}
+                          src={item.coverUrlSnapshot}
+                          alt={item.productNameSnapshot}
                           className="h-full w-full object-cover"
                           loading="lazy"
                         />
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <p className="truncate text-sm font-bold text-[var(--ink)]">
-                          {item.name}
+                          {item.productNameSnapshot}
                         </p>
                         <p className="text-xs text-[var(--ink-secondary)]">
-                          Ukuran: {item.selectedSize}
+                          {item.variantNameSnapshot}
+                          {item.sizeLabelSnapshot && ` — ${item.sizeLabelSnapshot}`}
+                          {item.colorLabelSnapshot && ` (${item.colorLabelSnapshot})`}
                         </p>
+                        {item.priceChanged && (
+                          <div className="flex items-center gap-1 rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-700">
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                            <span>Harga produk telah berubah.</span>
+                            {onUpdatePrice && (
+                              <button
+                                type="button"
+                                onClick={() => onUpdatePrice(item.cartKey, item.unitPriceAmountSnapshot)}
+                                className="ml-1 font-bold underline"
+                              >
+                                Perbarui Harga
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <p className="text-sm font-semibold text-[var(--ink)]">
                           {formatCurrency(lineTotal)}
                         </p>
@@ -138,7 +162,7 @@ export function MerchCartDrawer({
                             type="button"
                             onClick={() => onRemove(item.cartKey)}
                             className="merch-cart-remove-btn flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-red-50 hover:text-red-600"
-                            aria-label={`Hapus ${item.name} ukuran ${item.selectedSize}`}
+                            aria-label={`Hapus ${item.productNameSnapshot}`}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
                           </button>
@@ -147,6 +171,40 @@ export function MerchCartDrawer({
                     </div>
                   );
                 })}
+
+                {staleItems.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Perlu Diperiksa ({staleItems.length})
+                    </p>
+                    {staleItems.map((item) => (
+                      <div
+                        key={item.cartKey}
+                        className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2"
+                      >
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                            {item.productNameSnapshot}
+                          </p>
+                          <p className="text-xs text-amber-700">
+                            {item.sizeLabelSnapshot
+                              ? `Varian perlu diperiksa: ${item.sizeLabelSnapshot}`
+                              : "Varian perlu diperiksa"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onRemove(item.cartKey)}
+                          className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-red-50 hover:text-red-600"
+                          aria-label={`Hapus ${item.productNameSnapshot}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="merch-cart-drawer-summary border-t border-[var(--line)] px-4 py-4">
@@ -156,6 +214,11 @@ export function MerchCartDrawer({
                     {formatCurrency(subtotalAmount)}
                   </span>
                 </div>
+                {staleItems.length > 0 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    * {staleItems.length} item tidak termasuk subtotal karena varian perlu diperiksa.
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-[var(--ink-muted)]">
                   Harga dan ketersediaan akan diperiksa kembali saat checkout tersedia.
                 </p>

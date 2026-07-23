@@ -1314,7 +1314,7 @@ function LandingMerchShowcase({
       </div>
 
       <MerchQuickViewModal
-        product={quickViewProduct}
+        product={quickViewProduct as MerchProduct | null}
         open={quickViewProduct !== null}
         onOpenChange={(open) => { if (!open) setQuickViewProduct(null); }}
       />

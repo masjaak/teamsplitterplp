@@ -88,9 +88,9 @@ describe("Quick View query state machine contract", () => {
     expect(modalSource).toContain("!product");
   });
 
-  it("modal shows loading state", () => {
-    const hasLoading = modalSource.includes("Loading") || modalSource.includes("Memuat");
-    expect(hasLoading).toBe(true);
+  it("modal has no intermediate loading state", () => {
+    expect(modalSource).not.toContain("Loading");
+    expect(modalSource).not.toContain("Memuat");
   });
 
   it("modal content shows not-found state", () => {
@@ -99,7 +99,11 @@ describe("Quick View query state machine contract", () => {
 });
 
 describe("Cart data contract", () => {
-  it("uses correct storage key", () => {
+  it("uses v2 storage key", () => {
+    expect(hookSource).toContain("plp_merch_cart_v2");
+  });
+
+  it("legacy v1 storage key referenced for migration", () => {
     expect(hookSource).toContain("plp_merch_cart_v1");
   });
 
@@ -111,13 +115,21 @@ describe("Cart data contract", () => {
     expect(hookSource).toContain("CART_MAX_QUANTITY");
   });
 
-  it("cart item has required fields", () => {
+  it("cart item has required v2 fields", () => {
     expect(hookSource).toContain("cartKey");
-    expect(hookSource).toContain("slug");
-    expect(hookSource).toContain("name");
-    expect(hookSource).toContain("selectedSize");
-    expect(hookSource).toContain("unitPriceAmount");
+    expect(hookSource).toContain("productId");
+    expect(hookSource).toContain("variantId");
+    expect(hookSource).toContain("productNameSnapshot");
+    expect(hookSource).toContain("variantNameSnapshot");
+    expect(hookSource).toContain("unitPriceAmountSnapshot");
     expect(hookSource).toContain("addedAt");
+    expect(hookSource).toContain("stale");
+    expect(hookSource).toContain("priceChanged");
+  });
+
+  it("v2 cart merge uses productId + variantId as key", () => {
+    expect(hookSource).toContain("getCartKeyV2");
+    expect(hookSource).toContain("::");
   });
 
   it("cart item does NOT store Convex storage IDs", () => {
@@ -125,10 +137,6 @@ describe("Cart data contract", () => {
     expect(hookSource).not.toContain("_id");
   });
 
-  it("cart merge uses product slug + size as key", () => {
-    const hasKey = hookSource.includes("getCartKey") || hookSource.includes("cartKey");
-    expect(hasKey).toBe(true);
-  });
 });
 
 describe("Cart hydration safety contract", () => {
@@ -228,12 +236,12 @@ describe("Add to Cart from Quick View contract", () => {
     expect(contentSource).toContain("Harga numerik belum tersedia");
   });
 
-  it("Add to Cart is disabled without size selection", () => {
-    expect(contentSource).toContain("Pilih ukuran terlebih dahulu");
+  it("Add to Cart is disabled without variant selection", () => {
+    expect(contentSource).toContain("Pilih varian terlebih dahulu");
   });
 
-  it("Add to Cart is disabled when no sizes configured", () => {
-    expect(contentSource).toContain("Ukuran produk belum tersedia");
+  it("Add to Cart is disabled when no variants configured", () => {
+    expect(contentSource).toContain("Varian belum tersedia");
   });
 
   it("Add to Cart does not allow add based only on priceLabel", () => {
@@ -260,13 +268,13 @@ describe("Product Detail cart contract", () => {
     expect(hasCart).toBe(true);
   });
 
-  it("ProductDetail requires size for add to cart", () => {
-    const hasSizeSelect = detailSource.includes("selectedSize") || detailSource.includes("Pilih ukuran");
-    expect(hasSizeSelect).toBe(true);
+  it("ProductDetail requires variant for add to cart", () => {
+    const hasVariantSelect = detailSource.includes("selectedVariantId") || detailSource.includes("Pilih varian");
+    expect(hasVariantSelect).toBe(true);
   });
 
   it("ProductDetail requires numeric price for add to cart", () => {
-    expect(detailSource).toContain("numericPrice");
+    expect(detailSource).toContain("hasNumericPrice");
   });
 });
 

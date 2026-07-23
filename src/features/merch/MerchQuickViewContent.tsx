@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import type { MerchProduct } from "@/data/merch";
+import type { MerchProduct, MerchVariant } from "@/data/merch";
 import { useMerchCart } from "@/lib/use-merch-cart";
 import { MerchModalErrorBoundary } from "./MerchModalErrorBoundary";
 
@@ -12,61 +12,6 @@ const STATUS_LABEL: Record<string, string> = {
   preview: "Preview",
 };
 
-interface QuickViewProduct {
-  name: string;
-  category: string;
-  status: string;
-  shortDescription: string;
-  description?: string;
-  price?: number;
-  priceLabel?: string | null;
-  images?: Array<{ src: string; alt: string }>;
-  coverUrl?: string;
-  coverAlt?: string;
-  sizes?: string[];
-  sizeGuide?: string | null;
-  materials?: string | null;
-  careInstructions?: string | null;
-  productionNote?: string | null;
-  slug?: string;
-}
-
-function normalizeProduct(p: MerchProduct | QuickViewProduct): QuickViewProduct {
-  if ("images" in p && p.images && p.images.length > 0) {
-    return p as QuickViewProduct;
-  }
-  const qv = p as QuickViewProduct;
-  if (qv.coverUrl) {
-    return {
-      ...qv,
-      images: [{ src: qv.coverUrl, alt: qv.coverAlt ?? qv.name }],
-    };
-  }
-  return qv;
-}
-
-function formatPrice(label: string): string {
-  const trimmed = label.trim().toLowerCase();
-  if (trimmed === "harga akan diumumkan" || trimmed.includes("diumumkan")) return label;
-  const match = label.match(/(\d[\d.,]*)/);
-  if (!match) return label;
-  const num = parseFloat(match[1].replace(/\./g, "").replace(/,/g, "."));
-  if (isNaN(num)) return label;
-  return label.replace(
-    match[1],
-    new Intl.NumberFormat("id-ID").format(Math.round(num)),
-  );
-}
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
 const QUANTITY_MIN = 1;
 const QUANTITY_MAX = 10;
 
@@ -74,53 +19,65 @@ export function MerchQuickViewContent({
   product,
   onOpenChange,
 }: {
-  product: MerchProduct | QuickViewProduct;
+  product: MerchProduct;
   onOpenChange: (open: boolean) => void;
 }) {
   const [imgFailed, setImgFailed] = useState<Record<number, boolean>>({});
   const [selectedImage, setSelectedImage] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(QUANTITY_MIN);
   const cart = useMerchCart();
 
   useEffect(() => {
     setSelectedImage(0);
     setImgFailed({});
-    setSelectedSize(null);
+    setSelectedVariantId(null);
     setQuantity(QUANTITY_MIN);
   }, [product]);
 
+  const activeVariants = useMemo(() => {
+    if (!product.variants) return [];
+    return product.variants
+      .filter((v) => v.resolvedPrice !== null)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [product.variants]);
+
+  const selectedVariant = useMemo(() => {
+    if (!selectedVariantId) return null;
+    return activeVariants.find((v) => v.variantId === selectedVariantId) ?? null;
+  }, [activeVariants, selectedVariantId]);
+
+  const resolvedPrice = selectedVariant?.resolvedPrice ?? product.price ?? null;
+
   const handleAddToCart = useCallback(() => {
-    const normalized = normalizeProduct(product);
-    const numericPrice = normalized.price;
-    const size = selectedSize;
-    if (!numericPrice || numericPrice <= 0) return;
-    if (!size) return;
+    if (!selectedVariant) return;
+    if (resolvedPrice === null || resolvedPrice <= 0) return;
 
     cart.addItem({
-      slug: normalized.slug ?? "",
-      name: normalized.name,
-      coverUrl: normalized.coverUrl ?? normalized.images?.[0]?.src ?? "",
-      coverAlt: normalized.coverAlt ?? normalized.images?.[0]?.alt ?? normalized.name,
-      selectedSize: size,
+      productId: product.slug,
+      variantId: selectedVariant.variantId,
+      slug: product.slug,
+      productNameSnapshot: product.name,
+      variantNameSnapshot: selectedVariant.name,
+      sizeLabelSnapshot: selectedVariant.sizeLabel,
+      colorLabelSnapshot: selectedVariant.colorLabel,
+      skuSnapshot: selectedVariant.variantId,
       quantity,
-      unitPriceAmount: numericPrice,
+      unitPriceAmountSnapshot: resolvedPrice,
+      coverUrlSnapshot: product.images?.[0]?.src ?? "",
     });
 
     onOpenChange(false);
     toast.success("Produk ditambahkan ke keranjang");
-  }, [product, selectedSize, quantity, cart, onOpenChange]);
+  }, [product, selectedVariant, resolvedPrice, quantity, cart, onOpenChange]);
 
-  const normalized = normalizeProduct(product);
+  const normalized = product;
   const images = normalized.images ?? [];
   const imageCount = images.length;
   const hasMultiple = imageCount > 1;
   const currentImage = images[selectedImage];
   const showImage = currentImage && !imgFailed[selectedImage];
   const productSlug = normalized.slug ?? ("slug" in product ? (product as any).slug : undefined);
-  const sizes = normalized.sizes ?? [];
-
-  const hasNoSizesConfigured = sizes.length === 0;
 
   const goTo = useCallback((index: number) => {
     setSelectedImage(Math.max(0, Math.min(index, imageCount - 1)));
@@ -146,20 +103,26 @@ export function MerchQuickViewContent({
 
   const notFound = !normalized.name || normalized.shortDescription === undefined;
 
-  const formattedPrice = normalized.priceLabel ? formatPrice(normalized.priceLabel) : null;
-  const numericPrice = normalized.price;
-  const showEstimate = numericPrice !== undefined && numericPrice > 0;
-  const canAddToCart = numericPrice !== undefined && numericPrice > 0 && selectedSize !== null && !hasNoSizesConfigured;
+  const formattedPrice = normalized.priceLabel ? normalized.priceLabel : null;
+  const numericPrice = resolvedPrice;
+  const showEstimate = numericPrice !== null && numericPrice > 0;
+  const canAddToCart =
+    numericPrice !== null &&
+    numericPrice > 0 &&
+    selectedVariantId !== null &&
+    activeVariants.length > 0 &&
+    (product.isOrderable ?? false);
 
   const decQuantity = () => setQuantity((q) => Math.max(QUANTITY_MIN, q - 1));
   const incQuantity = () => setQuantity((q) => Math.min(QUANTITY_MAX, q + 1));
 
   const addToCartDisabledReason = useMemo<string>(() => {
-    if (!numericPrice || numericPrice <= 0) return "Harga numerik belum tersedia";
-    if (hasNoSizesConfigured) return "Ukuran produk belum tersedia";
-    if (!selectedSize) return "Pilih ukuran terlebih dahulu";
+    if (!(product.isOrderable ?? false)) return "Pemesanan belum dibuka";
+    if (numericPrice === null || numericPrice <= 0) return "Harga numerik belum tersedia";
+    if (activeVariants.length === 0) return "Varian belum tersedia";
+    if (!selectedVariantId) return "Pilih varian terlebih dahulu";
     return "";
-  }, [numericPrice, hasNoSizesConfigured, selectedSize]);
+  }, [product.isOrderable, numericPrice, activeVariants.length, selectedVariantId]);
 
   if (notFound) {
     return (
@@ -272,31 +235,45 @@ export function MerchQuickViewContent({
           )}
 
           <div className="merch-quick-view-detail-row">
-            <span className="merch-quick-view-detail-label">Ukuran</span>
-            {sizes.length > 0 ? (
+            <span className="merch-quick-view-detail-label">Varian</span>
+            {activeVariants.length > 0 ? (
               <div className="merch-quick-view-sizes">
-                {sizes.map((size) => (
+                {activeVariants.map((v) => (
                   <button
-                    key={size}
+                    key={v.variantId}
                     type="button"
-                    onClick={() => setSelectedSize(size)}
-                    className={`merch-quick-view-size ${selectedSize === size ? "selected" : ""}`}
-                    aria-pressed={selectedSize === size}
-                    aria-label={`Ukuran ${size}`}
+                    onClick={() => setSelectedVariantId(v.variantId)}
+                    className={`merch-quick-view-size ${selectedVariantId === v.variantId ? "selected" : ""}`}
+                    aria-pressed={selectedVariantId === v.variantId}
+                    aria-label={`Varian ${v.name}`}
                   >
-                    {size}
+                    {v.sizeLabel ?? v.name}
                   </button>
                 ))}
               </div>
             ) : (
               <span className="merch-quick-view-detail-value text-xs text-[var(--ink-muted)]">
-                Informasi ukuran segera tersedia
+                Varian belum tersedia
               </span>
             )}
             <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              Pilihan ukuran ini belum mengirim pesanan.
+              Pilihan varian ini belum mengirim pesanan.
             </p>
           </div>
+
+          {numericPrice !== null && numericPrice > 0 && (
+            <div className="merch-quick-view-detail-row">
+              <span className="merch-quick-view-detail-label">Harga Varian</span>
+              <span className="merch-quick-view-detail-value">
+                {new Intl.NumberFormat("id-ID", {
+                  style: "currency",
+                  currency: "IDR",
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                }).format(numericPrice)}
+              </span>
+            </div>
+          )}
 
           <div className="merch-quick-view-detail-row">
             <span className="merch-quick-view-detail-label">Jumlah</span>
@@ -330,7 +307,12 @@ export function MerchQuickViewContent({
               <span className="merch-quick-view-detail-label">Estimasi</span>
               <div>
                 <span className="merch-quick-view-detail-value">
-                  {formatCurrency(numericPrice! * quantity)}
+                  {new Intl.NumberFormat("id-ID", {
+                    style: "currency",
+                    currency: "IDR",
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                  }).format(numericPrice! * quantity)}
                 </span>
                 <p className="text-[11px] text-[var(--ink-muted)]">
                   Belum termasuk proses pemesanan dan pembayaran.
@@ -378,7 +360,7 @@ export function MerchQuickViewContent({
                 type="button"
                 onClick={handleAddToCart}
                 className="merch-quick-view-cta-btn merch-quick-view-cta-btn--primary"
-                aria-label={`Tambah ke Keranjang, ${quantity} ${normalized.name} ukuran ${selectedSize}`}
+                aria-label={`Tambah ke Keranjang, ${quantity} ${normalized.name} varian ${selectedVariant?.name ?? selectedVariantId}`}
               >
                 <ShoppingCart className="h-4 w-4" aria-hidden />
                 Tambah ke Keranjang
@@ -395,7 +377,9 @@ export function MerchQuickViewContent({
                 {addToCartDisabledReason}
               </button>
               <p className="merch-quick-view-cta-note">
-                Pemesanan melalui akun Pak Login Pak akan tersedia pada fase berikutnya.
+                {addToCartDisabledReason === "Pemesanan belum dibuka"
+                  ? "Produk dan varian sedang disiapkan. Aktivasi pemesanan dilakukan setelah checkout tersedia."
+                  : "Pemesanan melalui akun Pak Login Pak akan tersedia pada fase berikutnya."}
               </p>
             </div>
           )}
