@@ -1455,6 +1455,7 @@ export default defineSchema({
     landingSortOrder: v.optional(v.number()),
     archivedAt: v.optional(v.number()),
     createdAt: v.number(),
+    isOrderable: v.optional(v.boolean()),
     updatedAt: v.number(),
     createdBy: v.optional(v.string()),
     updatedBy: v.optional(v.string()),
@@ -1464,7 +1465,8 @@ export default defineSchema({
     .index("by_isFeatured", ["isFeatured"])
     .index("by_category", ["category"])
     .index("by_sortOrder", ["sortOrder"])
-    .index("by_showOnLanding", ["showOnLanding"]),
+    .index("by_showOnLanding", ["showOnLanding"])
+    .index("by_isOrderable", ["isOrderable"]),
 
   merchProductImages: defineTable({
     productId: v.id("merchProducts"),
@@ -1478,11 +1480,32 @@ export default defineSchema({
     .index("by_productId", ["productId"])
     .index("by_productId_role_sortOrder", ["productId", "role", "sortOrder"]),
 
+  // Phase 2A.2 — Product variants with SKU, price, activity state, and sort order.
+  merchProductVariants: defineTable({
+    productId: v.id("merchProducts"),
+    sku: v.string(),
+    name: v.string(),
+    sizeLabel: v.optional(v.string()),
+    colorLabel: v.optional(v.string()),
+    priceAmount: v.optional(v.number()),
+    isActive: v.boolean(),
+    sortOrder: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.optional(v.string()),
+    updatedBy: v.optional(v.string()),
+  })
+    .index("by_productId", ["productId"])
+    .index("by_productId_sortOrder", ["productId", "sortOrder"])
+    .index("by_sku", ["sku"])
+    .index("by_productId_isActive_sortOrder", ["productId", "isActive", "sortOrder"]),
+
   // Singleton for managed catalog activation state.
   merchSettings: defineTable({
     sourceMode: v.union(v.literal("static_fallback"), v.literal("managed")),
     landingAutoplayEnabled: v.optional(v.boolean()),
     landingAutoplayIntervalMs: v.optional(v.number()),
+    orderingMode: v.optional(v.string()),
     updatedAt: v.number(),
     updatedBy: v.optional(v.string()),
   }),

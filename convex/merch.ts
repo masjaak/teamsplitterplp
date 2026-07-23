@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import { getPublicVariantsByProduct, getOrderabilityReadiness } from "./merchVariants";
 
 type MerchProductDoc = Doc<"merchProducts">;
 type MerchProductImageDoc = Doc<"merchProductImages">;
@@ -166,6 +167,7 @@ export const getPublicLandingSettings = query({
       sourceMode: settings?.sourceMode ?? "static_fallback",
       landingAutoplayEnabled: settings?.landingAutoplayEnabled ?? true,
       landingAutoplayIntervalMs: settings?.landingAutoplayIntervalMs ?? 6000,
+      orderingMode: settings?.orderingMode ?? "disabled",
     };
   },
 });
@@ -202,6 +204,16 @@ async function buildPublicProduct(
 
   const coverUrl = resolvedImages.find((img) => img.role === "cover")?.url ?? null;
 
+  const activeVariants = await getPublicVariantsByProduct(ctx, product._id);
+  const isOrderable = !!(
+    product.isOrderable &&
+    product.isVisible &&
+    !product.archivedAt &&
+    product.status === "available" &&
+    coverUrl &&
+    activeVariants.length > 0
+  );
+
   return {
     slug: product.slug,
     name: product.name,
@@ -220,6 +232,8 @@ async function buildPublicProduct(
     productionNote: product.productionNote ?? null,
     isFeatured: product.isFeatured,
     sortOrder: product.sortOrder,
+    isOrderable,
+    variants: activeVariants,
     coverUrl,
     images: resolvedImages.map((img) => ({
       url: img.url,
@@ -473,6 +487,9 @@ export const updateProduct = mutation({
     if (args.status !== undefined) {
       assertStatus(args.status);
       patch.status = args.status;
+      if (existing.isOrderable && args.status !== "available") {
+        patch.isOrderable = undefined;
+      }
     }
 
     if (args.shortDescription !== undefined) {
@@ -573,8 +590,13 @@ export const setVisibility = mutation({
     }
 
     const patch: Record<string, unknown> = { isVisible, updatedAt: Date.now(), updatedBy: session.label };
-    if (!isVisible && product.showOnLanding) {
-      patch.showOnLanding = undefined;
+    if (!isVisible) {
+      if (product.showOnLanding) {
+        patch.showOnLanding = undefined;
+      }
+      if (product.isOrderable) {
+        patch.isOrderable = undefined;
+      }
     }
 
     await ctx.db.patch(id, patch);
@@ -671,6 +693,7 @@ export const archiveProduct = mutation({
       isVisible: false,
       isFeatured: false,
       showOnLanding: undefined,
+      isOrderable: undefined,
       updatedAt: now,
       updatedBy: session.label,
     });
@@ -843,13 +866,68 @@ export const removeImage = mutation({
         .collect();
       if (remainingCovers.length === 0) {
         const product = await ctx.db.get(image.productId);
-        if (product && product.showOnLanding) {
-          await ctx.db.patch(image.productId, { showOnLanding: undefined, updatedAt: Date.now(), updatedBy: session.label });
+        if (product) {
+          const patch: Record<string, unknown> = { updatedAt: Date.now(), updatedBy: session.label };
+          if (product.showOnLanding) patch.showOnLanding = undefined;
+          if (product.isOrderable) patch.isOrderable = undefined;
+          await ctx.db.patch(image.productId, patch);
         }
       }
     }
 
     return { ok: true };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Orderability
+// ---------------------------------------------------------------------------
+
+export const setProductOrderable = mutation({
+  args: {
+    adminToken: v.string(),
+    id: v.id("merchProducts"),
+    isOrderable: v.boolean(),
+  },
+  handler: async (ctx, { adminToken, id, isOrderable }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const product = await ctx.db.get(id);
+    if (!product) throw new ConvexError("Produk tidak ditemukan.");
+
+    if (isOrderable) {
+      const readiness = await getOrderabilityReadiness(ctx, id);
+      if (!readiness.ok) {
+        throw new ConvexError(readiness.reasons.join(" "));
+      }
+    }
+
+    await ctx.db.patch(id, {
+      isOrderable: isOrderable || undefined,
+      updatedAt: Date.now(),
+      updatedBy: session.label,
+    });
+
+    return { ok: true, isOrderable };
+  },
+});
+
+export const setOrderingMode = mutation({
+  args: {
+    adminToken: v.string(),
+    orderingMode: v.union(v.literal("disabled"), v.literal("request_order")),
+  },
+  handler: async (ctx, { adminToken, orderingMode }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const existing = await ctx.db.query("merchSettings").first();
+    const now = Date.now();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, { orderingMode, updatedAt: now, updatedBy: session.label });
+    } else {
+      await ctx.db.insert("merchSettings", { orderingMode, sourceMode: "static_fallback", updatedAt: now, updatedBy: session.label });
+    }
+
+    return { ok: true, orderingMode };
   },
 });
 
@@ -1085,6 +1163,7 @@ export const getAdminSettings = query({
       sourceMode: settings?.sourceMode ?? "static_fallback",
       landingAutoplayEnabled: settings?.landingAutoplayEnabled ?? true,
       landingAutoplayIntervalMs: settings?.landingAutoplayIntervalMs ?? 6000,
+      orderingMode: settings?.orderingMode ?? "disabled",
     };
   },
 });
