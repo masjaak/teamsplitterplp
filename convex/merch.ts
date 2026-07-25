@@ -911,26 +911,6 @@ export const setProductOrderable = mutation({
   },
 });
 
-export const setOrderingMode = mutation({
-  args: {
-    adminToken: v.string(),
-    orderingMode: v.union(v.literal("disabled"), v.literal("request_order")),
-  },
-  handler: async (ctx, { adminToken, orderingMode }) => {
-    const session = await requireAdmin(ctx, adminToken);
-    const existing = await ctx.db.query("merchSettings").first();
-    const now = Date.now();
-
-    if (existing) {
-      await ctx.db.patch(existing._id, { orderingMode, updatedAt: now, updatedBy: session.label });
-    } else {
-      await ctx.db.insert("merchSettings", { orderingMode, sourceMode: "static_fallback", updatedAt: now, updatedBy: session.label });
-    }
-
-    return { ok: true, orderingMode };
-  },
-});
-
 // ---------------------------------------------------------------------------
 // Homepage Showcase
 // ---------------------------------------------------------------------------

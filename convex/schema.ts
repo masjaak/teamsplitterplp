@@ -1509,4 +1509,58 @@ export default defineSchema({
     updatedAt: v.number(),
     updatedBy: v.optional(v.string()),
   }),
+
+  // ---------------------------------------------------------------------------
+  // Phase 2A.3 — Checkout and Submit Order Request
+  // Additive tables. No existing data is affected.
+  // ---------------------------------------------------------------------------
+
+  merchOrders: defineTable({
+    orderNumber: v.string(),
+    ownerSubject: v.string(),
+    profileId: v.optional(v.id("profiles")),
+    status: v.string(),
+    currency: v.string(),
+    subtotalAmount: v.number(),
+    totalAmount: v.number(),
+    totalQuantity: v.number(),
+    lineCount: v.number(),
+    contactName: v.string(),
+    contactPhone: v.string(),
+    customerNote: v.optional(v.string()),
+    idempotencyKey: v.string(),
+    submittedAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_orderNumber", ["orderNumber"])
+    .index("by_owner_submittedAt", ["ownerSubject", "submittedAt"])
+    .index("by_owner_idempotencyKey", ["ownerSubject", "idempotencyKey"])
+    .index("by_status_submittedAt", ["status", "submittedAt"]),
+
+  merchOrderItems: defineTable({
+    orderId: v.id("merchOrders"),
+    productId: v.id("merchProducts"),
+    variantId: v.id("merchProductVariants"),
+    productSlugSnapshot: v.string(),
+    productNameSnapshot: v.string(),
+    variantNameSnapshot: v.string(),
+    sizeLabelSnapshot: v.optional(v.string()),
+    colorLabelSnapshot: v.optional(v.string()),
+    skuSnapshot: v.string(),
+    unitPriceAmount: v.number(),
+    quantity: v.number(),
+    lineTotalAmount: v.number(),
+    coverUrlSnapshot: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_orderId", ["orderId"]),
+
+  merchOrderEvents: defineTable({
+    orderId: v.id("merchOrders"),
+    eventType: v.string(),
+    actorSubject: v.string(),
+    actorRole: v.string(),
+    metadata: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_orderId_createdAt", ["orderId", "createdAt"]),
 });

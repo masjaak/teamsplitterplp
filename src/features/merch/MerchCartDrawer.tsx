@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Minus, Plus, ShoppingCart, Trash2, X, AlertTriangle } from "lucide-react";
-import { useCallback } from "react";
+import { Minus, Plus, ShoppingCart, Trash2, X, AlertTriangle, LogIn, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CART_MIN_QUANTITY, CART_MAX_QUANTITY, formatCurrency } from "@/lib/use-merch-cart";
 import type { MerchCartItemV2 } from "@/lib/use-merch-cart";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useConvexAuth } from "convex/react";
 
 interface MerchCartDrawerProps {
   open: boolean;
@@ -36,6 +39,12 @@ export function MerchCartDrawer({
   onUpdatePrice,
 }: MerchCartDrawerProps) {
   const isEmpty = items.length === 0;
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const publicSettings = useQuery(api.merch.getPublicLandingSettings);
+  const orderingMode = publicSettings?.orderingMode ?? "disabled";
+  const orderingEnabled = orderingMode === "request_order";
+  const hasStaleItems = staleItems.length > 0;
+  const hasValidItems = validItems.length > 0;
 
   const handleClose = useCallback(() => onOpenChange(false), [onOpenChange]);
 
@@ -223,15 +232,51 @@ export function MerchCartDrawer({
                   Harga dan ketersediaan akan diperiksa kembali saat checkout tersedia.
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    disabled
-                    className="merch-cart-drawer-checkout-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] text-sm font-bold text-[var(--ink-muted)]"
-                    aria-disabled="true"
-                    aria-label="Checkout Belum Tersedia"
-                  >
-                    Checkout Belum Tersedia
-                  </button>
+                  {orderingEnabled ? (
+                    <>
+                      {!isAuthenticated ? (
+                        <Link
+                          to="/sign-in"
+                          search={{ redirect_url: "/merch/checkout" } as any}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-blue)] text-sm font-bold text-[var(--landing-dark)]"
+                        >
+                          <LogIn className="h-4 w-4" />
+                          Masuk untuk Melanjutkan
+                        </Link>
+                      ) : hasStaleItems || !hasValidItems ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled
+                            className="merch-cart-drawer-checkout-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] text-sm font-bold text-[var(--ink-muted)]"
+                          >
+                            Periksa kembali varian di keranjang.
+                          </button>
+                        </>
+                      ) : (
+                        <Link
+                          to="/merch/checkout"
+                          onClick={handleClose}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--action)] text-sm font-bold text-white hover:bg-[var(--action-hover)]"
+                        >
+                          Lanjut ke Checkout
+                          <ChevronRight className="h-4 w-4" />
+                        </Link>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled
+                        className="merch-cart-drawer-checkout-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] text-sm font-bold text-[var(--ink-muted)]"
+                        aria-disabled="true"
+                        aria-label="Pemesanan Belum Dibuka"
+                      >
+                        Pemesanan Belum Dibuka
+                      </button>
+                    </>
+                  )}
                   <p className="text-center text-[11px] text-[var(--ink-muted)]">
                     Checkout dan pemesanan akan tersedia pada tahap berikutnya.
                   </p>
