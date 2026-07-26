@@ -28,9 +28,14 @@ describe("Stage 4.2 admin-selected community invite policy", () => {
     ).toEqual({ allowed: false, reason: "limit" });
   });
 
-  it("normalizes missing and legacy zero limits without changing a valid maximum", () => {
-    expect(normalizeCommunityInviteMaxRecipients(undefined)).toBe(50);
-    expect(normalizeCommunityInviteMaxRecipients(0)).toBe(50);
+  it.each([undefined, 0, -1, Number.NaN, 1.5, 201])(
+    "normalizes invalid legacy maximum %s to 50",
+    (maximum) => {
+      expect(normalizeCommunityInviteMaxRecipients(maximum)).toBe(50);
+    },
+  );
+
+  it("preserves a valid positive maximum", () => {
     expect(normalizeCommunityInviteMaxRecipients(40)).toBe(40);
   });
 

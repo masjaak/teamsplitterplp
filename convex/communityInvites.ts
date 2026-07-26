@@ -17,10 +17,13 @@ export type CommunityInviteCampaignState = (typeof COMMUNITY_INVITE_CAMPAIGN_STA
 export type CommunityInviteGateMode = "disabled" | "controlled_test" | "production_enabled";
 export type CommunityInviteRecipientPolicy = "controlled_allowlist" | "admin_selected";
 export const DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS = 50;
+const MAX_SAFE_COMMUNITY_INVITE_RECIPIENTS = 200;
 
 export function normalizeCommunityInviteMaxRecipients(value: number | undefined) {
-  const maximum = Math.floor(value ?? DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS);
-  return Number.isFinite(maximum) && maximum > 0
+  const maximum = value ?? DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS;
+  return Number.isSafeInteger(maximum) &&
+    maximum > 0 &&
+    maximum <= MAX_SAFE_COMMUNITY_INVITE_RECIPIENTS
     ? maximum
     : DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS;
 }
