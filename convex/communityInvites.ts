@@ -15,6 +15,7 @@ export const COMMUNITY_INVITE_CAMPAIGN_STATES = [
 
 export type CommunityInviteCampaignState = (typeof COMMUNITY_INVITE_CAMPAIGN_STATES)[number];
 export type CommunityInviteGateMode = "disabled" | "controlled_test" | "production_enabled";
+export type CommunityInviteRecipientPolicy = "controlled_allowlist" | "admin_selected";
 
 const campaignTransitions: Record<
   CommunityInviteCampaignState,
@@ -159,12 +160,14 @@ export function nextCommunityInviteBatch<T>(recipients: readonly T[], batchSize:
 
 export function resolveCommunityInviteGate({
   mode,
+  recipientPolicy = "controlled_allowlist",
   allowedProfileIds,
   selectedProfileIds,
   recipientCount,
   maximumRecipients,
 }: {
   mode: CommunityInviteGateMode;
+  recipientPolicy?: CommunityInviteRecipientPolicy;
   allowedProfileIds: string[];
   selectedProfileIds: string[];
   recipientCount: number;
@@ -173,7 +176,12 @@ export function resolveCommunityInviteGate({
   if (mode === "disabled") return { allowed: false as const, reason: "disabled" as const };
   if (recipientCount < 1) return { allowed: false as const, reason: "empty" as const };
   if (recipientCount > maximumRecipients) return { allowed: false as const, reason: "limit" as const };
-  if (mode === "controlled_test") {
+  if (recipientPolicy === "admin_selected") {
+    if (selectedProfileIds.length !== recipientCount || selectedProfileIds.length === 0) {
+      return { allowed: false as const, reason: "admin_selection_required" as const };
+    }
+  }
+  if (mode === "controlled_test" && recipientPolicy === "controlled_allowlist") {
     const allowed = new Set(allowedProfileIds);
     if (
       selectedProfileIds.length !== recipientCount ||

@@ -8,6 +8,12 @@ export const MEMBER_STATUSES = [
 
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 export type MemberVerificationState = MemberStatus | "needs_update";
+export type EffectiveAccessTier =
+  | "anonymous"
+  | "pending_review"
+  | "verified_member"
+  | "admin"
+  | "blocked";
 
 export type MemberStatusProfile = {
   memberStatus?: string | null;
@@ -118,6 +124,24 @@ export function isLegacyVerifiedProfile(profile: MemberStatusProfile | null | un
 export function canAccessMemberFeature(profile: MemberStatusProfile | null | undefined): boolean {
   if (profile?.moderationStatus === "blocked") return false;
   return storedMemberStatus(profile) === "verified_member";
+}
+
+export function getEffectiveAccessTier(
+  profile: MemberStatusProfile | null | undefined,
+  isAdmin = false,
+): EffectiveAccessTier {
+  if (!profile) return "anonymous";
+  if (
+    profile.moderationStatus === "blocked" ||
+    profile.moderationStatus === "security_review" ||
+    profile.memberStatus === "rejected" ||
+    profile.memberStatus === "banned"
+  ) {
+    return "blocked";
+  }
+  if (isAdmin) return "admin";
+  if (profile.memberStatus === "verified_member") return "verified_member";
+  return "pending_review";
 }
 
 export function needsDomisili(profile: MemberStatusProfile | null | undefined): boolean {

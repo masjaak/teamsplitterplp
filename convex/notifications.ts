@@ -155,7 +155,7 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   const canReceive =
     input.type === "community_invite"
       ? evaluateCommunityInviteRecipient(profile).status === "eligible"
-      : input.type === "verification" && input.sourceType === "join_claim"
+      : input.type === "verification"
         ? canReceiveVerificationNotification(profile)
         : isEligibleMemberProfile(profile);
   if (!canReceive) {

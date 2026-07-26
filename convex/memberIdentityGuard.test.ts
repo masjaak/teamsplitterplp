@@ -40,6 +40,16 @@ const MEMBER_OWNED_FUNCTIONS: MemberOwnedFunction[] = [
   { file: "playerHistory.ts", name: "logCalendarEngagement", kind: "mutation" },
 ];
 
+const VERIFIED_MEMBER_FUNCTIONS: MemberOwnedFunction[] = [
+  { file: "attendance.ts", name: "getMyAttendance", kind: "query" },
+  { file: "attendance.ts", name: "selfCheckIn", kind: "mutation" },
+  { file: "tournamentResponses.ts", name: "getMyResponse", kind: "query" },
+  { file: "tournamentResponses.ts", name: "setMyResponse", kind: "mutation" },
+  { file: "tournamentResponses.ts", name: "clearMyResponse", kind: "mutation" },
+  { file: "playerHistory.ts", name: "getPlayerHistory", kind: "query" },
+  { file: "playerHistory.ts", name: "getPlayerHistoryPage", kind: "query" },
+];
+
 function readConvexFile(file: string) {
   return readFileSync(resolve(HERE, file), "utf-8");
 }
@@ -89,10 +99,20 @@ describe("member-owned Convex functions derive identity server-side", () => {
   it.each(MEMBER_OWNED_FUNCTIONS)("$file:$name requires server-derived identity", (target) => {
     const body = extractExportedFunction(readConvexFile(target.file), target);
     const guard =
-      target.file === "tournamentParticipation.ts"
+      VERIFIED_MEMBER_FUNCTIONS.some(
+        (verified) => verified.file === target.file && verified.name === target.name,
+      )
+        ? "requireVerifiedMember(ctx)"
+        : target.file === "tournamentParticipation.ts"
         ? "requireRoomEligibleMemberProfile(ctx)"
         : "requireCurrentClerkUserId(ctx)";
 
     expect(body).toContain(guard);
+  });
+
+  it.each(VERIFIED_MEMBER_FUNCTIONS)("$file:$name requires a verified member", (target) => {
+    expect(extractExportedFunction(readConvexFile(target.file), target)).toContain(
+      "requireVerifiedMember(ctx)",
+    );
   });
 });

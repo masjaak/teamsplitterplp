@@ -12,7 +12,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import { isEligibleMemberProfile, requireCurrentClerkUserId } from "./authz";
+import { isEligibleMemberProfile, requireVerifiedMember } from "./authz";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
 import { toAdminAttendanceRow } from "./dataStrip";
 
@@ -23,7 +23,7 @@ import { toAdminAttendanceRow } from "./dataStrip";
 export const getMyAttendance = query({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const { clerkUserId } = await requireVerifiedMember(ctx);
     const row = await ctx.db
       .query("matchAttendance")
       .withIndex("by_clerkUserId_roomId", (q) =>
@@ -91,7 +91,7 @@ export const summarizeAttendance = query({
 export const selfCheckIn = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const { clerkUserId } = await requireVerifiedMember(ctx);
     // Verify room exists + read matchAt for status derivation.
     const room = await ctx.db.get(roomId);
     if (!room) throw new ConvexError("Room tidak ditemukan.");

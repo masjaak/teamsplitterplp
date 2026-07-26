@@ -34,6 +34,7 @@ type Preview = {
   withoutPushRecipients: number;
   gate: { allowed: boolean; reason?: string };
   gateMode: "disabled" | "controlled_test" | "production_enabled";
+  recipientPolicy: "controlled_allowlist" | "admin_selected";
   maximumRecipients: number;
   expiresAt: number | null;
   maskedInviteUrl: string;
@@ -115,8 +116,8 @@ export function CommunityInviteNeedsReviewTools({
   const prepareCampaign = useMutation(anyApi.communityInviteCampaigns.prepareCampaign);
   const queueCampaign = useMutation(anyApi.communityInviteCampaigns.queueCampaign);
   const cancelCampaign = useMutation(anyApi.communityInviteCampaigns.cancelCampaign);
+  const sendReviewNotification = useMutation(anyApi.communityInviteCampaigns.sendReviewNotification);
   const [selected, setSelected] = useState<string[]>([]);
-  const [allEligible, setAllEligible] = useState(false);
   const [inviteFilter, setInviteFilter] = useState("all");
   const [claimFilter, setClaimFilter] = useState("all");
   const [view, setView] = useState<"recipients" | "campaigns" | "claims">("recipients");
@@ -175,12 +176,11 @@ export function CommunityInviteNeedsReviewTools({
   useEffect(() => {
     if (!selectAllRef.current) return;
     selectAllRef.current.indeterminate =
-      selected.length > 0 && selected.length < visibleRows.length && !allEligible;
-  }, [allEligible, selected.length, visibleRows.length]);
+      selected.length > 0 && selected.length < visibleRows.length;
+  }, [selected.length, visibleRows.length]);
 
-  const hasSelection = allEligible || selected.length > 0;
+  const hasSelection = selected.length > 0;
   const toggleAllVisible = () => {
-    setAllEligible(false);
     setSelected(
       selected.length === visibleRows.length ? [] : visibleRows.map((row) => row.profileId),
     );
@@ -203,8 +203,8 @@ export function CommunityInviteNeedsReviewTools({
     body: form.body,
     inviteUrl: form.inviteUrl,
     expiresAt: parseWibDate(form.expiresAtWib),
-    recipientMode: allEligible ? ("all_eligible" as const) : ("selected" as const),
-    selectedProfileIds: allEligible ? undefined : selected,
+    recipientMode: "selected" as const,
+    selectedProfileIds: selected,
     includePreviouslyInvited: form.includePreviouslyInvited,
   });
 
@@ -257,6 +257,15 @@ export function CommunityInviteNeedsReviewTools({
     }
   };
 
+  const sendReview = async (profileId: string) => {
+    try {
+      const result = await sendReviewNotification({ adminToken, profileId });
+      toast.success(result.created ? "Notifikasi review dikirim ke Inbox." : "Notifikasi review sudah ada di Inbox.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Notifikasi review belum dapat dikirim."));
+    }
+  };
+
   return (
     <div className="mt-4">
       <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Undangan grup">
@@ -306,7 +315,7 @@ export function CommunityInviteNeedsReviewTools({
                 <input
                   ref={selectAllRef}
                   type="checkbox"
-                  checked={!allEligible && visibleRows.length > 0 && selected.length === visibleRows.length}
+                  checked={visibleRows.length > 0 && selected.length === visibleRows.length}
                   onChange={toggleAllVisible}
                   aria-label="Pilih semua calon member yang terlihat"
                 />
@@ -314,21 +323,11 @@ export function CommunityInviteNeedsReviewTools({
               </label>
               <button
                 type="button"
-                onClick={() => {
-                  setAllEligible(true);
-                  setSelected([]);
-                }}
-                className="soft-button-secondary min-h-11 text-xs"
-              >
-                Pilih Semua yang Memenuhi Syarat
-              </button>
-              <button
-                type="button"
                 disabled={!hasSelection}
                 onClick={openComposer}
                 className="soft-button-primary min-h-11 text-xs disabled:opacity-50"
               >
-                Kirim Undangan Grup{allEligible ? "" : selected.length > 0 ? ` (${selected.length})` : ""}
+                Kirim Undangan Grup{selected.length > 0 ? ` (${selected.length})` : ""}
               </button>
               <label className="ml-auto flex min-h-11 items-center gap-2 text-xs text-[var(--ink-secondary)]">
                 Status undangan
@@ -362,9 +361,7 @@ export function CommunityInviteNeedsReviewTools({
               </label>
             </div>
             <p className="mt-2 text-xs text-[var(--ink-muted)]" aria-live="polite">
-              {allEligible
-                ? "Mode: semua Needs Review yang masih memenuhi syarat akan dihitung server."
-                : `${selected.length} calon member dipilih. Pilihan dipertahankan saat filter status berubah.`}
+              {`${selected.length} calon member dipilih. Pilihan dipertahankan saat filter status berubah.`}
             </p>
           </div>
 
@@ -377,9 +374,8 @@ export function CommunityInviteNeedsReviewTools({
                     <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--ink)]">
                       <input
                         type="checkbox"
-                        checked={!allEligible && selected.includes(row.profileId)}
+                        checked={selected.includes(row.profileId)}
                         onChange={() => {
-                          setAllEligible(false);
                           setSelected((current) => toggleInviteSelection(current, row.profileId));
                         }}
                         aria-label={`Pilih ${row.displayName || row.mlbbNickname || "member"}`}
@@ -387,6 +383,13 @@ export function CommunityInviteNeedsReviewTools({
                       Pilih untuk undangan
                     </label>
                     <div className="flex flex-wrap justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void sendReview(row.profileId)}
+                        className="soft-button-secondary min-h-11 text-xs"
+                      >
+                        Kirim Notifikasi
+                      </button>
                       <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
                         {status}
                       </span>
@@ -521,6 +524,8 @@ function Composer({
               <p>Tanpa push: <strong>{preview.withoutPushRecipients}</strong></p>
               <p>Dilewati: <strong>{preview.skippedRecipients}</strong></p>
               <p>Mode: <strong>{preview.gateMode}</strong></p>
+              <p>Policy: <strong>{preview.recipientPolicy}</strong></p>
+              <p>Maksimum: <strong>{preview.maximumRecipients}</strong></p>
               <p className="sm:col-span-2">Link: <strong>{preview.maskedInviteUrl}</strong></p>
             </div>
             <div className="rounded-xl border border-[var(--line)] p-4 text-sm">

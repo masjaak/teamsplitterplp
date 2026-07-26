@@ -17,6 +17,7 @@ import {
   setFirstTimestamp,
   type CommunityInviteCampaignState,
   type CommunityInviteGateMode,
+  type CommunityInviteRecipientPolicy,
   type CommunityInviteSkipReason,
 } from "./communityInvites";
 import { createNotification, notificationIsExpired } from "./notifications";
@@ -120,8 +121,9 @@ async function getSettings(ctx: QueryCtx | MutationCtx) {
     .unique();
   return {
     mode: (settings?.mode ?? "controlled_test") as CommunityInviteGateMode,
+    recipientPolicy: (settings?.recipientPolicy ?? "admin_selected") as CommunityInviteRecipientPolicy,
     controlledProfileIds: (settings?.controlledProfileIds ?? []).map(String),
-    maxRecipients: settings?.maxRecipients ?? 0,
+    maxRecipients: settings?.maxRecipients ?? 50,
   };
 }
 
@@ -222,6 +224,7 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
   const settings = await getSettings(ctx);
   const gate = resolveCommunityInviteGate({
     mode: settings.mode,
+    recipientPolicy: settings.recipientPolicy,
     allowedProfileIds: settings.controlledProfileIds,
     selectedProfileIds:
       campaign.recipientMode === "selected" ? (campaign.selectedProfileIds ?? []).map(String) : [],
@@ -242,6 +245,7 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     withoutPushRecipients: snapshot.eligible.length - activePushRecipients,
     gate,
     gateMode: settings.mode,
+    recipientPolicy: settings.recipientPolicy,
     maximumRecipients: settings.maxRecipients,
     expiresAt: campaign.expiresAt ?? null,
     maskedInviteUrl: maskCommunityInviteUrl(campaign.inviteUrl),
@@ -311,21 +315,24 @@ export const setCommunityInviteSettings = mutation({
       v.literal("controlled_test"),
       v.literal("production_enabled"),
     ),
+    recipientPolicy: v.optional(v.union(v.literal("controlled_allowlist"), v.literal("admin_selected"))),
     controlledProfileIds: v.optional(v.array(v.id("profiles"))),
     maxRecipients: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
     const controlledProfileIds = [...new Set((args.controlledProfileIds ?? []).map(String))];
-    const maxRecipients = Math.floor(args.maxRecipients ?? 0);
-    if (!Number.isFinite(maxRecipients) || maxRecipients < 0 || maxRecipients > HARD_RECIPIENT_LIMIT) {
+    const recipientPolicy = args.recipientPolicy ?? "admin_selected";
+    const maxRecipients = Math.floor(args.maxRecipients ?? 50);
+    if (!Number.isFinite(maxRecipients) || maxRecipients < 1 || maxRecipients > HARD_RECIPIENT_LIMIT) {
       throw new ConvexError("Batas penerima tidak valid.");
     }
-    if (args.mode === "controlled_test" && controlledProfileIds.length > CONTROLLED_RECIPIENT_LIMIT) {
+    if (
+      args.mode === "controlled_test" &&
+      recipientPolicy === "controlled_allowlist" &&
+      controlledProfileIds.length > CONTROLLED_RECIPIENT_LIMIT
+    ) {
       throw new ConvexError("Allowlist controlled test terlalu besar.");
-    }
-    if (args.mode === "production_enabled" && maxRecipients < 1) {
-      throw new ConvexError("Production mode membutuhkan batas penerima eksplisit.");
     }
     const controlledProfiles = await Promise.all(
       controlledProfileIds.map((profileId) => ctx.db.get(profileId as Id<"profiles">)),
@@ -341,6 +348,7 @@ export const setCommunityInviteSettings = mutation({
     const patch = {
       key: "community_invite" as const,
       mode: args.mode,
+      recipientPolicy,
       controlledProfileIds: controlledProfileIds as Id<"profiles">[],
       maxRecipients,
       updatedBy: admin.label ?? "Admin PLP",
@@ -348,7 +356,7 @@ export const setCommunityInviteSettings = mutation({
     };
     if (current) await ctx.db.patch(current._id, patch);
     else await ctx.db.insert("communityInviteSettings", patch);
-    return { mode: args.mode, controlledRecipientCount: controlledProfileIds.length, maxRecipients };
+    return { mode: args.mode, recipientPolicy, controlledRecipientCount: controlledProfileIds.length, maxRecipients };
   },
 });
 
@@ -359,9 +367,32 @@ export const getCommunityInviteSettings = query({
     const settings = await getSettings(ctx);
     return {
       mode: settings.mode,
+      recipientPolicy: settings.recipientPolicy,
       controlledRecipientCount: settings.controlledProfileIds.length,
       maxRecipients: settings.maxRecipients,
     };
+  },
+});
+
+export const sendReviewNotification = mutation({
+  args: { adminToken: v.string(), profileId: v.id("profiles") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const profile = await ctx.db.get(args.profileId);
+    if (!profile || profile.memberStatus !== "needs_review") {
+      throw new ConvexError("Penerima notifikasi review tidak tersedia.");
+    }
+    return await createNotification(ctx, {
+      recipientClerkUserId: profile.clerkUserId,
+      type: "verification",
+      title: "Pendaftaran Masih Dalam Review",
+      body: "Pendaftaranmu masih dalam proses review. Cek Profile dan Inbox untuk informasi berikutnya.",
+      priority: "normal",
+      actionType: "open_inbox",
+      sourceType: "member_review",
+      sourceReference: String(profile._id),
+      dedupeKey: `member-review:${profile._id}`,
+    });
   },
 });
 
@@ -495,6 +526,7 @@ export const queueCampaign = mutation({
     const settings = await getSettings(ctx);
     const gate = resolveCommunityInviteGate({
       mode: settings.mode,
+      recipientPolicy: settings.recipientPolicy,
       allowedProfileIds: settings.controlledProfileIds,
       selectedProfileIds:
         campaign.recipientMode === "selected" ? (campaign.selectedProfileIds ?? []).map(String) : [],

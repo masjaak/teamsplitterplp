@@ -4,7 +4,7 @@ import { mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
-import { requireCurrentClerkUserId } from "./authz";
+import { requireCurrentClerkUserId, requireVerifiedMember } from "./authz";
 import { SEED_DATA } from "./seedData";
 
 // ---------------------------------------------------------------------------
@@ -60,13 +60,7 @@ export const getCalendarEngagementSummary = query({
 export const getPlayerHistory = query({
   args: {},
   handler: async (ctx) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
-    // 1. Fetch user's profile
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-      .first();
-
+    const profile = await requireVerifiedMember(ctx, { allowMissing: true });
     if (!profile) {
       return {
         tournamentsParticipated: 0,
@@ -78,6 +72,7 @@ export const getPlayerHistory = query({
         matchHistory: [],
       };
     }
+    const { clerkUserId } = profile;
 
     // 2. Fetch linked tournament and match history from tables
     const tournamentHistory = await ctx.db
@@ -271,20 +266,13 @@ export const getPlayerHistoryPage = query({
     clerkUserId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const profile = await requireVerifiedMember(ctx, { allowMissing: true });
+    if (!profile) return { items: [], nextCursor: null, hasMore: false };
     const cursor = decodeHistoryCursor(args.cursor);
     const limit = Math.min(
       Math.max(Math.trunc(args.limit ?? DEFAULT_HISTORY_PAGE_SIZE), 1),
       MAX_HISTORY_PAGE_SIZE,
     );
-    const profiles = await ctx.db
-      .query("profiles")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-      .take(2);
-    if (profiles.length === 0) return { items: [], nextCursor: null, hasMore: false };
-    if (profiles.length !== 1) throw new ConvexError("Linkage profile History ambigu.");
-    const profile = profiles[0];
-
     const take = limit + 1;
     const [tournaments, matches] = await Promise.all([
       tournamentCandidates(ctx, profile._id, cursor, take),

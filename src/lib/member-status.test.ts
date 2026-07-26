@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccessMemberFeature,
   getCanonicalMemberStatus,
+  getEffectiveAccessTier,
   getMissingMemberVerificationFields,
   isLegacyVerifiedProfile,
   needsDomisili,
@@ -19,6 +20,18 @@ const legacyActiveProfile = {
 };
 
 describe("member status gating", () => {
+  it("maps canonical member status to one effective access tier", () => {
+    expect(getEffectiveAccessTier(null)).toBe("anonymous");
+    expect(getEffectiveAccessTier({ memberStatus: "pending_review" })).toBe("pending_review");
+    expect(getEffectiveAccessTier({ memberStatus: "needs_review" })).toBe("pending_review");
+    expect(getEffectiveAccessTier({ memberStatus: "verified_member" })).toBe("verified_member");
+    expect(getEffectiveAccessTier({ memberStatus: "rejected" })).toBe("blocked");
+    expect(getEffectiveAccessTier({ memberStatus: "banned" })).toBe("blocked");
+    expect(getEffectiveAccessTier({ memberStatus: "verified_member", moderationStatus: "blocked" })).toBe(
+      "blocked",
+    );
+  });
+
   it("allows only verified_member into member features", () => {
     expect(canAccessMemberFeature({ memberStatus: "verified_member" })).toBe(true);
     expect(canAccessMemberFeature({ memberStatus: "verified_member", moderationStatus: "blocked" }))

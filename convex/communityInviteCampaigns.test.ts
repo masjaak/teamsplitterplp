@@ -160,10 +160,15 @@ describe("community invite campaigns", () => {
     expect(JSON.stringify(inbox.page)).not.toContain(INVITE_URL);
   });
 
-  it("blocks a production send by default and revalidates a recipient that became approved", async () => {
+  it("blocks disabled delivery and revalidates a recipient that became approved", async () => {
     const t = createTest();
     await seedAdmin(t);
     const profileId = await seedNeedsReviewProfile(t, "invite-approved");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "disabled",
+      maxRecipients: 50,
+    });
     const { campaignId } = await createReadyCampaign(t, String(profileId));
     await expect(
       t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId }),
@@ -172,8 +177,8 @@ describe("community invite campaigns", () => {
     await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
       adminToken: ADMIN_TOKEN,
       mode: "controlled_test",
-      controlledProfileIds: [profileId],
-      maxRecipients: 1,
+      recipientPolicy: "admin_selected",
+      maxRecipients: 50,
     });
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, { memberStatus: "verified_member", approvedAt: Date.now() });

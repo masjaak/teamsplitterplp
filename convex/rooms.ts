@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import {
   normalizeRoomSlug,
   validateRoomSlug,
@@ -176,6 +177,7 @@ export const getRoomByCode = query({
     roomCode: v.string(),
   },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const normalizedCode = roomCode.trim();
 
     const row = await ctx.db

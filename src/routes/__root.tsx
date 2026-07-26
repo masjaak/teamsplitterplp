@@ -54,11 +54,13 @@ import { readStandaloneRootLaunchTarget } from "../lib/pwa-launch";
 import { getRootBootState, getRootHydrationPhase } from "../lib/root-hydration-state";
 import {
   canAccessMemberFeature,
+  getEffectiveAccessTier,
   getCanonicalMemberStatus,
   type MemberVerificationState,
 } from "../lib/member-status";
 import { resolveMemberTab } from "../lib/member-shell";
 import { resolveSessionGateState } from "../lib/auth-session-lifecycle";
+import { resolvePendingReviewAccess } from "../lib/pending-review-access";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
 // hides its built-in header, so the <SignIn>/<SignUp> form blends into
@@ -418,11 +420,7 @@ function RootComponent() {
       {hydrationPhase !== "public" && bootState === "clerk_error" && <ClerkBootErrorScreen />}
       {hydrationPhase === "public" && (
         showPublicRoomShell ? (
-          <MobileShell>
-            <RouteErrorBoundary key={pathname}>
-              <Outlet />
-            </RouteErrorBoundary>
-          </MobileShell>
+          <SignedInWithProfileGate />
         ) : (
           <RouteErrorBoundary key={pathname}>
             <Outlet />
@@ -752,7 +750,12 @@ function SignedInWithProfileGate() {
             ? null
             : captureRedirectTarget(pathname, window.location.search),
         )
-      : profile !== null && profile !== undefined && isAuthPath(pathname)
+      : profile !== null &&
+          profile !== undefined &&
+          (profile.memberStatus === "pending_review" || profile.memberStatus === "needs_review") &&
+          !resolvePendingReviewAccess(pathname).allowed
+        ? "/home"
+        : profile !== null && profile !== undefined && isAuthPath(pathname)
         ? DEFAULT_AUTHENTICATED_APP_ROUTE
         : null;
 
@@ -812,7 +815,9 @@ function SignedInWithProfileGate() {
 
   const allowedForUnverified =
     onCompleteProfilePath || pathname === "/profile" || pathname.startsWith("/profile/");
-  if (profile !== null && !canAccessMemberFeature(profile) && !allowedForUnverified) {
+  const isPendingReview =
+    profile?.memberStatus === "pending_review" || profile?.memberStatus === "needs_review";
+  if (profile !== null && !isPendingReview && !canAccessMemberFeature(profile) && !allowedForUnverified) {
     return (
       <MemberVerificationStateScreen status={getCanonicalMemberStatus(profile)} profile={profile} />
     );
@@ -825,7 +830,7 @@ function SignedInWithProfileGate() {
   return (
     <>
       {showMobileShell ? (
-        <MobileShell>
+        <MobileShell pendingReview={getEffectiveAccessTier(profile) === "pending_review"}>
           {/* Boundary INSIDE the shell — a page render error (e.g. a
               Convex fn not yet deployed to this env) shows a graceful
               fallback while the bottom nav stays alive, so the user

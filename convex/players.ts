@@ -18,6 +18,7 @@ import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { deriveRosterLockState, checkRosterOperation } from "../src/lib/roster-lock-state";
 import { requireAdmin } from "./admin_auth";
+import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { resolvePublicDisplayName, toPublicPlayerRow } from "./dataStrip";
 import type { Id } from "./_generated/dataModel";
 import { evaluateManualRoomPlayerAdd } from "./manual_room_player";
@@ -66,6 +67,7 @@ export const listPlayers = query({
 export const listPlayersByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -184,6 +186,7 @@ export const getValidPlayerCount = query({
 export const getValidPlayerCountByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))

@@ -5,10 +5,11 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect } from "react";
 import { HomeTab } from "@/components/HomeTab";
+import { getEffectiveAccessTier } from "@/lib/member-status";
 import {
   buildAnalyticsEventId,
   claimAnalyticsEvent,
@@ -22,6 +23,10 @@ export const Route = createFileRoute("/home")({
 
 function HomeRoute() {
   const { user, isLoaded } = useUser();
+  const profile = useQuery(
+    anyApi.profiles.getMyProfile,
+    isLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as { memberStatus?: string | null; moderationStatus?: string | null } | null | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
@@ -39,5 +44,34 @@ function HomeRoute() {
     }).catch(() => {});
   }, [isLoaded, recordEvent, user]);
 
+  if (profile && getEffectiveAccessTier(profile) === "pending_review") {
+    return <PendingReviewHome />;
+  }
   return <HomeTab />;
+}
+
+function PendingReviewHome() {
+  return (
+    <main className="page-shell calm overflow-x-hidden">
+      <div className="page-frame mx-auto max-w-2xl py-8">
+        <section className="soft-card p-6 sm:p-8">
+          <p className="eyebrow">Verifikasi Member</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--ink)]">
+            Akun Masih Dalam Proses Review
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Akses fitur member akan terbuka setelah admin menyetujui pendaftaranmu. Pantau Inbox untuk informasi berikutnya.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a href="/inbox" className="soft-button-primary inline-flex min-h-11 items-center">
+              Buka Inbox
+            </a>
+            <a href="/profile" className="soft-button-secondary inline-flex min-h-11 items-center">
+              Lihat Profil
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }

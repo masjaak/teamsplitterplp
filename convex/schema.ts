@@ -1034,6 +1034,9 @@ export default defineSchema({
       v.literal("production_enabled"),
     ),
     controlledProfileIds: v.optional(v.array(v.id("profiles"))),
+    recipientPolicy: v.optional(
+      v.union(v.literal("controlled_allowlist"), v.literal("admin_selected")),
+    ),
     maxRecipients: v.optional(v.number()),
     updatedBy: v.string(),
     updatedAt: v.number(),

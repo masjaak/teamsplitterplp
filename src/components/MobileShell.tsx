@@ -48,14 +48,26 @@ const TABS: TabSpec[] = [
   { id: "profile", to: "/profile", label: "Profil", icon: User },
 ];
 
-export function MobileShell({ children }: { children: ReactNode }) {
+const PENDING_REVIEW_TABS: TabSpec[] = [
+  { id: "home", to: "/home", label: "Home", icon: Home },
+  { id: "inbox", to: "/inbox", label: "Inbox", icon: Bell },
+  { id: "profile", to: "/profile", label: "Profil", icon: User },
+];
+
+export function MobileShell({
+  children,
+  pendingReview = false,
+}: {
+  children: ReactNode;
+  pendingReview?: boolean;
+}) {
   const router = useRouter();
   const pathname = router.state.location.pathname;
   const activeTab = resolveMemberTab(pathname);
 
   return (
     <>
-      <LiveAnnouncementPopup />
+      {!pendingReview && <LiveAnnouncementPopup />}
 
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
       <div className="min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -75,7 +87,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
       >
         <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
-          {TABS.map((tab) => {
+          {(pendingReview ? PENDING_REVIEW_TABS : TABS).map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.icon;
             return (

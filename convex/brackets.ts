@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
 import {
@@ -90,6 +91,7 @@ async function finishRoundRobinIfComplete(
 export const getBracketByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const row = await ctx.db
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -101,6 +103,7 @@ export const getBracketByRoom = query({
 export const listBracketMatchesByRoom = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const rows = await ctx.db
       .query("bracketMatches")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))
@@ -129,6 +132,7 @@ export const listBrackets = query({
 export const getBracketBoard = query({
   args: { roomCode: v.string() },
   handler: async (ctx, { roomCode }) => {
+    await requireVerifiedMemberWhenAuthenticated(ctx);
     const bracket = await ctx.db
       .query("brackets")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode))

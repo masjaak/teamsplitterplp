@@ -6,6 +6,7 @@
 // hardened yet; do not use it for new user-owned reads or writes.
 
 import { ConvexError } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import {
   canAccessMemberFeature,
@@ -81,20 +82,42 @@ export function isEligibleMemberProfile(
   );
 }
 
-export async function requireEligibleMemberProfile(ctx: QueryCtx | MutationCtx) {
+export function requireVerifiedMember(ctx: QueryCtx | MutationCtx): Promise<Doc<"profiles">>;
+export function requireVerifiedMember(
+  ctx: QueryCtx | MutationCtx,
+  options: { allowMissing: true },
+): Promise<Doc<"profiles"> | null>;
+export async function requireVerifiedMember(
+  ctx: QueryCtx | MutationCtx,
+  options?: { allowMissing?: boolean },
+): Promise<Doc<"profiles"> | null> {
   const clerkUserId = await requireCurrentClerkUserId(ctx);
-  const profile = await ctx.db
+  const profiles = await ctx.db
     .query("profiles")
     .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
+    .take(2);
+  if (profiles.length === 0 && options?.allowMissing) return null;
+  if (profiles.length !== 1) {
+    throw new ConvexError("Linkage profile History ambigu.");
+  }
+  const profile = profiles[0];
   if (!isEligibleMemberProfile(profile)) {
     throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
   }
-  return profile!;
+  return profile;
+}
+
+// Compatibility name for existing protected callers.
+export const requireEligibleMemberProfile = requireVerifiedMember;
+
+/** Public-safe data may remain available to signed-out visitors, but an
+ * authenticated caller must still satisfy the canonical member guard. */
+export async function requireVerifiedMemberWhenAuthenticated(ctx: QueryCtx | MutationCtx) {
+  if (await getServerClerkUserId(ctx)) await requireVerifiedMember(ctx);
 }
 
 export async function requireRoomEligibleMemberProfile(ctx: QueryCtx | MutationCtx) {
-  const profile = await requireEligibleMemberProfile(ctx);
+  const profile = await requireVerifiedMember(ctx);
   if (profile.participationStatus !== "active") {
     throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
   }
