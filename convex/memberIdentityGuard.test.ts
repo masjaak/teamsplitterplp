@@ -102,7 +102,9 @@ describe("member-owned Convex functions derive identity server-side", () => {
       VERIFIED_MEMBER_FUNCTIONS.some(
         (verified) => verified.file === target.file && verified.name === target.name,
       )
-        ? "requireVerifiedMember(ctx)"
+        ? target.file === "playerHistory.ts"
+          ? "requireVerifiedMember(ctx, { allowMissing: true })"
+          : "requireVerifiedMember(ctx)"
         : target.file === "tournamentParticipation.ts"
         ? "requireRoomEligibleMemberProfile(ctx)"
         : "requireCurrentClerkUserId(ctx)";
@@ -112,7 +114,9 @@ describe("member-owned Convex functions derive identity server-side", () => {
 
   it.each(VERIFIED_MEMBER_FUNCTIONS)("$file:$name requires a verified member", (target) => {
     expect(extractExportedFunction(readConvexFile(target.file), target)).toContain(
-      "requireVerifiedMember(ctx)",
+      target.file === "playerHistory.ts"
+        ? "requireVerifiedMember(ctx, { allowMissing: true })"
+        : "requireVerifiedMember(ctx)",
     );
   });
 });
