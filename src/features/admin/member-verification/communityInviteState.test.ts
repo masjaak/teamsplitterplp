@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  canConfirmCommunityInvitePreview,
   deriveInviteStatus,
   formatCommunityInvitePreviewMessage,
   nextInviteComposerState,
@@ -31,18 +33,64 @@ describe("Needs Review bulk invite UI state", () => {
         gate: { allowed: true },
         selectedRows: 1,
         eligibleRecipients: 1,
+        skippedRecipients: 0,
         activePushRecipients: 0,
         maximumRecipients: 50,
       }),
-    ).toBe("1 penerima akan menerima undangan melalui Inbox. Tidak ada perangkat dengan push aktif.");
+    ).toBe("1 calon member akan menerima undangan melalui Inbox. Tidak ada perangkat dengan push aktif.");
     expect(
       formatCommunityInvitePreviewMessage({
         gate: { allowed: false, reason: "limit" },
-        selectedRows: 51,
+        selectedRows: 52,
         eligibleRecipients: 51,
+        skippedRecipients: 1,
         activePushRecipients: 0,
         maximumRecipients: 50,
       }),
-    ).toBe("Jumlah penerima 51 melebihi batas campaign 50.");
+    ).toBe("Jumlah penerima eligible 51 melebihi batas campaign 50.");
+    expect(
+      formatCommunityInvitePreviewMessage({
+        gate: { allowed: true },
+        selectedRows: 16,
+        eligibleRecipients: 15,
+        skippedRecipients: 1,
+        activePushRecipients: 0,
+        maximumRecipients: 50,
+      }),
+    ).toBe(
+      "15 calon member akan menerima undangan melalui Inbox. Tidak ada perangkat dengan push aktif. 1 penerima dilewati karena tidak lagi memenuhi syarat.",
+    );
+  });
+
+  it("disables confirmation for every blocked preview, including zero eligible", () => {
+    expect(canConfirmCommunityInvitePreview({ allowed: true })).toBe(true);
+    expect(canConfirmCommunityInvitePreview({ allowed: false, reason: "limit" })).toBe(false);
+    expect(
+      formatCommunityInvitePreviewMessage({
+        gate: { allowed: false, reason: "empty" },
+        selectedRows: 1,
+        eligibleRecipients: 0,
+        skippedRecipients: 1,
+        activePushRecipients: 0,
+        maximumRecipients: 50,
+      }),
+    ).toBe("Tidak ada penerima yang masih memenuhi syarat.");
+  });
+
+  it("keeps generic review notification as a separate preview and confirmation flow", () => {
+    const source = readFileSync(
+      "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx",
+      "utf8",
+    );
+    for (const contract of [
+      "previewReviewNotification",
+      "sendReviewNotification",
+      "Judul Notifikasi",
+      "Pesan Notifikasi",
+      "Lanjutkan Konfirmasi",
+      "operationId",
+    ]) {
+      expect(source).toContain(contract);
+    }
   });
 });

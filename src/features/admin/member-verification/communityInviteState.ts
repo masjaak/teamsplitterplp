@@ -48,21 +48,34 @@ export function deriveInviteStatus(input: {
   return "Belum Diundang";
 }
 
+export function canConfirmCommunityInvitePreview(gate: { allowed: boolean; reason?: string }) {
+  return gate.allowed;
+}
+
 export function formatCommunityInvitePreviewMessage(input: {
   gate: { allowed: boolean; reason?: string };
   selectedRows: number;
   eligibleRecipients: number;
+  skippedRecipients: number;
   activePushRecipients: number;
   maximumRecipients: number;
 }) {
   if (!input.gate.allowed) {
+    if (input.gate.reason === "empty") {
+      return "Tidak ada penerima yang masih memenuhi syarat.";
+    }
     if (input.gate.reason === "limit") {
-      return `Jumlah penerima ${input.selectedRows} melebihi batas campaign ${input.maximumRecipients}.`;
+      return `Jumlah penerima eligible ${input.eligibleRecipients} melebihi batas campaign ${input.maximumRecipients}.`;
     }
     return `Pengiriman masih diblokir oleh safety gate (${input.gate.reason ?? "belum diaktifkan"}).`;
   }
-  if (input.activePushRecipients === 0) {
-    return `${input.eligibleRecipients} penerima akan menerima undangan melalui Inbox. Tidak ada perangkat dengan push aktif.`;
-  }
-  return `${input.eligibleRecipients} penerima akan menerima undangan melalui Inbox. Push dijadwalkan untuk ${input.activePushRecipients} penerima.`;
+  const pushCopy =
+    input.activePushRecipients === 0
+      ? "Tidak ada perangkat dengan push aktif."
+      : `Push dijadwalkan untuk ${input.activePushRecipients} penerima.`;
+  const skippedCopy =
+    input.skippedRecipients > 0
+      ? ` ${input.skippedRecipients} penerima dilewati karena tidak lagi memenuhi syarat.`
+      : "";
+  return `${input.eligibleRecipients} calon member akan menerima undangan melalui Inbox. ${pushCopy}${skippedCopy}`;
 }

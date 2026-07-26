@@ -6,6 +6,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { JoinClaimsPanel } from "./JoinClaimsPanel";
 import type { VerificationProfile } from "./memberVerificationState";
 import {
+  canConfirmCommunityInvitePreview,
   deriveInviteStatus,
   formatCommunityInvitePreviewMessage,
   nextInviteComposerState,
@@ -16,6 +17,9 @@ import {
 const DEFAULT_TITLE = "Undangan Bergabung ke Grup Pak Login Pak";
 const DEFAULT_BODY =
   "Pendaftaran akunmu sudah kami terima. Silakan bergabung ke grup WhatsApp resmi Pak Login Pak melalui tombol di bawah ini.";
+const DEFAULT_REVIEW_TITLE = "Pendaftaran Masih Dalam Review";
+const DEFAULT_REVIEW_MESSAGE =
+  "Pendaftaranmu masih dalam proses review. Cek Profile dan Inbox untuk informasi berikutnya.";
 
 type InviteStatusData = {
   inboxCreatedAt: number | null;
@@ -41,6 +45,17 @@ type Preview = {
   maskedInviteUrl: string;
   inboxPreview: { title: string; body: string };
   pushPreview: string;
+};
+
+type ReviewPreview = {
+  selectedCount: number;
+  eligibleCount: number;
+  skippedCount: number;
+  skippedByReason: Record<string, number>;
+  activePushRecipients: number;
+  withoutPushRecipients: number;
+  allowed: boolean;
+  blockedReason: string | null;
 };
 
 type Campaign = {
@@ -97,6 +112,12 @@ function newIdempotencyKey() {
     : `community-invite:${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }
 
+function newReviewOperationId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? `review:${crypto.randomUUID()}`
+    : `review:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+}
+
 function parseWibDate(value: string) {
   if (!value) return undefined;
   const timestamp = new Date(`${value}:00+07:00`).getTime();
@@ -129,6 +150,16 @@ export function CommunityInviteNeedsReviewTools({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [campaignId, setCampaignId] = useState<string | null>(null);
   const [typedConfirmation, setTypedConfirmation] = useState("");
+  const [reviewProfileIds, setReviewProfileIds] = useState<string[]>([]);
+  const [reviewComposerOpen, setReviewComposerOpen] = useState(false);
+  const [reviewPreview, setReviewPreview] = useState<ReviewPreview | null>(null);
+  const [reviewConfirming, setReviewConfirming] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewForm, setReviewForm] = useState({
+    title: DEFAULT_REVIEW_TITLE,
+    message: DEFAULT_REVIEW_MESSAGE,
+    actionType: "open_profile" as "open_inbox" | "open_profile",
+  });
   const [form, setForm] = useState({
     campaignTitle: DEFAULT_TITLE,
     notificationTitle: DEFAULT_TITLE,
@@ -138,6 +169,7 @@ export function CommunityInviteNeedsReviewTools({
     includePreviouslyInvited: false,
   });
   const idempotencyKey = useRef(newIdempotencyKey());
+  const reviewOperationId = useRef(newReviewOperationId());
   const selectAllRef = useRef<HTMLInputElement>(null);
   const statusByProfile = useQuery(
     anyApi.communityInviteCampaigns.getNeedsReviewInviteStatuses,
@@ -258,12 +290,50 @@ export function CommunityInviteNeedsReviewTools({
     }
   };
 
-  const sendReview = async (profileId: string) => {
+  const openReviewComposer = (profileIds = selected) => {
+    if (profileIds.length === 0) return;
+    setReviewProfileIds(profileIds);
+    setReviewPreview(null);
+    setReviewConfirming(false);
+    setReviewSubmitting(false);
+    reviewOperationId.current = newReviewOperationId();
+    setReviewComposerOpen(true);
+  };
+
+  const previewReview = async () => {
     try {
-      const result = await sendReviewNotification({ adminToken, profileId });
-      toast.success(result.created ? "Notifikasi review dikirim ke Inbox." : "Notifikasi review sudah ada di Inbox.");
+      const result = (await convex.query(
+        anyApi.communityInviteCampaigns.previewReviewNotification,
+        { adminToken, profileIds: reviewProfileIds },
+      )) as ReviewPreview;
+      setReviewPreview(result);
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Preview notifikasi review gagal dibuat."));
+    }
+  };
+
+  const sendReview = async () => {
+    if (!reviewPreview?.allowed || reviewSubmitting) return;
+    setReviewSubmitting(true);
+    try {
+      const result = (await sendReviewNotification({
+        adminToken,
+        profileIds: reviewProfileIds,
+        title: reviewForm.title,
+        message: reviewForm.message,
+        actionType: reviewForm.actionType,
+        operationId: reviewOperationId.current,
+      })) as { inboxCreated: number; duplicateCount: number };
+      toast.success(
+        result.inboxCreated > 0
+          ? `${result.inboxCreated} notifikasi review dikirim ke Inbox.`
+          : `${result.duplicateCount} notifikasi dari operasi ini sudah ada di Inbox.`,
+      );
+      setReviewComposerOpen(false);
     } catch (error) {
       toast.error(extractErrorMessage(error, "Notifikasi review belum dapat dikirim."));
+    } finally {
+      setReviewSubmitting(false);
     }
   };
 
@@ -330,6 +400,14 @@ export function CommunityInviteNeedsReviewTools({
               >
                 Kirim Undangan Grup{selected.length > 0 ? ` (${selected.length})` : ""}
               </button>
+              <button
+                type="button"
+                disabled={!hasSelection}
+                onClick={() => openReviewComposer()}
+                className="soft-button-secondary min-h-11 text-xs disabled:opacity-50"
+              >
+                Kirim Notifikasi{selected.length > 0 ? ` (${selected.length})` : ""}
+              </button>
               <label className="ml-auto flex min-h-11 items-center gap-2 text-xs text-[var(--ink-secondary)]">
                 Status undangan
                 <select
@@ -381,12 +459,12 @@ export function CommunityInviteNeedsReviewTools({
                         }}
                         aria-label={`Pilih ${row.displayName || row.mlbbNickname || "member"}`}
                       />
-                      Pilih untuk undangan
+                      Pilih untuk tindakan admin
                     </label>
                     <div className="flex flex-wrap justify-end gap-1">
                       <button
                         type="button"
-                        onClick={() => void sendReview(row.profileId)}
+                        onClick={() => openReviewComposer([row.profileId])}
                         className="soft-button-secondary min-h-11 text-xs"
                       >
                         Kirim Notifikasi
@@ -419,6 +497,19 @@ export function CommunityInviteNeedsReviewTools({
           onConfirm={() => setComposerState(nextInviteComposerState("preview_ready", "confirm"))}
           onSend={sendCampaign}
           onTypedConfirmation={setTypedConfirmation}
+        />
+      ) : null}
+      {reviewComposerOpen ? (
+        <ReviewComposer
+          form={reviewForm}
+          preview={reviewPreview}
+          confirming={reviewConfirming}
+          submitting={reviewSubmitting}
+          onChange={(patch) => setReviewForm((current) => ({ ...current, ...patch }))}
+          onClose={() => setReviewComposerOpen(false)}
+          onPreview={previewReview}
+          onConfirm={() => setReviewConfirming(true)}
+          onSend={sendReview}
         />
       ) : null}
       {cancelTarget ? <CancelConfirmation onCancel={() => setCancelTarget(null)} onConfirm={cancel} /> : null}
@@ -543,7 +634,12 @@ function Composer({
               {formatCommunityInvitePreviewMessage(preview)}
             </p>
             {!confirming ? (
-              <button type="button" onClick={onConfirm} className="soft-button-primary min-h-11">
+              <button
+                type="button"
+                disabled={!canConfirmCommunityInvitePreview(preview.gate)}
+                onClick={onConfirm}
+                className="soft-button-primary min-h-11 disabled:opacity-50"
+              >
                 Lanjutkan Konfirmasi
               </button>
             ) : (
@@ -566,6 +662,129 @@ function Composer({
                   className="soft-button-primary mt-4 min-h-11 disabled:opacity-50"
                 >
                   {`Kirim ${preview.eligibleRecipients} Undangan`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ReviewComposer({
+  form,
+  preview,
+  confirming,
+  submitting,
+  onChange,
+  onClose,
+  onPreview,
+  onConfirm,
+  onSend,
+}: {
+  form: {
+    title: string;
+    message: string;
+    actionType: "open_inbox" | "open_profile";
+  };
+  preview: ReviewPreview | null;
+  confirming: boolean;
+  submitting: boolean;
+  onChange: (patch: Partial<typeof form>) => void;
+  onClose: () => void;
+  onPreview: () => void;
+  onConfirm: () => void;
+  onSend: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-black/40 p-3 sm:items-center sm:justify-center" role="presentation">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="review-notification-title"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-[var(--surface)] p-5 shadow-xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="review-notification-title" className="text-lg font-bold text-[var(--ink)]">
+              Kirim Notifikasi Needs Review
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Inbox selalu dibuat. Push hanya dikirim ke perangkat aktif.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="soft-button-secondary min-h-11 text-xs">
+            Tutup
+          </button>
+        </div>
+
+        {!preview ? (
+          <div className="mt-5 grid gap-3">
+            <Field label="Judul Notifikasi">
+              <input
+                value={form.title}
+                maxLength={100}
+                onChange={(event) => onChange({ title: event.target.value })}
+              />
+            </Field>
+            <Field label="Pesan Notifikasi">
+              <textarea
+                value={form.message}
+                maxLength={2000}
+                rows={5}
+                onChange={(event) => onChange({ message: event.target.value })}
+              />
+            </Field>
+            <Field label="Tujuan Aman">
+              <select
+                value={form.actionType}
+                onChange={(event) =>
+                  onChange({ actionType: event.target.value as "open_inbox" | "open_profile" })
+                }
+                className="min-h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3"
+              >
+                <option value="open_profile">Profile</option>
+                <option value="open_inbox">Inbox</option>
+              </select>
+            </Field>
+            <button type="button" onClick={onPreview} className="soft-button-primary min-h-11">
+              Lihat Preview
+            </button>
+          </div>
+        ) : (
+          <div className="mt-5 space-y-4">
+            <div className="grid gap-2 rounded-xl bg-[var(--surface-frame)] p-4 text-sm sm:grid-cols-2">
+              <p>Dipilih: <strong>{preview.selectedCount}</strong></p>
+              <p>Memenuhi syarat: <strong>{preview.eligibleCount}</strong></p>
+              <p>Dilewati: <strong>{preview.skippedCount}</strong></p>
+              <p>Push aktif: <strong>{preview.activePushRecipients}</strong></p>
+              <p>Tanpa push: <strong>{preview.withoutPushRecipients}</strong></p>
+            </div>
+            <div className="rounded-xl border border-[var(--line)] p-4 text-sm">
+              <p className="font-semibold text-[var(--ink)]">{form.title}</p>
+              <p className="mt-1 text-[var(--ink-secondary)]">{form.message}</p>
+            </div>
+            {!preview.allowed ? (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                {preview.blockedReason}
+              </p>
+            ) : !confirming ? (
+              <button type="button" onClick={onConfirm} className="soft-button-primary min-h-11">
+                Lanjutkan Konfirmasi
+              </button>
+            ) : (
+              <div className="rounded-xl border border-[var(--line)] p-4">
+                <p className="font-semibold text-[var(--ink)]">
+                  Kirim {preview.eligibleCount} notifikasi ke Inbox?
+                </p>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={onSend}
+                  className="soft-button-primary mt-4 min-h-11 disabled:opacity-50"
+                >
+                  {submitting ? "Mengirim…" : `Kirim ${preview.eligibleCount} Notifikasi`}
                 </button>
               </div>
             )}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCommunityInviteMaxRecipients, resolveCommunityInviteGate } from "./communityInvites";
+import {
+  normalizeCommunityInviteMaxRecipients,
+  normalizeCommunityInviteSettings,
+  resolveCommunityInviteGate,
+} from "./communityInvites";
 
 describe("Stage 4.2 admin-selected community invite policy", () => {
   it("permits 1 through 50 admin-selected recipients without an allowlist", () => {
@@ -28,15 +32,39 @@ describe("Stage 4.2 admin-selected community invite policy", () => {
     ).toEqual({ allowed: false, reason: "limit" });
   });
 
-  it.each([undefined, 0, -1, Number.NaN, 1.5, 201])(
+  it.each([undefined, 0, -1, Number.NaN, 1.5, 501])(
     "normalizes invalid legacy maximum %s to 50",
     (maximum) => {
       expect(normalizeCommunityInviteMaxRecipients(maximum)).toBe(50);
     },
   );
 
-  it("preserves a valid positive maximum", () => {
-    expect(normalizeCommunityInviteMaxRecipients(40)).toBe(40);
+  it.each([1, 40, 201, 500])("preserves valid integer maximum %s", (maximum) => {
+    expect(normalizeCommunityInviteMaxRecipients(maximum)).toBe(maximum);
+  });
+
+  it("normalizes one canonical effective settings contract", () => {
+    expect(normalizeCommunityInviteSettings(undefined)).toEqual({
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      controlledProfileIds: [],
+      maxRecipients: 50,
+      productionEnabled: false,
+    });
+    expect(
+      normalizeCommunityInviteSettings({
+        mode: "production_enabled",
+        recipientPolicy: undefined,
+        controlledProfileIds: ["profile-a"],
+        maxRecipients: 201,
+      }),
+    ).toEqual({
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      controlledProfileIds: ["profile-a"],
+      maxRecipients: 201,
+      productionEnabled: false,
+    });
   });
 
   it("retains allowlist enforcement and never enables production mode", () => {

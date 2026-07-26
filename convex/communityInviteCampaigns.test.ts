@@ -118,6 +118,42 @@ describe("community invite campaigns", () => {
     ).rejects.toThrow("Mode production tidak tersedia.");
   });
 
+  it.each([0, 1.5, 501])("rejects invalid admin maximum %s without rounding", async (maxRecipients) => {
+    const t = createTest();
+    await seedAdmin(t);
+
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+        adminToken: ADMIN_TOKEN,
+        mode: "controlled_test",
+        recipientPolicy: "admin_selected",
+        maxRecipients,
+      }),
+    ).rejects.toThrow("Batas penerima tidak valid.");
+  });
+
+  it("preserves 201 and rejects a non-admin settings update", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+        adminToken: "not-an-admin",
+        mode: "controlled_test",
+        recipientPolicy: "admin_selected",
+        maxRecipients: 50,
+      }),
+    ).rejects.toThrow("Akses admin ditolak.");
+
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+        adminToken: ADMIN_TOKEN,
+        mode: "controlled_test",
+        recipientPolicy: "admin_selected",
+        maxRecipients: 201,
+      }),
+    ).resolves.toMatchObject({ maxRecipients: 201 });
+  });
+
   it("normalizes a legacy zero maximum so an admin-selected Inbox campaign can proceed", async () => {
     const t = createTest();
     await seedAdmin(t);
@@ -225,6 +261,73 @@ describe("community invite campaigns", () => {
     expect(JSON.stringify(inbox.page)).not.toContain(INVITE_URL);
   });
 
+  it("allows selected 16 with 15 eligible, then sends only the 15 eligible recipients", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileIds = await Promise.all(
+      Array.from({ length: 16 }, (_, index) =>
+        seedNeedsReviewProfile(
+          t,
+          `invite-bulk-${index}`,
+          index === 15 ? "verified_member" : "needs_review",
+        ),
+      ),
+    );
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      maxRecipients: 15,
+    });
+    const draft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+      adminToken: ADMIN_TOKEN,
+      title: "Invite 15 eligible",
+      notificationTitle: "Undangan Grup",
+      body: "Buka Inbox untuk undangan resmi.",
+      inviteUrl: INVITE_URL,
+      recipientMode: "selected",
+      selectedProfileIds: profileIds,
+      idempotencyKey: "community-invite-16-selected-15-eligible",
+    });
+
+    const preview = await t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    expect(preview).toMatchObject({
+      selectedRows: 16,
+      eligibleRecipients: 15,
+      skippedRecipients: 1,
+      activePushRecipients: 0,
+      withoutPushRecipients: 15,
+      maximumRecipients: 15,
+      gate: { allowed: true },
+    });
+
+    await t.mutation(anyApi.communityInviteCampaigns.prepareCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: draft.campaignId,
+      batchToken: 1,
+    });
+    const state = await t.run(async (ctx) => ({
+      recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+      claims: await ctx.db.query("communityInviteJoinClaims").collect(),
+    }));
+    expect(state.recipients).toHaveLength(16);
+    expect(state.recipients.filter((row) => row.processingState === "inbox_created")).toHaveLength(15);
+    expect(state.recipients.filter((row) => row.processingState === "skipped")).toHaveLength(1);
+    expect(state.notifications).toHaveLength(15);
+    expect(state.claims).toHaveLength(0);
+  });
+
   it("blocks disabled delivery and revalidates a recipient that became approved", async () => {
     const t = createTest();
     await seedAdmin(t);
@@ -248,14 +351,16 @@ describe("community invite campaigns", () => {
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, { memberStatus: "verified_member", approvedAt: Date.now() });
     });
-    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId }),
+    ).rejects.toThrow("safety gate");
     const state = await t.run(async (ctx) => ({
       campaign: await ctx.db.get(campaignId),
       recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
       notifications: await ctx.db.query("userNotifications").collect(),
     }));
-    expect(state.campaign).toMatchObject({ snapshotRecipientCount: 1, skippedCount: 1 });
-    expect(state.recipients[0]).toMatchObject({ skipReason: "already_approved" });
+    expect(state.campaign).toMatchObject({ status: "ready" });
+    expect(state.recipients).toHaveLength(0);
     expect(state.notifications).toHaveLength(0);
   });
 
@@ -275,10 +380,16 @@ describe("community invite campaigns", () => {
       String(profileId),
       "community-invite-campaign-duplicate",
     );
-    expect(preview).toMatchObject({ eligibleRecipients: 0, skippedRecipients: 1 });
-    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId });
+    expect(preview).toMatchObject({
+      eligibleRecipients: 0,
+      skippedRecipients: 1,
+      gate: { allowed: false, reason: "empty" },
+    });
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.queueCampaign, { adminToken: ADMIN_TOKEN, campaignId }),
+    ).rejects.toThrow("safety gate");
     const rows = await t.run((ctx) => ctx.db.query("notificationCampaignRecipients").collect());
-    expect(rows).toMatchObject([{ skipReason: "missing_identity" }]);
+    expect(rows).toHaveLength(0);
     expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(0);
   });
 

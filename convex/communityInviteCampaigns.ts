@@ -7,24 +7,28 @@ import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import {
   campaignCanTransition,
-  normalizeCommunityInviteMaxRecipients,
+  DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS,
   evaluateCommunityInviteRecipient,
   isValidCommunityInviteUrl,
+  MAX_COMMUNITY_INVITE_RECIPIENTS,
   maskCommunityInviteUrl,
   nextCommunityInviteBatch,
+  normalizeCommunityInviteSettings,
   resolveCampaignAvailability,
   resolveCommunityInviteGate,
   resolveRecipientSnapshot,
   setFirstTimestamp,
   type CommunityInviteCampaignState,
-  type CommunityInviteGateMode,
-  type CommunityInviteRecipientPolicy,
   type CommunityInviteSkipReason,
 } from "./communityInvites";
-import { createNotification, notificationIsExpired } from "./notifications";
+import {
+  canReceiveVerificationNotification,
+  createNotification,
+  notificationIsExpired,
+} from "./notifications";
 
 const BATCH_SIZE = 50;
-const HARD_RECIPIENT_LIMIT = 200;
+const HARD_RECIPIENT_LIMIT = MAX_COMMUNITY_INVITE_RECIPIENTS;
 const CONTROLLED_RECIPIENT_LIMIT = 10;
 const PROFILE_SCAN_LIMIT = HARD_RECIPIENT_LIMIT + 1;
 const ACTIVE_CAMPAIGN_STATUSES = new Set<CommunityInviteCampaignState>([
@@ -50,10 +54,13 @@ function plainText(value: string, label: string, max: number) {
   return clean;
 }
 
-function idempotencyKey(value: string) {
+function operationKey(value: string, label: string, max = 120) {
   const clean = value.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/.test(clean)) {
-    throw new ConvexError("Idempotency key campaign tidak valid.");
+  if (
+    clean.length > max ||
+    !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/.test(clean)
+  ) {
+    throw new ConvexError(`${label} tidak valid.`);
   }
   return clean;
 }
@@ -120,12 +127,7 @@ async function getSettings(ctx: QueryCtx | MutationCtx) {
     .query("communityInviteSettings")
     .withIndex("by_key", (q) => q.eq("key", "community_invite"))
     .unique();
-  return {
-    mode: (settings?.mode ?? "controlled_test") as CommunityInviteGateMode,
-    recipientPolicy: (settings?.recipientPolicy ?? "admin_selected") as CommunityInviteRecipientPolicy,
-    controlledProfileIds: (settings?.controlledProfileIds ?? []).map(String),
-    maxRecipients: normalizeCommunityInviteMaxRecipients(settings?.maxRecipients),
-  };
+  return normalizeCommunityInviteSettings(settings);
 }
 
 async function loadCandidateProfiles(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
@@ -228,8 +230,8 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     recipientPolicy: settings.recipientPolicy,
     allowedProfileIds: settings.controlledProfileIds,
     selectedProfileIds:
-      campaign.recipientMode === "selected" ? (campaign.selectedProfileIds ?? []).map(String) : [],
-    recipientCount: snapshot.requestedCount,
+      campaign.recipientMode === "selected" ? snapshot.eligible : [],
+    recipientCount: snapshot.eligible.length,
     maximumRecipients: settings.maxRecipients,
   });
   const skippedByReason = snapshot.skipped.reduce<Record<string, number>>((counts, skipped) => {
@@ -248,6 +250,7 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     gateMode: settings.mode,
     recipientPolicy: settings.recipientPolicy,
     maximumRecipients: settings.maxRecipients,
+    productionEnabled: settings.productionEnabled,
     expiresAt: campaign.expiresAt ?? null,
     maskedInviteUrl: maskCommunityInviteUrl(campaign.inviteUrl),
     inboxPreview: { title: campaign.notificationTitle, body: campaign.body },
@@ -327,8 +330,12 @@ export const setCommunityInviteSettings = mutation({
     }
     const controlledProfileIds = [...new Set((args.controlledProfileIds ?? []).map(String))];
     const recipientPolicy = args.recipientPolicy ?? "admin_selected";
-    const maxRecipients = Math.floor(args.maxRecipients ?? 50);
-    if (!Number.isFinite(maxRecipients) || maxRecipients < 1 || maxRecipients > HARD_RECIPIENT_LIMIT) {
+    const maxRecipients = args.maxRecipients ?? DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS;
+    if (
+      !Number.isSafeInteger(maxRecipients) ||
+      maxRecipients < 1 ||
+      maxRecipients > HARD_RECIPIENT_LIMIT
+    ) {
       throw new ConvexError("Batas penerima tidak valid.");
     }
     if (
@@ -374,29 +381,138 @@ export const getCommunityInviteSettings = query({
       recipientPolicy: settings.recipientPolicy,
       controlledRecipientCount: settings.controlledProfileIds.length,
       maxRecipients: settings.maxRecipients,
+      productionEnabled: settings.productionEnabled,
     };
   },
 });
 
-export const sendReviewNotification = mutation({
-  args: { adminToken: v.string(), profileId: v.id("profiles") },
+type ReviewNotificationSkipReason =
+  | "missing_profile"
+  | "not_needs_review"
+  | "unavailable"
+  | "ambiguous_identity";
+
+async function buildReviewNotificationPreview(
+  ctx: QueryCtx | MutationCtx,
+  profileIds: Id<"profiles">[],
+) {
+  const selectedProfileIds = [...new Set(profileIds.map(String))];
+  if (selectedProfileIds.length > HARD_RECIPIENT_LIMIT) {
+    throw new ConvexError("Pilihan penerima notifikasi melebihi batas teknis 500.");
+  }
+  const resolved = await Promise.all(
+    selectedProfileIds.map(async (profileId) => {
+      const profile = await ctx.db.get(profileId as Id<"profiles">);
+      let reason: ReviewNotificationSkipReason | null = null;
+      if (!profile) reason = "missing_profile";
+      else if (profile.memberStatus !== "needs_review") reason = "not_needs_review";
+      else if (!canReceiveVerificationNotification(profile)) reason = "unavailable";
+      else {
+        const linked = await ctx.db
+          .query("profiles")
+          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
+          .take(2);
+        if (linked.length !== 1 || linked[0]._id !== profile._id) reason = "ambiguous_identity";
+      }
+      if (reason || !profile) {
+        return {
+          profile: null,
+          profileId,
+          reason: reason ?? "missing_profile",
+          push: false,
+        };
+      }
+      const subscriptions = await ctx.db
+        .query("pushSubscriptions")
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
+        .take(50);
+      return {
+        profile,
+        profileId,
+        reason: null,
+        push: subscriptions.some((subscription) => subscription.isActive !== false),
+      };
+    }),
+  );
+  const eligible = resolved.flatMap((result) => (result.profile ? [result.profile] : []));
+  const skipped = resolved.filter(
+    (result): result is typeof result & { reason: ReviewNotificationSkipReason } =>
+      result.reason !== null,
+  );
+  const skippedByReason = skipped.reduce<Record<string, number>>((counts, result) => {
+    counts[result.reason] = (counts[result.reason] ?? 0) + 1;
+    return counts;
+  }, {});
+  const activePushRecipients = resolved.filter((result) => result.profile && result.push).length;
+  return {
+    selectedCount: selectedProfileIds.length,
+    eligibleCount: eligible.length,
+    skippedCount: skipped.length,
+    skippedByReason,
+    activePushRecipients,
+    withoutPushRecipients: eligible.length - activePushRecipients,
+    allowed: eligible.length > 0,
+    blockedReason: eligible.length > 0 ? null : "Tidak ada penerima yang masih memenuhi syarat.",
+    eligible,
+  };
+}
+
+export const previewReviewNotification = query({
+  args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    const profile = await ctx.db.get(args.profileId);
-    if (!profile || profile.memberStatus !== "needs_review") {
-      throw new ConvexError("Penerima notifikasi review tidak tersedia.");
+    const { eligible: _eligible, ...preview } = await buildReviewNotificationPreview(
+      ctx,
+      args.profileIds,
+    );
+    return preview;
+  },
+});
+
+export const sendReviewNotification = mutation({
+  args: {
+    adminToken: v.string(),
+    profileIds: v.array(v.id("profiles")),
+    title: v.string(),
+    message: v.string(),
+    actionType: v.union(v.literal("open_inbox"), v.literal("open_profile")),
+    operationId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const title = plainText(args.title, "Judul notifikasi", 100);
+    const message = plainText(args.message, "Pesan notifikasi", 2_000);
+    const operationId = operationKey(args.operationId, "Operation ID notification review", 80);
+    const preview = await buildReviewNotificationPreview(ctx, args.profileIds);
+    if (!preview.allowed) {
+      throw new ConvexError("Tidak ada penerima yang masih memenuhi syarat.");
     }
-    return await createNotification(ctx, {
-      recipientClerkUserId: profile.clerkUserId,
-      type: "verification",
-      title: "Pendaftaran Masih Dalam Review",
-      body: "Pendaftaranmu masih dalam proses review. Cek Profile dan Inbox untuk informasi berikutnya.",
-      priority: "normal",
-      actionType: "open_inbox",
-      sourceType: "member_review",
-      sourceReference: String(profile._id),
-      dedupeKey: `member-review:${profile._id}`,
-    });
+    let inboxCreated = 0;
+    let duplicateCount = 0;
+    for (const profile of preview.eligible) {
+      const created = await createNotification(ctx, {
+        recipientClerkUserId: profile.clerkUserId,
+        type: "verification",
+        title,
+        body: message,
+        priority: "normal",
+        actionType: args.actionType,
+        sourceType: "member_review",
+        sourceReference: operationId,
+        dedupeKey: `member-review:${operationId}:${profile._id}`,
+      });
+      if (created.created) inboxCreated += 1;
+      else duplicateCount += 1;
+    }
+    return {
+      selectedCount: preview.selectedCount,
+      eligibleCount: preview.eligibleCount,
+      skippedCount: preview.skippedCount,
+      activePushRecipients: preview.activePushRecipients,
+      withoutPushRecipients: preview.withoutPushRecipients,
+      inboxCreated,
+      duplicateCount,
+    };
   },
 });
 
@@ -415,7 +531,7 @@ export const createCampaignDraft = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
-    const key = idempotencyKey(args.idempotencyKey);
+    const key = operationKey(args.idempotencyKey, "Idempotency key campaign");
     const existing = await ctx.db
       .query("notificationCampaigns")
       .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", key))
@@ -533,8 +649,8 @@ export const queueCampaign = mutation({
       recipientPolicy: settings.recipientPolicy,
       allowedProfileIds: settings.controlledProfileIds,
       selectedProfileIds:
-        campaign.recipientMode === "selected" ? (campaign.selectedProfileIds ?? []).map(String) : [],
-      recipientCount: snapshot.requestedCount,
+        campaign.recipientMode === "selected" ? snapshot.eligible : [],
+      recipientCount: snapshot.eligible.length,
       maximumRecipients: settings.maxRecipients,
     });
     if (!gate.allowed) {
