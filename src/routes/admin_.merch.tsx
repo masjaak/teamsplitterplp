@@ -680,6 +680,7 @@ function OrderingActivationSection({ adminToken }: { adminToken: string }) {
 // ---------------------------------------------------------------------------
 // Product List
 // ---------------------------------------------------------------------------
+function MerchProductList({
   products,
   summary,
   loading,
