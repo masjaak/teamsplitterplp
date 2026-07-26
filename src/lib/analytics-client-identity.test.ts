@@ -8,8 +8,8 @@ const landing = readFileSync(resolve(root, "src/features/landing/LandingPage.tsx
 
 describe("analytics client identity", () => {
   it("never sends or embeds the raw Clerk user ID", () => {
-    expect(home).not.toContain("clerkUserId: user.id");
-    expect(home).not.toContain("sessionId: user.id");
+    const analyticsCall = home.slice(home.indexOf("void recordEvent"), home.indexOf("}).catch(() => {});"));
+    expect(analyticsCall).not.toContain("user.id");
   });
 
   it("uses the same anonymous session helper on public and member callers", () => {

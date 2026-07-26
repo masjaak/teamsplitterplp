@@ -96,7 +96,10 @@ export async function requireVerifiedMember(
     .query("profiles")
     .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
     .take(2);
-  if (profiles.length === 0 && options?.allowMissing) return null;
+  if (profiles.length === 0) {
+    if (options?.allowMissing) return null;
+    throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
+  }
   if (profiles.length !== 1) {
     throw new ConvexError("Linkage profile History ambigu.");
   }

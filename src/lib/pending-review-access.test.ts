@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { resolvePendingReviewAccess } from "./pending-review-access";
+
+const rootSource = readFileSync("src/routes/__root.tsx", "utf8");
 
 describe("resolvePendingReviewAccess", () => {
   it("allows only review-safe member routes and redirects every other app route", () => {
@@ -10,5 +13,11 @@ describe("resolvePendingReviewAccess", () => {
     expect(resolvePendingReviewAccess("/room/abc123")).toEqual({ allowed: false, redirectTo: "/home" });
     expect(resolvePendingReviewAccess("/history")).toEqual({ allowed: false, redirectTo: "/home" });
     expect(resolvePendingReviewAccess("/turnamen")).toEqual({ allowed: false, redirectTo: "/home" });
+  });
+
+  it("holds protected content while a pending member is redirected home", () => {
+    expect(rootSource).toContain(
+      'if (internalDestination) {\n    return <PlpLoadingScreen message="Mengarahkan..." />;\n  }',
+    );
   });
 });

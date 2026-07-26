@@ -33,7 +33,7 @@ describe("RouteErrorBoundary route recovery", () => {
   it("keys every root route boundary by pathname", () => {
     const tags = rootSource.match(/<RouteErrorBoundary(?:\s+key=\{pathname\})?>/g) ?? [];
 
-    expect(tags).toHaveLength(8);
+    expect(tags).toHaveLength(7);
     expect(tags.every((tag) => tag === "<RouteErrorBoundary key={pathname}>")).toBe(true);
   });
 

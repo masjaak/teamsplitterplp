@@ -52,7 +52,7 @@ describe("member shell integration", () => {
     expect(roomSource.match(/anyApi\.profiles\.getMyProfile/g)).toHaveLength(1);
   });
 
-  it("keeps the signed-in public Room detail boundary inside the member shell", () => {
+  it("routes signed-in public Room detail through the profile gate", () => {
     expect(rootSource).toContain("const { isLoaded: clerkLoaded, isSignedIn } = useAuth();");
     expect(rootSource).toContain(
       'const showPublicRoomShell = isSignedIn && pathname.startsWith("/room/");',
@@ -63,10 +63,7 @@ describe("member shell integration", () => {
       rootSource.indexOf('{hydrationPhase === "auth-ready"'),
     );
     expect(publicBranch).toMatch(
-      /showPublicRoomShell \? \(\s*<MobileShell>\s*<RouteErrorBoundary key=\{pathname\}>\s*<Outlet \/>\s*<\/RouteErrorBoundary>\s*<\/MobileShell>/,
-    );
-    expect(publicBranch).toMatch(
-      /<\/MobileShell>\s*\) : \(\s*<RouteErrorBoundary key=\{pathname\}>\s*<Outlet \/>\s*<\/RouteErrorBoundary>/,
+      /showPublicRoomShell \? \(\s*<SignedInWithProfileGate \/>/,
     );
   });
 

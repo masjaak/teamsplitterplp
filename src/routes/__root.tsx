@@ -795,6 +795,10 @@ function SignedInWithProfileGate() {
     );
   }
 
+  if (internalDestination) {
+    return <PlpLoadingScreen message="Mengarahkan..." />;
+  }
+
   // Loading state — Clerk user still resolving OR profile query still
   // in flight.
   if (!userLoaded || profile === undefined) {
