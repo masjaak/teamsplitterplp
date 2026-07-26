@@ -7,6 +7,7 @@ import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import {
   campaignCanTransition,
+  normalizeCommunityInviteMaxRecipients,
   evaluateCommunityInviteRecipient,
   isValidCommunityInviteUrl,
   maskCommunityInviteUrl,
@@ -123,7 +124,7 @@ async function getSettings(ctx: QueryCtx | MutationCtx) {
     mode: (settings?.mode ?? "controlled_test") as CommunityInviteGateMode,
     recipientPolicy: (settings?.recipientPolicy ?? "admin_selected") as CommunityInviteRecipientPolicy,
     controlledProfileIds: (settings?.controlledProfileIds ?? []).map(String),
-    maxRecipients: settings?.maxRecipients ?? 50,
+    maxRecipients: normalizeCommunityInviteMaxRecipients(settings?.maxRecipients),
   };
 }
 
@@ -321,6 +322,9 @@ export const setCommunityInviteSettings = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
+    if (args.mode === "production_enabled") {
+      throw new ConvexError("Mode production tidak tersedia.");
+    }
     const controlledProfileIds = [...new Set((args.controlledProfileIds ?? []).map(String))];
     const recipientPolicy = args.recipientPolicy ?? "admin_selected";
     const maxRecipients = Math.floor(args.maxRecipients ?? 50);

@@ -47,3 +47,22 @@ export function deriveInviteStatus(input: {
   if (input.pushStatus === "queued") return "Undangan Dijadwalkan";
   return "Belum Diundang";
 }
+
+export function formatCommunityInvitePreviewMessage(input: {
+  gate: { allowed: boolean; reason?: string };
+  selectedRows: number;
+  eligibleRecipients: number;
+  activePushRecipients: number;
+  maximumRecipients: number;
+}) {
+  if (!input.gate.allowed) {
+    if (input.gate.reason === "limit") {
+      return `Jumlah penerima ${input.selectedRows} melebihi batas campaign ${input.maximumRecipients}.`;
+    }
+    return `Pengiriman masih diblokir oleh safety gate (${input.gate.reason ?? "belum diaktifkan"}).`;
+  }
+  if (input.activePushRecipients === 0) {
+    return `${input.eligibleRecipients} penerima akan menerima undangan melalui Inbox. Tidak ada perangkat dengan push aktif.`;
+  }
+  return `${input.eligibleRecipients} penerima akan menerima undangan melalui Inbox. Push dijadwalkan untuk ${input.activePushRecipients} penerima.`;
+}

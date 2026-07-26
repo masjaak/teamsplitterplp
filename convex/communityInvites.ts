@@ -16,6 +16,14 @@ export const COMMUNITY_INVITE_CAMPAIGN_STATES = [
 export type CommunityInviteCampaignState = (typeof COMMUNITY_INVITE_CAMPAIGN_STATES)[number];
 export type CommunityInviteGateMode = "disabled" | "controlled_test" | "production_enabled";
 export type CommunityInviteRecipientPolicy = "controlled_allowlist" | "admin_selected";
+export const DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS = 50;
+
+export function normalizeCommunityInviteMaxRecipients(value: number | undefined) {
+  const maximum = Math.floor(value ?? DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS);
+  return Number.isFinite(maximum) && maximum > 0
+    ? maximum
+    : DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS;
+}
 
 const campaignTransitions: Record<
   CommunityInviteCampaignState,
@@ -173,7 +181,7 @@ export function resolveCommunityInviteGate({
   recipientCount: number;
   maximumRecipients: number;
 }) {
-  if (mode === "disabled") return { allowed: false as const, reason: "disabled" as const };
+  if (mode !== "controlled_test") return { allowed: false as const, reason: "disabled" as const };
   if (recipientCount < 1) return { allowed: false as const, reason: "empty" as const };
   if (recipientCount > maximumRecipients) return { allowed: false as const, reason: "limit" as const };
   if (recipientPolicy === "admin_selected") {

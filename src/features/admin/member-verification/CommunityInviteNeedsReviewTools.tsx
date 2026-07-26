@@ -7,6 +7,7 @@ import { JoinClaimsPanel } from "./JoinClaimsPanel";
 import type { VerificationProfile } from "./memberVerificationState";
 import {
   deriveInviteStatus,
+  formatCommunityInvitePreviewMessage,
   nextInviteComposerState,
   toggleInviteSelection,
   type InviteComposerState,
@@ -534,11 +535,13 @@ function Composer({
               <p className="mt-1 text-[var(--ink-secondary)]">{preview.inboxPreview.body}</p>
               <p className="mt-3 text-xs text-[var(--ink-muted)]">Push: {preview.pushPreview}</p>
             </div>
-            {!preview.gate.allowed ? (
-              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                Pengiriman masih diblokir oleh safety gate ({preview.gate.reason ?? "belum diaktifkan"}).
-              </p>
-            ) : null}
+            <p
+              className={`rounded-lg p-3 text-sm ${
+                preview.gate.allowed ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"
+              }`}
+            >
+              {formatCommunityInvitePreviewMessage(preview)}
+            </p>
             {!confirming ? (
               <button type="button" onClick={onConfirm} className="soft-button-primary min-h-11">
                 Lanjutkan Konfirmasi

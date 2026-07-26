@@ -83,6 +83,70 @@ async function createReadyCampaign(
 }
 
 describe("community invite campaigns", () => {
+  it("uses admin-selected and a maximum of 50 for absent or legacy settings", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    expect(
+      await t.query(anyApi.communityInviteCampaigns.getCommunityInviteSettings, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({ mode: "controlled_test", recipientPolicy: "admin_selected", maxRecipients: 50 });
+
+    await t.run(async (ctx) => {
+      await ctx.db.insert("communityInviteSettings", {
+        key: "community_invite",
+        mode: "controlled_test",
+        maxRecipients: 40,
+        updatedBy: "Legacy settings",
+        updatedAt: Date.now(),
+      });
+    });
+    expect(
+      await t.query(anyApi.communityInviteCampaigns.getCommunityInviteSettings, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({ mode: "controlled_test", recipientPolicy: "admin_selected", maxRecipients: 40 });
+  });
+
+  it("rejects attempts to activate production campaign mode", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+        adminToken: ADMIN_TOKEN,
+        mode: "production_enabled",
+        recipientPolicy: "admin_selected",
+        maxRecipients: 50,
+      }),
+    ).rejects.toThrow("Mode production tidak tersedia.");
+  });
+
+  it("normalizes a legacy zero maximum so an admin-selected Inbox campaign can proceed", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-legacy-zero");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("communityInviteSettings", {
+        key: "community_invite",
+        mode: "controlled_test",
+        recipientPolicy: "admin_selected",
+        controlledProfileIds: [],
+        maxRecipients: 0,
+        updatedBy: "Legacy settings",
+        updatedAt: Date.now(),
+      });
+    });
+
+    const { preview } = await createReadyCampaign(t, String(profileId), "community-invite-legacy-zero");
+
+    expect(preview).toMatchObject({
+      selectedRows: 1,
+      eligibleRecipients: 1,
+      activePushRecipients: 0,
+      withoutPushRecipients: 1,
+      maximumRecipients: 50,
+      recipientPolicy: "admin_selected",
+      gate: { allowed: true },
+    });
+  });
+
   it("rejects a raw invite URL in member-facing copy before any campaign write", async () => {
     const t = createTest();
     await seedAdmin(t);
@@ -120,6 +184,7 @@ describe("community invite campaigns", () => {
       eligibleRecipients: 1,
       activePushRecipients: 0,
       withoutPushRecipients: 1,
+      gate: { allowed: true },
     });
     let state = await t.run(async (ctx) => ({
       recipients: await ctx.db.query("notificationCampaignRecipients").collect(),

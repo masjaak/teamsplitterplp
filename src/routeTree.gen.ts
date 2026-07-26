@@ -39,10 +39,9 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
-import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
-import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
 import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
-import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
+import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
+import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
 import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
@@ -64,6 +63,7 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin_.analytics'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
+import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 
 const UpcomingEventRoute = UpcomingEventRouteImport.update({
@@ -217,9 +217,9 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MerchSlugRoute = MerchSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
+const MerchOrderSuccessRoute = MerchOrderSuccessRouteImport.update({
+  id: '/order-success',
+  path: '/order-success',
   getParentRoute: () => MerchRoute,
 } as any)
 const MerchCheckoutRoute = MerchCheckoutRouteImport.update({
@@ -227,15 +227,10 @@ const MerchCheckoutRoute = MerchCheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => MerchRoute,
 } as any)
-const MerchOrderSuccessRoute = MerchOrderSuccessRouteImport.update({
-  id: '/order-success',
-  path: '/order-success',
+const MerchSlugRoute = MerchSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => MerchRoute,
-} as any)
-const MerchOrderSuccessOrderNumberRoute = MerchOrderSuccessOrderNumberRouteImport.update({
-  id: '/$orderNumber',
-  path: '/$orderNumber',
-  getParentRoute: () => MerchOrderSuccessRoute,
 } as any)
 const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
   id: '/$notificationId',
@@ -343,6 +338,12 @@ const RoomRoomCodeBracketRoute = RoomRoomCodeBracketRouteImport.update({
   path: '/bracket',
   getParentRoute: () => RoomRoomCodeRoute,
 } as any)
+const MerchOrderSuccessOrderNumberRoute =
+  MerchOrderSuccessOrderNumberRouteImport.update({
+    id: '/$orderNumber',
+    path: '/$orderNumber',
+    getParentRoute: () => MerchOrderSuccessRoute,
+  } as any)
 const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
   id: '/admin_/bracket/$roomCode',
   path: '/admin/bracket/$roomCode',
@@ -401,9 +402,9 @@ export interface FileRoutesByFullPath {
   '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
+  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
 }
@@ -459,9 +460,9 @@ export interface FileRoutesByTo {
   '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
+  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
 }
@@ -514,13 +515,13 @@ export interface FileRoutesById {
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
-  '/inbox/\$notificationId': typeof InboxNotificationIdRoute
-  '/merch/\$slug': typeof MerchSlugRoute
+  '/inbox/$notificationId': typeof InboxNotificationIdRoute
+  '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/merch/order-success/\$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
-  '/room/\$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
+  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
 }
@@ -546,9 +547,6 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/merch'
-    | '/merch/checkout'
-    | '/merch/order-success'
-    | '/merch/order-success/\$orderNumber'
     | '/profile'
     | '/room'
     | '/sign-in'
@@ -579,8 +577,11 @@ export interface FileRouteTypes {
     | '/community-invite/$notificationId'
     | '/inbox/$notificationId'
     | '/merch/$slug'
+    | '/merch/checkout'
+    | '/merch/order-success'
     | '/room/$roomCode'
     | '/admin/bracket/$roomCode'
+    | '/merch/order-success/$orderNumber'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
   fileRoutesByTo: FileRoutesByTo
@@ -604,9 +605,6 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/merch'
-    | '/merch/checkout'
-    | '/merch/order-success'
-    | '/merch/order-success/\$orderNumber'
     | '/profile'
     | '/room'
     | '/sign-in'
@@ -634,13 +632,16 @@ export interface FileRouteTypes {
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
-    | '/community-invite/\$notificationId'
-    | '/inbox/\$notificationId'
-    | '/merch/\$slug'
-    | '/room/\$roomCode'
-    | '/admin/bracket/\$roomCode'
-    | '/room/\$roomCode/bracket'
-    | '/team/\$roomCode/\$teamSlug'
+    | '/community-invite/$notificationId'
+    | '/inbox/$notificationId'
+    | '/merch/$slug'
+    | '/merch/checkout'
+    | '/merch/order-success'
+    | '/room/$roomCode'
+    | '/admin/bracket/$roomCode'
+    | '/merch/order-success/$orderNumber'
+    | '/room/$roomCode/bracket'
+    | '/team/$roomCode/$teamSlug'
   id:
     | '__root__'
     | '/'
@@ -662,9 +663,6 @@ export interface FileRouteTypes {
     | '/map'
     | '/members'
     | '/merch'
-    | '/merch/checkout'
-    | '/merch/order-success'
-    | '/merch/order-success/\$orderNumber'
     | '/profile'
     | '/room_'
     | '/sign-in'
@@ -695,8 +693,11 @@ export interface FileRouteTypes {
     | '/community-invite/$notificationId'
     | '/inbox/$notificationId'
     | '/merch/$slug'
+    | '/merch/checkout'
+    | '/merch/order-success'
     | '/room/$roomCode'
     | '/admin_/bracket/$roomCode'
+    | '/merch/order-success/$orderNumber'
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
   fileRoutesById: FileRoutesById
@@ -966,11 +967,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/merch/$slug': {
-      id: '/merch/$slug'
-      path: '/$slug'
-      fullPath: '/merch/$slug'
-      preLoaderRoute: typeof MerchSlugRouteImport
+    '/merch/order-success': {
+      id: '/merch/order-success'
+      path: '/order-success'
+      fullPath: '/merch/order-success'
+      preLoaderRoute: typeof MerchOrderSuccessRouteImport
       parentRoute: typeof MerchRoute
     }
     '/merch/checkout': {
@@ -980,19 +981,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchCheckoutRouteImport
       parentRoute: typeof MerchRoute
     }
-    '/merch/order-success': {
-      id: '/merch/order-success'
-      path: '/order-success'
-      fullPath: '/merch/order-success'
-      preLoaderRoute: typeof MerchOrderSuccessRouteImport
+    '/merch/$slug': {
+      id: '/merch/$slug'
+      path: '/$slug'
+      fullPath: '/merch/$slug'
+      preLoaderRoute: typeof MerchSlugRouteImport
       parentRoute: typeof MerchRoute
-    }
-    '/merch/order-success/$orderNumber': {
-      id: '/merch/order-success/$orderNumber'
-      path: '/$orderNumber'
-      fullPath: '/merch/order-success/$orderNumber'
-      preLoaderRoute: typeof MerchOrderSuccessOrderNumberRouteImport
-      parentRoute: typeof MerchOrderSuccessRoute
     }
     '/inbox/$notificationId': {
       id: '/inbox/$notificationId'
@@ -1141,6 +1135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomRoomCodeBracketRouteImport
       parentRoute: typeof RoomRoomCodeRoute
     }
+    '/merch/order-success/$orderNumber': {
+      id: '/merch/order-success/$orderNumber'
+      path: '/$orderNumber'
+      fullPath: '/merch/order-success/$orderNumber'
+      preLoaderRoute: typeof MerchOrderSuccessOrderNumberRouteImport
+      parentRoute: typeof MerchOrderSuccessRoute
+    }
     '/admin_/bracket/$roomCode': {
       id: '/admin_/bracket/$roomCode'
       path: '/admin/bracket/$roomCode'
@@ -1161,6 +1162,17 @@ const InboxRouteChildren: InboxRouteChildren = {
 
 const InboxRouteWithChildren = InboxRoute._addFileChildren(InboxRouteChildren)
 
+interface MerchOrderSuccessRouteChildren {
+  MerchOrderSuccessOrderNumberRoute: typeof MerchOrderSuccessOrderNumberRoute
+}
+
+const MerchOrderSuccessRouteChildren: MerchOrderSuccessRouteChildren = {
+  MerchOrderSuccessOrderNumberRoute: MerchOrderSuccessOrderNumberRoute,
+}
+
+const MerchOrderSuccessRouteWithChildren =
+  MerchOrderSuccessRoute._addFileChildren(MerchOrderSuccessRouteChildren)
+
 interface MerchRouteChildren {
   MerchSlugRoute: typeof MerchSlugRoute
   MerchCheckoutRoute: typeof MerchCheckoutRoute
@@ -1174,16 +1186,6 @@ const MerchRouteChildren: MerchRouteChildren = {
 }
 
 const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
-
-interface MerchOrderSuccessRouteChildren {
-  MerchOrderSuccessOrderNumberRoute: typeof MerchOrderSuccessOrderNumberRoute
-}
-
-const MerchOrderSuccessRouteChildren: MerchOrderSuccessRouteChildren = {
-  MerchOrderSuccessOrderNumberRoute: MerchOrderSuccessOrderNumberRoute,
-}
-
-const MerchOrderSuccessRouteWithChildren = MerchOrderSuccessRoute._addFileChildren(MerchOrderSuccessRouteChildren)
 
 interface RoomRoomCodeRouteChildren {
   RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
