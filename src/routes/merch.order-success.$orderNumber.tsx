@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { api } from "../../../convex/_generated/api";
+import { api } from "../../convex/_generated/api";
 import { useConvexAuth } from "convex/react";
 import { useState, useEffect } from "react";
 import { CheckCircle, ArrowLeft, ShoppingCart, Loader2, AlertTriangle } from "lucide-react";

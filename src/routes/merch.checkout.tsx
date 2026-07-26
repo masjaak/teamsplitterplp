@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
+import { api } from "../../convex/_generated/api";
 import { useMerchCart } from "@/lib/use-merch-cart";
 import { useConvexAuth } from "convex/react";
 import { extractErrorMessage } from "@/lib/errors";
