@@ -1,12 +1,12 @@
+import { useAuth } from "@clerk/tanstack-react-start";
 import { Link } from "@tanstack/react-router";
 import { Minus, Plus, ShoppingCart, Trash2, X, AlertTriangle, LogIn, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CART_MIN_QUANTITY, CART_MAX_QUANTITY, formatCurrency } from "@/lib/use-merch-cart";
 import type { MerchCartItemV2 } from "@/lib/use-merch-cart";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useConvexAuth } from "convex/react";
 
 interface MerchCartDrawerProps {
   open: boolean;
@@ -39,7 +39,7 @@ export function MerchCartDrawer({
   onUpdatePrice,
 }: MerchCartDrawerProps) {
   const isEmpty = items.length === 0;
-  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const { isSignedIn } = useAuth();
   const publicSettings = useQuery(api.merch.getPublicLandingSettings);
   const orderingMode = publicSettings?.orderingMode ?? "disabled";
   const orderingEnabled = orderingMode === "request_order";
@@ -234,7 +234,7 @@ export function MerchCartDrawer({
                 <div className="mt-3 flex flex-col gap-2">
                   {orderingEnabled ? (
                     <>
-                      {!isAuthenticated ? (
+                      {!isSignedIn ? (
                         <Link
                           to="/sign-in"
                           search={{ redirect_url: "/merch/checkout" } as any}

@@ -189,7 +189,12 @@ describe("MerchCartDrawer contract", () => {
   });
 
   it("drawer has disabled checkout message", () => {
-    expect(drawerSource).toContain("Checkout Belum Tersedia");
+    expect(drawerSource).toContain("Pemesanan Belum Dibuka");
+  });
+
+  it("uses Clerk auth inside the public Convex provider", () => {
+    expect(drawerSource).toContain("@clerk/tanstack-react-start");
+    expect(drawerSource).not.toContain("useConvexAuth");
   });
 
   it("drawer has Lanjut Belanja action", () => {

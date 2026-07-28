@@ -438,7 +438,8 @@ export const submitOrderRequest = mutation({
         )
         .first();
       if (coverImg?.storageId) {
-        coverUrlSnapshot = await ctx.storage.getUrl(coverImg.storageId).catch(() => undefined);
+        coverUrlSnapshot =
+          (await ctx.storage.getUrl(coverImg.storageId).catch(() => undefined)) ?? undefined;
       }
 
       itemRecords.push({
@@ -644,7 +645,7 @@ export const setOrderingMode = mutation({
     await ctx.db.insert("merchOrderEvents", {
       orderId: "" as unknown as Id<"merchOrders">,
       eventType: orderingMode === "request_order" ? "ordering_opened" : "ordering_closed",
-      actorSubject: session.label,
+      actorSubject: session.label ?? "admin",
       actorRole: "admin",
       metadata: undefined,
       createdAt: now,

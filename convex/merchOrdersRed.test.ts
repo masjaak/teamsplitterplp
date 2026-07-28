@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+const merchOrdersSource = require("fs").readFileSync(
+  new URL("../convex/merchOrders.ts", import.meta.url),
+  "utf-8",
+);
+const submitOrderStart = merchOrdersSource.indexOf(
+  "export const submitOrderRequest = mutation",
+);
+const submitOrderArgs = merchOrdersSource.slice(
+  merchOrdersSource.indexOf("args:", submitOrderStart),
+  merchOrdersSource.indexOf("handler:", submitOrderStart),
+);
+
 describe("Merch Orders Backend — Schema", () => {
   it("merchOrders table exists in schema", () => {
     const schema = require("fs").readFileSync(
@@ -136,22 +148,14 @@ describe("Merch Orders — Client cart contract", () => {
   });
 
   it("submitOrderRequest does not accept client prices", () => {
-    const src = require("fs").readFileSync(
-      new URL("../convex/merchOrders.ts", import.meta.url),
-      "utf-8",
-    );
-    expect(src).not.toContain("unitPriceAmountSnapshot");
-    expect(src).not.toContain("subtotalAmount");
-    expect(src).not.toContain("totalAmount");
+    expect(submitOrderArgs).not.toContain("unitPriceAmountSnapshot");
+    expect(submitOrderArgs).not.toContain("subtotalAmount");
+    expect(submitOrderArgs).not.toContain("totalAmount");
   });
 
   it("submitOrderRequest does not accept owner from client", () => {
-    const src = require("fs").readFileSync(
-      new URL("../convex/merchOrders.ts", import.meta.url),
-      "utf-8",
-    );
-    expect(src).not.toContain("ownerSubject");
-    expect(src).not.toContain("clerkUserId");
+    expect(submitOrderArgs).not.toContain("ownerSubject");
+    expect(submitOrderArgs).not.toContain("clerkUserId");
   });
 
   it("submitOrderRequest does not accept status from client", () => {
@@ -163,11 +167,7 @@ describe("Merch Orders — Client cart contract", () => {
   });
 
   it("submitOrderRequest does not accept orderNumber from client", () => {
-    const src = require("fs").readFileSync(
-      new URL("../convex/merchOrders.ts", import.meta.url),
-      "utf-8",
-    );
-    expect(src).not.toContain("orderNumber");
+    expect(submitOrderArgs).not.toContain("orderNumber");
   });
 });
 
