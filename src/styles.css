@@ -634,6 +634,34 @@ select.dialog-input option {
   cursor: not-allowed;
 }
 
+.pending-review-cta {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 22px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  border-radius: 14px;
+  transition:
+    background 120ms,
+    border-color 120ms,
+    transform 80ms,
+    opacity 120ms;
+}
+
+.pending-review-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.pending-review-cta:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.pending-review-cta:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .soft-button-destructive {
   display: inline-flex;
   align-items: center;

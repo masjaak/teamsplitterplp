@@ -3,7 +3,7 @@
 // The public landing owns `/`; this route restores the member Home tab
 // without sending authenticated users back to the marketing page.
 
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -62,13 +62,13 @@ function PendingReviewHome() {
           <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
             Akses fitur member akan terbuka setelah admin menyetujui pendaftaranmu. Pantau Inbox untuk informasi berikutnya.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a href="/inbox" className="soft-button-primary inline-flex min-h-11 items-center">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Link to="/inbox" className="soft-button-primary pending-review-cta">
               Buka Inbox
-            </a>
-            <a href="/profile" className="soft-button-secondary inline-flex min-h-11 items-center">
+            </Link>
+            <Link to="/profile" className="soft-button-secondary pending-review-cta">
               Lihat Profil
-            </a>
+            </Link>
           </div>
         </section>
       </div>
