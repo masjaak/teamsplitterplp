@@ -75,6 +75,30 @@ type CreateNotificationInput = {
   expiresAt?: number;
 };
 
+type NotificationOwner = {
+  profile: Doc<"profiles">;
+  ownerKey: string;
+};
+
+export async function resolveCanonicalNotificationOwner(
+  ctx: MutationCtx | QueryCtx,
+  input: Doc<"profiles"> | string,
+): Promise<NotificationOwner | null> {
+  const ownerKey = (typeof input === "string" ? input : input.clerkUserId).trim();
+  if (!ownerKey) return null;
+  const profiles = await ctx.db
+    .query("profiles")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", ownerKey))
+    .take(2);
+  if (
+    profiles.length !== 1 ||
+    (typeof input !== "string" && profiles[0]._id !== input._id)
+  ) {
+    return null;
+  }
+  return { profile: profiles[0], ownerKey };
+}
+
 const safeReference = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
 const htmlTag = /<\/?[a-z][^>]*>/i;
 
@@ -146,12 +170,9 @@ export function canReceiveVerificationNotification(profile: Doc<"profiles"> | nu
 }
 
 export async function createNotification(ctx: MutationCtx, input: CreateNotificationInput) {
-  const recipientClerkUserId = input.recipientClerkUserId.trim();
-  if (!recipientClerkUserId) throw new ConvexError("Penerima notifikasi tidak valid.");
-  const profile = await ctx.db
-    .query("profiles")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", recipientClerkUserId))
-    .unique();
+  const owner = await resolveCanonicalNotificationOwner(ctx, input.recipientClerkUserId);
+  if (!owner) throw new ConvexError("Penerima notifikasi tidak valid.");
+  const { ownerKey: recipientClerkUserId, profile } = owner;
   const canReceive =
     input.type === "community_invite"
       ? evaluateCommunityInviteRecipient(profile).status === "eligible"
@@ -201,13 +222,12 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   return { notificationId, created: true as const };
 }
 
-async function requireInboxProfile(ctx: MutationCtx | QueryCtx) {
+async function requireInboxOwner(ctx: MutationCtx | QueryCtx) {
   const clerkUserId = await requireCurrentClerkUserId(ctx);
-  const profile = await ctx.db
-    .query("profiles")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
+  const owner = await resolveCanonicalNotificationOwner(ctx, clerkUserId);
+  const profile = owner?.profile;
   if (
+    !owner ||
     !profile ||
     profile.memberStatus === "rejected" ||
     profile.memberStatus === "banned" ||
@@ -217,7 +237,7 @@ async function requireInboxProfile(ctx: MutationCtx | QueryCtx) {
   ) {
     throw new ConvexError("Akses Inbox belum tersedia.");
   }
-  return profile;
+  return owner;
 }
 
 function resolveAnnouncementAction(link: string | undefined): {
@@ -397,7 +417,7 @@ export const _internalCreateAnnouncement = internalMutation({
 export const listMine = query({
   args: { paginationOpts: v.optional(paginationOptsValidator) },
   handler: async (ctx, { paginationOpts }) => {
-    const profile = await requireInboxProfile(ctx);
+    const owner = await requireInboxOwner(ctx);
     const requested = paginationOpts?.numItems ?? 20;
     const numItems = Math.min(Math.max(Math.floor(requested), 1), 50);
     const now = Date.now();
@@ -406,7 +426,7 @@ export const listMine = query({
       const result = await ctx.db
         .query("userNotifications")
         .withIndex("by_recipient_createdAt", (q) =>
-          q.eq("recipientClerkUserId", profile.clerkUserId),
+          q.eq("recipientClerkUserId", owner.ownerKey),
         )
         .filter((q) =>
           q.or(
@@ -429,11 +449,11 @@ export const listMine = query({
 export const getMine = query({
   args: { notificationId: v.id("userNotifications") },
   handler: async (ctx, { notificationId }) => {
-    const profile = await requireInboxProfile(ctx);
+    const owner = await requireInboxOwner(ctx);
     const row = await ctx.db.get(notificationId);
     if (
       !row ||
-      row.recipientClerkUserId !== profile.clerkUserId ||
+      row.recipientClerkUserId !== owner.ownerKey ||
       notificationIsExpired(row)
     ) {
       return null;
@@ -445,13 +465,13 @@ export const getMine = query({
 export const unreadSummary = query({
   args: {},
   handler: async (ctx) => {
-    const profile = await requireInboxProfile(ctx);
+    const owner = await requireInboxOwner(ctx);
     const now = Date.now();
     const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
     const rows = await ctx.db
       .query("userNotifications")
       .withIndex("by_recipient_readAt_createdAt", (q) =>
-        q.eq("recipientClerkUserId", profile.clerkUserId).eq("readAt", undefined),
+        q.eq("recipientClerkUserId", owner.ownerKey).eq("readAt", undefined),
       )
       .filter((q) =>
         q.or(
@@ -471,9 +491,9 @@ export const unreadSummary = query({
 export const markRead = mutation({
   args: { notificationId: v.id("userNotifications") },
   handler: async (ctx, { notificationId }) => {
-    const profile = await requireInboxProfile(ctx);
+    const owner = await requireInboxOwner(ctx);
     const row = await ctx.db.get(notificationId);
-    if (!row || row.recipientClerkUserId !== profile.clerkUserId || notificationIsExpired(row)) {
+    if (!row || row.recipientClerkUserId !== owner.ownerKey || notificationIsExpired(row)) {
       return null;
     }
     if (row.readAt !== undefined) return { readAt: row.readAt };
@@ -487,9 +507,12 @@ export const _internalListEligibleRecipients = internalQuery({
   args: {},
   handler: async (ctx) => {
     const profiles = await ctx.db.query("profiles").collect();
-    return profiles
-      .filter((profile) => isEligibleMemberProfile(profile))
-      .map((profile) => profile.clerkUserId);
+    const owners = await Promise.all(
+      profiles
+        .filter((profile) => isEligibleMemberProfile(profile))
+        .map((profile) => resolveCanonicalNotificationOwner(ctx, profile)),
+    );
+    return owners.flatMap((owner) => (owner ? [owner.ownerKey] : []));
   },
 });
 
@@ -585,9 +608,11 @@ export const _internalPurgeExpired = internalMutation({
 export const _internalGetSubscriptionsForRecipient = internalQuery({
   args: { recipientClerkUserId: v.string() },
   handler: async (ctx, { recipientClerkUserId }) => {
+    const owner = await resolveCanonicalNotificationOwner(ctx, recipientClerkUserId);
+    if (!owner) return [];
     const rows = await ctx.db
       .query("pushSubscriptions")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", recipientClerkUserId))
+      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", owner.ownerKey))
       .collect();
     return rows
       .filter((row) => row.isActive !== false)

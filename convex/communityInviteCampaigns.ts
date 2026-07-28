@@ -25,6 +25,7 @@ import {
   canReceiveVerificationNotification,
   createNotification,
   notificationIsExpired,
+  resolveCanonicalNotificationOwner,
 } from "./notifications";
 
 const BATCH_SIZE = 50;
@@ -185,17 +186,17 @@ async function buildSnapshot(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     alreadyInvitedProfileIds,
   });
   const profilesById = new Map(profiles.map((profile) => [String(profile._id), profile]));
+  const ownerKeysByProfileId = new Map<string, string>();
   const ambiguousProfileIds = new Set(
     (
       await Promise.all(
         resolved.eligible.map(async (profileId) => {
           const profile = profilesById.get(profileId);
           if (!profile) return profileId;
-          const linked = await ctx.db
-            .query("profiles")
-            .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
-            .take(2);
-          return linked.length === 1 && linked[0]._id === profile._id ? null : profileId;
+          const owner = await resolveCanonicalNotificationOwner(ctx, profile);
+          if (!owner) return profileId;
+          ownerKeysByProfileId.set(profileId, owner.ownerKey);
+          return null;
         }),
       )
     ).filter((profileId): profileId is string => profileId !== null),
@@ -206,7 +207,12 @@ async function buildSnapshot(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
       ...Array.from(ambiguousProfileIds, (profileId) => ({ profileId, reason: "missing_identity" as const })),
     );
   }
-  return { ...resolved, profilesById, requestedCount: requestedProfileIds.length };
+  return {
+    ...resolved,
+    profilesById,
+    ownerKeysByProfileId,
+    requestedCount: requestedProfileIds.length,
+  };
 }
 
 async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
@@ -217,9 +223,11 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
   });
   const subscriptionCounts = await Promise.all(
     eligibleProfiles.map(async (profile) => {
+      const ownerKey = snapshot.ownerKeysByProfileId.get(String(profile._id));
+      if (!ownerKey) return 0;
       const subscriptions = await ctx.db
         .query("pushSubscriptions")
-        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", ownerKey))
         .take(50);
       return subscriptions.some((subscription) => subscription.isActive !== false) ? 1 : 0;
     }),
@@ -388,6 +396,7 @@ export const getCommunityInviteSettings = query({
 
 type ReviewNotificationSkipReason =
   | "missing_profile"
+  | "missing_identity"
   | "not_needs_review"
   | "unavailable"
   | "ambiguous_identity";
@@ -408,11 +417,9 @@ async function buildReviewNotificationPreview(
       else if (profile.memberStatus !== "needs_review") reason = "not_needs_review";
       else if (!canReceiveVerificationNotification(profile)) reason = "unavailable";
       else {
-        const linked = await ctx.db
-          .query("profiles")
-          .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
-          .take(2);
-        if (linked.length !== 1 || linked[0]._id !== profile._id) reason = "ambiguous_identity";
+        const owner = await resolveCanonicalNotificationOwner(ctx, profile);
+        if (!profile.clerkUserId.trim()) reason = "missing_identity";
+        else if (!owner) reason = "ambiguous_identity";
       }
       if (reason || !profile) {
         return {
@@ -424,7 +431,7 @@ async function buildReviewNotificationPreview(
       }
       const subscriptions = await ctx.db
         .query("pushSubscriptions")
-        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId.trim()))
         .take(50);
       return {
         profile,
@@ -491,7 +498,7 @@ export const sendReviewNotification = mutation({
     let duplicateCount = 0;
     for (const profile of preview.eligible) {
       const created = await createNotification(ctx, {
-        recipientClerkUserId: profile.clerkUserId,
+        recipientClerkUserId: profile.clerkUserId.trim(),
         type: "verification",
         title,
         body: message,
@@ -659,11 +666,12 @@ export const queueCampaign = mutation({
     const now = Date.now();
     for (const profileId of snapshot.eligible) {
       const profile = snapshot.profilesById.get(profileId);
-      if (!profile) continue;
+      const ownerKey = snapshot.ownerKeysByProfileId.get(profileId);
+      if (!profile || !ownerKey) continue;
       await ctx.db.insert("notificationCampaignRecipients", {
         campaignId: campaign._id,
         profileId: profile._id,
-        recipientClerkUserId: profile.clerkUserId,
+        recipientClerkUserId: ownerKey,
         eligibilitySnapshot: "eligible",
         processingState: "pending",
         createdAt: now,
@@ -749,11 +757,15 @@ export const processCampaignBatch = internalMutation({
     try {
       for (const recipient of nextCommunityInviteBatch(pending, BATCH_SIZE)) {
         const profile = recipient.profileId ? await ctx.db.get(recipient.profileId) : null;
+        const owner = profile
+          ? await resolveCanonicalNotificationOwner(ctx, profile)
+          : null;
         const decision = evaluateCommunityInviteRecipient(profile);
         if (
           !profile ||
+          !owner ||
           !recipient.recipientClerkUserId ||
-          profile.clerkUserId !== recipient.recipientClerkUserId ||
+          owner.ownerKey !== recipient.recipientClerkUserId ||
           decision.status !== "eligible"
         ) {
           const skipReason: CommunityInviteSkipReason =
@@ -772,7 +784,7 @@ export const processCampaignBatch = internalMutation({
           continue;
         }
         const notification = await createNotification(ctx, {
-          recipientClerkUserId: recipient.recipientClerkUserId,
+          recipientClerkUserId: owner.ownerKey,
           type: "community_invite",
           title: campaign.notificationTitle,
           body: campaign.body,
@@ -999,15 +1011,14 @@ export const getNeedsReviewInviteStatuses = query({
 
 async function currentInviteContext(ctx: QueryCtx | MutationCtx, notificationId: Id<"userNotifications">) {
   const clerkUserId = await requireCurrentClerkUserId(ctx);
-  const profile = await ctx.db
-    .query("profiles")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
+  const owner = await resolveCanonicalNotificationOwner(ctx, clerkUserId);
+  const profile = owner?.profile;
   const notification = await ctx.db.get(notificationId);
   if (
+    !owner ||
     !profile ||
     !notification ||
-    notification.recipientClerkUserId !== clerkUserId ||
+    notification.recipientClerkUserId !== owner.ownerKey ||
     notification.type !== "community_invite" ||
     notification.actionType !== "community_invite" ||
     notificationIsExpired(notification)
@@ -1020,7 +1031,7 @@ async function currentInviteContext(ctx: QueryCtx | MutationCtx, notificationId:
     .unique();
   if (
     !recipient ||
-    recipient.recipientClerkUserId !== clerkUserId ||
+    recipient.recipientClerkUserId !== owner.ownerKey ||
     recipient.profileId !== profile._id
   ) {
     return null;

@@ -7,6 +7,117 @@ import { describe, expect, it } from "vitest";
 const ADMIN_TOKEN = "review-notification-stage42";
 
 describe("Stage 4.2 review notifications", () => {
+  it("creates exactly one visible Inbox row for each of seven canonical pending owners", async () => {
+    const t = convexTest(schema, convexModules);
+    const { profileIds, ownerIds, missingIdentityProfileId } = await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("adminSessions", {
+        token: ADMIN_TOKEN,
+        label: "Stage 4.2H QA",
+        expiresAt: now + 60_000,
+        createdAt: now,
+      });
+      const createProfile = (clerkUserId: string) =>
+        ctx.db.insert("profiles", {
+          clerkUserId,
+          displayName: "Needs Review",
+          whatsappName: "Needs Review",
+          ingameNickname: clerkUserId || "missing-owner",
+          mobileLegendId: "123",
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          province: "DKI Jakarta",
+          cityOrRegency: "Jakarta",
+          reasonToJoin: "Review",
+          cultureConsent: true,
+          memberStatus: "needs_review",
+          submittedAt: now,
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now,
+          updatedAt: now,
+        });
+      const ownerIds = Array.from({ length: 7 }, (_, index) => `stage42h-owner-${index + 1}`);
+      const profileIds = await Promise.all(ownerIds.map(createProfile));
+      return {
+        profileIds,
+        ownerIds,
+        missingIdentityProfileId: await createProfile(""),
+      };
+    });
+    const operationId = "review-notification-stage42h-seven";
+    const input = {
+      adminToken: ADMIN_TOKEN,
+      profileIds: [...profileIds, missingIdentityProfileId],
+      title: "Pantau Inbox",
+      message: "Pendaftaran masih ditinjau. Pantau Inbox untuk informasi berikutnya.",
+      actionType: "open_inbox" as const,
+      operationId,
+    };
+
+    await expect(
+      t.query(anyApi.communityInviteCampaigns.previewReviewNotification, {
+        adminToken: ADMIN_TOKEN,
+        profileIds: input.profileIds,
+      }),
+    ).resolves.toMatchObject({
+      selectedCount: 8,
+      eligibleCount: 7,
+      skippedCount: 1,
+      skippedByReason: { missing_identity: 1 },
+    });
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.sendReviewNotification, input),
+    ).resolves.toMatchObject({ eligibleCount: 7, inboxCreated: 7, duplicateCount: 0 });
+    await expect(
+      t.mutation(anyApi.communityInviteCampaigns.sendReviewNotification, input),
+    ).resolves.toMatchObject({ eligibleCount: 7, inboxCreated: 0, duplicateCount: 7 });
+
+    const notifications = await t.run((ctx) => ctx.db.query("userNotifications").collect());
+    expect(notifications).toHaveLength(7);
+    expect(new Set(notifications.map((row) => row.recipientClerkUserId))).toEqual(
+      new Set(ownerIds),
+    );
+    for (const ownerId of ownerIds) {
+      const owner = t.withIdentity({ subject: ownerId, issuer: "https://clerk.test" });
+      const inbox = await owner.query(anyApi.notifications.listMine, {
+        paginationOpts: { numItems: 20, cursor: null },
+      });
+      expect(inbox.page).toHaveLength(1);
+      await expect(owner.query(anyApi.notifications.unreadSummary, {})).resolves.toEqual({
+        count: 1,
+        capped: false,
+      });
+    }
+
+    const otherOwner = t.withIdentity({ subject: ownerIds[1], issuer: "https://clerk.test" });
+    await expect(
+      otherOwner.query(anyApi.notifications.getMine, {
+        notificationId: notifications[0]._id,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      otherOwner.mutation(anyApi.notifications.markRead, {
+        notificationId: notifications[0]._id,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      t.query(anyApi.notifications.listMine, {
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow("Unauthorized");
+    expect(await t.run((ctx) => ctx.db.query("communityInviteJoinClaims").collect())).toHaveLength(
+      0,
+    );
+    expect(
+      await t.run(async (ctx) =>
+        Promise.all(profileIds.map(async (profileId) => (await ctx.db.get(profileId))?.memberStatus)),
+      ),
+    ).toEqual(Array.from({ length: 7 }, () => "needs_review"));
+  });
+
   it("previews selected recipients and sends Inbox-first with operation-scoped idempotency", async () => {
     const t = convexTest(schema, convexModules);
     const profileIds = await t.run(async (ctx) => {
