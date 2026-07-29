@@ -21,10 +21,13 @@ import {
   PLP_ANDROID_NOTIFICATION_DEFAULTS,
   buildIosNotificationPayload,
   isIosLike,
-  isValidNotificationImageUrl,
   pickNotificationImageUrl,
   type PlpNotificationPayload,
 } from "../src/lib/plp-notifications";
+import {
+  isTrustedAnnouncementImageUrl,
+  validateAnnouncementImageFile,
+} from "../src/lib/announcement-image";
 
 type PushConfig =
   | {
@@ -104,6 +107,35 @@ type AdminTestCreation = {
   pushQueued: boolean;
   subscriptionsFound: number;
 };
+
+async function resolveAnnouncementImage(
+  storage: {
+    get: (storageId: Id<"_storage">) => Promise<Blob | null>;
+    getUrl: (storageId: Id<"_storage">) => Promise<string | null>;
+  },
+  storageId?: Id<"_storage">,
+  legacyImageUrl?: string,
+) {
+  if (!storageId) {
+    return isTrustedAnnouncementImageUrl(legacyImageUrl) ? legacyImageUrl.trim() : undefined;
+  }
+  const blob = await storage.get(storageId);
+  if (
+    !blob ||
+    !validateAnnouncementImageFile({
+      contentType: blob.type,
+      size: blob.size,
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+    })
+  ) {
+    throw new ConvexError("Gambar announcement tidak valid.");
+  }
+  const url = await storage.getUrl(storageId);
+  if (!isTrustedAnnouncementImageUrl(url)) {
+    throw new ConvexError("URL gambar announcement tidak valid.");
+  }
+  return url;
+}
 
 type AnnouncementCreation = {
   announcementId: Id<"pushAnnouncements">;
@@ -268,18 +300,26 @@ export const sendAdminTestPushToSelf = action({
     clerkUserId: v.optional(v.string()),
     currentDeviceEndpoint: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
+    title: v.optional(v.string()),
+    body: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (
     ctx,
-    { adminToken, currentDeviceEndpoint, idempotencyKey },
+    { adminToken, currentDeviceEndpoint, idempotencyKey, title, body, imageStorageId },
   ): Promise<PersistentTestResult> => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    const imageUrl = await resolveAnnouncementImage(ctx.storage, imageStorageId);
     const result = (await ctx.runMutation(
       internal.notifications._internalCreateAdminTestNotification,
       {
         adminToken,
         recipientClerkUserId: clerkUserId,
         idempotencyKey: idempotencyKey ?? legacyIdempotencyKey("admin-test"),
+        title,
+        body,
+        imageUrl,
+        imageStorageId,
       },
     )) as AdminTestCreation;
     const delivery = (await ctx.runAction(internal.notificationActions.deliverNotification, {
@@ -314,20 +354,18 @@ export const sendPushToAllMembers = action({
     body: v.string(),
     link: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
     idempotencyKey: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { adminToken, title, body, link, imageUrl, idempotencyKey },
+    { adminToken, title, body, link, imageUrl, imageStorageId, idempotencyKey },
   ): Promise<BroadcastResult> => {
     if (!title.trim()) throw new ConvexError("Judul kosong.");
     if (!body.trim()) throw new ConvexError("Pesan kosong.");
     if (title.length > 100) throw new ConvexError("Judul max 100 karakter.");
     if (body.length > 300) throw new ConvexError("Pesan max 300 karakter.");
-    const cleanImageUrl = imageUrl?.trim();
-    if (cleanImageUrl && !isValidNotificationImageUrl(cleanImageUrl)) {
-      throw new ConvexError("URL gambar harus berupa https://... atau path publik /images/...");
-    }
+    const cleanImageUrl = await resolveAnnouncementImage(ctx.storage, imageStorageId, imageUrl);
 
     const created = (await ctx.runMutation(internal.notifications._internalCreateAnnouncement, {
       adminToken,
@@ -335,6 +373,7 @@ export const sendPushToAllMembers = action({
       body,
       link,
       imageUrl: cleanImageUrl || undefined,
+      imageStorageId,
       idempotencyKey: idempotencyKey ?? legacyIdempotencyKey("announcement"),
     })) as AnnouncementCreation;
     const config = getPushConfig();

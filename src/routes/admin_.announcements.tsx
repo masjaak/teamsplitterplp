@@ -27,8 +27,9 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
-  getDeliveryDisplayName,
   getDeliveryReason,
+  getProfileDeliveryStatusLabel,
+  groupAnnouncementDeliveries,
   resolveDeliveryDetailState,
 } from "@/lib/announcement-delivery-display";
 import { normalizeAnnouncementRoute } from "@/lib/internal-announcement-route";
@@ -135,10 +136,10 @@ function AnnouncementsPanel() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
-  // imageUrl is the resolved public URL after upload — that's what
-  // the push payload carries. Local-only previewUrl + uploading state
-  // gate the Send button while the file is in flight.
+  // The client keeps the resolved URL for preview and sends only the
+  // storage ID; the server validates bytes and resolves the push URL.
   const [imageUrl, setImageUrl] = useState("");
+  const [imageStorageId, setImageStorageId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -161,6 +162,7 @@ function AnnouncementsPanel() {
     setBody("");
     setLink("");
     setImageUrl("");
+    setImageStorageId(null);
     setPreviewUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -196,11 +198,13 @@ function AnnouncementsPanel() {
       })) as string | null;
       if (!resolved) throw new Error("Gak dapet URL image");
       setImageUrl(resolved);
+      setImageStorageId(storageId);
       setPreviewUrl(resolved);
       toast.success("Gambar siap dikirim.");
     } catch (e) {
       toast.error(extractErrorMessage(e, "Upload gambar gagal."));
       setImageUrl("");
+      setImageStorageId(null);
       setPreviewUrl(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } finally {
@@ -210,6 +214,7 @@ function AnnouncementsPanel() {
 
   const handleClearImage = () => {
     setImageUrl("");
+    setImageStorageId(null);
     setPreviewUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -220,6 +225,10 @@ function AnnouncementsPanel() {
       return;
     }
     if (!adminToken) return;
+    if (!title.trim() || !body.trim()) {
+      toast.error("Judul + pesan wajib diisi untuk self-test.");
+      return;
+    }
     setBusy(true);
     try {
       const reconciliation = await pushLifecycle?.reconcileCurrentDevice(true);
@@ -231,15 +240,16 @@ function AnnouncementsPanel() {
           pushLifecycle?.currentDeviceEndpoint ??
           undefined,
         idempotencyKey: pendingTestKey.current,
+        title: title.trim(),
+        body: body.trim(),
+        imageStorageId: imageStorageId ?? undefined,
       })) as Omit<PushActionResult, "pushRecipients">;
       if (result.sent === 1) {
         toast.success("Push berhasil dikirim ke perangkat ini.");
       } else if (pushLifecycle?.permission === "denied") {
         toast.error("Push diblokir oleh browser. Aktifkan notification di pengaturan browser.");
       } else if (reconciliation?.subscription?.replacedEndpoint) {
-        toast.info(
-          "Subscription lama diperbarui setelah pergantian VAPID key. Coba test kembali.",
-        );
+        toast.info("Subscription lama diperbarui setelah pergantian VAPID key. Coba test kembali.");
       } else if (!result.configured) {
         toast.error("Konfigurasi push server bermasalah. Inbox tetap terkirim.");
       } else {
@@ -279,7 +289,7 @@ function AnnouncementsPanel() {
         title: title.trim(),
         body: body.trim(),
         link: normalizedLink ?? undefined,
-        imageUrl: imageUrl.trim() || undefined,
+        imageStorageId: imageStorageId ?? undefined,
         idempotencyKey: pendingBroadcastKey.current,
       })) as PushActionResult;
       toast.success(
@@ -309,8 +319,8 @@ function AnnouncementsPanel() {
               </span>{" "}
               <Users className="inline h-3.5 w-3.5" aria-hidden />
               <span className="ml-1 text-[var(--ink-muted)]">
-                {audience.inboxEligibleProfiles} Inbox-eligible · {audience.pushActiveMembers} push-ready
-                members · {audience.activePushDevices} active devices
+                {audience.inboxEligibleProfiles} Inbox-eligible · {audience.pushActiveMembers}{" "}
+                push-ready members · {audience.activePushDevices} active devices
               </span>
             </>
           )}
@@ -520,6 +530,7 @@ function AnnouncementsPanel() {
 
 type DeliveryRow = {
   _id: string;
+  profileKey: string;
   memberName: string | null;
   deviceLabel: string | null;
   status: "delivered" | "failed" | "skipped";
@@ -539,13 +550,31 @@ function AnnouncementHistoryItem({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deliveries, setDeliveries] = useState<DeliveryRow[] | undefined>();
+  const [deliveryError, setDeliveryError] = useState(false);
+  const [deliveryRetry, setDeliveryRetry] = useState(0);
+  const convex = useConvex();
   const deleteAnnouncement = useMutation(anyApi.push.deleteAnnouncement);
-  // Lazy-load delivery rows only when the row is expanded — keeps the
-  // history list cheap when admin scrolls without inspecting.
-  const deliveries = useQuery(
-    anyApi.push.listDeliveriesForAnnouncement,
-    expanded && adminToken ? { adminToken, announcementId: a._id } : "skip",
-  ) as DeliveryRow[] | undefined;
+  useEffect(() => {
+    if (!expanded || !adminToken) return;
+    let active = true;
+    setDeliveries(undefined);
+    setDeliveryError(false);
+    convex
+      .query(anyApi.push.listDeliveriesForAnnouncement, {
+        adminToken,
+        announcementId: a._id,
+      })
+      .then((rows) => {
+        if (active) setDeliveries(rows as DeliveryRow[]);
+      })
+      .catch(() => {
+        if (active) setDeliveryError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [a._id, adminToken, convex, deliveryRetry, expanded]);
 
   const handleDelete = async () => {
     if (!adminToken || deleting) return;
@@ -613,12 +642,12 @@ function AnnouncementHistoryItem({
           <span className="text-emerald-700">✓ {a.successCount}</span>
           {a.failureCount > 0 && <span className="ml-2 text-red-700">✗ {a.failureCount}</span>}
           <span className="ml-2 text-[var(--ink-muted)]">
-            no-sub {a.profilesWithoutSubscription ?? "—"} · invalid{" "}
-            {a.invalidEndpointCount ?? "—"} · transient {a.temporaryFailureCount ?? "—"} · retry{" "}
-            {a.retryCount ?? "—"} · {a.operationState ?? "legacy"}
+            no-sub {a.profilesWithoutSubscription ?? "—"} · invalid {a.invalidEndpointCount ?? "—"}{" "}
+            · transient {a.temporaryFailureCount ?? "—"} · retry {a.retryCount ?? "—"} ·{" "}
+            {a.operationState ?? "legacy"}
           </span>
         </p>
-        {(a.deviceAttemptCount ?? 0) > 0 || a.failureCount > 0 ? (
+        {!a.legacyDeliveryDetails || (a.deviceAttemptCount ?? 0) > 0 || a.failureCount > 0 ? (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
@@ -640,69 +669,66 @@ function AnnouncementHistoryItem({
       {expanded && (
         <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2">
           {(() => {
+            if (deliveryError) {
+              return (
+                <div className="flex items-center justify-between gap-2 p-2 text-xs text-red-700">
+                  <span>Detail pengiriman gagal dimuat.</span>
+                  <button
+                    type="button"
+                    className="font-bold underline"
+                    onClick={() => setDeliveryRetry((value) => value + 1)}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              );
+            }
             const state = resolveDeliveryDetailState({
               deliveriesLoaded: deliveries !== undefined,
               rowCount: deliveries?.length ?? 0,
               failureCount: a.failureCount ?? 0,
+              legacyDeliveryDetails: a.legacyDeliveryDetails,
+              expectedDeviceAttempts: a.deviceAttemptCount,
             });
             if (state.kind === "loading") {
               return (
                 <p className="p-2 text-xs text-[var(--ink-muted)]">Memuat detail pengiriman…</p>
               );
             }
-            if (state.kind === "legacy" || state.kind === "none") {
+            if (
+              state.kind === "legacy" ||
+              state.kind === "none" ||
+              state.kind === "recording-error"
+            ) {
               return <p className="p-2 text-xs text-[var(--ink-muted)]">{state.message}</p>;
             }
-            // has-rows — failed first (server sorts), then the rest.
-            const rows = deliveries ?? [];
-            const failedRows = rows.filter((d) => d.status === "failed");
+            const profiles = groupAnnouncementDeliveries(deliveries ?? []);
             return (
-              <>
-                {failedRows.length > 0 && (
-                  <p className="px-2 pt-1 pb-2 text-[11px] font-bold tracking-wide text-red-700 uppercase">
-                    Gagal dikirim ke
-                  </p>
-                )}
-                <ul className="divide-y divide-[var(--line)]">
-                  {rows.map((d) => (
-                    <li key={d._id} className="flex items-start gap-2 px-2 py-2 text-[11px]">
-                      <span
-                        className={
-                          "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " +
-                          (d.status === "delivered"
-                            ? "bg-emerald-500/20 text-emerald-700"
-                            : d.status === "failed"
-                              ? "bg-red-500/15 text-red-700"
-                              : "bg-amber-500/15 text-amber-700")
-                        }
-                        aria-label={d.status}
-                      >
-                        {d.status === "delivered" ? "✓" : d.status === "failed" ? "✕" : "—"}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-bold text-[var(--ink)]">
-                          {getDeliveryDisplayName(d)}
-                          {d.deviceLabel ? (
-                            <span className="ml-1 font-normal text-[var(--ink-muted)]">
-                              · {d.deviceLabel}
-                            </span>
-                          ) : null}
-                        </p>
-                        <p
-                          className={
-                            d.status === "failed"
-                              ? "text-[var(--ink-secondary)]"
-                              : "text-[var(--ink-muted)]"
-                          }
-                        >
+              <ul className="divide-y divide-[var(--line)]">
+                {profiles.map((profile) => (
+                  <li key={profile.profileKey} className="break-words px-2 py-2 text-[11px]">
+                    <p className="font-bold text-[var(--ink)]">
+                      {profile.memberName || "Unknown member/device"}
+                    </p>
+                    <p className="text-[var(--ink-muted)]">
+                      {getProfileDeliveryStatusLabel(profile.status)} · {profile.activeDeviceCount}{" "}
+                      device · {profile.acceptedCount} accepted · {profile.failedCount} gagal
+                    </p>
+                    <ul className="mt-1 space-y-1 border-l border-[var(--line)] pl-2">
+                      {profile.devices.map((d) => (
+                        <li key={d._id}>
+                          <span className="font-medium">
+                            {d.deviceLabel || "Tanpa device aktif"}
+                          </span>
+                          {" · "}
                           {d.resultCategory} · {getDeliveryReason(d)}
                           {d.retryCount > 0 ? ` · retry ${d.retryCount}` : ""}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
             );
           })()}
         </div>

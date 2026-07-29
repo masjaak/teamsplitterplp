@@ -51,8 +51,8 @@ async function dispatchClick(listener: Listener, data: Record<string, unknown>) 
 }
 
 describe("service worker Inbox deep links", () => {
-  it("uses v18 without broad cache or registration destruction", () => {
-    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v18"');
+  it("uses v19 without broad cache or registration destruction", () => {
+    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v19"');
     expect(serviceWorkerSource).not.toContain("caches.delete()");
     expect(serviceWorkerSource).not.toContain("registration.unregister");
   });
@@ -119,6 +119,58 @@ describe("service worker Inbox deep links", () => {
         data: expect.objectContaining({ notificationId: "jh76abcDEF_1234567890" }),
       }),
     );
+  });
+
+  it("renders exact admin announcement content and uploaded rich image", async () => {
+    const payload = buildInboxPushPayload({
+      notificationId: "jh76abcDEF_1234567890",
+      type: "announcement",
+      title: "Turnamen Season 3 Dibuka",
+      body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
+      imageUrl: "https://mellow-ermine-742.convex.cloud/api/storage/announcement-season-3",
+    });
+    const worker = createWorker();
+    let promise: Promise<unknown> | undefined;
+    worker.listeners.get("push")!({
+      data: { json: () => payload },
+      waitUntil: (value: Promise<unknown>) => {
+        promise = value;
+      },
+    });
+    await promise;
+
+    expect(worker.showNotification).toHaveBeenCalledWith(
+      "Turnamen Season 3 Dibuka",
+      expect.objectContaining({
+        body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
+        icon: "https://pakloginpak.web.id/icons/plp-icon-192-v3.png",
+        image: "https://mellow-ermine-742.convex.cloud/api/storage/announcement-season-3",
+      }),
+    );
+  });
+
+  it("omits a large image when an announcement has no upload", async () => {
+    const payload = buildInboxPushPayload({
+      notificationId: "jh76abcDEF_1234567890",
+      type: "announcement",
+      title: "Turnamen Season 3 Dibuka",
+      body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
+    });
+    const worker = createWorker();
+    let promise: Promise<unknown> | undefined;
+    worker.listeners.get("push")!({
+      data: { json: () => payload },
+      waitUntil: (value: Promise<unknown>) => {
+        promise = value;
+      },
+    });
+    await promise;
+
+    const [, options] = worker.showNotification.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(options).not.toHaveProperty("image");
   });
 
   it("builds private Inbox pushes without message, invite URL, or owner identity", () => {

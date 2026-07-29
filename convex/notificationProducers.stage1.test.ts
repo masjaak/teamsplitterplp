@@ -39,10 +39,16 @@ describe("production notification producers are Inbox-first", () => {
     expect(selfTest).toContain("_internalCreateAdminTestNotification");
     expect(selfTest).toContain("requireCurrentClerkUserId");
     expect(selfTest).toContain("currentDeviceEndpoint");
+    expect(selfTest).toContain("title");
+    expect(selfTest).toContain("body");
+    expect(selfTest).toContain("imageStorageId");
     expect(selfTest).not.toContain("sendOne(");
     expect(adminAnnouncements).toContain("inboxCreated");
     expect(adminAnnouncements).toContain("pushQueued");
     expect(adminAnnouncements).toContain("subscriptionsFound");
+    expect(adminAnnouncements).toContain("title: title.trim()");
+    expect(adminAnnouncements).toContain("body: body.trim()");
+    expect(adminAnnouncements).toContain("imageStorageId");
   });
 
   it("schedules transient retries for only the failing subscription", () => {

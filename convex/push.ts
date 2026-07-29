@@ -9,7 +9,8 @@
 // can have multiple endpoints (one per device). Admin fan-out reads
 // all rows; per-failure 410 cleanup happens server-side in actions.
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
@@ -59,8 +60,8 @@ export function computeAnnouncementAudienceStats(input: {
   subscriptions: PushSubscriptionAudienceRow[];
   currentVapidKeyVersion?: string | null;
 }) {
-  const activeProfiles = input.profiles.filter(
-    (profile) => canReceiveAnnouncementNotification(profile),
+  const activeProfiles = input.profiles.filter((profile) =>
+    canReceiveAnnouncementNotification(profile),
   );
   const notificationProfiles = activeProfiles;
   const eligibleClerkUserIds = new Set(activeProfiles.map((profile) => profile.clerkUserId));
@@ -88,9 +89,8 @@ export function computeAnnouncementAudienceStats(input: {
         input.currentVapidKeyVersion &&
         row.vapidKeyVersion !== input.currentVapidKeyVersion,
     ).length,
-    expiredEndpoints: input.subscriptions.filter(
-      (row) => row.inactiveReason === "endpoint_expired",
-    ).length,
+    expiredEndpoints: input.subscriptions.filter((row) => row.inactiveReason === "endpoint_expired")
+      .length,
     lastSuccessfulPushAt:
       input.subscriptions.reduce(
         (latest, row) => Math.max(latest, row.lastSuccessfulPushAt ?? row.lastSuccessAt ?? 0),
@@ -485,7 +485,7 @@ export const listAnnouncementHistory = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { adminToken, limit }) => {
     await requireAdmin(ctx, adminToken);
-    const max = limit ?? 50;
+    const max = Math.min(Math.max(Math.floor(limit ?? 50), 1), 50);
     const rows = await ctx.db
       .query("pushAnnouncements")
       .withIndex("by_sentAt")
@@ -505,23 +505,58 @@ export const listAnnouncementHistory = query({
             .withIndex("by_announcement", (q) => q.eq("announcementId", row._id))
             .collect(),
         ]);
-        if (recipients.length === 0 && deliveries.length === 0) {
-          return { ...row, legacyDeliveryDetails: true };
-        }
-        const summary = summarizeAnnouncementDelivery({
-          inboxRecipients: recipients,
-          deviceDeliveries: deliveries,
-        });
+        const legacyDeliveryDetails =
+          !row.idempotencyKey && recipients.length === 0 && deliveries.length === 0;
+        const summary =
+          deliveries.length > 0
+            ? summarizeAnnouncementDelivery({
+                inboxRecipients: recipients,
+                deviceDeliveries: deliveries,
+              })
+            : {
+                inboxRecipientCount: recipients.length,
+                pushReadyMemberCount: recipients.filter(
+                  (recipient) => (recipient.pushSubscriptionsFound ?? 0) > 0,
+                ).length,
+                profilesWithoutSubscription: recipients.filter(
+                  (recipient) => recipient.pushDeliveryStatus === "no_subscription",
+                ).length,
+                deviceAttemptCount: recipients.reduce(
+                  (total, recipient) => total + (recipient.pushSubscriptionsFound ?? 0),
+                  0,
+                ),
+                sentCount: recipients.reduce(
+                  (total, recipient) => total + (recipient.pushSentCount ?? 0),
+                  0,
+                ),
+                invalidEndpointCount: row.invalidEndpointCount ?? 0,
+                temporaryFailureCount: row.temporaryFailureCount ?? 0,
+                configIncidentCount: row.configIncidentCount ?? 0,
+                permanentFailureCount: row.permanentFailureCount ?? 0,
+                retryCount: row.retryCount ?? 0,
+                operationState: recipients.some(
+                  (recipient) => recipient.pushDeliveryStatus === "queued",
+                )
+                  ? ("retrying" as const)
+                  : ("completed" as const),
+              };
+        const recoveredFailureCount =
+          deliveries.length > 0
+            ? summary.invalidEndpointCount +
+              summary.temporaryFailureCount +
+              summary.configIncidentCount
+            : recipients.reduce((total, recipient) => total + (recipient.pushFailedCount ?? 0), 0);
         return {
           ...row,
           ...summary,
           successCount: summary.sentCount,
-          failureCount:
-            summary.invalidEndpointCount +
-            summary.temporaryFailureCount +
-            summary.configIncidentCount,
+          failureCount: recoveredFailureCount,
           recipientCount: summary.inboxRecipientCount,
-          legacyDeliveryDetails: false,
+          legacyDeliveryDetails,
+          deliveryLinkRepairNeeded:
+            !legacyDeliveryDetails && deliveries.length === 0 && summary.deviceAttemptCount > 0,
+          deliveryRecordingError:
+            !legacyDeliveryDetails && recipients.length === 0 && row.recipientCount > 0,
         };
       }),
     );
@@ -772,6 +807,15 @@ export const getAnnouncementImageUrl = query({
   args: { adminToken: v.string(), storageId: v.id("_storage") },
   handler: async (ctx, { adminToken, storageId }) => {
     await requireAdmin(ctx, adminToken);
+    const metadata = await ctx.db.system.get("_storage", storageId);
+    if (
+      !metadata ||
+      !["image/png", "image/jpeg", "image/webp"].includes(metadata.contentType ?? "") ||
+      metadata.size <= 0 ||
+      metadata.size > 2 * 1024 * 1024
+    ) {
+      throw new ConvexError("Gambar announcement tidak valid.");
+    }
     return await ctx.storage.getUrl(storageId);
   },
 });
@@ -814,24 +858,56 @@ export const listDeliveriesForAnnouncement = query({
   },
   handler: async (ctx, { adminToken, announcementId }) => {
     await requireAdmin(ctx, adminToken);
-    const canonicalRows = await ctx.db
+    const recipients = await ctx.db
+      .query("userNotifications")
+      .withIndex("by_sourceType_sourceReference", (q) =>
+        q.eq("sourceType", "announcement").eq("sourceReference", String(announcementId)),
+      )
+      .collect();
+    const linkedRows = await ctx.db
       .query("notificationDeliveries")
       .withIndex("by_announcement", (q) => q.eq("announcementId", announcementId))
       .collect();
-    if (canonicalRows.length > 0) {
-      return await Promise.all(
+    const canonicalRows =
+      linkedRows.length > 0
+        ? linkedRows
+        : // ponytail: bounded recovery for ≤303 recipients; remove after production backfill
+          // verifies every announcement delivery has announcementId.
+          (
+            await Promise.all(
+              recipients.map((recipient) =>
+                ctx.db
+                  .query("notificationDeliveries")
+                  .withIndex("by_notification", (q) => q.eq("notificationId", recipient._id))
+                  .collect(),
+              ),
+            )
+          ).flat();
+    if (canonicalRows.length > 0 || recipients.length > 0) {
+      const profiles = await ctx.db.query("profiles").collect();
+      const recipientById = new Map(recipients.map((recipient) => [recipient._id, recipient]));
+      const rows = await Promise.all(
         canonicalRows.map(async (row) => {
           const subscription = await ctx.db.get(row.subscriptionId);
-          const profile = subscription
-            ? await ctx.db
-                .query("profiles")
-                .withIndex("by_clerkUserId", (q) =>
-                  q.eq("clerkUserId", subscription.clerkUserId),
-                )
-                .first()
-            : null;
+          const recipient = recipientById.get(row.notificationId);
+          const profile = profiles.find(
+            (candidate) =>
+              candidate.clerkUserId ===
+              (recipient?.recipientClerkUserId ?? subscription?.clerkUserId),
+          );
+          const resultCategory =
+            row.status === "sent"
+              ? "sent"
+              : row.status === "subscription_expired"
+                ? "invalid_endpoint"
+                : row.failureCategory === "vapid_auth"
+                  ? "configuration_failure"
+                  : row.status === "queued"
+                    ? "retrying"
+                    : "temporary_failure";
           return {
-            _id: row._id,
+            _id: String(row._id),
+            profileKey: String(row.notificationId),
             memberName: profile?.ingameNickname ?? null,
             deviceLabel: subscription?.deviceLabel ?? null,
             status:
@@ -840,20 +916,46 @@ export const listDeliveriesForAnnouncement = query({
                 : row.status === "skipped"
                   ? ("skipped" as const)
                   : ("failed" as const),
-            resultCategory:
-              row.status === "sent"
-                ? "sent"
-                : row.status === "subscription_expired"
-                  ? "invalid_endpoint"
-                  : row.failureCategory === "vapid_auth"
-                    ? "vapid_mismatch"
-                    : row.failureCategory ?? "temporarily_failed",
+            resultCategory,
             errorCode: row.failureCode ?? row.failureCategory ?? null,
-            errorMessage: null,
+            errorMessage:
+              resultCategory === "sent"
+                ? "Push accepted oleh provider."
+                : resultCategory === "invalid_endpoint"
+                  ? "Endpoint sudah mati atau kedaluwarsa."
+                  : resultCategory === "configuration_failure"
+                    ? "Provider menolak konfigurasi push."
+                    : resultCategory === "retrying"
+                      ? "Menunggu retry terjadwal."
+                      : "Gangguan provider sementara.",
             retryCount: Math.max(0, row.attemptCount - 1),
             createdAt: row.lastAttemptAt ?? row.createdAt,
           };
         }),
+      );
+      for (const recipient of recipients) {
+        if (recipient.pushDeliveryStatus !== "no_subscription") continue;
+        const profile = profiles.find(
+          (candidate) => candidate.clerkUserId === recipient.recipientClerkUserId,
+        );
+        rows.push({
+          _id: String(recipient._id),
+          profileKey: String(recipient._id),
+          memberName: profile?.ingameNickname ?? null,
+          deviceLabel: null,
+          status: "skipped",
+          resultCategory: "no_subscription",
+          errorCode: null,
+          errorMessage: "Inbox delivered; tidak ada subscription aktif.",
+          retryCount: 0,
+          createdAt: recipient.pushLastAttemptAt ?? recipient.createdAt,
+        });
+      }
+      return rows.sort(
+        (a, b) =>
+          (a.status === "failed" ? 0 : a.status === "skipped" ? 1 : 2) -
+            (b.status === "failed" ? 0 : b.status === "skipped" ? 1 : 2) ||
+          a.createdAt - b.createdAt,
       );
     }
     const rows = await ctx.db
@@ -871,17 +973,49 @@ export const listDeliveriesForAnnouncement = query({
       (a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.createdAt - b.createdAt,
     );
     return rows.map((r) => ({
-      _id: r._id,
+      _id: String(r._id),
+      profileKey: String(r._id),
       memberName: r.memberName ?? null,
       deviceLabel: r.deviceLabel ?? null,
       status: r.status,
-      resultCategory:
-        r.status === "delivered" ? "sent" : (r.errorCode ?? r.status),
+      resultCategory: r.status === "delivered" ? "sent" : (r.errorCode ?? r.status),
       errorCode: r.errorCode ?? null,
       errorMessage: r.errorMessage ?? null,
       retryCount: 0,
       createdAt: r.createdAt,
     }));
+  },
+});
+
+export const _internalBackfillAnnouncementDeliveryIds = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("notificationDeliveries").paginate({
+      cursor: cursor ?? null,
+      numItems: 100,
+    });
+    let patched = 0;
+    for (const row of page.page) {
+      if (row.announcementId) continue;
+      const notification = await ctx.db.get(row.notificationId);
+      const announcementId =
+        notification?.sourceType === "announcement" && notification.sourceReference
+          ? ctx.db.normalizeId("pushAnnouncements", notification.sourceReference)
+          : null;
+      if (!announcementId) continue;
+      await ctx.db.patch(row._id, { announcementId });
+      patched += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.push._internalBackfillAnnouncementDeliveryIds, {
+        cursor: page.continueCursor,
+      });
+    }
+    return {
+      scanned: page.page.length,
+      patched,
+      scheduledNextBatch: !page.isDone,
+    };
   },
 });
 

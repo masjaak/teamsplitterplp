@@ -831,6 +831,7 @@ export default defineSchema({
     action: v.optional(notificationAction),
     attachments: v.optional(v.array(notificationAttachment)),
     imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
     sourceType: v.optional(v.string()),
     sourceReference: v.optional(v.string()),
     dedupeKey: v.optional(v.string()),
@@ -1087,6 +1088,7 @@ export default defineSchema({
     body: v.string(),
     link: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
     sentBy: v.optional(v.string()), // admin clerkUserId or session label
     recipientCount: v.number(),
     successCount: v.number(),
@@ -1464,11 +1466,7 @@ export default defineSchema({
       v.literal("accessory"),
       v.literal("other"),
     ),
-    status: v.union(
-      v.literal("in_development"),
-      v.literal("coming_soon"),
-      v.literal("available"),
-    ),
+    status: v.union(v.literal("in_development"), v.literal("coming_soon"), v.literal("available")),
     shortDescription: v.string(),
     description: v.optional(v.string()),
     story: v.optional(v.string()),

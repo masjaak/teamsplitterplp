@@ -19,11 +19,10 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v18";
+const CACHE_VERSION = "v19";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192-v3.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
-const DEFAULT_NOTIFICATION_IMAGE = "/images/plp-notification-banner.png";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.svg",
@@ -36,7 +35,6 @@ const PRECACHE_URLS = [
   "/icons/plp-badge-72.png",
   DEFAULT_NOTIFICATION_BADGE,
   "/icons/plp-badge-128.png",
-  DEFAULT_NOTIFICATION_IMAGE,
   "/apple-touch-icon-v3.png",
   "/plp-logo.png",
 ];
@@ -169,7 +167,6 @@ const DEFAULT_NOTIFICATION_PAYLOAD = {
   body: "Ada update baru dari PLP.",
   icon: DEFAULT_NOTIFICATION_ICON,
   badge: DEFAULT_NOTIFICATION_BADGE,
-  image: DEFAULT_NOTIFICATION_IMAGE,
   tag: "plp-announcement",
   renotify: true,
   requireInteraction: true,
@@ -204,10 +201,7 @@ function resolveClientUrl(target) {
 function resolveNotificationInboxUrl(data) {
   if (!Object.prototype.hasOwnProperty.call(data, "notificationId")) return null;
   const notificationId = data.notificationId;
-  if (
-    typeof notificationId === "string" &&
-    /^[A-Za-z0-9_-]{10,80}$/.test(notificationId)
-  ) {
+  if (typeof notificationId === "string" && /^[A-Za-z0-9_-]{10,80}$/.test(notificationId)) {
     return new URL(`/inbox/${notificationId}`, self.location.origin);
   }
   return new URL("/inbox", self.location.origin);
@@ -264,10 +258,9 @@ function normalizeNotificationPayload(input) {
     typeof payload.badge === "string" && payload.badge.trim()
       ? payload.badge
       : DEFAULT_NOTIFICATION_BADGE;
-  payload.image =
-    typeof payload.image === "string" && payload.image.trim()
-      ? payload.image
-      : DEFAULT_NOTIFICATION_IMAGE;
+  if (typeof payload.image !== "string" || !payload.image.trim()) {
+    delete payload.image;
+  }
   payload.tag =
     typeof payload.tag === "string" && payload.tag.trim()
       ? payload.tag
@@ -326,7 +319,8 @@ function buildNotificationOptions(payload) {
   options.requireInteraction = Boolean(payload.requireInteraction);
   options.vibrate = payload.vibrate;
   if (payload.actions.length > 0) options.actions = payload.actions;
-  options.image = toAbsoluteUrl(payload.image) || toAbsoluteUrl(DEFAULT_NOTIFICATION_IMAGE);
+  const image = toAbsoluteUrl(payload.image);
+  if (image?.startsWith("https://")) options.image = image;
   return options;
 }
 
@@ -377,11 +371,12 @@ self.addEventListener("notificationclick", (event) => {
     target = NOTIFICATION_ACTION_TARGETS.open_home;
   } else if (!inboxUrl && event.action === "open_schedule") {
     target = NOTIFICATION_ACTION_TARGETS.open_schedule;
-  } else if (!inboxUrl && (
-    event.action === "open_announcement" ||
-    event.action === "open_room" ||
-    event.action === "open_match"
-  )) {
+  } else if (
+    !inboxUrl &&
+    (event.action === "open_announcement" ||
+      event.action === "open_room" ||
+      event.action === "open_match")
+  ) {
     target = payloadTarget;
   }
 

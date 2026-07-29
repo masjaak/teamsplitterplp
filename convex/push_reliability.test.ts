@@ -167,6 +167,41 @@ describe("push reliability contracts", () => {
     });
   });
 
+  it("preserves Unicode plain text and rejects unsafe announcement content", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedProfile(t, "verified-user", "verified_member");
+
+    await t.mutation(anyApi.notifications._internalCreateAnnouncement, {
+      adminToken: ADMIN_TOKEN,
+      title: "Turnamen Dibuka 🎉",
+      body: "Pendaftaran untuk semua tim dibuka — ayo daftar! 🚀",
+      idempotencyKey: "push-reliability:unicode",
+    });
+    await expect(
+      t.mutation(anyApi.notifications._internalCreateAnnouncement, {
+        adminToken: ADMIN_TOKEN,
+        title: "<b>Announcement</b>",
+        body: "Tidak boleh menjadi HTML.",
+        idempotencyKey: "push-reliability:html",
+      }),
+    ).rejects.toThrow("Judul notifikasi tidak valid.");
+    await expect(
+      t.mutation(anyApi.notifications._internalCreateAnnouncement, {
+        adminToken: ADMIN_TOKEN,
+        title: "Announcement",
+        body: `Pesan\u0000berbahaya`,
+        idempotencyKey: "push-reliability:control",
+      }),
+    ).rejects.toThrow("Isi notifikasi tidak valid.");
+
+    const [notification] = await t.run((ctx) => ctx.db.query("userNotifications").collect());
+    expect(notification).toMatchObject({
+      title: "Turnamen Dibuka 🎉",
+      body: "Pendaftaran untuk semua tim dibuka — ayo daftar! 🚀",
+    });
+  });
+
   it("keeps delivery retries idempotent and bounded to three attempts", async () => {
     const t = createTest();
     await seedProfile(t, "verified-user", "verified_member");
@@ -206,6 +241,91 @@ describe("push reliability contracts", () => {
       t.mutation(anyApi.notifications._internalBeginDelivery, ids),
     ).resolves.toMatchObject({ shouldSend: false, attemptCount: 3 });
     expect(await t.run((ctx) => ctx.db.query("notificationDeliveries").collect())).toHaveLength(1);
+  });
+
+  it("recovers versioned announcement history through notificationId when announcementId is absent", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedProfile(t, "verified-user", "verified_member");
+    const ids = await t.run(async (ctx) => {
+      const now = Date.now();
+      const announcementId = await ctx.db.insert("pushAnnouncements", {
+        title: "Turnamen Season 3 Dibuka",
+        body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
+        recipientCount: 1,
+        successCount: 0,
+        failureCount: 0,
+        idempotencyKey: "announcement-history-recovery",
+        sentAt: now,
+      });
+      const notificationId = await ctx.db.insert("userNotifications", {
+        recipientClerkUserId: "verified-user",
+        type: "announcement",
+        title: "Turnamen Season 3 Dibuka",
+        body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
+        priority: "normal",
+        actionType: "open_inbox",
+        sourceType: "announcement",
+        sourceReference: String(announcementId),
+        createdAt: now,
+        pushDeliveryStatus: "sent",
+        pushSubscriptionsFound: 1,
+        pushSentCount: 1,
+        pushFailedCount: 0,
+      });
+      const subscriptionId = await ctx.db.insert("pushSubscriptions", {
+        clerkUserId: "verified-user",
+        endpoint: "https://push.example/history-recovery",
+        p256dh: "p256dh",
+        auth: "auth",
+        deviceLabel: "Android Chrome",
+        subscribedAt: now,
+        lastSeenAt: now,
+      });
+      await ctx.db.insert("notificationDeliveries", {
+        notificationId,
+        subscriptionId,
+        channel: "push",
+        status: "sent",
+        attemptCount: 1,
+        createdAt: now,
+        sentAt: now,
+      });
+      return { announcementId };
+    });
+
+    const [history] = await t.query(anyApi.push.listAnnouncementHistory, {
+      adminToken: ADMIN_TOKEN,
+      limit: 50,
+    });
+    expect(history).toMatchObject({
+      _id: ids.announcementId,
+      legacyDeliveryDetails: false,
+      inboxRecipientCount: 1,
+      deviceAttemptCount: 1,
+      successCount: 1,
+      failureCount: 0,
+    });
+
+    const details = await t.query(anyApi.push.listDeliveriesForAnnouncement, {
+      adminToken: ADMIN_TOKEN,
+      announcementId: ids.announcementId,
+    });
+    expect(details).toEqual([
+      expect.objectContaining({
+        memberName: "verified-user",
+        deviceLabel: "Android Chrome",
+        status: "delivered",
+        resultCategory: "sent",
+      }),
+    ]);
+    expect(JSON.stringify(details)).not.toMatch(/endpoint|clerk/i);
+
+    await expect(
+      t.mutation(anyApi.push._internalBackfillAnnouncementDeliveryIds, {}),
+    ).resolves.toMatchObject({ patched: 1 });
+    const [delivery] = await t.run((ctx) => ctx.db.query("notificationDeliveries").collect());
+    expect(delivery.announcementId).toBe(ids.announcementId);
   });
 
   it("deactivates permanent endpoints with explicit health state", async () => {

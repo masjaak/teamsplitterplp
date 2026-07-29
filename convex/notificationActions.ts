@@ -5,11 +5,7 @@ import webpush from "web-push";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
-import {
-  mapWebPushError,
-  planPushRetry,
-  type PushErrorCode,
-} from "../src/lib/push-error-reason";
+import { mapWebPushError, planPushRetry, type PushErrorCode } from "../src/lib/push-error-reason";
 import { buildInboxPushPayload } from "../src/lib/plp-notifications";
 import { getVapidKeyVersion } from "../src/lib/vapid-key-version";
 
@@ -26,11 +22,7 @@ function failureCategory(code: PushErrorCode) {
   if (code === "subscription_expired") return "subscription_expired" as const;
   if (code === "invalid_subscription") return "invalid_subscription" as const;
   if (code === "push_service_rejected") return "vapid_auth" as const;
-  if (
-    code === "network_error" ||
-    code === "push_service_unavailable" ||
-    code === "rate_limited"
-  ) {
+  if (code === "network_error" || code === "push_service_unavailable" || code === "rate_limited") {
     if (code === "rate_limited") return "rate_limited" as const;
     if (code === "push_service_unavailable") return "server_error" as const;
     return "temporarily_failed" as const;
@@ -42,6 +34,10 @@ type DeliveryResult = { subscriptionsFound: number; sent: number; failed: number
 type NotificationForDelivery = {
   notificationId: Id<"userNotifications">;
   recipientClerkUserId: string;
+  type: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
 };
 type SubscriptionForDelivery = {
   subscriptionId: Id<"pushSubscriptions">;
@@ -71,10 +67,9 @@ export const deliverNotification = internalAction({
     ctx,
     { notificationId, currentDeviceEndpoint, currentDeviceOnly },
   ): Promise<DeliveryResult> => {
-    const notification = (await ctx.runQuery(
-      internal.notifications._internalGetForDelivery,
-      { notificationId },
-    )) as NotificationForDelivery | null;
+    const notification = (await ctx.runQuery(internal.notifications._internalGetForDelivery, {
+      notificationId,
+    })) as NotificationForDelivery | null;
     if (!notification) return { subscriptionsFound: 0, sent: 0, failed: 0 };
     const recipientSubscriptions = (await ctx.runQuery(
       internal.notifications._internalGetSubscriptionsForRecipient,
@@ -131,7 +126,15 @@ export const deliverNotification = internalAction({
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
-          JSON.stringify(buildInboxPushPayload({ notificationId })),
+          JSON.stringify(
+            buildInboxPushPayload({
+              notificationId,
+              type: notification.type,
+              title: notification.title,
+              body: notification.body,
+              imageUrl: notification.imageUrl,
+            }),
+          ),
           { TTL: 60 * 60 * 24 },
         );
         sent += 1;

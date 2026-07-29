@@ -20,7 +20,10 @@ import {
   safeExternalHttpsUrl,
   type NotificationAccessTier,
 } from "../src/lib/notification-center";
-import { normalizeAnnouncementRoute } from "../src/lib/internal-announcement-route";
+import {
+  hasUnsafeControlCharacter,
+  normalizeAnnouncementRoute,
+} from "../src/lib/internal-announcement-route";
 
 const notificationType = v.union(
   v.literal("system"),
@@ -70,6 +73,7 @@ const createArgs = {
   action: v.optional(notificationAction),
   attachments: v.optional(v.array(notificationAttachment)),
   imageUrl: v.optional(v.string()),
+  imageStorageId: v.optional(v.id("_storage")),
   schedulePush: v.optional(v.boolean()),
 };
 
@@ -103,6 +107,7 @@ type CreateNotificationInput = {
     expiresAt?: number;
   }>;
   imageUrl?: string;
+  imageStorageId?: Id<"_storage">;
   schedulePush?: boolean;
 };
 
@@ -156,7 +161,12 @@ function notificationExpiryAt(createdAt: number, requestedExpiresAt?: number) {
 
 function requiredText(value: string, label: string, max: number) {
   const clean = value.trim();
-  if (!clean || clean.length > max || htmlTag.test(clean)) {
+  if (
+    !clean ||
+    clean.length > max ||
+    htmlTag.test(clean) ||
+    hasUnsafeControlCharacter(clean.replaceAll("\n", ""))
+  ) {
     throw new ConvexError(`${label} notifikasi tidak valid.`);
   }
   return clean;
@@ -301,13 +311,11 @@ export function canReceiveVerificationNotification(profile: Doc<"profiles"> | nu
 }
 
 export function canReceiveAnnouncementNotification(
-  profile:
-    | {
-        memberStatus?: string;
-        moderationStatus?: string;
-        participationStatus?: string;
-      }
-    | null,
+  profile: {
+    memberStatus?: string;
+    moderationStatus?: string;
+    participationStatus?: string;
+  } | null,
 ) {
   return Boolean(
     profile &&
@@ -372,6 +380,7 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
     action,
     attachments,
     imageUrl: input.imageUrl,
+    imageStorageId: input.imageStorageId,
     createdAt,
     expiresAt,
     pushDeliveryStatus: "queued",
@@ -448,14 +457,21 @@ async function createAuthorizedAdminTest(
     idempotencyKey: string;
     action?: CreateNotificationInput["action"];
     attachments?: CreateNotificationInput["attachments"];
+    title?: string;
+    body?: string;
+    imageUrl?: string;
+    imageStorageId?: Id<"_storage">;
   },
 ) {
   const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
+  const announcementTest = args.title !== undefined || args.body !== undefined;
   const result = await createNotification(ctx, {
     recipientClerkUserId: args.recipientClerkUserId,
-    type: "verification",
-    title: "Test Notifikasi Pak Login Pak",
-    body: "Notifikasi ini digunakan untuk memastikan Inbox dan push perangkatmu bekerja.",
+    type: announcementTest ? "announcement" : "verification",
+    title: announcementTest ? (args.title ?? "") : "Test Notifikasi Pak Login Pak",
+    body: announcementTest
+      ? (args.body ?? "")
+      : "Notifikasi ini digunakan untuk memastikan Inbox dan push perangkatmu bekerja.",
     priority: "normal",
     actionType: "open_inbox",
     sourceType: "admin_test",
@@ -463,6 +479,8 @@ async function createAuthorizedAdminTest(
     dedupeKey: `admin-test:${idempotencyKey}`,
     action: args.action,
     attachments: args.attachments,
+    imageUrl: announcementTest ? args.imageUrl : undefined,
+    imageStorageId: announcementTest ? args.imageStorageId : undefined,
     schedulePush: false,
   });
   const subscriptionsFound = await ctx.db
@@ -547,6 +565,10 @@ export const createAdminTestNotification = mutation({
     idempotencyKey: v.string(),
     action: v.optional(notificationAction),
     attachments: v.optional(v.array(notificationAttachment)),
+    title: v.optional(v.string()),
+    body: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
@@ -561,6 +583,10 @@ export const _internalCreateAdminTestNotification = internalMutation({
     idempotencyKey: v.string(),
     action: v.optional(notificationAction),
     attachments: v.optional(v.array(notificationAttachment)),
+    title: v.optional(v.string()),
+    body: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
@@ -575,6 +601,7 @@ export const _internalCreateAnnouncement = internalMutation({
     body: v.string(),
     link: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
     idempotencyKey: v.string(),
   },
   handler: async (ctx, args) => {
@@ -615,6 +642,7 @@ export const _internalCreateAnnouncement = internalMutation({
       body,
       link: action.link,
       imageUrl: args.imageUrl,
+      imageStorageId: args.imageStorageId,
       recipientCount: recipientClerkUserIds.length,
       successCount: 0,
       failureCount: 0,
@@ -644,6 +672,7 @@ export const _internalCreateAnnouncement = internalMutation({
         actionReference: action.actionReference,
         action: action.action,
         imageUrl: args.imageUrl,
+        imageStorageId: args.imageStorageId,
         sourceType: "announcement",
         sourceReference: String(announcementId),
         dedupeKey: `announcement:${announcementId}`,
@@ -828,6 +857,10 @@ export const _internalGetForDelivery = internalQuery({
     return {
       notificationId: row._id,
       recipientClerkUserId: row.recipientClerkUserId,
+      type: row.type,
+      title: row.title,
+      body: row.body,
+      imageUrl: row.imageUrl,
     };
   },
 });

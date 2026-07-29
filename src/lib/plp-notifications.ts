@@ -1,3 +1,5 @@
+import { isTrustedAnnouncementImageUrl } from "./announcement-image";
+
 export type PlpNotificationType =
   | "announcement"
   | "tournament_room"
@@ -63,18 +65,35 @@ export function trimForNotification(value: string | undefined | null, max: numbe
   return `${clean.slice(0, Math.max(0, max - 1)).trim()}…`;
 }
 
-export function buildInboxPushPayload(input: { notificationId: string }): PlpNotificationPayload {
+export function buildInboxPushPayload(input: {
+  notificationId: string;
+  type?: string;
+  title?: string;
+  body?: string;
+  imageUrl?: string | null;
+}): PlpNotificationPayload {
   const targetUrl = `/inbox/${input.notificationId}`;
+  const announcementContent =
+    input.type === "announcement" &&
+    typeof input.title === "string" &&
+    input.title.trim() &&
+    typeof input.body === "string" &&
+    input.body.trim();
   return {
-    title: "Ada pesan baru di Inbox",
-    body: "Buka Pak Login Pak untuk membaca pesan.",
+    title: announcementContent ? input.title!.trim() : "Ada pesan baru di Inbox",
+    body: announcementContent ? input.body!.trim() : "Buka Pak Login Pak untuk membaca pesan.",
     icon: PLP_NOTIFICATION_ASSETS.icon,
     badge: PLP_NOTIFICATION_ASSETS.badge,
+    image:
+      announcementContent && isTrustedAnnouncementImageUrl(input.imageUrl)
+        ? input.imageUrl.trim()
+        : undefined,
     tag: `plp-notification:${input.notificationId}`,
     data: {
       notificationId: input.notificationId,
       url: targetUrl,
       targetUrl,
+      notificationType: input.type === "announcement" ? "announcement" : undefined,
     },
   };
 }
