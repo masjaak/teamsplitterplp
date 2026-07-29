@@ -42,7 +42,7 @@ import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
 import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
 import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
-import { Route as InboxNotificationIdRouteImport } from './routes/inbox.$notificationId'
+import { Route as InboxNotificationIdRouteImport } from './routes/inbox_.$notificationId'
 import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
@@ -233,9 +233,9 @@ const MerchSlugRoute = MerchSlugRouteImport.update({
   getParentRoute: () => MerchRoute,
 } as any)
 const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
-  id: '/$notificationId',
-  path: '/$notificationId',
-  getParentRoute: () => InboxRoute,
+  id: '/inbox_/$notificationId',
+  path: '/inbox/$notificationId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityInviteNotificationIdRoute =
   CommunityInviteNotificationIdRouteImport.update({
@@ -361,7 +361,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
-  '/inbox': typeof InboxRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -419,7 +419,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
-  '/inbox': typeof InboxRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -478,7 +478,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
-  '/inbox': typeof InboxRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/jadwal': typeof JadwalRoute
   '/jadwal-turnamen': typeof JadwalTurnamenRoute
   '/komunitas-mlbb-indonesia': typeof KomunitasMlbbIndonesiaRoute
@@ -515,7 +515,7 @@ export interface FileRoutesById {
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
   '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
-  '/inbox/$notificationId': typeof InboxNotificationIdRoute
+  '/inbox_/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
@@ -691,7 +691,7 @@ export interface FileRouteTypes {
     | '/admin_/team-management'
     | '/admin_/teams'
     | '/community-invite/$notificationId'
-    | '/inbox/$notificationId'
+    | '/inbox_/$notificationId'
     | '/merch/$slug'
     | '/merch/checkout'
     | '/merch/order-success'
@@ -713,7 +713,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   HistoryRoute: typeof HistoryRoute
   HomeRoute: typeof HomeRoute
-  InboxRoute: typeof InboxRouteWithChildren
+  InboxRoute: typeof InboxRoute
   JadwalRoute: typeof JadwalRoute
   JadwalTurnamenRoute: typeof JadwalTurnamenRoute
   KomunitasMlbbIndonesiaRoute: typeof KomunitasMlbbIndonesiaRoute
@@ -750,6 +750,7 @@ export interface RootRouteChildren {
   AdminTeamManagementRoute: typeof AdminTeamManagementRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   CommunityInviteNotificationIdRoute: typeof CommunityInviteNotificationIdRoute
+  InboxNotificationIdRoute: typeof InboxNotificationIdRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
@@ -988,12 +989,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchSlugRouteImport
       parentRoute: typeof MerchRoute
     }
-    '/inbox/$notificationId': {
-      id: '/inbox/$notificationId'
-      path: '/$notificationId'
+    '/inbox_/$notificationId': {
+      id: '/inbox_/$notificationId'
+      path: '/inbox/$notificationId'
       fullPath: '/inbox/$notificationId'
       preLoaderRoute: typeof InboxNotificationIdRouteImport
-      parentRoute: typeof InboxRoute
+      parentRoute: typeof rootRouteImport
     }
     '/community-invite/$notificationId': {
       id: '/community-invite/$notificationId'
@@ -1152,16 +1153,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface InboxRouteChildren {
-  InboxNotificationIdRoute: typeof InboxNotificationIdRoute
-}
-
-const InboxRouteChildren: InboxRouteChildren = {
-  InboxNotificationIdRoute: InboxNotificationIdRoute,
-}
-
-const InboxRouteWithChildren = InboxRoute._addFileChildren(InboxRouteChildren)
-
 interface MerchOrderSuccessRouteChildren {
   MerchOrderSuccessOrderNumberRoute: typeof MerchOrderSuccessOrderNumberRoute
 }
@@ -1210,7 +1201,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   HistoryRoute: HistoryRoute,
   HomeRoute: HomeRoute,
-  InboxRoute: InboxRouteWithChildren,
+  InboxRoute: InboxRoute,
   JadwalRoute: JadwalRoute,
   JadwalTurnamenRoute: JadwalTurnamenRoute,
   KomunitasMlbbIndonesiaRoute: KomunitasMlbbIndonesiaRoute,
@@ -1247,6 +1238,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTeamManagementRoute: AdminTeamManagementRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   CommunityInviteNotificationIdRoute: CommunityInviteNotificationIdRoute,
+  InboxNotificationIdRoute: InboxNotificationIdRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,

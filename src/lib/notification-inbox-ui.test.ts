@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const inboxPath = "src/routes/inbox.tsx";
-const detailPath = "src/routes/inbox.$notificationId.tsx";
+const detailPath = "src/routes/inbox_.$notificationId.tsx";
 const inviteResolverPath = "src/routes/community-invite.$notificationId.tsx";
 
 describe("member Notification Inbox routes", () => {
@@ -10,6 +10,16 @@ describe("member Notification Inbox routes", () => {
     expect(existsSync(inboxPath)).toBe(true);
     expect(existsSync(detailPath)).toBe(true);
     expect(existsSync(inviteResolverPath)).toBe(true);
+  });
+
+  it("keeps the detail route outside the list route so it renders its own page", () => {
+    const tree = readFileSync("src/routeTree.gen.ts", "utf8");
+    const detailRegistration = tree.slice(
+      tree.indexOf("const InboxNotificationIdRoute ="),
+      tree.indexOf("const CommunityInviteNotificationIdRoute ="),
+    );
+    expect(detailRegistration).toContain("getParentRoute: () => rootRouteImport");
+    expect(detailRegistration).not.toContain("getParentRoute: () => InboxRoute");
   });
 
   it("keeps every required list lifecycle local and explicit", () => {

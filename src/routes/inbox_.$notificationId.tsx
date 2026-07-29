@@ -31,7 +31,7 @@ import {
   type NotificationType,
 } from "../lib/notification-center";
 
-export const Route = createFileRoute("/inbox/$notificationId")({
+export const Route = createFileRoute("/inbox_/$notificationId")({
   head: () => ({ meta: [{ title: "Detail Notifikasi — Pak Login Pak" }] }),
   component: NotificationDetailPage,
 });

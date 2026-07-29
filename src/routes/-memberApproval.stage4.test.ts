@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const inbox = readFileSync("src/routes/inbox.$notificationId.tsx", "utf8");
+const inbox = readFileSync("src/routes/inbox_.$notificationId.tsx", "utf8");
 const profile = readFileSync("src/routes/profile.tsx", "utf8");
 
 describe("Stage 4 member approval UI", () => {
