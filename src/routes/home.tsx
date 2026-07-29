@@ -11,6 +11,11 @@ import { useEffect } from "react";
 import { HomeTab } from "@/components/HomeTab";
 import { getEffectiveAccessTier } from "@/lib/member-status";
 import {
+  formatUnreadBadge,
+  unreadInboxLabel,
+  type UnreadSummary,
+} from "@/lib/notification-center";
+import {
   buildAnalyticsEventId,
   claimAnalyticsEvent,
   getAnalyticsSessionId,
@@ -51,6 +56,9 @@ function HomeRoute() {
 }
 
 function PendingReviewHome() {
+  const summary = useQuery(anyApi.notifications.unreadSummary, {}) as UnreadSummary | undefined;
+  const current = summary ?? { count: 0, capped: false };
+  const badge = formatUnreadBadge(current);
   return (
     <main className="page-shell calm overflow-x-hidden">
       <div className="page-frame mx-auto max-w-2xl py-8">
@@ -63,8 +71,16 @@ function PendingReviewHome() {
             Akses fitur member akan terbuka setelah admin menyetujui pendaftaranmu. Pantau Inbox untuk informasi berikutnya.
           </p>
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link to="/inbox" className="soft-button-primary pending-review-cta">
+            <Link to="/inbox"
+              aria-label={unreadInboxLabel(current)}
+              className="soft-button-primary pending-review-cta relative"
+            >
               Buka Inbox
+              {badge ? (
+                <span className="ml-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+                  {badge}
+                </span>
+              ) : null}
             </Link>
             <Link to="/profile" className="soft-button-secondary pending-review-cta">
               Lihat Profil

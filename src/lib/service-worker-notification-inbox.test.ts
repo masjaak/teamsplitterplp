@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+import { buildInboxPushPayload } from "./plp-notifications";
 
 const serviceWorkerSource = readFileSync("public/sw.js", "utf8");
 
@@ -52,7 +53,7 @@ async function dispatchClick(listener: Listener, data: Record<string, unknown>) 
 describe("service worker Inbox deep links", () => {
   it("uses v17 without broad cache or registration destruction", () => {
     expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v17"');
-    expect(serviceWorkerSource).not.toContain("caches.delete()")
+    expect(serviceWorkerSource).not.toContain("caches.delete()");
     expect(serviceWorkerSource).not.toContain("registration.unregister");
   });
 
@@ -67,9 +68,7 @@ describe("service worker Inbox deep links", () => {
       targetUrl: "https://evil.example/steal",
     });
     expect(focus).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(
-      "https://pakloginpak.web.id/inbox/jh76abcDEF_1234567890",
-    );
+    expect(navigate).toHaveBeenCalledWith("https://pakloginpak.web.id/inbox/jh76abcDEF_1234567890");
   });
 
   it("opens the canonical Inbox route and falls back safely for an invalid id", async () => {
@@ -112,5 +111,21 @@ describe("service worker Inbox deep links", () => {
         data: expect.objectContaining({ notificationId: "jh76abcDEF_1234567890" }),
       }),
     );
+  });
+
+  it("builds private Inbox pushes without message, invite URL, or owner identity", () => {
+    const payload = buildInboxPushPayload({
+      notificationId: "jh76abcDEF_1234567890",
+    });
+    expect(payload).toMatchObject({
+      title: "Ada pesan baru di Inbox",
+      body: "Buka Pak Login Pak untuk membaca pesan.",
+      data: {
+        notificationId: "jh76abcDEF_1234567890",
+        url: "/inbox/jh76abcDEF_1234567890",
+        targetUrl: "/inbox/jh76abcDEF_1234567890",
+      },
+    });
+    expect(JSON.stringify(payload)).not.toMatch(/chat\.whatsapp\.com|clerk|private message/i);
   });
 });

@@ -51,6 +51,7 @@ import type * as merchVariants from "../merchVariants.js";
 import type * as mood from "../mood.js";
 import type * as move_player_guard from "../move_player_guard.js";
 import type * as notificationActions from "../notificationActions.js";
+import type * as notificationContract from "../notificationContract.js";
 import type * as notifications from "../notifications.js";
 import type * as pin_rate_limit from "../pin_rate_limit.js";
 import type * as playerHistory from "../playerHistory.js";
@@ -135,6 +136,7 @@ declare const fullApi: ApiFromModules<{
   mood: typeof mood;
   move_player_guard: typeof move_player_guard;
   notificationActions: typeof notificationActions;
+  notificationContract: typeof notificationContract;
   notifications: typeof notifications;
   pin_rate_limit: typeof pin_rate_limit;
   playerHistory: typeof playerHistory;

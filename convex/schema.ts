@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { notificationAction, notificationAttachment } from "./notificationContract";
 
 export default defineSchema({
   // ---------------------------------------------------------------------------
@@ -821,6 +822,8 @@ export default defineSchema({
       v.literal("community_invite"),
     ),
     actionReference: v.optional(v.string()),
+    action: v.optional(notificationAction),
+    attachments: v.optional(v.array(notificationAttachment)),
     sourceType: v.optional(v.string()),
     sourceReference: v.optional(v.string()),
     dedupeKey: v.optional(v.string()),

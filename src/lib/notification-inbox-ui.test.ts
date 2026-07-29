@@ -23,11 +23,20 @@ describe("member Notification Inbox routes", () => {
       "loading_more",
       "load_more_error",
       "complete",
+      "useConvexAuth",
+      "useConvexConnectionState",
+      "Menyambungkan kembali Inbox",
+      "Sesi sedang diperbarui",
     ]) {
       expect(source).toContain(contract);
     }
     expect(source).toContain("mergeNotificationItems");
     expect(source).toContain("formatNotificationDateTimeWib");
+    expect(source).toContain("convexAuthenticated");
+    expect(source).toContain("key={`inbox-");
+    expect(source).toContain("invalidRowCount");
+    expect(source).toContain("NotificationCard");
+    expect(source).toContain("Pesan ini tidak dapat ditampilkan.");
   });
 
   it("uses one accessible full-card Inbox link for every notification action", () => {
@@ -59,6 +68,30 @@ describe("member Notification Inbox routes", () => {
     expect(resolver).toContain("resolveInvite");
     expect(resolver).toContain("window.location.replace");
     expect(resolver).not.toContain("chat.whatsapp.com");
+  });
+
+  it("renders canonical safe actions and isolated attachments only on the detail route", () => {
+    const source = readFileSync(detailPath, "utf8");
+    for (const contract of [
+      "getMineDetail",
+      "resolveNotificationDetailState",
+      "parseNotificationAction",
+      "parseNotificationAttachments",
+      "NotificationAction",
+      "NotificationAttachments",
+      "resolveAttachment",
+      "Lampiran tidak dapat dibuka.",
+      "Pesan sudah kedaluwarsa",
+      'rel="noopener noreferrer"',
+      "action.hostname",
+      "attachment.hostname",
+      "break-all",
+    ]) {
+      expect(source).toContain(contract);
+    }
+    expect(source).toContain("<RouteErrorBoundary");
+    expect(source).toContain("to={action.target as never}");
+    expect(source).not.toContain("dangerouslySetInnerHTML");
   });
 
   it("keeps join claim UI server-owned, explicit, and separate from member approval", () => {

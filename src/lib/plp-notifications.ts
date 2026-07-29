@@ -63,6 +63,22 @@ export function trimForNotification(value: string | undefined | null, max: numbe
   return `${clean.slice(0, Math.max(0, max - 1)).trim()}…`;
 }
 
+export function buildInboxPushPayload(input: { notificationId: string }): PlpNotificationPayload {
+  const targetUrl = `/inbox/${input.notificationId}`;
+  return {
+    title: "Ada pesan baru di Inbox",
+    body: "Buka Pak Login Pak untuk membaca pesan.",
+    icon: PLP_NOTIFICATION_ASSETS.icon,
+    badge: PLP_NOTIFICATION_ASSETS.badge,
+    tag: `plp-notification:${input.notificationId}`,
+    data: {
+      notificationId: input.notificationId,
+      url: targetUrl,
+      targetUrl,
+    },
+  };
+}
+
 export function isIosLike(userAgent?: string | null, platform?: string | null) {
   const value = `${userAgent ?? ""} ${platform ?? ""}`.toLowerCase();
   return /iphone|ipad|ipod|ios/.test(value);

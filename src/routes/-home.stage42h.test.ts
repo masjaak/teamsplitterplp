@@ -27,4 +27,10 @@ describe("Stage 4.2H pending Home Inbox CTA", () => {
     expect(styles).toContain(".pending-review-cta:active");
     expect(styles).toContain(".pending-review-cta:focus-visible");
   });
+
+  it("uses the canonical reactive unread summary on the pending Inbox CTA", () => {
+    expect(pendingHome).toContain("anyApi.notifications.unreadSummary");
+    expect(pendingHome).toContain("formatUnreadBadge");
+    expect(pendingHome).toContain("unreadInboxLabel");
+  });
 });

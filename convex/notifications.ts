@@ -11,11 +11,15 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
-import {
-  isEligibleMemberProfile,
-  requireCurrentClerkUserId,
-} from "./authz";
+import { isEligibleMemberProfile, requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient } from "./communityInvites";
+import { notificationAction, notificationAttachment } from "./notificationContract";
+import {
+  isAllowedNotificationRoute,
+  parseNotificationAction,
+  safeExternalHttpsUrl,
+  type NotificationAccessTier,
+} from "../src/lib/notification-center";
 
 const notificationType = v.union(
   v.literal("system"),
@@ -59,6 +63,8 @@ const createArgs = {
   sourceReference: v.optional(v.string()),
   dedupeKey: v.optional(v.string()),
   expiresAt: v.optional(v.number()),
+  action: v.optional(notificationAction),
+  attachments: v.optional(v.array(notificationAttachment)),
 };
 
 type CreateNotificationInput = {
@@ -73,6 +79,23 @@ type CreateNotificationInput = {
   sourceReference?: string;
   dedupeKey?: string;
   expiresAt?: number;
+  action?: {
+    kind: "internal_route" | "secure_invite" | "external_https" | "secure_attachment";
+    label: string;
+    target?: string;
+    attachmentIndex?: number;
+  };
+  attachments?: Array<{
+    kind: "external_link" | "internal_resource" | "secure_file" | "image" | "secure_invite";
+    label: string;
+    description?: string;
+    target?: string;
+    storageId?: Id<"_storage">;
+    filename?: string;
+    mimeType?: string;
+    size?: number;
+    expiresAt?: number;
+  }>;
 };
 
 type NotificationOwner = {
@@ -90,10 +113,7 @@ export async function resolveCanonicalNotificationOwner(
     .query("profiles")
     .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", ownerKey))
     .take(2);
-  if (
-    profiles.length !== 1 ||
-    (typeof input !== "string" && profiles[0]._id !== input._id)
-  ) {
+  if (profiles.length !== 1 || (typeof input !== "string" && profiles[0]._id !== input._id)) {
     return null;
   }
   return { profile: profiles[0], ownerKey };
@@ -102,10 +122,7 @@ export async function resolveCanonicalNotificationOwner(
 const safeReference = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
 const htmlTag = /<\/?[a-z][^>]*>/i;
 
-export function notificationEffectiveExpiresAt(input: {
-  createdAt: number;
-  expiresAt?: number;
-}) {
+export function notificationEffectiveExpiresAt(input: { createdAt: number; expiresAt?: number }) {
   return input.expiresAt ?? input.createdAt + NOTIFICATION_RETENTION_MS;
 }
 
@@ -123,7 +140,10 @@ function notificationExpiryAt(createdAt: number, requestedExpiresAt?: number) {
   ) {
     throw new ConvexError("Waktu kedaluwarsa notifikasi tidak valid.");
   }
-  return Math.min(requestedExpiresAt ?? createdAt + NOTIFICATION_RETENTION_MS, createdAt + NOTIFICATION_RETENTION_MS);
+  return Math.min(
+    requestedExpiresAt ?? createdAt + NOTIFICATION_RETENTION_MS,
+    createdAt + NOTIFICATION_RETENTION_MS,
+  );
 }
 
 function requiredText(value: string, label: string, max: number) {
@@ -148,24 +168,127 @@ function validateAction(actionType: CreateNotificationInput["actionType"], refer
   if (actionType === "open_room" && !clean) {
     throw new ConvexError("Referensi Room wajib tersedia.");
   }
-  if (
-    clean &&
-    actionType !== "open_room" &&
-    actionType !== "open_event"
-  ) {
+  if (clean && actionType !== "open_room" && actionType !== "open_event") {
     throw new ConvexError("Aksi notifikasi tidak menerima referensi.");
   }
   return clean;
 }
 
+function notificationAccessTier(profile: Doc<"profiles">): NotificationAccessTier {
+  return profile.memberStatus === "pending_review" || profile.memberStatus === "needs_review"
+    ? "pending_review"
+    : "verified_member";
+}
+
+function validateCanonicalAction(
+  action: CreateNotificationInput["action"],
+  attachmentCount: number,
+) {
+  if (!action) return undefined;
+  const label = requiredText(action.label, "Label aksi", 80);
+  if (action.kind === "internal_route") {
+    const target = action.target?.trim();
+    if (!target || !isAllowedNotificationRoute(target, "verified_member")) {
+      throw new ConvexError("Route aksi notifikasi tidak didukung.");
+    }
+    return { kind: action.kind, label, target } as const;
+  }
+  if (action.kind === "external_https") {
+    const external = safeExternalHttpsUrl(action.target);
+    if (!external) throw new ConvexError("URL aksi notifikasi tidak aman.");
+    return { kind: action.kind, label, target: external.target } as const;
+  }
+  if (action.kind === "secure_attachment") {
+    const attachmentIndex = action.attachmentIndex;
+    if (
+      !Number.isInteger(attachmentIndex) ||
+      attachmentIndex === undefined ||
+      attachmentIndex < 0 ||
+      attachmentIndex >= attachmentCount
+    ) {
+      throw new ConvexError("Referensi attachment notifikasi tidak valid.");
+    }
+    return { kind: action.kind, label, attachmentIndex } as const;
+  }
+  if (action.target !== undefined || action.attachmentIndex !== undefined) {
+    throw new ConvexError("Aksi secure invite tidak menerima target.");
+  }
+  return { kind: action.kind, label } as const;
+}
+
+function optionalBoundedText(value: string | undefined, label: string, max: number) {
+  if (value === undefined) return undefined;
+  const clean = value.trim();
+  if (!clean || clean.length > max || htmlTag.test(clean)) {
+    throw new ConvexError(`${label} attachment tidak valid.`);
+  }
+  return clean;
+}
+
+function validateAttachments(
+  attachments: CreateNotificationInput["attachments"],
+  createdAt: number,
+) {
+  if (!attachments) return undefined;
+  if (attachments.length > 5) throw new ConvexError("Maksimal 5 attachment per notifikasi.");
+  return attachments.map((attachment) => {
+    const label = requiredText(attachment.label, "Label attachment", 80);
+    const description = optionalBoundedText(attachment.description, "Deskripsi", 240);
+    const filename = optionalBoundedText(attachment.filename, "Nama file", 160);
+    const mimeType = optionalBoundedText(attachment.mimeType, "MIME type", 100);
+    const expiresAt = attachment.expiresAt;
+    if (expiresAt !== undefined && (!Number.isFinite(expiresAt) || expiresAt <= createdAt)) {
+      throw new ConvexError("Waktu kedaluwarsa attachment tidak valid.");
+    }
+    if (
+      attachment.size !== undefined &&
+      (!Number.isFinite(attachment.size) || attachment.size < 0)
+    ) {
+      throw new ConvexError("Ukuran attachment tidak valid.");
+    }
+    let target: string | undefined;
+    if (attachment.kind === "external_link") {
+      const external = safeExternalHttpsUrl(attachment.target);
+      if (!external) throw new ConvexError("URL attachment tidak aman.");
+      target = external.target;
+    } else if (attachment.kind === "internal_resource") {
+      target = attachment.target?.trim();
+      if (!target || !isAllowedNotificationRoute(target, "verified_member")) {
+        throw new ConvexError("Route attachment tidak didukung.");
+      }
+    } else if (
+      (attachment.kind === "secure_file" || attachment.kind === "image") &&
+      !attachment.storageId
+    ) {
+      throw new ConvexError("File attachment tidak tersedia.");
+    } else if (
+      attachment.kind === "secure_invite" &&
+      (attachment.target !== undefined || attachment.storageId !== undefined)
+    ) {
+      throw new ConvexError("Secure invite attachment tidak menerima target.");
+    }
+    return {
+      kind: attachment.kind,
+      label,
+      description,
+      target,
+      storageId: attachment.storageId,
+      filename,
+      mimeType,
+      size: attachment.size,
+      expiresAt,
+    };
+  });
+}
+
 export function canReceiveVerificationNotification(profile: Doc<"profiles"> | null) {
   return Boolean(
     profile &&
-      profile.memberStatus !== "rejected" &&
-      profile.memberStatus !== "banned" &&
-      profile.moderationStatus !== "blocked" &&
-      profile.moderationStatus !== "security_review" &&
-      profile.participationStatus === "active",
+    profile.memberStatus !== "rejected" &&
+    profile.memberStatus !== "banned" &&
+    profile.moderationStatus !== "blocked" &&
+    profile.moderationStatus !== "security_review" &&
+    profile.participationStatus === "active",
   );
 }
 
@@ -201,6 +324,8 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   const sourceReference = optionalReference(input.sourceReference, "Referensi sumber");
   const createdAt = Date.now();
   const expiresAt = notificationExpiryAt(createdAt, input.expiresAt);
+  const attachments = validateAttachments(input.attachments, createdAt);
+  const action = validateCanonicalAction(input.action, attachments?.length ?? 0);
   const notificationId = await ctx.db.insert("userNotifications", {
     recipientClerkUserId,
     type: input.type,
@@ -212,6 +337,8 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
     sourceType,
     sourceReference,
     dedupeKey,
+    action,
+    attachments,
     createdAt,
     expiresAt,
     pushDeliveryStatus: "queued",
@@ -258,12 +385,17 @@ function resolveAnnouncementAction(link: string | undefined): {
 
 async function createAuthorizedAdminTest(
   ctx: MutationCtx,
-  args: { recipientClerkUserId: string; idempotencyKey: string },
+  args: {
+    recipientClerkUserId: string;
+    idempotencyKey: string;
+    action?: CreateNotificationInput["action"];
+    attachments?: CreateNotificationInput["attachments"];
+  },
 ) {
   const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
   const result = await createNotification(ctx, {
     recipientClerkUserId: args.recipientClerkUserId,
-    type: "system",
+    type: "verification",
     title: "Test Notifikasi Pak Login Pak",
     body: "Notifikasi ini digunakan untuk memastikan Inbox dan push perangkatmu bekerja.",
     priority: "normal",
@@ -271,12 +403,12 @@ async function createAuthorizedAdminTest(
     sourceType: "admin_test",
     sourceReference: idempotencyKey,
     dedupeKey: `admin-test:${idempotencyKey}`,
+    action: args.action,
+    attachments: args.attachments,
   });
   const subscriptionsFound = await ctx.db
     .query("pushSubscriptions")
-    .withIndex("by_clerkUserId", (q) =>
-      q.eq("clerkUserId", args.recipientClerkUserId.trim()),
-    )
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.recipientClerkUserId.trim()))
     .filter((q) => q.neq(q.field("isActive"), false))
     .take(50);
   return {
@@ -309,6 +441,36 @@ function projectDetail(row: Doc<"userNotifications">) {
   };
 }
 
+function projectCanonicalDetail(row: Doc<"userNotifications">, accessTier: NotificationAccessTier) {
+  const action = parseNotificationAction(row.action, accessTier);
+  const attachments = (row.attachments ?? []).map((attachment, attachmentIndex) => {
+    const target =
+      attachment.kind === "external_link" ||
+      (attachment.kind === "internal_resource" &&
+        attachment.target &&
+        isAllowedNotificationRoute(attachment.target, accessTier))
+        ? attachment.target
+        : undefined;
+    return {
+      kind: attachment.kind,
+      label: attachment.label,
+      description: attachment.description,
+      target,
+      attachmentIndex,
+      filename: attachment.filename,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      expiresAt: attachment.expiresAt,
+    };
+  });
+  return {
+    ...projectDetail(row),
+    action,
+    attachments,
+    accessTier,
+  };
+}
+
 export const _internalCreate = internalMutation({
   args: createArgs,
   handler: createNotification,
@@ -319,6 +481,8 @@ export const createAdminTestNotification = mutation({
     adminToken: v.string(),
     recipientClerkUserId: v.string(),
     idempotencyKey: v.string(),
+    action: v.optional(notificationAction),
+    attachments: v.optional(v.array(notificationAttachment)),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
@@ -331,6 +495,8 @@ export const _internalCreateAdminTestNotification = internalMutation({
     adminToken: v.string(),
     recipientClerkUserId: v.string(),
     idempotencyKey: v.string(),
+    action: v.optional(notificationAction),
+    attachments: v.optional(v.array(notificationAttachment)),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
@@ -425,9 +591,7 @@ export const listMine = query({
     try {
       const result = await ctx.db
         .query("userNotifications")
-        .withIndex("by_recipient_createdAt", (q) =>
-          q.eq("recipientClerkUserId", owner.ownerKey),
-        )
+        .withIndex("by_recipient_createdAt", (q) => q.eq("recipientClerkUserId", owner.ownerKey))
         .filter((q) =>
           q.or(
             q.gt(q.field("expiresAt"), now),
@@ -451,14 +615,68 @@ export const getMine = query({
   handler: async (ctx, { notificationId }) => {
     const owner = await requireInboxOwner(ctx);
     const row = await ctx.db.get(notificationId);
-    if (
-      !row ||
-      row.recipientClerkUserId !== owner.ownerKey ||
-      notificationIsExpired(row)
-    ) {
+    if (!row || row.recipientClerkUserId !== owner.ownerKey || notificationIsExpired(row)) {
       return null;
     }
     return projectDetail(row);
+  },
+});
+
+export const getMineDetail = query({
+  args: { notificationId: v.id("userNotifications") },
+  handler: async (ctx, { notificationId }) => {
+    const owner = await requireInboxOwner(ctx);
+    const row = await ctx.db.get(notificationId);
+    if (!row || row.recipientClerkUserId !== owner.ownerKey) return { state: "not_found" as const };
+    if (notificationIsExpired(row)) return { state: "expired" as const };
+    return {
+      state: "ready" as const,
+      notification: projectCanonicalDetail(row, notificationAccessTier(owner.profile)),
+    };
+  },
+});
+
+export const resolveAttachment = query({
+  args: {
+    notificationId: v.id("userNotifications"),
+    attachmentIndex: v.number(),
+  },
+  handler: async (ctx, { notificationId, attachmentIndex }) => {
+    const owner = await requireInboxOwner(ctx);
+    const row = await ctx.db.get(notificationId);
+    if (
+      !row ||
+      row.recipientClerkUserId !== owner.ownerKey ||
+      notificationIsExpired(row) ||
+      !Number.isInteger(attachmentIndex)
+    ) {
+      return null;
+    }
+    const attachment = row.attachments?.[attachmentIndex];
+    if (
+      !attachment ||
+      (attachment.expiresAt !== undefined && attachment.expiresAt <= Date.now()) ||
+      (attachment.kind !== "secure_file" && attachment.kind !== "image") ||
+      !attachment.storageId
+    ) {
+      return null;
+    }
+    const safeMimeTypes = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "text/plain",
+    ]);
+    if (attachment.mimeType && !safeMimeTypes.has(attachment.mimeType.toLowerCase())) return null;
+    const url = await ctx.storage.getUrl(attachment.storageId);
+    if (!url) return null;
+    return {
+      url,
+      filename: attachment.filename ?? null,
+      mimeType: attachment.mimeType ?? null,
+      size: attachment.size ?? null,
+    };
   },
 });
 
@@ -524,9 +742,6 @@ export const _internalGetForDelivery = internalQuery({
     return {
       notificationId: row._id,
       recipientClerkUserId: row.recipientClerkUserId,
-      type: row.type,
-      title: row.title,
-      body: row.body,
     };
   },
 });
@@ -601,7 +816,12 @@ export const _internalPurgeExpired = internalMutation({
     if (scheduledNextBatch) {
       await ctx.scheduler.runAfter(0, internal.notifications._internalPurgeExpired, {});
     }
-    return { deletedNotifications, deletedDeliveries, clearedCampaignRecipients, scheduledNextBatch };
+    return {
+      deletedNotifications,
+      deletedDeliveries,
+      clearedCampaignRecipients,
+      scheduledNextBatch,
+    };
   },
 });
 
@@ -625,10 +845,7 @@ export const _internalGetSubscriptionsForRecipient = internalQuery({
   },
 });
 
-const retryableFailures = new Set([
-  "network_provider",
-  "unknown_retryable",
-]);
+const retryableFailures = new Set(["network_provider", "unknown_retryable"]);
 
 export const _internalBeginDelivery = internalMutation({
   args: {

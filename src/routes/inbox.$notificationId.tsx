@@ -1,6 +1,6 @@
 import { useUser } from "@clerk/tanstack-react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { ArrowLeft, Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,8 +19,15 @@ import { extractErrorMessage } from "../lib/errors";
 import { formatNotificationDateTimeWib } from "../lib/history-date";
 import {
   isSafeNotificationId,
+  parseNotificationAction,
+  parseNotificationAttachments,
+  resolveNotificationDetailState,
   resolveNotificationAction,
+  safeExternalHttpsUrl,
+  type NotificationAccessTier,
   type NotificationActionType,
+  type SafeNotificationAction,
+  type SafeNotificationAttachment,
   type NotificationType,
 } from "../lib/notification-center";
 
@@ -40,7 +47,14 @@ type NotificationDetail = {
   createdAt: number;
   readAt: number | null;
   expiresAt: number | null;
+  action: unknown;
+  attachments: unknown;
+  accessTier: NotificationAccessTier;
 };
+
+type NotificationDetailResponse =
+  | { state: "not_found" | "expired" | "blocked" }
+  | { state: "ready"; notification: NotificationDetail };
 
 type JoinClaimState = {
   status: "none" | "pending" | "confirmed" | "rejected";
@@ -54,6 +68,9 @@ type JoinClaimState = {
   canResubmit: boolean;
   cooldownRemainingMs: number;
 };
+const claimDisclaimer = "Klaim ini tidak langsung mengubah status akun.";
+const confirmedPendingCopy =
+  "Admin sudah mengonfirmasi keanggotaan grup. Status member masih menunggu persetujuan akhir.";
 
 function NotificationDetailPage() {
   const { notificationId } = Route.useParams();
@@ -67,6 +84,7 @@ function NotificationDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke Inbox
         </Link>
         <RouteErrorBoundary
+          key={notificationId}
           fallback={(retry) => (
             <UnavailableNotification onRetry={retry} title="Detail belum berhasil dimuat." />
           )}
@@ -80,24 +98,32 @@ function NotificationDetailPage() {
 
 function NotificationDetailQuery({ notificationId }: { notificationId: string }) {
   const { user, isLoaded } = useUser();
+  const { isAuthenticated: convexAuthenticated } = useConvexAuth();
   const validId = isSafeNotificationId(notificationId);
-  const detail = useQuery(
-    anyApi.notifications.getMine,
-    isLoaded && user && validId ? { notificationId } : "skip",
-  ) as NotificationDetail | null | undefined;
+  const detailResponse = useQuery(
+    anyApi.notifications.getMineDetail,
+    isLoaded && user && convexAuthenticated && validId ? { notificationId } : "skip",
+  ) as NotificationDetailResponse | undefined;
+  const detailLifecycle = resolveNotificationDetailState(detailResponse);
+  const detail = detailResponse?.state === "ready" ? detailResponse.notification : null;
   const markRead = useMutation(anyApi.notifications.markRead);
   const recordInviteOpened = useMutation(anyApi.communityInviteCampaigns.recordInviteOpened);
+  const canonicalAction = detail ? parseNotificationAction(detail.action, detail.accessTier) : null;
   const markReadStartedFor = useRef<string | null>(null);
   const inviteOpenStartedFor = useRef<string | null>(null);
   const inviteState = useQuery(
     anyApi.communityInviteCampaigns.getInviteState,
-    isLoaded && user && detail?.actionType === "community_invite"
+    isLoaded &&
+      user &&
+      detail &&
+      (detail?.actionType === "community_invite" || canonicalAction?.kind === "secure_invite")
       ? { notificationId: detail.notificationId }
       : "skip",
   ) as { state: "active" | "cancelled" | "expired" | "unavailable" } | undefined;
 
   useEffect(() => {
-    if (!detail || detail.readAt !== null || markReadStartedFor.current === detail.notificationId) return;
+    if (!detail || detail.readAt !== null || markReadStartedFor.current === detail.notificationId)
+      return;
     markReadStartedFor.current = detail.notificationId;
     void markRead({ notificationId: detail.notificationId }).catch(() => {
       if (markReadStartedFor.current === detail.notificationId) markReadStartedFor.current = null;
@@ -118,13 +144,27 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
     });
   }, [detail, recordInviteOpened]);
 
-  if (!validId) return <UnavailableNotification />;
-  if (!isLoaded || detail === undefined) {
+  if (!validId || detailLifecycle === "not_found") return <UnavailableNotification />;
+  if (!isLoaded || detailLifecycle === "initial_loading") {
     return <div className="h-64 animate-pulse rounded-2xl bg-[var(--surface-frame)]" />;
   }
-  if (detail === null) return <UnavailableNotification />;
+  if (detailLifecycle === "expired") {
+    return <UnavailableNotification title="Pesan sudah kedaluwarsa" />;
+  }
+  if (detailLifecycle === "blocked") {
+    return <UnavailableNotification title="Akses Inbox diblokir" />;
+  }
+  if (!detail || detailLifecycle === "recoverable_error") {
+    return <UnavailableNotification title="Detail belum berhasil dimuat." />;
+  }
 
-  const action = resolveNotificationAction(detail.actionType, detail.actionReference);
+  const action = canonicalAction;
+  const legacyAction = resolveNotificationAction(detail.actionType, detail.actionReference);
+  const attachments = parseNotificationAttachments(
+    detail.attachments,
+    Date.now(),
+    detail.accessTier,
+  );
   return (
     <article className="soft-card p-6 sm:p-8">
       <div className="flex items-start gap-3">
@@ -159,14 +199,203 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
         </div>
       </dl>
 
-      {detail.actionType === "community_invite" ? (
-        <CommunityInviteAction notificationId={detail.notificationId} state={inviteState?.state} />
-      ) : action ? (
-        <Link to={action.to as never} className="soft-button-primary mt-6 inline-flex min-h-11 items-center">
-          {action.label}
-        </Link>
+      <RouteErrorBoundary
+        key={`action-${detail.notificationId}`}
+        fallback={<p className="mt-6 text-sm text-[var(--ink-muted)]">Aksi tidak tersedia.</p>}
+      >
+        {detail.actionType === "community_invite" || action?.kind === "secure_invite" ? (
+          <CommunityInviteAction
+            notificationId={detail.notificationId}
+            state={inviteState?.state}
+          />
+        ) : action ? (
+          <NotificationAction action={action} />
+        ) : legacyAction ? (
+          <Link
+            to={legacyAction.to as never}
+            className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
+          >
+            {legacyAction.label}
+          </Link>
+        ) : detail.action ? (
+          <p className="mt-6 text-sm text-[var(--ink-muted)]">Aksi tidak tersedia.</p>
+        ) : null}
+      </RouteErrorBoundary>
+
+      {attachments.length > 0 ? (
+        <RouteErrorBoundary
+          key={`attachments-${detail.notificationId}`}
+          fallback={
+            <p className="mt-6 text-sm text-[var(--ink-muted)]">Lampiran tidak dapat dibuka.</p>
+          }
+        >
+          <NotificationAttachments
+            notificationId={detail.notificationId}
+            attachments={attachments}
+          />
+        </RouteErrorBoundary>
       ) : null}
     </article>
+  );
+}
+
+function NotificationAction({ action }: { action: SafeNotificationAction }) {
+  if (action.kind === "internal_route") {
+    return (
+      <Link
+        to={action.target as never}
+        className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
+      >
+        {action.label}
+      </Link>
+    );
+  }
+  if (action.kind === "external_https") {
+    return (
+      <div className="mt-6">
+        <a
+          href={action.target}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="soft-button-primary inline-flex min-h-11 items-center"
+        >
+          {action.label}
+        </a>
+        <p className="mt-2 break-all text-xs text-[var(--ink-muted)]">{action.hostname}</p>
+      </div>
+    );
+  }
+  if (action.kind === "secure_attachment") {
+    return (
+      <a
+        href="#notification-attachments"
+        className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
+      >
+        {action.label}
+      </a>
+    );
+  }
+  return null;
+}
+
+function NotificationAttachments({
+  notificationId,
+  attachments,
+}: {
+  notificationId: string;
+  attachments: SafeNotificationAttachment[];
+}) {
+  const convex = useConvex();
+  const [opening, setOpening] = useState<number | null>(null);
+  const [failed, setFailed] = useState<number | null>(null);
+
+  const openSecureAttachment = async (attachment: SafeNotificationAttachment) => {
+    if (attachment.unavailable || attachment.attachmentIndex === undefined || opening !== null)
+      return;
+    setOpening(attachment.attachmentIndex);
+    setFailed(null);
+    try {
+      const resolved = (await convex.query(anyApi.notifications.resolveAttachment, {
+        notificationId,
+        attachmentIndex: attachment.attachmentIndex,
+      })) as { url: string } | null;
+      const external = safeExternalHttpsUrl(resolved?.url);
+      if (!external) throw new Error("Attachment unavailable");
+      window.open(external.target, "_blank", "noopener,noreferrer");
+    } catch {
+      setFailed(attachment.attachmentIndex);
+    } finally {
+      setOpening(null);
+    }
+  };
+
+  return (
+    <section id="notification-attachments" className="mt-8 border-t border-[var(--line)] pt-5">
+      <h2 className="text-base font-bold text-[var(--ink)]">Lampiran</h2>
+      <ul className="mt-3 space-y-3">
+        {attachments.map((attachment) => {
+          const content = (
+            <>
+              <span className="break-all font-semibold">{attachment.label}</span>
+              {attachment.filename ? (
+                <span className="break-all text-xs text-[var(--ink-muted)]">
+                  {attachment.filename}
+                </span>
+              ) : null}
+              {attachment.hostname ? (
+                <span className="break-all text-xs text-[var(--ink-muted)]">
+                  {attachment.hostname}
+                </span>
+              ) : null}
+              {attachment.description ? (
+                <span className="text-xs text-[var(--ink-secondary)]">
+                  {attachment.description}
+                </span>
+              ) : null}
+            </>
+          );
+          return (
+            <li key={`${attachment.kind}-${attachment.attachmentIndex}`}>
+              {attachment.unavailable ? (
+                <span className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 opacity-60">
+                  {content}
+                  <span className="text-xs text-[var(--ink-muted)]">
+                    {attachment.unavailableReason === "expired"
+                      ? "Lampiran sudah kedaluwarsa."
+                      : "Lampiran tidak dapat dibuka."}
+                  </span>
+                </span>
+              ) : attachment.kind === "external_link" && attachment.target ? (
+                <a
+                  href={attachment.target}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Buka lampiran ${attachment.label}`}
+                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                >
+                  {content}
+                </a>
+              ) : attachment.kind === "internal_resource" && attachment.target ? (
+                <Link
+                  to={attachment.target as never}
+                  aria-label={`Buka lampiran ${attachment.label}`}
+                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                >
+                  {content}
+                </Link>
+              ) : attachment.kind === "secure_invite" ? (
+                <Link
+                  to="/community-invite/$notificationId"
+                  params={{ notificationId }}
+                  aria-label={`Buka lampiran ${attachment.label}`}
+                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void openSecureAttachment(attachment)}
+                  disabled={opening !== null}
+                  aria-label={`Buka lampiran ${attachment.label}`}
+                  className="flex min-h-11 w-full flex-col rounded-xl border border-[var(--line)] p-3 text-left focus-visible:ring-2 disabled:opacity-60"
+                >
+                  {content}
+                  {opening === attachment.attachmentIndex ? (
+                    <span className="text-xs text-[var(--ink-muted)]">Membuka…</span>
+                  ) : null}
+                </button>
+              )}
+              {failed === attachment.attachmentIndex ? (
+                <p className="mt-1 text-sm text-red-700" role="alert">
+                  Lampiran tidak dapat dibuka.
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -203,28 +432,28 @@ function CommunityInviteAction({
     <div className="mt-6">
       {state === "active" ? (
         <>
-        <a
-          href={`/community-invite/${encodeURIComponent(notificationId)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="soft-button-primary inline-flex min-h-11 items-center"
-        >
-          Gabung Grup WhatsApp
-        </a>
-        <p className="mt-3 text-sm text-[var(--ink-muted)]">
-          Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
-        </p>
+          <a
+            href={`/community-invite/${encodeURIComponent(notificationId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="soft-button-primary inline-flex min-h-11 items-center"
+          >
+            Gabung Grup WhatsApp
+          </a>
+          <p className="mt-3 text-sm text-[var(--ink-muted)]">
+            Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
+          </p>
         </>
       ) : state === "expired" ? (
-      <p className="mt-6 text-sm text-[var(--ink-muted)]">
-        Undangan sudah berakhir. Hubungi admin Pak Login Pak untuk mendapatkan undangan terbaru.
-      </p>
+        <p className="mt-6 text-sm text-[var(--ink-muted)]">
+          Undangan sudah berakhir. Hubungi admin Pak Login Pak untuk mendapatkan undangan terbaru.
+        </p>
       ) : state === "cancelled" ? (
         <p className="mt-6 text-sm text-[var(--ink-muted)]">Undangan ini sudah tidak aktif.</p>
       ) : state === "unavailable" ? (
-      <p className="mt-6 text-sm text-[var(--ink-muted)]">
-        Undangan tidak tersedia untuk status akun saat ini.
-      </p>
+        <p className="mt-6 text-sm text-[var(--ink-muted)]">
+          Undangan tidak tersedia untuk status akun saat ini.
+        </p>
       ) : (
         <p className="text-sm text-[var(--ink-muted)]">Memeriksa status undangan…</p>
       )}
@@ -243,7 +472,7 @@ function CommunityInviteAction({
           <AlertDialogHeader>
             <AlertDialogTitle>Sudah bergabung ke grup?</AlertDialogTitle>
             <AlertDialogDescription>
-              Admin akan memeriksa keanggotaanmu di grup. Klaim ini tidak langsung mengubah status akun.
+              Admin akan memeriksa keanggotaanmu di grup. {claimDisclaimer}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -272,7 +501,10 @@ function JoinClaimPanel({
   if (claim.status === "none" && !claim.canSubmit) return null;
   const cooldownMinutes = Math.max(1, Math.ceil(claim.cooldownRemainingMs / 60_000));
   return (
-    <section className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4" aria-live="polite">
+    <section
+      className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
+      aria-live="polite"
+    >
       {claim.status === "none" ? (
         <>
           <button
@@ -305,7 +537,7 @@ function JoinClaimPanel({
         <>
           <p className="font-semibold text-[var(--ink)]">Bergabung Dikonfirmasi</p>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Admin sudah mengonfirmasi keanggotaan grup. Status member masih menunggu persetujuan akhir.
+            {confirmedPendingCopy}
           </p>
         </>
       ) : (
@@ -314,7 +546,9 @@ function JoinClaimPanel({
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
             Admin belum dapat menemukan atau mengonfirmasi keanggotaanmu di grup.
           </p>
-          {claim.reviewNote ? <p className="mt-2 text-sm text-[var(--ink-secondary)]">{claim.reviewNote}</p> : null}
+          {claim.reviewNote ? (
+            <p className="mt-2 text-sm text-[var(--ink-secondary)]">{claim.reviewNote}</p>
+          ) : null}
           {claim.canResubmit ? (
             <button
               type="button"
@@ -331,7 +565,11 @@ function JoinClaimPanel({
           ) : null}
         </>
       )}
-      {error ? <p className="mt-3 text-sm text-red-700" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="mt-3 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
 import { mapWebPushError, type PushErrorCode } from "../src/lib/push-error-reason";
-import { PLP_NOTIFICATION_ASSETS, trimForNotification } from "../src/lib/plp-notifications";
+import { buildInboxPushPayload } from "../src/lib/plp-notifications";
 
 function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -35,9 +35,6 @@ type DeliveryResult = { subscriptionsFound: number; sent: number; failed: number
 type NotificationForDelivery = {
   notificationId: Id<"userNotifications">;
   recipientClerkUserId: string;
-  type: string;
-  title: string;
-  body: string;
 };
 type SubscriptionForDelivery = {
   subscriptionId: Id<"pushSubscriptions">;
@@ -87,24 +84,12 @@ export const deliverNotification = internalAction({
       }
 
       try {
-        const targetUrl = `/inbox/${notificationId}`;
         await webpush.sendNotification(
           {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
-          JSON.stringify({
-            title: trimForNotification(notification.title, 100),
-            body: trimForNotification(notification.body, 160),
-            icon: PLP_NOTIFICATION_ASSETS.icon,
-            badge: PLP_NOTIFICATION_ASSETS.badge,
-            tag: `plp-notification:${notificationId}`,
-            data: {
-              notificationId,
-              url: targetUrl,
-              targetUrl,
-            },
-          }),
+          JSON.stringify(buildInboxPushPayload({ notificationId })),
           { TTL: 60 * 60 * 24 },
         );
         sent += 1;
