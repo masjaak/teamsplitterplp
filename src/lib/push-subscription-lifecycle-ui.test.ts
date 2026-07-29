@@ -8,6 +8,7 @@ const adminAnnouncements = readFileSync("src/routes/admin_.announcements.tsx", "
 describe("global push subscription lifecycle", () => {
   it("mounts for every completed signed-in session, including admin and pending routes", () => {
     expect(root).toContain("<PushSubscriptionLifecycle>{children}</PushSubscriptionLifecycle>");
+    expect(root).toContain("isAdminRoute ? (\n          <PushSubscriptionLifecycle>");
   });
 
   it("reconciles startup, foreground, online, service-worker update, and user/key changes", () => {

@@ -408,6 +408,11 @@ function RootComponent() {
     );
   }
 
+  const publicRouteOutlet = (
+    <RouteErrorBoundary key={pathname}>
+      <Outlet />
+    </RouteErrorBoundary>
+  );
   const appContent = (
     <>
       {hydrationPhase !== "public" && bootState === "initial_splash" && <PlpSplash />}
@@ -422,10 +427,10 @@ function RootComponent() {
       {hydrationPhase === "public" && (
         showPublicRoomShell ? (
           <SignedInWithProfileGate />
+        ) : isAdminRoute ? (
+          <PushSubscriptionLifecycle>{publicRouteOutlet}</PushSubscriptionLifecycle>
         ) : (
-          <RouteErrorBoundary key={pathname}>
-            <Outlet />
-          </RouteErrorBoundary>
+          publicRouteOutlet
         )
       )}
       {hydrationPhase === "auth-ready" && bootState === "auth_ready" && (
