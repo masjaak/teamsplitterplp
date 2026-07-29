@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mapWebPushError, type PushDeliveryFailure } from "./push-error-reason";
+import {
+  mapWebPushError,
+  planPushRetry,
+  type PushDeliveryFailure,
+} from "./push-error-reason";
 
 // State machine for a per-recipient send failure:
 //   states (errorCode):
@@ -90,5 +94,27 @@ describe("mapWebPushError", () => {
     expect(mapWebPushError(500, "x").shouldRemove).toBe(false);
     expect(mapWebPushError(429, "x").shouldRemove).toBe(false);
     expect(mapWebPushError(0, "network").shouldRemove).toBe(false);
+  });
+
+  it("retries only transient failures with a bounded exponential delay", () => {
+    expect(planPushRetry("rate_limited", 1)).toEqual({ retry: true, delayMs: 5_000 });
+    expect(planPushRetry("push_service_unavailable", 2)).toEqual({
+      retry: true,
+      delayMs: 10_000,
+    });
+    expect(planPushRetry("network_error", 3)).toEqual({ retry: false });
+    expect(planPushRetry("subscription_expired", 1)).toEqual({ retry: false });
+    expect(planPushRetry("push_service_rejected", 1)).toEqual({ retry: false });
+  });
+
+  it("respects a bounded Retry-After value", () => {
+    expect(planPushRetry("rate_limited", 1, 30_000)).toEqual({
+      retry: true,
+      delayMs: 30_000,
+    });
+    expect(planPushRetry("rate_limited", 1, 600_000)).toEqual({
+      retry: true,
+      delayMs: 60_000,
+    });
   });
 });

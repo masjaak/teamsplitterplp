@@ -48,7 +48,9 @@ type NotificationDetail = {
   readAt: number | null;
   expiresAt: number | null;
   action: unknown;
+  actionUnavailable: boolean;
   attachments: unknown;
+  imageUrl: string | null;
   accessTier: NotificationAccessTier;
 };
 
@@ -184,6 +186,13 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
       <p className="mt-6 whitespace-pre-wrap break-words text-[15px] leading-7 text-[var(--ink-secondary)]">
         {detail.body}
       </p>
+      {detail.imageUrl ? (
+        <img
+          src={detail.imageUrl}
+          alt={`Lampiran gambar untuk ${detail.title}`}
+          className="mt-5 max-h-[28rem] w-full rounded-2xl border border-[var(--line)] object-contain"
+        />
+      ) : null}
       <dl className="mt-6 border-t border-[var(--line)] pt-4 text-sm">
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="text-[var(--ink-muted)]">Dikirim</dt>
@@ -210,6 +219,10 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
           />
         ) : action ? (
           <NotificationAction action={action} />
+        ) : detail.actionUnavailable ? (
+          <p className="mt-6 text-sm text-[var(--ink-muted)]">
+            Aksi ini hanya tersedia untuk member terverifikasi.
+          </p>
         ) : legacyAction ? (
           <Link
             to={legacyAction.to as never}

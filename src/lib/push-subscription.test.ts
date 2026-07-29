@@ -275,6 +275,73 @@ describe("runManagedPushSubscriptionSync", () => {
     expect(saveSubscription).toHaveBeenCalledTimes(1);
   });
 
+  it("does not apply one user's cooldown to a different signed-in user", async () => {
+    const saveSubscription = vi.fn(async () => {});
+
+    await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      coordinatorKey: "user-1:vapid-current",
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 210_000,
+    });
+    await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      coordinatorKey: "user-2:vapid-current",
+      trigger: "auto",
+      timeoutMs: 1000,
+      saveSubscription,
+      now: () => 210_001,
+    });
+
+    expect(subscribeCalls).toBe(2);
+    expect(saveSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns the old endpoint when replacing a mismatched VAPID subscription", async () => {
+    const unsubscribe = vi.fn(async () => true);
+    const subscribe = vi.fn(async () => ({
+      endpoint: "https://push.example/current",
+      getKey: () => new Uint8Array([1, 2, 3]).buffer,
+      options: {
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey).buffer,
+      },
+      expirationTime: null,
+    }));
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        userAgent: "Chrome",
+        serviceWorker: {
+          ready: Promise.resolve({
+            pushManager: {
+              getSubscription: vi.fn(async () => ({
+                endpoint: "https://push.example/old",
+                getKey: () => new Uint8Array([1, 2, 3]).buffer,
+                options: { applicationServerKey: new Uint8Array([9, 9, 9]).buffer },
+                unsubscribe,
+              })),
+              subscribe,
+            },
+          }),
+        },
+      },
+    });
+
+    const result = await runManagedPushSubscriptionSync({
+      vapidPublicKey,
+      coordinatorKey: "user-1:vapid-current",
+      trigger: "manual",
+      timeoutMs: 1000,
+    });
+
+    expect(result.state).toBe("active");
+    expect(result.subscription?.replacedEndpoint).toBe("https://push.example/old");
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(subscribe).toHaveBeenCalledOnce();
+  });
+
   it("dedupes manual sync during an in-flight sync", async () => {
     installBrowserMocks(20);
     const saveSubscription = vi.fn(async () => {});

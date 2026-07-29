@@ -5,16 +5,21 @@ import webpush from "web-push";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
-import { mapWebPushError, type PushErrorCode } from "../src/lib/push-error-reason";
+import {
+  mapWebPushError,
+  planPushRetry,
+  type PushErrorCode,
+} from "../src/lib/push-error-reason";
 import { buildInboxPushPayload } from "../src/lib/plp-notifications";
+import { getVapidKeyVersion } from "../src/lib/vapid-key-version";
 
 function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
-  if (!publicKey || !privateKey || !subject) return false;
+  if (!publicKey || !privateKey || !subject) return null;
   webpush.setVapidDetails(subject, publicKey, privateKey);
-  return true;
+  return { vapidKeyVersion: getVapidKeyVersion(publicKey) };
 }
 
 function failureCategory(code: PushErrorCode) {
@@ -26,7 +31,9 @@ function failureCategory(code: PushErrorCode) {
     code === "push_service_unavailable" ||
     code === "rate_limited"
   ) {
-    return "network_provider" as const;
+    if (code === "rate_limited") return "rate_limited" as const;
+    if (code === "push_service_unavailable") return "server_error" as const;
+    return "temporarily_failed" as const;
   }
   return "unknown_retryable" as const;
 }
@@ -41,20 +48,41 @@ type SubscriptionForDelivery = {
   endpoint: string;
   p256dh: string;
   auth: string;
+  vapidKeyVersion?: string;
 };
 
+function retryAfterMs(error: { headers?: Record<string, string | string[] | undefined> }) {
+  const raw = error.headers?.["retry-after"];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1_000;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : undefined;
+}
+
 export const deliverNotification = internalAction({
-  args: { notificationId: v.id("userNotifications") },
-  handler: async (ctx, { notificationId }): Promise<DeliveryResult> => {
+  args: {
+    notificationId: v.id("userNotifications"),
+    currentDeviceEndpoint: v.optional(v.string()),
+    currentDeviceOnly: v.optional(v.boolean()),
+  },
+  handler: async (
+    ctx,
+    { notificationId, currentDeviceEndpoint, currentDeviceOnly },
+  ): Promise<DeliveryResult> => {
     const notification = (await ctx.runQuery(
       internal.notifications._internalGetForDelivery,
       { notificationId },
     )) as NotificationForDelivery | null;
     if (!notification) return { subscriptionsFound: 0, sent: 0, failed: 0 };
-    const subscriptions = (await ctx.runQuery(
+    const recipientSubscriptions = (await ctx.runQuery(
       internal.notifications._internalGetSubscriptionsForRecipient,
       { recipientClerkUserId: notification.recipientClerkUserId },
     )) as SubscriptionForDelivery[];
+    const subscriptions = currentDeviceOnly
+      ? recipientSubscriptions.filter((row) => row.endpoint === currentDeviceEndpoint)
+      : recipientSubscriptions;
     if (subscriptions.length === 0) {
       await ctx.runMutation(internal.notifications._internalRefreshDispatchSummary, {
         notificationId,
@@ -82,6 +110,20 @@ export const deliverNotification = internalAction({
         });
         continue;
       }
+      if (
+        subscription.vapidKeyVersion &&
+        subscription.vapidKeyVersion !== configured.vapidKeyVersion
+      ) {
+        failed += 1;
+        await ctx.runMutation(internal.notifications._internalCompleteDelivery, {
+          notificationId,
+          subscriptionId: subscription.subscriptionId,
+          status: "failed",
+          failureCategory: "vapid_auth",
+          failureCode: "vapid_mismatch",
+        });
+        continue;
+      }
 
       try {
         await webpush.sendNotification(
@@ -104,13 +146,25 @@ export const deliverNotification = internalAction({
         });
       } catch (error: unknown) {
         failed += 1;
-        const pushError = error as { statusCode?: number; message?: string };
+        const pushError = error as {
+          statusCode?: number;
+          message?: string;
+          headers?: Record<string, string | string[] | undefined>;
+        };
         const verdict = mapWebPushError(pushError.statusCode, pushError.message ?? "");
+        const retry = planPushRetry(
+          verdict.errorCode,
+          attempt.attemptCount,
+          retryAfterMs(pushError),
+        );
+        const nextRetryAt = retry.retry ? Date.now() + retry.delayMs : undefined;
         await ctx.runMutation(internal.notifications._internalCompleteDelivery, {
           notificationId,
           subscriptionId: subscription.subscriptionId,
           status: verdict.shouldRemove ? "subscription_expired" : "failed",
           failureCategory: failureCategory(verdict.errorCode),
+          failureCode: verdict.errorCode,
+          nextRetryAt,
         });
         await ctx.runMutation(internal.push._internalMarkSubscriptionDelivery, {
           endpoint: subscription.endpoint,
@@ -118,6 +172,17 @@ export const deliverNotification = internalAction({
           gone: verdict.shouldRemove,
           failureReason: verdict.errorCode,
         });
+        if (retry.retry) {
+          await ctx.scheduler.runAfter(
+            retry.delayMs,
+            internal.notificationActions.deliverNotification,
+            {
+              notificationId,
+              currentDeviceEndpoint: subscription.endpoint,
+              currentDeviceOnly: true,
+            },
+          );
+        }
       }
     }
     await ctx.runMutation(internal.notifications._internalRefreshDispatchSummary, {

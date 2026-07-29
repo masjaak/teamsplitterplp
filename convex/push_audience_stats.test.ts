@@ -5,6 +5,7 @@ function profile(clerkUserId: string, opts: { participationStatus?: string } = {
   return {
     clerkUserId,
     participationStatus: opts.participationStatus ?? "active",
+    memberStatus: "verified_member",
     allowNotifications: true,
   };
 }

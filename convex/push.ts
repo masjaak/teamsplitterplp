@@ -13,6 +13,9 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+import { canReceiveAnnouncementNotification } from "./notifications";
+import { getVapidKeyVersion } from "../src/lib/vapid-key-version";
+import { summarizeAnnouncementDelivery } from "../src/lib/announcement-delivery-summary";
 
 declare const console: { error: (...args: unknown[]) => void };
 
@@ -20,12 +23,18 @@ type ProfileAudienceRow = {
   clerkUserId: string;
   participationStatus?: string;
   allowNotifications?: boolean;
+  memberStatus?: string;
+  moderationStatus?: string;
 };
 
 type PushSubscriptionAudienceRow = {
   clerkUserId: string;
   endpoint: string;
   isActive?: boolean;
+  vapidKeyVersion?: string;
+  inactiveReason?: string;
+  lastSuccessfulPushAt?: number;
+  lastSuccessAt?: number;
 };
 
 type SubscribePushResult =
@@ -48,11 +57,12 @@ function isValidActivePushSubscription(row: PushSubscriptionAudienceRow) {
 export function computeAnnouncementAudienceStats(input: {
   profiles: ProfileAudienceRow[];
   subscriptions: PushSubscriptionAudienceRow[];
+  currentVapidKeyVersion?: string | null;
 }) {
   const activeProfiles = input.profiles.filter(
-    (profile) => profile.participationStatus !== "paused",
+    (profile) => canReceiveAnnouncementNotification(profile),
   );
-  const notificationProfiles = activeProfiles.filter((profile) => profile.allowNotifications);
+  const notificationProfiles = activeProfiles;
   const eligibleClerkUserIds = new Set(activeProfiles.map((profile) => profile.clerkUserId));
   const activePushMembers = new Set<string>();
   const uniqueActiveEndpoints = new Set<string>();
@@ -71,6 +81,22 @@ export function computeAnnouncementAudienceStats(input: {
     notificationMembers: notificationProfiles.length,
     pushActiveMembers: activePushMembers.size,
     activePushDevices: uniqueActiveEndpoints.size,
+    inactivePushDevices: input.subscriptions.filter((row) => row.isActive === false).length,
+    vapidMismatchDevices: input.subscriptions.filter(
+      (row) =>
+        row.isActive !== false &&
+        input.currentVapidKeyVersion &&
+        row.vapidKeyVersion !== input.currentVapidKeyVersion,
+    ).length,
+    expiredEndpoints: input.subscriptions.filter(
+      (row) => row.inactiveReason === "endpoint_expired",
+    ).length,
+    lastSuccessfulPushAt:
+      input.subscriptions.reduce(
+        (latest, row) => Math.max(latest, row.lastSuccessfulPushAt ?? row.lastSuccessAt ?? 0),
+        0,
+      ) || null,
+    inboxEligibleProfiles: activeProfiles.length,
     // Backward-compatible names for existing callers.
     pushSubscribers: uniqueActiveEndpoints.size,
     pushUsers: activePushMembers.size,
@@ -89,6 +115,7 @@ function getPushConfigStatus() {
     publicKeyConfigured: Boolean(publicKey),
     privateKeyConfigured: Boolean(privateKey),
     subjectConfigured: Boolean(subject),
+    vapidKeyVersion: publicKey ? getVapidKeyVersion(publicKey) : null,
   };
 }
 
@@ -110,6 +137,7 @@ export function buildExistingPushSubscriptionPatch(input: {
   platform?: string;
   environment?: string;
   expirationTime?: number;
+  vapidKeyVersion: string;
   now: number;
 }) {
   const previousClerkUserId =
@@ -126,7 +154,10 @@ export function buildExistingPushSubscriptionPatch(input: {
     platform: input.platform ?? input.existing.platform,
     environment: input.environment ?? input.existing.environment,
     expirationTime: input.expirationTime ?? input.existing.expirationTime,
+    vapidKeyVersion: input.vapidKeyVersion,
     isActive: true,
+    inactiveReason: undefined,
+    invalidatedAt: undefined,
     lastSeenAt: input.now,
     updatedAt: input.now,
   };
@@ -144,6 +175,16 @@ export const getVapidPublicKey = query({
   args: {},
   handler: async () => {
     return getPushConfigStatus().publicKey;
+  },
+});
+
+export const getVapidConfig = query({
+  args: {},
+  handler: async () => {
+    const config = getPushConfigStatus();
+    return config.publicKey
+      ? { publicKey: config.publicKey, vapidKeyVersion: config.vapidKeyVersion }
+      : null;
   },
 });
 
@@ -188,6 +229,12 @@ export const getMyPushStatus = query({
       currentUserActiveDevices: active.length,
       environment: latest?.environment ?? null,
       updatedAt: latest?.updatedAt ?? latest?.lastSeenAt ?? latest?.subscribedAt ?? null,
+      vapidKeyVersion: getPushConfigStatus().vapidKeyVersion,
+      hasVapidMismatch: active.some(
+        (row) =>
+          row.vapidKeyVersion !== undefined &&
+          row.vapidKeyVersion !== getPushConfigStatus().vapidKeyVersion,
+      ),
     };
   },
 });
@@ -207,10 +254,21 @@ export const subscribePush = mutation({
     platform: v.optional(v.string()),
     environment: v.optional(v.string()),
     expirationTime: v.optional(v.number()),
+    replacedEndpoint: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { endpoint, p256dh, auth, deviceLabel, userAgent, platform, environment, expirationTime },
+    {
+      endpoint,
+      p256dh,
+      auth,
+      deviceLabel,
+      userAgent,
+      platform,
+      environment,
+      expirationTime,
+      replacedEndpoint,
+    },
   ): Promise<SubscribePushResult> => {
     let clerkUserId: string;
     try {
@@ -232,6 +290,9 @@ export const subscribePush = mutation({
 
     try {
       const now = Date.now();
+      const vapidKeyVersion = getPushConfigStatus().vapidKeyVersion;
+      if (!vapidKeyVersion) return { ok: false, code: "SERVER_ERROR" };
+      const oldEndpoint = replacedEndpoint?.trim();
       // Upsert by endpoint — same browser subscription can move across
       // accounts on logout/login without throwing duplicate ownership errors.
       const existingRows = await ctx.db
@@ -252,29 +313,50 @@ export const subscribePush = mutation({
             platform,
             environment,
             expirationTime,
+            vapidKeyVersion,
             now,
           }),
         );
         await Promise.all(existingRows.slice(1).map((row) => ctx.db.delete(row._id)));
-        return { ok: true, status: "active", action: "updated" };
+      } else {
+        await ctx.db.insert("pushSubscriptions", {
+          clerkUserId,
+          endpoint: normalizedEndpoint,
+          p256dh: normalizedP256dh,
+          auth: normalizedAuth,
+          deviceLabel,
+          userAgent,
+          platform,
+          environment,
+          expirationTime,
+          isActive: true,
+          subscribedAt: now,
+          lastSeenAt: now,
+          createdAt: now,
+          updatedAt: now,
+          vapidKeyVersion,
+        });
       }
-      await ctx.db.insert("pushSubscriptions", {
-        clerkUserId,
-        endpoint: normalizedEndpoint,
-        p256dh: normalizedP256dh,
-        auth: normalizedAuth,
-        deviceLabel,
-        userAgent,
-        platform,
-        environment,
-        expirationTime,
-        isActive: true,
-        subscribedAt: now,
-        lastSeenAt: now,
-        createdAt: now,
-        updatedAt: now,
-      });
-      return { ok: true, status: "active", action: "created" };
+      if (oldEndpoint && oldEndpoint !== normalizedEndpoint) {
+        const oldRows = await ctx.db
+          .query("pushSubscriptions")
+          .withIndex("by_endpoint", (q) => q.eq("endpoint", oldEndpoint))
+          .collect();
+        await Promise.all(
+          oldRows
+            .filter((row) => row.clerkUserId === clerkUserId)
+            .map((row) =>
+              ctx.db.patch(row._id, {
+                isActive: false,
+                inactiveReason: "vapid_rotated",
+                invalidatedAt: now,
+                lastSeenAt: now,
+                updatedAt: now,
+              }),
+            ),
+        );
+      }
+      return { ok: true, status: "active", action: existing ? "updated" : "created" };
     } catch (error) {
       console.error("[push] subscribePush failed", {
         code: "SERVER_ERROR",
@@ -346,12 +428,11 @@ export const listAllSubscriptions = query({
     const rows = await ctx.db.query("pushSubscriptions").collect();
     return rows.filter(isActiveSubscription).map((r) => ({
       _id: r._id,
-      clerkUserId: r.clerkUserId,
-      endpoint: r.endpoint,
       deviceLabel: r.deviceLabel ?? null,
       isActive: r.isActive ?? true,
       subscribedAt: r.subscribedAt,
       lastSeenAt: r.lastSeenAt,
+      vapidKeyVersion: r.vapidKeyVersion ?? null,
     }));
   },
 });
@@ -371,6 +452,11 @@ export const getPushDebugStatus = query({
       totalSubscriptions: rows.length,
       activeSubscriptions: active.length,
       inactiveSubscriptions: rows.length - active.length,
+      vapidKeyVersion: config.vapidKeyVersion,
+      vapidMismatchSubscriptions: active.filter(
+        (row) => row.vapidKeyVersion !== config.vapidKeyVersion,
+      ).length,
+      expiredEndpoints: rows.filter((row) => row.inactiveReason === "endpoint_expired").length,
     };
   },
 });
@@ -380,7 +466,11 @@ async function getAudienceStats(ctx: Parameters<typeof requireAdmin>[0]) {
     ctx.db.query("profiles").collect(),
     ctx.db.query("pushSubscriptions").collect(),
   ])) as [ProfileAudienceRow[], PushSubscriptionAudienceRow[]];
-  return computeAnnouncementAudienceStats({ profiles, subscriptions });
+  return computeAnnouncementAudienceStats({
+    profiles,
+    subscriptions,
+    currentVapidKeyVersion: getPushConfigStatus().vapidKeyVersion,
+  });
 }
 
 export const getAnnouncementAudienceStats = query({
@@ -401,7 +491,40 @@ export const listAnnouncementHistory = query({
       .withIndex("by_sentAt")
       .order("desc")
       .take(max);
-    return rows;
+    return await Promise.all(
+      rows.map(async (row) => {
+        const [recipients, deliveries] = await Promise.all([
+          ctx.db
+            .query("userNotifications")
+            .withIndex("by_sourceType_sourceReference", (q) =>
+              q.eq("sourceType", "announcement").eq("sourceReference", String(row._id)),
+            )
+            .collect(),
+          ctx.db
+            .query("notificationDeliveries")
+            .withIndex("by_announcement", (q) => q.eq("announcementId", row._id))
+            .collect(),
+        ]);
+        if (recipients.length === 0 && deliveries.length === 0) {
+          return { ...row, legacyDeliveryDetails: true };
+        }
+        const summary = summarizeAnnouncementDelivery({
+          inboxRecipients: recipients,
+          deviceDeliveries: deliveries,
+        });
+        return {
+          ...row,
+          ...summary,
+          successCount: summary.sentCount,
+          failureCount:
+            summary.invalidEndpointCount +
+            summary.temporaryFailureCount +
+            summary.configIncidentCount,
+          recipientCount: summary.inboxRecipientCount,
+          legacyDeliveryDetails: false,
+        };
+      }),
+    );
   },
 });
 
@@ -553,6 +676,11 @@ export const _internalMarkSubscriptionDelivery = internalMutation({
         lastSeenAt: now,
         updatedAt: now,
         lastSuccessAt: now,
+        lastSuccessfulPushAt: now,
+        consecutiveFailureCount: 0,
+        lastFailureCode: undefined,
+        inactiveReason: undefined,
+        invalidatedAt: undefined,
       });
       return null;
     }
@@ -561,6 +689,10 @@ export const _internalMarkSubscriptionDelivery = internalMutation({
       updatedAt: now,
       lastFailureAt: now,
       failureReason,
+      lastFailureCode: failureReason,
+      consecutiveFailureCount: (row.consecutiveFailureCount ?? 0) + 1,
+      inactiveReason: gone ? "endpoint_expired" : row.inactiveReason,
+      invalidatedAt: gone ? now : row.invalidatedAt,
     });
     return null;
   },
@@ -682,6 +814,48 @@ export const listDeliveriesForAnnouncement = query({
   },
   handler: async (ctx, { adminToken, announcementId }) => {
     await requireAdmin(ctx, adminToken);
+    const canonicalRows = await ctx.db
+      .query("notificationDeliveries")
+      .withIndex("by_announcement", (q) => q.eq("announcementId", announcementId))
+      .collect();
+    if (canonicalRows.length > 0) {
+      return await Promise.all(
+        canonicalRows.map(async (row) => {
+          const subscription = await ctx.db.get(row.subscriptionId);
+          const profile = subscription
+            ? await ctx.db
+                .query("profiles")
+                .withIndex("by_clerkUserId", (q) =>
+                  q.eq("clerkUserId", subscription.clerkUserId),
+                )
+                .first()
+            : null;
+          return {
+            _id: row._id,
+            memberName: profile?.ingameNickname ?? null,
+            deviceLabel: subscription?.deviceLabel ?? null,
+            status:
+              row.status === "sent"
+                ? ("delivered" as const)
+                : row.status === "skipped"
+                  ? ("skipped" as const)
+                  : ("failed" as const),
+            resultCategory:
+              row.status === "sent"
+                ? "sent"
+                : row.status === "subscription_expired"
+                  ? "invalid_endpoint"
+                  : row.failureCategory === "vapid_auth"
+                    ? "vapid_mismatch"
+                    : row.failureCategory ?? "temporarily_failed",
+            errorCode: row.failureCode ?? row.failureCategory ?? null,
+            errorMessage: null,
+            retryCount: Math.max(0, row.attemptCount - 1),
+            createdAt: row.lastAttemptAt ?? row.createdAt,
+          };
+        }),
+      );
+    }
     const rows = await ctx.db
       .query("announcementDeliveries")
       .withIndex("by_announcement", (q) => q.eq("announcementId", announcementId))
@@ -698,13 +872,14 @@ export const listDeliveriesForAnnouncement = query({
     );
     return rows.map((r) => ({
       _id: r._id,
-      clerkUserId: r.clerkUserId ?? null,
       memberName: r.memberName ?? null,
       deviceLabel: r.deviceLabel ?? null,
-      endpointFingerprint: r.endpointFingerprint ?? null,
       status: r.status,
+      resultCategory:
+        r.status === "delivered" ? "sent" : (r.errorCode ?? r.status),
       errorCode: r.errorCode ?? null,
       errorMessage: r.errorMessage ?? null,
+      retryCount: 0,
       createdAt: r.createdAt,
     }));
   },

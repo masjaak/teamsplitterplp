@@ -792,8 +792,14 @@ export default defineSchema({
     createdAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
     lastSuccessAt: v.optional(v.number()),
+    lastSuccessfulPushAt: v.optional(v.number()),
     lastFailureAt: v.optional(v.number()),
     failureReason: v.optional(v.string()),
+    lastFailureCode: v.optional(v.string()),
+    consecutiveFailureCount: v.optional(v.number()),
+    inactiveReason: v.optional(v.string()),
+    invalidatedAt: v.optional(v.number()),
+    vapidKeyVersion: v.optional(v.string()),
   })
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_endpoint", ["endpoint"])
@@ -824,6 +830,7 @@ export default defineSchema({
     actionReference: v.optional(v.string()),
     action: v.optional(notificationAction),
     attachments: v.optional(v.array(notificationAttachment)),
+    imageUrl: v.optional(v.string()),
     sourceType: v.optional(v.string()),
     sourceReference: v.optional(v.string()),
     dedupeKey: v.optional(v.string()),
@@ -847,6 +854,7 @@ export default defineSchema({
     .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
     .index("by_recipient_readAt_createdAt", ["recipientClerkUserId", "readAt", "createdAt"])
     .index("by_recipient_dedupeKey", ["recipientClerkUserId", "dedupeKey"])
+    .index("by_sourceType_sourceReference", ["sourceType", "sourceReference"])
     .index("by_expiresAt", ["expiresAt"])
     .index("by_createdAt", ["createdAt"]),
 
@@ -854,6 +862,7 @@ export default defineSchema({
   notificationDeliveries: defineTable({
     notificationId: v.id("userNotifications"),
     subscriptionId: v.id("pushSubscriptions"),
+    announcementId: v.optional(v.id("pushAnnouncements")),
     channel: v.literal("push"),
     status: v.union(
       v.literal("queued"),
@@ -875,12 +884,18 @@ export default defineSchema({
         v.literal("vapid_auth"),
         v.literal("invalid_subscription"),
         v.literal("unknown_retryable"),
+        v.literal("temporarily_failed"),
+        v.literal("rate_limited"),
+        v.literal("server_error"),
       ),
     ),
+    failureCode: v.optional(v.string()),
+    nextRetryAt: v.optional(v.number()),
   })
     .index("by_notification", ["notificationId"])
     .index("by_subscription", ["subscriptionId"])
     .index("by_notification_subscription", ["notificationId", "subscriptionId"])
+    .index("by_announcement", ["announcementId"])
     .index("by_status_createdAt", ["status", "createdAt"]),
 
   // Community Invite campaigns. Inbox remains the source of truth; this
@@ -1077,6 +1092,16 @@ export default defineSchema({
     successCount: v.number(),
     failureCount: v.number(),
     idempotencyKey: v.optional(v.string()),
+    inboxRecipientCount: v.optional(v.number()),
+    pushReadyMemberCount: v.optional(v.number()),
+    deviceAttemptCount: v.optional(v.number()),
+    noSubscriptionCount: v.optional(v.number()),
+    invalidEndpointCount: v.optional(v.number()),
+    temporaryFailureCount: v.optional(v.number()),
+    configIncidentCount: v.optional(v.number()),
+    permanentFailureCount: v.optional(v.number()),
+    retryCount: v.optional(v.number()),
+    operationState: v.optional(v.string()),
     sentAt: v.number(),
   })
     .index("by_sentAt", ["sentAt"])

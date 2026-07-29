@@ -62,6 +62,26 @@ export function mapWebPushError(
   };
 }
 
+export function planPushRetry(
+  errorCode: PushErrorCode,
+  attemptCount: number,
+  retryAfterMs?: number,
+): { retry: true; delayMs: number } | { retry: false } {
+  if (
+    attemptCount >= 3 ||
+    (errorCode !== "rate_limited" &&
+      errorCode !== "push_service_unavailable" &&
+      errorCode !== "network_error")
+  ) {
+    return { retry: false };
+  }
+  const exponentialMs = 5_000 * 2 ** Math.max(0, attemptCount - 1);
+  return {
+    retry: true,
+    delayMs: Math.min(60_000, Math.max(exponentialMs, retryAfterMs ?? 0)),
+  };
+}
+
 function resolveErrorCode(
   statusCode: number | undefined,
   message: string,

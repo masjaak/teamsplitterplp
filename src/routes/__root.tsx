@@ -61,6 +61,7 @@ import {
 import { resolveMemberTab } from "../lib/member-shell";
 import { resolveSessionGateState } from "../lib/auth-session-lifecycle";
 import { resolvePendingReviewAccess } from "../lib/pending-review-access";
+import { PushSubscriptionLifecycle } from "../components/PushSubscriptionLifecycle";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
 // hides its built-in header, so the <SignIn>/<SignUp> form blends into
@@ -638,7 +639,9 @@ function PendingSessionGate({ children }: { children: ReactNode }) {
   if (state.state === "waiting_for_clerk" || state.state === "signed_out") {
     return <PlpLoadingScreen message="Menyelesaikan sesi login..." />;
   }
-  if (state.state === "session_ready") return children;
+  if (state.state === "session_ready") {
+    return <PushSubscriptionLifecycle>{children}</PushSubscriptionLifecycle>;
+  }
   if (state.state === "session_task_pending" && state.task !== "unknown") {
     return (
       <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const pushActions = readFileSync("convex/pushActions.ts", "utf8");
+const notificationActions = readFileSync("convex/notificationActions.ts", "utf8");
 const attendanceActions = readFileSync("convex/attendanceActions.ts", "utf8");
 const adminAnnouncements = readFileSync("src/routes/admin_.announcements.tsx", "utf8");
 
@@ -15,7 +16,7 @@ describe("production notification producers are Inbox-first", () => {
   it("routes admin announcements through the canonical notification commit", () => {
     const broadcast = exportedSection(pushActions, "sendPushToAllMembers");
     expect(broadcast).toContain("_internalCreateAnnouncement");
-    expect(broadcast).toContain("notificationActions.deliverNotification");
+    expect(broadcast).not.toContain("notificationActions.deliverNotification");
     expect(broadcast).not.toContain("_internalListAllSubscriptions");
     expect(broadcast).not.toContain("sendOne(");
     expect(broadcast).not.toContain("webpush.sendNotification");
@@ -36,9 +37,16 @@ describe("production notification producers are Inbox-first", () => {
       "// ---------------------------------------------------------------------------\n// Admin broadcast",
     );
     expect(selfTest).toContain("_internalCreateAdminTestNotification");
+    expect(selfTest).toContain("requireCurrentClerkUserId");
+    expect(selfTest).toContain("currentDeviceEndpoint");
     expect(selfTest).not.toContain("sendOne(");
     expect(adminAnnouncements).toContain("inboxCreated");
     expect(adminAnnouncements).toContain("pushQueued");
     expect(adminAnnouncements).toContain("subscriptionsFound");
+  });
+
+  it("schedules transient retries for only the failing subscription", () => {
+    expect(notificationActions).toContain("currentDeviceEndpoint: subscription.endpoint");
+    expect(notificationActions).toContain("currentDeviceOnly: true");
   });
 });

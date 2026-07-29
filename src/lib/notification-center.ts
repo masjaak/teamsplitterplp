@@ -1,3 +1,5 @@
+import { hasUnsafeControlCharacter } from "./internal-announcement-route";
+
 export type NotificationType =
   | "system"
   | "announcement"
@@ -208,16 +210,35 @@ const verifiedSafeRoutes = [
 ];
 
 export function isAllowedNotificationRoute(target: string, accessTier: NotificationAccessTier) {
-  if (
-    !target.startsWith("/") ||
-    target.startsWith("//") ||
-    target.includes("?") ||
-    target.includes("#")
-  ) {
+  if (!target.startsWith("/") || target.startsWith("//") || target.length > 500) return false;
+  try {
+    const url = new URL(target, "https://pakloginpak.web.id");
+    if (
+      url.origin !== "https://pakloginpak.web.id" ||
+      url.username ||
+      url.password ||
+      hasUnsafeControlCharacter(decodeURIComponent(url.pathname))
+    ) {
+      return false;
+    }
+    const pathname = decodeURIComponent(url.pathname);
+    if (accessTier === "pending_review") {
+      return reviewSafeRoutes.some(
+        (root) => pathname === root || pathname.startsWith(`${root}/`),
+      );
+    }
+    if (pathname === "/room" || pathname.startsWith("/room/")) {
+      return (
+        pathname === "/room" ||
+        /^\/room\/[A-Za-z0-9][A-Za-z0-9._:-]{0,119}(?:\/bracket)?$/.test(pathname)
+      );
+    }
+    return verifiedSafeRoutes.some(
+      (root) => pathname === root || pathname.startsWith(`${root}/`),
+    );
+  } catch {
     return false;
   }
-  const roots = accessTier === "pending_review" ? reviewSafeRoutes : verifiedSafeRoutes;
-  return roots.some((root) => target === root || target.startsWith(`${root}/`));
 }
 
 export function safeExternalHttpsUrl(value: unknown) {

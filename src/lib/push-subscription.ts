@@ -141,6 +141,7 @@ export type SubscribeResult = {
   platform: string;
   environment: "production" | "staging" | "development";
   diagnostics: PushActivationDiagnostics;
+  replacedEndpoint?: string;
 };
 
 export type PushSubscriptionSyncState =
@@ -225,6 +226,7 @@ const AUTO_SYNC_COOLDOWN_MS = 30_000;
 let pushSyncPromise: Promise<PushSubscriptionSyncResult> | null = null;
 let lastAutoSyncAt = 0;
 let lastAutoSyncResult: PushSubscriptionSyncResult | null = null;
+let lastAutoSyncKey: string | null = null;
 
 function logPushSync(event: string, details: Record<string, unknown> = {}) {
   if (typeof import.meta !== "undefined" && import.meta.env && !import.meta.env.DEV) return;
@@ -251,6 +253,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 function buildSubscribeResult(
   subscription: PushSubscription,
   diagnostics: PushActivationDiagnostics,
+  replacedEndpoint?: string,
 ): SubscribeResult {
   return {
     endpoint: subscription.endpoint,
@@ -262,6 +265,7 @@ function buildSubscribeResult(
     platform: detectPushPlatform(navigator.userAgent),
     environment: detectPushEnvironment(globalThis.location.hostname),
     diagnostics,
+    ...(replacedEndpoint ? { replacedEndpoint } : {}),
   };
 }
 
@@ -340,6 +344,7 @@ async function getOrCreatePushSubscription(input: {
 
   const reg = await getReadyServiceWorkerRegistration(diagnostics);
   let sub = await reg.pushManager.getSubscription();
+  let replacedEndpoint: string | undefined;
   diagnostics = {
     ...diagnostics,
     hasExistingSubscription: Boolean(sub),
@@ -350,6 +355,7 @@ async function getOrCreatePushSubscription(input: {
     const vapidMatched = subscriptionUsesVapidKey(sub, input.vapidPublicKey);
     diagnostics = { ...diagnostics, vapidMatched };
     if (!vapidMatched) {
+      replacedEndpoint = sub.endpoint;
       await sub.unsubscribe();
       sub = null;
       diagnostics = {
@@ -380,7 +386,7 @@ async function getOrCreatePushSubscription(input: {
     stage: "success",
     endpointPresent: Boolean(sub.endpoint),
   };
-  return buildSubscribeResult(sub, diagnostics);
+  return buildSubscribeResult(sub, diagnostics, replacedEndpoint);
 }
 
 /**
@@ -481,6 +487,7 @@ export async function runManagedPushSubscriptionSync(input: {
   timeoutMs: number;
   saveSubscription?: (subscription: SubscribeResult) => Promise<void>;
   now?: () => number;
+  coordinatorKey?: string;
 }): Promise<PushSubscriptionSyncResult> {
   const now = input.now ?? (() => Date.now());
 
@@ -489,7 +496,11 @@ export async function runManagedPushSubscriptionSync(input: {
     return pushSyncPromise.then((result) => ({ ...result, skipped: "in_flight" as const }));
   }
 
-  if (input.trigger === "auto" && now() - lastAutoSyncAt < AUTO_SYNC_COOLDOWN_MS) {
+  if (
+    input.trigger === "auto" &&
+    lastAutoSyncKey === (input.coordinatorKey ?? null) &&
+    now() - lastAutoSyncAt < AUTO_SYNC_COOLDOWN_MS
+  ) {
     logPushSync("push_sync_skip_cooldown");
     return {
       ...(lastAutoSyncResult ?? {
@@ -501,7 +512,10 @@ export async function runManagedPushSubscriptionSync(input: {
     };
   }
 
-  if (input.trigger === "auto") lastAutoSyncAt = now();
+  if (input.trigger === "auto") {
+    lastAutoSyncAt = now();
+    lastAutoSyncKey = input.coordinatorKey ?? null;
+  }
 
   logPushSync("push_sync_start", { trigger: input.trigger });
   pushSyncPromise = withTimeout(
@@ -561,6 +575,7 @@ export function resetPushSyncCoordinatorForTests() {
   pushSyncPromise = null;
   lastAutoSyncAt = 0;
   lastAutoSyncResult = null;
+  lastAutoSyncKey = null;
 }
 
 /**

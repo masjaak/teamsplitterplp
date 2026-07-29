@@ -162,9 +162,9 @@ export function PushOptInBanner() {
           ? { expirationTime: result.expirationTime }
           : {}),
         deviceLabel: result.deviceLabel,
-        userAgent: result.userAgent,
         platform: result.platform,
         environment: result.environment,
+        ...(result.replacedEndpoint ? { replacedEndpoint: result.replacedEndpoint } : {}),
       })) as { ok?: boolean; code?: string } | null | undefined;
       if (!response?.ok) {
         const message =
@@ -239,6 +239,7 @@ export function PushOptInBanner() {
         requestPermission: trigger === "manual",
         timeoutMs: trigger === "manual" ? MANUAL_SYNC_TIMEOUT_MS : AUTO_SYNC_TIMEOUT_MS,
         saveSubscription: saveSubscriptionForCurrentUser,
+        coordinatorKey: `${userId}:${vapidKey}`,
       });
       finishSync(syncResult);
       if (trigger === "manual" && syncResult.state === "active") {

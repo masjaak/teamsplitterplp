@@ -20,6 +20,7 @@ import {
   safeExternalHttpsUrl,
   type NotificationAccessTier,
 } from "../src/lib/notification-center";
+import { normalizeAnnouncementRoute } from "../src/lib/internal-announcement-route";
 
 const notificationType = v.union(
   v.literal("system"),
@@ -45,6 +46,9 @@ const failureCategory = v.union(
   v.literal("vapid_auth"),
   v.literal("invalid_subscription"),
   v.literal("unknown_retryable"),
+  v.literal("temporarily_failed"),
+  v.literal("rate_limited"),
+  v.literal("server_error"),
 );
 
 export const NOTIFICATION_RETENTION_MS = 48 * 60 * 60 * 1000;
@@ -65,6 +69,8 @@ const createArgs = {
   expiresAt: v.optional(v.number()),
   action: v.optional(notificationAction),
   attachments: v.optional(v.array(notificationAttachment)),
+  imageUrl: v.optional(v.string()),
+  schedulePush: v.optional(v.boolean()),
 };
 
 type CreateNotificationInput = {
@@ -96,6 +102,8 @@ type CreateNotificationInput = {
     size?: number;
     expiresAt?: number;
   }>;
+  imageUrl?: string;
+  schedulePush?: boolean;
 };
 
 type NotificationOwner = {
@@ -292,16 +300,40 @@ export function canReceiveVerificationNotification(profile: Doc<"profiles"> | nu
   );
 }
 
+export function canReceiveAnnouncementNotification(
+  profile:
+    | {
+        memberStatus?: string;
+        moderationStatus?: string;
+        participationStatus?: string;
+      }
+    | null,
+) {
+  return Boolean(
+    profile &&
+    (profile.memberStatus === "verified_member" ||
+      profile.memberStatus === "pending_review" ||
+      profile.memberStatus === "needs_review") &&
+    profile.moderationStatus !== "blocked" &&
+    profile.moderationStatus !== "security_review" &&
+    profile.participationStatus === "active",
+  );
+}
+
+function canReceiveNotification(profile: Doc<"profiles">, type: CreateNotificationInput["type"]) {
+  if (type === "announcement") return canReceiveAnnouncementNotification(profile);
+  if (type === "community_invite") {
+    return evaluateCommunityInviteRecipient(profile).status === "eligible";
+  }
+  if (type === "verification") return canReceiveVerificationNotification(profile);
+  return isEligibleMemberProfile(profile);
+}
+
 export async function createNotification(ctx: MutationCtx, input: CreateNotificationInput) {
   const owner = await resolveCanonicalNotificationOwner(ctx, input.recipientClerkUserId);
   if (!owner) throw new ConvexError("Penerima notifikasi tidak valid.");
   const { ownerKey: recipientClerkUserId, profile } = owner;
-  const canReceive =
-    input.type === "community_invite"
-      ? evaluateCommunityInviteRecipient(profile).status === "eligible"
-      : input.type === "verification"
-        ? canReceiveVerificationNotification(profile)
-        : isEligibleMemberProfile(profile);
+  const canReceive = canReceiveNotification(profile, input.type);
   if (!canReceive) {
     throw new ConvexError("Penerima notifikasi tidak tersedia.");
   }
@@ -339,13 +371,16 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
     dedupeKey,
     action,
     attachments,
+    imageUrl: input.imageUrl,
     createdAt,
     expiresAt,
     pushDeliveryStatus: "queued",
   });
-  await ctx.scheduler.runAfter(0, internal.notificationActions.deliverNotification, {
-    notificationId,
-  });
+  if (input.schedulePush !== false) {
+    await ctx.scheduler.runAfter(0, internal.notificationActions.deliverNotification, {
+      notificationId,
+    });
+  }
   return { notificationId, created: true as const };
 }
 
@@ -371,16 +406,39 @@ function resolveAnnouncementAction(link: string | undefined): {
   link?: string;
   actionType: CreateNotificationInput["actionType"];
   actionReference?: string;
+  action?: CreateNotificationInput["action"];
 } {
   const clean = link?.trim();
-  if (!clean || clean === "/" || clean === "/home" || clean === "/member/home") {
-    return { link: clean, actionType: "open_inbox" };
+  if (!clean) return { actionType: "open_inbox" };
+  const normalized = normalizeAnnouncementRoute(
+    clean,
+    process.env.APP_ORIGIN ?? "https://pakloginpak.web.id",
+  );
+  if (!normalized) {
+    throw new ConvexError("Tujuan announcement harus berupa route internal yang didukung.");
   }
-  const room = clean.match(/^\/room\/([A-Za-z0-9][A-Za-z0-9._:-]{0,119})$/);
-  if (room) return { link: clean, actionType: "open_room", actionReference: room[1] };
-  if (clean === "/upcoming-event") return { link: clean, actionType: "open_event" };
-  if (clean === "/profile") return { link: clean, actionType: "open_profile" };
-  throw new ConvexError("Tujuan announcement harus berupa route internal yang didukung.");
+  const pathname = normalized.split(/[?#]/, 1)[0];
+  const room = pathname.match(/^\/room\/([A-Za-z0-9][A-Za-z0-9._:-]{0,119})(?:\/bracket)?$/);
+  const action = {
+    kind: "internal_route" as const,
+    label: room || pathname === "/room" ? "Buka Room" : "Buka",
+    target: normalized,
+  };
+  if (room) {
+    return {
+      link: normalized,
+      actionType: "open_room",
+      actionReference: room[1],
+      action,
+    };
+  }
+  if (pathname === "/upcoming-event") {
+    return { link: normalized, actionType: "open_event", action };
+  }
+  if (pathname === "/profile") {
+    return { link: normalized, actionType: "open_profile", action };
+  }
+  return { link: normalized, actionType: "open_inbox", action };
 }
 
 async function createAuthorizedAdminTest(
@@ -405,6 +463,7 @@ async function createAuthorizedAdminTest(
     dedupeKey: `admin-test:${idempotencyKey}`,
     action: args.action,
     attachments: args.attachments,
+    schedulePush: false,
   });
   const subscriptionsFound = await ctx.db
     .query("pushSubscriptions")
@@ -443,6 +502,9 @@ function projectDetail(row: Doc<"userNotifications">) {
 
 function projectCanonicalDetail(row: Doc<"userNotifications">, accessTier: NotificationAccessTier) {
   const action = parseNotificationAction(row.action, accessTier);
+  const imageUrl = row.imageUrl?.startsWith("/")
+    ? row.imageUrl
+    : safeExternalHttpsUrl(row.imageUrl)?.target;
   const attachments = (row.attachments ?? []).map((attachment, attachmentIndex) => {
     const target =
       attachment.kind === "external_link" ||
@@ -466,7 +528,9 @@ function projectCanonicalDetail(row: Doc<"userNotifications">, accessTier: Notif
   return {
     ...projectDetail(row),
     action,
+    actionUnavailable: Boolean(row.action && !action),
     attachments,
+    imageUrl: imageUrl ?? null,
     accessTier,
   };
 }
@@ -534,13 +598,18 @@ export const _internalCreateAnnouncement = internalMutation({
     const body = requiredText(args.body, "Isi", 300);
     const action = resolveAnnouncementAction(args.link);
     const profiles = await ctx.db.query("profiles").collect();
+    const subscriptions = await ctx.db.query("pushSubscriptions").collect();
     const recipientClerkUserIds = [
       ...new Set(
         profiles
-          .filter((profile) => isEligibleMemberProfile(profile))
+          .filter((profile) => canReceiveAnnouncementNotification(profile))
           .map((profile) => profile.clerkUserId),
       ),
     ];
+    const activeSubscriptions = subscriptions.filter(
+      (row) => row.isActive !== false && recipientClerkUserIds.includes(row.clerkUserId),
+    );
+    const pushReadyMembers = new Set(activeSubscriptions.map((row) => row.clerkUserId));
     const announcementId = await ctx.db.insert("pushAnnouncements", {
       title,
       body,
@@ -549,6 +618,16 @@ export const _internalCreateAnnouncement = internalMutation({
       recipientCount: recipientClerkUserIds.length,
       successCount: 0,
       failureCount: 0,
+      inboxRecipientCount: recipientClerkUserIds.length,
+      pushReadyMemberCount: pushReadyMembers.size,
+      deviceAttemptCount: 0,
+      noSubscriptionCount: recipientClerkUserIds.length - pushReadyMembers.size,
+      invalidEndpointCount: 0,
+      temporaryFailureCount: 0,
+      configIncidentCount: 0,
+      permanentFailureCount: 0,
+      retryCount: 0,
+      operationState: "queued",
       idempotencyKey,
       sentAt: Date.now(),
     });
@@ -563,6 +642,8 @@ export const _internalCreateAnnouncement = internalMutation({
         priority: "normal",
         actionType: action.actionType,
         actionReference: action.actionReference,
+        action: action.action,
+        imageUrl: args.imageUrl,
         sourceType: "announcement",
         sourceReference: String(announcementId),
         dedupeKey: `announcement:${announcementId}`,
@@ -576,6 +657,9 @@ export const _internalCreateAnnouncement = internalMutation({
       inboxCreated,
       pushQueued: inboxCreated,
       notificationIds,
+      pushReadyMemberCount: pushReadyMembers.size,
+      activeDeviceCount: activeSubscriptions.length,
+      noSubscriptionCount: recipientClerkUserIds.length - pushReadyMembers.size,
     };
   },
 });
@@ -739,6 +823,8 @@ export const _internalGetForDelivery = internalQuery({
   handler: async (ctx, { notificationId }) => {
     const row = await ctx.db.get(notificationId);
     if (!row || notificationIsExpired(row)) return null;
+    const owner = await resolveCanonicalNotificationOwner(ctx, row.recipientClerkUserId);
+    if (!owner || !canReceiveNotification(owner.profile, row.type)) return null;
     return {
       notificationId: row._id,
       recipientClerkUserId: row.recipientClerkUserId,
@@ -841,11 +927,18 @@ export const _internalGetSubscriptionsForRecipient = internalQuery({
         endpoint: row.endpoint,
         p256dh: row.p256dh,
         auth: row.auth,
+        vapidKeyVersion: row.vapidKeyVersion,
       }));
   },
 });
 
-const retryableFailures = new Set(["network_provider", "unknown_retryable"]);
+const retryableFailures = new Set([
+  "network_provider",
+  "unknown_retryable",
+  "temporarily_failed",
+  "rate_limited",
+  "server_error",
+]);
 
 export const _internalBeginDelivery = internalMutation({
   args: {
@@ -869,7 +962,8 @@ export const _internalBeginDelivery = internalMutation({
     if (existing) {
       const canRetry =
         existing.status === "failed" &&
-        existing.attemptCount < 2 &&
+        existing.attemptCount < 3 &&
+        (existing.nextRetryAt ?? 0) <= Date.now() &&
         retryableFailures.has(existing.failureCategory ?? "");
       if (!canRetry) {
         return { shouldSend: false as const, attemptCount: existing.attemptCount };
@@ -880,12 +974,19 @@ export const _internalBeginDelivery = internalMutation({
         attemptCount,
         lastAttemptAt: Date.now(),
         failureCategory: undefined,
+        failureCode: undefined,
+        nextRetryAt: undefined,
       });
       return { shouldSend: true as const, attemptCount };
     }
+    const announcementId =
+      notification.sourceType === "announcement" && notification.sourceReference
+        ? (ctx.db.normalizeId("pushAnnouncements", notification.sourceReference) ?? undefined)
+        : undefined;
     await ctx.db.insert("notificationDeliveries", {
       notificationId,
       subscriptionId,
+      announcementId,
       channel: "push",
       status: "queued",
       attemptCount: 1,
@@ -907,8 +1008,13 @@ export const _internalCompleteDelivery = internalMutation({
       v.literal("skipped"),
     ),
     failureCategory: v.optional(failureCategory),
+    failureCode: v.optional(v.string()),
+    nextRetryAt: v.optional(v.number()),
   },
-  handler: async (ctx, { notificationId, subscriptionId, status, failureCategory }) => {
+  handler: async (
+    ctx,
+    { notificationId, subscriptionId, status, failureCategory, failureCode, nextRetryAt },
+  ) => {
     const row = await ctx.db
       .query("notificationDeliveries")
       .withIndex("by_notification_subscription", (q) =>
@@ -920,6 +1026,8 @@ export const _internalCompleteDelivery = internalMutation({
     await ctx.db.patch(row._id, {
       status,
       failureCategory,
+      failureCode,
+      nextRetryAt,
       sentAt: status === "sent" ? now : undefined,
       failedAt: status === "failed" || status === "subscription_expired" ? now : undefined,
     });
@@ -954,7 +1062,8 @@ export const _internalRefreshDispatchSummary = internalMutation({
       (row) => row.status === "failed" || row.status === "subscription_expired",
     ).length;
     const pushDeliveryStatus =
-      rows.length === 0 || rows.some((row) => row.status === "queued")
+      rows.length === 0 ||
+      rows.some((row) => row.status === "queued" || (row.nextRetryAt ?? 0) > Date.now())
         ? ("queued" as const)
         : sent === rows.length
           ? ("sent" as const)

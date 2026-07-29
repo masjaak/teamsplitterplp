@@ -51,10 +51,18 @@ async function dispatchClick(listener: Listener, data: Record<string, unknown>) 
 }
 
 describe("service worker Inbox deep links", () => {
-  it("uses v17 without broad cache or registration destruction", () => {
-    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v17"');
+  it("uses v18 without broad cache or registration destruction", () => {
+    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v18"');
     expect(serviceWorkerSource).not.toContain("caches.delete()");
     expect(serviceWorkerSource).not.toContain("registration.unregister");
+  });
+
+  it("waits for the update manager before activating a newly installed worker", () => {
+    const installHandler = serviceWorkerSource.slice(
+      serviceWorkerSource.indexOf('self.addEventListener("install"'),
+      serviceWorkerSource.indexOf('self.addEventListener("activate"'),
+    );
+    expect(installHandler).not.toContain("skipWaiting");
   });
 
   it("focuses and navigates an existing PLP window to controlled detail", async () => {

@@ -14,6 +14,7 @@ describe("push subscription endpoint upsert patch", () => {
       p256dh: "new-p256dh",
       auth: "new-auth",
       platform: "android",
+      vapidKeyVersion: "vapid:current-key",
       now: 1234,
     });
 
@@ -25,6 +26,7 @@ describe("push subscription endpoint upsert patch", () => {
       userAgent: "old ua",
       platform: "android",
       environment: "production",
+      vapidKeyVersion: "vapid:current-key",
       isActive: true,
       lastSeenAt: 1234,
       updatedAt: 1234,
@@ -47,6 +49,7 @@ describe("push subscription endpoint upsert patch", () => {
       deviceLabel: "Member Browser",
       userAgent: "new ua",
       environment: "production",
+      vapidKeyVersion: "vapid:current-key",
       now: 5678,
     });
 
@@ -59,6 +62,7 @@ describe("push subscription endpoint upsert patch", () => {
       userAgent: "new ua",
       platform: "macos",
       environment: "production",
+      vapidKeyVersion: "vapid:current-key",
       isActive: true,
       lastSeenAt: 5678,
       updatedAt: 5678,

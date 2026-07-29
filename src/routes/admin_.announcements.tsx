@@ -31,6 +31,8 @@ import {
   getDeliveryReason,
   resolveDeliveryDetailState,
 } from "@/lib/announcement-delivery-display";
+import { normalizeAnnouncementRoute } from "@/lib/internal-announcement-route";
+import { usePushSubscriptionLifecycle } from "@/components/PushSubscriptionLifecycle";
 
 export const Route = createFileRoute("/admin_/announcements")({
   head: () => ({ meta: [{ title: "Announcements — Admin" }] }),
@@ -66,6 +68,16 @@ type Announcement = {
   successCount: number;
   failureCount: number;
   sentAt: number;
+  inboxRecipientCount?: number;
+  pushReadyMemberCount?: number;
+  deviceAttemptCount?: number;
+  profilesWithoutSubscription?: number;
+  invalidEndpointCount?: number;
+  temporaryFailureCount?: number;
+  configIncidentCount?: number;
+  retryCount?: number;
+  operationState?: string;
+  legacyDeliveryDetails?: boolean;
 };
 
 type AudienceStats = {
@@ -77,6 +89,11 @@ type AudienceStats = {
   pushSubscribers: number;
   pushUsers: number;
   targetMembers: number;
+  inboxEligibleProfiles: number;
+  inactivePushDevices: number;
+  vapidMismatchDevices: number;
+  expiredEndpoints: number;
+  lastSuccessfulPushAt: number | null;
 };
 
 type PushActionResult = {
@@ -97,6 +114,7 @@ type PushActionResult = {
 
 function AnnouncementsPanel() {
   const { user } = useUser();
+  const pushLifecycle = usePushSubscriptionLifecycle();
   const adminToken = getAdminToken();
 
   const audience = useQuery(
@@ -133,6 +151,10 @@ function AnnouncementsPanel() {
   // handler — useQuery is reactive and we only need the resolved URL
   // once, right after upload commits.
   const convex = useConvex();
+  const normalizedLink =
+    !link.trim() || typeof window === "undefined"
+      ? null
+      : normalizeAnnouncementRoute(link, window.location.origin);
 
   const reset = () => {
     setTitle("");
@@ -200,15 +222,31 @@ function AnnouncementsPanel() {
     if (!adminToken) return;
     setBusy(true);
     try {
+      const reconciliation = await pushLifecycle?.reconcileCurrentDevice(true);
       pendingTestKey.current ??= crypto.randomUUID();
       const result = (await sendAdminTestToSelf({
         adminToken,
-        clerkUserId: user.id,
+        currentDeviceEndpoint:
+          reconciliation?.subscription?.endpoint ??
+          pushLifecycle?.currentDeviceEndpoint ??
+          undefined,
         idempotencyKey: pendingTestKey.current,
       })) as Omit<PushActionResult, "pushRecipients">;
-      toast.success(
-        `Inbox dibuat: ${result.inboxCreated}. Push antre: ${result.pushQueued}. Device ditemukan: ${result.subscriptionsFound}. Push terkirim: ${result.sent}. Push gagal: ${result.failed}.`,
-      );
+      if (result.sent === 1) {
+        toast.success("Push berhasil dikirim ke perangkat ini.");
+      } else if (pushLifecycle?.permission === "denied") {
+        toast.error("Push diblokir oleh browser. Aktifkan notification di pengaturan browser.");
+      } else if (reconciliation?.subscription?.replacedEndpoint) {
+        toast.info(
+          "Subscription lama diperbarui setelah pergantian VAPID key. Coba test kembali.",
+        );
+      } else if (!result.configured) {
+        toast.error("Konfigurasi push server bermasalah. Inbox tetap terkirim.");
+      } else {
+        toast.info(
+          "Inbox berhasil dibuat, tetapi perangkat ini belum memiliki subscription aktif.",
+        );
+      }
       pendingTestKey.current = null;
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal test notifikasi."));
@@ -223,9 +261,13 @@ function AnnouncementsPanel() {
       toast.error("Judul + pesan wajib diisi.");
       return;
     }
+    if (link.trim() && !normalizedLink) {
+      toast.error("Tujuan announcement harus berupa route internal PLP yang didukung.");
+      return;
+    }
     if (
       !confirm(
-        "Kirim announcement ke semua member terdaftar sesuai data terbaru? Tidak bisa di-undo.",
+        `Buat ${audience?.inboxEligibleProfiles ?? 0} Inbox dan antrekan push ke ${audience?.activePushDevices ?? 0} device aktif? Tidak bisa di-undo.`,
       )
     )
       return;
@@ -236,12 +278,12 @@ function AnnouncementsPanel() {
         adminToken,
         title: title.trim(),
         body: body.trim(),
-        link: link.trim() || undefined,
+        link: normalizedLink ?? undefined,
         imageUrl: imageUrl.trim() || undefined,
         idempotencyKey: pendingBroadcastKey.current,
       })) as PushActionResult;
       toast.success(
-        `Inbox dibuat: ${result.inboxCreated}. Push antre: ${result.pushQueued}. Device ditemukan: ${result.subscriptionsFound}. Push terkirim: ${result.sent}. Push gagal: ${result.failed}.`,
+        `Inbox dibuat: ${result.inboxCreated}. Push dijadwalkan untuk ${result.subscriptionsFound} device aktif.`,
       );
       pendingBroadcastKey.current = null;
       reset();
@@ -267,7 +309,7 @@ function AnnouncementsPanel() {
               </span>{" "}
               <Users className="inline h-3.5 w-3.5" aria-hidden />
               <span className="ml-1 text-[var(--ink-muted)]">
-                {audience.activeMembers} active profiles · {audience.pushActiveMembers} push-ready
+                {audience.inboxEligibleProfiles} Inbox-eligible · {audience.pushActiveMembers} push-ready
                 members · {audience.activePushDevices} active devices
               </span>
             </>
@@ -281,6 +323,13 @@ function AnnouncementsPanel() {
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Device bisa lebih dari member karena satu member bisa login di beberapa browser atau
             perangkat.
+          </p>
+        )}
+        {audience !== undefined && (
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            {audience.inactivePushDevices} inactive · {audience.vapidMismatchDevices} VAPID mismatch
+            · {audience.expiredEndpoints} expired · perangkat admin:{" "}
+            {pushLifecycle?.state ?? "checking"} / {pushLifecycle?.permission ?? "unsupported"}
           </p>
         )}
         {loading && (
@@ -347,6 +396,15 @@ function AnnouncementsPanel() {
           <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
             Hanya route internal terkontrol. Push tetap membuka detail Inbox terlebih dahulu.
           </p>
+          {link.trim() ? (
+            <p
+              className={`mt-1 text-[11px] ${normalizedLink ? "text-emerald-700" : "text-red-700"}`}
+            >
+              {normalizedLink
+                ? `Tujuan tersimpan: ${normalizedLink}`
+                : "URL bukan route internal PLP yang didukung."}
+            </p>
+          ) : null}
         </label>
 
         <div className="block">
@@ -408,7 +466,13 @@ function AnnouncementsPanel() {
           <button
             type="button"
             onClick={handleBroadcast}
-            disabled={busy || uploading || !audience || audience.targetMembers === 0}
+            disabled={
+              busy ||
+              uploading ||
+              !audience ||
+              audience.targetMembers === 0 ||
+              Boolean(link.trim() && !normalizedLink)
+            }
             className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
@@ -456,13 +520,13 @@ function AnnouncementsPanel() {
 
 type DeliveryRow = {
   _id: string;
-  clerkUserId: string | null;
   memberName: string | null;
   deviceLabel: string | null;
-  endpointFingerprint: string | null;
   status: "delivered" | "failed" | "skipped";
+  resultCategory: string;
   errorCode: string | null;
   errorMessage: string | null;
+  retryCount: number;
   createdAt: number;
 };
 
@@ -540,12 +604,21 @@ function AnnouncementHistoryItem({
         </a>
       )}
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <p className="text-[11px]">
+        <p className="text-[11px] leading-5">
+          <span className="text-[var(--ink-muted)]">
+            Inbox {a.inboxRecipientCount ?? a.recipientCount} · push-ready{" "}
+            {a.pushReadyMemberCount ?? "—"} · attempt {a.deviceAttemptCount ?? "—"}
+          </span>
+          <br />
           <span className="text-emerald-700">✓ {a.successCount}</span>
           {a.failureCount > 0 && <span className="ml-2 text-red-700">✗ {a.failureCount}</span>}
-          <span className="ml-2 text-[var(--ink-muted)]">/ {a.recipientCount} member target</span>
+          <span className="ml-2 text-[var(--ink-muted)]">
+            no-sub {a.profilesWithoutSubscription ?? "—"} · invalid{" "}
+            {a.invalidEndpointCount ?? "—"} · transient {a.temporaryFailureCount ?? "—"} · retry{" "}
+            {a.retryCount ?? "—"} · {a.operationState ?? "legacy"}
+          </span>
         </p>
-        {a.failureCount > 0 ? (
+        {(a.deviceAttemptCount ?? 0) > 0 || a.failureCount > 0 ? (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
@@ -557,7 +630,7 @@ function AnnouncementHistoryItem({
               </>
             ) : (
               <>
-                <ChevronDown className="h-3 w-3" /> Lihat yg gagal
+                <ChevronDown className="h-3 w-3" /> Detail device
               </>
             )}
           </button>
@@ -622,13 +695,9 @@ function AnnouncementHistoryItem({
                               : "text-[var(--ink-muted)]"
                           }
                         >
-                          {getDeliveryReason(d)}
+                          {d.resultCategory} · {getDeliveryReason(d)}
+                          {d.retryCount > 0 ? ` · retry ${d.retryCount}` : ""}
                         </p>
-                        {d.endpointFingerprint ? (
-                          <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                            Device: {d.endpointFingerprint}
-                          </p>
-                        ) : null}
                       </div>
                     </li>
                   ))}

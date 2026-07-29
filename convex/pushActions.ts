@@ -111,6 +111,9 @@ type AnnouncementCreation = {
   inboxCreated: number;
   pushQueued: number;
   notificationIds: Id<"userNotifications">[];
+  pushReadyMemberCount: number;
+  activeDeviceCount: number;
+  noSubscriptionCount: number;
 };
 
 type NotificationDeliveryResult = {
@@ -262,13 +265,15 @@ export const sendPushToSelf = action({
 export const sendAdminTestPushToSelf = action({
   args: {
     adminToken: v.string(),
-    clerkUserId: v.string(),
+    clerkUserId: v.optional(v.string()),
+    currentDeviceEndpoint: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { adminToken, clerkUserId, idempotencyKey },
+    { adminToken, currentDeviceEndpoint, idempotencyKey },
   ): Promise<PersistentTestResult> => {
+    const clerkUserId = await requireCurrentClerkUserId(ctx);
     const result = (await ctx.runMutation(
       internal.notifications._internalCreateAdminTestNotification,
       {
@@ -279,6 +284,8 @@ export const sendAdminTestPushToSelf = action({
     )) as AdminTestCreation;
     const delivery = (await ctx.runAction(internal.notificationActions.deliverNotification, {
       notificationId: result.notificationId,
+      currentDeviceEndpoint,
+      currentDeviceOnly: true,
     })) as NotificationDeliveryResult;
     const config = getPushConfig();
     return {
@@ -330,40 +337,22 @@ export const sendPushToAllMembers = action({
       imageUrl: cleanImageUrl || undefined,
       idempotencyKey: idempotencyKey ?? legacyIdempotencyKey("announcement"),
     })) as AnnouncementCreation;
-    let subscriptionsFound = 0;
-    let sent = 0;
-    let failed = 0;
-    for (const notificationId of created.notificationIds) {
-      const delivery = (await ctx.runAction(internal.notificationActions.deliverNotification, {
-        notificationId,
-      })) as NotificationDeliveryResult;
-      subscriptionsFound += delivery.subscriptionsFound;
-      sent += delivery.sent;
-      failed += delivery.failed;
-    }
-    if (created.notificationIds.length > 0) {
-      await ctx.runMutation(internal.push._internalUpdateAnnouncementDelivery, {
-        announcementId: created.announcementId,
-        successCount: sent,
-        failureCount: failed,
-      });
-    }
     const config = getPushConfig();
 
     return {
       configured: config.configured,
       reason: config.configured ? undefined : config.reason,
       recipients: created.recipientCount,
-      pushRecipients: subscriptionsFound,
-      attempted: subscriptionsFound,
-      sent,
-      failed,
+      pushRecipients: created.activeDeviceCount,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
       removedOrInactive: 0,
-      success: sent,
-      failure: failed,
+      success: 0,
+      failure: 0,
       inboxCreated: created.inboxCreated,
       pushQueued: created.pushQueued,
-      subscriptionsFound,
+      subscriptionsFound: created.activeDeviceCount,
     };
   },
 });
