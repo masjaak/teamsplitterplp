@@ -21,6 +21,7 @@ const MEMBER_ROUTES = [
   "/profile",
   "/inbox",
   "/inbox/jh76abcDEF_1234567890",
+  "/tournament/jh76abcDEF_1234567890",
 ] as const;
 
 const ADMIN_ROUTES = [
@@ -33,6 +34,9 @@ const ADMIN_ROUTES = [
   "/admin/database-member",
   "/admin/member-verification",
   "/admin/bracket/season2",
+  "/admin/tournaments",
+  "/admin/tournaments/new",
+  "/admin/tournaments/jh76abcDEF_1234567890",
 ] as const;
 
 const PUBLIC_MERCH_ROUTES = ["/merch", "/merch/jersey-plp"] as const;

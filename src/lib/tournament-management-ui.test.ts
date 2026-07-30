@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+describe("dedicated Tournament Management information architecture", () => {
+  it("registers the dedicated navigation item and routes", () => {
+    expect(read("src/lib/admin-nav.ts")).toContain('href: "/admin/tournaments"');
+    expect(existsSync("src/routes/admin_.tournaments.tsx")).toBe(true);
+    expect(existsSync("src/routes/admin_.tournaments.new.tsx")).toBe(true);
+    expect(existsSync("src/routes/admin_.tournaments.$tournamentId.tsx")).toBe(true);
+  });
+
+  it("keeps tournament tools out of the general dashboard", () => {
+    const dashboard = read("src/routes/admin.tsx");
+    for (const tool of [
+      "CompetitiveSelectionPanel",
+      "CompetitiveTeamPanel",
+      "RegisteredTeamsPanel",
+      "SplitResultSection",
+      "PlayerRosterSection",
+    ]) {
+      expect(dashboard).not.toContain(tool);
+    }
+    expect(dashboard).toContain("Kelola Tournament");
+  });
+
+  it("uses progressive tabs and hides team setup for individual mode", () => {
+    const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+    for (const tab of [
+      "Overview",
+      "Participants",
+      "Format & Bracket",
+      "Matches",
+      "Settings",
+      "Activity",
+    ]) {
+      expect(detail).toContain(tab);
+    }
+    expect(detail).toContain('participantMode === "team"');
+    expect(detail).toContain("Team Setup");
+    expect(detail).toContain("overflow-x-auto");
+  });
+
+  it("reuses the canonical 44px Button contract", () => {
+    const button = read("src/components/ui/button.tsx");
+    const tournamentPages = [
+      read("src/features/admin/tournaments/TournamentListPage.tsx"),
+      read("src/features/admin/tournaments/TournamentDetailPage.tsx"),
+    ].join("\n");
+    expect(button).toContain("min-h-11");
+    expect(tournamentPages).toContain("<Button");
+    expect(tournamentPages).toContain('variant="destructive"');
+  });
+});

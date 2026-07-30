@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const adminRoute = readFileSync("src/routes/admin.tsx", "utf8");
+const legacyTournamentTools = readFileSync(
+  "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+  "utf8",
+);
 const adminRoomSection = readFileSync("src/features/admin/rooms/RoomSection.tsx", "utf8");
+const playerRosterSection = readFileSync(
+  "src/features/admin/players/PlayerRosterSection.tsx",
+  "utf8",
+);
 const competitiveTeamPanel = readFileSync(
   "src/features/admin/competitive/CompetitiveTeamPanel.tsx",
   "utf8",
@@ -38,7 +46,9 @@ describe("admin action button visibility", () => {
       "Hapus Room",
       "Refresh",
     ]) {
-      expect(`${adminRoute}\n${adminRoomSection}`).toContain(label);
+      expect(`${legacyTournamentTools}\n${adminRoomSection}\n${playerRosterSection}`).toContain(
+        label,
+      );
     }
     expect(adminRoomSection).toContain("room-action-button");
     expect(adminRoomSection).toContain("room-action-button-destructive");
@@ -49,7 +59,8 @@ describe("admin action button visibility", () => {
     expect(competitiveTeamPanel).toContain("soft-button-primary");
     expect(competitiveTeamPanel).toContain("savedSelectionCount");
     expect(competitiveTeamPanel).toContain("hasSavedSelection");
-    expect(adminRoute).toContain("savedSelectionCount={competitiveSaved?.length ?? 0}");
+    expect(legacyTournamentTools).toContain("savedSelectionCount={competitiveSaved?.length ?? 0}");
+    expect(adminRoute).not.toContain("CompetitiveTeamPanel");
   });
 
   it("keeps Reset Team Kompetitif text inside a visibly styled button", () => {

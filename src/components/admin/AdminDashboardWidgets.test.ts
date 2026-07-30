@@ -15,8 +15,12 @@ describe("AdminDashboardWidgets labels", () => {
     expect(adminRouteSource).toContain('<RouteErrorBoundary label="Ringkasan admin">');
     expect(adminRouteSource).toContain("<AdminDashboardWidgets />");
     expect(adminRouteSource).toContain("</RouteErrorBoundary>");
-    expect(adminRouteSource.indexOf("<AdminAnnouncementsSection />")).toBeGreaterThan(
-      adminRouteSource.indexOf("</RouteErrorBoundary>"),
+    expect(adminRouteSource.indexOf("<AdminDashboardWidgets />")).toBeGreaterThan(
+      adminRouteSource.indexOf('<RouteErrorBoundary label="Ringkasan admin">'),
     );
+    expect(adminRouteSource.indexOf("</RouteErrorBoundary>")).toBeGreaterThan(
+      adminRouteSource.indexOf("<AdminDashboardWidgets />"),
+    );
+    expect(adminRouteSource).not.toContain("<AdminAnnouncementsSection />");
   });
 });

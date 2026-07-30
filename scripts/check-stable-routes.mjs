@@ -27,6 +27,7 @@ const STABLE_ROUTE_FILES = [
   "src/routes/merch.$slug.tsx", // /merch/:slug
   "src/routes/room_.tsx", // /room -> /jadwal
   "src/routes/room.$roomCode.tsx", // /room/:code
+  "src/routes/tournament.$tournamentId.tsx", // /tournament/:id
   // Admin routes that must keep loading (own AdminLoginGate auth).
   "src/routes/admin.tsx", // /admin
   "src/routes/admin_.database-member.tsx", // /admin/database-member
@@ -35,6 +36,10 @@ const STABLE_ROUTE_FILES = [
   "src/routes/admin_.community-settings.tsx", // /admin/community-settings
   "src/routes/admin_.landing-assets.tsx", // /admin/landing-assets
   "src/routes/admin_.backup.tsx", // /admin/backup (Backup Center)
+  "src/routes/admin_.tournaments.tsx", // /admin/tournaments shell
+  "src/routes/admin_.tournaments.index.tsx", // /admin/tournaments
+  "src/routes/admin_.tournaments.new.tsx", // /admin/tournaments/new
+  "src/routes/admin_.tournaments.$tournamentId.tsx", // /admin/tournaments/:id
   // Shell + gate that wrap member routes.
   "src/components/MobileShell.tsx",
   "src/components/RouteErrorBoundary.tsx",

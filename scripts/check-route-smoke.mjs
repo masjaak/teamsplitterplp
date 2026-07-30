@@ -39,7 +39,7 @@ async function waitForUrl(url, label, timeoutMs = 30000) {
   let lastError;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
       if (response.ok) return response;
       lastError = new Error(`HTTP ${response.status}`);
     } catch (error) {
@@ -267,9 +267,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
       navigationCount,
       documentCount,
       timedOutWaiting,
-      callbackTerminalState: route.startsWith("/auth-callback")
-        ? callbackTerminalState
-        : undefined,
+      callbackTerminalState: route.startsWith("/auth-callback") ? callbackTerminalState : undefined,
       requireLaunchDestination: !localPreview,
     });
     return {
@@ -290,9 +288,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
           .filter((event) => /#418|hydrat/i.test(event))
           .map(redactDiagnostic),
         bodyDimensions: { width: state.bodyWidth, height: state.bodyHeight },
-        callbackTerminalState: route.startsWith("/auth-callback")
-          ? callbackTerminalState
-          : null,
+        callbackTerminalState: route.startsWith("/auth-callback") ? callbackTerminalState : null,
       },
     };
   } finally {

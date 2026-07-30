@@ -15,6 +15,8 @@ export const CRITICAL_ROUTES = [
   "/profile",
   "/history",
   "/admin",
+  "/admin/tournaments",
+  "/admin/tournaments/new",
   "/admin/member-verification",
   "/admin/review-approval",
   "/admin/community-settings",
@@ -22,6 +24,7 @@ export const CRITICAL_ROUTES = [
   "/merch",
   "/merch/jersey-plp",
   "/merch/__route_smoke_invalid__",
+  "/tournament/__route_smoke_invalid__",
   "/admin/merch",
 ];
 
