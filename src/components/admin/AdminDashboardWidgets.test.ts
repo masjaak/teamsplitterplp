@@ -12,15 +12,12 @@ describe("AdminDashboardWidgets labels", () => {
   });
 
   it("isolates an optional dashboard query failure from the rest of the admin route", () => {
-    expect(adminRouteSource).toContain('<RouteErrorBoundary label="Ringkasan admin">');
-    expect(adminRouteSource).toContain("<AdminDashboardWidgets />");
-    expect(adminRouteSource).toContain("</RouteErrorBoundary>");
-    expect(adminRouteSource.indexOf("<AdminDashboardWidgets />")).toBeGreaterThan(
-      adminRouteSource.indexOf('<RouteErrorBoundary label="Ringkasan admin">'),
-    );
-    expect(adminRouteSource.indexOf("</RouteErrorBoundary>")).toBeGreaterThan(
-      adminRouteSource.indexOf("<AdminDashboardWidgets />"),
-    );
+    const labelIdx = adminRouteSource.indexOf('<RouteErrorBoundary label="Ringkasan admin">');
+    const widgetIdx = adminRouteSource.indexOf("<AdminDashboardWidgets />");
+    const closeIdx = adminRouteSource.indexOf("</RouteErrorBoundary>", labelIdx + 1);
+    expect(labelIdx).toBeGreaterThan(0);
+    expect(widgetIdx).toBeGreaterThan(labelIdx);
+    expect(closeIdx).toBeGreaterThan(widgetIdx);
     expect(adminRouteSource).not.toContain("<AdminAnnouncementsSection />");
   });
 });
