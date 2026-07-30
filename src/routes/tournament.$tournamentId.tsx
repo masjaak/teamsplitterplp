@@ -133,9 +133,7 @@ function PublicTournamentPage() {
                             <td className="px-3 py-2">{row.rank}</td>
                             <td className="px-3 py-2 font-semibold">
                               <Link
-                                // @ts-expect-error route tree pending regeneration
                                 to="/tournament/$tournamentId/player/$participantId"
-                                // @ts-expect-error route tree pending regeneration
                                 params={{ tournamentId, participantId: row.participantId }}
                                 className="hover:underline"
                               >
@@ -182,9 +180,7 @@ function PublicTournamentPage() {
                           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
                             <span className="truncate">
                               <Link
-                                // @ts-expect-error route tree pending regeneration
                                 to="/tournament/$tournamentId/player/$participantId"
-                                // @ts-expect-error route tree pending regeneration
                                 params={{ tournamentId, participantId: match.participantAId }}
                                 className="hover:underline"
                               >
@@ -194,9 +190,7 @@ function PublicTournamentPage() {
                             <strong className="text-right">{match.scoreA ?? "—"}</strong>
                             <span className="truncate">
                               <Link
-                                // @ts-expect-error route tree pending regeneration
                                 to="/tournament/$tournamentId/player/$participantId"
-                                // @ts-expect-error route tree pending regeneration
                                 params={{ tournamentId, participantId: match.participantBId }}
                                 className="hover:underline"
                               >

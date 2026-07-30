@@ -103,6 +103,14 @@ export async function confirmTournamentAdvancement(input: {
   return await adminMutation(anyApi.tournaments.confirmAdvancement, input);
 }
 
-export async function publishTournamentStage(tournamentId: string, stageId: string) {
-  return await adminMutation(anyApi.tournaments.publishStage, { tournamentId, stageId });
+export async function publishTournamentStage(
+  tournamentId: string,
+  stageId: string,
+  expectedRevision: number,
+) {
+  return await adminMutation(anyApi.tournaments.publishStage, {
+    tournamentId,
+    stageId,
+    expectedRevision,
+  });
 }

@@ -915,7 +915,7 @@ function FormatTab({ data }: { data: TournamentData }) {
     if (!window.confirm("Publish bracket stage ini? Match akan terlihat oleh publik.")) return;
     setBusy(true);
     try {
-      await publishTournamentStage(data.tournament._id, stageId);
+      await publishTournamentStage(data.tournament._id, stageId, data.tournament.revision);
       toast.success("Stage berhasil dipublikasikan.");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal publish stage."));

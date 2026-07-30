@@ -95,9 +95,6 @@ function BracketMatchContent() {
     ["published", "active", "completed"].includes(s.status),
   );
   const activeStageId = selectedStageId ?? stageOptions[0]?._id ?? null;
-  const participantMap = new Map<string, string>(
-    selectedTournament?.participants?.map((p: any) => [p._id, p.displayName]) ?? [],
-  );
   const bracketMatches = bracket?.matches ?? [];
   const participants = bracket?.participants ?? [];
 
