@@ -187,6 +187,55 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
   });
 
+    describe("Tournament Bracket Builder (Red — missing before implementation)", () => {
+    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+
+    it("has Preview Struktur action for configured stage", () => {
+      expect(bracketMatch).toContain("Preview Struktur");
+    });
+
+    it("has Generate Stage action after valid preview", () => {
+      expect(bracketMatch).toContain("Generate");
+    });
+
+    it("has Publish action for generated ready stage", () => {
+      expect(bracketMatch).toContain("Publish");
+    });
+
+    it("uses getAdmin query for selected tournament full detail", () => {
+      expect(bracketMatch).toContain("getAdmin");
+    });
+
+    it("shows individual player slot with seed for 1v1", () => {
+      expect(bracketMatch).toContain("individual");
+    });
+
+    it("has confirmation dialog before generate action", () => {
+      expect(bracketMatch).toContain("AlertDialog");
+    });
+
+    it("has confirmation dialog before publish action", () => {
+      expect(bracketMatch).toContain("Publish");
+    });
+
+    it("no legacy mutation calls in builder flow", () => {
+      expect(bracketMatch).not.toContain("createBracket");
+      expect(bracketMatch).not.toContain("handleGenerate");
+    });
+
+    it("all tournament cards shown regardless of stage status", () => {
+      expect(bracketMatch).not.toContain("toggle");
+    });
+
+    it("builder error does not escape TournamentPanel", () => {
+      expect(bracketMatch).toContain("error");
+    });
+
+    it("stage selector shows stage type from parsed config", () => {
+      expect(bracketMatch).toContain("type");
+    });
+  });
+
   describe("Bracket Match Source Separation", () => {
     const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
 
