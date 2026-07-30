@@ -14,7 +14,7 @@ import { AdminShell } from "@/components/admin/AdminNav";
 import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
 import { AttendanceRosterAdmin } from "@/components/admin/AttendanceRosterAdmin";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
-import { BracketSection } from "./admin";
+import { BracketAdminSection as BracketSection } from "@/features/admin/bracket/BracketAdminSection";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({

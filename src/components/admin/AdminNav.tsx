@@ -86,6 +86,10 @@ const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
     title: "Team Management",
     subtitle: "Kelola katalog identitas tim dan status penggunaannya.",
   },
+  "/admin/tournaments": {
+    title: "Tournament Management",
+    subtitle: "Kelola participant, format bertahap, standings, bracket, dan match.",
+  },
   "/admin/bracket-match": {
     title: "Bracket Match",
     subtitle: "Buka editor bracket untuk room yang sedang dipilih.",

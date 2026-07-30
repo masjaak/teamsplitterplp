@@ -89,6 +89,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "Kompetisi",
     items: [
       {
+        label: "Tournament Management",
+        description: "Format, participant, standings, bracket, dan match.",
+        href: "/admin/tournaments",
+        icon: "Trophy",
+      },
+      {
         label: "Team Management",
         description: "Daftar tim + identitas branded.",
         href: "/admin/team-management",

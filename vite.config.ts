@@ -25,6 +25,9 @@ export default defineConfig({
     },
   },
   tanstackStart: {
+    router: {
+      routeFileIgnorePattern: " 2\\.tsx$",
+    },
     spa: {
       enabled: true,
       maskPath: "/spa-shell",
