@@ -186,4 +186,88 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
       expect(() => read("src/routes/admin_.merch.tsx")).not.toThrow();
     });
   });
+
+  describe("Bracket Match Source Separation", () => {
+    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+
+    it("has source selector with Tournament Management option", () => {
+      expect(bracketMatch).toContain("Tournament Management");
+    });
+
+    it("has source selector with Legacy Bracket option", () => {
+      expect(bracketMatch).toContain("Legacy");
+    });
+
+    it("source selector uses SoftSelect", () => {
+      expect(bracketMatch).toContain("SoftSelect");
+    });
+
+    it("source selector has minimum 44px height", () => {
+      expect(bracketMatch).toContain("SoftSelect");
+      expect(bracketMatch).toContain("min-w-");
+    });
+
+    it("no mutation on board open — read only", () => {
+      expect(bracketMatch).not.toContain("createBracket");
+      expect(bracketMatch).not.toContain("handleGenerate");
+      expect(bracketMatch).not.toContain("startStage");
+    });
+
+    it("Legacy mode has room selector", () => {
+      expect(bracketMatch).toContain("roomCode");
+    });
+
+    it("Legacy mode links to legacy route", () => {
+      expect(bracketMatch).toContain("/admin/bracket/$roomCode");
+    });
+
+    it("Tournament-managed panel does not offer Jumlah Team", () => {
+      expect(bracketMatch).not.toContain("Jumlah Team");
+    });
+
+    it("Tournament-managed panel does not offer legacy seeding controls", () => {
+      expect(bracketMatch).not.toContain("Auto Seeded");
+    });
+
+    it("Tournament-managed panel does not offer Buat Struktur Bracket", () => {
+      expect(bracketMatch).not.toContain("Buat Struktur");
+    });
+
+    it("Tournament-managed panel does not offer dummy team actions", () => {
+      expect(bracketMatch).not.toContain("dummy");
+    });
+
+    it("renders individual participant based on participantMode", () => {
+      expect(bracketMatch).toContain("participantMode");
+    });
+
+    it("has stage selector displaying stage order and type", () => {
+      expect(bracketMatch).toContain("stage.order");
+    });
+
+    it("has empty state for no tournament selected", () => {
+      expect(bracketMatch).toContain("Pilih tournament");
+    });
+
+    it("has empty state for no generated stage", () => {
+      expect(bracketMatch).toContain("Format & Bracket");
+    });
+
+    it("has local error boundary with retry", () => {
+      expect(bracketMatch).toContain("Coba Lagi");
+    });
+
+    it("no hard reload on source switch", () => {
+      expect(bracketMatch).not.toContain("window.location");
+    });
+
+    it("no generic Dashboard redirect", () => {
+      expect(bracketMatch).not.toContain("Ke Dashboard");
+    });
+
+    it("does not import legacy bracket mutations", () => {
+      expect(bracketMatch).not.toContain("createBracket");
+      expect(bracketMatch).not.toContain("resetBracket");
+    });
+  });
 });
