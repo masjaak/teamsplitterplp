@@ -9,6 +9,11 @@ function queryContext() {
   return { client, adminToken };
 }
 
+export async function getRuntimeCapabilities() {
+  const { client } = queryContext();
+  return await client.query(anyApi.tournaments.getRuntimeCapabilities, {});
+}
+
 export async function createTournament(input: {
   roomId: string;
   name: string;

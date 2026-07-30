@@ -52,4 +52,11 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(tournamentPages).toContain("<Button");
     expect(tournamentPages).toContain('variant="destructive"');
   });
+
+  it("wraps tournament widget in RouteErrorBoundary for isolation", () => {
+    const dashboard = read("src/routes/admin.tsx");
+    expect(dashboard).toContain("RouteErrorBoundary");
+    expect(dashboard).toContain("TournamentWidget");
+    expect(dashboard).toContain("TournamentManagementErrorCard");
+  });
 });

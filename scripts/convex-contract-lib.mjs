@@ -6,6 +6,7 @@ export const CRITICAL_CONVEX_MODULES = new Set([
   "playerHistory",
   "players",
   "memberLink",
+  "tournaments",
 ]);
 
 export const LANDING_ASSET_MIGRATED_FILES = [

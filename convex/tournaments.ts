@@ -483,6 +483,28 @@ export const getAdmin = query({
   },
 });
 
+export const getRuntimeCapabilities = query({
+  args: {},
+  handler: async () => {
+    return {
+      tournamentBackendAvailable: true,
+      contractVersion: 1,
+      supportedParticipantModes: ["individual", "team"],
+      supportedStageTypes: ["round_robin", "single_elimination", "double_elimination"],
+      supportedFormatPresets: [
+        "single_elimination",
+        "double_elimination",
+        "round_robin",
+        "round_robin_to_single",
+        "round_robin_to_double",
+        "group_to_single",
+        "group_to_double",
+        "custom",
+      ],
+    };
+  },
+});
+
 export const getPublic = query({
   args: { tournamentId: v.id("tournaments") },
   handler: async (ctx, args) => {

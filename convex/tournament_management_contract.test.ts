@@ -30,4 +30,18 @@ describe("tournament management persistence contract", () => {
     expect(server).not.toContain("resetBracket");
     expect(server).not.toMatch(/ctx\.db\.delete\([^)]*tournamentMatches/);
   });
+
+  it("exposes a runtime capability query for frontend readiness", () => {
+    expect(server).toContain("export const getRuntimeCapabilities = query");
+    expect(server).toContain("tournamentBackendAvailable: true");
+    expect(server).toContain("contractVersion: 1");
+  });
+
+  it("supports all required participant modes and stage types", () => {
+    expect(server).toContain('"individual"');
+    expect(server).toContain('"team"');
+    expect(server).toContain('"round_robin"');
+    expect(server).toContain('"single_elimination"');
+    expect(server).toContain('"double_elimination"');
+  });
 });
