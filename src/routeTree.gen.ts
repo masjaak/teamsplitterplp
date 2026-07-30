@@ -71,6 +71,7 @@ import { Route as AdminTournamentsNewRouteImport } from './routes/admin_.tournam
 import { Route as AdminTournamentsLegacyRouteImport } from './routes/admin_.tournaments.legacy'
 import { Route as AdminTournamentsTournamentIdRouteImport } from './routes/admin_.tournaments.$tournamentId'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
+import { Route as TournamentTournamentIdPlayerParticipantIdRouteImport } from './routes/tournament.$tournamentId.player.$participantId'
 
 const UpcomingEventRoute = UpcomingEventRouteImport.update({
   id: '/upcoming-event',
@@ -386,6 +387,12 @@ const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
   path: '/admin/bracket/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TournamentTournamentIdPlayerParticipantIdRoute =
+  TournamentTournamentIdPlayerParticipantIdRouteImport.update({
+    id: '/player/$participantId',
+    path: '/player/$participantId',
+    getParentRoute: () => TournamentTournamentIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -441,7 +448,7 @@ export interface FileRoutesByFullPath {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin/tournaments/': typeof AdminTournamentsIndexRoute
+  '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -504,7 +512,7 @@ export interface FileRoutesByTo {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
@@ -513,6 +521,7 @@ export interface FileRoutesByTo {
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin/tournaments': typeof AdminTournamentsIndexRoute
+  '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -569,7 +578,7 @@ export interface FileRoutesById {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin_/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin_/tournaments/legacy': typeof AdminTournamentsLegacyRoute
@@ -578,6 +587,7 @@ export interface FileRoutesById {
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin_/tournaments/': typeof AdminTournamentsIndexRoute
+  '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -644,6 +654,7 @@ export interface FileRouteTypes {
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin/tournaments/'
+    | '/tournament/$tournamentId/player/$participantId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -707,6 +718,7 @@ export interface FileRouteTypes {
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin/tournaments'
+    | '/tournament/$tournamentId/player/$participantId'
   id:
     | '__root__'
     | '/'
@@ -771,6 +783,7 @@ export interface FileRouteTypes {
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin_/tournaments/'
+    | '/tournament/$tournamentId/player/$participantId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -824,7 +837,7 @@ export interface RootRouteChildren {
   CommunityInviteNotificationIdRoute: typeof CommunityInviteNotificationIdRoute
   InboxNotificationIdRoute: typeof InboxNotificationIdRoute
   RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
-  TournamentTournamentIdRoute: typeof TournamentTournamentIdRoute
+  TournamentTournamentIdRoute: typeof TournamentTournamentIdRouteWithChildren
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
 }
@@ -1265,6 +1278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBracketRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tournament/$tournamentId/player/$participantId': {
+      id: '/tournament/$tournamentId/player/$participantId'
+      path: '/player/$participantId'
+      fullPath: '/tournament/$tournamentId/player/$participantId'
+      preLoaderRoute: typeof TournamentTournamentIdPlayerParticipantIdRouteImport
+      parentRoute: typeof TournamentTournamentIdRoute
+    }
   }
 }
 
@@ -1322,6 +1342,21 @@ const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
   RoomRoomCodeRouteChildren,
 )
 
+interface TournamentTournamentIdRouteChildren {
+  TournamentTournamentIdPlayerParticipantIdRoute: typeof TournamentTournamentIdPlayerParticipantIdRoute
+}
+
+const TournamentTournamentIdRouteChildren: TournamentTournamentIdRouteChildren =
+  {
+    TournamentTournamentIdPlayerParticipantIdRoute:
+      TournamentTournamentIdPlayerParticipantIdRoute,
+  }
+
+const TournamentTournamentIdRouteWithChildren =
+  TournamentTournamentIdRoute._addFileChildren(
+    TournamentTournamentIdRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -1373,7 +1408,7 @@ const rootRouteChildren: RootRouteChildren = {
   CommunityInviteNotificationIdRoute: CommunityInviteNotificationIdRoute,
   InboxNotificationIdRoute: InboxNotificationIdRoute,
   RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
-  TournamentTournamentIdRoute: TournamentTournamentIdRoute,
+  TournamentTournamentIdRoute: TournamentTournamentIdRouteWithChildren,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,
 }
