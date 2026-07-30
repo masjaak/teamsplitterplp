@@ -303,6 +303,10 @@ async function publicProjection(ctx: DbCtx, tournament: any) {
       winnerParticipantId: match.winnerParticipantId,
       status: match.status,
       bestOf: match.bestOf,
+      nextMatchKey: match.nextMatchKey,
+      nextSlot: match.nextSlot,
+      loserNextMatchKey: match.loserNextMatchKey,
+      loserNextSlot: match.loserNextSlot,
     })),
     standings,
   };

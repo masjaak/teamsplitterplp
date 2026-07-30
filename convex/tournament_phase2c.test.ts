@@ -81,6 +81,14 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
     it("does not expose private fields", () => {
       expect(server).not.toContain("clerkUserId");
     });
+    it("public projection includes bracket connection fields", () => {
+      const publicFn = server.indexOf("async function publicProjection");
+      const block = server.slice(publicFn, publicFn + 3000);
+      expect(block).toContain("nextMatchKey");
+      expect(block).toContain("nextSlot");
+      expect(block).toContain("loserNextMatchKey");
+      expect(block).toContain("loserNextSlot");
+    });
   });
 
   describe("frozen modules untouched", () => {
