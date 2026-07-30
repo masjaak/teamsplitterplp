@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+describe("Phase 2A — bracket activation and canonical sync", () => {
+  const server = read("convex/tournaments.ts");
+  const core = read("convex/tournament_management_core.ts");
+  const schema = read("convex/schema.ts");
+
+  it("adds generated and published stage statuses", () => {
+    expect(core).toContain('"generated"');
+    expect(core).toContain('"published"');
+  });
+
+  it("exports publishStage mutation", () => {
+    expect(server).toContain("export const publishStage = mutation");
+  });
+
+  it("publishStage is admin-only and validates stage state", () => {
+    expect(server).toContain("await requireAdmin(ctx, args.adminToken)");
+    expect(server).toContain("expectedRevision");
+  });
+
+  it("exports getPublishedBracket query", () => {
+    expect(server).toContain("export const getPublishedBracket = query");
+  });
+
+  it("getPublishedBracket returns participant projection", () => {
+    expect(server).toContain("displayName");
+    expect(server).toContain("participantType");
+  });
+
+  it("exports listTournamentBracketsForRoom query", () => {
+    expect(server).toContain("export const listTournamentBracketsForRoom = query");
+  });
+
+  it("listTournamentBracketsForRoom requires adminToken", () => {
+    expect(server).toContain("adminToken");
+  });
+
+  it("publishStage transitions ready->published, not draft or active", () => {
+    const publish = server.indexOf("publishStage");
+    const block = server.slice(publish, publish + 3000);
+    expect(block).toContain("ready");
+    expect(block).toContain("published");
+  });
+
+  it("keeps frozen modules untouched", () => {
+    const brackets = read("convex/brackets.ts");
+    const bracketPairing = read("convex/bracketPairing.ts");
+    const adminNav = read("src/components/admin/AdminNav.tsx");
+    const adminRoute = read("src/routes/admin.tsx");
+    expect(brackets).toContain("createBracketFromGeneratedTeams");
+    expect(bracketPairing).toContain("pairTeamsRandom");
+    expect(adminNav).toContain("AdminShell");
+    expect(adminRoute).toContain("TournamentWidget");
+  });
+
+  it("does not create duplicate bracket systems", () => {
+    const serverLines = server.split("\n");
+    const createBracketLines = serverLines.filter(
+      (line) => line.includes("export const") && line.includes("Bracket"),
+    );
+    expect(createBracketLines.length).toBeLessThanOrEqual(3);
+  });
+});

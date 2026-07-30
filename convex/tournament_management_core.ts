@@ -20,7 +20,9 @@ export type TournamentStatus = (typeof TOURNAMENT_STATUSES)[number];
 export const STAGE_STATUSES = [
   "draft",
   "configured",
+  "generated",
   "ready",
+  "published",
   "active",
   "completed",
   "locked",

@@ -1151,7 +1151,11 @@ export const startStage = mutation({
     const tournament = await getTournament(ctx, args.tournamentId);
     if (tournament.status !== "ongoing") throw new ConvexError("Tournament belum berjalan.");
     const stage = await ctx.db.get(args.stageId);
-    if (!stage || stage.tournamentId !== tournament._id || stage.status !== "ready") {
+    if (
+      !stage ||
+      stage.tournamentId !== tournament._id ||
+      (stage.status !== "ready" && stage.status !== "published")
+    ) {
       throw new ConvexError("Stage belum siap dimulai.");
     }
     const stages = await listStages(ctx, tournament._id);
@@ -1435,5 +1439,172 @@ export const confirmAdvancement = mutation({
       }),
     });
     return { revision, qualifierIds: chosen };
+  },
+});
+
+export const publishStage = mutation({
+  args: {
+    adminToken: v.string(),
+    tournamentId: v.id("tournaments"),
+    stageId: v.id("tournamentStages"),
+    expectedRevision: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const tournament = await getTournament(ctx, args.tournamentId);
+    if (tournament.revision !== args.expectedRevision) {
+      throw new ConvexError("Tournament sudah diubah pihak lain. Muat ulang.");
+    }
+    const stage = await ctx.db.get(args.stageId);
+    if (!stage || stage.tournamentId !== tournament._id) {
+      throw new ConvexError("Stage tidak ditemukan.");
+    }
+    if (stage.status !== "ready") {
+      throw new ConvexError("Stage harus dalam status siap sebelum dipublikasikan.");
+    }
+    const existing = await listStageMatches(ctx, stage._id);
+    if (existing.length === 0) {
+      throw new ConvexError("Bracket stage belum digenerate.");
+    }
+    const actor = await canonicalActor(ctx, session);
+    const now = Date.now();
+    await ctx.db.patch(stage._id, { status: "published", updatedAt: now });
+    await ctx.db.patch(tournament._id, {
+      revision: tournament.revision + 1,
+      updatedAt: now,
+      updatedBy: actor,
+    });
+    await writeAudit(ctx, {
+      roomId: tournament.roomId,
+      tournamentId: tournament._id,
+      actor,
+      action: "tournament.stage.publish",
+      after: String(stage.order),
+    });
+    return { status: "published" };
+  },
+});
+
+async function resolveParticipantProjection(
+  ctx: DbCtx,
+  participant: any,
+): Promise<{
+  participantType: string;
+  participantId: string;
+  displayName: string;
+  shortName: string;
+  seed: number | undefined;
+  status: string;
+}> {
+  const resolved: any = {
+    participantType: participant.sourceType,
+    participantId: participant._id,
+    displayName: participant.displayName,
+    shortName: participant.displayName.slice(0, 12),
+    seed: participant.seed,
+    status: participant.status,
+  };
+  if (participant.sourceType === "individual" && participant.sourcePlayerId) {
+    const player = await ctx.db.get(participant.sourcePlayerId);
+    if (player) {
+      resolved.displayName = player.nickname?.trim() || player.name?.trim() || participant.displayName;
+      resolved.shortName = (player.nickname || player.name || participant.displayName).slice(0, 12);
+    }
+  }
+  return resolved;
+}
+
+async function buildBracketData(ctx: DbCtx, tournamentId: any, stageId: any, participants: any[]) {
+  const stage = await ctx.db.get(stageId);
+  if (!stage) return null;
+  const matches = await listStageMatches(ctx, stage._id);
+  const participantMap = new Map<string, any>();
+  for (const p of participants) {
+    participantMap.set(p._id, await resolveParticipantProjection(ctx, p));
+  }
+  return {
+    stage: {
+      _id: stage._id,
+      order: stage.order,
+      type: stage.type,
+      name: stage.name,
+      status: stage.status,
+    },
+    participants: [...participantMap.values()],
+    matches: matches.map((match: any) => ({
+      _id: match._id,
+      matchKey: match.matchKey,
+      group: match.group,
+      bracketSection: match.bracketSection,
+      round: match.round,
+      matchNumber: match.matchNumber,
+      participantA: match.participantAId ? participantMap.get(match.participantAId) ?? null : null,
+      participantB: match.participantBId ? participantMap.get(match.participantBId) ?? null : null,
+      scoreA: match.scoreA,
+      scoreB: match.scoreB,
+      winnerParticipantId: match.winnerParticipantId,
+      status: match.status,
+      nextMatchKey: match.nextMatchKey,
+      nextSlot: match.nextSlot,
+      loserNextMatchKey: match.loserNextMatchKey,
+      loserNextSlot: match.loserNextSlot,
+      bestOf: match.bestOf,
+    })),
+  };
+}
+
+export const getPublishedBracket = query({
+  args: {
+    tournamentId: v.id("tournaments"),
+    stageId: v.id("tournamentStages"),
+  },
+  handler: async (ctx, args) => {
+    const tournament = await getTournament(ctx, args.tournamentId);
+    if (!tournament) return null;
+    const stage = await ctx.db.get(args.stageId);
+    if (!stage || stage.tournamentId !== tournament._id) return null;
+    if (["draft", "configured", "generated"].includes(stage.status)) return null;
+    const participants = await listParticipants(ctx, tournament._id);
+    return await buildBracketData(ctx, tournament._id, stage._id, participants);
+  },
+});
+
+export const listTournamentBracketsForRoom = query({
+  args: {
+    adminToken: v.string(),
+    roomId: v.id("rooms"),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const tournaments = await ctx.db
+      .query("tournaments")
+      .withIndex("by_roomId", (q: any) => q.eq("roomId", args.roomId))
+      .collect();
+    const result: any[] = [];
+    for (const tournament of tournaments) {
+      const stages = await listStages(ctx, tournament._id);
+      const published = stages.filter((s: any) =>
+        ["ready", "published", "active", "completed"].includes(s.status),
+      );
+      if (published.length === 0) continue;
+      const participants = await listParticipants(ctx, tournament._id);
+      for (const stage of published) {
+        const bracket = await buildBracketData(ctx, tournament._id, stage._id, participants);
+        if (!bracket) continue;
+        result.push({
+          tournamentId: tournament._id,
+          tournamentName: tournament.name,
+          status: tournament.status,
+          participantMode: tournament.participantMode,
+          stageId: stage._id,
+          stageOrder: stage.order,
+          stageName: stage.name,
+          stageType: stage.type,
+          stageStatus: stage.status,
+          bracket,
+        });
+      }
+    }
+    return result;
   },
 });
