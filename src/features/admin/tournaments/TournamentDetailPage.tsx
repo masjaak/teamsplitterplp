@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +42,7 @@ import {
   confirmTournamentAdvancement,
   previewTournamentAdvancement,
   previewTournamentStage,
+  publishTournamentStage,
   saveTournamentFormat,
   startTournamentStage,
   syncTournamentParticipants,
@@ -887,6 +889,41 @@ function FormatTab({ data }: { data: TournamentData }) {
     }
   }
 
+  async function generateBracket(stageId: string) {
+    setBusy(true);
+    try {
+      const result = await previewTournamentStage({
+        tournamentId: data.tournament._id,
+        stageId,
+        expectedRevision: data.tournament.revision,
+      });
+      await applyTournamentStage({
+        tournamentId: data.tournament._id,
+        stageId,
+        expectedRevision: result.revision,
+        previewToken: result.previewToken,
+      });
+      toast.success("Bracket berhasil digenerate.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal generate bracket."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishBracket(stageId: string) {
+    if (!window.confirm("Publish bracket stage ini? Match akan terlihat oleh publik.")) return;
+    setBusy(true);
+    try {
+      await publishTournamentStage(data.tournament._id, stageId);
+      toast.success("Stage berhasil dipublikasikan.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal publish stage."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function previewAdvancement() {
     if (!completedRoundRobin) return;
     setBusy(true);
@@ -931,17 +968,13 @@ function FormatTab({ data }: { data: TournamentData }) {
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <div className="grid gap-4 lg:grid-cols-4">
           <Field label="Format Preset" className="lg:col-span-2">
-            <select
-              value={preset}
-              onChange={(event) => setPreset(event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
-            >
+            <SoftSelect value={preset} onValueChange={setPreset}>
               {PRESETS.map(([value, text]) => (
-                <option key={value} value={value}>
+                <SoftSelectItem key={value} value={value}>
                   {text}
-                </option>
+                </SoftSelectItem>
               ))}
-            </select>
+            </SoftSelect>
           </Field>
           <Field label="Group count">
             <Input
@@ -978,15 +1011,11 @@ function FormatTab({ data }: { data: TournamentData }) {
             />
           </Field>
           <Field label="Seeding qualifier">
-            <select
-              value={seedingMethod}
-              onChange={(event) => setSeedingMethod(event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
-            >
-              <option value="standings">Standings order</option>
-              <option value="snake">Snake seeding</option>
-              <option value="manual">Manual adjustment</option>
-            </select>
+            <SoftSelect value={seedingMethod} onValueChange={setSeedingMethod}>
+              <SoftSelectItem value="standings">Standings order</SoftSelectItem>
+              <SoftSelectItem value="snake">Snake seeding</SoftSelectItem>
+              <SoftSelectItem value="manual">Manual adjustment</SoftSelectItem>
+            </SoftSelect>
           </Field>
           <label className="flex min-h-11 items-center gap-3 rounded-xl border border-input px-3 text-sm">
             <input
@@ -1006,21 +1035,20 @@ function FormatTab({ data }: { data: TournamentData }) {
                 className="flex flex-col gap-2 rounded-xl border border-[var(--line)] p-3 sm:flex-row sm:items-center"
               >
                 <span className="text-sm font-semibold">{index + 1}.</span>
-                <select
+                <SoftSelect
                   value={type}
-                  onChange={(event) =>
+                  onValueChange={(newValue) =>
                     setCustomTypes((current) =>
                       current.map((item, itemIndex) =>
-                        itemIndex === index ? event.target.value : item,
+                        itemIndex === index ? newValue : item,
                       ),
                     )
                   }
-                  className="min-h-11 flex-1 rounded-xl border border-input bg-background px-3 text-sm"
                 >
-                  <option value="round_robin">Round Robin</option>
-                  <option value="single_elimination">Single Elimination</option>
-                  <option value="double_elimination">Double Elimination</option>
-                </select>
+                  <SoftSelectItem value="round_robin">Round Robin</SoftSelectItem>
+                  <SoftSelectItem value="single_elimination">Single Elimination</SoftSelectItem>
+                  <SoftSelectItem value="double_elimination">Double Elimination</SoftSelectItem>
+                </SoftSelect>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
@@ -1136,13 +1164,31 @@ function FormatTab({ data }: { data: TournamentData }) {
                   Grand Final memakai one-series final; bracket reset tidak diaktifkan pada Phase 1.
                 </p>
               )}
-              {stage.status === "ready" && data.tournament.status === "ongoing" && (
+              {["configured", "draft"].includes(stage.status) && (
                 <Button
                   className="mt-4 w-full"
-                  onClick={() => void startTournamentStage(data.tournament._id, stage._id)}
+                  onClick={() => void generateBracket(stage._id)}
+                  disabled={busy}
                 >
-                  Mulai Stage
+                  Generate Bracket
                 </Button>
+              )}
+              {stage.status === "ready" && (
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => void publishBracket(stage._id)}
+                    disabled={busy}
+                  >
+                    Publish Bracket
+                  </Button>
+                  <Button
+                    disabled={data.tournament.status !== "ongoing"}
+                    onClick={() => void startTournamentStage(data.tournament._id, stage._id)}
+                  >
+                    Mulai Stage
+                  </Button>
+                </div>
               )}
             </article>
           ))}
