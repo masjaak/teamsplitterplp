@@ -44,7 +44,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     <AdminShell currentPath="/admin">
       <div className="space-y-6">
         <RouteErrorBoundary
-          fallback={({ retry: rbRetry }) => (
+          fallback={(rbRetry) => (
             <TournamentManagementErrorCard onRetry={rbRetry} />
           )}
         >

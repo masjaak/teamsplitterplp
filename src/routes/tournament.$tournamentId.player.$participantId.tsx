@@ -4,6 +4,7 @@ import { anyApi } from "convex/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+// @ts-expect-error route tree pending regeneration
 export const Route = createFileRoute("/tournament/$tournamentId/player/$participantId")({
   head: ({ params }) => ({
     meta: [
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/tournament/$tournamentId/player/$particip
 });
 
 function PlayerPage() {
+  // @ts-expect-error route tree pending regeneration
   const { tournamentId, participantId } = Route.useParams();
   const data = useQuery(anyApi.tournaments.getPublic, { tournamentId }) as any;
 
