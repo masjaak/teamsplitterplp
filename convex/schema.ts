@@ -171,6 +171,92 @@ export default defineSchema({
     .index("by_roomCode", ["roomCode"])
     .index("by_roomId_active", ["roomId", "isActive"]),
 
+  // Tournament Management Phase 1. These tables are additive and do not
+  // replace the legacy room-scoped brackets/bracketMatches tables. Existing
+  // room, player, team assignment, bracket, and match rows remain untouched
+  // until an admin explicitly creates and applies a new tournament draft.
+  tournaments: defineTable({
+    roomId: v.id("rooms"),
+    name: v.string(),
+    participantMode: v.string(), // "individual" | "team"
+    teamSize: v.number(),
+    formatPreset: v.string(),
+    status: v.string(),
+    activeStageId: v.optional(v.id("tournamentStages")),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+    archivedAt: v.optional(v.number()),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_status", ["status"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  tournamentStages: defineTable({
+    tournamentId: v.id("tournaments"),
+    order: v.number(),
+    type: v.string(),
+    name: v.string(),
+    status: v.string(),
+    config: v.string(),
+    sourceStageId: v.optional(v.id("tournamentStages")),
+    participantIds: v.optional(v.array(v.id("tournamentParticipants"))),
+    appliedRevision: v.optional(v.number()),
+    previewToken: v.optional(v.string()),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_tournamentId_order", ["tournamentId", "order"]),
+
+  tournamentParticipants: defineTable({
+    tournamentId: v.id("tournaments"),
+    sourceType: v.string(), // "player" | "team"
+    sourcePlayerId: v.optional(v.id("players")),
+    sourceTeamName: v.optional(v.string()),
+    displayName: v.string(),
+    status: v.string(), // "selected" | "reserve" | "invalid"
+    seed: v.optional(v.number()),
+    group: v.optional(v.string()),
+    qualifyingRank: v.optional(v.number()),
+    eliminatedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_tournamentId_sourcePlayerId", ["tournamentId", "sourcePlayerId"]),
+
+  tournamentMatches: defineTable({
+    tournamentId: v.id("tournaments"),
+    stageId: v.id("tournamentStages"),
+    matchKey: v.string(),
+    group: v.optional(v.string()),
+    bracketSection: v.optional(v.string()),
+    round: v.number(),
+    matchNumber: v.number(),
+    participantAId: v.optional(v.id("tournamentParticipants")),
+    participantBId: v.optional(v.id("tournamentParticipants")),
+    scoreA: v.optional(v.number()),
+    scoreB: v.optional(v.number()),
+    winnerParticipantId: v.optional(v.id("tournamentParticipants")),
+    loserParticipantId: v.optional(v.id("tournamentParticipants")),
+    status: v.string(), // "scheduled" | "finished" | "bye"
+    nextMatchKey: v.optional(v.string()),
+    nextSlot: v.optional(v.string()),
+    loserNextMatchKey: v.optional(v.string()),
+    loserNextSlot: v.optional(v.string()),
+    bestOf: v.number(),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_stageId", ["stageId"])
+    .index("by_stageId_matchKey", ["stageId", "matchKey"]),
+
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.
   mabarSettings: defineTable({

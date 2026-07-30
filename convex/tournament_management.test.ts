@@ -1,0 +1,322 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildStagePreview,
+  createPresetStages,
+  decideStageApply,
+  isStageEditable,
+  orderQualifierIds,
+  rankRoundRobin,
+  suggestParticipantMode,
+  tournamentTransition,
+  validateParticipantSources,
+  validateStagePlan,
+  type TournamentParticipantInput,
+} from "./tournament_management_core";
+
+const participants = (count: number): TournamentParticipantInput[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `p${index + 1}`,
+    displayName: `Player ${index + 1}`,
+    seed: index + 1,
+  }));
+
+describe("tournament participant identity", () => {
+  it("supports individual and team sources without inventing teams for 1v1", () => {
+    expect(
+      validateParticipantSources("individual", [
+        { id: "tp1", displayName: "Alpha", sourcePlayerId: "player-1" },
+      ]),
+    ).toEqual({ ok: true });
+    expect(
+      validateParticipantSources("team", [
+        { id: "tp2", displayName: "PLP Alpha", sourceTeamName: "PLP Alpha" },
+      ]),
+    ).toEqual({ ok: true });
+  });
+
+  it("rejects duplicate source identities", () => {
+    expect(
+      validateParticipantSources("individual", [
+        { id: "tp1", displayName: "Alpha", sourcePlayerId: "player-1" },
+        { id: "tp2", displayName: "Alpha again", sourcePlayerId: "player-1" },
+      ]),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("format preset stage plans", () => {
+  it.each([
+    ["single_elimination", ["single_elimination"]],
+    ["double_elimination", ["double_elimination"]],
+    ["round_robin", ["round_robin"]],
+    ["round_robin_to_single", ["round_robin", "single_elimination"]],
+    ["round_robin_to_double", ["round_robin", "double_elimination"]],
+    ["group_to_single", ["round_robin", "single_elimination"]],
+    ["group_to_double", ["round_robin", "double_elimination"]],
+  ] as const)("%s creates the expected ordered stages", (preset, expected) => {
+    expect(createPresetStages(preset).map((stage) => stage.type)).toEqual(expected);
+  });
+
+  it("keeps participant, group, and qualifier counts configurable", () => {
+    const stages = createPresetStages("round_robin_to_double", {
+      groupCount: 3,
+      topN: 5,
+    });
+    expect(stages[0]).toMatchObject({
+      type: "round_robin",
+      config: { groupCount: 3, advancement: { topN: 5 } },
+    });
+    expect(validateStagePlan(stages, 17)).toEqual({ ok: true });
+  });
+
+  it("rejects a hybrid plan that advances fewer than four participants into double elimination", () => {
+    const stages = createPresetStages("round_robin_to_double", { topN: 2 });
+    expect(validateStagePlan(stages, 12)).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/minimal 4/i),
+    });
+  });
+});
+
+describe("stage preview is deterministic and non-mutating", () => {
+  it("builds each round-robin pair once", () => {
+    const stage = createPresetStages("round_robin")[0];
+    const input = participants(5);
+    const before = structuredClone(input);
+    const preview = buildStagePreview(stage, input);
+
+    expect(preview.matches).toHaveLength(10);
+    expect(
+      new Set(
+        preview.matches.map((match) =>
+          [match.participantAId, match.participantBId].sort().join(":"),
+        ),
+      ).size,
+    ).toBe(10);
+    expect(input).toEqual(before);
+  });
+
+  it("supports non-power-of-two single elimination with deterministic BYEs", () => {
+    const stage = createPresetStages("single_elimination")[0];
+    const first = buildStagePreview(stage, participants(6));
+    const second = buildStagePreview(stage, participants(6));
+
+    expect(first.bracketSize).toBe(8);
+    expect(first.byeCount).toBe(2);
+    expect(second).toEqual(first);
+  });
+
+  it("optionally wires a single-elimination third-place match from semifinal losers", () => {
+    const stage = createPresetStages("single_elimination")[0];
+    stage.config.thirdPlace = true;
+    stage.config.finalBestOf = 5;
+    const preview = buildStagePreview(stage, participants(8));
+    const thirdPlace = preview.matches.find((match) => match.section === "third_place");
+    const semifinals = preview.matches.filter(
+      (match) => match.round === 2 && match.section !== "third_place",
+    );
+
+    expect(thirdPlace).toBeDefined();
+    expect(semifinals.map((match) => match.loserNextMatchKey)).toEqual([
+      thirdPlace?.key,
+      thirdPlace?.key,
+    ]);
+  });
+
+  it("supports non-power-of-two double elimination without losing or duplicating participants", () => {
+    const stage = createPresetStages("double_elimination")[0];
+    const input = participants(6);
+    const preview = buildStagePreview(stage, input);
+    const openingIds = preview.matches
+      .filter((match) => match.section === "winner" && match.round === 1)
+      .flatMap((match) => [match.participantAId, match.participantBId])
+      .filter(Boolean);
+
+    expect(preview.bracketSize).toBe(8);
+    expect(preview.byeCount).toBe(2);
+    expect(new Set(openingIds)).toEqual(new Set(input.map((participant) => participant.id)));
+  });
+
+  it("distributes grouped Round Robin participants exactly once", () => {
+    const stage = createPresetStages("group_to_double", { groupCount: 3, topN: 2 })[0];
+    const preview = buildStagePreview(stage, participants(11));
+    const grouped = preview.groups.flatMap((group) => group.participantIds);
+
+    expect(new Set(grouped).size).toBe(11);
+    expect(grouped).toHaveLength(11);
+    expect(preview.groups.map((group) => group.participantIds.length).sort()).toEqual([3, 4, 4]);
+  });
+});
+
+describe("preview/apply lifecycle guards", () => {
+  it("accepts a fresh matching preview", () => {
+    expect(
+      decideStageApply({
+        tournamentRevision: 4,
+        expectedRevision: 4,
+        stageStatus: "configured",
+        appliedRevision: undefined,
+        storedPreviewToken: undefined,
+        inputPreviewToken: "preview-4",
+        recomputedPreviewToken: "preview-4",
+        existingMatchCount: 0,
+      }),
+    ).toEqual({ action: "apply" });
+  });
+
+  it("rejects a stale revision before any match write", () => {
+    expect(
+      decideStageApply({
+        tournamentRevision: 5,
+        expectedRevision: 4,
+        stageStatus: "configured",
+        appliedRevision: undefined,
+        storedPreviewToken: undefined,
+        inputPreviewToken: "preview-4",
+        recomputedPreviewToken: "preview-5",
+        existingMatchCount: 0,
+      }),
+    ).toMatchObject({ action: "reject", reason: expect.stringMatching(/stale/i) });
+  });
+
+  it("returns idempotent for the same applied revision and token", () => {
+    expect(
+      decideStageApply({
+        tournamentRevision: 4,
+        expectedRevision: 4,
+        stageStatus: "ready",
+        appliedRevision: 4,
+        storedPreviewToken: "preview-4",
+        inputPreviewToken: "preview-4",
+        recomputedPreviewToken: "preview-4",
+        existingMatchCount: 12,
+      }),
+    ).toEqual({ action: "idempotent" });
+  });
+
+  it.each(["active", "completed", "locked"] as const)("keeps %s stages immutable", (status) => {
+    expect(isStageEditable(status, 0)).toBe(false);
+  });
+});
+
+describe("compatibility-first migration suggestion", () => {
+  it("suggests team only when existing team identities are detected", () => {
+    expect(suggestParticipantMode({ detectedTeamCount: 4 })).toBe("team");
+    expect(suggestParticipantMode({ detectedTeamCount: 0 })).toBe("individual");
+  });
+});
+
+describe("round-robin standings and advancement", () => {
+  it("orders grouped qualifiers by standings rank or snake seeding", () => {
+    const standings = [
+      { participantId: "a1", group: "A", rank: 1 },
+      { participantId: "a2", group: "A", rank: 2 },
+      { participantId: "b1", group: "B", rank: 1 },
+      { participantId: "b2", group: "B", rank: 2 },
+    ];
+    const qualifierIds = standings.map((row) => row.participantId);
+
+    expect(orderQualifierIds(qualifierIds, standings, "standings")).toEqual([
+      "a1",
+      "b1",
+      "a2",
+      "b2",
+    ]);
+    expect(orderQualifierIds(qualifierIds, standings, "snake")).toEqual(["a1", "b1", "b2", "a2"]);
+  });
+
+  it("uses head-to-head before score difference for a two-player points tie", () => {
+    const ranked = rankRoundRobin({
+      participants: participants(4),
+      matches: [
+        { participantAId: "p1", participantBId: "p2", scoreA: 1, scoreB: 0 },
+        { participantAId: "p1", participantBId: "p3", scoreA: 0, scoreB: 1 },
+        { participantAId: "p1", participantBId: "p4", scoreA: 1, scoreB: 0 },
+        { participantAId: "p2", participantBId: "p3", scoreA: 1, scoreB: 0 },
+        { participantAId: "p2", participantBId: "p4", scoreA: 3, scoreB: 0 },
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 2,
+    });
+
+    expect(ranked.standings.findIndex((row) => row.participantId === "p1")).toBeLessThan(
+      ranked.standings.findIndex((row) => row.participantId === "p2"),
+    );
+  });
+
+  it("blocks an unresolved tie at the qualification boundary", () => {
+    const ranked = rankRoundRobin({
+      participants: participants(4),
+      matches: [
+        { participantAId: "p1", participantBId: "p2", scoreA: 2, scoreB: 0 },
+        { participantAId: "p3", participantBId: "p4", scoreA: 2, scoreB: 0 },
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 1,
+    });
+
+    expect(ranked.canAdvance).toBe(false);
+    expect(ranked.unresolvedParticipantIds.sort()).toEqual(["p1", "p3"]);
+    expect(ranked.qualifierIds).toEqual([]);
+  });
+
+  it("returns standings-order qualifiers when the boundary is resolved", () => {
+    const ranked = rankRoundRobin({
+      participants: participants(4),
+      matches: [
+        { participantAId: "p1", participantBId: "p2", scoreA: 2, scoreB: 0 },
+        { participantAId: "p1", participantBId: "p3", scoreA: 2, scoreB: 1 },
+        { participantAId: "p1", participantBId: "p4", scoreA: 2, scoreB: 0 },
+        { participantAId: "p2", participantBId: "p3", scoreA: 2, scoreB: 1 },
+        { participantAId: "p2", participantBId: "p4", scoreA: 2, scoreB: 0 },
+        { participantAId: "p3", participantBId: "p4", scoreA: 2, scoreB: 0 },
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 2,
+    });
+
+    expect(ranked.canAdvance).toBe(true);
+    expect(ranked.qualifierIds).toEqual(["p1", "p2"]);
+  });
+
+  it("requires manual resolution for a three-way circular head-to-head tie", () => {
+    const ranked = rankRoundRobin({
+      participants: participants(3),
+      matches: [
+        { participantAId: "p1", participantBId: "p2", scoreA: 1, scoreB: 0 },
+        { participantAId: "p2", participantBId: "p3", scoreA: 1, scoreB: 0 },
+        { participantAId: "p3", participantBId: "p1", scoreA: 1, scoreB: 0 },
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 1,
+    });
+
+    expect(ranked.canAdvance).toBe(false);
+    expect(ranked.unresolvedParticipantIds.sort()).toEqual(["p1", "p2", "p3"]);
+  });
+});
+
+describe("tournament lifecycle", () => {
+  const cases = [
+    ["draft", "open_registration", "registration_open"],
+    ["registration_open", "close_registration", "registration_closed"],
+    ["registration_closed", "mark_ready", "ready"],
+    ["ready", "start", "ongoing"],
+    ["ongoing", "complete", "completed"],
+    ["completed", "archive", "archived"],
+  ] as const;
+
+  it.each(cases)("%s + %s -> %s", (state, event, expected) => {
+    expect(tournamentTransition(state, event)).toEqual({ ok: true, state: expected });
+  });
+
+  it("rejects invalid and destructive shortcuts", () => {
+    expect(tournamentTransition("draft", "start")).toMatchObject({ ok: false });
+    expect(tournamentTransition("ongoing", "open_registration")).toMatchObject({ ok: false });
+    expect(tournamentTransition("archived", "start")).toMatchObject({ ok: false });
+  });
+});

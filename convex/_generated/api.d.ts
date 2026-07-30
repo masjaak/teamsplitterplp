@@ -85,6 +85,8 @@ import type * as tournamentParticipation from "../tournamentParticipation.js";
 import type * as tournamentResponses from "../tournamentResponses.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
 import type * as tournament_format from "../tournament_format.js";
+import type * as tournament_management_core from "../tournament_management_core.js";
+import type * as tournaments from "../tournaments.js";
 
 import type {
   ApiFromModules,
@@ -170,6 +172,8 @@ declare const fullApi: ApiFromModules<{
   tournamentResponses: typeof tournamentResponses;
   tournament_builder_guards: typeof tournament_builder_guards;
   tournament_format: typeof tournament_format;
+  tournament_management_core: typeof tournament_management_core;
+  tournaments: typeof tournaments;
 }>;
 
 /**

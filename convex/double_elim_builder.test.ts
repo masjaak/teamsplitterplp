@@ -22,4 +22,38 @@ describe("buildDoubleEliminationStructure", () => {
     expect(() => buildDoubleEliminationStructure(["A", "B", "C"])).toThrow();
     expect(() => buildDoubleEliminationStructure(["A", "B", "C", "D", "E", "F"])).toThrow();
   });
+
+  it("wires the full 8-participant upper, lower, and one-series grand final graph", () => {
+    const names = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const out = buildDoubleEliminationStructure(names);
+    const byNumber = new Map(out.matches.map((match) => [match.matchNumber, match]));
+    const winner = out.matches.filter((match) => match.section === "winner");
+    const loser = out.matches.filter((match) => match.section === "loser");
+    const grandFinal = out.matches.filter((match) => match.section === "grand_final");
+
+    expect(out.matches).toHaveLength(2 * names.length - 2);
+    expect(winner).toHaveLength(7);
+    expect(loser).toHaveLength(6);
+    expect(grandFinal).toHaveLength(1);
+    expect(
+      winner.every(
+        (match) =>
+          match.loserNextMatchNumber !== undefined &&
+          byNumber.get(match.loserNextMatchNumber)?.section === "loser",
+      ),
+    ).toBe(true);
+    expect(
+      out.matches
+        .filter((match) => match.section !== "grand_final")
+        .every(
+          (match) =>
+            match.nextMatchNumber !== undefined && byNumber.has(match.nextMatchNumber),
+        ),
+    ).toBe(true);
+    expect(
+      winner
+        .filter((match) => match.round === 1)
+        .flatMap((match) => [match.teamA, match.teamB]),
+    ).toEqual(names);
+  });
 });
