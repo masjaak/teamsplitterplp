@@ -1256,6 +1256,93 @@ export const updateMatchResult = mutation({
   },
 });
 
+export const correctMatchResult = mutation({
+  args: {
+    adminToken: v.string(),
+    matchId: v.id("tournamentMatches"),
+    scoreA: v.number(),
+    scoreB: v.number(),
+    reason: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const reason = args.reason.trim();
+    if (!reason) throw new ConvexError("Alasan koreksi wajib diisi.");
+    const match = await ctx.db.get(args.matchId);
+    if (!match) throw new ConvexError("Match tidak ditemukan.");
+    if (match.status !== "finished") throw new ConvexError("Hanya match selesai yang dapat dikoreksi.");
+    const tournament = await getTournament(ctx, match.tournamentId);
+    const stage = await ctx.db.get(match.stageId);
+    if (!stage || stage.status !== "active" || tournament.status !== "ongoing") {
+      throw new ConvexError("Match hanya dapat dikoreksi pada stage aktif.");
+    }
+    if (
+      !Number.isInteger(args.scoreA) ||
+      !Number.isInteger(args.scoreB) ||
+      args.scoreA < 0 ||
+      args.scoreB < 0 ||
+      args.scoreA === args.scoreB
+    ) {
+      throw new ConvexError("Score harus bilangan non-negatif dan tidak boleh seri.");
+    }
+    const winsNeeded = Math.ceil(match.bestOf / 2);
+    if (Math.max(args.scoreA, args.scoreB) !== winsNeeded) {
+      throw new ConvexError(`Pemenang best-of-${match.bestOf} harus mencapai ${winsNeeded}.`);
+    }
+    const downstreamMatches = await ctx.db
+      .query("tournamentMatches")
+      .withIndex("by_stageId", (q: any) => q.eq("stageId", stage._id))
+      .collect();
+    const downstreamConflict = downstreamMatches.filter(
+      (dm: any) =>
+        dm.status === "finished" &&
+        dm.matchKey !== match.matchKey &&
+        (dm.participantAId === match.winnerParticipantId ||
+          dm.participantBId === match.winnerParticipantId ||
+          dm.participantAId === match.loserParticipantId ||
+          dm.participantBId === match.loserParticipantId),
+    );
+    if (downstreamConflict.length > 0) {
+      throw new ConvexError(
+        "Koreksi tidak dapat dilakukan karena match lanjutan sudah selesai. Selesaikan match lanjutan terlebih dahulu.",
+      );
+    }
+    const before = {
+      scoreA: match.scoreA,
+      scoreB: match.scoreB,
+      winnerParticipantId: match.winnerParticipantId,
+    };
+    const newWinnerId =
+      args.scoreA > args.scoreB ? match.participantAId : match.participantBId;
+    const newLoserId =
+      args.scoreA > args.scoreB ? match.participantBId : match.participantAId;
+    const now = Date.now();
+    await ctx.db.patch(match._id, {
+      scoreA: args.scoreA,
+      scoreB: args.scoreB,
+      winnerParticipantId: newWinnerId,
+      loserParticipantId: newLoserId,
+      updatedAt: now,
+    });
+    await propagateResolvedMatches(ctx, stage._id);
+    const completed = await finishStageWhenSettled(ctx, stage);
+    const actor = await canonicalActor(ctx, session);
+    await writeAudit(ctx, {
+      roomId: tournament.roomId,
+      tournamentId: tournament._id,
+      actor,
+      action: "tournament.match.correct",
+      before: JSON.stringify(before),
+      after: JSON.stringify({
+        scoreA: args.scoreA,
+        scoreB: args.scoreB,
+        reason,
+      }),
+    });
+    return { completed };
+  },
+});
+
 async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
   if (stage.type !== "round_robin" || stage.status !== "completed") {
     throw new ConvexError("Advancement hanya tersedia setelah Round Robin selesai.");
