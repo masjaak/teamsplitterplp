@@ -243,17 +243,22 @@ export const getCityMembers = query({
         }
       }
     } else {
-      return {
-        status: aggregateCount > 0 ? "legacy_unavailable" : "zero_members",
-        city: cityLabel,
-        province: provinceLabel,
-        aggregateCount,
-        members: [],
-        visibleMemberCount: 0,
-        unresolvedMemberCount: aggregateCount,
-        consistencyStatus: aggregateCount > 0 ? "legacy_unavailable" : "zero_members",
-        snapshotVersion: snapshotRow.sourceVersion,
-      };
+      // ponytail: snapshot predates members field — fall back to live census
+      // ceiling: once all active snapshots carry members, this branch is dead code
+      const census = await getCanonicalCommunityCensus(ctx);
+      for (const province of census.provinces) {
+        for (const city of province.cities) {
+          const k = city.city
+            ? city.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
+            : "";
+          if (k === keyNorm) {
+            if (city.city) cityLabel = city.city;
+            if (province.province) provinceLabel = province.province;
+            visibleNames = city.members;
+            break;
+          }
+        }
+      }
     }
 
     const visibleMemberCount = visibleNames.length;
