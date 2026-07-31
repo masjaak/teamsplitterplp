@@ -26,7 +26,7 @@ import {
 import { toCsv } from "./member-admin";
 
 describe("BACKUP_DATASETS catalog", () => {
-  it("has the 8 expected datasets, each with columns + a filename slug", () => {
+  it("has the 8 legacy + 3 consolidation datasets, each with columns + a filename slug", () => {
     const ids = BACKUP_DATASETS.map((d) => d.id);
     expect(ids).toEqual([
       "member_database",
@@ -37,6 +37,9 @@ describe("BACKUP_DATASETS catalog", () => {
       "claims",
       "audit_logs",
       "push_summary",
+      "verified_member_profiles",
+      "member_location_review",
+      "account_profile_coverage",
     ]);
     for (const d of BACKUP_DATASETS) {
       expect(d.columns.length).toBeGreaterThan(0);

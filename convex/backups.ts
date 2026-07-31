@@ -23,6 +23,10 @@ import {
   shapeClaimBackupRow,
   shapeAuditLogBackupRow,
   summarizePushSubscriptions,
+  isVerifiedProfile,
+  buildVerifiedMemberBackupRows,
+  shapeMemberLocationReviewRow,
+  buildAccountProfileCoverageRows,
 } from "../src/lib/backup-export";
 
 // Bounded scan — staging data is small; this caps worst-case work and
@@ -39,6 +43,9 @@ const backupTypeValidator = v.union(
   v.literal("claims"),
   v.literal("audit_logs"),
   v.literal("push_summary"),
+  v.literal("verified_member_profiles"),
+  v.literal("member_location_review"),
+  v.literal("account_profile_coverage"),
 );
 
 type ShapedRow = Record<string, unknown>;
@@ -153,6 +160,153 @@ export const exportPushSummaryBackup = query({
 });
 
 // ---------------------------------------------------------------------------
+// Phase 11B — Verified member consolidation exports (admin-only, read-only)
+// ---------------------------------------------------------------------------
+
+type EnrichmentMap = {
+  databaseByProfileId: Map<string, Record<string, unknown>>;
+  databaseByClerkId: Map<string, Record<string, unknown>>;
+  signedByClerkId: Map<string, Record<string, unknown>>;
+  latestClaimByProfileId: Map<string, Record<string, unknown>>;
+  latestClaimByClerkId: Map<string, Record<string, unknown>>;
+};
+
+async function buildEnrichmentMaps(
+  ctx: import("./_generated/server").QueryCtx,
+): Promise<EnrichmentMap> {
+  const [dbRows, signed, claims] = await Promise.all([
+    ctx.db.query("memberDatabaseRows").take(MAX_BACKUP),
+    ctx.db.query("signedUsers").take(MAX_BACKUP),
+    ctx.db.query("memberClaims").take(MAX_BACKUP),
+  ]);
+
+  const databaseByProfileId = new Map<string, Record<string, unknown>>();
+  const databaseByClerkId = new Map<string, Record<string, unknown>>();
+  for (const row of dbRows) {
+    const p = row as Record<string, unknown>;
+    if (p.matchedProfileId) databaseByProfileId.set(String(p.matchedProfileId), p);
+    if (p.matchedClerkUserId) databaseByClerkId.set(String(p.matchedClerkUserId), p);
+  }
+
+  const signedByClerkId = new Map<string, Record<string, unknown>>();
+  for (const s of signed) {
+    const su = s as Record<string, unknown>;
+    if (su.clerkUserId) signedByClerkId.set(String(su.clerkUserId), su);
+  }
+
+  // Latest claim per profile (and per clerk user) by createdAt.
+  const latestClaimByProfileId = new Map<string, Record<string, unknown>>();
+  const latestClaimByClerkId = new Map<string, Record<string, unknown>>();
+  for (const c of claims) {
+    const claim = c as Record<string, unknown>;
+    const createdAt = Number(claim.createdAt ?? 0);
+    const profileId = claim.profileId ? String(claim.profileId) : undefined;
+    const clerkId = claim.clerkUserId ? String(claim.clerkUserId) : undefined;
+    if (profileId) {
+      const prev = latestClaimByProfileId.get(profileId);
+      if (!prev || Number(prev.createdAt ?? 0) < createdAt) latestClaimByProfileId.set(profileId, claim);
+    }
+    if (clerkId) {
+      const prev = latestClaimByClerkId.get(clerkId);
+      if (!prev || Number(prev.createdAt ?? 0) < createdAt) latestClaimByClerkId.set(clerkId, claim);
+    }
+  }
+
+  return { databaseByProfileId, databaseByClerkId, signedByClerkId, latestClaimByProfileId, latestClaimByClerkId };
+}
+
+function claimFor(maps: EnrichmentMap, profile: Record<string, unknown>) {
+  const byProfile = profile._id ? maps.latestClaimByProfileId.get(String(profile._id)) : undefined;
+  if (byProfile) return byProfile;
+  const clerk = profile.clerkUserId ? String(profile.clerkUserId) : "";
+  return clerk ? maps.latestClaimByClerkId.get(clerk) : undefined;
+}
+
+export const exportVerifiedMemberProfilesBackup = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args): Promise<ExportResult> => {
+    await requireAdmin(ctx, args.adminToken);
+    const profiles = await ctx.db.query("profiles").take(MAX_BACKUP);
+    const maps = await buildEnrichmentMaps(ctx);
+
+    const rows = buildVerifiedMemberBackupRows(profiles, (profile) => {
+      const p = profile as Record<string, unknown>;
+      const id = p._id ? String(p._id) : "";
+      const clerk = p.clerkUserId ? String(p.clerkUserId) : "";
+      const dbRow = maps.databaseByProfileId.get(id) ?? (clerk ? maps.databaseByClerkId.get(clerk) : undefined);
+      const signed = clerk ? maps.signedByClerkId.get(clerk) : undefined;
+      const claim = claimFor(maps, p);
+      return {
+        linkedDatabaseMemberId: dbRow?._id ? String(dbRow._id) : undefined,
+        linkedSignedUserReference: signed?._id ? String(signed._id) : undefined,
+        latestClaimStatus: claim?.status ? String(claim.status) : undefined,
+        latestClaimUpdatedAt: claim?.createdAt as number | undefined,
+        databaseMemberCity: dbRow?.city ? String(dbRow.city) : undefined,
+        databaseMemberProvince: dbRow?.province ? String(dbRow.province) : undefined,
+        locationConflict: Boolean(
+          dbRow &&
+            ((dbRow.city && p.cityOrRegency && dbRow.city !== p.cityOrRegency) ||
+              (dbRow.province && p.province && dbRow.province !== p.province)),
+        ),
+        locationDataStatus: undefined, // derived in the pure shaper
+      };
+    });
+    return result(rows);
+  },
+});
+
+export const exportMemberLocationReviewBackup = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args): Promise<ExportResult> => {
+    await requireAdmin(ctx, args.adminToken);
+    const profiles = await ctx.db.query("profiles").take(MAX_BACKUP);
+    const maps = await buildEnrichmentMaps(ctx);
+
+    const rows = profiles
+      .filter((p) => isVerifiedProfile(p as Record<string, unknown>))
+      .map((profile) => {
+        const p = profile as Record<string, unknown>;
+        const id = p._id ? String(p._id) : "";
+        const clerk = p.clerkUserId ? String(p.clerkUserId) : "";
+        const dbRow = maps.databaseByProfileId.get(id) ?? (clerk ? maps.databaseByClerkId.get(clerk) : undefined);
+        return shapeMemberLocationReviewRow(p, {
+          linkedDatabaseMemberId: dbRow?._id ? String(dbRow._id) : undefined,
+          databaseMemberCity: dbRow?.city ? String(dbRow.city) : undefined,
+          databaseMemberProvince: dbRow?.province ? String(dbRow.province) : undefined,
+          hasCoordinates: false,
+          locationConflict: Boolean(
+            dbRow &&
+              ((dbRow.city && p.cityOrRegency && dbRow.city !== p.cityOrRegency) ||
+                (dbRow.province && p.province && dbRow.province !== p.province)),
+          ),
+        });
+      });
+    return result(rows);
+  },
+});
+
+export const exportAccountProfileCoverageBackup = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args): Promise<ExportResult> => {
+    await requireAdmin(ctx, args.adminToken);
+    const [signedUsers, profiles] = await Promise.all([
+      ctx.db.query("signedUsers").take(MAX_BACKUP),
+      ctx.db.query("profiles").take(MAX_BACKUP),
+    ]);
+
+    const profilesById = new Map<string, Record<string, unknown>>();
+    const profilesByClerkUserId = new Map<string, Record<string, unknown>>();
+    for (const profile of profiles) {
+      const p = profile as Record<string, unknown>;
+      if (p._id) profilesById.set(String(p._id), p);
+      if (p.clerkUserId) profilesByClerkUserId.set(String(p.clerkUserId), p);
+    }
+
+    return result(buildAccountProfileCoverageRows(signedUsers, profilesById, profilesByClerkUserId));
+  },
+});
+
+// ---------------------------------------------------------------------------
 // Counts for the export cards (single round-trip, admin-only)
 // ---------------------------------------------------------------------------
 
@@ -172,6 +326,9 @@ export const getBackupCounts = query({
         ctx.db.query("pushSubscriptions").take(MAX_BACKUP),
       ]);
     const distinctPushUsers = new Set(subs.map((s) => s.clerkUserId)).size;
+    const verifiedProfiles = profiles.filter((p) =>
+      isVerifiedProfile(p as Record<string, unknown>),
+    ).length;
     return {
       member_database: members.length,
       signed_users: signedUsers.length,
@@ -181,6 +338,10 @@ export const getBackupCounts = query({
       claims: claims.length,
       audit_logs: audits.length,
       push_summary: distinctPushUsers,
+      verified_member_profiles: verifiedProfiles,
+      member_location_review: verifiedProfiles,
+      account_profile_coverage: signedUsers.length,
+      verifiedProfileCount: verifiedProfiles,
     };
   },
 });

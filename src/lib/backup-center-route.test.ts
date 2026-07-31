@@ -33,6 +33,9 @@ const EXPORT_FNS = [
   "exportClaimsBackup",
   "exportAuditLogsBackup",
   "exportPushSummaryBackup",
+  "exportVerifiedMemberProfilesBackup",
+  "exportMemberLocationReviewBackup",
+  "exportAccountProfileCoverageBackup",
 ];
 const ADMIN_FNS = [...EXPORT_FNS, "getBackupCounts", "recordBackupExport", "listBackupExports"];
 
@@ -98,8 +101,23 @@ describe("Backup privacy whitelist", () => {
     expect(AUDIT_LOG_COLUMNS).not.toContain("after");
   });
 
-  it("catalog covers exactly the 8 supported datasets", () => {
-    expect(BACKUP_DATASETS.map((d) => d.id)).toHaveLength(8);
-    expect(BACKUP_DATASETS.map((d) => d.id)).toContain("signed_users");
+  it("catalog covers the 8 legacy datasets plus 3 consolidation datasets", () => {
+    const ids = BACKUP_DATASETS.map((d) => d.id);
+    expect(ids).toHaveLength(11);
+    for (const id of [
+      "member_database",
+      "signed_users",
+      "profiles",
+      "rooms",
+      "participants",
+      "claims",
+      "audit_logs",
+      "push_summary",
+      "verified_member_profiles",
+      "member_location_review",
+      "account_profile_coverage",
+    ]) {
+      expect(ids).toContain(id);
+    }
   });
 });

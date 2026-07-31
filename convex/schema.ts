@@ -1454,6 +1454,10 @@ export default defineSchema({
       v.literal("claims"),
       v.literal("audit_logs"),
       v.literal("push_summary"),
+      // Phase 11B — verified member consolidation exports.
+      v.literal("verified_member_profiles"),
+      v.literal("member_location_review"),
+      v.literal("account_profile_coverage"),
     ),
     format: v.literal("csv"),
     status: v.union(v.literal("created"), v.literal("failed")),

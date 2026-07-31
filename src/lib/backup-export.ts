@@ -21,7 +21,21 @@ export type BackupType =
   | "participants"
   | "claims"
   | "audit_logs"
-  | "push_summary";
+  | "push_summary"
+  | "verified_member_profiles"
+  | "member_location_review"
+  | "account_profile_coverage";
+
+/** The Phase 11B consolidation datasets (verified members + map prep). */
+export const CONSOLIDATION_BACKUP_TYPES: readonly BackupType[] = [
+  "verified_member_profiles",
+  "member_location_review",
+  "account_profile_coverage",
+];
+
+export function isConsolidationBackupType(type: BackupType): boolean {
+  return CONSOLIDATION_BACKUP_TYPES.includes(type);
+}
 
 export interface BackupDataset {
   id: BackupType;
@@ -159,6 +173,85 @@ export const PUSH_SUMMARY_COLUMNS = [
   "updatedAt",
 ] as const;
 
+// Phase 11B — Verified Member Profiles (canonical verified member export).
+// One row per canonical verified profile (memberStatus === "verified_member",
+// moderationStatus !== "blocked"), domicile/map-ready, deterministic id
+// linkage only. No coordinates are fabricated — locationDataStatus describes
+// what is actually available.
+export const VERIFIED_MEMBER_COLUMNS = [
+  "profileId",
+  "clerkUserId",
+  "displayName",
+  "ingameNickname",
+  "ingameNicknameDisplay",
+  "mobileLegendId",
+  "mainRole",
+  "secondaryRole",
+  "currentRank",
+  "memberStatus",
+  "isVerified",
+  "verifiedAt",
+  "createdAt",
+  "updatedAt",
+  "linkedDatabaseMemberId",
+  "linkedSignedUserReference",
+  "latestClaimStatus",
+  "latestClaimUpdatedAt",
+  "province",
+  "provinceNormalized",
+  "cityOrRegency",
+  "cityOrRegencyNormalized",
+  "district",
+  "districtNormalized",
+  "databaseMemberCity",
+  "databaseMemberProvince",
+  "locationConflict",
+  "locationDataStatus",
+] as const;
+
+// Phase 11B — Member Location Review (manual review prep for Map placement).
+export const LOCATION_REVIEW_COLUMNS = [
+  "profileId",
+  "displayName",
+  "memberStatus",
+  "province",
+  "provinceNormalized",
+  "cityOrRegency",
+  "cityOrRegencyNormalized",
+  "district",
+  "districtNormalized",
+  "databaseMemberCity",
+  "databaseMemberProvince",
+  "coordinatesAvailable",
+  "linkedSourceAvailable",
+  "missingLocationReason",
+  "locationConflict",
+  "locationDataStatus",
+  "recommendedManualReviewCategory",
+] as const;
+
+// Phase 11B — Account & Profile Coverage (signed users vs profiles).
+// Deterministic id linkage only (clerkUserId / profileId) — never by name.
+export const ACCOUNT_COVERAGE_COLUMNS = [
+  "accountReference",
+  "hasProfile",
+  "profileReference",
+  "profileStatus",
+  "profileCreatedAt",
+  "lastSignedInAt",
+  "appLastOpenedAt",
+  "linkageStatus",
+  "missingProfileReason",
+] as const;
+
+export type LocationDataStatus =
+  | "complete"
+  | "missing_domicile"
+  | "missing_coordinates"
+  | "raw_text_only"
+  | "source_conflict"
+  | "unlinked_source";
+
 export const BACKUP_DATASETS: readonly BackupDataset[] = [
   {
     id: "member_database",
@@ -215,6 +308,27 @@ export const BACKUP_DATASETS: readonly BackupDataset[] = [
     slug: "push-summary",
     description: "Ringkasan langganan push per user (tanpa endpoint/secret).",
     columns: PUSH_SUMMARY_COLUMNS,
+  },
+  {
+    id: "verified_member_profiles",
+    label: "Verified Member Profiles",
+    slug: "verified-members",
+    description: "Member terverifikasi dengan data domisili siap-peta.",
+    columns: VERIFIED_MEMBER_COLUMNS,
+  },
+  {
+    id: "member_location_review",
+    label: "Member Location Review",
+    slug: "verified-member-location-review",
+    description: "Tinjauan kelengkapan domisili member terverifikasi.",
+    columns: LOCATION_REVIEW_COLUMNS,
+  },
+  {
+    id: "account_profile_coverage",
+    label: "Account & Profile Coverage",
+    slug: "account-profile-coverage",
+    description: "Rekonsiliasi akun login vs profil PLP.",
+    columns: ACCOUNT_COVERAGE_COLUMNS,
   },
 ];
 
@@ -347,4 +461,216 @@ export function summarizePushSubscriptions(
     existing.updatedAt = Math.max(existing.updatedAt, updated);
   }
   return [...byUser.values()];
+}
+
+// ---------------------------------------------------------------------------
+// Phase 11B — Canonical verified member profile
+// ---------------------------------------------------------------------------
+
+export const VERIFIED_MEMBER_STATUS = "verified_member";
+
+/** Canonical verified filter: memberStatus === "verified_member" AND not
+ *  moderation-blocked. Never counts pending/rejected/banned as verified. */
+export function isVerifiedProfile(profile: AnyRow): boolean {
+  return (
+    profile.memberStatus === VERIFIED_MEMBER_STATUS &&
+    profile.moderationStatus !== "blocked"
+  );
+}
+
+export interface VerifiedMemberEnrichment {
+  linkedDatabaseMemberId?: string;
+  linkedSignedUserReference?: string;
+  latestClaimStatus?: string;
+  latestClaimUpdatedAt?: number;
+  databaseMemberCity?: string;
+  databaseMemberProvince?: string;
+  locationConflict?: boolean;
+  locationDataStatus?: LocationDataStatus;
+}
+
+/** One row per canonical verified profile — dedupe by profileId so a
+ *  duplicate/joined profile can never yield duplicate verified rows. */
+export function buildVerifiedMemberBackupRows(
+  profiles: readonly AnyRow[],
+  enrich: (profile: AnyRow) => VerifiedMemberEnrichment | undefined,
+): AnyRow[] {
+  const seen = new Set<string>();
+  const rows: AnyRow[] = [];
+  for (const profile of profiles) {
+    if (!isVerifiedProfile(profile)) continue;
+    const id = String(profile._id ?? profile.profileId ?? "");
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const e = enrich(profile) ?? {};
+    rows.push(
+      pickColumns(
+        {
+          ...profile,
+          profileId: id,
+          isVerified: true,
+          verifiedAt: profile.verifiedAt ?? profile.approvedAt ?? profile.updatedAt,
+          linkedDatabaseMemberId: e.linkedDatabaseMemberId,
+          linkedSignedUserReference: e.linkedSignedUserReference,
+          latestClaimStatus: e.latestClaimStatus,
+          latestClaimUpdatedAt: e.latestClaimUpdatedAt,
+          databaseMemberCity: e.databaseMemberCity,
+          databaseMemberProvince: e.databaseMemberProvince,
+          locationConflict: e.locationConflict,
+          locationDataStatus: e.locationDataStatus,
+        },
+        VERIFIED_MEMBER_COLUMNS,
+      ),
+    );
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 11B — Location data status + manual review category
+// ---------------------------------------------------------------------------
+
+export function classifyLocationDataStatus(input: {
+  hasProfileDomicile: boolean;
+  hasProfileNormalized: boolean;
+  hasCoordinates: boolean;
+  hasLinkedSource: boolean;
+  sourceConflict: boolean;
+}): LocationDataStatus {
+  if (input.sourceConflict) return "source_conflict";
+  if (!input.hasProfileDomicile) {
+    return input.hasLinkedSource ? "missing_domicile" : "unlinked_source";
+  }
+  if (!input.hasProfileNormalized) return "raw_text_only";
+  if (!input.hasCoordinates) return "missing_coordinates";
+  return "complete";
+}
+
+const MANUAL_REVIEW_CATEGORY: Record<LocationDataStatus, string> = {
+  complete: "Data lengkap — siap tinjauan peta",
+  missing_domicile: "Perlu melengkapi domisili",
+  missing_coordinates: "Perlu menentukan titik koordinat",
+  raw_text_only: "Perlu normalisasi teks domisili",
+  source_conflict: "Perlu rekonsiliasi sumber data",
+  unlinked_source: "Perlu identifikasi akun / sumber",
+};
+
+export function recommendManualReviewCategory(status: LocationDataStatus): string {
+  return MANUAL_REVIEW_CATEGORY[status];
+}
+
+export interface LocationReviewEnrichment {
+  linkedDatabaseMemberId?: string;
+  databaseMemberCity?: string;
+  databaseMemberProvince?: string;
+  hasCoordinates?: boolean;
+  locationConflict?: boolean;
+  locationDataStatus?: LocationDataStatus;
+}
+
+/** Location review row: coordinates are NEVER fabricated — the review flags
+ *  what is missing and recommends a manual category. */
+export function shapeMemberLocationReviewRow(
+  profile: AnyRow,
+  enrichment: LocationReviewEnrichment = {},
+): AnyRow {
+  const id = String(profile._id ?? profile.profileId ?? "");
+  const hasProfileDomicile = Boolean(
+    profile.province || profile.cityOrRegency || profile.district,
+  );
+  const hasProfileNormalized = Boolean(
+    profile.provinceNormalized ||
+      profile.cityOrRegencyNormalized ||
+      profile.districtNormalized ||
+      enrichment.databaseMemberCity ||
+      enrichment.databaseMemberProvince,
+  );
+  const status =
+    enrichment.locationDataStatus ??
+    classifyLocationDataStatus({
+      hasProfileDomicile,
+      hasProfileNormalized,
+      hasCoordinates: Boolean(enrichment.hasCoordinates),
+      hasLinkedSource: Boolean(enrichment.linkedDatabaseMemberId),
+      sourceConflict: Boolean(enrichment.locationConflict),
+    });
+  return pickColumns(
+    {
+      profileId: id,
+      displayName: profile.displayName ?? profile.whatsappName ?? profile.ingameNickname,
+      memberStatus: profile.memberStatus,
+      province: profile.province,
+      provinceNormalized: profile.provinceNormalized,
+      cityOrRegency: profile.cityOrRegency,
+      cityOrRegencyNormalized: profile.cityOrRegencyNormalized,
+      district: profile.district,
+      districtNormalized: profile.districtNormalized,
+      databaseMemberCity: enrichment.databaseMemberCity,
+      databaseMemberProvince: enrichment.databaseMemberProvince,
+      coordinatesAvailable: Boolean(enrichment.hasCoordinates),
+      linkedSourceAvailable: Boolean(enrichment.linkedDatabaseMemberId),
+      missingLocationReason:
+        status === "unlinked_source"
+          ? "Belum ada tautan akun/sumber"
+          : status === "missing_domicile"
+            ? "Domisili belum diisi"
+            : status === "missing_coordinates"
+              ? "Titik koordinat belum ditentukan"
+              : undefined,
+      locationConflict: enrichment.locationConflict,
+      locationDataStatus: status,
+      recommendedManualReviewCategory: recommendManualReviewCategory(status),
+    },
+    LOCATION_REVIEW_COLUMNS,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 11B — Account & Profile Coverage (deterministic id linkage only)
+// ---------------------------------------------------------------------------
+
+/** One row per signed account, linked to a profile ONLY by clerkUserId /
+ *  profileId — identical display names are never conflated (no name joins). */
+export function buildAccountProfileCoverageRows(
+  signedUsers: readonly AnyRow[],
+  profilesById: ReadonlyMap<string, AnyRow>,
+  profilesByClerkUserId: ReadonlyMap<string, AnyRow>,
+): AnyRow[] {
+  return signedUsers.map((user) => {
+    const accountReference = String(user.clerkUserId ?? user._id ?? "");
+    const profile: AnyRow | undefined =
+      profilesById.get(String(user.profileId ?? "")) ??
+      profilesByClerkUserId.get(accountReference);
+    const hasProfile = profile !== undefined;
+    const row: AnyRow = {
+      accountReference,
+      hasProfile,
+      profileReference: hasProfile ? String(profile._id ?? profile.profileId ?? "") : undefined,
+      profileStatus: hasProfile ? String(profile.memberStatus ?? "") : undefined,
+      profileCreatedAt: hasProfile ? (profile.createdAt as number) : undefined,
+      lastSignedInAt: user.lastSeenAt as number | undefined,
+      appLastOpenedAt: user.appLastOpenedAt as number | undefined,
+      linkageStatus: hasProfile ? "linked" : "unlinked",
+      missingProfileReason: hasProfile
+        ? undefined
+        : "Akun belum memiliki profil PLP (belum dibuat / tidak ditemukan).",
+    };
+    return pickColumns(row, ACCOUNT_COVERAGE_COLUMNS);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 11B — Consolidation filenames (date + time, UTC)
+// ---------------------------------------------------------------------------
+
+/** plp-{slug}-YYYY-MM-DD-HHmm.csv (UTC). Consolidation exports use a richer
+ *  timestamp so repeated daily runs never overwrite each other. */
+export function buildConsolidationBackupFilename(backupType: BackupType, date: Date): string {
+  const slug = getBackupDataset(backupType)?.slug ?? backupType.replace(/_/g, "-");
+  const yyyy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const hh = String(date.getUTCHours()).padStart(2, "0");
+  const min = String(date.getUTCMinutes()).padStart(2, "0");
+  return `plp-${slug}-${yyyy}-${mm}-${dd}-${hh}${min}.csv`;
 }

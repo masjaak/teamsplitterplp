@@ -23,7 +23,7 @@ import {
   maskSpreadsheetId,
   type ServiceAccount,
 } from "../src/lib/sheets-backup";
-import { BACKUP_DATASETS, type BackupType } from "../src/lib/backup-export";
+import { BACKUP_DATASETS } from "../src/lib/backup-export";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 
@@ -225,9 +225,12 @@ export const exportBackupToGoogleSheets = action({
       audit_logs: api.backups.exportAuditLogsBackup,
       push_summary: api.backups.exportPushSummaryBackup,
     } as const;
-    const data = (await ctx.runQuery(exportRefByType[backupType as BackupType], {
-      adminToken,
-    })) as BackupExportResult;
+    const data = (await ctx.runQuery(
+      exportRefByType[backupType as keyof typeof exportRefByType],
+      {
+        adminToken,
+      },
+    )) as BackupExportResult;
 
     // Then verify Sheets is configured (don't run the write if not set up).
     const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
