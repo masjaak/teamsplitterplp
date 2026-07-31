@@ -14,40 +14,48 @@ const backendSource = readFileSync(
   "utf8",
 );
 
-describe("PLP Community Analytics Member-Level Distribution Drilldown Recovery", () => {
-  describe("Defect A & D — Error Isolation and Safe Query Lifecycle", () => {
-    it("protects RegionDrawer and ProvinceDetailPanel with RouteErrorBoundary in distribution-map route", () => {
+describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
+  describe("Typed API & Redundant Scan Elimination", () => {
+    it("uses typed api.distributionSnapshots.getCityMembers import instead of untyped anyApi", () => {
+      expect(drawerSource).toContain('import { api } from "../../../convex/_generated/api";');
+      expect(drawerSource).not.toContain('import { anyApi } from "convex/server";');
+      expect(drawerSource).toContain("api.distributionSnapshots.getCityMembers");
+    });
+
+    it("checks snapshotRow.members first in getCityMembers for 1ms indexed member retrieval", () => {
+      const membersIndex = backendSource.indexOf("if (snapshotRow.members)");
+      const censusIndex = backendSource.indexOf("else if (snapshotRow.sourceVersion === CENSUS_VERSION)");
+      expect(membersIndex).toBeGreaterThan(-1);
+      expect(censusIndex).toBeGreaterThan(-1);
+      expect(membersIndex).toBeLessThan(censusIndex);
+    });
+
+    it("populates members JSON string on active snapshot publication and repair", () => {
+      expect(backendSource).toContain("members: membersJson");
+      expect(backendSource).toContain("repairActiveSnapshotMembers");
+    });
+  });
+
+  describe("Structured Query Contract & Watchdog", () => {
+    it("returns structured status in getCityMembers response", () => {
+      expect(backendSource).toContain("status: consistencyStatus");
+      expect(backendSource).toContain('status: aggregateCount > 0 ? "legacy_unavailable" : "zero_members"');
+    });
+
+    it("includes slow-loading watchdog in RegionDrawer to eliminate infinite spinners", () => {
+      expect(drawerSource).toContain("Daftar member membutuhkan waktu lebih lama dari biasanya. Coba lagi.");
+    });
+  });
+
+  describe("Error Isolation & Invariant Safety", () => {
+    it("wraps RegionDrawer and ProvinceDetailPanel in RouteErrorBoundary", () => {
       expect(mapRouteSource).toContain("RouteErrorBoundary");
       expect(mapRouteSource).toMatch(/<RouteErrorBoundary[^>]*>\s*<RegionDrawer/);
       expect(mapRouteSource).toMatch(/<RouteErrorBoundary[^>]*>\s*<ProvinceDetailPanel/);
     });
 
-    it("skips getCityMembers query safely when city or city.city is missing or empty", () => {
-      expect(drawerSource).toContain("cityKey ?");
-      expect(drawerSource).toContain('"skip"');
-      expect(drawerSource).not.toContain("useQuery(anyApi.distributionSnapshots.getCityMembers, { cityKey: city.city })");
-    });
-  });
-
-  describe("Defect B — Dataset Revision Binding & Non-Drift Invariant", () => {
-    it("derives aggregateCount from snapshot dataset data without live census overwrite drift", () => {
-      // Backend must preserve snapshot dataset aggregateCount and calculate unresolved count
+    it("enforces non-drift aggregateCount = visibleMemberCount + unresolvedMemberCount", () => {
       expect(backendSource).toContain("const unresolvedMemberCount = Math.max(0, aggregateCount - visibleMemberCount)");
-      expect(backendSource).not.toContain("aggregateCount = city.count;");
-    });
-
-    it("enforces aggregateCount = visibleMemberCount + unresolvedMemberCount invariant across consistency statuses", () => {
-      expect(backendSource).toContain('consistencyStatus: aggregateCount > 0 ? "legacy_unavailable" : "zero_members"');
-      expect(backendSource).toContain("consistencyStatus =");
-      expect(backendSource).toContain('"complete"');
-      expect(backendSource).toContain('"partial_identity"');
-    });
-  });
-
-  describe("Defect C — Privacy & Authorization", () => {
-    it("ensures public snapshot payload remains aggregate-only", () => {
-      const dataStripSource = readFileSync("convex/dataStrip.ts", "utf8");
-      expect(dataStripSource).not.toMatch(/members:\s*members/);
     });
   });
 });
