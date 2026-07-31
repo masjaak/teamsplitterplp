@@ -17,6 +17,9 @@ import {
   MEMBER_DATABASE_COLUMNS,
   PUSH_SUMMARY_COLUMNS,
   AUDIT_LOG_COLUMNS,
+  VERIFIED_MEMBER_COLUMNS,
+  LOCATION_REVIEW_COLUMNS,
+  ACCOUNT_COVERAGE_COLUMNS,
 } from "./backup-export";
 
 const ROOT = resolve(__dirname, "..", "..");
@@ -119,5 +122,44 @@ describe("Backup privacy whitelist", () => {
     ]) {
       expect(ids).toContain(id);
     }
+  });
+});
+
+describe("Verified member consolidation (route + backend contract)", () => {
+  it("verified export columns include domicile fields and canonical flags", () => {
+    expect(VERIFIED_MEMBER_COLUMNS).toContain("province");
+    expect(VERIFIED_MEMBER_COLUMNS).toContain("cityOrRegency");
+    expect(VERIFIED_MEMBER_COLUMNS).toContain("isVerified");
+    expect(VERIFIED_MEMBER_COLUMNS).toContain("memberStatus");
+  });
+
+  it("location review columns include manual-review category; no coordinate fabrication", () => {
+    expect(LOCATION_REVIEW_COLUMNS).toContain("recommendedManualReviewCategory");
+    expect(LOCATION_REVIEW_COLUMNS).not.toContain("latitude");
+    expect(LOCATION_REVIEW_COLUMNS).not.toContain("longitude");
+  });
+
+  it("coverage columns use deterministic id linkage, never displayName", () => {
+    expect(ACCOUNT_COVERAGE_COLUMNS).toContain("accountReference");
+    expect(ACCOUNT_COVERAGE_COLUMNS).toContain("profileReference");
+    expect(ACCOUNT_COVERAGE_COLUMNS).not.toContain("displayName");
+  });
+
+  it("route surfaces a Verified Member Profiles card with canonical count copy", () => {
+    expect(routeSrc).toContain("Member Terverifikasi");
+    expect(routeSrc).toContain("verifiedProfileCount");
+    expect(routeSrc).toContain("Export ini berisi data profil dan domisili member");
+  });
+
+  it("route groups exports into domain sections incl. Governance & Audit + Communication", () => {
+    expect(routeSrc).toContain("Members & Accounts");
+    expect(routeSrc).toContain("Community & Competition");
+    expect(routeSrc).toContain("Governance & Audit");
+    expect(routeSrc).toContain("Communication");
+  });
+
+  it("route keeps mobile-scrollable history and per-card error isolation", () => {
+    expect(routeSrc).toContain("overflow-x-auto");
+    expect(routeSrc).toContain("try {");
   });
 });
