@@ -18,6 +18,13 @@ describe("distribution snapshot lifecycle UI", () => {
     expect(adminSource).not.toContain("activateSnapshot(");
   });
 
+  it("only offers publish for canonical drafts and labels legacy rows honestly", () => {
+    expect(adminSource).toContain("s.status === \"draft\" && isCanonical");
+    expect(adminSource).toContain("!isCanonical &&");
+    expect(adminSource).toContain("Legacy draft — tidak bisa dipublish via flow baru.");
+    expect(adminSource).toContain("members (legacy source)");
+  });
+
   it("shows the published freshness timestamp on the public map", () => {
     expect(publicSource).toContain("publishedAt={snapshot.publishedAt}");
     expect(freshnessCard).toContain("Data diperbarui pada");

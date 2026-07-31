@@ -162,33 +162,6 @@ function client() {
   return c;
 }
 
-export interface PublishInput {
-  name: string;
-  uploadedBy: string;
-  totalMembers: number;
-  totalCities: number;
-  totalProvinces: number;
-  coverage: number;
-  data: SnapshotData;
-  /** Raw parsed members. Stored alongside `data` so the public
-   *  dashboard can re-aggregate live with the latest alias /
-   *  province logic — no re-upload needed when the lookup tables
-   *  improve. */
-  members?: import("@/services/excelParser").MemberRow[];
-}
-
-export async function publishSnapshot(input: PublishInput): Promise<string> {
-  const { data, members, ...rest } = input;
-  return await adminMutation<Record<string, unknown>, string>(
-    api.distributionSnapshots.publish,
-    {
-      ...rest,
-      data: JSON.stringify(data),
-      ...(members ? { members: JSON.stringify(members) } : {}),
-    },
-  );
-}
-
 export async function generateSnapshot(
   name: string,
 ): Promise<{ id: string; created: boolean }> {
@@ -201,12 +174,4 @@ export async function publishGeneratedSnapshot(id: string): Promise<void> {
 
 export async function archiveSnapshot(id: string): Promise<void> {
   await adminMutation(api.distributionSnapshots.archive, { id });
-}
-
-export async function activateSnapshot(id: string): Promise<void> {
-  await adminMutation(api.distributionSnapshots.setActive, { id });
-}
-
-export async function deleteSnapshot(id: string): Promise<void> {
-  await adminMutation(api.distributionSnapshots.remove, { id });
 }

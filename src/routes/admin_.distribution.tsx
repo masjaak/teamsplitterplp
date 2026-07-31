@@ -281,6 +281,7 @@ export function CommunityAnalytics() {
           )}
           {snapshots.map((s) => {
             const row = rows?.find((r) => r._id === s.id);
+            const isCanonical = !!s.sourceVersion;
             const verified = s.verifiedMemberCount ?? s.totalMembers;
             return (
               <div key={s.id} className="flex flex-wrap items-center gap-3 p-4">
@@ -299,11 +300,18 @@ export function CommunityAnalytics() {
                     >
                       {s.status}
                     </span>
+                    {!isCanonical && (
+                      <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink-muted)]">
+                        Legacy
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                    {verified} verified · {s.mappableMemberCount ?? s.totalMembers} mappable ·{" "}
+                    {isCanonical
+                      ? `${verified} verified · ${s.mappableMemberCount ?? s.totalMembers} mappable · `
+                      : `${s.totalMembers} members (legacy source) · `}
                     {s.totalCities} cities · {s.totalProvinces} provinces ·{" "}
-                    {s.missingLocationCount ?? 0} missing ·{" "}
+                    {isCanonical ? `${s.missingLocationCount ?? 0} missing · ` : ""}
                     {new Date(s.generatedAt ?? s.uploadedAt).toLocaleDateString("en-GB", {
                       day: "2-digit",
                       month: "short",
@@ -323,7 +331,7 @@ export function CommunityAnalytics() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  {s.status === "draft" ? (
+                  {s.status === "draft" && isCanonical ? (
                     <button
                       onClick={() => onPublish(s.id)}
                       disabled={publishingId === s.id}
@@ -336,6 +344,10 @@ export function CommunityAnalytics() {
                       )}
                       Publish
                     </button>
+                  ) : s.status === "draft" ? (
+                    <span className="text-xs text-[var(--ink-muted)]">
+                      Legacy draft — tidak bisa dipublish via flow baru.
+                    </span>
                   ) : s.status === "active" ? (
                     <button onClick={() => onArchive(s.id)} className="soft-button-secondary gap-1.5">
                       <Archive className="h-3.5 w-3.5" /> Archive

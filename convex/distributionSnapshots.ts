@@ -295,68 +295,11 @@ function parseSnapshotData(value: string | undefined): { cities: unknown[]; prov
   return null;
 }
 
-// Deprecated compatibility endpoint for the previous frontend. New admin
-// clients use generate + publishGenerated so client-supplied member rows are
-// never the canonical snapshot source.
-export const publish = mutation({
-  args: {
-    adminToken: v.string(),
-    name: v.string(),
-    uploadedBy: v.string(),
-    totalMembers: v.number(),
-    totalCities: v.number(),
-    totalProvinces: v.number(),
-    coverage: v.number(),
-    data: v.string(),
-    // Optional raw members JSON. New uploads from the admin form
-    // always include this; older callers (pre-refactor) can still
-    // call the mutation without it for backward compat. When set,
-    // the public dashboard re-aggregates from this field so alias
-    // / parser improvements apply without a re-upload.
-    members: v.optional(v.string()),
-  },
-  handler: async (ctx, a) => {
-    await requireAdmin(ctx, a.adminToken);
-    // Strip out the auth arg before persistence — only the snapshot
-    // payload belongs in the row.
-    const { adminToken: _adminToken, ...rest } = a;
-    void _adminToken;
-    // Only one active snapshot — archive any currently active ones first.
-    for (const r of await activeRows(ctx)) await ctx.db.patch(r._id, { status: "archived" });
-    const now = Date.now();
-    return await ctx.db.insert("distributionSnapshots", {
-      ...rest,
-      status: "active",
-      uploadedAt: now,
-      createdAt: now,
-    });
-  },
-});
-
 export const archive = mutation({
   args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
   handler: async (ctx, { adminToken, id }) => {
     await requireAdmin(ctx, adminToken);
     await ctx.db.patch(id, { status: "archived" });
-    return null;
-  },
-});
-
-export const setActive = mutation({
-  args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
-  handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
-    for (const r of await activeRows(ctx)) await ctx.db.patch(r._id, { status: "archived" });
-    await ctx.db.patch(id, { status: "active", publishedAt: Date.now() });
-    return null;
-  },
-});
-
-export const remove = mutation({
-  args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
-  handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
-    await ctx.db.delete(id);
     return null;
   },
 });
