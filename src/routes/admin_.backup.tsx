@@ -23,7 +23,13 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { toCsv } from "@/lib/member-admin";
-import { BACKUP_DATASETS, buildBackupFilename, type BackupType } from "@/lib/backup-export";
+import {
+  BACKUP_DATASETS,
+  buildBackupFilename,
+  buildConsolidationBackupFilename,
+  isConsolidationBackupType,
+  type BackupType,
+} from "@/lib/backup-export";
 
 export const Route = createFileRoute("/admin_/backup")({
   head: () => ({ meta: [{ title: "Backup Center — Admin" }] }),
@@ -40,7 +46,37 @@ const EXPORT_FN: Record<BackupType, string> = {
   claims: "exportClaimsBackup",
   audit_logs: "exportAuditLogsBackup",
   push_summary: "exportPushSummaryBackup",
+  verified_member_profiles: "exportVerifiedMemberProfilesBackup",
+  member_location_review: "exportMemberLocationReviewBackup",
+  account_profile_coverage: "exportAccountProfileCoverageBackup",
 };
+
+// Domain grouping for the export cards (Phase 11B).
+const BACKUP_SECTIONS: Array<{ title: string; datasetIds: readonly BackupType[] }> = [
+  {
+    title: "Members & Accounts",
+    datasetIds: [
+      "verified_member_profiles",
+      "account_profile_coverage",
+      "member_location_review",
+      "member_database",
+      "signed_users",
+      "profiles",
+    ],
+  },
+  {
+    title: "Community & Competition",
+    datasetIds: ["rooms", "participants"],
+  },
+  {
+    title: "Governance & Audit",
+    datasetIds: ["claims", "audit_logs"],
+  },
+  {
+    title: "Communication",
+    datasetIds: ["push_summary"],
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Gate
@@ -142,7 +178,7 @@ function BackupPanel() {
   const [sheetsBusyType, setSheetsBusyType] = useState<BackupType | null>(null);
 
   const counts = useQuery(anyApi.backups.getBackupCounts, adminToken ? { adminToken } : "skip") as
-    | Record<BackupType, number>
+    | (Record<BackupType, number> & { verifiedProfileCount?: number })
     | undefined;
 
   const sheetsStatus = useQuery(
@@ -186,7 +222,9 @@ function BackupPanel() {
     const dataset = BACKUP_DATASETS.find((d) => d.id === type);
     if (!dataset) return;
     setBusyType(type);
-    const fileName = buildBackupFilename(type, new Date());
+    const fileName = isConsolidationBackupType(type)
+      ? buildConsolidationBackupFilename(type, new Date())
+      : buildBackupFilename(type, new Date());
     try {
       const data = (await convex.query(anyApi.backups[EXPORT_FN[type]], {
         adminToken,
@@ -263,56 +301,91 @@ function BackupPanel() {
         </div>
       </section>
 
-      {/* Export cards */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {BACKUP_DATASETS.map((dataset) => {
-          const count = counts?.[dataset.id];
-          const isBusy = busyType === dataset.id;
-          const isSheetsBusy = sheetsBusyType === dataset.id;
-          const sheetsConfigured = sheetsStatus?.configured === true;
-          return (
-            <section key={dataset.id} className="soft-card flex flex-col p-4">
-              <h2 className="text-sm font-semibold text-[var(--ink)]">{dataset.label}</h2>
-              <p className="mt-1 flex-1 text-xs text-[var(--ink-secondary)]">
-                {dataset.description}
-              </p>
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="text-xs text-[var(--ink-secondary)]">
-                  {counts === undefined
-                    ? "Menghitung…"
-                    : `${count ?? 0} ${dataset.id === "push_summary" || dataset.id === "signed_users" ? "user" : "baris"}`}
-                </span>
-                <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isBusy || !!busyType}
-                    onClick={() => handleExport(dataset.id)}
-                    className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    {isBusy
-                      ? "Menyiapkan…"
-                      : dataset.id === "signed_users"
-                        ? "Export Signed Users CSV"
-                        : "CSV"}
-                  </button>
-                  {sheetsConfigured && (
-                    <button
-                      type="button"
-                      disabled={isSheetsBusy || !!sheetsBusyType}
-                      onClick={() => handleSheetsExport(dataset.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--surface-frame)] disabled:opacity-50"
-                    >
-                      <Sheet className="h-3.5 w-3.5" />
-                      {isSheetsBusy ? "Mengirim…" : "Sheets"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      {/* Verified Member Profiles — priority card */}
+      <section className="mt-5 soft-card border-l-4 border-l-emerald-500 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--ink)]">Member Terverifikasi</h2>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              {BACKUP_DATASETS.find((d) => d.id === "verified_member_profiles")?.description}
+            </p>
+          </div>
+          <span className="text-xs text-[var(--ink-secondary)]">
+            {counts === undefined ? "Menghitung…" : `${counts.verifiedProfileCount ?? 0} member`}
+          </span>
+        </div>
+        <p className="mt-2 rounded-lg bg-[var(--surface-frame)] p-2 text-xs text-[var(--ink-secondary)]">
+          Export ini berisi data profil dan domisili member. Simpan dengan aman dan jangan
+          dibagikan tanpa izin.
+        </p>
+        <button
+          type="button"
+          disabled={busyType !== null}
+          onClick={() => handleExport("verified_member_profiles")}
+          className="soft-button-primary mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5" />
+          {busyType === "verified_member_profiles" ? "Menyiapkan…" : "Export Verified Members CSV"}
+        </button>
+      </section>
+
+      {/* Domain-grouped export cards */}
+      {BACKUP_SECTIONS.map((section) => (
+        <section key={section.title} className="mt-6">
+          <h2 className="text-sm font-semibold text-[var(--ink)]">{section.title}</h2>
+          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {section.datasetIds.map((datasetId) => {
+              const dataset = BACKUP_DATASETS.find((d) => d.id === datasetId);
+              if (!dataset) return null;
+              const count = counts?.[datasetId];
+              const isBusy = busyType === datasetId;
+              const isSheetsBusy = sheetsBusyType === datasetId;
+              const sheetsConfigured = sheetsStatus?.configured === true;
+              return (
+                <section key={dataset.id} className="soft-card flex flex-col p-4">
+                  <h3 className="text-sm font-semibold text-[var(--ink)]">{dataset.label}</h3>
+                  <p className="mt-1 flex-1 text-xs text-[var(--ink-secondary)]">
+                    {dataset.description}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--ink-secondary)]">
+                      {counts === undefined
+                        ? "Menghitung…"
+                        : `${count ?? 0} ${datasetId === "push_summary" || datasetId === "signed_users" ? "user" : "baris"}`}
+                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy || !!busyType}
+                        onClick={() => handleExport(dataset.id)}
+                        className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {isBusy
+                          ? "Menyiapkan…"
+                          : dataset.id === "signed_users"
+                            ? "Export Signed Users CSV"
+                            : "CSV"}
+                      </button>
+                      {sheetsConfigured && (
+                        <button
+                          type="button"
+                          disabled={isSheetsBusy || !!sheetsBusyType}
+                          onClick={() => handleSheetsExport(dataset.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--surface-frame)] disabled:opacity-50"
+                        >
+                          <Sheet className="h-3.5 w-3.5" />
+                          {isSheetsBusy ? "Mengirim…" : "Sheets"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </section>
+      ))}
 
       {/* Google Sheets — disabled note */}
       <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-[var(--hairline)] p-3 text-xs text-[var(--ink-secondary)]">
