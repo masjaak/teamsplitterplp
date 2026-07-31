@@ -813,6 +813,11 @@ function FormatTab({ data }: { data: TournamentData }) {
     (stage) =>
       stage.type === "round_robin" && stage.status === "completed" && stage.config.advancement,
   );
+  const topologyLocked =
+    data.tournament.status === "ongoing" ||
+    data.stages.some((stage) =>
+      ["published", "active", "completed"].includes(stage.status),
+    );
 
   async function save() {
     setBusy(true);
@@ -966,9 +971,20 @@ function FormatTab({ data }: { data: TournamentData }) {
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        {topologyLocked && (
+          <div className="mb-4 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
+            <p className="font-semibold text-[var(--warning)]">
+              Struktur dikunci karena pertandingan sudah berjalan.
+            </p>
+            <p className="mt-1 text-[var(--ink-muted)]">
+              Format, jumlah group, top N, dan seeding tidak bisa diubah selama tournament berjalan
+              atau stage sudah dipublikasikan / selesai.
+            </p>
+          </div>
+        )}
         <div className="grid gap-4 lg:grid-cols-4">
           <Field label="Format Preset" className="lg:col-span-2">
-            <SoftSelect value={preset} onValueChange={setPreset}>
+            <SoftSelect value={preset} onValueChange={setPreset} disabled={topologyLocked}>
               {PRESETS.map(([value, text]) => (
                 <SoftSelectItem key={value} value={value}>
                   {text}
@@ -981,6 +997,7 @@ function FormatTab({ data }: { data: TournamentData }) {
               type="number"
               min={1}
               value={groupCount}
+              disabled={topologyLocked}
               onChange={(event) => setGroupCount(Number(event.target.value))}
             />
           </Field>
@@ -989,6 +1006,7 @@ function FormatTab({ data }: { data: TournamentData }) {
               type="number"
               min={1}
               value={topN}
+              disabled={topologyLocked}
               onChange={(event) => setTopN(Number(event.target.value))}
             />
           </Field>
@@ -998,6 +1016,7 @@ function FormatTab({ data }: { data: TournamentData }) {
               min={1}
               step={2}
               value={bestOf}
+              disabled={topologyLocked}
               onChange={(event) => setBestOf(Number(event.target.value))}
             />
           </Field>
@@ -1007,11 +1026,12 @@ function FormatTab({ data }: { data: TournamentData }) {
               min={1}
               step={2}
               value={finalBestOf}
+              disabled={topologyLocked}
               onChange={(event) => setFinalBestOf(Number(event.target.value))}
             />
           </Field>
           <Field label="Seeding qualifier">
-            <SoftSelect value={seedingMethod} onValueChange={setSeedingMethod}>
+            <SoftSelect value={seedingMethod} onValueChange={setSeedingMethod} disabled={topologyLocked}>
               <SoftSelectItem value="standings">Standings order</SoftSelectItem>
               <SoftSelectItem value="snake">Snake seeding</SoftSelectItem>
               <SoftSelectItem value="manual">Manual adjustment</SoftSelectItem>
@@ -1021,6 +1041,7 @@ function FormatTab({ data }: { data: TournamentData }) {
             <input
               type="checkbox"
               checked={thirdPlace}
+              disabled={topologyLocked}
               onChange={(event) => setThirdPlace(event.target.checked)}
             />
             Third-place match (Single Elimination)
@@ -1037,6 +1058,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                 <span className="text-sm font-semibold">{index + 1}.</span>
                 <SoftSelect
                   value={type}
+                  disabled={topologyLocked}
                   onValueChange={(newValue) =>
                     setCustomTypes((current) =>
                       current.map((item, itemIndex) =>
@@ -1053,7 +1075,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={index === 0}
+                    disabled={index === 0 || topologyLocked}
                     onClick={() => setCustomTypes(move(customTypes, index, index - 1))}
                   >
                     <ArrowUp />
@@ -1061,7 +1083,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={index === customTypes.length - 1}
+                    disabled={index === customTypes.length - 1 || topologyLocked}
                     onClick={() => setCustomTypes(move(customTypes, index, index + 1))}
                   >
                     <ArrowDown />
@@ -1069,7 +1091,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={customTypes.length === 1}
+                    disabled={customTypes.length === 1 || topologyLocked}
                     onClick={() =>
                       setCustomTypes(customTypes.filter((_, itemIndex) => itemIndex !== index))
                     }
@@ -1081,7 +1103,7 @@ function FormatTab({ data }: { data: TournamentData }) {
             ))}
             <Button
               variant="outline"
-              disabled={customTypes.length >= 4}
+              disabled={customTypes.length >= 4 || topologyLocked}
               onClick={() => setCustomTypes([...customTypes, "single_elimination"])}
             >
               <Plus /> Tambah Stage
@@ -1093,7 +1115,7 @@ function FormatTab({ data }: { data: TournamentData }) {
           <Button variant="outline" onClick={runPreview} disabled={busy || !stageToPreview}>
             Preview
           </Button>
-          <Button onClick={save} disabled={busy}>
+          <Button onClick={save} disabled={busy || topologyLocked}>
             <Save /> Simpan Draft
           </Button>
         </div>

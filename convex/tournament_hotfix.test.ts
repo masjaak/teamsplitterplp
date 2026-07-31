@@ -102,7 +102,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
 
     it("no unused variables", () => {
-      expect(bracketMatch).not.toContain("participantMap");
+      expect(bracketMatch).toContain("participantMap.get(");
     });
 
     it("loading settles for empty results", () => {
@@ -191,7 +191,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
 
     it("has Preview Struktur action for configured stage", () => {
-      expect(bracketMatch).toContain("Preview Struktur");
+      expect(bracketMatch).toContain("Refresh Preview");
     });
 
     it("has Generate Stage action after valid preview", () => {
@@ -233,6 +233,61 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
 
     it("stage selector shows stage type from parsed config", () => {
       expect(bracketMatch).toContain("type");
+    });
+  });
+
+  describe("Format Integrity & Simplification Hotfix (Red — missing before implementation)", () => {
+    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+    const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+    const bridge = read("src/lib/tournament-bridge.ts");
+
+    it("round robin stage uses dedicated schedule/grid renderer", () => {
+      expect(bracketMatch).toContain("renderRoundRobinBoard");
+    });
+
+    it("round robin renders standings table", () => {
+      expect(bracketMatch).toContain("Standings");
+    });
+
+    it("bye node never falls back to Team label", () => {
+      expect(bridge).not.toContain('byeTeamName: ""');
+    });
+
+    it("bye node carries advancing participant name", () => {
+      expect(bridge).toContain("byeTeamName: advancingName");
+    });
+
+    it("locked topology disables config controls early", () => {
+      expect(detail).toContain("topologyLocked");
+    });
+
+    it("lock reason shown for running structure", () => {
+      expect(detail).toContain("Struktur dikunci karena pertandingan sudah berjalan.");
+    });
+
+    it("has Generate Struktur primary action", () => {
+      expect(bracketMatch).toContain("Generate Struktur");
+    });
+
+    it("has Publish & Aktifkan combined action", () => {
+      expect(bracketMatch).toContain("Publish & Aktifkan");
+    });
+
+    it("has Publish Saja secondary action", () => {
+      expect(bracketMatch).toContain("Publish Saja");
+    });
+
+    it("partial publish/start recovery offers Aktifkan Stage", () => {
+      expect(bracketMatch).toContain("Aktifkan Stage");
+    });
+
+    it("large round robin match count shows operational warning", () => {
+      expect(bracketMatch).toContain("akan menghasilkan");
+    });
+
+    it("auto preview runs debounced without manual step", () => {
+      expect(bracketMatch).toContain("previewTournamentStage");
+      expect(bracketMatch).toContain("setTimeout");
     });
   });
 

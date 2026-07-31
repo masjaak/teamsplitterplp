@@ -38,6 +38,7 @@ export function tournamentMatchesToBracketRows(
     const teamAName = m.participantAId ? (participantMap.get(m.participantAId) ?? "TBD") : "";
     const teamBName = m.participantBId ? (participantMap.get(m.participantBId) ?? "TBD") : "";
     const isBye = !m.participantAId || !m.participantBId;
+    const advancingName = isBye ? teamAName || teamBName || "Pemain belum ditentukan" : "";
     const winnerTeamName = m.winnerParticipantId
       ? (participantMap.get(m.winnerParticipantId) ?? undefined)
       : undefined;
@@ -56,7 +57,7 @@ export function tournamentMatchesToBracketRows(
       teamBScore: m.scoreB,
       winnerTeamName,
       loserTeamName,
-      byeTeamName: "",
+      byeTeamName: advancingName,
       status: isBye ? "Bye" : m.status === "finished" ? "Finished" : "Upcoming",
       nextMatchId: m.nextMatchKey ?? undefined,
       nextSlot: m.nextSlot ?? undefined,
