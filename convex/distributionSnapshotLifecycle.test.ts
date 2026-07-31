@@ -86,7 +86,7 @@ describe("canonical distribution snapshot lifecycle", () => {
   it("generates a sanitized draft from the canonical location projection", async () => {
     const { t, oldSnapshotId } = await seed();
 
-    const id = await t.mutation(api.distributionSnapshots.generate, {
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
       adminToken: ADMIN_TOKEN,
       name: "Canonical draft",
       uploadedBy: "Admin Fixture",
@@ -125,7 +125,7 @@ describe("canonical distribution snapshot lifecycle", () => {
         uploadedBy: "Nope",
       }),
     ).rejects.toThrow("Akses admin ditolak");
-    const id = await t.mutation(api.distributionSnapshots.generate, {
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
       adminToken: ADMIN_TOKEN,
       name: "Publish me",
       uploadedBy: "Admin Fixture",
@@ -154,7 +154,7 @@ describe("canonical distribution snapshot lifecycle", () => {
 
   it("returns safe freshness metadata and matching canonical aggregates", async () => {
     const { t } = await seed();
-    const id = await t.mutation(api.distributionSnapshots.generate, {
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
       adminToken: ADMIN_TOKEN,
       name: "Fresh snapshot",
       uploadedBy: "Admin Fixture",
@@ -183,7 +183,7 @@ describe("canonical distribution snapshot lifecycle", () => {
 
   it("marks the published aggregate outdated after an approved canonical location changes", async () => {
     const { t, profileId } = await seed();
-    const id = await t.mutation(api.distributionSnapshots.generate, {
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
       adminToken: ADMIN_TOKEN,
       name: "Soon outdated",
       uploadedBy: "Admin Fixture",
@@ -224,8 +224,10 @@ describe("canonical distribution snapshot lifecycle", () => {
       adminToken: ADMIN_TOKEN,
     });
     expect(adminRows.find((row) => row.name === "Private draft")).toMatchObject({
-      liveTotalMembers: 1,
-      deltaMembers: 0,
+      liveVerifiedMembers: 1,
+      liveMappableMembers: 1,
+      deltaVerifiedMembers: 0,
+      deltaMappableMembers: 0,
       freshnessStatus: "fresh",
     });
   });

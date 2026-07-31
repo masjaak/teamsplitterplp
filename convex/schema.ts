@@ -392,6 +392,27 @@ export default defineSchema({
     sourceUpdatedAt: v.optional(v.number()),
     unknownLocationCount: v.optional(v.number()),
     sourceDiagnostics: v.optional(v.string()),
+    // Canonical census metrics. All optional + additive so legacy snapshots
+    // (and snapshots generated before the census resolver shipped) keep
+    // validating and remain readable. New snapshots always populate them.
+    sourceVersion: v.optional(v.string()),
+    sourceFingerprint: v.optional(v.string()),
+    generatedBy: v.optional(v.string()),
+    signedUserCount: v.optional(v.number()),
+    profileCount: v.optional(v.number()),
+    verifiedMemberCount: v.optional(v.number()),
+    mappableMemberCount: v.optional(v.number()),
+    missingLocationCount: v.optional(v.number()),
+    rawOnlyLocationCount: v.optional(v.number()),
+    profileLocationCount: v.optional(v.number()),
+    importedFallbackCount: v.optional(v.number()),
+    conflictCount: v.optional(v.number()),
+    excludedPendingCount: v.optional(v.number()),
+    excludedNeedsReviewCount: v.optional(v.number()),
+    excludedRejectedCount: v.optional(v.number()),
+    excludedBannedCount: v.optional(v.number()),
+    excludedBlockedCount: v.optional(v.number()),
+    excludedUnclassifiedCount: v.optional(v.number()),
     createdAt: v.number(),
   }).index("by_status", ["status"]),
 

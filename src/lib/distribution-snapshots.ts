@@ -26,6 +26,18 @@ export interface DistributionSnapshot {
   publishedAt?: number;
   sourceMemberCount?: number;
   freshnessStatus?: "fresh" | "outdated" | "unknown";
+  sourceVersion?: string;
+  sourceFingerprint?: string;
+  generatedBy?: string;
+  signedUserCount?: number;
+  profileCount?: number;
+  verifiedMemberCount?: number;
+  mappableMemberCount?: number;
+  missingLocationCount?: number;
+  rawOnlyLocationCount?: number;
+  profileLocationCount?: number;
+  importedFallbackCount?: number;
+  conflictCount?: number;
   data: SnapshotData;
   /** Parsed raw rows. Set when the snapshot was published with the
    *  long-term refactor in place; null on legacy snapshots. The
@@ -51,8 +63,33 @@ export interface SnapshotRow {
   sourceUpdatedAt?: number;
   unknownLocationCount?: number;
   sourceDiagnostics?: string;
-  liveTotalMembers?: number;
-  deltaMembers?: number;
+  sourceVersion?: string;
+  sourceFingerprint?: string;
+  generatedBy?: string;
+  signedUserCount?: number;
+  profileCount?: number;
+  verifiedMemberCount?: number;
+  mappableMemberCount?: number;
+  missingLocationCount?: number;
+  rawOnlyLocationCount?: number;
+  profileLocationCount?: number;
+  importedFallbackCount?: number;
+  conflictCount?: number;
+  excludedPendingCount?: number;
+  excludedNeedsReviewCount?: number;
+  excludedRejectedCount?: number;
+  excludedBannedCount?: number;
+  excludedBlockedCount?: number;
+  excludedUnclassifiedCount?: number;
+  liveSignedUserCount?: number;
+  liveProfileCount?: number;
+  liveVerifiedMembers?: number;
+  liveMappableMembers?: number;
+  deltaVerifiedMembers?: number | null;
+  deltaMappableMembers?: number | null;
+  deltaCities?: number | null;
+  deltaProvinces?: number | null;
+  deltaMissingLocation?: number | null;
   freshnessStatus?: "fresh" | "outdated" | "unknown";
   /** Raw members JSON, populated for snapshots published with the
    *  long-term refactor in place. Legacy snapshots leave this
@@ -102,6 +139,18 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
     publishedAt: r.publishedAt,
     sourceMemberCount: r.sourceMemberCount,
     freshnessStatus: r.freshnessStatus,
+    sourceVersion: r.sourceVersion,
+    sourceFingerprint: r.sourceFingerprint,
+    generatedBy: r.generatedBy,
+    signedUserCount: r.signedUserCount,
+    profileCount: r.profileCount,
+    verifiedMemberCount: r.verifiedMemberCount,
+    mappableMemberCount: r.mappableMemberCount,
+    missingLocationCount: r.missingLocationCount,
+    rawOnlyLocationCount: r.rawOnlyLocationCount,
+    profileLocationCount: r.profileLocationCount,
+    importedFallbackCount: r.importedFallbackCount,
+    conflictCount: r.conflictCount,
     data,
     members,
   };
@@ -140,8 +189,10 @@ export async function publishSnapshot(input: PublishInput): Promise<string> {
   );
 }
 
-export async function generateSnapshot(name: string, uploadedBy: string): Promise<string> {
-  return await adminMutation(api.distributionSnapshots.generate, { name, uploadedBy });
+export async function generateSnapshot(
+  name: string,
+): Promise<{ id: string; created: boolean }> {
+  return await adminMutation(api.distributionSnapshots.generate, { name });
 }
 
 export async function publishGeneratedSnapshot(id: string): Promise<void> {

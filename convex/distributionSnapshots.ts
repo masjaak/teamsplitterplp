@@ -2,16 +2,30 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx, type MutationCtx } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { toAdminDistributionSnapshot, toPublicDistributionSnapshot } from "./dataStrip";
-import { getCanonicalMemberDistribution } from "./memberDistributionProjection";
+import {
+  CENSUS_VERSION,
+  censusSummary,
+  getCanonicalCommunityCensus,
+  type CommunityCensus,
+} from "./communityCensus";
 
 type SnapshotRow = Record<string, unknown> & {
   _id: import("./_generated/dataModel").Id<"distributionSnapshots">;
   status: string;
   uploadedAt: number;
+  totalCities?: number;
+  totalProvinces?: number;
   generatedAt?: number;
   publishedAt?: number;
   sourceMemberCount?: number;
   sourceUpdatedAt?: number;
+  sourceVersion?: string;
+  sourceFingerprint?: string;
+  verifiedMemberCount?: number;
+  mappableMemberCount?: number;
+  signedUserCount?: number;
+  profileCount?: number;
+  missingLocationCount?: number;
 };
 
 async function activeRows(ctx: QueryCtx | MutationCtx) {
@@ -25,32 +39,34 @@ function sortTime(row: SnapshotRow) {
   return row.publishedAt ?? row.generatedAt ?? row.uploadedAt;
 }
 
-function freshnessStatus(
-  row: SnapshotRow,
-  live: { totalMembers: number; latestSourceUpdatedAt: number },
-) {
-  // Explicit rule: a generated snapshot is outdated when either the canonical
-  // population differs or a canonical source row changed after generation.
-  // Legacy rows lack source metadata and therefore report "unknown".
-  if (row.sourceMemberCount === undefined || row.sourceUpdatedAt === undefined) return "unknown";
-  return row.sourceMemberCount === live.totalMembers &&
-    row.sourceUpdatedAt >= live.latestSourceUpdatedAt
+/** A snapshot is fresh only when it was generated from the same canonical
+ *  census contract AND still matches the live verified population. Legacy
+ *  rows (no census sourceVersion) report "unknown" — we never claim they
+ *  derive from verified profiles without evidence. */
+function freshnessStatus(row: SnapshotRow, census: CommunityCensus) {
+  if (
+    row.sourceVersion !== CENSUS_VERSION ||
+    row.sourceMemberCount === undefined ||
+    row.sourceUpdatedAt === undefined
+  ) {
+    return "unknown";
+  }
+  return row.sourceMemberCount === census.verifiedMemberCount &&
+    row.sourceUpdatedAt >= census.latestSourceUpdatedAt
     ? "fresh"
     : "outdated";
 }
 
-function canonicalSnapshotData(
-  distribution: Awaited<ReturnType<typeof getCanonicalMemberDistribution>>,
-) {
+function censusSnapshotData(census: CommunityCensus) {
   return JSON.stringify({
-    cities: distribution.provinces.flatMap((province) =>
+    cities: census.provinces.flatMap((province) =>
       province.cities.map((city) => ({
         city: city.city,
         province: province.province,
         count: city.count,
       })),
     ),
-    provinces: distribution.provinces.map((province) => ({
+    provinces: census.provinces.map((province) => ({
       province: province.province,
       count: province.count,
     })),
@@ -67,10 +83,10 @@ export const getActive = query({
     const rows = (await activeRows(ctx)) as SnapshotRow[];
     rows.sort((a, b) => sortTime(b) - sortTime(a));
     if (!rows[0]) return null;
-    const live = await getCanonicalMemberDistribution(ctx);
+    const census = await getCanonicalCommunityCensus(ctx);
     return {
       ...toPublicDistributionSnapshot(rows[0]),
-      freshnessStatus: freshnessStatus(rows[0], live),
+      freshnessStatus: freshnessStatus(rows[0], census),
     };
   },
 });
@@ -90,17 +106,51 @@ export const listAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdmin(ctx, adminToken);
-    const [rows, live] = await Promise.all([
+    const [rows, census] = await Promise.all([
       ctx.db.query("distributionSnapshots").collect() as Promise<SnapshotRow[]>,
-      getCanonicalMemberDistribution(ctx),
+      getCanonicalCommunityCensus(ctx),
     ]);
     rows.sort((a, b) => sortTime(b) - sortTime(a));
-    return rows.map((row) => ({
-      ...toAdminDistributionSnapshot(row),
-      liveTotalMembers: live.totalMembers,
-      deltaMembers: live.totalMembers - (row.sourceMemberCount ?? row.totalMembers as number),
-      freshnessStatus: freshnessStatus(row, live),
-    }));
+    return rows.map((row) => {
+      // Deltas only make sense when comparing the same metric. Census rows
+      // store the full breakdown; legacy rows cannot produce a comparable
+      // delta and report null instead of a fabricated 0.
+      const comparable =
+        row.sourceVersion === CENSUS_VERSION &&
+        row.mappableMemberCount !== undefined &&
+        row.verifiedMemberCount !== undefined;
+      return {
+        ...toAdminDistributionSnapshot(row),
+        liveSignedUserCount: census.signedUserCount,
+        liveProfileCount: census.profileCount,
+        liveVerifiedMembers: census.verifiedMemberCount,
+        liveMappableMembers: census.mappableMemberCount,
+        deltaVerifiedMembers: comparable ? census.verifiedMemberCount - row.verifiedMemberCount! : null,
+        deltaMappableMembers: comparable ? census.mappableMemberCount - row.mappableMemberCount! : null,
+        deltaCities:
+          comparable && row.totalCities !== undefined ? census.totalCities - row.totalCities : null,
+        deltaProvinces:
+          comparable && row.totalProvinces !== undefined
+            ? census.totalProvinces - row.totalProvinces
+            : null,
+        deltaMissingLocation:
+          comparable && row.missingLocationCount !== undefined
+            ? census.missingLocationCount - row.missingLocationCount
+            : null,
+        freshnessStatus: freshnessStatus(row, census),
+      };
+    });
+  },
+});
+
+/** Live census preview for the Community Analytics page — aggregates only,
+ *  never member-level rows. */
+export const getLiveCensus = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const census = await getCanonicalCommunityCensus(ctx);
+    return censusSummary(census);
   },
 });
 
@@ -112,37 +162,80 @@ export const generate = mutation({
   args: {
     adminToken: v.string(),
     name: v.string(),
-    uploadedBy: v.string(),
+    uploadedBy: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, name, uploadedBy }) => {
-    await requireAdmin(ctx, adminToken);
+    const session = await requireAdmin(ctx, adminToken);
+    void uploadedBy; // actor is always server-derived from the admin session
     const now = Date.now();
-    const distribution = await getCanonicalMemberDistribution(ctx, now);
-    return await ctx.db.insert("distributionSnapshots", {
-      name: name.trim() || "Canonical Member Distribution",
+    const census = await getCanonicalCommunityCensus(ctx, now);
+    const actor = session.label ?? "admin";
+    const title = name.trim() || "Canonical Community Census";
+
+    // Idempotent generation: a draft with the same title AND identical source
+    // fingerprint already exists → return it. A changed source legitimately
+    // creates a new revision; the fingerprint makes retries safe.
+    const existingDraft = await ctx.db
+      .query("distributionSnapshots")
+      .withIndex("by_status", (q) => q.eq("status", "draft"))
+      .collect();
+    const match = existingDraft.find(
+      (row) => row.name === title && row.sourceFingerprint === census.sourceFingerprint,
+    );
+    if (match) return { id: match._id, created: false };
+
+    const id = await ctx.db.insert("distributionSnapshots", {
+      name: title,
       status: "draft",
-      uploadedBy,
+      uploadedBy: actor,
       uploadedAt: now,
-      totalMembers: distribution.totalMembers,
-      totalCities: distribution.totalCities,
-      totalProvinces: distribution.totalProvinces,
-      coverage: distribution.coverage,
-      data: canonicalSnapshotData(distribution),
+      totalMembers: census.mappableMemberCount,
+      totalCities: census.totalCities,
+      totalProvinces: census.totalProvinces,
+      coverage: census.verifiedMemberCount
+        ? Number(((census.mappableMemberCount / census.verifiedMemberCount) * 100).toFixed(2))
+        : 0,
+      data: censusSnapshotData(census),
       generatedAt: now,
-      sourceMemberCount: distribution.totalMembers,
-      sourceUpdatedAt: distribution.latestSourceUpdatedAt,
-      unknownLocationCount: distribution.unknownLocationCount,
+      sourceMemberCount: census.verifiedMemberCount,
+      sourceUpdatedAt: census.latestSourceUpdatedAt,
+      unknownLocationCount: census.missingLocationCount,
+      sourceVersion: census.version,
+      sourceFingerprint: census.sourceFingerprint,
+      generatedBy: actor,
+      signedUserCount: census.signedUserCount,
+      profileCount: census.profileCount,
+      verifiedMemberCount: census.verifiedMemberCount,
+      mappableMemberCount: census.mappableMemberCount,
+      missingLocationCount: census.missingLocationCount,
+      rawOnlyLocationCount: census.rawOnlyLocationCount,
+      profileLocationCount: census.profileLocationCount,
+      importedFallbackCount: census.importedFallbackCount,
+      conflictCount: census.conflictCount,
+      excludedPendingCount: census.excludedPendingCount,
+      excludedNeedsReviewCount: census.excludedNeedsReviewCount,
+      excludedRejectedCount: census.excludedRejectedCount,
+      excludedBannedCount: census.excludedBannedCount,
+      excludedBlockedCount: census.excludedBlockedCount,
+      excludedUnclassifiedCount: census.excludedUnclassifiedCount,
       sourceDiagnostics: JSON.stringify({
-        totalClaimed: distribution.totalClaimed,
-        totalUnclaimed: distribution.totalUnclaimed,
-        profileLocations: distribution.resolvedProfileLocationCount,
-        importedLocations: distribution.importedLocationCount,
-        ambiguousLinks: distribution.ambiguousLinkCount,
-        duplicatesSuppressed: distribution.duplicateSuppressedCount,
-        capped: distribution.capped,
+        signedUsersWithoutProfile: census.signedUsersWithoutProfile,
+        profilesWithoutSignedUserLink: census.profilesWithoutSignedUserLink,
+        profileLocations: census.profileLocationCount,
+        importedLocations: census.importedFallbackCount,
+        rawOnlyLocations: census.rawOnlyLocationCount,
+        missingLocations: census.missingLocationCount,
+        conflicts: census.conflictCount,
+        excludedPending: census.excludedPendingCount,
+        excludedNeedsReview: census.excludedNeedsReviewCount,
+        excludedRejected: census.excludedRejectedCount,
+        excludedBanned: census.excludedBannedCount,
+        excludedBlocked: census.excludedBlockedCount,
+        excludedUnclassified: census.excludedUnclassifiedCount,
       }),
       createdAt: now,
     });
+    return { id, created: true };
   },
 });
 
@@ -154,6 +247,29 @@ export const publishGenerated = mutation({
     if (!target || target.status !== "draft") {
       throw new ConvexError("Snapshot draft tidak ditemukan.");
     }
+    // Publish validation: the selected draft must be a consistent census
+    // snapshot. Legacy/corrupt rows are rejected instead of being promoted.
+    // Publishing uses the immutable draft the admin chose — it never
+    // regenerates and never requires the draft to equal live.
+    const comparable = target.sourceVersion === CENSUS_VERSION;
+    if (comparable) {
+      const verified = target.verifiedMemberCount as number | undefined;
+      const mappable = target.mappableMemberCount as number | undefined;
+      if (verified === undefined || mappable === undefined) {
+        throw new ConvexError("Snapshot draft tidak valid: metrik census tidak lengkap.");
+      }
+      if (verified < 0 || mappable < 0 || mappable > verified) {
+        throw new ConvexError("Snapshot draft tidak valid: agregat census inkonsisten.");
+      }
+      const parsed = parseSnapshotData(target.data);
+      if (
+        !parsed ||
+        target.totalCities !== parsed.cities.length ||
+        target.totalProvinces !== parsed.provinces.length
+      ) {
+        throw new ConvexError("Snapshot draft tidak valid: agregat lokasi tidak konsisten.");
+      }
+    }
     for (const row of await activeRows(ctx)) {
       await ctx.db.patch(row._id, { status: "archived" });
     }
@@ -161,6 +277,23 @@ export const publishGenerated = mutation({
     return null;
   },
 });
+
+function parseSnapshotData(value: string | undefined): { cities: unknown[]; provinces: unknown[] } | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    if (
+      parsed &&
+      Array.isArray(parsed.cities) &&
+      Array.isArray(parsed.provinces)
+    ) {
+      return { cities: parsed.cities, provinces: parsed.provinces };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 // Deprecated compatibility endpoint for the previous frontend. New admin
 // clients use generate + publishGenerated so client-supplied member rows are
