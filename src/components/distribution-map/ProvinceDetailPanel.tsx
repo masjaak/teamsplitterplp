@@ -193,19 +193,31 @@ export function ProvinceDetailPanel({ stat, cities, onClose }: ProvinceDetailPan
                   <p className="mb-2 text-sm font-semibold text-[var(--ink)]">
                     {members.length} members
                   </p>
-                  <ul className="space-y-1">
-                    {members.slice(0, MAX_RENDER).map((m, i) => (
-                      <li
-                        key={`${m}-${i}`}
-                        className="rounded-[10px] px-3 py-1.5 text-sm text-[var(--ink-secondary)] odd:bg-black/[0.02]"
-                      >
-                        {m}
-                      </li>
-                    ))}
-                  </ul>
-                  {members.length > MAX_RENDER && (
-                    <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                      Showing first {MAX_RENDER} of {members.length}.
+                  {members.length > 0 ? (
+                    <>
+                      <ul className="space-y-1">
+                        {members.slice(0, MAX_RENDER).map((m, i) => (
+                          <li
+                            key={`${m}-${i}`}
+                            className="rounded-[10px] px-3 py-1.5 text-sm text-[var(--ink-secondary)] odd:bg-black/[0.02]"
+                          >
+                            {m}
+                          </li>
+                        ))}
+                      </ul>
+                      {members.length > MAX_RENDER && (
+                        <p className="mt-2 text-xs text-[var(--ink-muted)]">
+                          Showing first {MAX_RENDER} of {members.length}.
+                        </p>
+                      )}
+                    </>
+                  ) : stat.members > 0 ? (
+                    <p className="text-sm text-[var(--ink-muted)]">
+                      Daftar member tidak tersedia untuk snapshot lama ini.
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[var(--ink-muted)]">
+                      Belum ada member terpetakan di provinsi ini.
                     </p>
                   )}
                 </div>

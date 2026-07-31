@@ -30,4 +30,16 @@ describe("distribution snapshot lifecycle UI", () => {
     expect(freshnessCard).toContain("Data diperbarui pada");
     expect(freshnessCard).toContain('timeZone: "Asia/Jakarta"');
   });
+
+  it("handles complete, partial, legacy unavailable, and zero member states in RegionDrawer", () => {
+    const drawerSource = readFileSync(
+      "src/components/distribution-map/RegionDrawer.tsx",
+      "utf8",
+    );
+    expect(drawerSource).toContain("distributionSnapshots.getCityMembers");
+    expect(drawerSource).toContain("displayMembers.length > 0");
+    expect(drawerSource).toContain("Daftar member tidak tersedia untuk snapshot lama ini.");
+    expect(drawerSource).toContain("Belum ada member terpetakan di kota ini.");
+    expect(drawerSource).toContain("member belum memiliki identitas tampilan yang valid.");
+  });
 });
