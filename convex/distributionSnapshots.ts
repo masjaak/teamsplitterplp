@@ -209,7 +209,25 @@ export const getCityMembers = query({
 
     let visibleNames: string[] = [];
 
-    if (snapshotRow.sourceVersion === CENSUS_VERSION) {
+    if (snapshotRow.members) {
+      let memberRows: Array<{ name: string; city: string; province: string; cityKey?: string }> = [];
+      try {
+        memberRows = JSON.parse(snapshotRow.members);
+      } catch {
+        memberRows = [];
+      }
+
+      const cityMemberRows = memberRows.filter((m) => {
+        const k = m.cityKey ?? (m.city ? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() : "");
+        return k === keyNorm;
+      });
+
+      visibleNames = cityMemberRows.map((m) => m.name).filter(Boolean);
+      if (cityMemberRows.length > 0 && cityMemberRows[0]) {
+        if (cityMemberRows[0].city) cityLabel = cityMemberRows[0].city;
+        if (cityMemberRows[0].province) provinceLabel = cityMemberRows[0].province;
+      }
+    } else if (snapshotRow.sourceVersion === CENSUS_VERSION) {
       const census = await getCanonicalCommunityCensus(ctx);
       for (const province of census.provinces) {
         for (const city of province.cities) {
@@ -224,22 +242,9 @@ export const getCityMembers = query({
           }
         }
       }
-    } else if (snapshotRow.members) {
-      let memberRows: Array<{ name: string; city: string; province: string; cityKey?: string }> = [];
-      try {
-        memberRows = JSON.parse(snapshotRow.members);
-      } catch {
-        memberRows = [];
-      }
-
-      const cityMemberRows = memberRows.filter((m) => {
-        const k = m.cityKey ?? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-        return k === keyNorm;
-      });
-
-      visibleNames = cityMemberRows.map((m) => m.name).filter(Boolean);
     } else {
       return {
+        status: aggregateCount > 0 ? "legacy_unavailable" : "zero_members",
         city: cityLabel,
         province: provinceLabel,
         aggregateCount,
@@ -261,6 +266,7 @@ export const getCityMembers = query({
           : "complete";
 
     return {
+      status: consistencyStatus,
       city: cityLabel,
       province: provinceLabel,
       aggregateCount,
@@ -358,6 +364,31 @@ export const generate = mutation({
   },
 });
 
+export const repairActiveSnapshotMembers = mutation({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdmin(ctx, adminToken);
+    const active = await activeRows(ctx);
+    if (active.length === 0) return { repaired: false, reason: "No active snapshot" };
+
+    const census = await getCanonicalCommunityCensus(ctx);
+    const memberRows = censusSnapshotMemberRows(census);
+    const membersJson = JSON.stringify(memberRows);
+
+    let count = 0;
+    for (const row of active) {
+      if (!row.members || row.members !== membersJson) {
+        await ctx.db.patch(row._id, {
+          members: membersJson,
+          sourceVersion: CENSUS_VERSION,
+        });
+        count++;
+      }
+    }
+    return { repaired: true, count };
+  },
+});
+
 export const publishGenerated = mutation({
   args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
   handler: async (ctx, { adminToken, id }) => {
@@ -389,10 +420,13 @@ export const publishGenerated = mutation({
         throw new ConvexError("Snapshot draft tidak valid: agregat lokasi tidak konsisten.");
       }
     }
+    const census = await getCanonicalCommunityCensus(ctx);
+    const membersJson = JSON.stringify(censusSnapshotMemberRows(census));
+
     for (const row of await activeRows(ctx)) {
       await ctx.db.patch(row._id, { status: "archived" });
     }
-    await ctx.db.patch(id, { status: "active", publishedAt: Date.now() });
+    await ctx.db.patch(id, { status: "active", publishedAt: Date.now(), members: membersJson });
     return null;
   },
 });
