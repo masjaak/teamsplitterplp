@@ -31,6 +31,7 @@ import { RegionComparison } from "@/components/distribution-map/RegionComparison
 import { LegendTable } from "@/components/distribution-map/LegendTable";
 import { ProvinceDetailPanel } from "@/components/distribution-map/ProvinceDetailPanel";
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 
 const DistributionMap = lazy(() =>
@@ -296,8 +297,12 @@ function DashboardPage() {
         )}
       </div>
 
-      <ProvinceDetailPanel stat={province} cities={cities} onClose={() => setProvince(null)} />
-      <RegionDrawer city={drawerCity} onClose={() => setDrawerCity(null)} />
+      <RouteErrorBoundary label="Province Detail Panel">
+        <ProvinceDetailPanel stat={province} cities={cities} onClose={() => setProvince(null)} />
+      </RouteErrorBoundary>
+      <RouteErrorBoundary label="Region Drawer">
+        <RegionDrawer city={drawerCity} datasetId={row?._id} onClose={() => setDrawerCity(null)} />
+      </RouteErrorBoundary>
     </main>
   );
 }

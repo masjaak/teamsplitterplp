@@ -6,13 +6,19 @@ import { type CityData, getMarkerColor } from "@/services/locationAggregator";
 
 interface RegionDrawerProps {
   city: CityData | null;
+  datasetId?: string;
   onClose: () => void;
 }
 
-export function RegionDrawer({ city, onClose }: RegionDrawerProps) {
+export function RegionDrawer({ city, datasetId, onClose }: RegionDrawerProps) {
+  const cityKey =
+    city && typeof city.city === "string" && city.city.trim().length > 0
+      ? city.city.trim()
+      : null;
+
   const queryResult = useQuery(
     anyApi.distributionSnapshots.getCityMembers,
-    city ? { cityKey: city.city } : "skip",
+    cityKey ? { cityKey, datasetId: datasetId as any } : "skip",
   ) as
     | {
         city: string;
