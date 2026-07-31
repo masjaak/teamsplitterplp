@@ -115,9 +115,11 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
     const parsed = JSON.parse(r.data);
     if (parsed && Array.isArray(parsed.cities) && Array.isArray(parsed.provinces)) {
       data = {
-        cities: (parsed.cities as Array<Omit<CityData, "members">>).map((city) => ({
+        cities: (parsed.cities as Array<Omit<CityData, "members"> & { members?: string[] }>).map((city) => ({
           ...city,
-          members: [],
+          members: Array.isArray(city.members)
+            ? city.members.filter((m): m is string => typeof m === "string" && m.length > 0)
+            : [],
         })),
         provinces: parsed.provinces as ProvinceData[],
       };

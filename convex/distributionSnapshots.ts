@@ -5,6 +5,7 @@ import { toAdminDistributionSnapshot, toPublicDistributionSnapshot } from "./dat
 import {
   CENSUS_VERSION,
   censusSummary,
+  censusSnapshotMemberRows,
   getCanonicalCommunityCensus,
   type CommunityCensus,
 } from "./communityCensus";
@@ -13,6 +14,8 @@ type SnapshotRow = Record<string, unknown> & {
   _id: import("./_generated/dataModel").Id<"distributionSnapshots">;
   status: string;
   uploadedAt: number;
+  data: string;
+  members?: string;
   totalCities?: number;
   totalProvinces?: number;
   generatedAt?: number;
@@ -151,6 +154,123 @@ export const getLiveCensus = query({
     await requireAdmin(ctx, adminToken);
     const census = await getCanonicalCommunityCensus(ctx);
     return censusSummary(census);
+  },
+});
+
+export const getCityMembers = query({
+  args: {
+    datasetId: v.optional(v.id("distributionSnapshots")),
+    cityKey: v.string(),
+  },
+  handler: async (ctx, { datasetId, cityKey }) => {
+    let snapshotRow: SnapshotRow | null = null;
+    if (datasetId) {
+      snapshotRow = (await ctx.db.get(datasetId)) as SnapshotRow | null;
+    } else {
+      const rows = (await activeRows(ctx)) as SnapshotRow[];
+      rows.sort((a, b) => sortTime(b) - sortTime(a));
+      snapshotRow = rows[0] ?? null;
+    }
+
+    if (!snapshotRow) {
+      return {
+        city: cityKey,
+        province: "Unknown",
+        aggregateCount: 0,
+        members: [],
+        visibleMemberCount: 0,
+        unresolvedMemberCount: 0,
+        consistencyStatus: "zero_members",
+        snapshotVersion: undefined,
+      };
+    }
+
+    const keyNorm = cityKey.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+
+    let cityLabel = cityKey;
+    let provinceLabel = "Unknown";
+    let aggregateCount = 0;
+    try {
+      const parsedData = JSON.parse(snapshotRow.data);
+      if (parsedData && Array.isArray(parsedData.cities)) {
+        const matched = parsedData.cities.find((c: any) => {
+          const k = String(c.city).normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+          return k === keyNorm;
+        });
+        if (matched) {
+          cityLabel = matched.city;
+          provinceLabel = matched.province;
+          aggregateCount = typeof matched.count === "number" ? matched.count : 0;
+        }
+      }
+    } catch {
+      // fail-safe fallback
+    }
+
+    let visibleNames: string[] = [];
+
+    if (snapshotRow.sourceVersion === CENSUS_VERSION) {
+      const census = await getCanonicalCommunityCensus(ctx);
+      for (const province of census.provinces) {
+        for (const city of province.cities) {
+          const k = city.city
+            ? city.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
+            : "";
+          if (k === keyNorm) {
+            if (city.city) cityLabel = city.city;
+            if (province.province) provinceLabel = province.province;
+            aggregateCount = city.count;
+            visibleNames = city.members;
+            break;
+          }
+        }
+      }
+    } else if (snapshotRow.members) {
+      let memberRows: Array<{ name: string; city: string; province: string; cityKey?: string }> = [];
+      try {
+        memberRows = JSON.parse(snapshotRow.members);
+      } catch {
+        memberRows = [];
+      }
+
+      const cityMemberRows = memberRows.filter((m) => {
+        const k = m.cityKey ?? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+        return k === keyNorm;
+      });
+
+      visibleNames = cityMemberRows.map((m) => m.name).filter(Boolean);
+    } else {
+      return {
+        city: cityLabel,
+        province: provinceLabel,
+        aggregateCount,
+        members: [],
+        visibleMemberCount: 0,
+        unresolvedMemberCount: aggregateCount,
+        consistencyStatus: aggregateCount > 0 ? "legacy_unavailable" : "zero_members",
+        snapshotVersion: snapshotRow.sourceVersion,
+      };
+    }
+
+    const visibleMemberCount = visibleNames.length;
+    const unresolvedMemberCount = Math.max(0, aggregateCount - visibleMemberCount);
+    const consistencyStatus =
+      aggregateCount === 0
+        ? "zero_members"
+        : unresolvedMemberCount > 0
+          ? "partial_identity"
+          : "complete";
+
+    return {
+      city: cityLabel,
+      province: provinceLabel,
+      aggregateCount,
+      members: visibleNames,
+      visibleMemberCount,
+      unresolvedMemberCount,
+      consistencyStatus,
+      snapshotVersion: snapshotRow.sourceVersion,
+    };
   },
 });
 

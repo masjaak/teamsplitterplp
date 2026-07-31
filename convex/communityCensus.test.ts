@@ -363,7 +363,7 @@ async function seedCensusData(t: ReturnType<typeof createTest>) {
     const verifiedProfileId = await ctx.db.insert("profiles", {
       clerkUserId: "clerk-with-profile",
       whatsappName: "Verified Member",
-      ingameNickname: "verified-member",
+      ingameNickname: "VerifiedGamer",
       mobileLegendId: "100000001",
       mainRole: "Mid",
       currentRank: "Mythic",
@@ -669,5 +669,56 @@ describe("canonical census draft generation", () => {
     expect(published?.status).toBe("active");
     expect(published?.verifiedMemberCount).toBe(1);
     expect(published?.mappableMemberCount).toBe(1);
+  });
+
+  it("attaches safe member display identity to city drilldown in census and snapshot data", async () => {
+    const result = census(
+      [],
+      [
+        profile({
+          _id: "p1",
+          ingameNickname: "CaptainPLP",
+          province: "Banten",
+          provinceNormalized: "banten",
+          cityOrRegency: "Tangerang Selatan",
+          cityOrRegencyNormalized: "tangerang selatan",
+        }),
+      ],
+      [],
+    );
+
+    const banten = result.provinces.find((p) => p.province === "Banten");
+    expect(banten).toBeDefined();
+    const tangsel = banten?.cities.find((c) => c.city === "Tangerang Selatan");
+    expect(tangsel).toBeDefined();
+    expect(tangsel?.count).toBe(1);
+    expect(tangsel?.members).toEqual(["CaptainPLP"]);
+  });
+
+  it("queries city members for drilldown from published active dataset", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedCensusData(t);
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Drilldown Published",
+    });
+    await t.mutation(api.distributionSnapshots.publishGenerated, {
+      adminToken: ADMIN_TOKEN,
+      id,
+    });
+
+    const drilldown = await t.query(api.distributionSnapshots.getCityMembers, {
+      cityKey: "Denpasar",
+    });
+    expect(drilldown).toMatchObject({
+      city: "Denpasar",
+      province: "Bali",
+      aggregateCount: 1,
+      members: ["VerifiedGamer"],
+      visibleMemberCount: 1,
+      unresolvedMemberCount: 0,
+      consistencyStatus: "complete",
+    });
   });
 });

@@ -19,6 +19,7 @@
 
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { resolvePublicDisplayName } from "./dataStrip";
 
 /** Bumped whenever the census contract changes so old snapshots are never
  *  presented as live. Also the namespace prefix for source fingerprints. */
@@ -45,6 +46,9 @@ export interface CensusProfileInput {
   _id: string | Id<"profiles">;
   clerkUserId: string;
   ingameNickname?: string;
+  displayName?: string;
+  name?: string;
+  plpUsername?: string;
   memberStatus?: string;
   moderationStatus?: string;
   province?: string;
@@ -67,6 +71,8 @@ export interface CensusMemberRowInput {
   status?: string;
   province?: string;
   city?: string;
+  name?: string;
+  nickname?: string;
   matchedProfileId?: string | Id<"profiles"> | null;
   matchedClerkUserId?: string | null;
   updatedAt?: number;
@@ -80,6 +86,7 @@ export type CensusLocationSource = "profile" | "imported" | "missing";
 
 export interface CensusResolvedMember {
   profileId: string;
+  displayName: string;
   source: CensusLocationSource;
   province: string | null;
   provinceKey: string | null;
@@ -93,7 +100,7 @@ export interface CensusResolvedMember {
 export interface CensusProvinceAggregate {
   province: string | null;
   count: number;
-  cities: Array<{ city: string | null; count: number }>;
+  cities: Array<{ city: string | null; count: number; members: string[] }>;
 }
 
 export interface CommunityCensus {
@@ -384,6 +391,14 @@ export function buildCanonicalCommunityCensus(input: {
       cityKey = null;
     }
 
+    const firstLinkedRow = linkedRows[0];
+    const displayName = resolvePublicDisplayName({
+      approvedNickname: profile.ingameNickname ?? firstLinkedRow?.nickname,
+      plpUsername: profile.plpUsername,
+      displayName: profile.displayName,
+      legacyDisplayName: profile.name ?? firstLinkedRow?.name,
+    });
+
     const latestSourceUpdatedAt = Math.max(
       profile.updatedAt ?? 0,
       ...linkedRows.map((row) => row.updatedAt ?? 0),
@@ -391,6 +406,7 @@ export function buildCanonicalCommunityCensus(input: {
 
     resolvedMembers.push({
       profileId: String(profile._id),
+      displayName,
       source,
       province,
       provinceKey,
@@ -405,7 +421,7 @@ export function buildCanonicalCommunityCensus(input: {
   // Geographic aggregates — one bucket per canonical province/city key.
   const provinceMap = new Map<
     string,
-    { province: string | null; count: number; cities: Map<string, { city: string | null; count: number }> }
+    { province: string | null; count: number; cities: Map<string, { city: string | null; count: number; members: string[] }> }
   >();
   let mappableMemberCount = 0;
   let profileLocationCount = 0;
@@ -435,8 +451,9 @@ export function buildCanonicalCommunityCensus(input: {
     }
     bucket.count += 1;
     if (member.city && member.cityKey) {
-      const city = bucket.cities.get(member.cityKey) ?? { city: member.city, count: 0 };
+      const city = bucket.cities.get(member.cityKey) ?? { city: member.city, count: 0, members: [] };
       city.count += 1;
+      city.members.push(member.displayName);
       bucket.cities.set(member.cityKey, city);
     }
   }
@@ -531,6 +548,23 @@ export function censusSummary(census: CommunityCensus) {
     excludedUnclassifiedCount: census.excludedUnclassifiedCount,
     totalCities: census.totalCities,
     totalProvinces: census.totalProvinces,
-    provinces: census.provinces,
+    provinces: census.provinces.map((p) => ({
+      province: p.province,
+      count: p.count,
+      cities: p.cities.map((c) => ({ city: c.city, count: c.count })),
+    })),
   };
+}
+
+/** Safe member snapshot rows projected for member-level drilldown queries. */
+export function censusSnapshotMemberRows(census: CommunityCensus) {
+  return census.resolvedMembers
+    .filter((m) => m.source !== "missing" && m.city !== null && m.province !== null)
+    .map((m) => ({
+      name: m.displayName,
+      city: m.city!,
+      province: m.province!,
+      cityKey: m.cityKey!,
+      provinceKey: m.provinceKey!,
+    }));
 }

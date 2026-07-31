@@ -57,4 +57,31 @@ describe("public distribution snapshot adapter", () => {
     expect(snapshot.freshnessStatus).toBe("fresh");
     expect(snapshot.data.cities[0]).toMatchObject({ city: "Bandung", count: 3, members: [] });
   });
+
+  it("preserves member list per city when provided in canonical aggregate JSON", () => {
+    const snapshot = rowToSnapshot({
+      _id: "snapshot_3",
+      name: "Member drilldown aggregate",
+      status: "active",
+      uploadedBy: "Admin",
+      uploadedAt: 10,
+      totalMembers: 21,
+      totalCities: 1,
+      totalProvinces: 1,
+      coverage: 100,
+      data: JSON.stringify({
+        cities: [
+          {
+            city: "Tangerang Selatan",
+            province: "Banten",
+            count: 2,
+            members: ["Member Alpha", "Member Beta"],
+          },
+        ],
+        provinces: [{ province: "Banten", count: 2 }],
+      }),
+    });
+
+    expect(snapshot.data.cities[0].members).toEqual(["Member Alpha", "Member Beta"]);
+  });
 });
