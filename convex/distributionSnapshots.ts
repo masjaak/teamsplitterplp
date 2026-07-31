@@ -219,7 +219,6 @@ export const getCityMembers = query({
           if (k === keyNorm) {
             if (city.city) cityLabel = city.city;
             if (province.province) provinceLabel = province.province;
-            aggregateCount = city.count;
             visibleNames = city.members;
             break;
           }
