@@ -23,8 +23,11 @@ export type MatchNodeView = {
   kind: MatchNodeKind;
   teamAName: string;
   teamBName: string;
+  avatarAUrl: string | null;
+  avatarBUrl: string | null;
   /** Bye-team display name when kind === "bye". Empty otherwise. */
   byeTeamName: string;
+  byeAvatarUrl: string | null;
   /** "2 – 1" when finished, null otherwise. */
   scoreLabel: string | null;
   /** "A" / "B" / null. Bye matches return null (walkover, no winner check). */
@@ -37,13 +40,12 @@ export type MatchNodeView = {
 
 const EM_DASH = "–";
 
-export function getMatchNodeView(
-  match: BracketMatchRow,
-  players: Player[],
-): MatchNodeView {
+export function getMatchNodeView(match: BracketMatchRow, players: Player[]): MatchNodeView {
   const teamAName = match.teamAName ?? "";
   const teamBName = match.teamBName ?? "";
   const byeTeamName = match.byeTeamName ?? "";
+  const avatarFor = (name: string) =>
+    players.find((player) => player.nickname === name || player.name === name)?.avatar_url ?? null;
 
   let kind: MatchNodeKind;
   if (match.status === "Bye") kind = "bye";
@@ -75,7 +77,10 @@ export function getMatchNodeView(
     kind,
     teamAName,
     teamBName,
+    avatarAUrl: avatarFor(teamAName),
+    avatarBUrl: avatarFor(teamBName),
     byeTeamName,
+    byeAvatarUrl: avatarFor(byeTeamName),
     scoreLabel,
     winnerSide,
     mvpNickname,

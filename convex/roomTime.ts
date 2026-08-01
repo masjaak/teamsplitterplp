@@ -125,17 +125,11 @@ const ID_MONTHS = [
  * Returns "" on bad input rather than throwing — display code should not
  * crash on a malformed value.
  */
-export function formatRoomSchedule(
-  iso: string,
-  tzLabel: TzLabel | string | undefined,
-): string {
+export function formatRoomSchedule(iso: string, tzLabel: TzLabel | string | undefined): string {
   if (!iso) return "";
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
-  const label =
-    tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT"
-      ? tzLabel
-      : "WIB";
+  const label = tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT" ? tzLabel : "WIB";
   const minutes = tzOffsetMinutes(label);
   const shifted = new Date(t.getTime() + minutes * 60 * 1000);
   const day = shifted.getUTCDate();
@@ -155,17 +149,11 @@ export function formatRoomSchedule(
  * Same contract as `formatRoomSchedule`: returns "" on bad input,
  * unknown tzLabel falls back to WIB.
  */
-export function formatTimeInTz(
-  iso: string,
-  tzLabel: TzLabel | string | undefined,
-): string {
+export function formatTimeInTz(iso: string, tzLabel: TzLabel | string | undefined): string {
   if (!iso) return "";
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
-  const label =
-    tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT"
-      ? tzLabel
-      : "WIB";
+  const label = tzLabel === "WIB" || tzLabel === "WITA" || tzLabel === "WIT" ? tzLabel : "WIB";
   const minutes = tzOffsetMinutes(label);
   const shifted = new Date(t.getTime() + minutes * 60 * 1000);
   const hh = pad2(shifted.getUTCHours());
@@ -181,6 +169,9 @@ export type RoomLike = {
   status: string;
   maxPlayers: number;
   closedMessage?: string;
+  registrationState?: string;
+  registrationClosedReason?: string;
+  registrationAutoCloseAt?: string;
   // New tz-aware fields (preferred):
   matchAt?: string;
   registrationDeadlineAt?: string;
@@ -208,8 +199,7 @@ export type EffectiveStatus = {
   isMatchStarted: boolean;
 };
 
-const QUOTA_MSG =
-  "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
+const QUOTA_MSG = "Slot mabar sudah penuh. Tunggu arahan admin di grup WhatsApp.";
 const DEADLINE_MSG =
   "Form mabar sudah ditutup. Tunggu admin split team dan share hasilnya di grup WhatsApp.";
 const MATCH_STARTED_MSG = "Mabar sudah dimulai. Tunggu sesi berikutnya ya.";
@@ -256,7 +246,7 @@ function normalizeTz(label: string | undefined): TzLabel {
  * Priority order (most authoritative first):
  *   1. archived          — admin filed the room away
  *   2. finished          — admin marked room as selesai
- *   3. manual_closed     — admin pressed Close
+ *   3. manual_closed     — admin pressed Close Registration
  *   4. quota_full        — registered count reached maxPlayers
  *   5. match_started     — now >= matchAt
  *   6. deadline_passed   — now >= registrationDeadlineAt
@@ -278,10 +268,10 @@ export function getRoomEffectiveStatus(
       ? new Date(room.matchAt)
       : parseLegacyTime(room.matchTime, now, tz);
 
+  const autoCloseAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
   const deadline =
-    room.registrationDeadlineAt &&
-    !Number.isNaN(new Date(room.registrationDeadlineAt).getTime())
-      ? new Date(room.registrationDeadlineAt)
+    autoCloseAt && !Number.isNaN(new Date(autoCloseAt).getTime())
+      ? new Date(autoCloseAt)
       : parseLegacyTime(room.registrationDeadline, now, tz);
 
   const isFull = validPlayerCount >= room.maxPlayers;
@@ -294,7 +284,14 @@ export function getRoomEffectiveStatus(
   if (room.status === "Finished") {
     return closed("finished", FINISHED_MSG);
   }
-  if (room.status === "Closed") {
+  if (room.registrationState === "closed") {
+    const reason = room.registrationClosedReason;
+    if (reason === "deadline") return closed("deadline_passed", DEADLINE_MSG);
+    if (reason === "capacity") return closed("quota_full", QUOTA_MSG);
+    const msg = room.closedMessage?.trim() || DEFAULT_CLOSED_MSG;
+    return closed("manual_closed", msg);
+  }
+  if (room.status === "Closed" && room.registrationState === undefined) {
     const msg = room.closedMessage?.trim() || DEFAULT_CLOSED_MSG;
     return closed("manual_closed", msg);
   }

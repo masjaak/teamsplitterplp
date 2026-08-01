@@ -103,11 +103,7 @@ function BracketMatchContent() {
                 Pilih sumber bracket yang akan dikelola.
               </p>
             </div>
-            <SoftSelect
-              value={source}
-              onValueChange={handleSourceChange}
-              className="min-w-[200px]"
-            >
+            <SoftSelect value={source} onValueChange={handleSourceChange} className="min-w-[200px]">
               <SoftSelectItem value="tournament">Tournament Management</SoftSelectItem>
               <SoftSelectItem value="legacy">Legacy Bracket</SoftSelectItem>
             </SoftSelect>
@@ -196,7 +192,8 @@ function TournamentPanel({
   const stageOptions = allStages.filter((s: any) =>
     ["draft", "configured", "ready", "published", "active", "completed"].includes(s.status),
   );
-  const activeStage = stageOptions.find((s: any) => s._id === selectedStageId) ?? stageOptions[0] ?? null;
+  const activeStage =
+    stageOptions.find((s: any) => s._id === selectedStageId) ?? stageOptions[0] ?? null;
   const activeStageId = activeStage?._id ?? null;
 
   // Sync selectedStageId to first available stage on tournament change
@@ -266,7 +263,14 @@ function TournamentPanel({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [selectedId, activeStageId, detailRevision, isStageDraft, hasHybridLock, detail === undefined]);
+  }, [
+    selectedId,
+    activeStageId,
+    detailRevision,
+    isStageDraft,
+    hasHybridLock,
+    detail === undefined,
+  ]);
 
   // ── Builder actions ──
 
@@ -394,7 +398,8 @@ function TournamentPanel({
     return (
       <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm space-y-1">
         <p>
-          <span className="font-medium">Format:</span> {formatMap[activeStage.type] ?? activeStage.type}
+          <span className="font-medium">Format:</span>{" "}
+          {formatMap[activeStage.type] ?? activeStage.type}
         </p>
         <p>
           <span className="font-medium">Stage:</span> {activeStage.order}. {activeStage.name}
@@ -472,7 +477,7 @@ function TournamentPanel({
     const playerCount =
       (bracket?.participants?.length ?? 0) > 0
         ? bracket!.participants!.length
-        : selectedTournament.participantCount ?? 0;
+        : (selectedTournament.participantCount ?? 0);
     const groupCount = stageConfig?.groupCount ?? 1;
     return (
       <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-4 text-sm">
@@ -522,10 +527,7 @@ function TournamentPanel({
                 <tr>
                   {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
                     (heading) => (
-                      <th
-                        key={heading}
-                        className="border-b border-[var(--line)] px-3 py-2 text-xs"
-                      >
+                      <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
                         {heading}
                       </th>
                     ),
@@ -627,6 +629,7 @@ function TournamentPanel({
           matches={tournamentMatchesToBracketRows(bridgeMatches, participantMap)}
           players={tournamentParticipantsToPlayers(bracketParticipants)}
           mode="public"
+          entryType={selectedTournament.participantMode}
         />
       </div>
     );
@@ -670,8 +673,7 @@ function TournamentPanel({
           {renderConfigSummary()}
 
           <div className="text-sm text-[var(--ink-muted)]">
-            {selectedTournament.participantCount} participant ·{" "}
-            {selectedTournament.participantMode}
+            {selectedTournament.participantCount} participant · {selectedTournament.participantMode}
             {selectedTournament.participantMode === "individual" && (
               <span> · Individual player slot</span>
             )}
@@ -684,10 +686,7 @@ function TournamentPanel({
               {renderRoundRobinWarning(preview.matches?.length ?? 0)}
               {renderPreviewResult()}
               <div className="flex gap-2">
-                <Button
-                  onClick={() => setConfirmGenerateOpen(true)}
-                  disabled={generating}
-                >
+                <Button onClick={() => setConfirmGenerateOpen(true)} disabled={generating}>
                   <FileCheck /> Generate Struktur
                 </Button>
                 <Button variant="outline" onClick={handlePreview} disabled={previewLoading}>
@@ -761,8 +760,8 @@ function TournamentPanel({
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                       Stage {activeStage.order}: {activeStage.name} ·{" "}
-                      {bracket?.matches?.length ?? 0} match ·{" "}
-                      {bracket?.participants?.length ?? 0} participant
+                      {bracket?.matches?.length ?? 0} match · {bracket?.participants?.length ?? 0}{" "}
+                      participant
                       <br />
                       {publishMode === "activate"
                         ? "Match akan terlihat oleh publik dan stage langsung aktif untuk pertandingan."
@@ -905,19 +904,14 @@ function TournamentPanel({
           {builderError && (
             <div className="mt-4 rounded-lg border border-[var(--danger)] bg-[var(--danger)]/5 p-3 text-sm text-[var(--danger)]">
               {builderError}
-              <button
-                onClick={() => setBuilderError(null)}
-                className="ml-2 underline"
-              >
+              <button onClick={() => setBuilderError(null)} className="ml-2 underline">
                 Tutup
               </button>
             </div>
           )}
 
           {/* Builder content */}
-          {detail !== undefined && (
-            <div className="mt-4">{renderBuilderContent()}</div>
-          )}
+          {detail !== undefined && <div className="mt-4">{renderBuilderContent()}</div>}
         </section>
       )}
     </div>
@@ -996,7 +990,8 @@ function LegacyPanel({
       {legacyRoomCode && (
         <div className="mt-5 border-t border-[var(--line)] pt-5 text-center">
           <p className="mb-3 text-sm text-[var(--ink-muted)]">
-            Buka halaman Legacy Bracket untuk mengelola bracket room <strong>{legacyRoomCode}</strong>.
+            Buka halaman Legacy Bracket untuk mengelola bracket room{" "}
+            <strong>{legacyRoomCode}</strong>.
           </p>
           <Button asChild>
             <Link to="/admin/bracket/$roomCode" params={{ roomCode: legacyRoomCode }}>

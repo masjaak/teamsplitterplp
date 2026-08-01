@@ -1,12 +1,8 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
-import {
-  normalizeRoomSlug,
-  validateRoomSlug,
-  SLUG_ERRORS,
-} from "./roomSlug";
+import { normalizeRoomSlug, validateRoomSlug, SLUG_ERRORS } from "./roomSlug";
 import { nextDefaultSchedule, type TzLabel } from "./roomTime";
 import { isActiveRoomStatus } from "./roomStatus";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
@@ -48,6 +44,14 @@ function sanitizeMaxPlayers(value: number | undefined): number {
 function sanitizeTzLabel(value: string | undefined): TzLabel {
   if (value === "WIB" || value === "WITA" || value === "WIT") return value;
   return "WIB";
+}
+
+async function adminLabel(ctx: any, session: any): Promise<string> {
+  if (session.adminId) {
+    const admin = await ctx.db.get(session.adminId);
+    if (admin) return admin.label?.trim() || admin.username?.trim() || "Admin";
+  }
+  return session.label?.trim() || "Admin";
 }
 
 // ---------------------------------------------------------------------------
@@ -98,9 +102,7 @@ export const listRooms = query({
         ...row,
         // Server-resolved effective team-join setting (legacy rooms => true).
         teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -132,11 +134,8 @@ export const listRoomsWithCounts = query({
       sorted.map(async (row) => ({
         ...row,
         teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
-        validPlayerCount:
-          countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        validPlayerCount: countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -155,9 +154,7 @@ export const getActiveRooms = query({
       sorted.map(async (row) => ({
         ...row,
         teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
-        ogImageUrl: row.ogImageStorageId
-          ? await ctx.storage.getUrl(row.ogImageStorageId)
-          : null,
+        ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
       })),
     );
   },
@@ -169,9 +166,7 @@ export const getLatestActiveRoom = query({
     const rows = await ctx.db.query("rooms").collect();
     const row = pickLatestActiveRoom(rows);
     if (!row) return null;
-    const ogImageUrl = row.ogImageStorageId
-      ? await ctx.storage.getUrl(row.ogImageStorageId)
-      : null;
+    const ogImageUrl = row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null;
     return { ...row, teamJoinEnabledEffective: effectiveTeamJoinEnabled(row), ogImageUrl };
   },
 });
@@ -194,9 +189,7 @@ export const getRoomByCode = query({
     // URL the middleware can hand to crawlers verbatim. Storage IDs
     // alone are useless to non-Convex clients. `getUrl` is null-safe
     // when the file has been deleted out from under the row.
-    const ogImageUrl = row.ogImageStorageId
-      ? await ctx.storage.getUrl(row.ogImageStorageId)
-      : null;
+    const ogImageUrl = row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null;
     const winnerPhotoLandscapeUrl = row.winnerPhotoLandscapeStorageId
       ? await ctx.storage.getUrl(row.winnerPhotoLandscapeStorageId)
       : null;
@@ -305,6 +298,9 @@ export const createRoom = mutation({
       closedMessage: sanitizeText(args.closedMessage, ROOM_DEFAULTS.closedMessage),
       matchAt,
       registrationDeadlineAt,
+      registrationState: "open",
+      registrationOpenedAt: now,
+      registrationAutoCloseAt: registrationDeadlineAt,
       timezoneLabel: tzLabel,
       // New rooms default to team join ON. When the admin explicitly
       // chose OFF at creation, persist it so the room starts Solo-Only.
@@ -381,6 +377,7 @@ export const updateRoom = mutation({
       status: string;
       matchAt: string;
       registrationDeadlineAt: string;
+      registrationAutoCloseAt: string;
       timezoneLabel: string;
       teamJoinEnabled: boolean;
       updatedAt: number;
@@ -420,6 +417,7 @@ export const updateRoom = mutation({
     }
     if (patch.registrationDeadlineAt !== undefined) {
       next.registrationDeadlineAt = patch.registrationDeadlineAt.trim();
+      next.registrationAutoCloseAt = patch.registrationDeadlineAt.trim();
     }
     if (patch.timezoneLabel !== undefined) {
       next.timezoneLabel = patch.timezoneLabel;
@@ -511,6 +509,100 @@ export const closeRoom = mutation({
     });
 
     return null;
+  },
+});
+
+export const openRegistration = mutation({
+  args: { adminToken: v.string(), id: v.id("rooms") },
+  handler: async (ctx, { adminToken, id }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(id);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+    if (room.status === "Archived" || room.status === "Finished") {
+      throw new ConvexError("Room archived atau finished tidak dapat membuka registration.");
+    }
+    const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
+    const closeTime = closeAt ? new Date(closeAt).getTime() : undefined;
+    if (closeAt && Number.isNaN(closeTime)) {
+      throw new ConvexError("Deadline registration tidak valid.");
+    }
+    if (closeTime !== undefined && closeTime <= Date.now()) {
+      throw new ConvexError(
+        "Deadline auto-close sudah lewat. Perbarui deadline sebelum membuka kembali registration.",
+      );
+    }
+    const now = Date.now();
+    await ctx.db.patch(id, {
+      status: room.status === "Closed" ? "Open" : room.status,
+      registrationState: "open",
+      registrationOpenedAt: now,
+      registrationClosedAt: undefined,
+      registrationClosedReason: undefined,
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId: id,
+      action: "room.registration.open",
+      actorLabel: await adminLabel(ctx, session),
+      targetType: "room",
+      targetId: String(id),
+      before: room.registrationState ?? room.status,
+      after: "open",
+      createdAt: now,
+    });
+    return { state: "open" };
+  },
+});
+
+export const closeRegistration = mutation({
+  args: { adminToken: v.string(), id: v.id("rooms") },
+  handler: async (ctx, { adminToken, id }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const room = await ctx.db.get(id);
+    if (!room) throw new ConvexError("Room tidak ditemukan.");
+    const now = Date.now();
+    await ctx.db.patch(id, {
+      registrationState: "closed",
+      registrationClosedAt: now,
+      registrationClosedReason: "manual",
+      updatedAt: now,
+    });
+    await ctx.db.insert("auditLogs", {
+      roomId: id,
+      action: "room.registration.close",
+      actorLabel: await adminLabel(ctx, session),
+      targetType: "room",
+      targetId: String(id),
+      before: room.registrationState ?? room.status,
+      after: "closed:manual",
+      createdAt: now,
+    });
+    return { state: "closed", reason: "manual" };
+  },
+});
+
+export const autoCloseRegistrations = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const rooms = await ctx.db
+      .query("rooms")
+      .withIndex("by_registrationState", (q) => q.eq("registrationState", "open"))
+      .collect();
+    const now = Date.now();
+    let closed = 0;
+    for (const room of rooms) {
+      const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
+      const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
+      if (Number.isNaN(closeTime) || closeTime > now) continue;
+      await ctx.db.patch(room._id, {
+        registrationState: "closed",
+        registrationClosedAt: now,
+        registrationClosedReason: "deadline",
+        updatedAt: now,
+      });
+      closed++;
+    }
+    return { closed };
   },
 });
 
@@ -831,9 +923,7 @@ export const setRoomWinnerPhoto = mutation({
       .unique();
     if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
     const prev =
-      slot === "portrait"
-        ? room.winnerPhotoPortraitStorageId
-        : room.winnerPhotoLandscapeStorageId;
+      slot === "portrait" ? room.winnerPhotoPortraitStorageId : room.winnerPhotoLandscapeStorageId;
     if (prev) {
       try {
         await ctx.storage.delete(prev);
@@ -865,9 +955,7 @@ export const clearRoomWinnerPhoto = mutation({
       .unique();
     if (!room) throw new ConvexError("Room mabar tidak ditemukan.");
     const prev =
-      slot === "portrait"
-        ? room.winnerPhotoPortraitStorageId
-        : room.winnerPhotoLandscapeStorageId;
+      slot === "portrait" ? room.winnerPhotoPortraitStorageId : room.winnerPhotoLandscapeStorageId;
     if (!prev) return null;
     try {
       await ctx.storage.delete(prev);

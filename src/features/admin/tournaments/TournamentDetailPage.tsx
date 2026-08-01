@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,17 +37,21 @@ import {
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { updatePlayer } from "@/lib/players";
-import { rowToRoom } from "@/lib/rooms";
+import { closeRegistration, openRegistration, rowToRoom } from "@/lib/rooms";
+import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
   previewTournamentAdvancement,
   previewTournamentStage,
   publishTournamentStage,
+  previewTeamNameRegeneration,
+  regenerateTeamNames,
   saveTournamentFormat,
   startTournamentStage,
   syncTournamentParticipants,
   transitionTournament,
+  updateTournamentSettings,
   updateTournamentMatchResult,
 } from "@/lib/tournaments";
 
@@ -67,6 +72,11 @@ type Participant = {
   seed?: number;
   group?: string;
   qualifyingRank?: number;
+  sourceProfileId?: string;
+  profileUsername?: string;
+  avatarUrl?: string;
+  identityStatus?: string;
+  nameSource?: string;
 };
 
 type Stage = {
@@ -166,6 +176,13 @@ type TournamentData = {
     isValid: boolean;
   }>;
   teamCandidates: Array<{ name: string; memberCount: number }>;
+  registration: {
+    state: "open" | "closed";
+    reason?: string;
+    autoCloseAt?: string;
+    openedAt?: number;
+    closedAt?: number;
+  };
 };
 
 const TABS: Array<{ key: TournamentTab; label: string }> = [
@@ -218,7 +235,28 @@ export function TournamentDetailPage({
       />
     );
   }
-  return <TournamentDetailContent adminToken={adminToken} tournamentId={tournamentId} tab={tab} />;
+  return (
+    <RouteErrorBoundary
+      fallback={(retry) => (
+        <AdminShell currentPath="/admin/tournaments">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
+            <p className="font-semibold">Detail tournament belum dapat dimuat.</p>
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">
+              Data tournament tetap aman. Coba muat ulang bagian ini.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button onClick={retry}>Coba Lagi</Button>
+              <Button asChild variant="outline">
+                <Link to="/admin/tournaments">Kembali ke Tournament Management</Link>
+              </Button>
+            </div>
+          </div>
+        </AdminShell>
+      )}
+    >
+      <TournamentDetailContent adminToken={adminToken} tournamentId={tournamentId} tab={tab} />
+    </RouteErrorBoundary>
+  );
 }
 
 function TournamentDetailContent({
@@ -306,12 +344,30 @@ function TournamentHeader({ data }: { data: TournamentData }) {
     }
   }
 
+  async function toggleRegistration() {
+    setBusy(true);
+    try {
+      if (data.registration.state === "open") {
+        await closeRegistration(data.room._id);
+        toast.success("Registration ditutup. Bracket tetap dapat diedit.");
+      } else {
+        await openRegistration(data.room._id);
+        toast.success("Registration dibuka.");
+      }
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah registration."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <header className="sticky top-[94px] z-20 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-4 shadow-sm backdrop-blur sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{label(data.tournament.status)}</Badge>
+            <Badge variant="outline">Registration {data.registration.state}</Badge>
             <span className="text-xs text-[var(--ink-muted)]">
               {selected} {data.tournament.participantMode === "individual" ? "player" : "team"}
             </span>
@@ -321,6 +377,9 @@ function TournamentHeader({ data }: { data: TournamentData }) {
           </p>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Button variant="outline" onClick={toggleRegistration} disabled={busy}>
+            {data.registration.state === "open" ? "Tutup Registration" : "Buka Registration"}
+          </Button>
           {action && (
             <Button onClick={runAction} disabled={busy} className="flex-1 sm:flex-none">
               {busy ? "Memproses…" : action.label}
@@ -353,27 +412,21 @@ function TournamentHeader({ data }: { data: TournamentData }) {
           </DropdownMenu>
         </div>
       </div>
+      {data.registration.state === "closed" && data.registration.reason === "deadline" && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          Perbarui deadline sebelum membuka kembali registration agar tidak langsung auto-close.
+        </p>
+      )}
     </header>
   );
 }
 
 function nextLifecycleAction(data: TournamentData) {
   const status = data.tournament.status;
-  if (status === "draft") {
-    return {
-      event: "open_registration",
-      label: "Buka Registration",
-      success: "Registration dibuka.",
-    };
-  }
-  if (status === "registration_open") {
-    return {
-      event: "close_registration",
-      label: "Tutup Registration",
-      success: "Registration ditutup.",
-    };
-  }
-  if (status === "registration_closed") {
+  if (
+    status === "registration_closed" ||
+    (status === "draft" && data.stages[0]?.status === "ready")
+  ) {
     return { event: "mark_ready", label: "Tandai Ready", success: "Tournament siap dimulai." };
   }
   if (status === "ready") {
@@ -408,7 +461,10 @@ function OverviewTab({ data }: { data: TournamentData }) {
       },
   ].filter(Boolean) as Array<{ label: string; tab: TournamentTab }>;
   const cards = [
-    ["Registration", data.room.status],
+    [
+      "Registration",
+      `${data.registration.state}${data.registration.reason ? ` (${data.registration.reason})` : ""}`,
+    ],
     ["Participants", `${selected} / ${data.room.maxPlayers}`],
     ["Deadline", data.room.registrationDeadlineAt ?? data.room.registrationDeadline],
     ["Event", data.room.matchAt ?? `${data.room.matchTime} ${data.room.timezoneLabel ?? "WIB"}`],
@@ -466,6 +522,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   const [eligibility, setEligibility] = useState("all");
   const [saving, setSaving] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [namePlan, setNamePlan] = useState<any>(null);
 
   useEffect(() => {
     const sourceIds = data.participants
@@ -565,6 +622,36 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
     }
   }
 
+  async function previewNames() {
+    setSaving(true);
+    try {
+      setNamePlan(await previewTeamNameRegeneration(data.tournament._id));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal membuat preview nama team."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function regenerateNames() {
+    if (
+      !window.confirm(
+        "Nama team akan digenerate ulang. Susunan member, seed, dan bracket tidak akan berubah.",
+      )
+    )
+      return;
+    setSaving(true);
+    try {
+      await regenerateTeamNames(data.tournament._id);
+      toast.success("Nama team digenerate ulang. Roster tidak berubah.");
+      setNamePlan(null);
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal regenerate nama team."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function exportRows() {
     const csv = [
       ["name", "nickname", "role", "rank", "selection"].join(","),
@@ -601,6 +688,11 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
+            {participantMode === "team" && (
+              <Button variant="outline" onClick={previewNames} disabled={saving}>
+                Regenerate Nama Team
+              </Button>
+            )}
             {participantMode === "individual" && (
               <Button variant="outline" onClick={() => setManualOpen(true)}>
                 <Plus /> Manual Participant
@@ -614,6 +706,25 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             </Button>
           </div>
         </div>
+        {namePlan && (
+          <div className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">
+            <p className="font-semibold">Preview {namePlan.changes.length} perubahan nama</p>
+            <ul className="mt-2 space-y-1 text-[var(--ink-muted)]">
+              {namePlan.changes.map((change: any) => (
+                <li key={change.participantId}>
+                  {change.oldName} → {change.newName}
+                </li>
+              ))}
+            </ul>
+            <Button
+              className="mt-3"
+              onClick={regenerateNames}
+              disabled={saving || namePlan.changes.length === 0}
+            >
+              Konfirmasi Regenerate Nama Team
+            </Button>
+          </div>
+        )}
         <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
           <Input
             value={search}
@@ -815,11 +926,18 @@ function FormatTab({ data }: { data: TournamentData }) {
   );
   const topologyLocked =
     data.tournament.status === "ongoing" ||
-    data.stages.some((stage) =>
-      ["published", "active", "completed"].includes(stage.status),
-    );
+    data.matches.some((match) => match.status === "finished") ||
+    data.stages.some((stage) => ["active", "completed", "locked"].includes(stage.status));
 
   async function save() {
+    if (
+      data.matches.length > 0 &&
+      !window.confirm(
+        "Perubahan format akan membuat bracket perlu digenerate ulang. Participant dan pendaftaran tidak akan dihapus.",
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setPreview(null);
     try {
@@ -977,8 +1095,8 @@ function FormatTab({ data }: { data: TournamentData }) {
               Struktur dikunci karena pertandingan sudah berjalan.
             </p>
             <p className="mt-1 text-[var(--ink-muted)]">
-              Format, jumlah group, top N, dan seeding tidak bisa diubah selama tournament berjalan
-              atau stage sudah dipublikasikan / selesai.
+              Format, jumlah group, top N, dan seeding tidak bisa diubah setelah match berjalan atau
+              memiliki hasil.
             </p>
           </div>
         )}
@@ -1031,7 +1149,11 @@ function FormatTab({ data }: { data: TournamentData }) {
             />
           </Field>
           <Field label="Seeding qualifier">
-            <SoftSelect value={seedingMethod} onValueChange={setSeedingMethod} disabled={topologyLocked}>
+            <SoftSelect
+              value={seedingMethod}
+              onValueChange={setSeedingMethod}
+              disabled={topologyLocked}
+            >
               <SoftSelectItem value="standings">Standings order</SoftSelectItem>
               <SoftSelectItem value="snake">Snake seeding</SoftSelectItem>
               <SoftSelectItem value="manual">Manual adjustment</SoftSelectItem>
@@ -1061,9 +1183,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                   disabled={topologyLocked}
                   onValueChange={(newValue) =>
                     setCustomTypes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? newValue : item,
-                      ),
+                      current.map((item, itemIndex) => (itemIndex === index ? newValue : item)),
                     )
                   }
                 >
@@ -1522,6 +1642,32 @@ function MatchCard({
 
 function SettingsTab({ data }: { data: TournamentData }) {
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(data.tournament.name);
+  const [timezone, setTimezone] = useState(data.room.timezoneLabel ?? "WIB");
+  const [matchAt, setMatchAt] = useState(
+    isoToLocalInput(data.room.matchAt, data.room.timezoneLabel),
+  );
+  const [deadlineAt, setDeadlineAt] = useState(
+    isoToLocalInput(data.room.registrationDeadlineAt, data.room.timezoneLabel),
+  );
+
+  async function saveSettings() {
+    setBusy(true);
+    try {
+      await updateTournamentSettings({
+        tournamentId: data.tournament._id,
+        name,
+        matchAt: localInputToIso(matchAt, timezone),
+        registrationDeadlineAt: localInputToIso(deadlineAt, timezone),
+        timezoneLabel: timezone,
+      });
+      toast.success("Metadata dan jadwal tournament disimpan.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menyimpan metadata tournament."));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function archive() {
     if (
       !window.confirm(
@@ -1543,6 +1689,37 @@ function SettingsTab({ data }: { data: TournamentData }) {
     <div className="space-y-5">
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="font-semibold">Tournament Settings</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Nama tournament" className="sm:col-span-2">
+            <Input value={name} onChange={(event) => setName(event.target.value)} />
+          </Field>
+          <Field label="Tanggal & jam pertandingan">
+            <Input
+              type="datetime-local"
+              value={matchAt}
+              onChange={(event) => setMatchAt(event.target.value)}
+            />
+          </Field>
+          <Field label="Deadline registration / auto-close">
+            <Input
+              type="datetime-local"
+              value={deadlineAt}
+              onChange={(event) => setDeadlineAt(event.target.value)}
+            />
+          </Field>
+          <Field label="Zona waktu">
+            <SoftSelect value={timezone} onValueChange={setTimezone}>
+              <SoftSelectItem value="WIB">WIB (UTC+7)</SoftSelectItem>
+              <SoftSelectItem value="WITA">WITA (UTC+8)</SoftSelectItem>
+              <SoftSelectItem value="WIT">WIT (UTC+9)</SoftSelectItem>
+            </SoftSelect>
+          </Field>
+          <div className="flex items-end">
+            <Button onClick={saveSettings} disabled={busy || !name || !matchAt || !deadlineAt}>
+              <Save /> Simpan Metadata & Jadwal
+            </Button>
+          </div>
+        </div>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           {[
             ["Participant mode", data.tournament.participantMode],

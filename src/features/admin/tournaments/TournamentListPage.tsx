@@ -25,6 +25,7 @@ type TournamentListRow = {
     matchTime?: string;
     registrationDeadlineAt?: string;
   } | null;
+  registration: { state: "open" | "closed"; reason?: string; autoCloseAt?: string } | null;
   currentStage?: { name: string; status: string };
 };
 
@@ -88,7 +89,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
     },
     {
       label: "Registration Open",
-      value: (rows ?? []).filter((row) => row.status === "registration_open").length,
+      value: (rows ?? []).filter((row) => row.registration?.state === "open").length,
       icon: CalendarDays,
     },
     {
@@ -280,7 +281,7 @@ function TournamentTableRow({ row }: { row: TournamentListRow }) {
       </td>
       <td className="px-4 py-4 capitalize">{row.participantMode}</td>
       <td className="px-4 py-4">{formatLabel(row.formatPreset)}</td>
-      <td className="px-4 py-4">{row.room?.status ?? "—"}</td>
+      <td className="px-4 py-4 capitalize">{row.registration?.state ?? "—"}</td>
       <td className="px-4 py-4">{row.participantCount}</td>
       <td className="px-4 py-4">{row.room?.matchAt ?? row.room?.matchTime ?? "—"}</td>
       <td className="px-4 py-4">
@@ -325,6 +326,10 @@ function TournamentCard({ row }: { row: TournamentListRow }) {
         <div className="col-span-2">
           <dt className="text-[var(--ink-muted)]">Format</dt>
           <dd className="mt-1">{formatLabel(row.formatPreset)}</dd>
+        </div>
+        <div className="col-span-2">
+          <dt className="text-[var(--ink-muted)]">Registration</dt>
+          <dd className="mt-1 capitalize">{row.registration?.state ?? "—"}</dd>
         </div>
       </dl>
       <Button asChild variant="outline" className="mt-4 w-full">

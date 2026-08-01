@@ -94,6 +94,8 @@ export type Player = {
   registered_team_name?: string;
   /** True only for the captain row of a registered squad. */
   is_captain?: boolean;
+  /** Safe public profile/avatar URL for individual tournament entries. */
+  avatar_url?: string;
 };
 
 export type NewPlayer = Omit<

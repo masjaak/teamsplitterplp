@@ -23,4 +23,10 @@ crons.interval(
   internal.notifications._internalPurgeExpired,
 );
 
+crons.interval(
+  "auto-close-room-registration",
+  { minutes: 1 },
+  internal.rooms.autoCloseRegistrations,
+);
+
 export default crons;

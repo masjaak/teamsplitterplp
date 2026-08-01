@@ -97,7 +97,8 @@ function PublicTournamentPage() {
           .map((stage: any) => {
             const matches = data.matches.filter((match: any) => match.stageId === stage._id);
             const standings = data.standings.filter((row: any) => row.stageId === stage._id);
-            const isElimination = stage.type === "single_elimination" || stage.type === "double_elimination";
+            const isElimination =
+              stage.type === "single_elimination" || stage.type === "double_elimination";
 
             return (
               <section key={stage._id} className="soft-card p-5">
@@ -162,6 +163,7 @@ function PublicTournamentPage() {
                       )}
                       players={tournamentParticipantsToPlayers(data.participants)}
                       mode="public"
+                      entryType={data.tournament.participantMode}
                     />
                   </div>
                 ) : (
@@ -174,8 +176,8 @@ function PublicTournamentPage() {
                         >
                           <p className="text-xs text-[var(--ink-muted)]">
                             {match.group ? `Group ${match.group} · ` : ""}
-                            {match.bracketSection ? `${match.bracketSection} · ` : ""}R{match.round} M
-                            {match.matchNumber}
+                            {match.bracketSection ? `${match.bracketSection} · ` : ""}R{match.round}{" "}
+                            M{match.matchNumber}
                           </p>
                           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
                             <span className="truncate">

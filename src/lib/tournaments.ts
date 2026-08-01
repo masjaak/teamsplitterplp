@@ -55,6 +55,28 @@ export async function saveTournamentFormat(input: {
   return await adminMutation(anyApi.tournaments.saveFormat, input);
 }
 
+export async function updateTournamentSettings(input: {
+  tournamentId: string;
+  name: string;
+  matchAt: string;
+  registrationDeadlineAt: string;
+  timezoneLabel: string;
+}) {
+  return await adminMutation(anyApi.tournaments.updateSettings, input);
+}
+
+export async function previewTeamNameRegeneration(tournamentId: string) {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewTeamNameRegeneration, {
+    adminToken,
+    tournamentId,
+  });
+}
+
+export async function regenerateTeamNames(tournamentId: string) {
+  return await adminMutation(anyApi.tournaments.regenerateTeamNames, { tournamentId });
+}
+
 export async function previewTournamentStage(input: {
   tournamentId: string;
   stageId: string;

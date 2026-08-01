@@ -24,6 +24,13 @@ export default defineSchema({
     matchAt: v.optional(v.string()),
     registrationDeadlineAt: v.optional(v.string()),
     timezoneLabel: v.optional(v.string()), // "WIB" | "WITA" | "WIT"
+    // Registration is independent from the room/tournament lifecycle.
+    // Optional fields keep every existing room deploy-compatible.
+    registrationState: v.optional(v.string()), // "open" | "closed"
+    registrationOpenedAt: v.optional(v.number()),
+    registrationClosedAt: v.optional(v.number()),
+    registrationClosedReason: v.optional(v.string()), // "manual" | "deadline" | "capacity"
+    registrationAutoCloseAt: v.optional(v.string()),
     // Per-room Open Graph image (admin uploads via Convex storage).
     // Optional + additive; rooms without one fall through to the
     // global /og-image.png. Resolved to a public URL by
@@ -46,6 +53,7 @@ export default defineSchema({
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])
+    .index("by_registrationState", ["registrationState"])
     .index("by_createdAt", ["createdAt"]),
 
   players: defineTable({
@@ -221,8 +229,13 @@ export default defineSchema({
     tournamentId: v.id("tournaments"),
     sourceType: v.string(), // "player" | "team"
     sourcePlayerId: v.optional(v.id("players")),
+    sourceProfileId: v.optional(v.id("profiles")),
     sourceTeamName: v.optional(v.string()),
     displayName: v.string(),
+    profileUsername: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+    identityStatus: v.optional(v.string()),
+    nameSource: v.optional(v.string()), // "registered" | "admin" | "generated"
     status: v.string(), // "selected" | "reserve" | "invalid"
     seed: v.optional(v.number()),
     group: v.optional(v.string()),

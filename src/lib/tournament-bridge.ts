@@ -28,6 +28,9 @@ export type TournamentParticipantProjection = {
   seed?: number;
   group?: string;
   qualifyingRank?: number;
+  avatarUrl?: string;
+  profileUsername?: string;
+  identityStatus?: string;
 };
 
 export function tournamentMatchesToBracketRows(
@@ -43,7 +46,9 @@ export function tournamentMatchesToBracketRows(
       ? (participantMap.get(m.winnerParticipantId) ?? undefined)
       : undefined;
     const loserTeamName = winnerTeamName
-      ? (winnerTeamName === teamAName ? teamBName : teamAName)
+      ? winnerTeamName === teamAName
+        ? teamBName
+        : teamAName
       : undefined;
     return {
       _id: m._id,
@@ -87,5 +92,6 @@ export function tournamentParticipantsToPlayers(
     updated_at: "",
     team_name: "",
     assigned_role: "",
+    avatar_url: p.avatarUrl,
   }));
 }
