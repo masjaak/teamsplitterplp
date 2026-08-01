@@ -20,14 +20,13 @@ describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
       expect(drawerSource).toContain('import { api } from "../../../convex/_generated/api";');
       expect(drawerSource).not.toContain('import { anyApi } from "convex/server";');
       expect(drawerSource).toContain("api.distributionSnapshots.getCityMembers");
+      expect(drawerSource).toContain("provinceKey: city?.province");
     });
 
     it("checks snapshotRow.members first in getCityMembers for 1ms indexed member retrieval", () => {
-      const membersIndex = backendSource.indexOf("if (snapshotRow.members)");
-      const censusIndex = backendSource.indexOf("else if (snapshotRow.sourceVersion === CENSUS_VERSION)");
+      const membersIndex = backendSource.indexOf("if (!snapshotRow.members)");
       expect(membersIndex).toBeGreaterThan(-1);
-      expect(censusIndex).toBeGreaterThan(-1);
-      expect(membersIndex).toBeLessThan(censusIndex);
+      expect(backendSource).not.toContain("else if (snapshotRow.sourceVersion === CENSUS_VERSION)");
     });
 
     it("populates members JSON string on active snapshot publication and repair", () => {
@@ -35,14 +34,8 @@ describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
       expect(backendSource).toContain("repairActiveSnapshotMembers");
     });
 
-    it("falls back to live census when snapshot predates members field", () => {
-      // The else branch must call getCanonicalCommunityCensus instead of
-      // returning legacy_unavailable, so pre-members snapshots still show names.
-      const elseBranch = backendSource.indexOf("} else {", backendSource.indexOf("else if (snapshotRow.sourceVersion === CENSUS_VERSION)"));
-      expect(elseBranch).toBeGreaterThan(-1);
-      const afterElse = backendSource.slice(elseBranch, elseBranch + 400);
-      expect(afterElse).toContain("getCanonicalCommunityCensus");
-      expect(afterElse).not.toContain('"legacy_unavailable"');
+    it("does not substitute live census members into historical snapshots", () => {
+      expect(backendSource).toContain('"legacy_unavailable"');
     });
   });
 

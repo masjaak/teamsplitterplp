@@ -83,6 +83,10 @@ async function seed() {
 }
 
 describe("canonical distribution snapshot lifecycle", () => {
+  // Snapshot state machine:
+  // draft(A) --publish while live=A--> active(A)
+  // draft(A) --publish while live=B--> rejected stale draft(A)
+  // active(A) --repair while live=B--> rejected immutable active(A)
   it("generates a sanitized draft from the canonical location projection", async () => {
     const { t, oldSnapshotId } = await seed();
 
@@ -205,6 +209,235 @@ describe("canonical distribution snapshot lifecycle", () => {
     expect(JSON.parse(active!.data).cities).toEqual([
       { city: "Profile City", province: "Profile Province", count: 1 },
     ]);
+  });
+
+  it("keeps city aggregate and drilldown members consistent across generate→publish when the census moved", async () => {
+    const { t, profileId } = await seed();
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Consistent snapshot",
+      uploadedBy: "Admin Fixture",
+    });
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, {
+        province: "New Approved Province",
+        provinceNormalized: "new approved province",
+        cityOrRegency: "New Approved City",
+        cityOrRegencyNormalized: "new approved city",
+        updatedAt: 3_000,
+      });
+    });
+
+    await expect(
+      t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id }),
+    ).rejects.toThrow("Draft sudah tidak sesuai dengan census terbaru. Generate draft baru.");
+
+    const staleDraft = await t.run(async (ctx) => await ctx.db.get(id));
+    expect(staleDraft?.status).toBe("draft");
+
+    const { id: replacementId } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Consistent replacement snapshot",
+      uploadedBy: "Admin Fixture",
+    });
+    await t.mutation(api.distributionSnapshots.publishGenerated, {
+      adminToken: ADMIN_TOKEN,
+      id: replacementId,
+    });
+
+    const [movedCity, oldCity] = await Promise.all([
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "New Approved City" }),
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Profile City" }),
+    ]);
+
+    expect(movedCity.aggregateCount).toBe(movedCity.visibleMemberCount);
+    expect(movedCity.aggregateCount).toBe(1);
+    expect(movedCity.visibleMemberCount).toBe(1);
+    expect(movedCity.unresolvedMemberCount).toBe(0);
+    expect(movedCity.consistencyStatus).toBe("complete");
+    expect(oldCity.aggregateCount).toBe(oldCity.visibleMemberCount);
+    expect(oldCity.aggregateCount).toBe(0);
+  });
+
+  it("rejects repair when the active snapshot fingerprint differs from the live census", async () => {
+    const { t, profileId } = await seed();
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Immutable active snapshot",
+    });
+    await t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id });
+    const before = await t.run(async (ctx) => await ctx.db.get(id));
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, {
+        province: "New Approved Province",
+        provinceNormalized: "new approved province",
+        cityOrRegency: "New Approved City",
+        cityOrRegencyNormalized: "new approved city",
+        updatedAt: 3_000,
+      });
+    });
+
+    await expect(
+      t.mutation(api.distributionSnapshots.repairActiveSnapshotMembers, {
+        adminToken: ADMIN_TOKEN,
+      }),
+    ).rejects.toThrow("Snapshot aktif tidak sesuai dengan census terbaru");
+    const after = await t.run(async (ctx) => await ctx.db.get(id));
+    expect(after?.members).toBe(before?.members);
+    expect(after?.sourceFingerprint).toBe(before?.sourceFingerprint);
+  });
+
+  it("repairs a missing member projection only when the active fingerprint still matches", async () => {
+    const { t } = await seed();
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Repairable active snapshot",
+    });
+    await t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id });
+    await t.run(async (ctx) => await ctx.db.patch(id, { members: undefined }));
+
+    await expect(
+      t.mutation(api.distributionSnapshots.repairActiveSnapshotMembers, {
+        adminToken: ADMIN_TOKEN,
+      }),
+    ).resolves.toEqual({ repaired: true, count: 1 });
+    const repaired = await t.query(api.distributionSnapshots.getCityMembers, {
+      cityKey: "Profile City",
+      provinceKey: "Profile Province",
+    });
+    expect(repaired).toMatchObject({
+      aggregateCount: 1,
+      visibleMemberCount: 1,
+      consistencyStatus: "complete",
+    });
+  });
+
+  it("treats a publish retry as idempotent", async () => {
+    const { t } = await seed();
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Retry-safe snapshot",
+    });
+
+    await t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id });
+    await t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id });
+
+    const rows = await t.run(async (ctx) => await ctx.db.query("distributionSnapshots").collect());
+    expect(rows.filter((row) => row.status === "active")).toHaveLength(1);
+    expect(rows.filter((row) => row._id === id)).toHaveLength(1);
+  });
+
+  it("does not substitute live members into a legacy snapshot without member rows", async () => {
+    const { t, oldSnapshotId } = await seed();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(oldSnapshotId, {
+        data: JSON.stringify({
+          cities: [{ city: "Profile City", province: "Profile Province", count: 99 }],
+          provinces: [{ province: "Profile Province", count: 99 }],
+        }),
+        members: undefined,
+      });
+    });
+
+    const result = await t.query(api.distributionSnapshots.getCityMembers, {
+      datasetId: oldSnapshotId,
+      cityKey: "Profile City",
+    });
+
+    expect(result.members).toEqual([]);
+    expect(result.visibleMemberCount).toBe(0);
+    expect(result.consistencyStatus).toBe("legacy_unavailable");
+  });
+
+  it("labels aggregate/member mismatches as corrupt", async () => {
+    const { t, oldSnapshotId } = await seed();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(oldSnapshotId, {
+        data: JSON.stringify({
+          cities: [{ city: "Legacy City", province: "Legacy Province", count: 1 }],
+          provinces: [{ province: "Legacy Province", count: 1 }],
+        }),
+        members: JSON.stringify([
+          { name: "Member One", city: "Legacy City", province: "Legacy Province" },
+          { name: "Member Two", city: "Legacy City", province: "Legacy Province" },
+        ]),
+      });
+    });
+
+    const result = await t.query(api.distributionSnapshots.getCityMembers, {
+      datasetId: oldSnapshotId,
+      cityKey: "Legacy City",
+    });
+
+    expect(result.aggregateCount).toBe(1);
+    expect(result.visibleMemberCount).toBe(2);
+    expect(result.unresolvedMemberCount).toBe(0);
+    expect(result.consistencyStatus).toBe("corrupt");
+  });
+
+  it("keeps same-named cities in different province buckets isolated", async () => {
+    const { t, profileId } = await seed();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, {
+        province: "Province One",
+        provinceNormalized: "province one",
+        cityOrRegency: "Shared City",
+        cityOrRegencyNormalized: "shared city",
+      });
+      await ctx.db.insert("profiles", {
+        clerkUserId: "second-linked-member",
+        whatsappName: "Second Member",
+        ingameNickname: "second-member",
+        mobileLegendId: "second-private-mlbb-id",
+        mainRole: "Gold",
+        currentRank: "Mythic",
+        province: "Province Two",
+        provinceNormalized: "province two",
+        cityOrRegency: "Shared City",
+        cityOrRegencyNormalized: "shared city",
+        memberStatus: "verified_member",
+        participationStatus: "active",
+        allowNotifications: true,
+        calendarConnected: false,
+        registrationMode: "solo",
+        createdAt: 1_000,
+        updatedAt: 2_000,
+      });
+    });
+    const { id } = await t.mutation(api.distributionSnapshots.generate, {
+      adminToken: ADMIN_TOKEN,
+      name: "Province-scoped city snapshot",
+    });
+    await t.mutation(api.distributionSnapshots.publishGenerated, { adminToken: ADMIN_TOKEN, id });
+
+    const [one, two, unscoped] = await Promise.all([
+      t.query(api.distributionSnapshots.getCityMembers, {
+        cityKey: "Shared City",
+        provinceKey: "Province One",
+      }),
+      t.query(api.distributionSnapshots.getCityMembers, {
+        cityKey: "Shared City",
+        provinceKey: "Province Two",
+      }),
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Shared City" }),
+    ]);
+
+    expect(one).toMatchObject({
+      aggregateCount: 1,
+      visibleMemberCount: 1,
+      members: ["private-member"],
+    });
+    expect(two).toMatchObject({
+      aggregateCount: 1,
+      visibleMemberCount: 1,
+      members: ["second-member"],
+    });
+    expect(one.consistencyStatus).toBe("complete");
+    expect(two.consistencyStatus).toBe("complete");
+    expect(unscoped).toMatchObject({ aggregateCount: 2, visibleMemberCount: 2 });
+    expect(unscoped.consistencyStatus).toBe("complete");
   });
 
   it("keeps drafts out of public history and protects live diagnostics", async () => {

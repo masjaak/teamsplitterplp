@@ -22,7 +22,7 @@ export function RegionDrawer({ city, datasetId, onClose }: RegionDrawerProps) {
 
   const queryResult = useQuery(
     api.distributionSnapshots.getCityMembers,
-    cityKey ? { cityKey, datasetId: datasetId as any } : "skip",
+    cityKey ? { cityKey, provinceKey: city?.province, datasetId: datasetId as any } : "skip",
   ) as
     | {
         status?: string;

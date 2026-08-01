@@ -21,7 +21,14 @@ const PRIVATE_DATA = JSON.stringify({
   ],
   provinces: [{ province: "DKI Jakarta", count: 2, email: "private@example.com" }],
 });
-const RAW_MEMBERS = JSON.stringify([{ name: "Private Member", clerkUserId: "user_secret" }]);
+const RAW_MEMBERS = JSON.stringify([
+  {
+    name: "Private Member",
+    city: "Jakarta",
+    province: "DKI Jakarta",
+    clerkUserId: "user_secret",
+  },
+]);
 
 async function seed() {
   const t = convexTest(schema, convexModules);
@@ -75,6 +82,19 @@ describe("public distribution snapshot privacy", () => {
     expect(data.cities[0]).not.toHaveProperty("members");
     expect(JSON.stringify([active, all])).not.toMatch(
       /Private Member|private-mlbb|081234567890|private@example\.com|profile_secret|user_secret/,
+    );
+  });
+
+  it("returns only safe display names from the member drilldown", async () => {
+    const { t } = await seed();
+
+    const city = await t.query(api.distributionSnapshots.getCityMembers, {
+      cityKey: "Jakarta",
+    });
+
+    expect(city.members).toEqual(["Private Member"]);
+    expect(JSON.stringify(city)).not.toMatch(
+      /private-mlbb|081234567890|private@example|profile_secret|user_secret/,
     );
   });
 
