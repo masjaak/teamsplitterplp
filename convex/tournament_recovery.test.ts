@@ -340,7 +340,6 @@ describe("Tournament 17 Agustus recovery", () => {
       const playerId = await ctx.db.insert("players", {
         roomId: base.roomId,
         roomCode: "turney17agus",
-        profileId,
         clerkUserId: "user_recovery",
         name: "Imported Name",
         nickname: "Imported Nickname",

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
+import { resolveTournamentParticipantIdentity } from "./tournamentParticipantIdentity";
 import {
   FORMAT_PRESETS,
   PARTICIPANT_MODES,
@@ -176,34 +177,7 @@ function registrationProjection(room: any, now = Date.now()) {
 }
 
 async function canonicalPlayerIdentity(ctx: DbCtx, player: any, fallback?: string) {
-  const profile = player?.profileId ? await ctx.db.get(player.profileId) : null;
-  const displayName =
-    profile?.ingameNicknameDisplay?.trim() ||
-    profile?.plpUsername?.trim() ||
-    profile?.displayName?.trim() ||
-    profile?.whatsappName?.trim() ||
-    profile?.ingameNickname?.trim() ||
-    player?.nickname?.trim() ||
-    player?.name?.trim() ||
-    fallback?.trim() ||
-    "Member PLP";
-  const blocked =
-    profile?.moderationStatus === "blocked" ||
-    profile?.memberStatus === "banned" ||
-    profile?.memberStatus === "rejected";
-  return {
-    sourceProfileId: profile?._id,
-    displayName,
-    profileUsername: profile?.plpUsername?.trim() || undefined,
-    avatarUrl: profile?.avatar?.trim() || undefined,
-    identityStatus: !profile
-      ? "unresolved_profile"
-      : blocked
-        ? "ineligible"
-        : profile.avatar?.trim()
-          ? "complete"
-          : "partial_identity",
-  };
+  return await resolveTournamentParticipantIdentity(ctx, player, fallback);
 }
 
 function teamRoster(roomPlayers: any[], sourceTeamName: string): any[] {
