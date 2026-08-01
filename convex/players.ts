@@ -1582,6 +1582,7 @@ export const submitTeamToRoom = mutation({
       requestedSlots: members.length,
       nicknames: members.map((member) => member.nickname),
       teamName,
+      joinMode: "party",
     });
     const existing = players as Array<{ registeredTeamName?: string }>;
 

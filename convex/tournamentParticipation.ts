@@ -21,6 +21,7 @@ import {
   registrationError,
   resolveOwnedRegistrationTransition,
 } from "./room_registration";
+import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -147,6 +148,7 @@ export const getMyTournamentParticipation = query({
   args: { clerkUserId: v.optional(v.string()), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
+    const room = await ctx.db.get(roomId);
 
     const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
     if (!participant) {
@@ -160,6 +162,8 @@ export const getMyTournamentParticipation = query({
         status: "not_joined",
         canEdit: true,
         canLeave: false,
+        // Effective server-owned setting; legacy rooms (no field) => true.
+        teamJoinEnabled: effectiveTeamJoinEnabled(room as { teamJoinEnabled?: boolean }),
       };
     }
 
@@ -180,6 +184,8 @@ export const getMyTournamentParticipation = query({
       status: assignedTeam ? "assigned" : active ? "joined" : "cancelled",
       canEdit: active && !assignedTeam,
       canLeave: active && !assignedTeam,
+      // Effective server-owned setting; legacy rooms (no field) => true.
+      teamJoinEnabled: effectiveTeamJoinEnabled(room as { teamJoinEnabled?: boolean }),
     };
   },
 });
@@ -327,6 +333,7 @@ export const joinTournamentWithParty = mutation({
       clerkUserId: profile.clerkUserId,
       profileId: profile._id,
       existingPlayerId: existing?._id,
+      joinMode: "party",
     });
     const teammateProfileIds = new Set(uniqueIds.map(String));
     const teammateClerkUserIds = new Set(teammates.map((teammate) => teammate.clerkUserId));

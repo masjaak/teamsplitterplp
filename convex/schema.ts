@@ -38,6 +38,11 @@ export default defineSchema({
     // sets this to ms-epoch the first time it fires the T-1hr
     // reminder so subsequent runs in the same window don't double-send.
     reminderSentAt: v.optional(v.number()),
+    // Per-room team-join control. `true` (default for legacy rooms
+    // without this field) lets members choose Ikut Solo or Bareng
+    // Temen; `false` restricts the room to Ikut Solo. Additive +
+    // optional so every existing room stays valid with zero migration.
+    teamJoinEnabled: v.optional(v.boolean()),
   })
     .index("by_roomCode", ["roomCode"])
     .index("by_status", ["status"])

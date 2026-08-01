@@ -6,6 +6,7 @@
 
 import { ConvexError } from "convex/values";
 import { getRoomEffectiveStatus } from "./roomTime";
+import { effectiveTeamJoinEnabled, TEAM_JOIN_DISABLED_MESSAGE } from "./roomJoinPolicy";
 
 export type RegistrationErrorCode =
   | "ROOM_NOT_FOUND"
@@ -14,6 +15,7 @@ export type RegistrationErrorCode =
   | "ROOM_FULL"
   | "DUPLICATE_REGISTRATION"
   | "INVALID_REGISTRATION_STATE"
+  | "TEAM_JOIN_DISABLED"
   | "CLIENT_UPDATE_REQUIRED";
 
 export type RegistrationError = {
@@ -65,6 +67,10 @@ export type RoomRegistrationIntent = {
   profileId?: string;
   /** Registered squad identity, when the caller is a team submission. */
   teamName?: string;
+  /** "party" when the caller is joining with teammates. Solo callers may
+   *  omit it. The server compares this against the room's effective
+   *  team-join setting; a party intent on a Solo-Only room is rejected. */
+  joinMode?: "solo" | "party";
 };
 
 type OwnedRegistration = {
@@ -203,6 +209,15 @@ export async function assertRoomRegistrationAllowed(
   }
   if (resultingOccupancy > room.maxPlayers) {
     registrationError("ROOM_FULL", "Slot mabar sudah penuh.");
+  }
+
+  // Team-join setting is server-owned and read from the persisted room in
+  // this same transaction. A party intent on a Solo-Only room is rejected
+  // even if the client UI was built from a stale ON snapshot.
+  const teamJoinRequested =
+    intent.joinMode === "party" || Boolean((intent.teamName ?? "").trim());
+  if (teamJoinRequested && !effectiveTeamJoinEnabled(room)) {
+    registrationError("TEAM_JOIN_DISABLED", TEAM_JOIN_DISABLED_MESSAGE);
   }
 
   const nicknameSet = new Set<string>();

@@ -9,6 +9,7 @@ import {
 } from "./roomSlug";
 import { nextDefaultSchedule, type TzLabel } from "./roomTime";
 import { isActiveRoomStatus } from "./roomStatus";
+import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 
 const DEFAULT_CLOSED_MESSAGE =
   "Form mabar sudah ditutup. Tunggu admin share hasil split team di grup WhatsApp.";
@@ -222,6 +223,7 @@ export const createRoom = mutation({
     matchAt: v.optional(v.string()),
     registrationDeadlineAt: v.optional(v.string()),
     timezoneLabel: v.optional(v.string()),
+    teamJoinEnabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
@@ -295,6 +297,9 @@ export const createRoom = mutation({
       matchAt,
       registrationDeadlineAt,
       timezoneLabel: tzLabel,
+      // New rooms default to team join ON. When the admin explicitly
+      // chose OFF at creation, persist it so the room starts Solo-Only.
+      teamJoinEnabled: args.teamJoinEnabled ?? true,
       createdAt: now,
       updatedAt: now,
     });
@@ -317,10 +322,11 @@ export const updateRoom = mutation({
       matchAt: v.optional(v.string()),
       registrationDeadlineAt: v.optional(v.string()),
       timezoneLabel: v.optional(v.string()),
+      teamJoinEnabled: v.optional(v.boolean()),
     }),
   },
   handler: async (ctx, { adminToken, id, patch }) => {
-    await requireAdmin(ctx, adminToken);
+    const session = await requireAdmin(ctx, adminToken);
     const existing = await ctx.db.get(id);
 
     if (!existing) {
@@ -367,6 +373,7 @@ export const updateRoom = mutation({
       matchAt: string;
       registrationDeadlineAt: string;
       timezoneLabel: string;
+      teamJoinEnabled: boolean;
       updatedAt: number;
     }> = {
       updatedAt: Date.now(),
@@ -409,7 +416,45 @@ export const updateRoom = mutation({
       next.timezoneLabel = patch.timezoneLabel;
     }
 
+    // Team-join setting: server-owned boolean. Existing rooms without the
+    // field resolve to ON; this only ever stores an explicit value.
+    if (patch.teamJoinEnabled !== undefined) {
+      next.teamJoinEnabled = patch.teamJoinEnabled;
+    }
+
     await ctx.db.patch(id, next);
+
+    // Audit the toggle change. Never a blocker — if the actor resolution
+    // fails the room patch has already succeeded.
+    if (patch.teamJoinEnabled !== undefined) {
+      const effectiveBefore = effectiveTeamJoinEnabled(existing);
+      const newValue = Boolean(patch.teamJoinEnabled);
+      if (effectiveBefore !== newValue) {
+        try {
+          const sessionRow = session as { adminId?: string; label?: string };
+          let actorLabel = sessionRow.label ?? "Admin";
+          if (sessionRow.adminId) {
+            const admin = await ctx.db.get(sessionRow.adminId as never);
+            if (admin) {
+              const adminRow = admin as { label?: string; username?: string };
+              actorLabel = adminRow.label ?? adminRow.username ?? actorLabel;
+            }
+          }
+          await ctx.db.insert("auditLogs", {
+            roomId: id,
+            action: "room.team_join_policy",
+            actorLabel,
+            targetType: "room",
+            targetId: String(id),
+            before: effectiveBefore ? "on" : "off",
+            after: newValue ? "on" : "off",
+            createdAt: Date.now(),
+          });
+        } catch {
+          // Best-effort audit; never throw after the patch succeeded.
+        }
+      }
+    }
 
     return null;
   },
