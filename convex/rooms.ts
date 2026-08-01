@@ -92,11 +92,12 @@ export const listRooms = query({
     const sorted = sortRoomsByCreatedAtDesc(rows);
     // Resolve the per-room OG image URL in parallel so admin sees
     // the uploaded image immediately after the mutation lands —
-    // not on next manual refresh. Storage IDs alone are useless to
-    // the UI; the URL is what the <img> needs.
+    // storage IDs alone are useless to the UI; the URL is what the <img> needs.
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
+        // Server-resolved effective team-join setting (legacy rooms => true).
+        teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
         ogImageUrl: row.ogImageStorageId
           ? await ctx.storage.getUrl(row.ogImageStorageId)
           : null,
@@ -130,6 +131,7 @@ export const listRoomsWithCounts = query({
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
+        teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
         validPlayerCount:
           countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
         ogImageUrl: row.ogImageStorageId
@@ -152,6 +154,7 @@ export const getActiveRooms = query({
     return await Promise.all(
       sorted.map(async (row) => ({
         ...row,
+        teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
         ogImageUrl: row.ogImageStorageId
           ? await ctx.storage.getUrl(row.ogImageStorageId)
           : null,
@@ -169,7 +172,7 @@ export const getLatestActiveRoom = query({
     const ogImageUrl = row.ogImageStorageId
       ? await ctx.storage.getUrl(row.ogImageStorageId)
       : null;
-    return { ...row, ogImageUrl };
+    return { ...row, teamJoinEnabledEffective: effectiveTeamJoinEnabled(row), ogImageUrl };
   },
 });
 
@@ -200,7 +203,13 @@ export const getRoomByCode = query({
     const winnerPhotoPortraitUrl = row.winnerPhotoPortraitStorageId
       ? await ctx.storage.getUrl(row.winnerPhotoPortraitStorageId)
       : null;
-    return { ...row, ogImageUrl, winnerPhotoLandscapeUrl, winnerPhotoPortraitUrl };
+    return {
+      ...row,
+      teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
+      ogImageUrl,
+      winnerPhotoLandscapeUrl,
+      winnerPhotoPortraitUrl,
+    };
   },
 });
 
