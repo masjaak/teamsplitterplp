@@ -95,17 +95,21 @@ function BracketMatchContent() {
   return (
     <AdminShell currentPath="/admin/bracket-match">
       <div className="mx-auto max-w-6xl space-y-5">
+        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+          <Link to="/admin">Dashboard</Link> / Bracket Match
+        </nav>
         <section className="soft-card p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-semibold">Sumber Bracket</h2>
               <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                Pilih sumber bracket yang akan dikelola.
+                Tournament Aktif memakai stage tournament. Bracket Legacy membuka bracket
+                room-scoped lama tanpa mengubah engine-nya.
               </p>
             </div>
             <SoftSelect value={source} onValueChange={handleSourceChange} className="min-w-[200px]">
-              <SoftSelectItem value="tournament">Tournament Management</SoftSelectItem>
-              <SoftSelectItem value="legacy">Legacy Bracket</SoftSelectItem>
+              <SoftSelectItem value="tournament">Tournament Aktif</SoftSelectItem>
+              <SoftSelectItem value="legacy">Bracket Legacy</SoftSelectItem>
             </SoftSelect>
           </div>
         </section>
@@ -836,8 +840,7 @@ function TournamentPanel({
                   </Badge>
                 </div>
                 <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                  {row.room?.title ?? "—"} · {row.participantCount} participant ·{" "}
-                  {row.participantMode}
+                  Tournament Aktif · {row.participantCount} participant · {row.participantMode}
                 </p>
                 {stage && (
                   <p className="mt-1 text-xs text-[var(--ink-muted)]">
@@ -959,7 +962,10 @@ function LegacyPanel({
 
   return (
     <section className="soft-card p-4 sm:p-5">
-      <h2 className="mb-3 font-semibold">Pilih room untuk membuka Legacy Bracket.</h2>
+      <h2 className="mb-1 font-semibold">Pilih Bracket Legacy.</h2>
+      <p className="mb-3 text-sm text-[var(--ink-muted)]">
+        Setiap card mewakili bracket kompatibilitas yang masih terikat ke room lama.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {availableRooms.map((room: any) => {
           const isSelected = room.roomCode === legacyRoomCode;
@@ -975,13 +981,13 @@ function LegacyPanel({
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="truncate font-semibold">{room.title}</span>
+                <span className="truncate font-semibold">Bracket Legacy · {room.title}</span>
                 <Badge variant="outline" className="shrink-0">
                   {room.status}
                 </Badge>
               </div>
               <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                {room.maxPlayers} player max · {room.roomCode}
+                Sumber: Legacy · room {room.roomCode}
               </p>
             </button>
           );

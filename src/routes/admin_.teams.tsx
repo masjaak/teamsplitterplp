@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
@@ -67,6 +67,9 @@ export function TeamManagement() {
 
   return (
     <div className="space-y-6">
+      <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+        <Link to="/admin">Dashboard</Link> / Team Management
+      </nav>
       <header>
         <p className="eyebrow">Team Management</p>
         <h1 className="hero-display-md">Katalog Identitas Tim</h1>

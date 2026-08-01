@@ -288,6 +288,12 @@ function TournamentDetailContent({
       subtitle={`Room ${data.room.roomCode} · ${data.room.title}`}
     >
       <div className="space-y-5">
+        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+          <Link to="/admin/tournaments" className="hover:text-[var(--ink)]">
+            Tournament Management
+          </Link>{" "}
+          / {data.tournament.name}
+        </nav>
         <TournamentHeader data={data} />
         <nav
           aria-label="Tournament detail"
@@ -376,7 +382,12 @@ function TournamentHeader({ data }: { data: TournamentData }) {
             {label(data.tournament.formatPreset)} · team size {data.tournament.teamSize}
           </p>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button asChild variant="outline">
+            <Link to="/admin/tournaments/rooms" search={{ room: data.room.roomCode }}>
+              Kelola Room Pendaftaran
+            </Link>
+          </Button>
           <Button variant="outline" onClick={toggleRegistration} disabled={busy}>
             {data.registration.state === "open" ? "Tutup Registration" : "Buka Registration"}
           </Button>
@@ -866,7 +877,9 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             team.
           </p>
           <Button asChild variant="outline" className="mt-4">
-            <Link to="/admin/tournaments/legacy">Buka Team Setup Existing</Link>
+            <Link to="/admin/tournaments/legacy" search={{ room: data.room.roomCode }}>
+              Buka Legacy Team Setup
+            </Link>
           </Button>
         </section>
       )}

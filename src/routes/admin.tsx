@@ -8,7 +8,15 @@ import { AdminShell } from "@/components/admin/AdminNav";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { getAdminToken } from "@/lib/admin-auth";
-import { ArrowRight, CalendarDays, CircleAlert, DoorOpen, RefreshCw, Trophy, Users } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CircleAlert,
+  DoorOpen,
+  RefreshCw,
+  Trophy,
+  Users,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -44,9 +52,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     <AdminShell currentPath="/admin">
       <div className="space-y-6">
         <RouteErrorBoundary
-          fallback={(rbRetry) => (
-            <TournamentManagementErrorCard onRetry={rbRetry} />
-          )}
+          fallback={(rbRetry) => <TournamentManagementErrorCard onRetry={rbRetry} />}
         >
           <TournamentWidget key={retryKey} adminToken={adminToken} />
         </RouteErrorBoundary>
@@ -88,11 +94,18 @@ function TournamentWidget({ adminToken }: { adminToken: string }) {
             Participant, format bertahap, standings, bracket, dan match kini dikelola terpisah.
           </p>
         </div>
-        <Button asChild className="w-full sm:w-auto">
-          <Link to="/admin/tournaments">
-            Kelola Tournament <ArrowRight />
-          </Link>
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button asChild variant="outline" className="w-full sm:w-auto">
+            <Link to="/admin/tournaments/rooms">
+              Kelola Room Pendaftaran <ArrowRight />
+            </Link>
+          </Button>
+          <Button asChild className="w-full sm:w-auto">
+            <Link to="/admin/tournaments">
+              Kelola Tournament <ArrowRight />
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -128,6 +141,11 @@ function TournamentManagementErrorCard({ onRetry }: { onRetry: () => void }) {
         <Button asChild>
           <Link to="/admin/tournaments">
             Buka Tournament <ArrowRight />
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/admin/tournaments/rooms">
+            Kelola Room Pendaftaran <ArrowRight />
           </Link>
         </Button>
       </div>

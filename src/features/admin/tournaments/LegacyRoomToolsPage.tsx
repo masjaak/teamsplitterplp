@@ -92,7 +92,7 @@ const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 // reactive subscriptions; data updates push over the websocket
 // the moment any mutation lands. See `Dashboard()` below.
 
-export function LegacyRoomToolsRoute() {
+export function LegacyRoomToolsRoute({ initialRoom }: { initialRoom?: string }) {
   // Initial check + reactive: if a valid session token exists in
   // sessionStorage, render the dashboard immediately. The check
   // re-runs on focus so a token that expires while the tab is in
@@ -107,7 +107,7 @@ export function LegacyRoomToolsRoute() {
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
-  return <LegacyRoomToolsPage onLogout={() => setUnlocked(false)} />;
+  return <LegacyRoomToolsPage initialRoom={initialRoom} onLogout={() => setUnlocked(false)} />;
 }
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
@@ -296,7 +296,13 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function LegacyRoomToolsPage({ onLogout }: { onLogout: () => void }) {
+function LegacyRoomToolsPage({
+  initialRoom,
+  onLogout,
+}: {
+  initialRoom?: string;
+  onLogout: () => void;
+}) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [manualRooms, setManualRooms] = useState<Room[] | null>(null);
   const [roomsLoadError, setRoomsLoadError] = useState<string | null>(null);
@@ -699,10 +705,17 @@ function LegacyRoomToolsPage({ onLogout }: { onLogout: () => void }) {
   // first loads, or when the previously-selected room disappears.
   useEffect(() => {
     if (!rooms.length) return;
+    const requested = initialRoom
+      ? rooms.find((room) => room.roomCode === initialRoom || room.id === initialRoom)
+      : null;
+    if (requested) {
+      if (requested.id !== selectedRoomId) setSelectedRoomId(requested.id);
+      return;
+    }
     if (selectedRoomId && rooms.some((r) => r.id === selectedRoomId)) return;
     const fallback = rooms.find((r) => r.status !== "Archived") ?? rooms[0] ?? null;
     setSelectedRoomId(fallback?.id ?? null);
-  }, [rooms, selectedRoomId]);
+  }, [initialRoom, rooms, selectedRoomId]);
 
   // Wall-clock tick (1-min) for time-based UI like effective room
   // status. Decoupled from data fetch — Convex pushes data updates
@@ -1087,6 +1100,24 @@ function LegacyRoomToolsPage({ onLogout }: { onLogout: () => void }) {
       onLogout={onLogout}
     >
       <div className="space-y-6">
+        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+          <Link to="/admin/tournaments">Tournament Management</Link> / Legacy Room Tools
+        </nav>
+        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <p className="text-xs font-semibold uppercase tracking-wide">Legacy Room Tools</p>
+          <p className="mt-1 text-sm">
+            Jalur kompatibilitas untuk team setup dan operasi room lama. Pengaturan pendaftaran
+            aktif sekarang tersedia di Tournament Management → Room Pendaftaran.
+          </p>
+          <Link
+            to="/admin/tournaments/rooms"
+            search={selectedRoom ? { room: selectedRoom.roomCode, legacy: true } : { legacy: true }}
+            className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Buka Room Pendaftaran canonical
+          </Link>
+        </section>
+
         {/* Phase 6 — Live ops widgets (member growth, RSVP today,
             push subscribers, bracket pipeline). Reactive via Convex. */}
         <RouteErrorBoundary label="Ringkasan admin">

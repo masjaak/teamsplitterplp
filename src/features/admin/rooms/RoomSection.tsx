@@ -144,7 +144,7 @@ export function RoomSection({
     <section className="mb-6 soft-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">Room Mabar</h2>
+          <h2 className="text-base font-semibold">Room Pendaftaran</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Setiap mabar punya room sendiri. Player submit lewat link room, data tidak bercampur.
           </p>

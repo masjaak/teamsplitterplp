@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
@@ -14,8 +14,10 @@ import { AdminShell } from "@/components/admin/AdminNav";
 import { RsvpSummaryAdmin } from "@/components/admin/RsvpSummaryAdmin";
 import { AttendanceRosterAdmin } from "@/components/admin/AttendanceRosterAdmin";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
+import { Button } from "@/components/ui/button";
 import { BracketAdminSection as BracketSection } from "@/features/admin/bracket/BracketAdminSection";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { findLinkedTournament } from "@/lib/tournament-room-binding";
 
 export const Route = createFileRoute("/admin_/bracket/$roomCode")({
   head: () => ({ meta: [{ title: "Bracket Match — Admin" }] }),
@@ -39,6 +41,7 @@ function AdminBracketRoute() {
 
 function BracketRoomShell() {
   const { roomCode } = Route.useParams();
+  const adminToken = getAdminToken() ?? "";
 
   // Reactive room + players. Same data path Dashboard uses on /admin —
   // Convex websocket pushes updates the moment any mutation commits.
@@ -54,9 +57,13 @@ function BracketRoomShell() {
   const bracketRow = useQuery(anyApi.brackets.getBracketByRoom, {
     roomCode,
   }) as { status: string } | null | undefined;
+  const tournamentRows = useQuery(anyApi.tournaments.list, { adminToken }) as
+    | Array<{ _id: string; roomId: string; name: string; status: string }>
+    | undefined;
   const slowLoading = useSlowLoading(roomRow === undefined || playerRows === undefined);
 
   const room: Room | null = useMemo(() => (roomRow ? rowToRoom(roomRow) : null), [roomRow]);
+  const linkedTournament = room ? findLinkedTournament(tournamentRows, room.id) : undefined;
   const players: Player[] = useMemo(
     () => (playerRows ? playerRows.map(rowToPlayer) : []),
     [playerRows],
@@ -110,6 +117,9 @@ function BracketRoomShell() {
   return (
     <AdminShell currentPath="/admin/bracket-match" selectedRoomCode={room.roomCode}>
       <div className="mx-auto max-w-6xl space-y-6">
+        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+          <Link to="/admin/bracket-match">Bracket Match</Link> / {room.title}
+        </nav>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow">Bracket Match</p>
@@ -123,6 +133,24 @@ function BracketRoomShell() {
                 bracketStatus={bracketRow?.status ?? null}
               />
             </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/admin/tournaments/rooms" search={{ room: room.roomCode }}>
+                Room Pendaftaran
+              </Link>
+            </Button>
+            {linkedTournament && (
+              <Button asChild variant="outline">
+                <Link
+                  to="/admin/tournaments/$tournamentId"
+                  params={{ tournamentId: linkedTournament._id }}
+                  search={{ tab: "format" }}
+                >
+                  Kelola Tournament
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 

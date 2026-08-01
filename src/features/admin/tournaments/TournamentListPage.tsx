@@ -12,6 +12,7 @@ import { CalendarDays, CircleAlert, FilePenLine, Plus, Radio, Trophy } from "luc
 
 type TournamentListRow = {
   _id: string;
+  roomId: string;
   name: string;
   participantMode: "individual" | "team";
   formatPreset: string;
@@ -113,6 +114,28 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
   return (
     <AdminShell currentPath="/admin/tournaments">
       <div className="space-y-6">
+        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+          <Link to="/admin" className="hover:text-[var(--ink)]">
+            Dashboard
+          </Link>{" "}
+          / Tournament Management
+        </nav>
+
+        <nav
+          aria-label="Tournament Management sections"
+          className="flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2"
+        >
+          <Button asChild variant="secondary" aria-current="page">
+            <Link to="/admin/tournaments">Turnamen</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
+          </Button>
+          <Button asChild variant="ghost" className="ml-auto">
+            <Link to="/admin/tournaments/legacy">Legacy Room Tools</Link>
+          </Button>
+        </nav>
+
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm text-[var(--ink-muted)]">
@@ -288,15 +311,24 @@ function TournamentTableRow({ row }: { row: TournamentListRow }) {
         <Badge variant="outline">{formatLabel(row.status)}</Badge>
       </td>
       <td className="px-4 py-4 text-right">
-        <Button asChild size="sm" variant="outline">
-          <Link
-            to="/admin/tournaments/$tournamentId"
-            params={{ tournamentId: row._id }}
-            search={{ tab: "overview" }}
-          >
-            Kelola
-          </Link>
-        </Button>
+        <div className="flex justify-end gap-2">
+          {row.room && (
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
+                Kelola Room Pendaftaran
+              </Link>
+            </Button>
+          )}
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to="/admin/tournaments/$tournamentId"
+              params={{ tournamentId: row._id }}
+              search={{ tab: "overview" }}
+            >
+              Kelola Turnamen
+            </Link>
+          </Button>
+        </div>
       </td>
     </tr>
   );
@@ -332,15 +364,24 @@ function TournamentCard({ row }: { row: TournamentListRow }) {
           <dd className="mt-1 capitalize">{row.registration?.state ?? "—"}</dd>
         </div>
       </dl>
-      <Button asChild variant="outline" className="mt-4 w-full">
-        <Link
-          to="/admin/tournaments/$tournamentId"
-          params={{ tournamentId: row._id }}
-          search={{ tab: "overview" }}
-        >
-          Kelola
-        </Link>
-      </Button>
+      <div className="mt-4 grid gap-2">
+        <Button asChild variant="outline" className="w-full">
+          <Link
+            to="/admin/tournaments/$tournamentId"
+            params={{ tournamentId: row._id }}
+            search={{ tab: "overview" }}
+          >
+            Kelola Turnamen
+          </Link>
+        </Button>
+        {row.room && (
+          <Button asChild variant="ghost" className="w-full">
+            <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
+              Kelola Room Pendaftaran
+            </Link>
+          </Button>
+        )}
+      </div>
     </article>
   );
 }

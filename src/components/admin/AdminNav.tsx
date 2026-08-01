@@ -458,19 +458,70 @@ function SidebarItem({
 function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const adminToken = useHydratedAdminToken();
   const normalizedQuery = query.trim().toLowerCase();
-  const results = useMemo(
-    () =>
-      ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+  const tournaments = useQuery(
+    anyApi.tournaments.list,
+    adminToken && normalizedQuery.length >= 2 ? { adminToken } : "skip",
+  ) as
+    | Array<{
+        _id: string;
+        name: string;
+        room?: { roomCode: string; title: string } | null;
+      }>
+    | undefined;
+  const results = useMemo(() => {
+    const menuResults = [
+      ...ADMIN_NAV_GROUPS.flatMap((group) => group.items)
         .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
         .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null)
-        .filter(({ item }) => {
-          if (!normalizedQuery) return false;
-          return `${item.label} ${item.description ?? ""}`.toLowerCase().includes(normalizedQuery);
-        })
-        .slice(0, 6),
-    [normalizedQuery, selectedRoomCode],
-  );
+        .map(({ item, href }) => ({
+          label: item.label,
+          description: item.description ?? "",
+          href,
+        })),
+      {
+        label: "Room Pendaftaran",
+        description: "Kelola room, deadline, capacity, dan join policy.",
+        href: "/admin/tournaments/rooms",
+      },
+      {
+        label: "Legacy Room Tools",
+        description: "Jalur kompatibilitas untuk room dan team setup lama.",
+        href: "/admin/tournaments/legacy",
+      },
+    ].filter(({ label, description }) => {
+      if (!normalizedQuery) return false;
+      return `${label} ${description}`.toLowerCase().includes(normalizedQuery);
+    });
+
+    const entityResults = (tournaments ?? []).flatMap((tournament) => {
+      const values = [
+        {
+          label: tournament.name,
+          description: "Tournament",
+          href: `/admin/tournaments/${tournament._id}`,
+        },
+      ];
+      if (tournament.room) {
+        values.push({
+          label: `Room Pendaftaran · ${tournament.room.title}`,
+          description: tournament.room.roomCode,
+          href: `/admin/tournaments/rooms?room=${encodeURIComponent(tournament.room.roomCode)}`,
+        });
+      }
+      return values.filter(({ label, description }) =>
+        `${label} ${description}`.toLowerCase().includes(normalizedQuery),
+      );
+    });
+
+    return [...menuResults, ...entityResults]
+      .filter(
+        (entry, index, entries) =>
+          entries.findIndex((candidate) => candidate.href === entry.href) === index,
+      )
+      .slice(0, 8);
+  }, [normalizedQuery, selectedRoomCode, tournaments]);
 
   return (
     <div className="admin-header-search relative w-full md:w-[320px]">
@@ -483,17 +534,17 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
       />
       {results.length > 0 ? (
         <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1 shadow-lg">
-          {results.map(({ item, href }) => (
+          {results.map(({ label, href }) => (
             <button
-              key={item.href}
+              key={href}
               type="button"
               onClick={() => {
                 setQuery("");
-                void navigate({ to: href });
+                void navigate({ href });
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
             >
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="min-w-0 flex-1 truncate">{label}</span>
             </button>
           ))}
         </div>
