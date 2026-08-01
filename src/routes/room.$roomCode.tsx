@@ -66,7 +66,7 @@ import {
 import { buildShareCardFilename } from "@/lib/share-card-filename";
 import { PlayerShareCard, type PlayerShareCardData } from "@/components/share/PlayerShareCard";
 import { deriveCardStatus, statusBadgeClasses } from "@/lib/room-card-status";
-import { extractErrorMessage } from "@/lib/errors";
+import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamBadge, TeamLogo } from "@/components/ui/team-badge";
 import { nextExpandedId } from "@/lib/single-accordion";
@@ -692,6 +692,8 @@ type ParticipationView = {
   status: "guest" | "missing_profile" | "not_joined" | "joined" | "assigned" | "cancelled";
   canEdit: boolean;
   canLeave: boolean;
+  /** Effective server-owned setting; undefined => fail-closed (solo only). */
+  teamJoinEnabled?: boolean;
 };
 
 type MemberPickerOption = {
@@ -737,6 +739,7 @@ function TournamentParticipationCard({
     status: "guest",
     canEdit: false,
     canLeave: false,
+    teamJoinEnabled: true,
   };
   const participationView = user ? participation : guestParticipation;
 
@@ -804,6 +807,13 @@ function TournamentParticipationCard({
       toast.success("Pilihan temen mabar disimpan. Admin/system bakal coba masukin satu team.");
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan pilihan temen."));
+      // Race safety: admin may have turned team join OFF between the time
+      // the member opened the picker and pressed submit. Recover the draft
+      // to solo and let the reactive query refresh the effective setting.
+      if (getDomainErrorCode(e) === "TEAM_JOIN_DISABLED") {
+        setPartyOpen(false);
+        setSelected([]);
+      }
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -928,6 +938,10 @@ function TournamentParticipationCard({
   const joined = participationView.status === "joined";
   const partyMode = joined && participationView.participationMode === "party";
   const cancelled = participationView.status === "cancelled";
+  // Fail-closed: only render the Bareng Temen option when the server
+  // explicitly reports team join as enabled. Legacy rooms => true;
+  // a query error or missing value => solo only (no team flash).
+  const teamJoinAllowed = participationView.teamJoinEnabled === true;
 
   return (
     <section className="soft-card p-6 sm:p-7">
@@ -946,7 +960,9 @@ function TournamentParticipationCard({
             ? "Nanti admin/system bakal assign team. Pantau jadwal dan notif turney ya pak."
             : cancelled
               ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"
-              : "Mau masuk pool solo atau bareng temen mabar?"}
+              : teamJoinAllowed
+                ? "Mau masuk pool solo atau bareng temen mabar?"
+                : "Room ini hanya membuka pendaftaran solo."}
       </p>
 
       {participationView.memberProfile && (
@@ -979,7 +995,7 @@ function TournamentParticipationCard({
         </div>
       )}
 
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+      <div className={teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"}>
         <button
           type="button"
           onClick={submitSolo}
@@ -988,14 +1004,16 @@ function TournamentParticipationCard({
         >
           {busy === "solo" ? "Nyimpen..." : partyMode ? "Ubah Jadi Solo" : "Ikut Solo"}
         </button>
-        <button
-          type="button"
-          onClick={() => setPartyOpen((v) => !v)}
-          disabled={busy !== null}
-          className="soft-button-secondary"
-        >
-          {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
-        </button>
+        {teamJoinAllowed && (
+          <button
+            type="button"
+            onClick={() => setPartyOpen((v) => !v)}
+            disabled={busy !== null}
+            className="soft-button-secondary"
+          >
+            {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
+          </button>
+        )}
       </div>
 
       {partyOpen && (

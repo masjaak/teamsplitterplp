@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveTeamJoinEnabled,
+  joinModeStatusLabel,
   parseTodayTime,
   computeRoomState,
   type Room,
@@ -155,5 +157,42 @@ describe("computeRoomState — priority ordering between conditions", () => {
     const r = makeRoom({ status: "Closed", maxPlayers: 50 });
     const s = computeRoomState(r, 0, NOW);
     expect(s.reason).toBe("manual_closed");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Per-room team-join policy (mirror of convex/roomJoinPolicy.ts).
+//
+// State: each room owns a `teamJoinEnabled` boolean. Missing (legacy)
+// rooms default to ON. The UI prefers the server-resolved effective
+// value (`teamJoinEnabledEffective`) so the legacy default lives in ONE
+// place server-side; these helpers are the defensive fallback.
+// ---------------------------------------------------------------------------
+
+describe("effectiveTeamJoinEnabled", () => {
+  it("prefers the server-resolved effective value when present", () => {
+    expect(effectiveTeamJoinEnabled({ teamJoinEnabledEffective: false })).toBe(false);
+    expect(effectiveTeamJoinEnabled({ teamJoinEnabledEffective: true })).toBe(true);
+  });
+
+  it("falls back to the stored value when no effective value is present", () => {
+    expect(effectiveTeamJoinEnabled({ teamJoinEnabled: false })).toBe(false);
+    expect(effectiveTeamJoinEnabled({ teamJoinEnabled: true })).toBe(true);
+  });
+
+  it("defaults legacy rooms (no field at all) to ON", () => {
+    expect(effectiveTeamJoinEnabled({})).toBe(true);
+  });
+});
+
+describe("joinModeStatusLabel", () => {
+  it("labels team-enabled rooms Solo + Team", () => {
+    expect(joinModeStatusLabel({ teamJoinEnabledEffective: true })).toBe("Solo + Team");
+    expect(joinModeStatusLabel({})).toBe("Solo + Team");
+  });
+
+  it("labels team-disabled rooms Solo Only", () => {
+    expect(joinModeStatusLabel({ teamJoinEnabledEffective: false })).toBe("Solo Only");
+    expect(joinModeStatusLabel({ teamJoinEnabled: false })).toBe("Solo Only");
   });
 });

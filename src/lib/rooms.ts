@@ -35,6 +35,10 @@ export type Room = {
   /** Resolved Convex storage URLs for the per-room champion (Juara) photo. */
   winnerPhotoLandscapeUrl?: string | null;
   winnerPhotoPortraitUrl?: string | null;
+  /** Per-room team-join control. Stored value; missing on legacy rooms. */
+  teamJoinEnabled?: boolean;
+  /** Server-resolved effective value (legacy rooms => true). */
+  teamJoinEnabledEffective?: boolean;
 };
 
 export type ConvexRoomRow = {
@@ -55,6 +59,8 @@ export type ConvexRoomRow = {
   ogImageUrl?: string | null;
   winnerPhotoLandscapeUrl?: string | null;
   winnerPhotoPortraitUrl?: string | null;
+  teamJoinEnabled?: boolean;
+  teamJoinEnabledEffective?: boolean;
 };
 
 export type ConvexRoomWithCountRow = ConvexRoomRow & {
@@ -80,6 +86,8 @@ export function rowToRoom(r: ConvexRoomRow): Room {
     ogImageUrl: r.ogImageUrl ?? null,
     winnerPhotoLandscapeUrl: r.winnerPhotoLandscapeUrl ?? null,
     winnerPhotoPortraitUrl: r.winnerPhotoPortraitUrl ?? null,
+    teamJoinEnabled: r.teamJoinEnabled,
+    teamJoinEnabledEffective: r.teamJoinEnabledEffective,
   };
 }
 
@@ -145,6 +153,7 @@ export type CreateRoomInput = {
   matchAt?: string;
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
+  teamJoinEnabled?: boolean;
 };
 
 export async function createRoom(
@@ -170,6 +179,7 @@ export async function updateRoom(
       | "matchAt"
       | "registrationDeadlineAt"
       | "timezoneLabel"
+      | "teamJoinEnabled"
     >
   >,
 ): Promise<void> {
@@ -330,4 +340,28 @@ export function computeRoomState(
       message: room.closedMessage?.trim() || DEFAULT_CLOSED_MSG,
     };
   return { effectiveStatus: "Open", reason: "open", message: "" };
+}
+
+// ---------------------------------------------------------------------------
+// Per-room team-join helpers (mirror of convex/roomJoinPolicy.ts).
+//
+// The server already returns `teamJoinEnabledEffective` on every room
+// query, so the UI normally reads that directly. These helpers exist for
+// defensive fallback so no component re-implements the legacy default.
+// ---------------------------------------------------------------------------
+
+/** Effective team-join setting; legacy rooms without the field => ON. */
+export function effectiveTeamJoinEnabled(room: {
+  teamJoinEnabledEffective?: boolean;
+  teamJoinEnabled?: boolean;
+}): boolean {
+  return room.teamJoinEnabledEffective ?? room.teamJoinEnabled ?? true;
+}
+
+/** Compact status label for admin room rows/cards. */
+export function joinModeStatusLabel(room: {
+  teamJoinEnabledEffective?: boolean;
+  teamJoinEnabled?: boolean;
+}): "Solo + Team" | "Solo Only" {
+  return effectiveTeamJoinEnabled(room) ? "Solo + Team" : "Solo Only";
 }

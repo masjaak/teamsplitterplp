@@ -4,6 +4,7 @@ import { anyApi } from "convex/server";
 import { Upload, Trash2, X } from "lucide-react";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import { Switch } from "@/components/ui/switch";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { canConfirmRoomDelete } from "@/lib/room-delete-confirm";
 import { extractErrorMessage } from "@/lib/errors";
@@ -15,7 +16,9 @@ import {
   closeRoom,
   createRoom,
   deleteRoomWithCascade,
+  effectiveTeamJoinEnabled,
   finishRoom,
+  joinModeStatusLabel,
   openRoom,
   updateRoom,
 } from "@/lib/rooms";
@@ -177,17 +180,17 @@ export function RoomSection({
           >
             {liveRooms.map((r) => (
               <SoftSelectItem key={r.id} value={r.id}>
-                {r.title} · {r.roomCode} · {r.status}
+                {r.title} · {r.roomCode} · {r.status} · {joinModeStatusLabel(r)}
               </SoftSelectItem>
             ))}
             {finishedRooms.map((r) => (
               <SoftSelectItem key={r.id} value={r.id}>
-                {r.title} · {r.roomCode} · Finished
+                {r.title} · {r.roomCode} · Finished · {joinModeStatusLabel(r)}
               </SoftSelectItem>
             ))}
             {archivedRooms.map((r) => (
               <SoftSelectItem key={r.id} value={r.id}>
-                {r.title} · {r.roomCode} · Archived
+                {r.title} · {r.roomCode} · Archived · {joinModeStatusLabel(r)}
               </SoftSelectItem>
             ))}
           </SoftSelect>
@@ -214,6 +217,15 @@ export function RoomSection({
                 <RosterLockBadge roomStatus={selectedRoom.status} bracketStatus={null} compact />
               </div>
             </div>
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                effectiveTeamJoinEnabled(selectedRoom)
+                  ? "border-[var(--line-strong)] text-[var(--ink-secondary)]"
+                  : "border-dashed text-[var(--ink-muted)]"
+              }`}
+            >
+              {joinModeStatusLabel(selectedRoom)}
+            </span>
             <span
               className={`text-xs font-medium ${
                 selectedRoom.status === "Open"
@@ -410,6 +422,43 @@ function RoomDeleteConfirmDialog({
   );
 }
 
+// Shared per-room team-join toggle used by both the create and edit
+// forms. Keyboard accessible (Radix Switch) with a clickable label.
+const TEAM_JOIN_ON_COPY = "Member dapat memilih Ikut Solo atau Bareng Teman saat mendaftar.";
+const TEAM_JOIN_OFF_COPY = "Member hanya dapat mendaftar melalui Ikut Solo.";
+
+function TeamJoinToggleField({
+  id,
+  checked,
+  onCheckedChange,
+  disabled,
+}: {
+  id: string;
+  checked: boolean;
+  onCheckedChange: (next: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        disabled={disabled}
+        aria-label="Izinkan Join Bareng Teman / Team"
+      />
+      <label htmlFor={id} className="cursor-pointer">
+        <span className="block text-sm font-semibold text-[var(--ink)]">
+          Izinkan Join Bareng Teman / Team
+        </span>
+        <span className="mt-0.5 block text-xs text-[var(--ink-secondary)]">
+          {checked ? TEAM_JOIN_ON_COPY : TEAM_JOIN_OFF_COPY}
+        </span>
+      </label>
+    </div>
+  );
+}
+
 function RoomCreateForm({
   onCancel,
   onCreated,
@@ -427,6 +476,7 @@ function RoomCreateForm({
     maxPlayers: 50,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
     customRoomCode: "",
+    teamJoinEnabled: true,
   });
   const [saving, setSaving] = useState(false);
   const CREATE_ROOM_TIMEOUT_MS = 20_000;
@@ -475,6 +525,7 @@ function RoomCreateForm({
         matchAt: matchAtIso,
         registrationDeadlineAt: deadlineAtIso,
         timezoneLabel: form.timezoneLabel,
+        teamJoinEnabled: form.teamJoinEnabled,
         // Keep legacy text fields populated for backward compat with any
         // older code paths that still read them.
         matchTime: localTimeOnly(form.matchAtLocal),
@@ -595,6 +646,14 @@ function RoomCreateForm({
           onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
         />
       </SettingField>
+      <div className="md:col-span-2">
+        <TeamJoinToggleField
+          id="create-team-join-enabled"
+          checked={form.teamJoinEnabled}
+          onCheckedChange={(next) => setForm({ ...form, teamJoinEnabled: next })}
+          disabled={saving}
+        />
+      </div>
       <div className="md:col-span-2 flex justify-end gap-2">
         <button
           type="button"
@@ -695,10 +754,13 @@ export function RoomEditSection({
   room,
   roomState,
   onSaved,
+  teamRegistrationCount = 0,
 }: {
   room: Room;
   roomState: EffectiveStatus | null;
   onSaved: () => void;
+  /** Number of existing team/party registrations, for the OFF warning. */
+  teamRegistrationCount?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(room);
@@ -710,6 +772,15 @@ export function RoomEditSection({
     isoToLocalDatetime(room.registrationDeadlineAt),
   );
   const [saving, setSaving] = useState(false);
+  // OFF-with-existing-teams confirmation gate. While pending, the save is
+  // held back until the admin picks Batal or Matikan Join Team.
+  const [confirmOff, setConfirmOff] = useState(false);
+  // Toggle value normalized to the server-effective setting at mount.
+  // Kept separate from `form` so the stale `teamJoinEnabledEffective`
+  // field never masks a fresh toggle choice.
+  const [teamJoinEnabled, setTeamJoinEnabled] = useState<boolean>(() =>
+    effectiveTeamJoinEnabled(room),
+  );
 
   // NOTE: We intentionally do NOT auto-resync the form from the
   // `room` prop on every reference change. Reactive useQuery in
@@ -726,6 +797,7 @@ export function RoomEditSection({
     setTzLabel((room.timezoneLabel as TzLabel) ?? "WIB");
     setMatchAtLocal(isoToLocalDatetime(room.matchAt));
     setDeadlineAtLocal(isoToLocalDatetime(room.registrationDeadlineAt));
+    setTeamJoinEnabled(effectiveTeamJoinEnabled(room));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.id]);
 
@@ -750,6 +822,14 @@ export function RoomEditSection({
         return;
       }
     }
+    // Warning gate: turning team join OFF on a room that already has team
+    // registrations needs explicit confirmation. Not a blocker — existing
+    // teams stay intact, only NEW team registration is prevented.
+    const wasEnabled = effectiveTeamJoinEnabled(room);
+    if (wasEnabled && !teamJoinEnabled && teamRegistrationCount > 0) {
+      setConfirmOff(true);
+      return;
+    }
     setSaving(true);
     try {
       await updateRoom(room.id, {
@@ -761,6 +841,7 @@ export function RoomEditSection({
         registrationDeadlineAt: deadlineAtLocal
           ? localDatetimeToIso(deadlineAtLocal, tzLabel)
           : undefined,
+        teamJoinEnabled,
         // Keep legacy text fields in sync.
         matchTime: matchAtLocal ? localTimeOnly(matchAtLocal) : form.matchTime,
         registrationDeadline: deadlineAtLocal
@@ -771,6 +852,9 @@ export function RoomEditSection({
       onSaved();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal simpan settings."));
+      // Recoverable error: restore the toggle to the server-owned value so
+      // the UI never diverges from the room's persisted setting.
+      setTeamJoinEnabled(effectiveTeamJoinEnabled(room));
     } finally {
       setSaving(false);
     }
@@ -855,11 +939,20 @@ export function RoomEditSection({
               onChange={(e) => setForm({ ...form, closedMessage: e.target.value })}
             />
           </SettingField>
+          <div className="md:col-span-2">
+            <TeamJoinToggleField
+              id="edit-team-join-enabled"
+              checked={teamJoinEnabled}
+              onCheckedChange={setTeamJoinEnabled}
+              disabled={saving}
+            />
+          </div>
           <div className="md:col-span-2 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => {
                 setForm(room);
+                setTeamJoinEnabled(effectiveTeamJoinEnabled(room));
                 setOpen(false);
               }}
               className="rounded-lg border border-border bg-card px-4 py-2 text-sm"
@@ -874,6 +967,44 @@ export function RoomEditSection({
             >
               {saving ? "Menyimpan..." : "Save Settings"}
             </button>
+          </div>
+        </div>
+      )}
+
+      {confirmOff && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 md:items-center md:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
+            <h3 className="text-lg font-semibold">Matikan Join Team?</h3>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Room ini sudah memiliki {teamRegistrationCount} pendaftaran team. Menonaktifkan
+              pilihan ini tidak akan menghapus team yang sudah terdaftar, tetapi akan mencegah
+              pendaftaran team baru.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmOff(false)}
+                disabled={saving}
+                className="rounded-lg border border-border bg-card px-4 py-2 text-sm disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setConfirmOff(false);
+                  await save();
+                }}
+                disabled={saving}
+                className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
+              >
+                Matikan Join Team
+              </button>
+            </div>
           </div>
         </div>
       )}

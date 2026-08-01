@@ -399,6 +399,21 @@ function LegacyRoomToolsPage({ onLogout }: { onLogout: () => void }) {
     [manualPlayers, playerRows],
   );
   const validCount = validCountRaw ?? manualValidCount ?? 0;
+  // Existing team/party registrations for the selected room — used by the
+  // team-join OFF warning. Counts both public registered squads
+  // (registeredTeamName) and member Bareng Temen registrations
+  // (participationMode === "party").
+  const teamRegistrationCount = useMemo(() => {
+    if (playerRows) {
+      return playerRows.filter(
+        (p) =>
+          (p.registeredTeamName ?? "").trim() !== "" || p.participationMode === "party",
+      ).length;
+    }
+    return (manualPlayers ?? []).filter(
+      (p) => (p.registered_team_name ?? "").trim() !== "",
+    ).length;
+  }, [manualPlayers, playerRows]);
   const loadPlayerFallbackForRoom = useCallback(async (roomCode: string) => {
     const [fallbackRows, fallbackCount] = await Promise.all([
       fetchPlayersByRoomHttp(roomCode),
@@ -1119,6 +1134,7 @@ function LegacyRoomToolsPage({ onLogout }: { onLogout: () => void }) {
               room={selectedRoom}
               roomState={roomState}
               onSaved={() => reload(false)}
+              teamRegistrationCount={teamRegistrationCount}
             />
 
             {/* Stats */}
