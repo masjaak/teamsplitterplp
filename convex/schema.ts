@@ -201,6 +201,9 @@ export default defineSchema({
     updatedAt: v.number(),
     createdBy: v.string(),
     updatedBy: v.string(),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    championParticipantId: v.optional(v.id("tournamentParticipants")),
     archivedAt: v.optional(v.number()),
   })
     .index("by_roomId", ["roomId"])

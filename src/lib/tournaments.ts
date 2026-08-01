@@ -1,4 +1,5 @@
-import { anyApi } from "convex/server";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import { adminMutation, getAdminToken } from "./admin-auth";
 import { getConvexClient } from "./convex";
 
@@ -11,7 +12,7 @@ function queryContext() {
 
 export async function getRuntimeCapabilities() {
   const { client } = queryContext();
-  return await client.query(anyApi.tournaments.getRuntimeCapabilities, {});
+  return await client.query(api.tournaments.getRuntimeCapabilities, {});
 }
 
 export async function createTournament(input: {
@@ -21,7 +22,10 @@ export async function createTournament(input: {
   teamSize: number;
   formatPreset: string;
 }): Promise<{ tournamentId: string }> {
-  return await adminMutation(anyApi.tournaments.create, input);
+  return await adminMutation(api.tournaments.create, {
+    ...input,
+    roomId: input.roomId as Id<"rooms">,
+  });
 }
 
 export async function syncTournamentParticipants(
@@ -32,7 +36,13 @@ export async function syncTournamentParticipants(
     status: "selected" | "reserve" | "invalid";
   }>,
 ) {
-  return await adminMutation(anyApi.tournaments.syncParticipants, { tournamentId, entries });
+  return await adminMutation(api.tournaments.syncParticipants, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    entries: entries.map((entry) => ({
+      ...entry,
+      sourcePlayerId: entry.sourcePlayerId as Id<"players"> | undefined,
+    })),
+  });
 }
 
 export async function saveTournamentFormat(input: {
@@ -52,7 +62,10 @@ export async function saveTournamentFormat(input: {
     bestOf: number;
   }>;
 }) {
-  return await adminMutation(anyApi.tournaments.saveFormat, input);
+  return await adminMutation(api.tournaments.saveFormat, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+  });
 }
 
 export async function updateTournamentSettings(input: {
@@ -62,19 +75,24 @@ export async function updateTournamentSettings(input: {
   registrationDeadlineAt: string;
   timezoneLabel: string;
 }) {
-  return await adminMutation(anyApi.tournaments.updateSettings, input);
+  return await adminMutation(api.tournaments.updateSettings, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+  });
 }
 
 export async function previewTeamNameRegeneration(tournamentId: string) {
   const { client, adminToken } = queryContext();
-  return await client.query(anyApi.tournaments.previewTeamNameRegeneration, {
+  return await client.query(api.tournaments.previewTeamNameRegeneration, {
     adminToken,
-    tournamentId,
+    tournamentId: tournamentId as Id<"tournaments">,
   });
 }
 
 export async function regenerateTeamNames(tournamentId: string) {
-  return await adminMutation(anyApi.tournaments.regenerateTeamNames, { tournamentId });
+  return await adminMutation(api.tournaments.regenerateTeamNames, {
+    tournamentId: tournamentId as Id<"tournaments">,
+  });
 }
 
 export async function previewTournamentStage(input: {
@@ -83,7 +101,12 @@ export async function previewTournamentStage(input: {
   expectedRevision: number;
 }) {
   const { client, adminToken } = queryContext();
-  return await client.query(anyApi.tournaments.previewStage, { adminToken, ...input });
+  return await client.query(api.tournaments.previewStage, {
+    adminToken,
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+  });
 }
 
 export async function applyTournamentStage(input: {
@@ -92,19 +115,38 @@ export async function applyTournamentStage(input: {
   expectedRevision: number;
   previewToken: string;
 }) {
-  return await adminMutation(anyApi.tournaments.applyStage, input);
+  return await adminMutation(api.tournaments.applyStage, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+  });
 }
 
-export async function transitionTournament(tournamentId: string, event: string) {
-  return await adminMutation(anyApi.tournaments.transition, { tournamentId, event });
+export async function transitionTournament(
+  tournamentId: string,
+  event: string,
+  confirmEarlyStart?: boolean,
+) {
+  return await adminMutation(api.tournaments.transition, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    event,
+    confirmEarlyStart,
+  });
 }
 
 export async function startTournamentStage(tournamentId: string, stageId: string) {
-  return await adminMutation(anyApi.tournaments.startStage, { tournamentId, stageId });
+  return await adminMutation(api.tournaments.startStage, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    stageId: stageId as Id<"tournamentStages">,
+  });
 }
 
 export async function updateTournamentMatchResult(matchId: string, scoreA: number, scoreB: number) {
-  return await adminMutation(anyApi.tournaments.updateMatchResult, { matchId, scoreA, scoreB });
+  return await adminMutation(api.tournaments.updateMatchResult, {
+    matchId: matchId as Id<"tournamentMatches">,
+    scoreA,
+    scoreB,
+  });
 }
 
 export async function previewTournamentAdvancement(input: {
@@ -113,7 +155,12 @@ export async function previewTournamentAdvancement(input: {
   expectedRevision: number;
 }) {
   const { client, adminToken } = queryContext();
-  return await client.query(anyApi.tournaments.previewAdvancement, { adminToken, ...input });
+  return await client.query(api.tournaments.previewAdvancement, {
+    adminToken,
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+  });
 }
 
 export async function confirmTournamentAdvancement(input: {
@@ -122,7 +169,12 @@ export async function confirmTournamentAdvancement(input: {
   expectedRevision: number;
   manualQualifierIds?: string[];
 }) {
-  return await adminMutation(anyApi.tournaments.confirmAdvancement, input);
+  return await adminMutation(api.tournaments.confirmAdvancement, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+    manualQualifierIds: input.manualQualifierIds as Id<"tournamentParticipants">[] | undefined,
+  });
 }
 
 export async function publishTournamentStage(
@@ -130,9 +182,9 @@ export async function publishTournamentStage(
   stageId: string,
   expectedRevision: number,
 ) {
-  return await adminMutation(anyApi.tournaments.publishStage, {
-    tournamentId,
-    stageId,
+  return await adminMutation(api.tournaments.publishStage, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    stageId: stageId as Id<"tournamentStages">,
     expectedRevision,
   });
 }

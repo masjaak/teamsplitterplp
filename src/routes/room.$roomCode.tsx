@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { api } from "../../convex/_generated/api";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import {
   ROLES,
@@ -80,6 +81,12 @@ import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { canAccessMemberFeature, getCanonicalMemberStatus } from "@/lib/member-status";
 import { getTournamentFormat } from "@/lib/tournament-format";
+import {
+  tournamentMatchesToBracketRows,
+  tournamentParticipantsToPlayers,
+  type TournamentMatchProjection,
+  type TournamentParticipantProjection,
+} from "@/lib/tournament-bridge";
 
 export const Route = createFileRoute("/room/$roomCode")({
   head: () => ({
@@ -131,6 +138,27 @@ const initial: FormState = {
 // `?? []` in JSX for memo'd children.
 const EMPTY_MATCHES: BracketMatchRow[] = [];
 const EMPTY_PLAYERS: Player[] = [];
+
+type MemberTournamentBracket = {
+  state: "published";
+  activeRevision?: number;
+  tournament: {
+    _id: string;
+    name: string;
+    status: string;
+    participantMode: "individual" | "team";
+    activeStageId?: string;
+  };
+  stages: Array<{
+    _id: string;
+    order: number;
+    type: string;
+    name: string;
+    status: string;
+  }>;
+  participants: TournamentParticipantProjection[];
+  matches: TournamentMatchProjection[];
+};
 
 // Wall-clock tick for time-dependent UI (registration deadline,
 // effective room status). Decoupled from data fetch — Convex
@@ -187,6 +215,10 @@ function RoomFormInner() {
         standings?: RoundRobinStandingRow[];
       }
     | undefined;
+  const tournamentBracketRaw = useQuery(
+    api.tournaments.getPublishedBracketForRoom,
+    queryArgs as { roomCode: string },
+  ) as MemberTournamentBracket | { state: "unpublished" | "unavailable" } | null | undefined;
   const teamSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { disabledCodes: string[] }
     | undefined;
@@ -642,7 +674,21 @@ function RoomFormInner() {
                * the Google-Form-style spec. Schedule first (most urgent),
                * then the participant list (compact + collapsible so it
                * doesn't dominate mobile). */}
-              {bracket && players && (
+              {tournamentBracketRaw === undefined && (
+                <p className="mt-6 text-sm text-[var(--ink-muted)]">Memuat bracket…</p>
+              )}
+              {tournamentBracketRaw?.state === "published" && (
+                <TournamentMemberBracketSection data={tournamentBracketRaw} />
+              )}
+              {tournamentBracketRaw?.state === "unpublished" && (
+                <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+                  <h2 className="text-lg font-semibold">Bracket Tournament</h2>
+                  <p className="mt-2 text-sm text-[var(--ink-muted)]">
+                    Bracket belum dipublikasikan oleh admin.
+                  </p>
+                </section>
+              )}
+              {tournamentBracketRaw?.state !== "published" && bracket && players && (
                 <PublicBracketSection
                   bracket={bracket.bracket}
                   matches={bracket.matches}
@@ -1841,6 +1887,87 @@ function PlayerCompactRow({ player }: { player: Player }) {
         </span>
       </div>
     </li>
+  );
+}
+
+function TournamentMemberBracketSection({ data }: { data: MemberTournamentBracket }) {
+  const stages = [...data.stages].sort((a, b) => a.order - b.order);
+  const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
+  const stage =
+    stages.find((candidate) => candidate._id === selectedStageId) ??
+    stages.find((candidate) => candidate._id === data.tournament.activeStageId) ??
+    stages[0];
+  if (!stage) {
+    return (
+      <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 className="text-lg font-semibold">Bracket Tournament</h2>
+        <p className="mt-2 text-sm text-[var(--ink-muted)]">Bracket tidak tersedia.</p>
+      </section>
+    );
+  }
+  const matches = data.matches.filter((match) => match.stageId === stage._id);
+  const participantNames = new Map(
+    data.participants.map((participant) => [participant._id, participant.displayName]),
+  );
+  const bracketRows = tournamentMatchesToBracketRows(matches, participantNames);
+  const players = tournamentParticipantsToPlayers(data.participants);
+  const elimination = stage.type === "single_elimination" || stage.type === "double_elimination";
+
+  return (
+    <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Bracket Tournament</h2>
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">
+            {data.tournament.name} · {stage.name} ·{" "}
+            {stage.status === "published" ? "Upcoming" : stage.status}
+          </p>
+        </div>
+        {stages.length > 1 && (
+          <div className="flex flex-wrap gap-2" aria-label="Pilih stage bracket">
+            {stages.map((candidate) => (
+              <button
+                key={candidate._id}
+                type="button"
+                className="soft-button-secondary px-3 py-2 text-xs"
+                aria-pressed={candidate._id === stage._id}
+                onClick={() => setSelectedStageId(candidate._id)}
+              >
+                {candidate.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {matches.length === 0 ? (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Bracket tidak tersedia.</p>
+      ) : elimination ? (
+        <div className="mt-4">
+          <BracketBoardView
+            matches={bracketRows}
+            players={players}
+            mode="public"
+            entryType={data.tournament.participantMode}
+          />
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {bracketRows.map((match) => (
+            <article key={match._id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
+              <p className="text-xs text-[var(--ink-muted)]">
+                Round {match.round} · Match {match.matchNumber} · {match.status}
+              </p>
+              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
+                <span className="truncate">{match.teamAName || "TBD / BYE"}</span>
+                <strong className="text-right">{match.teamAScore ?? "—"}</strong>
+                <span className="truncate">{match.teamBName || "TBD / BYE"}</span>
+                <strong className="text-right">{match.teamBScore ?? "—"}</strong>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

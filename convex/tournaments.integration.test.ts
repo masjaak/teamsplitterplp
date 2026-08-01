@@ -241,13 +241,24 @@ describe("tournament management server flow", () => {
       expectedRevision: format.revision,
       previewToken: roundRobinPreview.previewToken,
     });
-    for (const event of ["open_registration", "close_registration", "mark_ready", "start"]) {
+    for (const event of ["open_registration", "close_registration", "mark_ready"]) {
       await t.mutation(anyApi.tournaments.transition, {
         adminToken: ADMIN_TOKEN,
         tournamentId: created.tournamentId,
         event,
       });
     }
+    await t.mutation(anyApi.tournaments.publishStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: format.revision,
+    });
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      event: "start",
+    });
 
     const active = await t.query(anyApi.tournaments.getAdmin, {
       adminToken: ADMIN_TOKEN,

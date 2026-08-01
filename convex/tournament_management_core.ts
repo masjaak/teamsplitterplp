@@ -80,6 +80,169 @@ export type TournamentParticipantInput = {
   group?: string;
 };
 
+export type TournamentStartReadiness = {
+  canStart: boolean;
+  blockers: string[];
+  warnings: string[];
+  tournamentState: string;
+  firstStageState: string;
+  activeRevision?: number;
+  participantCount: number;
+  matchCount: number;
+  playableMatchCount: number;
+  requiresConfirmation: boolean;
+};
+
+export function resolveTournamentStartReadiness(input: {
+  tournamentState: string;
+  registrationState: string;
+  participantMode: ParticipantMode;
+  matchAt?: string;
+  now?: number;
+  firstStage?: {
+    id: string;
+    status: string;
+    participantIds?: string[];
+    appliedRevision?: number;
+  };
+  participants: Array<{
+    id: string;
+    sourcePlayerId?: string;
+    sourceTeamName?: string;
+    status: string;
+  }>;
+  matches: Array<{
+    id: string;
+    round: number;
+    status: string;
+    participantAId?: string;
+    participantBId?: string;
+    winnerParticipantId?: string;
+    revision: number;
+  }>;
+}): TournamentStartReadiness {
+  const blockers: string[] = [];
+  const warnings: string[] = [];
+  const selected = input.participants.filter((participant) => participant.status === "selected");
+  const stageParticipantIds = input.firstStage?.participantIds ?? [];
+  const firstRound = input.matches.filter(
+    (match) => match.round === Math.min(...input.matches.map((candidate) => candidate.round)),
+  );
+  const playableMatchCount = firstRound.filter(
+    (match) => match.status === "scheduled" && match.participantAId && match.participantBId,
+  ).length;
+
+  if (input.tournamentState !== "ready") {
+    blockers.push(
+      input.tournamentState === "ongoing"
+        ? "Tournament sudah berjalan."
+        : "Tournament belum berstatus Ready.",
+    );
+  }
+  if (input.registrationState !== "closed") blockers.push("Registration harus ditutup.");
+  if (selected.length < 2) blockers.push("Minimal 2 participant terpilih.");
+  if (!input.firstStage) {
+    blockers.push("Stage pertama belum tersedia.");
+  } else {
+    if (input.firstStage.status !== "published") {
+      blockers.push("Bracket stage pertama belum dipublikasikan.");
+    }
+    if (input.firstStage.appliedRevision === undefined) {
+      blockers.push("Revision bracket aktif belum tersedia.");
+    } else if (
+      input.matches.some((match) => match.revision !== input.firstStage?.appliedRevision)
+    ) {
+      blockers.push("Revision bracket dan match tidak konsisten.");
+    }
+    const uniqueStageParticipants = new Set(stageParticipantIds);
+    const selectedIds = new Set(selected.map((participant) => participant.id));
+    if (
+      uniqueStageParticipants.size !== stageParticipantIds.length ||
+      stageParticipantIds.length !== selectedIds.size ||
+      stageParticipantIds.some((id) => !selectedIds.has(id))
+    ) {
+      blockers.push("Entrant stage pertama tidak konsisten dengan participant terpilih.");
+    }
+  }
+  const sourceValidation = validateParticipantSources(
+    input.participantMode,
+    selected.map((participant) => ({
+      id: participant.id,
+      displayName: participant.id,
+      sourcePlayerId: participant.sourcePlayerId,
+      sourceTeamName: participant.sourceTeamName,
+    })),
+  );
+  if (!sourceValidation.ok) blockers.push(sourceValidation.reason);
+  if (input.matches.length === 0) blockers.push("First round match belum tersedia.");
+  if (
+    firstRound.some(
+      (match) =>
+        (match.status === "scheduled" && (!match.participantAId || !match.participantBId)) ||
+        (match.status === "bye" && Boolean(match.participantAId) === Boolean(match.participantBId)),
+    )
+  ) {
+    blockers.push("First round memiliki entrant yang belum resolved.");
+  }
+  const firstRoundEntrants = firstRound.flatMap((match) =>
+    [match.participantAId, match.participantBId].filter((id): id is string => Boolean(id)),
+  );
+  if (new Set(firstRoundEntrants).size !== firstRoundEntrants.length) {
+    blockers.push("First round memiliki entrant duplikat.");
+  }
+  if (input.matches.some((match) => match.status === "finished")) {
+    blockers.push("Bracket memiliki result sebelum tournament dimulai.");
+  }
+
+  const matchTime = input.matchAt ? new Date(input.matchAt).getTime() : Number.NaN;
+  if (!Number.isNaN(matchTime) && matchTime > (input.now ?? Date.now())) {
+    warnings.push("Jadwal tournament belum tiba. Tetap mulai sekarang?");
+  }
+
+  return {
+    canStart: blockers.length === 0,
+    blockers: [...new Set(blockers)],
+    warnings,
+    tournamentState: input.tournamentState,
+    firstStageState: input.firstStage?.status ?? "missing",
+    activeRevision: input.firstStage?.appliedRevision,
+    participantCount: selected.length,
+    matchCount: input.matches.length,
+    playableMatchCount,
+    requiresConfirmation: warnings.length > 0,
+  };
+}
+
+export function resolveMatchScoreCapability(
+  tournamentState: string,
+  stageState: string,
+  match: {
+    status: string;
+    participantAId?: string;
+    participantBId?: string;
+  },
+) {
+  let reason: string | undefined;
+  if (tournamentState !== "ongoing") {
+    reason = "Mulai tournament terlebih dahulu untuk mengisi score.";
+  } else if (stageState !== "active") {
+    reason = "Score hanya dapat diisi pada stage aktif.";
+  } else if (match.status === "bye") {
+    reason = "Match BYE tidak memerlukan score.";
+  } else if (match.status === "finished") {
+    reason = "Match selesai hanya dapat diubah melalui koreksi hasil.";
+  } else if (!match.participantAId || !match.participantBId) {
+    reason = "Participant match belum lengkap.";
+  }
+  return {
+    canEditScore: reason === undefined,
+    reason,
+    matchState: match.status,
+    tournamentState,
+    stageState,
+  };
+}
+
 export type StagePreviewMatch = {
   key: string;
   group?: string;

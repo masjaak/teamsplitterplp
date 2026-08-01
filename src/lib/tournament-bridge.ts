@@ -37,6 +37,7 @@ export function tournamentMatchesToBracketRows(
   matches: TournamentMatchProjection[],
   participantMap: Map<string, string>,
 ): BracketMatchRow[] {
+  const idByKey = new Map(matches.map((match) => [match.matchKey, match._id]));
   return matches.map((m) => {
     const teamAName = m.participantAId ? (participantMap.get(m.participantAId) ?? "TBD") : "";
     const teamBName = m.participantBId ? (participantMap.get(m.participantBId) ?? "TBD") : "";
@@ -64,10 +65,10 @@ export function tournamentMatchesToBracketRows(
       loserTeamName,
       byeTeamName: advancingName,
       status: isBye ? "Bye" : m.status === "finished" ? "Finished" : "Upcoming",
-      nextMatchId: m.nextMatchKey ?? undefined,
+      nextMatchId: m.nextMatchKey ? idByKey.get(m.nextMatchKey) : undefined,
       nextSlot: m.nextSlot ?? undefined,
       bracketSection: m.bracketSection ?? undefined,
-      loserNextMatchId: m.loserNextMatchKey ?? undefined,
+      loserNextMatchId: m.loserNextMatchKey ? idByKey.get(m.loserNextMatchKey) : undefined,
       loserNextSlot: m.loserNextSlot ?? undefined,
       createdAt: 0,
       updatedAt: 0,

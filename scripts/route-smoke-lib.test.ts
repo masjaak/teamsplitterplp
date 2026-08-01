@@ -35,6 +35,14 @@ describe("browser route smoke health rules", () => {
     }
   });
 
+  it("covers tournament runtime admin and member routes", () => {
+    expect(CRITICAL_ROUTES).toContain("/admin/tournaments/s5738f3prkp5yys9s5v5f8kntx8bjfa8");
+    expect(CRITICAL_ROUTES).toContain(
+      "/admin/tournaments/s5738f3prkp5yys9s5v5f8kntx8bjfa8?tab=matches",
+    );
+    expect(CRITICAL_ROUTES).toContain("/room/turney17agus");
+  });
+
   it("covers the canonical Room list, alias, query preservation, and invalid detail", () => {
     for (const route of [
       "/jadwal",

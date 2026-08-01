@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { toast } from "sonner";
 import {
   Archive,
@@ -113,6 +114,13 @@ type TournamentMatch = {
   winnerParticipantId?: string;
   status: "scheduled" | "finished" | "bye";
   bestOf: number;
+  scoreCapability: {
+    canEditScore: boolean;
+    reason?: string;
+    matchState: string;
+    tournamentState: string;
+    stageState: string;
+  };
 };
 
 type TournamentData = {
@@ -182,6 +190,18 @@ type TournamentData = {
     autoCloseAt?: string;
     openedAt?: number;
     closedAt?: number;
+  };
+  startReadiness: {
+    canStart: boolean;
+    blockers: string[];
+    warnings: string[];
+    tournamentState: string;
+    firstStageState: string;
+    activeRevision?: number;
+    participantCount: number;
+    matchCount: number;
+    playableMatchCount: number;
+    requiresConfirmation: boolean;
   };
 };
 
@@ -268,9 +288,9 @@ function TournamentDetailContent({
   tournamentId: string;
   tab: TournamentTab;
 }) {
-  const data = useQuery(anyApi.tournaments.getAdmin, {
+  const data = useQuery(api.tournaments.getAdmin, {
     adminToken,
-    tournamentId,
+    tournamentId: tournamentId as Id<"tournaments">,
   }) as TournamentData | undefined;
   if (!data) {
     return (
@@ -341,7 +361,16 @@ function TournamentHeader({ data }: { data: TournamentData }) {
     if (!action) return;
     setBusy(true);
     try {
-      await transitionTournament(data.tournament._id, action.event);
+      const confirmed =
+        action.event !== "start" ||
+        !data.startReadiness.requiresConfirmation ||
+        window.confirm(data.startReadiness.warnings[0]);
+      if (!confirmed) return;
+      await transitionTournament(
+        data.tournament._id,
+        action.event,
+        action.event === "start" && data.startReadiness.requiresConfirmation,
+      );
       toast.success(action.success);
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal mengubah status tournament."));
@@ -392,7 +421,11 @@ function TournamentHeader({ data }: { data: TournamentData }) {
             {data.registration.state === "open" ? "Tutup Registration" : "Buka Registration"}
           </Button>
           {action && (
-            <Button onClick={runAction} disabled={busy} className="flex-1 sm:flex-none">
+            <Button
+              onClick={runAction}
+              disabled={busy || (action.event === "start" && !data.startReadiness.canStart)}
+              className="flex-1 sm:flex-none"
+            >
               {busy ? "Memproses…" : action.label}
             </Button>
           )}
@@ -428,6 +461,9 @@ function TournamentHeader({ data }: { data: TournamentData }) {
           Perbarui deadline sebelum membuka kembali registration agar tidak langsung auto-close.
         </p>
       )}
+      {data.tournament.status === "ready" && !data.startReadiness.canStart && (
+        <p className="mt-3 text-xs text-destructive">{data.startReadiness.blockers[0]}</p>
+      )}
     </header>
   );
 }
@@ -462,15 +498,13 @@ function OverviewTab({ data }: { data: TournamentData }) {
   ).length;
   const current =
     data.stages.find((stage) => stage._id === data.tournament.activeStageId) ?? data.stages[0];
-  const health = [
-    selected < 2 && { label: "Minimal 2 participant belum dipilih", tab: "participants" },
-    data.stages.length === 0 && { label: "Format belum dikonfigurasi", tab: "format" },
-    data.stages.some((stage) => stage.status === "completed" && stage.config.advancement) &&
-      data.stages.some((stage) => stage.order > 1 && !stage.participantIds?.length) && {
-        label: "Qualifier belum dikonfirmasi",
-        tab: "format",
-      },
-  ].filter(Boolean) as Array<{ label: string; tab: TournamentTab }>;
+  const health =
+    data.tournament.status === "ready"
+      ? [
+          ...data.startReadiness.blockers.map((label) => ({ label, tab: "format" as const })),
+          ...data.startReadiness.warnings.map((label) => ({ label, tab: "overview" as const })),
+        ]
+      : [];
   const cards = [
     [
       "Registration",
@@ -1571,12 +1605,7 @@ function MatchesTab({ data }: { data: TournamentData }) {
             ) : (
               <div className="mt-4 grid gap-3 lg:grid-cols-2">
                 {matches.map((match) => (
-                  <MatchCard
-                    key={match._id}
-                    match={match}
-                    participants={participants}
-                    active={stage.status === "active"}
-                  />
+                  <MatchCard key={match._id} match={match} participants={participants} />
                 ))}
               </div>
             )}
@@ -1590,11 +1619,9 @@ function MatchesTab({ data }: { data: TournamentData }) {
 function MatchCard({
   match,
   participants,
-  active,
 }: {
   match: TournamentMatch;
   participants: Map<string, Participant>;
-  active: boolean;
 }) {
   const [scoreA, setScoreA] = useState(match.scoreA ?? 0);
   const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
@@ -1629,7 +1656,7 @@ function MatchCard({
           min={0}
           value={scoreA}
           onChange={(event) => setScoreA(Number(event.target.value))}
-          disabled={!active || match.status !== "scheduled"}
+          disabled={!match.scoreCapability.canEditScore}
           aria-label="Score participant A"
         />
         <span className="truncate font-semibold">
@@ -1640,11 +1667,16 @@ function MatchCard({
           min={0}
           value={scoreB}
           onChange={(event) => setScoreB(Number(event.target.value))}
-          disabled={!active || match.status !== "scheduled"}
+          disabled={!match.scoreCapability.canEditScore}
           aria-label="Score participant B"
         />
       </div>
-      {active && match.status === "scheduled" && match.participantAId && match.participantBId && (
+      {!match.scoreCapability.canEditScore && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          {match.scoreCapability.reason ?? "Mulai tournament terlebih dahulu untuk mengisi score."}
+        </p>
+      )}
+      {match.scoreCapability.canEditScore && (
         <Button size="sm" className="mt-4 w-full" onClick={save} disabled={busy}>
           Simpan Hasil
         </Button>

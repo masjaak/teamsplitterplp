@@ -1,0 +1,75 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { tournamentMatchesToBracketRows } from "./tournament-bridge";
+
+describe("tournament runtime UI contract", () => {
+  it("maps canonical nextMatchKey to the destination document id", () => {
+    const rows = tournamentMatchesToBracketRows(
+      [
+        {
+          _id: "source-id",
+          stageId: "stage-id",
+          matchKey: "se-m1",
+          round: 1,
+          matchNumber: 1,
+          participantAId: "p1",
+          participantBId: "p2",
+          status: "finished",
+          winnerParticipantId: "p1",
+          nextMatchKey: "se-m3",
+          nextSlot: "A",
+        },
+        {
+          _id: "destination-id",
+          stageId: "stage-id",
+          matchKey: "se-m3",
+          round: 2,
+          matchNumber: 3,
+          participantAId: "p1",
+          status: "scheduled",
+        },
+      ],
+      new Map([
+        ["p1", "Player 1"],
+        ["p2", "Player 2"],
+      ]),
+    );
+
+    expect(rows[0].nextMatchId).toBe("destination-id");
+    expect(rows[1].teamAName).toBe("Player 1");
+  });
+
+  it("keeps malformed participant references local instead of throwing", () => {
+    expect(() =>
+      tournamentMatchesToBracketRows(
+        [
+          {
+            _id: "malformed",
+            stageId: "stage-id",
+            matchKey: "se-m1",
+            round: 1,
+            matchNumber: 1,
+            participantAId: "missing",
+            participantBId: "p2",
+            status: "scheduled",
+          },
+        ],
+        new Map([["p2", "Player 2"]]),
+      ),
+    ).not.toThrow();
+  });
+
+  it("subscribes the member room to the typed canonical bracket query", () => {
+    const route = readFileSync("src/routes/room.$roomCode.tsx", "utf8");
+    expect(route).toContain("api.tournaments.getPublishedBracketForRoom");
+    expect(route).toContain("Bracket belum dipublikasikan oleh admin.");
+    expect(route).toContain("tournamentMatchesToBracketRows");
+  });
+
+  it("shows the server-owned reason for disabled score controls", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    expect(detail).toContain("match.scoreCapability.canEditScore");
+    expect(detail).toContain("match.scoreCapability.reason");
+    expect(detail).toContain("Mulai tournament terlebih dahulu untuk mengisi score.");
+  });
+});
