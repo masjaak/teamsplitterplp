@@ -9,6 +9,7 @@ describe("competition admin IA consolidation", () => {
   const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
   const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
   const legacyRoute = read("src/routes/admin_.tournaments.legacy.tsx");
+  const legacyToolsRoute = read("src/routes/admin_.tournaments.legacy-tools.tsx");
   const legacyTools = read("src/features/admin/tournaments/LegacyRoomToolsPage.tsx");
   const roomRoute = read("src/routes/admin_.tournaments.rooms.tsx");
   const roomForm = read("src/features/admin/rooms/RoomSection.tsx");
@@ -34,12 +35,16 @@ describe("competition admin IA consolidation", () => {
 
   it("keeps one canonical room form and mutation", () => {
     expect(rooms).not.toContain("updateRoom(");
+    expect(legacyRoute).not.toContain("LegacyRoomToolsPage");
     expect(legacyTools).not.toContain("updateRoom(");
     expect(roomForm.match(/await updateRoom\(/g)).toHaveLength(1);
   });
 
-  it("preserves the selected room through the labeled legacy compatibility path", () => {
-    expect(legacyRoute).toContain("initialRoom={search.room}");
+  it("aliases the old URL to the canonical view while preserving labeled legacy tools", () => {
+    expect(legacyRoute).toContain("RoomManagementPage");
+    expect(legacyRoute).toContain("selectedRoomKey={search.room}");
+    expect(legacyRoute).toContain("fromLegacy");
+    expect(legacyToolsRoute).toContain("initialRoom={search.room}");
     expect(legacyTools).toContain('to="/admin/tournaments/rooms"');
     expect(roomRoute).toContain('search.legacy === "true"');
     expect(rooms).toContain("URL legacy");
@@ -78,7 +83,7 @@ describe("competition admin IA consolidation", () => {
     expect(nav).toContain("Legacy Room Tools");
     expect(nav).toContain("tournaments.list");
     expect(nav).toContain('href: "/admin/tournaments/rooms"');
-    expect(nav).toContain('href: "/admin/tournaments/legacy"');
+    expect(nav).toContain('href: "/admin/tournaments/legacy-tools"');
   });
 
   it("keeps competition navigation accessible and mobile-safe", () => {
@@ -94,6 +99,7 @@ describe("competition admin IA consolidation", () => {
     for (const route of [
       "/admin/tournaments/rooms",
       "/admin/tournaments/legacy",
+      "/admin/tournaments/legacy-tools",
       "/admin/team-management",
       "/admin/bracket-match",
     ]) {

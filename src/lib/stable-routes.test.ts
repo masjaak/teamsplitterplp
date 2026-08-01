@@ -38,6 +38,7 @@ const ADMIN_ROUTES = [
   "/admin/tournaments/new",
   "/admin/tournaments/rooms",
   "/admin/tournaments/legacy",
+  "/admin/tournaments/legacy-tools",
   "/admin/tournaments/jh76abcDEF_1234567890",
 ] as const;
 

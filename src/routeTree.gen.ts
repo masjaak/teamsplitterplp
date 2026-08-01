@@ -69,6 +69,7 @@ import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode
 import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
 import { Route as AdminTournamentsRoomsRouteImport } from './routes/admin_.tournaments.rooms'
 import { Route as AdminTournamentsNewRouteImport } from './routes/admin_.tournaments.new'
+import { Route as AdminTournamentsLegacyToolsRouteImport } from './routes/admin_.tournaments.legacy-tools'
 import { Route as AdminTournamentsLegacyRouteImport } from './routes/admin_.tournaments.legacy'
 import { Route as AdminTournamentsTournamentIdRouteImport } from './routes/admin_.tournaments.$tournamentId'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
@@ -377,6 +378,12 @@ const AdminTournamentsNewRoute = AdminTournamentsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AdminTournamentsRoute,
 } as any)
+const AdminTournamentsLegacyToolsRoute =
+  AdminTournamentsLegacyToolsRouteImport.update({
+    id: '/legacy-tools',
+    path: '/legacy-tools',
+    getParentRoute: () => AdminTournamentsRoute,
+  } as any)
 const AdminTournamentsLegacyRoute = AdminTournamentsLegacyRouteImport.update({
   id: '/legacy',
   path: '/legacy',
@@ -458,6 +465,7 @@ export interface FileRoutesByFullPath {
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
+  '/admin/tournaments/legacy-tools': typeof AdminTournamentsLegacyToolsRoute
   '/admin/tournaments/new': typeof AdminTournamentsNewRoute
   '/admin/tournaments/rooms': typeof AdminTournamentsRoomsRoute
   '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
@@ -523,6 +531,7 @@ export interface FileRoutesByTo {
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
+  '/admin/tournaments/legacy-tools': typeof AdminTournamentsLegacyToolsRoute
   '/admin/tournaments/new': typeof AdminTournamentsNewRoute
   '/admin/tournaments/rooms': typeof AdminTournamentsRoomsRoute
   '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
@@ -590,6 +599,7 @@ export interface FileRoutesById {
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin_/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin_/tournaments/legacy': typeof AdminTournamentsLegacyRoute
+  '/admin_/tournaments/legacy-tools': typeof AdminTournamentsLegacyToolsRoute
   '/admin_/tournaments/new': typeof AdminTournamentsNewRoute
   '/admin_/tournaments/rooms': typeof AdminTournamentsRoomsRoute
   '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
@@ -658,6 +668,7 @@ export interface FileRouteTypes {
     | '/admin/bracket/$roomCode'
     | '/admin/tournaments/$tournamentId'
     | '/admin/tournaments/legacy'
+    | '/admin/tournaments/legacy-tools'
     | '/admin/tournaments/new'
     | '/admin/tournaments/rooms'
     | '/merch/order-success/$orderNumber'
@@ -723,6 +734,7 @@ export interface FileRouteTypes {
     | '/admin/bracket/$roomCode'
     | '/admin/tournaments/$tournamentId'
     | '/admin/tournaments/legacy'
+    | '/admin/tournaments/legacy-tools'
     | '/admin/tournaments/new'
     | '/admin/tournaments/rooms'
     | '/merch/order-success/$orderNumber'
@@ -789,6 +801,7 @@ export interface FileRouteTypes {
     | '/admin_/bracket/$roomCode'
     | '/admin_/tournaments/$tournamentId'
     | '/admin_/tournaments/legacy'
+    | '/admin_/tournaments/legacy-tools'
     | '/admin_/tournaments/new'
     | '/admin_/tournaments/rooms'
     | '/merch/order-success/$orderNumber'
@@ -1276,6 +1289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTournamentsNewRouteImport
       parentRoute: typeof AdminTournamentsRoute
     }
+    '/admin_/tournaments/legacy-tools': {
+      id: '/admin_/tournaments/legacy-tools'
+      path: '/legacy-tools'
+      fullPath: '/admin/tournaments/legacy-tools'
+      preLoaderRoute: typeof AdminTournamentsLegacyToolsRouteImport
+      parentRoute: typeof AdminTournamentsRoute
+    }
     '/admin_/tournaments/legacy': {
       id: '/admin_/tournaments/legacy'
       path: '/legacy'
@@ -1335,6 +1355,7 @@ const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
 interface AdminTournamentsRouteChildren {
   AdminTournamentsTournamentIdRoute: typeof AdminTournamentsTournamentIdRoute
   AdminTournamentsLegacyRoute: typeof AdminTournamentsLegacyRoute
+  AdminTournamentsLegacyToolsRoute: typeof AdminTournamentsLegacyToolsRoute
   AdminTournamentsNewRoute: typeof AdminTournamentsNewRoute
   AdminTournamentsRoomsRoute: typeof AdminTournamentsRoomsRoute
   AdminTournamentsIndexRoute: typeof AdminTournamentsIndexRoute
@@ -1343,6 +1364,7 @@ interface AdminTournamentsRouteChildren {
 const AdminTournamentsRouteChildren: AdminTournamentsRouteChildren = {
   AdminTournamentsTournamentIdRoute: AdminTournamentsTournamentIdRoute,
   AdminTournamentsLegacyRoute: AdminTournamentsLegacyRoute,
+  AdminTournamentsLegacyToolsRoute: AdminTournamentsLegacyToolsRoute,
   AdminTournamentsNewRoute: AdminTournamentsNewRoute,
   AdminTournamentsRoomsRoute: AdminTournamentsRoomsRoute,
   AdminTournamentsIndexRoute: AdminTournamentsIndexRoute,

@@ -488,7 +488,7 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
       {
         label: "Legacy Room Tools",
         description: "Jalur kompatibilitas untuk room dan team setup lama.",
-        href: "/admin/tournaments/legacy",
+        href: "/admin/tournaments/legacy-tools",
       },
     ].filter(({ label, description }) => {
       if (!normalizedQuery) return false;

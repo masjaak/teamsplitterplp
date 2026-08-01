@@ -133,7 +133,7 @@ function RoomManagementContent({
           </Button>
           <Button asChild variant="ghost" className="ml-auto">
             <Link
-              to="/admin/tournaments/legacy"
+              to="/admin/tournaments/legacy-tools"
               search={selectedRoom ? { room: selectedRoom.roomCode } : {}}
             >
               Legacy Room Tools

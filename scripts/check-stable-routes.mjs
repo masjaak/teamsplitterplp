@@ -41,6 +41,8 @@ const STABLE_ROUTE_FILES = [
   "src/routes/admin_.tournaments.new.tsx", // /admin/tournaments/new
   "src/routes/admin_.tournaments.$tournamentId.tsx", // /admin/tournaments/:id
   "src/routes/admin_.tournaments.rooms.tsx", // /admin/tournaments/rooms
+  "src/routes/admin_.tournaments.legacy.tsx", // /admin/tournaments/legacy
+  "src/routes/admin_.tournaments.legacy-tools.tsx", // /admin/tournaments/legacy-tools
   // Shell + gate that wrap member routes.
   "src/components/MobileShell.tsx",
   "src/components/RouteErrorBoundary.tsx",

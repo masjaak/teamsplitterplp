@@ -20,6 +20,7 @@ export const CRITICAL_ROUTES = [
   "/admin/tournaments/rooms",
   "/admin/tournaments/rooms?room=tn6uxn",
   "/admin/tournaments/legacy",
+  "/admin/tournaments/legacy-tools",
   "/admin/team-management",
   "/admin/bracket-match",
   "/admin/member-verification",

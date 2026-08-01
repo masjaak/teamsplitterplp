@@ -132,7 +132,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
             <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
           </Button>
           <Button asChild variant="ghost" className="ml-auto">
-            <Link to="/admin/tournaments/legacy">Legacy Room Tools</Link>
+            <Link to="/admin/tournaments/legacy-tools">Legacy Room Tools</Link>
           </Button>
         </nav>
 

@@ -877,7 +877,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             team.
           </p>
           <Button asChild variant="outline" className="mt-4">
-            <Link to="/admin/tournaments/legacy" search={{ room: data.room.roomCode }}>
+            <Link to="/admin/tournaments/legacy-tools" search={{ room: data.room.roomCode }}>
               Buka Legacy Team Setup
             </Link>
           </Button>
