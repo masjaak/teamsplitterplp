@@ -108,6 +108,8 @@ export default defineSchema({
     .index("by_isValid", ["isValid"])
     .index("by_roomId", ["roomId"])
     .index("by_roomCode", ["roomCode"])
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_profileId", ["profileId"])
     .index("by_roomId_clerkUserId", ["roomId", "clerkUserId"])
     .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
 
@@ -248,6 +250,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_tournamentId", ["tournamentId"])
+    .index("by_sourceProfileId", ["sourceProfileId"])
     .index("by_tournamentId_sourcePlayerId", ["tournamentId", "sourcePlayerId"]),
 
   tournamentMatches: defineTable({

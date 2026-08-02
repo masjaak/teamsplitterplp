@@ -14,6 +14,20 @@ export type TournamentHistoryItem = {
   resultLabel?: string;
   achievementLabels: string[];
   createdAt: number;
+  source?: "canonical" | "legacy";
+  participantMode?: "individual" | "team" | "room";
+  participantStatus?: string;
+  lifecycle?:
+    | "registered"
+    | "upcoming"
+    | "ready"
+    | "ongoing"
+    | "completed"
+    | "cancelled"
+    | "archived";
+  roomTitle?: string;
+  eventAt?: number;
+  seed?: number;
 };
 
 export type MatchHistoryItem = {
@@ -27,9 +41,15 @@ export type MatchHistoryItem = {
   bracketStage?: string;
   matchDate?: number;
   createdAt?: number;
-  scoreFor: number;
-  scoreAgainst: number;
-  result: "win" | "loss" | "draw";
+  scoreFor?: number;
+  scoreAgainst?: number;
+  result: "scheduled" | "bye" | "win" | "loss" | "draw";
+  source?: "canonical" | "legacy";
+  tournamentName?: string;
+  participantMode?: "individual" | "team";
+  matchStatus?: string;
+  stageStatus?: string;
+  advanced?: boolean;
 };
 
 export type HistoryPageItem =
@@ -80,6 +100,8 @@ const isFiniteNumber = (value: unknown): value is number =>
 
 const isOptionalString = (value: unknown) => value === undefined || typeof value === "string";
 
+const isOptionalFiniteNumber = (value: unknown) => value === undefined || isFiniteNumber(value);
+
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -106,6 +128,13 @@ const isTournamentHistoryItem = (value: unknown): value is TournamentHistoryItem
     isOptionalString(value.mlbbIdSnapshot) &&
     isOptionalString(value.role) &&
     isOptionalString(value.resultLabel) &&
+    isOptionalString(value.source) &&
+    isOptionalString(value.participantMode) &&
+    isOptionalString(value.participantStatus) &&
+    isOptionalString(value.lifecycle) &&
+    isOptionalString(value.roomTitle) &&
+    isOptionalFiniteNumber(value.eventAt) &&
+    isOptionalFiniteNumber(value.seed) &&
     (value.placement === undefined ||
       typeof value.placement === "string" ||
       isFiniteNumber(value.placement))
@@ -128,9 +157,19 @@ const isMatchHistoryItem = (value: unknown): value is MatchHistoryItem => {
     isOptionalString(value.bracketStage) &&
     (value.matchDate === undefined || isFiniteNumber(value.matchDate)) &&
     (value.createdAt === undefined || isFiniteNumber(value.createdAt)) &&
-    isFiniteNumber(value.scoreFor) &&
-    isFiniteNumber(value.scoreAgainst) &&
-    (value.result === "win" || value.result === "loss" || value.result === "draw")
+    isOptionalFiniteNumber(value.scoreFor) &&
+    isOptionalFiniteNumber(value.scoreAgainst) &&
+    (value.result === "scheduled" ||
+      value.result === "bye" ||
+      value.result === "win" ||
+      value.result === "loss" ||
+      value.result === "draw") &&
+    isOptionalString(value.source) &&
+    isOptionalString(value.tournamentName) &&
+    isOptionalString(value.participantMode) &&
+    isOptionalString(value.matchStatus) &&
+    isOptionalString(value.stageStatus) &&
+    (value.advanced === undefined || typeof value.advanced === "boolean")
   );
 };
 
@@ -148,14 +187,15 @@ export function classifyHistoryPageResponse(value: unknown): HistoryPageClassifi
   if (
     !isRecord(value) ||
     !Array.isArray(value.items) ||
-    !value.items.every(isHistoryPageItem) ||
     typeof value.hasMore !== "boolean" ||
     (value.nextCursor !== null && typeof value.nextCursor !== "string") ||
     (value.hasMore ? typeof value.nextCursor !== "string" : value.nextCursor !== null)
   ) {
     return { state: "malformed" };
   }
-  const data = value as HistoryPage;
+  const items = value.items.filter(isHistoryPageItem);
+  if (value.items.length > 0 && items.length === 0) return { state: "malformed" };
+  const data = { ...value, items } as HistoryPage;
   if (data.items.length === 0) return { state: "genuine_empty", data };
   return { state: data.hasMore ? "ready" : "complete", data };
 }

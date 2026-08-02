@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConvex, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser } from "@clerk/tanstack-react-start";
@@ -17,6 +17,24 @@ export const Route = createFileRoute("/history")({
   head: () => ({ meta: [{ title: "History — Pak Login Pak" }] }),
   component: HistoryPage,
 });
+
+const lifecycleLabels: Record<string, string> = {
+  registered: "Terdaftar",
+  upcoming: "Upcoming",
+  ready: "Ready",
+  ongoing: "Ongoing",
+  completed: "Completed",
+  cancelled: "Dibatalkan",
+  archived: "Archived",
+};
+
+function historyLifecycleLabel(item: HistoryPage["items"][number]["data"]) {
+  return "lifecycle" in item && item.lifecycle
+    ? (lifecycleLabels[item.lifecycle] ?? item.lifecycle)
+    : "resultLabel" in item
+      ? item.resultLabel
+      : undefined;
+}
 
 function HistoryPage() {
   const [activeTab, setActiveTab] = useState<"tournaments" | "matches">("tournaments");
@@ -85,6 +103,7 @@ function HistoryQueryAttempt({
   const loadMoreStarted = useRef(false);
   const [loadedPage, setLoadedPage] = useState<HistoryPage | null>(null);
   const [loadMoreState, setLoadMoreState] = useState<HistoryPaginationLifecycle>("ready");
+  useEffect(() => setLoadedPage(null), [queryResult]);
   const classification = classifyHistoryPageResponse(isLoaded ? queryResult : undefined);
 
   if (classification.state === "initial_loading") {
@@ -118,7 +137,7 @@ function HistoryQueryAttempt({
         </div>
         <div>
           <p className="text-base font-semibold text-[var(--ink)]">
-            Belum ada riwayat pertandingan.
+            Belum ada aktivitas atau event yang tercatat.
           </p>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
             Setelah lu ikut mabar/turney resmi, hasilnya bakal nempel di sini secara permanen —
@@ -240,6 +259,7 @@ function HistoryReady({
           {tournamentHistory.map((item) => {
             const isChampion = item.placement === 1 || item.resultLabel === "Champion";
             const isRunnerUp = item.placement === 2 || item.resultLabel === "Runner-up";
+            const lifecycleLabel = historyLifecycleLabel(item);
 
             return (
               <div
@@ -269,7 +289,7 @@ function HistoryReady({
                   </div>
 
                   {/* Placement Tag */}
-                  {item.resultLabel && (
+                  {lifecycleLabel && (
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
                         isChampion
@@ -280,14 +300,20 @@ function HistoryReady({
                       }`}
                     >
                       {isChampion && <Trophy className="h-3.5 w-3.5" />}
-                      {item.resultLabel}
+                      {lifecycleLabel}
                     </span>
                   )}
                 </div>
 
                 <div className="mt-4 grid gap-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs text-[var(--ink-secondary)]">Team</p>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      {item.participantMode === "individual"
+                        ? "Participant"
+                        : item.participantMode === "room"
+                          ? "Pendaftaran"
+                          : "Team"}
+                    </p>
                     <p className="mt-0.5 text-sm font-bold text-[var(--ink)]">{item.teamName}</p>
                   </div>
                   <div>
@@ -342,6 +368,20 @@ function HistoryReady({
           {matchHistory.map((match) => {
             const isWin = match.result === "win";
             const isLoss = match.result === "loss";
+            const isScheduled = match.result === "scheduled";
+            const resultLabel = isScheduled
+              ? "Terjadwal"
+              : match.result === "bye"
+                ? "BYE"
+                : isWin
+                  ? match.advanced
+                    ? "Menang · Lolos"
+                    : "Menang"
+                  : isLoss
+                    ? match.advanced
+                      ? "Kalah · Lanjut"
+                      : "Kalah"
+                    : "Selesai";
 
             return (
               <div
@@ -378,7 +418,7 @@ function HistoryReady({
 
                 <div className="text-right">
                   <span
-                    className={`inline-block font-mono text-sm font-extrabold px-2 py-0.5 rounded ${
+                    className={`inline-block text-sm font-extrabold px-2 py-0.5 rounded ${
                       isWin
                         ? "text-green-700 bg-green-50"
                         : isLoss
@@ -386,7 +426,9 @@ function HistoryReady({
                           : "text-slate-700 bg-slate-50"
                     }`}
                   >
-                    {match.scoreFor} - {match.scoreAgainst}
+                    {match.scoreFor !== undefined && match.scoreAgainst !== undefined
+                      ? `${match.scoreFor} - ${match.scoreAgainst}`
+                      : resultLabel}
                   </span>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
                     {formatHistoryDateWib(match.matchDate ?? match.createdAt)}

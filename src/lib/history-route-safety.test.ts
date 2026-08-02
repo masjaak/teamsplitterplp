@@ -20,7 +20,7 @@ describe("/history route safety", () => {
 
   it("uses the genuine-empty copy only for an explicit empty classification", () => {
     expect(historySrc).toContain('classification.state === "genuine_empty"');
-    expect(historySrc).toContain("Belum ada riwayat pertandingan.");
+    expect(historySrc).toContain("Belum ada aktivitas atau event yang tercatat.");
   });
 
   it("does not coerce missing or invalid required collections to empty arrays", () => {
@@ -78,6 +78,16 @@ describe("/history route safety", () => {
     expect(historySrc).not.toContain("window.location.reload");
     expect(historySrc).not.toContain("setInterval");
     expect(historySrc).toContain("if (retryStarted.current) return;");
+  });
+
+  it("renders canonical lifecycle and avoids a fake scheduled score", () => {
+    expect(historySrc).toContain("historyLifecycleLabel");
+    expect(historySrc).toContain('match.result === "scheduled"');
+    expect(historySrc).toContain("match.scoreFor !== undefined");
+  });
+
+  it("resets loaded pages when the reactive first page changes", () => {
+    expect(historySrc).toContain("useEffect(() => setLoadedPage(null), [queryResult])");
   });
 });
 

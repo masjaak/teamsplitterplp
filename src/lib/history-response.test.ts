@@ -148,4 +148,48 @@ describe("paginated History response", () => {
       next,
     ]);
   });
+
+  it("accepts canonical lifecycle rows and scheduled matches without fabricated scores", () => {
+    const canonicalTournament = {
+      ...tournamentItem,
+      key: "tournament:tournament-1:profile:profile-1",
+      data: {
+        ...tournament,
+        source: "canonical",
+        participantMode: "individual",
+        lifecycle: "upcoming",
+        seed: 1,
+      },
+    };
+    const scheduledMatch = {
+      key: "match:match-1:profile:profile-1",
+      type: "match" as const,
+      timestamp: 2,
+      data: {
+        ...match,
+        source: "canonical",
+        result: "scheduled",
+        matchStatus: "scheduled",
+        scoreFor: undefined,
+        scoreAgainst: undefined,
+      },
+    };
+    expect(
+      classifyHistoryPageResponse({
+        items: [canonicalTournament, scheduledMatch],
+        nextCursor: null,
+        hasMore: false,
+      }).state,
+    ).toBe("complete");
+  });
+
+  it("isolates one malformed item while keeping valid History readable", () => {
+    const result = classifyHistoryPageResponse({
+      items: [tournamentItem, { key: "bad", type: "match", timestamp: 2, data: {} }],
+      nextCursor: null,
+      hasMore: false,
+    });
+    expect(result.state).toBe("complete");
+    if ("data" in result) expect(result.data.items).toEqual([tournamentItem]);
+  });
 });
