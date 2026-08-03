@@ -328,12 +328,6 @@ async function ownedRoomPlayers(ctx: QueryCtx, profile: Doc<"profiles">) {
   ];
 }
 
-function explicitTeamKeys(player: Doc<"players">) {
-  return [player.registeredTeamName, player.teamName].flatMap((name) =>
-    name?.trim() ? [name.trim().toLowerCase()] : [],
-  );
-}
-
 function tournamentOutcome(
   tournament: Doc<"tournaments">,
   participantId: Id<"tournamentParticipants">,
@@ -377,27 +371,6 @@ async function canonicalHistoryCandidates(ctx: QueryCtx, profile: Doc<"profiles"
     if (!player.roomId) continue;
     const key = String(player.roomId);
     playersByRoom.set(key, [...(playersByRoom.get(key) ?? []), player]);
-  }
-  for (const [roomId, roomPlayers] of playersByRoom) {
-    const tournaments = await ctx.db
-      .query("tournaments")
-      .withIndex("by_roomId", (q) => q.eq("roomId", roomId as Id<"rooms">))
-      .collect();
-    const teamKeys = new Set(roomPlayers.flatMap(explicitTeamKeys));
-    if (teamKeys.size === 0) continue;
-    for (const tournament of tournaments) {
-      if (tournament.participantMode !== "team") continue;
-      const participants = await ctx.db
-        .query("tournamentParticipants")
-        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
-        .collect();
-      for (const participant of participants) {
-        const sourceTeam = participant.sourceTeamName?.trim().toLowerCase();
-        if (participant.status === "selected" && sourceTeam && teamKeys.has(sourceTeam)) {
-          ownedParticipants.set(String(participant._id), participant);
-        }
-      }
-    }
   }
 
   const groupedByTournament = new Map<string, Doc<"tournamentParticipants">[]>();

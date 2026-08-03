@@ -458,7 +458,7 @@ describe("canonical user History derived read model", () => {
     expect(match).not.toHaveProperty("scoreAgainst");
   });
 
-  it("resolves a team participant only through the tournament-scoped room team source", async () => {
+  it("fails closed when a team participant has no exact profile relation", async () => {
     const t = createTest();
     const ids = await seedCanonicalHistory(t);
     await t.run(async (ctx) => {
@@ -528,11 +528,8 @@ describe("canonical user History derived read model", () => {
     const team = page.items.find(
       (item) => item.type === "tournament" && item.data.roomCode === "current-team-room",
     );
-    expect(team?.data).toMatchObject({
-      participantMode: "team",
-      teamName: "Current Squad Display",
-      lifecycle: "ready",
-    });
+    expect(team?.data).toMatchObject({ participantMode: "room", lifecycle: "registered" });
+    expect(page.items.some((item) => item.data.participantMode === "team")).toBe(false);
     expect(JSON.stringify(team)).not.toContain("Season 2 Squad");
   });
 
