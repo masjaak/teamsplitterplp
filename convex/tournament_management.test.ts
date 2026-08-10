@@ -6,6 +6,7 @@ import {
   isStageEditable,
   orderQualifierIds,
   rankRoundRobin,
+  resolveTournamentTeamReadiness,
   suggestParticipantMode,
   tournamentTransition,
   validateParticipantSources,
@@ -41,6 +42,167 @@ describe("tournament participant identity", () => {
         { id: "tp2", displayName: "Alpha again", sourcePlayerId: "player-1" },
       ]),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("team roster readiness", () => {
+  const player = (id: string, teamName: string, overrides = {}) => ({
+    id,
+    isValid: true,
+    status: "Ready",
+    teamName,
+    ...overrides,
+  });
+
+  it("accepts complete selected rosters and uses active teamName over registration source", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 2,
+      selectedTeams: [
+        { id: "team-a", sourceTeamName: "Generated A" },
+        { id: "team-b", sourceTeamName: "Registered B" },
+      ],
+      roomPlayers: [
+        player("a1", "Generated A", { registeredTeamName: "Old A" }),
+        player("a2", "Generated A"),
+        player("b1", "Registered B"),
+        player("b2", "Registered B"),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      canGenerateBracket: true,
+      completeTeamCount: 2,
+      incompleteTeamCount: 0,
+      unassignedEligibleCount: 0,
+      assignedUniqueParticipantCount: 4,
+    });
+  });
+
+  it("blocks an incomplete roster and preserves the missing-slot evidence", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 5,
+      selectedTeams: [
+        { id: "team-a", sourceTeamName: "Team A" },
+        { id: "team-b", sourceTeamName: "Team B" },
+      ],
+      roomPlayers: [
+        ...Array.from({ length: 4 }, (_, index) => player(`a${index}`, "Team A")),
+        ...Array.from({ length: 5 }, (_, index) => player(`b${index}`, "Team B")),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      canGenerateBracket: false,
+      completeTeamCount: 1,
+      incompleteTeamCount: 1,
+      missingMemberSlots: 1,
+    });
+    expect(result.blockers).toContain("Team Team A berisi 4/5 member.");
+  });
+
+  it("blocks duplicate canonical identities and unassigned eligible players", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 2,
+      selectedTeams: [
+        { id: "team-a", sourceTeamName: "Team A" },
+        { id: "team-b", sourceTeamName: "Team B" },
+      ],
+      roomPlayers: [
+        player("a1", "Team A", { identityKey: "profile-1" }),
+        player("a1-copy", "Team B", { identityKey: "profile-1" }),
+        player("b2", "Team B"),
+        player("unassigned", ""),
+      ],
+    });
+
+    expect(result.canGenerateBracket).toBe(false);
+    expect(result.duplicateAssignmentCount).toBe(1);
+    expect(result.unassignedEligibleCount).toBe(1);
+    expect(result.blockers).toEqual(
+      expect.arrayContaining([
+        "Satu participant tidak boleh berada di lebih dari satu team.",
+        "1 peserta eligible belum memiliki team.",
+      ]),
+    );
+  });
+
+  it("reconciles eligible members assigned to an unselected legacy team", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 2,
+      selectedTeams: [
+        { id: "team-a", sourceTeamName: "Team A" },
+        { id: "team-b", sourceTeamName: "Team B" },
+      ],
+      roomPlayers: [
+        player("a1", "Team A"),
+        player("a2", "Team A"),
+        player("b1", "Team B"),
+        player("legacy", "Old Team"),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      canGenerateBracket: false,
+      eligibleParticipantCount: 4,
+      assignedUniqueParticipantCount: 3,
+      unassignedEligibleCount: 1,
+      staleAssignmentCount: 1,
+      expectedCompleteTeamCount: 2,
+    });
+    expect(result.assignedUniqueParticipantCount + result.unassignedEligibleCount).toBe(
+      result.eligibleParticipantCount,
+    );
+  });
+
+  it("surfaces remainder and invalid-member arithmetic without storing raw identities", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 2,
+      selectedTeams: [
+        { id: "team-a", sourceTeamName: "Team A" },
+        { id: "team-b", sourceTeamName: "Team B" },
+      ],
+      roomPlayers: [
+        player("a1", "Team A", { identityKey: "profile:secret-1" }),
+        player("a2", "Team A"),
+        player("b1", "Team B"),
+        player("b2", "Team B", { isValid: false }),
+        player("remainder", ""),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      canGenerateBracket: false,
+      eligibleParticipantCount: 4,
+      assignedUniqueParticipantCount: 3,
+      unassignedEligibleCount: 1,
+      expectedCompleteTeamCount: 2,
+      remainderParticipantCount: 0,
+      invalidMemberCount: 1,
+      completeRosterMemberCount: 2,
+      incompleteRosterMemberCount: 1,
+    });
+    expect(result.rosterFingerprint).not.toContain("profile:secret-1");
+  });
+
+  it("accepts a valid non-power-of-two team population", () => {
+    const result = resolveTournamentTeamReadiness({
+      requiredTeamSize: 2,
+      selectedTeams: ["A", "B", "C"].map((name) => ({
+        id: `team-${name.toLowerCase()}`,
+        sourceTeamName: `Team ${name}`,
+      })),
+      roomPlayers: ["A", "B", "C"].flatMap((name) => [
+        player(`${name}1`, `Team ${name}`),
+        player(`${name}2`, `Team ${name}`),
+      ]),
+    });
+
+    expect(result).toMatchObject({
+      canGenerateBracket: true,
+      expectedCompleteTeamCount: 3,
+      completeTeamCount: 3,
+      remainderParticipantCount: 0,
+    });
   });
 });
 

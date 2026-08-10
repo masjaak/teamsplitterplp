@@ -1,25 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { splitTeams } from "./team-splitter";
-import {
-  CORE_ROLES,
-  type Player,
-  type Rank,
-  type Status,
-  type Role,
-} from "./players";
+import { splitTeams, splitTeamsIncremental } from "./team-splitter";
+import { CORE_ROLES, type Player, type Rank, type Status, type Role } from "./players";
 
 // Build a deterministic test player. Lets each test specify only the
 // fields that matter for what it's verifying.
 let _id = 0;
-function p(opts: {
-  name?: string;
-  nickname?: string;
-  main_role?: Role;
-  secondary_role?: Role | null;
-  rank?: Rank;
-  status?: Status;
-  is_valid?: boolean;
-} = {}): Player {
+function p(
+  opts: {
+    name?: string;
+    nickname?: string;
+    main_role?: Role;
+    secondary_role?: Role | null;
+    rank?: Rank;
+    status?: Status;
+    is_valid?: boolean;
+  } = {},
+): Player {
   _id += 1;
   return {
     id: `p${_id}`,
@@ -40,9 +36,7 @@ function p(opts: {
 // Build N players with a balanced role mix so the splitter can fill
 // every slot without "Forced" warnings. Cycles through CORE_ROLES.
 function makePlayers(n: number): Player[] {
-  return Array.from({ length: n }, (_, i) =>
-    p({ main_role: CORE_ROLES[i % CORE_ROLES.length] }),
-  );
+  return Array.from({ length: n }, (_, i) => p({ main_role: CORE_ROLES[i % CORE_ROLES.length] }));
 }
 
 describe("splitTeams — strict 5v5 invariant", () => {
@@ -173,12 +167,70 @@ describe("splitTeams — strict 5v5 invariant", () => {
   it("invalid (is_valid=false) players are excluded from team count", () => {
     // 5 valid + 1 invalid → 1 team of 5; the invalid one is not in
     // teams or waiting list.
-    const players = [
-      ...makePlayers(5),
-      p({ is_valid: false }),
-    ];
+    const players = [...makePlayers(5), p({ is_valid: false })];
     const result = splitTeams(players);
     expect(result.teams).toHaveLength(1);
+    expect(result.waitingList).toHaveLength(0);
+  });
+});
+
+describe("splitTeamsIncremental — fill incomplete teams", () => {
+  const memberIds = (result: ReturnType<typeof splitTeamsIncremental>) =>
+    result.teams.map((team) => team.slots.flatMap((slot) => slot.player?.id ?? []));
+
+  it("fills ten 4/5 teams with ten eligible unassigned players deterministically", () => {
+    const assigned = Array.from({ length: 10 }, (_, teamIndex) =>
+      makePlayers(4).map((player, roleIndex) => ({
+        ...player,
+        team_name: `Team ${teamIndex + 1}`,
+        assigned_role: CORE_ROLES[roleIndex],
+      })),
+    ).flat();
+    const players = [...assigned, ...makePlayers(10)];
+
+    const first = splitTeamsIncremental(players);
+    const second = splitTeamsIncremental(players);
+    const ids = memberIds(first).flat();
+
+    expect(first.teams).toHaveLength(10);
+    expect(first.teams.every((team) => team.slots.every((slot) => slot.player))).toBe(true);
+    expect(first.waitingList).toHaveLength(0);
+    expect(new Set(ids).size).toBe(50);
+    expect(memberIds(second)).toEqual(memberIds(first));
+
+    const appliedTeamByPlayer = new Map<string, string>();
+    first.teams.forEach((team) => {
+      const name = team.slots.find((slot) => slot.player?.team_name)?.player?.team_name ?? "";
+      team.slots.forEach((slot) => {
+        if (slot.player) appliedTeamByPlayer.set(slot.player.id, name);
+      });
+    });
+    const reapplied = splitTeamsIncremental(
+      players.map((player) => ({
+        ...player,
+        team_name: appliedTeamByPlayer.get(player.id) ?? player.team_name,
+      })),
+    );
+    expect(memberIds(reapplied)).toEqual(memberIds(first));
+  });
+
+  it("completes an existing pre-made team with its matching registered member", () => {
+    const existing = makePlayers(4).map((player, roleIndex) => ({
+      ...player,
+      team_name: "Locked Squad",
+      registered_team_name: "Locked Squad",
+      assigned_role: CORE_ROLES[roleIndex],
+    }));
+    const missingMember = {
+      ...makePlayers(1)[0],
+      registered_team_name: "Locked Squad",
+    };
+
+    const result = splitTeamsIncremental([...existing, missingMember]);
+
+    expect(result.teams).toHaveLength(1);
+    expect(result.teams[0].slots.filter((slot) => slot.player)).toHaveLength(5);
+    expect(memberIds(result)[0]).toContain(missingMember.id);
     expect(result.waitingList).toHaveLength(0);
   });
 });

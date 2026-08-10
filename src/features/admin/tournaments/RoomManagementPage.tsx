@@ -202,7 +202,7 @@ function RoomManagementContent({
                         <dd className="mt-1 font-semibold">{joinModeStatusLabel(room)}</dd>
                       </div>
                       <div>
-                        <dt className="text-[var(--ink-muted)]">Participant</dt>
+                        <dt className="text-[var(--ink-muted)]">Valid room rows</dt>
                         <dd className="mt-1 font-semibold">
                           {roomRow.validPlayerCount ?? 0} / {room.maxPlayers}
                         </dd>

@@ -3,7 +3,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
-import { resolveTournamentParticipantIdentity } from "./tournamentParticipantIdentity";
+import {
+  resolveTournamentParticipantIdentity,
+  tournamentParticipantIdentityKey,
+} from "./tournamentParticipantIdentity";
 import {
   FORMAT_PRESETS,
   PARTICIPANT_MODES,
@@ -13,6 +16,7 @@ import {
   orderQualifierIds,
   rankRoundRobin,
   resolveMatchScoreCapability,
+  resolveTournamentTeamReadiness,
   resolveTournamentStartReadiness,
   stablePreviewToken,
   suggestParticipantMode,
@@ -26,6 +30,7 @@ import {
   type TournamentParticipantInput,
   type TournamentStagePlan,
   type TournamentStatus,
+  type TournamentTeamReadiness,
 } from "./tournament_management_core";
 
 const MAX_PARTICIPANTS = 256;
@@ -193,14 +198,14 @@ async function canonicalPlayerIdentity(ctx: DbCtx, player: any, fallback?: strin
   return await resolveTournamentParticipantIdentity(ctx, player, fallback);
 }
 
+function activeRoomTeamName(player: any): string | undefined {
+  return player.teamName?.trim() || player.registeredTeamName?.trim() || undefined;
+}
+
 function teamRoster(roomPlayers: any[], sourceTeamName: string): any[] {
   const key = sourceTeamName.trim().toLowerCase();
   return roomPlayers
-    .filter(
-      (player) =>
-        player.registeredTeamName?.trim().toLowerCase() === key ||
-        player.teamName?.trim().toLowerCase() === key,
-    )
+    .filter((player) => activeRoomTeamName(player)?.toLowerCase() === key)
     .sort(
       (a, b) =>
         Number(Boolean(b.isCaptain)) - Number(Boolean(a.isCaptain)) ||
@@ -315,6 +320,50 @@ function startReadiness(
   });
 }
 
+async function resolveTeamReadiness(
+  ctx: DbCtx,
+  tournament: Doc<"tournaments">,
+  participants: any[],
+  providedRoomPlayers?: any[],
+): Promise<TournamentTeamReadiness | undefined> {
+  if (parseParticipantMode(tournament.participantMode) !== "team") return undefined;
+  const room: any = await ctx.db.get(tournament.roomId);
+  if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
+  const roomPlayers = providedRoomPlayers ?? (await listRoomPlayers(ctx, room));
+  return resolveTournamentTeamReadiness({
+    requiredTeamSize: tournament.teamSize,
+    selectedTeams: participants
+      .filter((participant: any) => participant.status === "selected")
+      .map((participant: any) => ({
+        id: String(participant._id),
+        sourceTeamName: participant.sourceTeamName,
+      })),
+    roomPlayers: roomPlayers.map((player: any) => ({
+      id: String(player._id),
+      identityKey: tournamentParticipantIdentityKey(player),
+      isValid: Boolean(player.isValid),
+      status: String(player.status ?? ""),
+      teamName: player.teamName,
+      registeredTeamName: player.registeredTeamName,
+    })),
+  });
+}
+
+function assertTeamReadiness(readiness?: TournamentTeamReadiness) {
+  if (readiness && !readiness.canGenerateBracket) {
+    throw new ConvexError(readiness.blockers[0] ?? "Team setup belum siap untuk bracket.");
+  }
+}
+
+function assertTeamRosterRevision(stage: any, readiness?: TournamentTeamReadiness) {
+  if (!readiness || !stage?.teamRosterFingerprint) return;
+  if (stage.teamRosterFingerprint !== readiness.rosterFingerprint) {
+    throw new ConvexError(
+      "Team setup berubah setelah bracket dibuat. Generate ulang setelah review.",
+    );
+  }
+}
+
 async function stageParticipantRows(ctx: DbCtx, tournamentId: any, stage: any): Promise<any[]> {
   if (stage.participantIds?.length) {
     const rows = await Promise.all(stage.participantIds.map((id: any) => ctx.db.get(id)));
@@ -358,6 +407,9 @@ async function computePreview(ctx: DbCtx, tournament: any, stage: any) {
     }
   }
   const participants = await stageParticipantRows(ctx, tournament._id, stage);
+  const teamReadiness =
+    stage.order === 1 ? await resolveTeamReadiness(ctx, tournament, participants) : undefined;
+  assertTeamReadiness(teamReadiness);
   const sourceValidation = validateParticipantSources(
     tournament.participantMode as ParticipantMode,
     participants.map(coreParticipant),
@@ -370,9 +422,10 @@ async function computePreview(ctx: DbCtx, tournament: any, stage: any) {
     revision: tournament.revision,
     config: stage.config,
     participantIds: participants.map((participant: any) => String(participant._id)),
+    teamRosterFingerprint: teamReadiness?.rosterFingerprint,
     preview,
   });
-  return { participants, preview, previewToken };
+  return { participants, preview, previewToken, teamReadiness };
 }
 
 async function computeStageStandings(ctx: DbCtx, tournamentId: any, stage: any) {
@@ -627,18 +680,14 @@ export const getAdmin = query({
     const roomPlayers = await listRoomPlayers(ctx, room);
     const teams = new Map<string, { name: string; memberCount: number; nameSource: string }>();
     for (const player of roomPlayers) {
-      for (const [rawName, nameSource] of [
-        [player.registeredTeamName, "registered"],
-        [player.teamName, "generated"],
-      ] as const) {
-        const name = rawName?.trim();
-        if (!name) continue;
-        const key = name.toLowerCase();
-        const current = teams.get(key) ?? { name, memberCount: 0, nameSource };
-        current.memberCount++;
-        if (nameSource === "registered") current.nameSource = "registered";
-        teams.set(key, current);
-      }
+      const name = activeRoomTeamName(player);
+      if (!name) continue;
+      const nameSource = player.teamName?.trim() ? "generated" : "registered";
+      const key = name.toLowerCase();
+      const current = teams.get(key) ?? { name, memberCount: 0, nameSource };
+      current.memberCount++;
+      if (nameSource === "registered") current.nameSource = "registered";
+      teams.set(key, current);
     }
     const activity = (
       await ctx.db
@@ -659,6 +708,11 @@ export const getAdmin = query({
         createdAt: row.createdAt,
       }));
     const readiness = startReadiness(tournament, room, stages, participants, matches);
+    const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants, roomPlayers);
+    if (rosterReadiness && !rosterReadiness.canGenerateBracket) {
+      readiness.canStart = false;
+      readiness.blockers = [...new Set([...readiness.blockers, ...rosterReadiness.blockers])];
+    }
     const stageById = new Map(stages.map((stage) => [stage._id, stage]));
     return {
       tournament,
@@ -674,6 +728,7 @@ export const getAdmin = query({
         ),
       })),
       startReadiness: readiness,
+      teamReadiness: rosterReadiness,
       standings,
       registration: registrationProjection(room),
       activity,
@@ -1114,9 +1169,7 @@ export const syncParticipants = mutation({
         if (seen.has(key)) throw new ConvexError("Team tidak boleh duplikat.");
         seen.add(key);
         const sourceExists = roomPlayers.some(
-          (player) =>
-            player.teamName?.trim().toLowerCase() === key ||
-            player.registeredTeamName?.trim().toLowerCase() === key,
+          (player) => activeRoomTeamName(player)?.toLowerCase() === key,
         );
         if (!sourceExists) throw new ConvexError(`${teamName} bukan team di room ini.`);
         const registered = roomPlayers.some(
@@ -1409,8 +1462,8 @@ export const previewStage = query({
     if (["active", "completed", "locked"].includes(stage.status)) {
       throw new ConvexError("Stage yang sudah dimulai tidak dapat dipreview ulang.");
     }
-    const { preview, previewToken } = await computePreview(ctx, tournament, stage);
-    return { ...preview, previewToken, revision: tournament.revision };
+    const { preview, previewToken, teamReadiness } = await computePreview(ctx, tournament, stage);
+    return { ...preview, previewToken, revision: tournament.revision, teamReadiness };
   },
 });
 
@@ -1490,7 +1543,7 @@ export const applyStage = mutation({
       throw new ConvexError("Stage tidak ditemukan.");
     }
     const existing = await listStageMatches(ctx, stage._id);
-    const { preview, previewToken } = await computePreview(ctx, tournament, stage);
+    const { preview, previewToken, teamReadiness } = await computePreview(ctx, tournament, stage);
     const decision = decideStageApply({
       tournamentRevision: tournament.revision,
       expectedRevision: args.expectedRevision,
@@ -1548,6 +1601,7 @@ export const applyStage = mutation({
       participantIds: (await stageParticipantRows(ctx, tournament._id, stage)).map(
         (participant: any) => participant._id,
       ),
+      teamRosterFingerprint: teamReadiness?.rosterFingerprint,
       appliedRevision: tournament.revision,
       previewToken,
       updatedAt: now,
@@ -1654,6 +1708,9 @@ export const transition = mutation({
       const matches = (
         await Promise.all(stages.map((stage) => listStageMatches(ctx, stage._id)))
       ).flat();
+      const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
+      assertTeamReadiness(rosterReadiness);
+      assertTeamRosterRevision(first, rosterReadiness);
       const readiness = startReadiness(tournament, room, stages, participants, matches);
       if (!readiness.canStart) throw new ConvexError(readiness.blockers[0]);
       if (readiness.requiresConfirmation && !args.confirmEarlyStart) {
@@ -1718,6 +1775,10 @@ export const startStage = mutation({
     if (previous && previous.status !== "completed") {
       throw new ConvexError("Stage sebelumnya belum selesai.");
     }
+    const participants = await listParticipants(ctx, tournament._id);
+    const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
+    assertTeamReadiness(rosterReadiness);
+    assertTeamRosterRevision(stages[0], rosterReadiness);
     const actor = await canonicalActor(ctx, session);
     await ctx.db.patch(stage._id, { status: "active", updatedAt: Date.now() });
     await ctx.db.patch(tournament._id, {
@@ -2196,6 +2257,9 @@ export const publishStage = mutation({
     if (!room) throw new ConvexError("Tournament belum terhubung ke room yang valid.");
     if (stage.order === 1) {
       const participants = await listParticipants(ctx, tournament._id);
+      const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
+      assertTeamReadiness(rosterReadiness);
+      assertTeamRosterRevision(stage, rosterReadiness);
       const publicationReadiness = startReadiness(
         { ...tournament, status: "ready" },
         { ...room, registrationState: "closed", registrationClosedReason: "manual" },
@@ -2206,6 +2270,9 @@ export const publishStage = mutation({
       if (!publicationReadiness.canStart) {
         throw new ConvexError(publicationReadiness.blockers[0]);
       }
+      await ctx.db.patch(stage._id, {
+        teamRosterFingerprint: rosterReadiness?.rosterFingerprint,
+      });
     }
     const actor = await canonicalActor(ctx, session);
     const now = Date.now();
@@ -2458,6 +2525,32 @@ export const healthCheck = query({
     const room = await ctx.db.get(tournament.roomId);
     if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
     const readiness = startReadiness(tournament, room, stages, participants, allMatches);
+    const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
+    if (rosterReadiness) {
+      for (const message of rosterReadiness.blockers) {
+        issues.push({
+          severity: "critical",
+          message,
+          stage: stages[0]?.name,
+          action: "Periksa Team Setup sebelum membuat atau menjalankan bracket.",
+        });
+      }
+      if (stages[0]?.teamRosterFingerprint !== undefined) {
+        try {
+          assertTeamRosterRevision(stages[0], rosterReadiness);
+        } catch (error) {
+          issues.push({
+            severity: "critical",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Roster team berubah setelah bracket dibuat.",
+            stage: stages[0]?.name,
+            action: "Review roster lalu generate bracket ulang.",
+          });
+        }
+      }
+    }
     if (tournament.status === "ready") {
       for (const message of readiness.blockers) {
         issues.push({

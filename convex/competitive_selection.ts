@@ -86,6 +86,20 @@ export type CompetitiveTeamResult = {
   roleCoverage: string[];
 };
 
+export function competitiveGenerationRosterKey(
+  teams: Array<{
+    teamName: string;
+    players: Array<{ playerId: string; assignedCompetitiveRole: string }>;
+  }>,
+): string {
+  return JSON.stringify(
+    teams.map((team) => [
+      team.teamName,
+      team.players.map((player) => [String(player.playerId), player.assignedCompetitiveRole]),
+    ]),
+  );
+}
+
 export type CompetitiveApplyRoomPlayer = {
   _id: string;
   roomId?: string | null;
@@ -112,6 +126,22 @@ export type CompetitiveApplyPlan = {
   teamCount: number;
   warnings: string[];
 };
+
+export function competitiveApplyPlanMatchesCurrent(
+  plan: CompetitiveApplyPlan,
+  roomPlayers: CompetitiveApplyRoomPlayer[],
+): boolean {
+  const desired = new Map(
+    plan.assignments.map((assignment) => [assignment.playerId, assignment] as const),
+  );
+  return roomPlayers.every((player) => {
+    const assignment = desired.get(String(player._id));
+    return (
+      cleanText(player.teamName) === (assignment?.teamName ?? "") &&
+      cleanText(player.assignedRole) === (assignment?.assignedRole ?? "")
+    );
+  });
+}
 
 const RANK_SCORE: Record<string, number> = {
   "Mythical Immortal": 100,
@@ -319,6 +349,7 @@ export function generateBalancedCompetitiveTeams(
     if (!role) continue;
     byRole.set(role, [...(byRole.get(role) ?? []), player]);
   }
+  const assignedPlayerIds = new Set<string>();
 
   COMPETITIVE_CORE_ROLES.forEach((role, roleIndex) => {
     const group = sortTeamCandidates(byRole.get(role) ?? []);
@@ -344,6 +375,7 @@ export function generateBalancedCompetitiveTeams(
         rankScore: player.rankScore,
         assignedCompetitiveRole: role,
       });
+      assignedPlayerIds.add(player.playerId);
     });
   });
 
@@ -377,9 +409,56 @@ export function generateBalancedCompetitiveTeams(
       rankScore: player.rankScore,
       assignedCompetitiveRole,
     });
+    assignedPlayerIds.add(player.playerId);
     if (assignedCompetitiveRole !== "Flex") {
       warnings.push("Ada Flex yang dipakai untuk mengisi slot kosong.");
     }
+  }
+
+  const unassignedPlayers = sortTeamCandidates(
+    players.filter(
+      (player) =>
+        !assignedPlayerIds.has(player.playerId) &&
+        (includeFlex || player.competitiveRole !== "Flex"),
+    ),
+  );
+  for (const player of unassignedPlayers) {
+    const team = teams
+      .filter((candidate) => candidate.players.length < teamSize)
+      .sort((a, b) => {
+        const aHasRole = a.players.some(
+          (member) => member.assignedCompetitiveRole === player.competitiveRole,
+        );
+        const bHasRole = b.players.some(
+          (member) => member.assignedCompetitiveRole === player.competitiveRole,
+        );
+        if (aHasRole !== bHasRole) return aHasRole ? 1 : -1;
+        if (a.players.length !== b.players.length) return a.players.length - b.players.length;
+        const scoreDifference = teamTotal(a.players) - teamTotal(b.players);
+        return scoreDifference || a.teamIndex - b.teamIndex;
+      })[0];
+    if (!team) break;
+    team.players.push({
+      playerId: player.playerId,
+      name: player.name,
+      nickname: player.nickname,
+      mainRole: player.mainRole,
+      competitiveRole: player.competitiveRole,
+      fallbackUsed: player.fallbackUsed,
+      mainRoleSnapshot: player.mainRoleSnapshot,
+      secondaryRoleSnapshot: player.secondaryRoleSnapshot,
+      rank: player.rank,
+      rankStars: player.rankStars,
+      rankScore: player.rankScore,
+      assignedCompetitiveRole:
+        player.competitiveRole === "Flex"
+          ? (missingCoreRole(team) ?? "Flex")
+          : player.competitiveRole,
+    });
+    assignedPlayerIds.add(player.playerId);
+  }
+  if (assignedPlayerIds.size < players.length) {
+    warnings.push(`${players.length - assignedPlayerIds.size} Selected players tidak tertampung.`);
   }
 
   for (const team of teams) {
@@ -1132,6 +1211,25 @@ export const generateBalancedTeamsByRoom = mutation({
       .query("roomCompetitiveTeamGenerations")
       .withIndex("by_roomId_active", (q) => q.eq("roomId", room._id).eq("isActive", true))
       .collect();
+    const latestActive = activeRows.sort((a, b) => b.generatedAt - a.generatedAt)[0] ?? null;
+    const requestedTeamSize = Math.max(1, Math.floor(args.teamSize ?? 5));
+    if (
+      latestActive &&
+      latestActive.teamSize === requestedTeamSize &&
+      latestActive.includeFlex === (args.includeFlex !== false) &&
+      latestActive.includeWaitlist === (args.includeWaitlist === true) &&
+      competitiveGenerationRosterKey(
+        latestActive.teams.map((team) => ({
+          teamName: team.teamName,
+          players: team.players.map((player) => ({
+            playerId: String(player.playerId),
+            assignedCompetitiveRole: player.assignedCompetitiveRole,
+          })),
+        })),
+      ) === competitiveGenerationRosterKey(generated.teams)
+    ) {
+      return toSavedCompetitiveTeamGeneration(latestActive);
+    }
     const now = Date.now();
     for (const row of activeRows) {
       await ctx.db.patch(row._id, {
@@ -1147,7 +1245,7 @@ export const generateBalancedTeamsByRoom = mutation({
       roomCode: room.roomCode,
       generationId,
       teamCount: generated.teams.length,
-      teamSize: Math.max(1, Math.floor(args.teamSize ?? 5)),
+      teamSize: requestedTeamSize,
       includeFlex: args.includeFlex !== false,
       includeWaitlist: args.includeWaitlist === true,
       generatedAt: now,
@@ -1166,6 +1264,27 @@ export const generateBalancedTeamsByRoom = mutation({
       averageScore: generated.averageScore,
       scoreGap: generated.scoreGap,
       isActive: true,
+    });
+
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      actorLabel: admin.label ?? "Admin",
+      action: "competitive_team_generation_reconciled",
+      targetType: "roomCompetitiveTeamGeneration",
+      targetId: String(id),
+      targetLabel: room.roomCode,
+      before: JSON.stringify({
+        generationId: latestActive?.generationId ?? null,
+        teamCount: latestActive?.teams.length ?? 0,
+        assignedPlayerCount:
+          latestActive?.teams.reduce((sum, team) => sum + team.players.length, 0) ?? 0,
+      }),
+      after: JSON.stringify({
+        generationId,
+        teamCount: generated.teams.length,
+        assignedPlayerCount: generated.teams.reduce((sum, team) => sum + team.players.length, 0),
+      }),
+      createdAt: now,
     });
 
     const row = await ctx.db.get(id);
@@ -1263,7 +1382,7 @@ export const applyBalancedTeamsToSplit = mutation({
     confirmReplaceExisting: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    const admin = await requireAdmin(ctx, args.adminToken);
     const room = await getRoomByArgs(ctx, args);
     const activeRows = await ctx.db
       .query("roomCompetitiveTeamGenerations")
@@ -1297,6 +1416,16 @@ export const applyBalancedTeamsToSplit = mutation({
       })),
     });
 
+    if (competitiveApplyPlanMatchesCurrent(plan, players)) {
+      return {
+        appliedPlayerCount: plan.assignments.length,
+        clearedPreviousAssignmentCount: 0,
+        teamCount: plan.teamCount,
+        warnings: plan.warnings,
+        changed: false,
+      };
+    }
+
     if (plan.clearedPreviousAssignmentCount > 0 && args.confirmReplaceExisting !== true) {
       throw new ConvexError("Konfirmasi diperlukan untuk mengganti Hasil Split Team utama.");
     }
@@ -1315,12 +1444,28 @@ export const applyBalancedTeamsToSplit = mutation({
       });
     }
 
+    await ctx.db.insert("auditLogs", {
+      roomId: room._id,
+      actorLabel: admin.label ?? "Admin",
+      action: "competitive_team_generation_applied",
+      targetType: "roomCompetitiveTeamGeneration",
+      targetId: latest?.generationId,
+      targetLabel: room.roomCode,
+      before: JSON.stringify({ assignedPlayerCount: plan.clearedPreviousAssignmentCount }),
+      after: JSON.stringify({
+        assignedPlayerCount: plan.assignments.length,
+        teamCount: plan.teamCount,
+      }),
+      createdAt: now,
+    });
+
     return {
       appliedPlayerCount: plan.assignments.length,
       clearedPreviousAssignmentCount: plan.clearedPreviousAssignmentCount,
       teamCount: plan.teamCount,
       warnings: plan.warnings,
       appliedAt: now,
+      changed: true,
     };
   },
 });

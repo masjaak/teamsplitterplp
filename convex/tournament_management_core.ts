@@ -363,6 +363,211 @@ export function validateParticipantSources(
   return { ok: true };
 }
 
+export type TournamentTeamRosterPlayer = {
+  id: string;
+  identityKey?: string;
+  isValid: boolean;
+  status: string;
+  teamName?: string;
+  registeredTeamName?: string;
+};
+
+export type TournamentTeamReadiness = {
+  canGenerateBracket: boolean;
+  blockers: string[];
+  warnings: string[];
+  selectedTeamIds: string[];
+  selectedTeamCount: number;
+  requiredTeamSize: number;
+  expectedCompleteTeamCount: number;
+  completeTeamCount: number;
+  incompleteTeamCount: number;
+  eligibleParticipantCount: number;
+  assignedUniqueParticipantCount: number;
+  unassignedEligibleCount: number;
+  staleAssignmentCount: number;
+  rosterMemberTotal: number;
+  completeRosterMemberCount: number;
+  incompleteRosterMemberCount: number;
+  invalidMemberCount: number;
+  remainderParticipantCount: number;
+  missingMemberSlots: number;
+  duplicateAssignmentCount: number;
+  duplicateIdentityCount: number;
+  rosterFingerprint: string;
+};
+
+const normalizeTeamKey = (value?: string) => value?.trim().toLowerCase() ?? "";
+
+const activeTeamKey = (player: TournamentTeamRosterPlayer) =>
+  normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
+
+export function resolveTournamentTeamReadiness(input: {
+  requiredTeamSize: number;
+  selectedTeams: Array<{ id: string; sourceTeamName?: string }>;
+  roomPlayers: TournamentTeamRosterPlayer[];
+}): TournamentTeamReadiness {
+  const blockers: string[] = [];
+  const selectedTeamIds: string[] = [];
+  const selectedTeams = new Map<string, { id: string; name: string }>();
+  for (const team of input.selectedTeams) {
+    const name = team.sourceTeamName?.trim() ?? "";
+    const key = normalizeTeamKey(name);
+    selectedTeamIds.push(team.id);
+    if (!key) {
+      blockers.push("Team source wajib dipilih.");
+      continue;
+    }
+    if (selectedTeams.has(key)) {
+      blockers.push("Team source tidak boleh duplikat.");
+      continue;
+    }
+    selectedTeams.set(key, { id: team.id, name });
+  }
+
+  if (!Number.isInteger(input.requiredTeamSize) || input.requiredTeamSize < 1) {
+    blockers.push("Team size tournament tidak valid.");
+  }
+  if (selectedTeams.size < 2) blockers.push("Minimal 2 team terpilih.");
+
+  const teamRows = new Map<
+    string,
+    { activeIds: Set<string>; eligibleIds: Set<string>; invalidIds: Set<string> }
+  >();
+  for (const key of selectedTeams.keys()) {
+    teamRows.set(key, { activeIds: new Set(), eligibleIds: new Set(), invalidIds: new Set() });
+  }
+
+  const eligibleIds = new Set<string>();
+  const eligibleRowsByIdentity = new Map<string, number>();
+  const selectedAssignmentsByIdentity = new Map<string, Set<string>>();
+  const activeRowsByIdentity = new Map<string, number>();
+  const invalidMemberIds = new Set<string>();
+  const staleAssignmentIds = new Set<string>();
+  const fingerprintRows = input.roomPlayers.map((player) => {
+    const identity = player.identityKey?.trim() || player.id;
+    const team = activeTeamKey(player);
+    const eligible = player.isValid && !["Batal", "No-show", "Cadangan"].includes(player.status);
+    if (eligible) {
+      eligibleIds.add(identity);
+      eligibleRowsByIdentity.set(identity, (eligibleRowsByIdentity.get(identity) ?? 0) + 1);
+    }
+    if (team && player.status !== "Cadangan") {
+      const row = teamRows.get(team);
+      if (row) {
+        row.activeIds.add(identity);
+        activeRowsByIdentity.set(identity, (activeRowsByIdentity.get(identity) ?? 0) + 1);
+        if (eligible) {
+          row.eligibleIds.add(identity);
+          const assignments = selectedAssignmentsByIdentity.get(identity) ?? new Set<string>();
+          assignments.add(team);
+          selectedAssignmentsByIdentity.set(identity, assignments);
+        } else {
+          row.invalidIds.add(identity);
+          invalidMemberIds.add(identity);
+        }
+      } else if (eligible) {
+        staleAssignmentIds.add(identity);
+      }
+    }
+    return { id: player.id, identity, eligible, team };
+  });
+
+  const duplicateAssignmentCount = [...selectedAssignmentsByIdentity.values()].filter(
+    (assignments) => assignments.size > 1,
+  ).length;
+  const duplicateIdentityCount = [...eligibleRowsByIdentity.values()].filter(
+    (count) => count > 1,
+  ).length;
+  if (duplicateAssignmentCount > 0) {
+    blockers.push("Satu participant tidak boleh berada di lebih dari satu team.");
+  }
+  if (duplicateIdentityCount > 0) {
+    blockers.push("Identitas canonical participant duplikat pada roster team.");
+  }
+
+  let completeTeamCount = 0;
+  let incompleteTeamCount = 0;
+  let completeRosterMemberCount = 0;
+  let incompleteRosterMemberCount = 0;
+  let missingMemberSlots = 0;
+  const assignedUniqueIds = new Set<string>();
+  for (const [key, team] of selectedTeams) {
+    const row = teamRows.get(key)!;
+    const memberCount = row.eligibleIds.size;
+    const complete =
+      memberCount === input.requiredTeamSize &&
+      row.invalidIds.size === 0 &&
+      ![...row.activeIds].some((identity) => (activeRowsByIdentity.get(identity) ?? 0) > 1);
+    if (complete) {
+      completeTeamCount++;
+      completeRosterMemberCount += memberCount;
+    } else {
+      incompleteTeamCount++;
+      incompleteRosterMemberCount += memberCount;
+      missingMemberSlots += Math.max(0, input.requiredTeamSize - memberCount);
+      if (memberCount !== input.requiredTeamSize) {
+        blockers.push(`Team ${team.name} berisi ${memberCount}/${input.requiredTeamSize} member.`);
+      }
+      if (row.invalidIds.size > 0) {
+        blockers.push(`Team ${team.name} memiliki member yang tidak eligible.`);
+      }
+    }
+    row.eligibleIds.forEach((identity) => assignedUniqueIds.add(identity));
+  }
+
+  const unassignedEligibleCount = [...eligibleIds].filter(
+    (identity) => !assignedUniqueIds.has(identity),
+  ).length;
+  const staleAssignmentCount = staleAssignmentIds.size;
+  if (staleAssignmentCount > 0) {
+    blockers.push(`${staleAssignmentCount} peserta eligible terhubung ke team yang tidak dipilih.`);
+  }
+  if (selectedTeams.size > 0 && unassignedEligibleCount > 0) {
+    blockers.push(`${unassignedEligibleCount} peserta eligible belum memiliki team.`);
+  }
+
+  const validTeamSize = Number.isInteger(input.requiredTeamSize) && input.requiredTeamSize > 0;
+  const expectedCompleteTeamCount = validTeamSize
+    ? Math.floor(eligibleIds.size / input.requiredTeamSize)
+    : 0;
+  const remainderParticipantCount = validTeamSize
+    ? eligibleIds.size % input.requiredTeamSize
+    : eligibleIds.size;
+  const warnings =
+    remainderParticipantCount > 0
+      ? [`${remainderParticipantCount} peserta eligible tersisa dari pembagian team penuh.`]
+      : [];
+  const rosterFingerprint = stablePreviewToken({
+    selectedTeamIds: [...selectedTeamIds].sort(),
+    roomPlayers: fingerprintRows.sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  return {
+    canGenerateBracket: blockers.length === 0,
+    blockers: [...new Set(blockers)],
+    warnings,
+    selectedTeamIds,
+    selectedTeamCount: selectedTeamIds.length,
+    requiredTeamSize: input.requiredTeamSize,
+    expectedCompleteTeamCount,
+    completeTeamCount,
+    incompleteTeamCount,
+    eligibleParticipantCount: eligibleIds.size,
+    assignedUniqueParticipantCount: assignedUniqueIds.size,
+    unassignedEligibleCount,
+    staleAssignmentCount,
+    rosterMemberTotal: assignedUniqueIds.size,
+    completeRosterMemberCount,
+    incompleteRosterMemberCount,
+    invalidMemberCount: invalidMemberIds.size,
+    remainderParticipantCount,
+    missingMemberSlots,
+    duplicateAssignmentCount,
+    duplicateIdentityCount,
+    rosterFingerprint,
+  };
+}
+
 export function validateStagePlan(
   stages: TournamentStagePlan[],
   participantCount: number,
