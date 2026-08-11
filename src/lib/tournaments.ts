@@ -95,6 +95,12 @@ export async function regenerateTeamNames(tournamentId: string) {
   });
 }
 
+export async function generateTournamentTeams(tournamentId: string) {
+  return await adminMutation(api.tournaments.generateTeams, {
+    tournamentId: tournamentId as Id<"tournaments">,
+  });
+}
+
 export async function previewTournamentStage(input: {
   tournamentId: string;
   stageId: string;

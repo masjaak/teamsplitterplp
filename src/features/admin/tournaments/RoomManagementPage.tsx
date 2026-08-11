@@ -131,14 +131,6 @@ function RoomManagementContent({
           <Button asChild variant="secondary" aria-current="page">
             <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
           </Button>
-          <Button asChild variant="ghost" className="ml-auto">
-            <Link
-              to="/admin/tournaments/legacy-tools"
-              search={selectedRoom ? { room: selectedRoom.roomCode } : {}}
-            >
-              Legacy Room Tools
-            </Link>
-          </Button>
         </nav>
 
         {fromLegacy && (

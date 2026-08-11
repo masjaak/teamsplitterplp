@@ -244,6 +244,9 @@ export default defineSchema({
     avatarUrl: v.optional(v.string()),
     identityStatus: v.optional(v.string()),
     nameSource: v.optional(v.string()), // "registered" | "admin" | "generated"
+    // Tournament-scoped roster snapshot. Legacy room player assignments stay
+    // readable, but new tournament generation does not depend on them.
+    rosterPlayerIds: v.optional(v.array(v.id("players"))),
     status: v.string(), // "selected" | "reserve" | "invalid"
     seed: v.optional(v.number()),
     group: v.optional(v.string()),

@@ -131,9 +131,6 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
           <Button asChild variant="ghost">
             <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
           </Button>
-          <Button asChild variant="ghost" className="ml-auto">
-            <Link to="/admin/tournaments/legacy-tools">Legacy Room Tools</Link>
-          </Button>
         </nav>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

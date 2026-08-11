@@ -43,6 +43,7 @@ import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
+  generateTournamentTeams,
   previewTournamentAdvancement,
   previewTournamentStage,
   publishTournamentStage,
@@ -66,8 +67,10 @@ export type TournamentTab =
 
 type Participant = {
   _id: string;
+  sourceType?: "player" | "team";
   sourcePlayerId?: string;
   sourceTeamName?: string;
+  rosterPlayerIds?: string[];
   displayName: string;
   status: "selected" | "reserve" | "invalid";
   seed?: number;
@@ -183,7 +186,17 @@ type TournamentData = {
     status: string;
     isValid: boolean;
   }>;
-  teamCandidates: Array<{ name: string; memberCount: number }>;
+  teamCandidates: Array<{
+    name: string;
+    sourceTeamName?: string;
+    memberCount: number;
+    rosterPlayerIds?: string[];
+    readiness?: "complete" | "incomplete";
+    status?: "selected" | "reserve" | "invalid";
+    seed?: number;
+    nameSource?: string;
+    logoSrc?: string;
+  }>;
   registration: {
     state: "open" | "closed";
     reason?: string;
@@ -626,6 +639,11 @@ function OverviewTab({ data }: { data: TournamentData }) {
 
 function ParticipantsTab({ data }: { data: TournamentData }) {
   const participantMode = data.tournament.participantMode;
+  const hasGeneratedTeams =
+    participantMode === "team" &&
+    data.participants.some(
+      (participant) => participant.sourceType === "team" && participant.status === "selected",
+    );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [eligibility, setEligibility] = useState("all");
@@ -634,30 +652,34 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   const [namePlan, setNamePlan] = useState<any>(null);
 
   useEffect(() => {
-    const sourceIds = data.participants
-      .filter((participant) => participant.status === "selected")
-      .map((participant) =>
-        participantMode === "individual"
+      const sourceIds = data.participants
+        .filter((participant) => participant.status === "selected")
+        .map((participant) =>
+        participantMode === "individual" || !hasGeneratedTeams
           ? participant.sourcePlayerId
           : participant.sourceTeamName?.toLowerCase(),
       )
       .filter(Boolean) as string[];
     setSelected(new Set(sourceIds));
-  }, [data.participants, participantMode]);
+  }, [data.participants, hasGeneratedTeams, participantMode]);
 
   const rows = useMemo(() => {
-    if (participantMode === "team") {
+    if (participantMode === "team" && hasGeneratedTeams) {
       return data.teamCandidates
         .map((team) => ({
-          key: team.name.toLowerCase(),
+          key: (team.sourceTeamName ?? team.name).toLowerCase(),
           name: team.name,
           nickname: `${team.memberCount} member`,
           primaryRole: "—",
           secondaryRole: "—",
           rank: "—",
           registrationStatus: "Registered",
-          eligible: true,
-          sourceTeamName: team.name,
+          eligible: team.status !== "invalid",
+          sourceTeamName: team.sourceTeamName ?? team.name,
+          memberCount: team.memberCount,
+          readiness: team.readiness,
+          logoSrc: team.logoSrc,
+          seed: team.seed,
         }))
         .filter((row) =>
           `${row.name} ${row.nickname}`.toLowerCase().includes(search.toLowerCase()),
@@ -674,6 +696,11 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
         registrationStatus: player.status,
         eligible: player.isValid && !["Batal", "No-show"].includes(player.status),
         sourcePlayerId: player._id,
+        sourceTeamName: undefined,
+        memberCount: undefined,
+        readiness: undefined,
+        logoSrc: undefined,
+        seed: undefined,
       }))
       .filter((row) => {
         if (!`${row.name} ${row.nickname}`.toLowerCase().includes(search.toLowerCase()))
@@ -684,12 +711,12 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
         if (eligibility === "reserve" && selected.has(row.key)) return false;
         return true;
       });
-  }, [data.playerCandidates, data.teamCandidates, eligibility, participantMode, search, selected]);
+  }, [data.playerCandidates, data.teamCandidates, eligibility, hasGeneratedTeams, participantMode, search, selected]);
   const participantBySource = new Map(
     data.participants.map((participant) => [
-      participantMode === "individual"
-        ? participant.sourcePlayerId
-        : participant.sourceTeamName?.toLowerCase(),
+        participantMode === "individual" || !hasGeneratedTeams
+          ? participant.sourcePlayerId
+          : participant.sourceTeamName?.toLowerCase(),
       participant,
     ]),
   );
@@ -704,6 +731,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   }
 
   async function save() {
+    if (participantMode === "team" && !hasGeneratedTeams) return;
     setSaving(true);
     try {
       const entries =
@@ -726,6 +754,19 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
       toast.success("Participant tournament disimpan.");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menyimpan participant."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function generateTeams() {
+    if (participantMode !== "team" || hasGeneratedTeams) return;
+    setSaving(true);
+    try {
+      const result = (await generateTournamentTeams(data.tournament._id)) as { teamCount: number };
+      toast.success(`${result.teamCount} team berhasil digenerate.`);
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal generate team."));
     } finally {
       setSaving(false);
     }
@@ -790,16 +831,22 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="font-semibold">
-              {participantMode === "individual" ? "Player Participants" : "Team Participants"}
+              {participantMode === "individual"
+                ? "Player Participants"
+                : hasGeneratedTeams
+                  ? "Team Participants"
+                  : "Eligible Members"}
             </h2>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
-              {selected.size} selected · {Math.max(0, rows.length - selected.size)} reserve
+              {hasGeneratedTeams || participantMode === "individual"
+                ? `${selected.size} selected · ${Math.max(0, rows.length - selected.size)} reserve`
+                : `${rows.filter((row) => row.eligible).length} eligible member · team size ${data.tournament.teamSize}`}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {participantMode === "team" && (
-              <Button variant="outline" onClick={previewNames} disabled={saving}>
-                Regenerate Nama Team
+            {participantMode === "team" && hasGeneratedTeams && (
+              <Button variant="outline" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}>
+                Review Team
               </Button>
             )}
             {participantMode === "individual" && (
@@ -810,9 +857,11 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             <Button variant="outline" onClick={exportRows}>
               <Download /> Export
             </Button>
-            <Button onClick={save} disabled={saving}>
-              <Save /> {saving ? "Menyimpan…" : "Simpan Participant"}
-            </Button>
+            {(participantMode === "individual" || hasGeneratedTeams) && (
+              <Button onClick={save} disabled={saving}>
+                <Save /> {saving ? "Menyimpan…" : "Simpan Participant"}
+              </Button>
+            )}
           </div>
         </div>
         {namePlan && (
@@ -838,7 +887,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={`Cari ${participantMode === "individual" ? "player" : "team"}`}
+            placeholder={`Cari ${participantMode === "individual" || !hasGeneratedTeams ? "player" : "team"}`}
             aria-label="Cari participant"
           />
           <select
@@ -855,18 +904,22 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
           </select>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setSelected(new Set(rows.filter((row) => row.eligible).map((row) => row.key)))
-            }
-          >
-            Pilih Eligible
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Jadikan Reserve
-          </Button>
+          {(participantMode === "individual" || hasGeneratedTeams) && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setSelected(new Set(rows.filter((row) => row.eligible).map((row) => row.key)))
+                }
+              >
+                Pilih Eligible
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                Jadikan Reserve
+              </Button>
+            </>
+          )}
         </div>
       </section>
 
@@ -875,19 +928,22 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
           <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="border-b border-[var(--line)] bg-[var(--surface-frame)] text-xs text-[var(--ink-muted)]">
               <tr>
-                {[
-                  "",
-                  "Name",
-                  "Nickname",
-                  "Primary Role",
-                  "Secondary Role",
-                  "Rank",
-                  "Registration",
-                  "Eligibility",
-                  "Selection",
-                  "Seed",
-                  "Action",
-                ].map((heading) => (
+                {(participantMode === "team" && hasGeneratedTeams
+                  ? ["", "Logo", "Team", "Members", "Readiness", "Selection", "Seed", "Action"]
+                  : [
+                      "",
+                      "Name",
+                      "Nickname",
+                      "Primary Role",
+                      "Secondary Role",
+                      "Rank",
+                      "Registration",
+                      "Eligibility",
+                      "Selection",
+                      "Seed",
+                      "Action",
+                    ]
+                ).map((heading) => (
                   <th key={heading} className="px-3 py-3 font-semibold">
                     {heading}
                   </th>
@@ -904,39 +960,67 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
                         type="checkbox"
                         checked={selected.has(row.key)}
                         onChange={() => toggle(row.key)}
-                        disabled={!row.eligible}
+                        disabled={!row.eligible || (participantMode === "team" && !hasGeneratedTeams)}
                         aria-label={`Pilih ${row.nickname}`}
                         className="h-4 w-4"
                       />
                     </td>
-                    <td className="px-3 py-3">{row.name}</td>
-                    <td className="px-3 py-3 font-semibold">{row.nickname}</td>
-                    <td className="px-3 py-3">{row.primaryRole}</td>
-                    <td className="px-3 py-3">{row.secondaryRole}</td>
-                    <td className="px-3 py-3">{row.rank}</td>
-                    <td className="px-3 py-3">{row.registrationStatus}</td>
-                    <td className="px-3 py-3">{row.eligible ? "Valid" : "Invalid"}</td>
-                    <td className="px-3 py-3">
-                      {selected.has(row.key) ? "Selected" : row.eligible ? "Reserve" : "Invalid"}
-                    </td>
-                    <td className="px-3 py-3">{saved?.seed ?? "—"}</td>
-                    <td className="px-3 py-3">
-                      {participantMode === "individual" && "sourcePlayerId" in row && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={async () => {
-                            try {
-                              await updatePlayer(row.sourcePlayerId!, { is_valid: !row.eligible });
-                            } catch (error) {
-                              toast.error(extractErrorMessage(error, "Gagal update validity."));
-                            }
-                          }}
-                        >
-                          {row.eligible ? "Mark Invalid" : "Mark Valid"}
-                        </Button>
-                      )}
-                    </td>
+                    {participantMode === "team" && hasGeneratedTeams ? (
+                      <>
+                        <td className="px-3 py-3">
+                          {row.logoSrc ? (
+                            <img
+                              src={row.logoSrc}
+                              alt={`Logo ${row.name}`}
+                              className="h-9 w-9 rounded-lg object-contain"
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="px-3 py-3 font-semibold">{row.name}</td>
+                        <td className="px-3 py-3">{row.memberCount ?? 0}/{data.tournament.teamSize}</td>
+                        <td className="px-3 py-3">
+                          {row.readiness === "complete" ? "Lengkap" : "Belum lengkap"}
+                        </td>
+                        <td className="px-3 py-3">
+                          {selected.has(row.key) ? "Selected" : row.eligible ? "Reserve" : "Invalid"}
+                        </td>
+                        <td className="px-3 py-3">{saved?.seed ?? row.seed ?? "—"}</td>
+                        <td className="px-3 py-3">—</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-3 py-3">{row.name}</td>
+                        <td className="px-3 py-3 font-semibold">{row.nickname}</td>
+                        <td className="px-3 py-3">{row.primaryRole}</td>
+                        <td className="px-3 py-3">{row.secondaryRole}</td>
+                        <td className="px-3 py-3">{row.rank}</td>
+                        <td className="px-3 py-3">{row.registrationStatus}</td>
+                        <td className="px-3 py-3">{row.eligible ? "Valid" : "Invalid"}</td>
+                        <td className="px-3 py-3">
+                          {selected.has(row.key) ? "Selected" : row.eligible ? "Reserve" : "Invalid"}
+                        </td>
+                        <td className="px-3 py-3">{saved?.seed ?? "—"}</td>
+                        <td className="px-3 py-3">
+                          {"sourcePlayerId" in row && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  await updatePlayer(row.sourcePlayerId!, { is_valid: !row.eligible });
+                                } catch (error) {
+                                  toast.error(extractErrorMessage(error, "Gagal update validity."));
+                                }
+                              }}
+                            >
+                              {row.eligible ? "Mark Invalid" : "Mark Valid"}
+                            </Button>
+                          )}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}
@@ -950,13 +1034,24 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
                 type="checkbox"
                 checked={selected.has(row.key)}
                 onChange={() => toggle(row.key)}
-                disabled={!row.eligible}
+                disabled={!row.eligible || (participantMode === "team" && !hasGeneratedTeams)}
                 className="mt-1 h-4 w-4"
               />
               <span className="min-w-0">
-                <span className="block truncate font-semibold">{row.nickname}</span>
+                {participantMode === "team" && hasGeneratedTeams && row.logoSrc && (
+                  <img
+                    src={row.logoSrc}
+                    alt={`Logo ${row.name}`}
+                    className="mb-2 h-9 w-9 rounded-lg object-contain"
+                  />
+                )}
+                <span className="block truncate font-semibold">
+                  {participantMode === "team" && hasGeneratedTeams ? row.name : row.nickname}
+                </span>
                 <span className="mt-1 block text-xs text-[var(--ink-muted)]">
-                  {row.name} · {row.primaryRole} · {row.rank}
+                  {participantMode === "team" && hasGeneratedTeams
+                    ? `${row.memberCount ?? 0}/${data.tournament.teamSize} member · ${row.readiness === "complete" ? "Lengkap" : "Belum lengkap"}`
+                    : `${row.name} · ${row.primaryRole} · ${row.rank}`}
                 </span>
                 <span className="mt-2 block text-xs">
                   {row.eligible ? (selected.has(row.key) ? "Selected" : "Reserve") : "Invalid"}
@@ -971,14 +1066,44 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
           <h2 className="font-semibold">Team Setup</h2>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Split Team, Generate Team, Team Slots, dan Registered Teams tetap tersedia untuk mode
-            team.
+            {hasGeneratedTeams
+              ? `${data.teamReadiness?.completeTeamCount ?? 0} team lengkap dari ${data.teamReadiness?.expectedCompleteTeamCount ?? 0} team yang dibutuhkan.`
+              : `${data.teamReadiness?.eligibleParticipantCount ?? rows.filter((row) => row.eligible).length} eligible member siap dibagi dengan team size ${data.tournament.teamSize}.`}
           </p>
-          <Button asChild variant="outline" className="mt-4">
-            <Link to="/admin/tournaments/legacy-tools" search={{ room: data.room.roomCode }}>
-              Buka Legacy Team Setup
-            </Link>
-          </Button>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-[var(--ink-muted)]">Expected Teams</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness?.expectedCompleteTeamCount ?? 0}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Complete</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness?.completeTeamCount ?? 0}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Incomplete</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness?.incompleteTeamCount ?? 0}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Unassigned</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness?.unassignedEligibleCount ?? 0}</dd>
+            </div>
+          </dl>
+          {data.teamReadiness?.blockers[0] && hasGeneratedTeams && (
+            <p className="mt-4 text-sm text-destructive">{data.teamReadiness.blockers[0]}</p>
+          )}
+          {hasGeneratedTeams ? (
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              Review Team
+            </Button>
+          ) : (
+            <Button className="mt-4" onClick={() => void generateTeams()} disabled={saving}>
+              {saving ? "Memproses…" : "Generate Team"}
+            </Button>
+          )}
         </section>
       )}
 

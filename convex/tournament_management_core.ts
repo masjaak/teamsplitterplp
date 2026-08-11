@@ -399,6 +399,78 @@ export type TournamentTeamReadiness = {
 
 const normalizeTeamKey = (value?: string) => value?.trim().toLowerCase() ?? "";
 
+export type TeamParticipantProjectionInput = {
+  id: string;
+  sourceTeamName?: string;
+  displayName: string;
+  status: string;
+  seed?: number;
+  rosterPlayerIds?: string[];
+};
+
+export type TeamParticipantProjectionRow = TeamParticipantProjectionInput & {
+  rosterPlayerIds: string[];
+  rosterCount: number;
+  readiness: "complete" | "incomplete";
+};
+
+/**
+ * Project tournament-owned team participants first. Room player assignments
+ * are only a compatibility fallback for older snapshots that have no saved
+ * team roster snapshot.
+ */
+export function projectTeamParticipantRows(input: {
+  requiredTeamSize: number;
+  participants: TeamParticipantProjectionInput[];
+  roomPlayers: Array<{
+    id: string;
+    isValid: boolean;
+    status: string;
+    teamName?: string;
+    registeredTeamName?: string;
+  }>;
+  snapshots: Array<{
+    teams: Array<{ teamName: string; players: Array<{ playerId: string }> }>;
+  }>;
+}): TeamParticipantProjectionRow[] {
+  const snapshotTeams = new Map<string, string[]>();
+  for (const snapshot of input.snapshots) {
+    for (const team of snapshot.teams) {
+      const key = normalizeTeamKey(team.teamName);
+      if (!key || snapshotTeams.has(key)) continue;
+      snapshotTeams.set(key, [...new Set(team.players.map((player) => String(player.playerId)))]);
+    }
+  }
+  const roomPlayersByTeam = new Map<string, string[]>();
+  for (const player of input.roomPlayers) {
+    if (!player.isValid || ["Batal", "No-show", "Cadangan"].includes(player.status)) continue;
+    const key = normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
+    if (!key) continue;
+    const ids = roomPlayersByTeam.get(key) ?? [];
+    ids.push(player.id);
+    roomPlayersByTeam.set(key, ids);
+  }
+  return input.participants
+    .filter((participant) => Boolean(normalizeTeamKey(participant.sourceTeamName)))
+    .map((participant) => {
+      const sourceKey = normalizeTeamKey(participant.sourceTeamName);
+      const displayKey = normalizeTeamKey(participant.displayName);
+      const rosterPlayerIds =
+        participant.rosterPlayerIds ??
+        snapshotTeams.get(sourceKey) ??
+        snapshotTeams.get(displayKey) ??
+        roomPlayersByTeam.get(sourceKey) ??
+        roomPlayersByTeam.get(displayKey) ??
+        [];
+      return {
+        ...participant,
+        rosterPlayerIds,
+        rosterCount: rosterPlayerIds.length,
+        readiness: rosterPlayerIds.length === input.requiredTeamSize ? "complete" : "incomplete",
+      };
+    });
+}
+
 const activeTeamKey = (player: TournamentTeamRosterPlayer) =>
   normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
 
