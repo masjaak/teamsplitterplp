@@ -462,6 +462,24 @@ export default defineSchema({
     updatedAt: v.number(),
   }),
 
+  // Persistent runtime catalog. Source identity fields are synced from the
+  // code manifest; `active` is operational state and is never reset by sync.
+  teamCatalog: defineTable({
+    key: v.string(),
+    sourceIndex: v.number(),
+    name: v.string(),
+    code: v.string(),
+    accent: v.string(),
+    logoFile: v.string(),
+    logoSrc: v.string(),
+    active: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_code", ["code"])
+    .index("by_active", ["active"]),
+
   // Admin sessions — opaque session tokens issued by `auth.verifyAdminPin`
   // after a server-side PIN check. Every admin mutation ends with
   // `requireAdmin(ctx, args.adminToken)` which validates the row + expiry.

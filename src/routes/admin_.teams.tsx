@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { BRANDED_TEAMS } from "@/lib/branded-teams";
+import type { BrandedTeam } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { setTeamDisabled } from "@/lib/teams";
 import { extractErrorMessage } from "@/lib/errors";
@@ -37,7 +37,7 @@ function AdminTeamsRoute() {
 
 export function TeamManagement() {
   const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
-    | { disabledCodes: string[] }
+    | { disabledCodes: string[]; catalog: Array<BrandedTeam & { active: boolean }> }
     | undefined;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function TeamManagement() {
     const t = window.setTimeout(() => setSlow(true), 3000);
     return () => window.clearTimeout(t);
   }, [settings]);
-  const disabled = new Set((settings?.disabledCodes ?? []).map((c) => c.toUpperCase()));
+  const catalog = settings?.catalog ?? [];
   const [busy, setBusy] = useState<string | null>(null);
 
   const toggle = async (code: string, makeDisabled: boolean) => {
@@ -63,7 +63,8 @@ export function TeamManagement() {
     }
   };
 
-  const activeCount = BRANDED_TEAMS.length - disabled.size;
+  const activeCount = catalog.filter((team) => team.active).length;
+  const inactiveCount = catalog.length - activeCount;
 
   return (
     <div className="space-y-6">
@@ -74,12 +75,12 @@ export function TeamManagement() {
         <p className="eyebrow">Team Management</p>
         <h1 className="hero-display-md">Katalog Identitas Tim</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          {BRANDED_TEAMS.length} identitas tim permanen. Nonaktifkan identitas untuk
+          {catalog.length} identitas tim permanen. Nonaktifkan identitas untuk
           menyembunyikannya dari picker registrasi (data & logo tetap aman). Kepemilikan identitas
           dikelola per-room di panel tim masing-masing.
         </p>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          {activeCount} aktif · {disabled.size} nonaktif
+          {activeCount} aktif · {inactiveCount} nonaktif
           {slow ? " · setting staging belum kebaca, default semua aktif" : ""}
         </p>
       </header>
@@ -91,8 +92,8 @@ export function TeamManagement() {
           <span>Status</span>
           <span className="text-right">Aksi</span>
         </div>
-        {BRANDED_TEAMS.map((t) => {
-          const isOff = disabled.has(t.code.toUpperCase());
+        {catalog.map((t) => {
+          const isOff = !t.active;
           return (
             <div
               key={t.slug}
@@ -134,7 +135,7 @@ export function TeamManagement() {
       </div>
 
       <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
-        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog 20 tim
+        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog
         dikurasi di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app
         tetap stabil.
       </p>

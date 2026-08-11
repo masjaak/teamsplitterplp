@@ -32,6 +32,7 @@ import {
   type TournamentStatus,
   type TournamentTeamReadiness,
 } from "./tournament_management_core";
+import { findBrandedTeamByName } from "../src/lib/branded-teams";
 
 const MAX_PARTICIPANTS = 256;
 const PARTICIPANT_STATUSES = ["selected", "reserve", "invalid"] as const;
@@ -252,7 +253,13 @@ async function teamNameRegenerationPlan(ctx: DbCtx, tournament: any) {
       used.add(participant.displayName.trim().toLowerCase());
       continue;
     }
-    const newName = generatedTeamDisplayName(roster, used, index + 1);
+    const catalogIdentity = findBrandedTeamByName(sourceTeamName);
+    const newName =
+      catalogIdentity.index > 0
+        ? catalogIdentity.name
+        : generatedTeamDisplayName(roster, used, index + 1);
+    used.add(newName.trim().toLowerCase());
+    if (participant.displayName === newName) continue;
     changes.push({
       participantId: participant._id,
       oldName: participant.displayName,
@@ -1175,13 +1182,16 @@ export const syncParticipants = mutation({
         const registered = roomPlayers.some(
           (player) => player.registeredTeamName?.trim().toLowerCase() === key,
         );
+        const catalogIdentity = findBrandedTeamByName(teamName);
         const displayName = registered
           ? teamName
-          : generatedTeamDisplayName(
-              teamRoster(roomPlayers, teamName),
-              usedTeamNames,
-              normalized.length + 1,
-            );
+          : catalogIdentity.index > 0
+            ? catalogIdentity.name
+            : generatedTeamDisplayName(
+                teamRoster(roomPlayers, teamName),
+                usedTeamNames,
+                normalized.length + 1,
+              );
         usedTeamNames.add(displayName.toLowerCase());
         normalized.push({
           sourceTeamName: teamName,

@@ -3,6 +3,9 @@ import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
+import { BRANDED_TEAMS, assessTeamCatalog } from "../src/lib/branded-teams";
+import type { BrandedTeam } from "../src/lib/branded-teams";
+import { loadActiveTeamCatalog } from "./teams";
 
 export const COMPETITIVE_CORE_ROLES = [
   "Roamer",
@@ -189,29 +192,6 @@ function getFinalCompetitiveRankScore(rankScore: number, rankStars: number): num
   return rankScore * 10000 + rankStars;
 }
 
-const TEAM_NAMES = [
-  "Team A",
-  "Team B",
-  "Team C",
-  "Team D",
-  "Team E",
-  "Team F",
-  "Team G",
-  "Team H",
-  "Team I",
-  "Team J",
-  "Team K",
-  "Team L",
-  "Team M",
-  "Team N",
-  "Team O",
-  "Team P",
-];
-
-function getCompetitiveTeamName(index: number): string {
-  return TEAM_NAMES[index] ?? `Team ${index + 1}`;
-}
-
 function uniqueWarnings(warnings: string[]): string[] {
   return [...new Set(warnings)];
 }
@@ -323,6 +303,7 @@ export function generateBalancedCompetitiveTeams(
     teamSize?: number;
     includeFlex?: boolean;
     includeWaitlist?: boolean;
+    catalog?: readonly BrandedTeam[];
   } = {},
 ): { teams: CompetitiveTeamResult[]; warnings: string[]; averageScore: number; scoreGap: number } {
   if (players.length === 0) throw new ConvexError("Belum ada pemain Selected tersimpan.");
@@ -338,8 +319,15 @@ export function generateBalancedCompetitiveTeams(
     warnings.push("Selected players tidak cukup untuk team penuh.");
   }
 
+  const catalog = options.catalog ?? BRANDED_TEAMS;
+  const catalogReadiness = assessTeamCatalog(teamCount, catalog);
+  if (!catalogReadiness.canAssignCatalog) {
+    throw new ConvexError(catalogReadiness.blocker ?? "Team catalog belum cukup.");
+  }
+  const catalogTeams = catalog.slice(0, teamCount);
+
   const teams = Array.from({ length: teamCount }, (_, index) => ({
-    teamName: getCompetitiveTeamName(index),
+    teamName: catalogTeams[index].name,
     teamIndex: index + 1,
     players: [] as CompetitiveTeamPlayer[],
   }));
@@ -1198,6 +1186,7 @@ export const generateBalancedTeamsByRoom = mutation({
       teamSize: args.teamSize ?? 5,
       includeFlex: args.includeFlex !== false,
       includeWaitlist: args.includeWaitlist === true,
+      catalog: await loadActiveTeamCatalog(ctx),
     });
     const warnings = uniqueWarnings([
       ...source.warnings,

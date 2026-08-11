@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
 
@@ -106,39 +106,45 @@ describe("Tournament 17 Agustus recovery", () => {
   });
 
   it("separates manual registration close/open from tournament and bracket state", async () => {
-    const t = createTest();
-    const base = await seedBase(t);
-    const stageId = await t.run(async (ctx) =>
-      ctx.db.insert("tournamentStages", {
-        tournamentId: base.tournamentId,
-        order: 1,
-        type: "single_elimination",
-        name: "Bracket",
-        status: "published",
-        config: eliminationConfig,
-        revision: 4,
-        createdAt: base.now,
-        updatedAt: base.now,
-      }),
-    );
+    vi.useFakeTimers();
+    vi.setSystemTime("2026-08-01T07:00:00.000Z");
+    try {
+      const t = createTest();
+      const base = await seedBase(t);
+      const stageId = await t.run(async (ctx) =>
+        ctx.db.insert("tournamentStages", {
+          tournamentId: base.tournamentId,
+          order: 1,
+          type: "single_elimination",
+          name: "Bracket",
+          status: "published",
+          config: eliminationConfig,
+          revision: 4,
+          createdAt: base.now,
+          updatedAt: base.now,
+        }),
+      );
 
-    await t.mutation(anyApi.rooms.closeRegistration, {
-      adminToken: ADMIN_TOKEN,
-      id: base.roomId,
-    });
-    await t.mutation(anyApi.rooms.openRegistration, {
-      adminToken: ADMIN_TOKEN,
-      id: base.roomId,
-    });
+      await t.mutation(anyApi.rooms.closeRegistration, {
+        adminToken: ADMIN_TOKEN,
+        id: base.roomId,
+      });
+      await t.mutation(anyApi.rooms.openRegistration, {
+        adminToken: ADMIN_TOKEN,
+        id: base.roomId,
+      });
 
-    const state = await t.run(async (ctx) => ({
-      room: await ctx.db.get(base.roomId),
-      tournament: await ctx.db.get(base.tournamentId),
-      stage: await ctx.db.get(stageId),
-    }));
-    expect(state.room).toMatchObject({ registrationState: "open" });
-    expect(state.tournament).toMatchObject({ status: "draft", revision: 4 });
-    expect(state.stage).toMatchObject({ status: "published", revision: 4 });
+      const state = await t.run(async (ctx) => ({
+        room: await ctx.db.get(base.roomId),
+        tournament: await ctx.db.get(base.tournamentId),
+        stage: await ctx.db.get(stageId),
+      }));
+      expect(state.room).toMatchObject({ registrationState: "open" });
+      expect(state.tournament).toMatchObject({ status: "draft", revision: 4 });
+      expect(state.stage).toMatchObject({ status: "published", revision: 4 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects reopen after its auto-close time until admin updates the deadline", async () => {
@@ -486,5 +492,53 @@ describe("Tournament 17 Agustus recovery", () => {
     expect(after.participant?.sourceTeamName).toBe(before.participant?.sourceTeamName);
     expect(after.participant?.seed).toBe(before.participant?.seed);
     expect(after.match?.participantAId).toBe(before.match?.participantAId);
+  });
+
+  it("keeps catalog identities when syncing generated room teams into a tournament", async () => {
+    const t = createTest();
+    const base = await seedBase(t);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(base.tournamentId, { participantMode: "team", teamSize: 5 });
+      for (const [index, teamName] of ["Ronda Midlane", "Cicilan Savage"].entries()) {
+        await ctx.db.insert("players", {
+          roomId: base.roomId,
+          roomCode: "turney17agus",
+          name: `${teamName} Captain`,
+          nickname: `Captain${index}`,
+          mainRole: "Midlaner",
+          secondaryRole: "",
+          rank: "Mythic",
+          status: "Ready",
+          isValid: true,
+          teamName,
+          isCaptain: true,
+          createdAt: base.now + index,
+          updatedAt: base.now,
+        });
+      }
+    });
+
+    await t.mutation(anyApi.tournaments.syncParticipants, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: base.tournamentId,
+      entries: [
+        { sourceTeamName: "Ronda Midlane", status: "selected" },
+        { sourceTeamName: "Cicilan Savage", status: "selected" },
+      ],
+    });
+
+    const rows = await t.run(async (ctx) =>
+      (await ctx.db.query("tournamentParticipants").collect()).sort((a, b) =>
+        a.displayName.localeCompare(b.displayName),
+      ),
+    );
+    expect(rows.map((row) => row.displayName)).toEqual(["Cicilan Savage", "Ronda Midlane"]);
+    expect(rows.map((row) => row.displayName)).not.toEqual(["Tim Captain0", "Tim Captain1"]);
+
+    const regeneration = await t.query(anyApi.tournaments.previewTeamNameRegeneration, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: base.tournamentId,
+    });
+    expect(regeneration.changes).toEqual([]);
   });
 });

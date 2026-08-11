@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BRANDED_TEAMS, assessTeamCatalog } from "../src/lib/branded-teams";
 import {
   buildCompetitiveTeamInputFromSavedSelection,
   competitiveApplyPlanMatchesCurrent,
@@ -772,6 +773,22 @@ describe("balanced competitive team generation", () => {
     expect(competitiveGenerationRosterKey(first.teams)).toBe(
       competitiveGenerationRosterKey(second.teams),
     );
+    expect(first.teams.map((team) => team.teamName)).toEqual(
+      BRANDED_TEAMS.slice(0, 32).map((team) => team.name),
+    );
+    expect(new Set(first.teams.map((team) => team.teamName)).size).toBe(32);
+    expect(first.teams.every((team) => !/^team\s/i.test(team.teamName))).toBe(true);
+  });
+
+  it("blocks a 32-team generation when only 31 valid catalog identities exist", () => {
+    const readiness = assessTeamCatalog(32, BRANDED_TEAMS.slice(0, 31));
+    expect(readiness).toMatchObject({
+      requiredTeamCount: 32,
+      availableCatalogCount: 31,
+      uniqueCatalogCount: 31,
+      canAssignCatalog: false,
+      blocker: "Team catalog hanya memiliki 31 identity untuk 32 team.",
+    });
   });
 
   it("uses Flex to fill missing core slots and reports warnings", () => {
