@@ -40,9 +40,9 @@ describe("Tournament recovery UI contract", () => {
     expect(publicTournament).toContain("entryType={data.tournament.participantMode}");
   });
 
-  it("offers name-only team regeneration with explicit roster preservation copy", () => {
-    expect(detail).toContain("Regenerate Nama Team");
-    expect(detail).toContain(
+  it("does not expose the obsolete name-only team regeneration path", () => {
+    expect(detail).not.toContain("Regenerate Nama Team");
+    expect(detail).not.toContain(
       "Nama team akan digenerate ulang. Susunan member, seed, dan bracket tidak akan berubah.",
     );
   });

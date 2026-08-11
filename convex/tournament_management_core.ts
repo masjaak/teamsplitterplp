@@ -399,6 +399,107 @@ export type TournamentTeamReadiness = {
 
 const normalizeTeamKey = (value?: string) => value?.trim().toLowerCase() ?? "";
 
+export type RoomTournamentEntrant = {
+  id: string;
+  canonicalId: string;
+  name: string;
+  nickname: string;
+  mainRole?: string;
+  secondaryRole?: string;
+  rank?: string;
+  status?: string;
+  isValid: boolean;
+  createdAt?: number;
+  teamName?: string;
+  registeredTeamName?: string;
+  registered: true;
+  valid: boolean;
+  eligible: boolean;
+  selected: boolean;
+  reserve: boolean;
+  unresolved: boolean;
+  duplicate: boolean;
+  exclusionReason?: string;
+};
+
+/**
+ * Canonical room -> tournament entrant projection. Persisted tournament
+ * selection is layered onto the room registration rows without hiding rows
+ * when registration is closed.
+ */
+export function resolveRoomTournamentEntrants(input: {
+  participantMode: ParticipantMode;
+  roomPlayers: Array<{
+    id: string;
+    name: string;
+    nickname: string;
+    mainRole?: string;
+    secondaryRole?: string;
+    rank?: string;
+    status?: string;
+    isValid?: boolean;
+    createdAt?: number;
+    canonicalId?: string;
+    teamName?: string;
+    registeredTeamName?: string;
+  }>;
+  participants: Array<{
+    sourcePlayerId?: string;
+    sourceTeamName?: string;
+    status: string;
+  }>;
+}): RoomTournamentEntrant[] {
+  const selectedPlayers = new Map(
+    input.participants
+      .filter((participant) => participant.status === "selected" && participant.sourcePlayerId)
+      .map((participant) => [String(participant.sourcePlayerId), participant]),
+  );
+  const selectedTeams = new Set(
+    input.participants
+      .filter((participant) => participant.status === "selected")
+      .map((participant) => normalizeTeamKey(participant.sourceTeamName)),
+  );
+  const identityCounts = new Map<string, number>();
+  for (const player of input.roomPlayers) {
+    const canonicalId = player.canonicalId?.trim() || `player:${player.id}`;
+    identityCounts.set(canonicalId, (identityCounts.get(canonicalId) ?? 0) + 1);
+  }
+  return [...input.roomPlayers]
+    .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id))
+    .map((player) => {
+      const canonicalId = player.canonicalId?.trim() || `player:${player.id}`;
+      const valid = player.isValid !== false && !["Batal", "No-show"].includes(player.status ?? "");
+      const eligible = valid && player.status !== "Cadangan";
+      const teamKey =
+        normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
+      const selected =
+        input.participantMode === "individual"
+          ? selectedPlayers.get(player.id)?.status === "selected"
+          : selectedTeams.has(teamKey);
+      const duplicate = (identityCounts.get(canonicalId) ?? 0) > 1;
+      return {
+        ...player,
+        id: player.id,
+        canonicalId,
+        isValid: player.isValid !== false,
+        registered: true as const,
+        valid,
+        eligible,
+        selected,
+        reserve: eligible && !selected,
+        unresolved: false,
+        duplicate,
+        exclusionReason: !valid
+          ? "not_eligible"
+          : player.status === "Cadangan"
+            ? "reserve_only"
+            : duplicate
+              ? "duplicate_identity"
+              : undefined,
+      };
+    });
+}
+
 export type TeamParticipantProjectionInput = {
   id: string;
   sourceTeamName?: string;
@@ -442,6 +543,13 @@ export function projectTeamParticipantRows(input: {
     }
   }
   const roomPlayersByTeam = new Map<string, string[]>();
+  const invalidPlayerIds = new Set(
+    input.roomPlayers
+      .filter(
+        (player) => !player.isValid || ["Batal", "No-show", "Cadangan"].includes(player.status),
+      )
+      .map((player) => player.id),
+  );
   for (const player of input.roomPlayers) {
     if (!player.isValid || ["Batal", "No-show", "Cadangan"].includes(player.status)) continue;
     const key = normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
@@ -466,7 +574,11 @@ export function projectTeamParticipantRows(input: {
         ...participant,
         rosterPlayerIds,
         rosterCount: rosterPlayerIds.length,
-        readiness: rosterPlayerIds.length === input.requiredTeamSize ? "complete" : "incomplete",
+        readiness:
+          rosterPlayerIds.length === input.requiredTeamSize &&
+          rosterPlayerIds.every((id) => !invalidPlayerIds.has(id))
+            ? "complete"
+            : "incomplete",
       };
     });
 }

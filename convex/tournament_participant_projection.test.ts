@@ -3,9 +3,52 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
-import { projectTeamParticipantRows } from "./tournament_management_core";
+import {
+  projectTeamParticipantRows,
+  resolveRoomTournamentEntrants,
+} from "./tournament_management_core";
 
 describe("team participant projection", () => {
+  it("resolves room entrants deterministically without hiding closed registrations", () => {
+    const rows = resolveRoomTournamentEntrants({
+      participantMode: "individual",
+      roomPlayers: [
+        {
+          id: "p2",
+          name: "Reserve",
+          nickname: "reserve",
+          status: "Ready",
+          isValid: true,
+          createdAt: 2,
+        },
+        {
+          id: "p1",
+          name: "Selected",
+          nickname: "selected",
+          status: "Ready",
+          isValid: true,
+          createdAt: 1,
+        },
+        {
+          id: "p3",
+          name: "Invalid",
+          nickname: "invalid",
+          status: "Batal",
+          isValid: false,
+          createdAt: 3,
+        },
+      ],
+      participants: [{ sourcePlayerId: "p1", status: "selected" }],
+    });
+
+    expect(rows.map((row) => row.id)).toEqual(["p1", "p2", "p3"]);
+    expect(rows).toMatchObject([
+      { id: "p1", registered: true, eligible: true, selected: true },
+      { id: "p2", registered: true, eligible: true, reserve: true },
+      { id: "p3", registered: true, eligible: false, exclusionReason: "not_eligible" },
+    ]);
+  });
+
   it("renders canonical selected team participants even when room players have no teamName", () => {
     const rows = projectTeamParticipantRows({
       requiredTeamSize: 5,
@@ -117,5 +160,147 @@ describe("team participant projection", () => {
       incompleteTeamCount: 0,
       unassignedEligibleCount: 0,
     });
+  }, 30_000);
+
+  it("keeps mixed legacy and current room registrations visible after registration closes", async () => {
+    const t = convexTest(schema, convexModules);
+    const fixture = await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("adminSessions", {
+        token: "mixed-room-admin",
+        label: "Mixed Room QA",
+        expiresAt: now + 86_400_000,
+        createdAt: now,
+      });
+      const roomId = await ctx.db.insert("rooms", {
+        roomCode: "mixed-room",
+        title: "Mixed Room",
+        status: "Closed",
+        registrationState: "closed",
+        registrationClosedReason: "manual",
+        matchTime: "14.00",
+        registrationDeadline: "13.00",
+        maxPlayers: 10,
+        closedMessage: "Closed",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const tournamentId = await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Mixed Room Tournament",
+        participantMode: "individual",
+        teamSize: 1,
+        formatPreset: "single_elimination",
+        status: "registration_closed",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "Mixed Room QA",
+        updatedBy: "Mixed Room QA",
+      });
+      const player = (name: string, extra: Record<string, unknown>) => ({
+        name,
+        nickname: name,
+        mainRole: "Flex",
+        secondaryRole: "Flex",
+        rank: "Mythic",
+        status: "Ready",
+        isValid: true,
+        createdAt: now,
+        updatedAt: now,
+        ...extra,
+      });
+      await ctx.db.insert("players", {
+        ...player("Current Row", { roomId, roomCode: "mixed-room" }),
+      });
+      await ctx.db.insert("players", {
+        ...player("Legacy Row", { roomCode: "mixed-room" }),
+      });
+      return { tournamentId };
+    });
+
+    const detail = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: "mixed-room-admin",
+      tournamentId: fixture.tournamentId,
+    });
+
+    expect(detail.registration).toMatchObject({ state: "closed" });
+    expect(detail.playerCandidates.map((row: any) => row.nickname)).toEqual([
+      "Current Row",
+      "Legacy Row",
+    ]);
+  }, 30_000);
+
+  it("saves a generated tournament team by canonical participant ownership", async () => {
+    const t = convexTest(schema, convexModules);
+    const fixture = await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("adminSessions", {
+        token: "canonical-team-admin",
+        label: "Canonical Team QA",
+        expiresAt: now + 86_400_000,
+        createdAt: now,
+      });
+      const roomId = await ctx.db.insert("rooms", {
+        roomCode: "canonical-team-room",
+        title: "Canonical Team Room",
+        status: "Closed",
+        registrationState: "closed",
+        registrationClosedReason: "manual",
+        matchTime: "14.00",
+        registrationDeadline: "13.00",
+        maxPlayers: 10,
+        closedMessage: "Closed",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const tournamentId = await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Canonical Team Tournament",
+        participantMode: "team",
+        teamSize: 5,
+        formatPreset: "single_elimination",
+        status: "registration_closed",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "Canonical Team QA",
+        updatedBy: "Canonical Team QA",
+      });
+      const participantIds = [];
+      for (const name of ["Catalog Team A", "Catalog Team B"]) {
+        participantIds.push(
+          await ctx.db.insert("tournamentParticipants", {
+            tournamentId,
+            sourceType: "team",
+            sourceTeamName: name,
+            displayName: name,
+            rosterPlayerIds: [],
+            status: "selected",
+            seed: participantIds.length + 1,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+      }
+      return { tournamentId, participantIds };
+    });
+
+    await expect(
+      t.mutation(anyApi.tournaments.syncParticipants, {
+        adminToken: "canonical-team-admin",
+        tournamentId: fixture.tournamentId,
+        entries: [
+          {
+            tournamentParticipantId: fixture.participantIds[0],
+            status: "selected",
+          },
+          {
+            tournamentParticipantId: fixture.participantIds[1],
+            status: "selected",
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({ selectedCount: 2 });
   }, 30_000);
 });
