@@ -1,5 +1,6 @@
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { anyApi } from "convex/server";
 import { adminMutation, getAdminToken } from "./admin-auth";
 import { getConvexClient } from "./convex";
 
@@ -33,6 +34,7 @@ export async function syncTournamentParticipants(
   entries: Array<{
     sourcePlayerId?: string;
     sourceTeamName?: string;
+    tournamentParticipantId?: string;
     status: "selected" | "reserve" | "invalid";
   }>,
 ) {
@@ -41,6 +43,9 @@ export async function syncTournamentParticipants(
     entries: entries.map((entry) => ({
       ...entry,
       sourcePlayerId: entry.sourcePlayerId as Id<"players"> | undefined,
+      tournamentParticipantId: entry.tournamentParticipantId as
+        | Id<"tournamentParticipants">
+        | undefined,
     })),
   });
 }
@@ -92,6 +97,27 @@ export async function previewTeamNameRegeneration(tournamentId: string) {
 export async function regenerateTeamNames(tournamentId: string) {
   return await adminMutation(api.tournaments.regenerateTeamNames, {
     tournamentId: tournamentId as Id<"tournaments">,
+  });
+}
+
+export async function generateTournamentTeams(tournamentId: string) {
+  return await adminMutation(api.tournaments.generateTeams, {
+    tournamentId: tournamentId as Id<"tournaments">,
+  });
+}
+
+export async function previewTournamentRoomDelete(tournamentId: string) {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewPermanentDelete, {
+    adminToken,
+    tournamentId: tournamentId as Id<"tournaments">,
+  });
+}
+
+export async function deleteTournamentRoom(tournamentId: string, previewToken: string) {
+  return await adminMutation(anyApi.tournaments.deletePermanent, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    previewToken,
   });
 }
 

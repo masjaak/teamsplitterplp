@@ -40,6 +40,12 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain('participantMode === "team"');
     expect(detail).toContain("Team Setup");
     expect(detail).toContain("overflow-x-auto");
+    expect(detail).toContain("Generate Team");
+    expect(detail).toContain("Review Team");
+    expect(detail).not.toContain("Buka Legacy Team Setup");
+    expect(detail).toContain("Round {round}");
+    expect(detail).toContain("Hapus Permanen");
+    expect(detail).toContain("previewPermanentDelete");
   });
 
   it("reuses the canonical 44px Button contract", () => {

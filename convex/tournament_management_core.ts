@@ -399,6 +399,190 @@ export type TournamentTeamReadiness = {
 
 const normalizeTeamKey = (value?: string) => value?.trim().toLowerCase() ?? "";
 
+export type RoomTournamentEntrant = {
+  id: string;
+  canonicalId: string;
+  name: string;
+  nickname: string;
+  mainRole?: string;
+  secondaryRole?: string;
+  rank?: string;
+  status?: string;
+  isValid: boolean;
+  createdAt?: number;
+  teamName?: string;
+  registeredTeamName?: string;
+  registered: true;
+  valid: boolean;
+  eligible: boolean;
+  selected: boolean;
+  reserve: boolean;
+  unresolved: boolean;
+  duplicate: boolean;
+  exclusionReason?: string;
+};
+
+/**
+ * Canonical room -> tournament entrant projection. Persisted tournament
+ * selection is layered onto the room registration rows without hiding rows
+ * when registration is closed.
+ */
+export function resolveRoomTournamentEntrants(input: {
+  participantMode: ParticipantMode;
+  roomPlayers: Array<{
+    id: string;
+    name: string;
+    nickname: string;
+    mainRole?: string;
+    secondaryRole?: string;
+    rank?: string;
+    status?: string;
+    isValid?: boolean;
+    createdAt?: number;
+    canonicalId?: string;
+    teamName?: string;
+    registeredTeamName?: string;
+  }>;
+  participants: Array<{
+    sourcePlayerId?: string;
+    sourceTeamName?: string;
+    status: string;
+  }>;
+}): RoomTournamentEntrant[] {
+  const selectedPlayers = new Map(
+    input.participants
+      .filter((participant) => participant.status === "selected" && participant.sourcePlayerId)
+      .map((participant) => [String(participant.sourcePlayerId), participant]),
+  );
+  const selectedTeams = new Set(
+    input.participants
+      .filter((participant) => participant.status === "selected")
+      .map((participant) => normalizeTeamKey(participant.sourceTeamName)),
+  );
+  const identityCounts = new Map<string, number>();
+  for (const player of input.roomPlayers) {
+    const canonicalId = player.canonicalId?.trim() || `player:${player.id}`;
+    identityCounts.set(canonicalId, (identityCounts.get(canonicalId) ?? 0) + 1);
+  }
+  return [...input.roomPlayers]
+    .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id))
+    .map((player) => {
+      const canonicalId = player.canonicalId?.trim() || `player:${player.id}`;
+      const valid = player.isValid !== false && !["Batal", "No-show"].includes(player.status ?? "");
+      const eligible = valid && player.status !== "Cadangan";
+      const teamKey =
+        normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
+      const selected =
+        input.participantMode === "individual"
+          ? selectedPlayers.get(player.id)?.status === "selected"
+          : selectedTeams.has(teamKey);
+      const duplicate = (identityCounts.get(canonicalId) ?? 0) > 1;
+      return {
+        ...player,
+        id: player.id,
+        canonicalId,
+        isValid: player.isValid !== false,
+        registered: true as const,
+        valid,
+        eligible,
+        selected,
+        reserve: eligible && !selected,
+        unresolved: false,
+        duplicate,
+        exclusionReason: !valid
+          ? "not_eligible"
+          : player.status === "Cadangan"
+            ? "reserve_only"
+            : duplicate
+              ? "duplicate_identity"
+              : undefined,
+      };
+    });
+}
+
+export type TeamParticipantProjectionInput = {
+  id: string;
+  sourceTeamName?: string;
+  displayName: string;
+  status: string;
+  seed?: number;
+  rosterPlayerIds?: string[];
+};
+
+export type TeamParticipantProjectionRow = TeamParticipantProjectionInput & {
+  rosterPlayerIds: string[];
+  rosterCount: number;
+  readiness: "complete" | "incomplete";
+};
+
+/**
+ * Project tournament-owned team participants first. Room player assignments
+ * are only a compatibility fallback for older snapshots that have no saved
+ * team roster snapshot.
+ */
+export function projectTeamParticipantRows(input: {
+  requiredTeamSize: number;
+  participants: TeamParticipantProjectionInput[];
+  roomPlayers: Array<{
+    id: string;
+    isValid: boolean;
+    status: string;
+    teamName?: string;
+    registeredTeamName?: string;
+  }>;
+  snapshots: Array<{
+    teams: Array<{ teamName: string; players: Array<{ playerId: string }> }>;
+  }>;
+}): TeamParticipantProjectionRow[] {
+  const snapshotTeams = new Map<string, string[]>();
+  for (const snapshot of input.snapshots) {
+    for (const team of snapshot.teams) {
+      const key = normalizeTeamKey(team.teamName);
+      if (!key || snapshotTeams.has(key)) continue;
+      snapshotTeams.set(key, [...new Set(team.players.map((player) => String(player.playerId)))]);
+    }
+  }
+  const roomPlayersByTeam = new Map<string, string[]>();
+  const invalidPlayerIds = new Set(
+    input.roomPlayers
+      .filter(
+        (player) => !player.isValid || ["Batal", "No-show", "Cadangan"].includes(player.status),
+      )
+      .map((player) => player.id),
+  );
+  for (const player of input.roomPlayers) {
+    if (!player.isValid || ["Batal", "No-show", "Cadangan"].includes(player.status)) continue;
+    const key = normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
+    if (!key) continue;
+    const ids = roomPlayersByTeam.get(key) ?? [];
+    ids.push(player.id);
+    roomPlayersByTeam.set(key, ids);
+  }
+  return input.participants
+    .filter((participant) => Boolean(normalizeTeamKey(participant.sourceTeamName)))
+    .map((participant) => {
+      const sourceKey = normalizeTeamKey(participant.sourceTeamName);
+      const displayKey = normalizeTeamKey(participant.displayName);
+      const rosterPlayerIds =
+        participant.rosterPlayerIds ??
+        snapshotTeams.get(sourceKey) ??
+        snapshotTeams.get(displayKey) ??
+        roomPlayersByTeam.get(sourceKey) ??
+        roomPlayersByTeam.get(displayKey) ??
+        [];
+      return {
+        ...participant,
+        rosterPlayerIds,
+        rosterCount: rosterPlayerIds.length,
+        readiness:
+          rosterPlayerIds.length === input.requiredTeamSize &&
+          rosterPlayerIds.every((id) => !invalidPlayerIds.has(id))
+            ? "complete"
+            : "incomplete",
+      };
+    });
+}
+
 const activeTeamKey = (player: TournamentTeamRosterPlayer) =>
   normalizeTeamKey(player.teamName) || normalizeTeamKey(player.registeredTeamName);
 
