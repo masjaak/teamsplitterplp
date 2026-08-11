@@ -6,7 +6,7 @@ import type { Player } from "@/lib/players";
 import { removeTeamFromRoom, renameRegisteredTeam, RANKS, rankWeight } from "@/lib/players";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import { BRANDED_TEAMS } from "@/lib/branded-teams";
+import { BRANDED_TEAMS, type BrandedTeam } from "@/lib/branded-teams";
 import { extractErrorMessage } from "@/lib/errors";
 import {
   groupRegisteredTeams,
@@ -18,9 +18,15 @@ interface RegisteredTeamsPanelProps {
   roomCode: string;
   players: Player[];
   actorLabel?: string;
+  catalog?: readonly BrandedTeam[];
 }
 
-export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: RegisteredTeamsPanelProps) {
+export function RegisteredTeamsPanel({
+  roomCode,
+  players,
+  actorLabel,
+  catalog = BRANDED_TEAMS,
+}: RegisteredTeamsPanelProps) {
   const teams = useMemo(() => groupRegisteredTeams(players), [players]);
   const comp = useMemo(() => roomComposition(players), [players]);
   const [open, setOpen] = useState<RegisteredTeam | null>(null);
@@ -30,7 +36,7 @@ export function RegisteredTeamsPanel({ roomCode, players, actorLabel }: Register
     () => new Set(teams.map((t) => t.teamName.toLowerCase())),
     [teams],
   );
-  const availableForRename = BRANDED_TEAMS.filter(
+  const availableForRename = catalog.filter(
     (b) => !claimedNames.has(b.name.toLowerCase()),
   );
 

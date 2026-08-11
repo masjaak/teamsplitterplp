@@ -221,6 +221,9 @@ export default defineSchema({
     config: v.string(),
     sourceStageId: v.optional(v.id("tournamentStages")),
     participantIds: v.optional(v.array(v.id("tournamentParticipants"))),
+    // Additive roster fingerprint. Team-mode bracket publication/start must
+    // detect a room roster change after the bracket was generated.
+    teamRosterFingerprint: v.optional(v.string()),
     appliedRevision: v.optional(v.number()),
     previewToken: v.optional(v.string()),
     revision: v.number(),
@@ -458,6 +461,24 @@ export default defineSchema({
     disabledCodes: v.array(v.string()),
     updatedAt: v.number(),
   }),
+
+  // Persistent runtime catalog. Source identity fields are synced from the
+  // code manifest; `active` is operational state and is never reset by sync.
+  teamCatalog: defineTable({
+    key: v.string(),
+    sourceIndex: v.number(),
+    name: v.string(),
+    code: v.string(),
+    accent: v.string(),
+    logoFile: v.string(),
+    logoSrc: v.string(),
+    active: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_code", ["code"])
+    .index("by_active", ["active"]),
 
   // Admin sessions — opaque session tokens issued by `auth.verifyAdminPin`
   // after a server-side PIN check. Every admin mutation ends with

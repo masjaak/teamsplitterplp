@@ -1,5 +1,12 @@
 type DbCtx = { db: any };
 
+export function tournamentParticipantIdentityKey(player: any): string {
+  if (player.profileId) return `profile:${String(player.profileId)}`;
+  if (player.clerkUserId) return `clerk:${String(player.clerkUserId)}`;
+  if (player.memberRowId) return `member:${String(player.memberRowId)}`;
+  return `player:${String(player._id)}`;
+}
+
 export async function resolveTournamentParticipantIdentity(
   ctx: DbCtx,
   player: any,

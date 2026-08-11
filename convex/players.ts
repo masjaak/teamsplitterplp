@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { loadActiveTeamCatalog } from "./teams";
 import { mutation, query } from "./_generated/server";
 import {
   ACTIVE_TEAM_EXCLUDED_STATUSES,
@@ -1551,6 +1552,14 @@ export const submitTeamToRoom = mutation({
       throw new ConvexError("Tim harus tepat 5 pemain (1 kapten + 4 pemain).");
     if (args.reserves.length > 0)
       throw new ConvexError("Registrasi tim tidak menerima pemain cadangan.");
+    const persistedCatalog = await ctx.db.query("teamCatalog").collect();
+    const catalog = await loadActiveTeamCatalog(ctx);
+    if (
+      persistedCatalog.length > 0 &&
+      !catalog.some((team) => team.name.toLowerCase() === teamName.toLowerCase())
+    ) {
+      throw new ConvexError("Identitas tim tidak aktif atau tidak terdaftar di katalog.");
+    }
 
     const captains = args.mains.filter((m) => m.isCaptain);
     if (captains.length !== 1) throw new ConvexError("Tim harus punya tepat 1 kapten.");
@@ -1709,6 +1718,14 @@ export const renameRegisteredTeam = mutation({
     const to = args.toName.trim();
     if (!to) throw new ConvexError("Identitas baru belum dipilih.");
     if (from.toLowerCase() === to.toLowerCase()) return { updated: 0 };
+    const persistedCatalog = await ctx.db.query("teamCatalog").collect();
+    const catalog = await loadActiveTeamCatalog(ctx);
+    if (
+      persistedCatalog.length > 0 &&
+      !catalog.some((team) => team.name.toLowerCase() === to.toLowerCase())
+    ) {
+      throw new ConvexError("Identitas tim tidak aktif atau tidak terdaftar di katalog.");
+    }
 
     const rows = await ctx.db
       .query("players")

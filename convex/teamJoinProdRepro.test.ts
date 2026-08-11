@@ -48,6 +48,20 @@ async function seedProdTn6uxnFixture(t: ReturnType<typeof createTest>) {
   });
 }
 
+async function openRegistrationForTeamJoinTest(
+  t: ReturnType<typeof createTest>,
+  roomId: string,
+) {
+  await t.run(async (ctx) => {
+    const now = Date.now();
+    await ctx.db.patch(roomId, {
+      registrationState: "open",
+      registrationDeadlineAt: new Date(now + 60_000).toISOString(),
+      matchAt: new Date(now + 120_000).toISOString(),
+    });
+  });
+}
+
 describe("production reproduction — room tn6uxn never had teamJoinEnabled written", () => {
   it("mirrors the production record: no teamJoinEnabled, updatedAt === createdAt", async () => {
     const t = createTest();
@@ -69,6 +83,7 @@ describe("production reproduction — room tn6uxn never had teamJoinEnabled writ
     await seedProfile(t, "prod-member-a");
     const teammateId = await seedProfile(t, "prod-member-b");
     const id = await seedProdTn6uxnFixture(t);
+    await openRegistrationForTeamJoinTest(t, id);
 
     const caller = t.withIdentity({ subject: "prod-member-a", issuer: "https://clerk.test" });
     const view = await caller.query(api.tournamentParticipation.getMyTournamentParticipation, {
@@ -90,6 +105,7 @@ describe("production reproduction — room tn6uxn never had teamJoinEnabled writ
     await seedAdminSession(t);
     await seedProfile(t, "prod-member-c");
     const id = await seedProdTn6uxnFixture(t);
+    await openRegistrationForTeamJoinTest(t, id);
 
     await t.mutation(api.rooms.updateRoom, {
       adminToken: ADMIN_TOKEN,

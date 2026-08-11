@@ -270,23 +270,36 @@ export function splitTeamsIncremental(players: Player[], reshuffle = false): Spl
     }
   }
 
-  const teams: Team[] = [];
-  for (const members of frozenGroups.values()) {
-    teams.push(reconstructTeam(members));
-  }
-
-  // Solos eligible to fill incomplete existing teams (no squad, not benched).
   const consumed = new Set<string>();
+  const frozenTeams = [...frozenGroups].map(([name, members]) => ({
+    name: name.trim().toLowerCase(),
+    team: reconstructTeam(members),
+  }));
+  const registeredOrder = buildPool(
+    unassigned.filter(
+      (p) => (p.registered_team_name ?? "").trim() && p.status !== "Cadangan",
+    ),
+    reshuffle,
+  );
+  // Solos eligible to fill incomplete existing teams (no squad, not benched).
   const soloOrder = buildPool(
     unassigned.filter(
       (p) => !(p.registered_team_name ?? "").trim() && p.status !== "Cadangan",
     ),
     reshuffle,
   );
-  for (const team of teams) {
+  for (const { name, team } of frozenTeams) {
     for (const slot of team.slots) {
       if (slot.player) continue;
-      const avail = soloOrder.filter((p) => !consumed.has(p.id));
+      const registered = registeredOrder.filter(
+        (p) =>
+          !consumed.has(p.id) &&
+          (p.registered_team_name ?? "").trim().toLowerCase() === name,
+      );
+      const avail =
+        registered.length > 0
+          ? registered
+          : soloOrder.filter((p) => !consumed.has(p.id));
       const pick = pickForSlot(slot.role, avail, null);
       if (!pick) continue;
       const chosen = avail[pick.idx];
@@ -296,6 +309,7 @@ export function splitTeamsIncremental(players: Player[], reshuffle = false): Spl
     }
     team.note = computeNote(team.slots);
   }
+  const teams = frozenTeams.map(({ team }) => team);
 
   // Remaining un-teamed (registered squads + leftover solos + reserves) → preserve engine.
   const remaining = unassigned.filter((p) => !consumed.has(p.id));

@@ -12,6 +12,7 @@ export function CompetitiveTeamPanel({
   includeFlex,
   includeWaitlist,
   savedSelectionCount,
+  catalogCount,
   generation,
   applyPreview,
   disabled,
@@ -30,6 +31,7 @@ export function CompetitiveTeamPanel({
   includeFlex: boolean;
   includeWaitlist: boolean;
   savedSelectionCount: number;
+  catalogCount: number;
   generation: BalancedCompetitiveTeamGeneration | null | undefined;
   applyPreview: CompetitiveApplyPreview | undefined;
   disabled: boolean;
@@ -44,7 +46,8 @@ export function CompetitiveTeamPanel({
   onApply: () => void;
 }) {
   const hasSavedSelection = savedSelectionCount > 0;
-  const generateDisabled = disabled || saving || applying || !hasSavedSelection;
+  const catalogReady = catalogCount >= teamCount;
+  const generateDisabled = disabled || saving || applying || !hasSavedSelection || !catalogReady;
   const helperText = !hasSavedSelection
     ? "Jalankan Simpan / Jalankan Seleksi dulu sebelum generate team kompetitif."
     : `${savedSelectionCount.toLocaleString("id-ID")} pemain seleksi tersimpan siap digenerate.`;
@@ -135,6 +138,14 @@ export function CompetitiveTeamPanel({
         }`}
       >
         {helperText}
+      </div>
+
+      <div className="mb-3 rounded-[12px] border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-muted-foreground">
+        {savedSelectionCount} pemain Selected · {teamCount} team · {catalogCount}/{teamCount} identity
+        siap
+        {!catalogReady
+          ? ` · Tournament membutuhkan ${teamCount} identitas tim, tetapi hanya ${catalogCount} identitas aktif yang tersedia.`
+          : ""}
       </div>
 
       <div className="mb-3 rounded-[12px] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">

@@ -71,6 +71,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import {
   type BrandedTeam,
   BRANDED_TEAMS,
+  assessTeamCatalog,
   findBrandedTeamByName,
   getBrandedTeam,
   pickRandomBrandedTeams,
@@ -332,6 +333,18 @@ function LegacyRoomToolsPage({
   // and updates the chip + audit-stamps without a re-login. Falls back
   // to the local label when there's no link (PIN-only sessions).
   const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
+  const teamCatalogSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
+    | { catalog: Array<BrandedTeam & { active: boolean }> }
+    | undefined;
+  const activeTeamCatalog = useMemo(
+    () =>
+      teamCatalogSettings?.catalog.length
+        ? teamCatalogSettings.catalog
+            .filter((team) => team.active)
+            .map(({ active: _active, ...team }) => team)
+        : BRANDED_TEAMS,
+    [teamCatalogSettings],
+  );
   const [competitiveTopN, setCompetitiveTopN] = useState(3);
   const [competitivePreviewRequested, setCompetitivePreviewRequested] = useState(false);
   const [competitiveSaving, setCompetitiveSaving] = useState(false);
@@ -412,13 +425,10 @@ function LegacyRoomToolsPage({
   const teamRegistrationCount = useMemo(() => {
     if (playerRows) {
       return playerRows.filter(
-        (p) =>
-          (p.registeredTeamName ?? "").trim() !== "" || p.participationMode === "party",
+        (p) => (p.registeredTeamName ?? "").trim() !== "" || p.participationMode === "party",
       ).length;
     }
-    return (manualPlayers ?? []).filter(
-      (p) => (p.registered_team_name ?? "").trim() !== "",
-    ).length;
+    return (manualPlayers ?? []).filter((p) => (p.registered_team_name ?? "").trim() !== "").length;
   }, [manualPlayers, playerRows]);
   const loadPlayerFallbackForRoom = useCallback(async (roomCode: string) => {
     const [fallbackRows, fallbackCount] = await Promise.all([
@@ -769,8 +779,6 @@ function LegacyRoomToolsPage({
     const split = reshuffle
       ? splitTeams(eligible, true, { preserveRegisteredTeams: hasRegisteredTeams })
       : splitTeamsIncremental(eligible, false);
-    setResult(split);
-
     // Identity per team:
     //  - a preserved registered squad KEEPS its claimed branded identity
     //    (registered_team_name = a branded name they picked at signup);
@@ -787,7 +795,20 @@ function LegacyRoomToolsPage({
       return names.length > 0 && names.every((n) => n === names[0]) ? names[0] : null;
     });
     const regNameSet = new Set(teamRegNames.filter((n): n is string => !!n));
-    const soloQueue = pickRandomBrandedTeams(BRANDED_TEAMS.length).filter(
+    const generatedTeamCount = split.teams.length - teamRegNames.filter(Boolean).length;
+    const catalogReadiness = assessTeamCatalog(
+      generatedTeamCount,
+      activeTeamCatalog.filter((team) => !regNameSet.has(team.name)),
+    );
+    if (!catalogReadiness.canAssignCatalog) {
+      toast.error(catalogReadiness.blocker ?? "Catalog team belum cukup untuk split ini.");
+      return;
+    }
+    const soloQueue = pickRandomBrandedTeams(
+      activeTeamCatalog.length,
+      Math.random,
+      activeTeamCatalog,
+    ).filter(
       (b) => !regNameSet.has(b.name),
     );
     let qi = 0;
@@ -796,6 +817,11 @@ function LegacyRoomToolsPage({
         ? findBrandedTeamByName(teamRegNames[i] as string)
         : (soloQueue[qi++] ?? getBrandedTeam(i + 1)),
     );
+    if (branded.some((team) => !team)) {
+      toast.error("Catalog team belum cukup untuk split ini.");
+      return;
+    }
+    setResult(split);
     setBrandedSelection(branded);
 
     // Persist branded team assignments for the public room view.
@@ -807,7 +833,11 @@ function LegacyRoomToolsPage({
       assignedRole: string;
     }> = [];
     for (const team of split.teams) {
-      const brandForThisTeam = branded[team.index - 1] ?? getBrandedTeam(team.index);
+      const brandForThisTeam = branded[team.index - 1];
+      if (!brandForThisTeam) {
+        toast.error("Catalog team belum cukup untuk split ini.");
+        return;
+      }
       for (const slot of team.slots) {
         if (slot.player) {
           assignments.push({
@@ -1193,6 +1223,7 @@ function LegacyRoomToolsPage({
               includeFlex={competitiveIncludeFlex}
               includeWaitlist={competitiveIncludeWaitlist}
               savedSelectionCount={competitiveSaved?.length ?? 0}
+              catalogCount={activeTeamCatalog.length}
               generation={competitiveTeamGeneration}
               applyPreview={competitiveApplyPreview}
               disabled={!sessionToken}
@@ -1214,6 +1245,7 @@ function LegacyRoomToolsPage({
               roomCode={selectedRoom.roomCode}
               players={players}
               actorLabel={adminLabel}
+              catalog={activeTeamCatalog}
             />
 
             {/* Room Health — pre-mabar sanity check (admin-only,

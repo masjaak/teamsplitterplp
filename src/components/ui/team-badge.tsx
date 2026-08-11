@@ -12,11 +12,7 @@
 //   lg  48px   admin team cards, expanded roster
 
 import { useState } from "react";
-import {
-  type BrandedTeam,
-  findBrandedTeamByName,
-  getBrandedTeam,
-} from "@/lib/branded-teams";
+import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam } from "@/lib/branded-teams";
 
 type Size = "sm" | "md" | "lg" | "xl";
 
@@ -60,7 +56,7 @@ function TeamLogoInner({ team, size }: { team: BrandedTeam; size: Size }) {
   return (
     <img
       src={team.logoSrc}
-      alt=""
+      alt={`Logo ${team.name}`}
       width={dim}
       height={dim}
       onError={() => setImgFailed(true)}
@@ -117,11 +113,7 @@ export function TeamBadge({
         : team;
   return (
     <span
-      className={cn(
-        "inline-flex items-center gap-2 align-middle",
-        SIZE[size].label,
-        className,
-      )}
+      className={cn("inline-flex items-center gap-2 align-middle", SIZE[size].label, className)}
     >
       <TeamLogoInner team={branded} size={size} />
       {showName && (
@@ -164,16 +156,8 @@ export function TeamCodeStack({
       )}
     >
       <TeamLogoInner team={branded} size={size} />
-      <span
-        className={cn(
-          "min-w-0 leading-tight",
-          align === "right" ? "text-right" : "text-left",
-        )}
-      >
-        <span
-          className="block text-base font-bold tracking-tight"
-          style={{ color: "var(--ink)" }}
-        >
+      <span className={cn("min-w-0 leading-tight", align === "right" ? "text-right" : "text-left")}>
+        <span className="block text-base font-bold tracking-tight" style={{ color: "var(--ink)" }}>
           {branded.code}
         </span>
         <span className="block truncate text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">

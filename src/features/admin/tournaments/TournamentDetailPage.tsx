@@ -203,6 +203,25 @@ type TournamentData = {
     playableMatchCount: number;
     requiresConfirmation: boolean;
   };
+  teamReadiness?: {
+    canGenerateBracket: boolean;
+    blockers: string[];
+    warnings: string[];
+    selectedTeamIds: string[];
+    selectedTeamCount: number;
+    requiredTeamSize: number;
+    expectedCompleteTeamCount: number;
+    completeTeamCount: number;
+    incompleteTeamCount: number;
+    eligibleParticipantCount: number;
+    assignedUniqueParticipantCount: number;
+    unassignedEligibleCount: number;
+    rosterMemberTotal: number;
+    missingMemberSlots: number;
+    duplicateAssignmentCount: number;
+    duplicateIdentityCount: number;
+    rosterFingerprint: string;
+  };
 };
 
 const TABS: Array<{ key: TournamentTab; label: string }> = [
@@ -510,7 +529,12 @@ function OverviewTab({ data }: { data: TournamentData }) {
       "Registration",
       `${data.registration.state}${data.registration.reason ? ` (${data.registration.reason})` : ""}`,
     ],
-    ["Participants", `${selected} / ${data.room.maxPlayers}`],
+    [
+      data.tournament.participantMode === "team" ? "Selected teams" : "Selected participants",
+      data.tournament.participantMode === "team"
+        ? `${selected} team`
+        : `${selected} / ${data.room.maxPlayers}`,
+    ],
     ["Deadline", data.room.registrationDeadlineAt ?? data.room.registrationDeadline],
     ["Event", data.room.matchAt ?? `${data.room.matchTime} ${data.room.timezoneLabel ?? "WIB"}`],
     ["Mode", data.tournament.participantMode],
@@ -556,6 +580,46 @@ function OverviewTab({ data }: { data: TournamentData }) {
           </ul>
         )}
       </section>
+      {data.teamReadiness && (
+        <section className="col-span-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">Team Readiness</h2>
+              <p className="mt-1 text-sm text-[var(--ink-muted)]">
+                {data.teamReadiness.eligibleParticipantCount} eligible member · team size{" "}
+                {data.teamReadiness.requiredTeamSize}
+              </p>
+            </div>
+            <Badge variant={data.teamReadiness.canGenerateBracket ? "default" : "destructive"}>
+              {data.teamReadiness.canGenerateBracket ? "Siap" : "Belum siap"}
+            </Badge>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-[var(--ink-muted)]">Team dipilih</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness.selectedTeamCount}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Team lengkap</dt>
+              <dd className="mt-1 font-semibold">
+                {data.teamReadiness.completeTeamCount}/
+                {data.teamReadiness.expectedCompleteTeamCount}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Belum lengkap</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness.incompleteTeamCount}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--ink-muted)]">Belum terassign</dt>
+              <dd className="mt-1 font-semibold">{data.teamReadiness.unassignedEligibleCount}</dd>
+            </div>
+          </dl>
+          {data.teamReadiness.blockers.length > 0 && (
+            <p className="mt-4 text-sm text-destructive">{data.teamReadiness.blockers[0]}</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -939,6 +1003,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
 }
 
 function FormatTab({ data }: { data: TournamentData }) {
+  const participantMode = data.tournament.participantMode;
   const initial = data.stages[0]?.config;
   const [preset, setPreset] = useState(data.tournament.formatPreset);
   const [groupCount, setGroupCount] = useState(initial?.groupCount ?? 1);
@@ -964,6 +1029,12 @@ function FormatTab({ data }: { data: TournamentData }) {
   const invalidCount = data.participants.filter(
     (participant) => participant.status === "invalid",
   ).length;
+  const eligibleCount =
+    participantMode === "team"
+      ? (data.teamReadiness?.eligibleParticipantCount ?? 0)
+      : data.playerCandidates.filter(
+          (player) => player.isValid && !["Batal", "No-show"].includes(player.status),
+        ).length;
   const stageToPreview =
     data.stages.find((stage) => stage.status === "configured") ??
     data.stages.find((stage) => stage.status === "draft");
@@ -1290,8 +1361,8 @@ function FormatTab({ data }: { data: TournamentData }) {
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
-          ["Eligible", data.playerCandidates.filter((player) => player.isValid).length],
-          ["Selected", selectedCount],
+          [participantMode === "team" ? "Eligible Members" : "Eligible", eligibleCount],
+          [participantMode === "team" ? "Selected Teams" : "Selected", selectedCount],
           ["Reserve", reserveCount],
           ["Invalid", invalidCount],
           ["BYE", preview?.byeCount ?? "—"],
@@ -1357,7 +1428,9 @@ function FormatTab({ data }: { data: TournamentData }) {
                 <Button
                   className="mt-4 w-full"
                   onClick={() => void generateBracket(stage._id)}
-                  disabled={busy}
+                  disabled={
+                    busy || (participantMode === "team" && !data.teamReadiness?.canGenerateBracket)
+                  }
                 >
                   Generate Bracket
                 </Button>

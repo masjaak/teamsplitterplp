@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { BRANDED_TEAMS, assessTeamCatalog } from "../src/lib/branded-teams";
 import {
   buildCompetitiveTeamInputFromSavedSelection,
+  competitiveApplyPlanMatchesCurrent,
+  competitiveGenerationRosterKey,
   generateBalancedCompetitiveTeams,
   getCompetitiveRankScore,
   getCompetitiveSelectionPatch,
@@ -737,6 +740,57 @@ describe("balanced competitive team generation", () => {
     expect(result.scoreGap).toBeGreaterThanOrEqual(0);
   });
 
+  it("keeps every selected player when role counts are uneven but capacity is exact", () => {
+    const roleCounts = [
+      ["Roamer", 44],
+      ["Jungler", 25],
+      ["Midlaner", 44],
+      ["Goldlaner", 25],
+      ["Explaner", 22],
+    ] as const;
+    const players = roleCounts.flatMap(([role, count]) =>
+      Array.from({ length: count }, (_, index) =>
+        sourcePlayer(`${role}-${index}`, { mainRole: role }),
+      ),
+    );
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: players.map((row) =>
+        saved(row._id, "Selected", undefined, { roleUsed: row.mainRole }),
+      ),
+      players,
+    });
+
+    const first = generateBalancedCompetitiveTeams(input.players, { teamCount: 32, teamSize: 5 });
+    const second = generateBalancedCompetitiveTeams(input.players, { teamCount: 32, teamSize: 5 });
+    const assigned = first.teams.flatMap((team) => team.players.map((row) => row.playerId));
+
+    expect(first).toEqual(second);
+    expect(first.teams).toHaveLength(32);
+    expect(first.teams.every((team) => team.players.length === 5)).toBe(true);
+    expect(assigned).toHaveLength(160);
+    expect(new Set(assigned).size).toBe(160);
+    expect(competitiveGenerationRosterKey(first.teams)).toBe(
+      competitiveGenerationRosterKey(second.teams),
+    );
+    expect(first.teams.map((team) => team.teamName)).toEqual(
+      BRANDED_TEAMS.slice(0, 32).map((team) => team.name),
+    );
+    expect(new Set(first.teams.map((team) => team.teamName)).size).toBe(32);
+    expect(first.teams.every((team) => !/^team\s/i.test(team.teamName))).toBe(true);
+  });
+
+  it("blocks a 32-team generation when only 31 valid catalog identities exist", () => {
+    const readiness = assessTeamCatalog(32, BRANDED_TEAMS.slice(0, 31));
+    expect(readiness).toMatchObject({
+      requiredTeamCount: 32,
+      availableCatalogCount: 31,
+      uniqueCatalogCount: 31,
+      canAssignCatalog: false,
+      blocker: "Team catalog hanya memiliki 31 identity untuk 32 team.",
+    });
+  });
+
   it("uses Flex to fill missing core slots and reports warnings", () => {
     const input = [
       sourcePlayer("roam", { mainRole: "Roamer", rank: "Mythic" }),
@@ -888,6 +942,12 @@ describe("apply competitive teams to split result plan", () => {
     expect(plan.assignments).toEqual([
       { playerId: "new", teamName: "Team A", assignedRole: "Midlaner" },
     ]);
+    expect(competitiveApplyPlanMatchesCurrent(plan, [roomPlayer("new")])).toBe(false);
+    expect(
+      competitiveApplyPlanMatchesCurrent(plan, [
+        roomPlayer("new", { teamName: "Team A", assignedRole: "Midlaner" }),
+      ]),
+    ).toBe(true);
   });
 
   it("does not include status, bracket, or bracketMatch fields in planned player patches", () => {
