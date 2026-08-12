@@ -72,6 +72,41 @@ async function seedRoom(t: ReturnType<typeof createTest>) {
 }
 
 describe("tournament management server flow", () => {
+  it("saves format configuration before entrants are selected", async () => {
+    const t = createTest();
+    const seeded = await seedRoom(t);
+    const created = await t.mutation(anyApi.tournaments.create, {
+      adminToken: ADMIN_TOKEN,
+      roomId: seeded.roomId,
+      name: "Config First Tournament",
+      participantMode: "individual",
+      teamSize: 1,
+      formatPreset: "round_robin_to_single",
+    });
+
+    const saved = await t.mutation(anyApi.tournaments.saveFormat, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      formatPreset: "round_robin_to_single",
+      groupCount: 1,
+      topN: 1,
+      bestOf: 1,
+      finalBestOf: 3,
+      seedingMethod: "standings",
+    });
+    const detail = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+
+    expect(saved.changed).toBe(true);
+    expect(detail.stages[0].config).toMatchObject({
+      groupCount: 1,
+      advancement: { mode: "overall", topN: 1 },
+    });
+    expect(detail.stages[1].config.finalBestOf).toBe(3);
+  });
+
   it("guards admin writes and applies a fresh preview idempotently without touching legacy data", async () => {
     const t = createTest();
     const seeded = await seedRoom(t);
@@ -195,6 +230,69 @@ describe("tournament management server flow", () => {
     expect(legacy.match?.teamAName).toBe("Legacy A");
   });
 
+  it("allows an admin to persist a safe manual group correction before generation", async () => {
+    const t = createTest();
+    const seeded = await seedRoom(t);
+    const created = await t.mutation(anyApi.tournaments.create, {
+      adminToken: ADMIN_TOKEN,
+      roomId: seeded.roomId,
+      name: "Editable Groups",
+      participantMode: "individual",
+      teamSize: 1,
+      formatPreset: "group_to_single",
+    });
+    await t.mutation(anyApi.tournaments.syncParticipants, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      entries: seeded.playerIds.slice(0, 4).map((sourcePlayerId) => ({
+        sourcePlayerId,
+        status: "selected",
+      })),
+    });
+    const saved = await t.mutation(anyApi.tournaments.saveFormat, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      formatPreset: "group_to_single",
+      groupCount: 2,
+      topN: 1,
+      bestOf: 1,
+    });
+    const before = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+    const stage = before.stages[0];
+    const selected = before.participants.filter(
+      (participant: any) => participant.status === "selected",
+    );
+
+    const correction = await t.mutation(anyApi.tournaments.updateGroupAssignments, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: stage._id,
+      expectedRevision: saved.revision,
+      assignments: selected.map((participant: any, index: number) => ({
+        participantId: participant._id,
+        group: index < 2 ? "B" : "A",
+      })),
+    });
+    const preview = await t.query(anyApi.tournaments.previewStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: stage._id,
+      expectedRevision: correction.revision,
+    });
+
+    expect(correction).toMatchObject({ changed: true });
+    expect(preview.groups.map((group: any) => group.participantIds.length)).toEqual([2, 2]);
+    expect(preview.groups[0].participantIds).toEqual(
+      selected.slice(2).map((participant: any) => String(participant._id)),
+    );
+    expect(preview.groups[1].participantIds).toEqual(
+      selected.slice(0, 2).map((participant: any) => String(participant._id)),
+    );
+  });
+
   it("advances completed Round Robin standings into a Double Elimination stage", async () => {
     const t = createTest();
     const seeded = await seedRoom(t);
@@ -295,33 +393,39 @@ describe("tournament management server flow", () => {
     });
     expect(new Set(advancement.qualifierIds).size).toBe(4);
 
-    const confirmed = await t.mutation(anyApi.tournaments.confirmAdvancement, {
+    const manualQualifierIds = advancement.standings
+      .filter((row: any) => (row.group === "A" ? row.rank >= 2 : row.rank <= 2))
+      .map((row: any) => row.participantId);
+    const overridden = await t.mutation(anyApi.tournaments.confirmAdvancement, {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
       stageId: completed.stages[0]._id,
       expectedRevision: completed.tournament.revision,
+      manualQualifierIds,
     });
+    expect(new Set(overridden.qualifierIds)).toEqual(new Set(manualQualifierIds));
+
     const afterAdvancement = await t.query(anyApi.tournaments.getAdmin, {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
     });
     const doubleElimination = afterAdvancement.stages[1];
-    expect(doubleElimination.participantIds.map(String)).toEqual(confirmed.qualifierIds);
+    expect(doubleElimination.participantIds.map(String)).toEqual(overridden.qualifierIds);
     const standingById = new Map(
       advancement.standings.map((row: any) => [row.participantId, `${row.group}:${row.rank}`]),
     );
-    expect(confirmed.qualifierIds.map((id: string) => standingById.get(id))).toEqual([
-      "A:1",
+    expect(overridden.qualifierIds.map((id: string) => standingById.get(id))).toEqual([
       "B:1",
       "B:2",
       "A:2",
+      "A:3",
     ]);
 
     const bracketPreview = await t.query(anyApi.tournaments.previewStage, {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
       stageId: doubleElimination._id,
-      expectedRevision: confirmed.revision,
+      expectedRevision: overridden.revision,
     });
     expect(bracketPreview).toMatchObject({
       participantCount: 4,
@@ -333,7 +437,7 @@ describe("tournament management server flow", () => {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
       stageId: doubleElimination._id,
-      expectedRevision: confirmed.revision,
+      expectedRevision: overridden.revision,
       previewToken: bracketPreview.previewToken,
     });
     await t.mutation(anyApi.tournaments.startStage, {

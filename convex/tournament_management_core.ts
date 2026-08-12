@@ -294,11 +294,17 @@ function stage(
 
 export function createPresetStages(
   preset: FormatPreset,
-  options: { groupCount?: number; topN?: number; bestOf?: number } = {},
+  options: {
+    groupCount?: number;
+    topN?: number;
+    bestOf?: number;
+    advancementMode?: AdvancementMode;
+  } = {},
 ): TournamentStagePlan[] {
   const groupCount =
     options.groupCount ?? (preset === "group_to_single" || preset === "group_to_double" ? 2 : 1);
   const topN = options.topN ?? (preset === "round_robin_to_double" ? 4 : 2);
+  const advancementMode = options.advancementMode ?? (groupCount > 1 ? "per_group" : "overall");
   const bestOf = options.bestOf ?? 1;
   const elimination = (order: number, type: "single_elimination" | "double_elimination") =>
     stage(order, type, order === 1 ? "tournament" : "previous_stage", {
@@ -314,7 +320,7 @@ export function createPresetStages(
       bestOf,
       advancement: followedByElimination
         ? {
-            mode: groupCount > 1 ? "per_group" : "overall",
+            mode: groupCount > 1 ? advancementMode : "overall",
             topN,
           }
         : undefined,
@@ -755,8 +761,10 @@ export function resolveTournamentTeamReadiness(input: {
 export function validateStagePlan(
   stages: TournamentStagePlan[],
   participantCount: number,
+  options: { allowUnselectedParticipants?: boolean } = {},
 ): { ok: true } | { ok: false; reason: string } {
-  if (!Number.isInteger(participantCount) || participantCount < 2) {
+  const hasEnoughParticipants = Number.isInteger(participantCount) && participantCount >= 2;
+  if (!hasEnoughParticipants && !options.allowUnselectedParticipants) {
     return { ok: false, reason: "Minimal 2 participant terpilih." };
   }
   if (stages.length < 1 || stages.length > 4) {
@@ -791,8 +799,8 @@ export function validateStagePlan(
     if (
       !Number.isInteger(config.groupCount) ||
       config.groupCount < 1 ||
-      config.groupCount > participantCount ||
-      participantCount < config.groupCount * 2
+      (hasEnoughParticipants &&
+        (config.groupCount > participantCount || participantCount < config.groupCount * 2))
     ) {
       return { ok: false, reason: "Setiap group membutuhkan minimal 2 participant." };
     }
@@ -804,14 +812,25 @@ export function validateStagePlan(
       if (!Number.isInteger(topN) || topN < 1) {
         return { ok: false, reason: "Jumlah qualifier harus bilangan positif." };
       }
+      if (mode === "overall" && config.groupCount > 1) {
+        return { ok: false, reason: "Top N Overall hanya tersedia untuk satu group." };
+      }
       const qualifierCount = mode === "per_group" ? topN * config.groupCount : topN;
-      if (qualifierCount >= participantCount) {
+      if (hasEnoughParticipants && qualifierCount >= participantCount) {
         return { ok: false, reason: "Qualifier harus lebih sedikit dari participant stage." };
       }
-      if (mode === "per_group" && topN > Math.floor(participantCount / config.groupCount)) {
+      if (
+        hasEnoughParticipants &&
+        mode === "per_group" &&
+        topN > Math.floor(participantCount / config.groupCount)
+      ) {
         return { ok: false, reason: "Top N per group melebihi kapasitas group terkecil." };
       }
-      if (stages[index + 1]?.type === "double_elimination" && qualifierCount < 4) {
+      if (
+        hasEnoughParticipants &&
+        stages[index + 1]?.type === "double_elimination" &&
+        qualifierCount < 4
+      ) {
         return {
           ok: false,
           reason: "Double Elimination membutuhkan minimal 4 qualifier.",
@@ -838,9 +857,20 @@ function sortedParticipants(
   );
 }
 
+export function groupLabel(index: number): string {
+  let value = index + 1;
+  let label = "";
+  while (value > 0) {
+    value--;
+    label = String.fromCharCode(65 + (value % 26)) + label;
+    value = Math.floor(value / 26);
+  }
+  return label;
+}
+
 function distributeGroups(participants: TournamentParticipantInput[], groupCount: number) {
   const groups = Array.from({ length: groupCount }, (_, index) => ({
-    name: String.fromCharCode(65 + index),
+    name: groupLabel(index),
     participantIds: [] as string[],
   }));
   let index = 0;
@@ -855,6 +885,31 @@ function distributeGroups(participants: TournamentParticipantInput[], groupCount
   return groups;
 }
 
+function persistedGroups(
+  participants: TournamentParticipantInput[],
+  groupCount: number,
+): Array<{ name: string; participantIds: string[] }> | undefined {
+  const groups = Array.from({ length: groupCount }, (_, index) => ({
+    name: groupLabel(index),
+    participantIds: [] as string[],
+  }));
+  const groupByName = new Map(groups.map((group) => [group.name, group]));
+  if (
+    participants.some((participant) => !participant.group || !groupByName.has(participant.group))
+  ) {
+    return undefined;
+  }
+  for (const participant of sortedParticipants(participants)) {
+    groupByName.get(participant.group!)!.participantIds.push(participant.id);
+  }
+  if (groups.some((group) => group.participantIds.length < 2)) return undefined;
+  return groups;
+}
+
+function resolveGroups(participants: TournamentParticipantInput[], groupCount: number) {
+  return persistedGroups(participants, groupCount) ?? distributeGroups(participants, groupCount);
+}
+
 export function buildStagePreview(
   stagePlan: TournamentStagePlan,
   participants: TournamentParticipantInput[],
@@ -862,7 +917,7 @@ export function buildStagePreview(
   if (participants.length < 2) throw new Error("Minimal 2 participant terpilih.");
   const ordered = sortedParticipants(participants);
   if (stagePlan.type === "round_robin") {
-    const groups = distributeGroups(ordered, stagePlan.config.groupCount);
+    const groups = resolveGroups(ordered, stagePlan.config.groupCount);
     const matches: StagePreviewMatch[] = [];
     let matchNumber = 1;
     for (const group of groups) {

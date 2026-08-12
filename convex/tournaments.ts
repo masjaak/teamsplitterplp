@@ -25,6 +25,7 @@ import {
   tournamentTransition,
   validateParticipantSources,
   validateStagePlan,
+  groupLabel,
   type FormatPreset,
   type ParticipantMode,
   type StageConfig,
@@ -342,6 +343,7 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     auditLogs,
     legacyBrackets,
     legacyMatches,
+    teamCatalog,
   ] = await Promise.all([
     ctx.db
       .query("tournamentParticipants")
@@ -388,12 +390,13 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
       .query("bracketMatches")
       .withIndex("by_roomCode", (q: any) => q.eq("roomCode", room.roomCode))
       .collect(),
+    ctx.db.query("teamCatalog").collect(),
   ]);
   const rosterMemberships = participants.reduce(
     (total: number, participant: any) => total + (participant.rosterPlayerIds?.length ?? 0),
     0,
   );
-  const resultCount = [...matches, ...legacyMatches].filter(hasCompetitiveResult).length;
+  const resultCount = matches.filter(hasCompetitiveResult).length;
   const hasResult =
     tournament.status === "completed" ||
     room.status === "Finished" ||
@@ -403,26 +406,49 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     ? ["Tournament memiliki hasil kompetitif dan tidak dapat dihapus melalui normal flow."]
     : [];
   const counts = {
-    rooms: 1,
     tournaments: 1,
-    registrations: players.length,
+    preservedRegistrations: players.length,
     tournamentParticipants: participants.length,
     teamInstances: participants.filter((participant: any) => participant.sourceType === "team")
       .length,
     rosterMemberships,
     tournamentStages: stages.length,
     tournamentMatches: matches.length,
-    legacyBrackets: legacyBrackets.length,
-    legacyBracketMatches: legacyMatches.length,
-    matches: matches.length + legacyMatches.length,
+    matches: matches.length,
     results: resultCount,
-    roomCompetitiveSelections: selections.length,
-    teamGenerations: generations.length,
-    tournamentResponses: responses.length,
-    attendance: attendance.length,
-    calendarEngagement: calendar.length,
-    auditLogs: auditLogs.length,
-    activityReferences: auditLogs.length,
+    preservedRoomCompetitiveSelections: selections.length,
+    preservedTeamGenerations: generations.length,
+    preservedTournamentResponses: responses.length,
+    preservedAttendance: attendance.length,
+    preservedCalendarEngagement: calendar.length,
+    preservedLegacyBrackets: legacyBrackets.length,
+    preservedLegacyBracketMatches: legacyMatches.length,
+    auditLogs: auditLogs.filter((row: any) => row.targetId === String(tournament._id)).length,
+  };
+  const preservedProfiles = new Set(
+    players
+      .map((player: any) => player.profileId)
+      .filter(Boolean)
+      .map(String),
+  ).size;
+  const willDelete = {
+    tournaments: 1,
+    tournamentParticipants: counts.tournamentParticipants,
+    teamInstances: counts.teamInstances,
+    rosterMemberships: counts.rosterMemberships,
+    tournamentStages: counts.tournamentStages,
+    tournamentMatches: counts.tournamentMatches,
+    auditLogs: counts.auditLogs,
+  };
+  const preserved = {
+    registrationRoom: 1,
+    registrations: counts.preservedRegistrations,
+    memberProfiles: preservedProfiles,
+    globalTeamCatalog: teamCatalog.length,
+    roomCompetitiveSelections: counts.preservedRoomCompetitiveSelections,
+    teamGenerations: counts.preservedTeamGenerations,
+    legacyBrackets: counts.preservedLegacyBrackets,
+    legacyBracketMatches: counts.preservedLegacyBracketMatches,
   };
   const previewToken = stablePreviewToken({
     tournamentId: String(tournament._id),
@@ -441,17 +467,19 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     responses,
     attendance,
     calendar,
-    auditLogs,
+    auditLogs: auditLogs.filter((row: any) => row.targetId === String(tournament._id)),
     legacyBrackets,
     legacyMatches,
     preview: {
       canDelete: blockers.length === 0,
-      requiresCascadeConfirmation: counts.matches > 0 || counts.registrations > 0,
+      requiresCascadeConfirmation: counts.matches > 0,
       blockers,
       warnings: counts.matches > 0 ? ["Data pertandingan terjadwal juga akan dihapus."] : [],
       room: { id: room._id, name: room.title, roomCode: room.roomCode },
       tournament: { id: tournament._id, name: tournament.name },
       counts,
+      willDelete,
+      preserved,
       previewToken,
     },
   };
@@ -1132,17 +1160,8 @@ export const deletePermanent = mutation({
     for (const row of plan.matches) await ctx.db.delete(row._id);
     for (const row of plan.stages) await ctx.db.delete(row._id);
     for (const row of plan.participants) await ctx.db.delete(row._id);
-    for (const row of plan.selections) await ctx.db.delete(row._id);
-    for (const row of plan.generations) await ctx.db.delete(row._id);
-    for (const row of plan.responses) await ctx.db.delete(row._id);
-    for (const row of plan.attendance) await ctx.db.delete(row._id);
-    for (const row of plan.calendar) await ctx.db.delete(row._id);
-    for (const row of plan.legacyMatches) await ctx.db.delete(row._id);
-    for (const row of plan.legacyBrackets) await ctx.db.delete(row._id);
     for (const row of plan.auditLogs) await ctx.db.delete(row._id);
-    for (const row of plan.players) await ctx.db.delete(row._id);
     await ctx.db.delete(tournament._id);
-    await ctx.db.delete(plan.room._id);
     return { deleted: true, counts: plan.preview.counts };
   },
 });
@@ -1610,6 +1629,27 @@ export const syncParticipants = mutation({
       throw new ConvexError("Pilih minimal 2 participant atau kosongkan draft.");
     }
     const existing = await listParticipants(ctx, tournament._id);
+    const participantSourceKey = (participant: any) =>
+      participant.sourcePlayerId
+        ? `player:${participant.sourcePlayerId}`
+        : `team:${participant.sourceTeamName?.toLowerCase()}`;
+    const existingSelectedKeys = new Set(
+      existing
+        .filter((participant: any) => participant.status === "selected")
+        .map(participantSourceKey),
+    );
+    const desiredSelectedKeys = new Set(
+      normalized
+        .filter((entry) => entry.status === "selected")
+        .map((entry) =>
+          entry.sourcePlayerId
+            ? `player:${entry.sourcePlayerId}`
+            : `team:${entry.sourceTeamName?.toLowerCase()}`,
+        ),
+    );
+    const entrantsChanged =
+      existingSelectedKeys.size !== desiredSelectedKeys.size ||
+      [...existingSelectedKeys].some((key) => !desiredSelectedKeys.has(key));
     const existingBySource = new Map<string, any>(
       existing.flatMap((participant: any) => {
         const key = participant.sourcePlayerId
@@ -1682,9 +1722,7 @@ export const syncParticipants = mutation({
       }
     }
     for (const participant of existing) {
-      const key = participant.sourcePlayerId
-        ? `player:${participant.sourcePlayerId}`
-        : `team:${participant.sourceTeamName?.toLowerCase()}`;
+      const key = participantSourceKey(participant);
       const canonicalKey = `participant:${participant._id}`;
       if (
         !desiredKeys.has(key) &&
@@ -1697,6 +1735,24 @@ export const syncParticipants = mutation({
           updatedAt: now,
         });
         changed = true;
+      }
+    }
+    if (entrantsChanged) {
+      const current = await listParticipants(ctx, tournament._id);
+      for (const participant of current) {
+        if (participant.status !== "selected" || participant.group === undefined) continue;
+        await ctx.db.patch(participant._id, { group: undefined, updatedAt: now });
+        changed = true;
+      }
+      for (const stage of stages) {
+        if (!["configured", "draft"].includes(stage.status)) continue;
+        await ctx.db.patch(stage._id, {
+          groupAssignmentSource: "auto",
+          participantIds: undefined,
+          appliedRevision: undefined,
+          previewToken: undefined,
+          updatedAt: now,
+        });
       }
     }
     if (!changed) return { revision: tournament.revision, selectedCount, changed: false };
@@ -1941,6 +1997,7 @@ export const saveFormat = mutation({
     formatPreset: v.string(),
     groupCount: v.number(),
     topN: v.number(),
+    advancementMode: v.optional(v.string()),
     bestOf: v.number(),
     seedingMethod: v.optional(v.string()),
     thirdPlace: v.optional(v.boolean()),
@@ -1986,10 +2043,15 @@ export const saveFormat = mutation({
     if (!["standings", "snake", "manual"].includes(seedingMethod)) {
       throw new ConvexError("Seeding method tidak valid.");
     }
+    const advancementMode = args.advancementMode ?? (args.groupCount > 1 ? "per_group" : "overall");
+    if (!["overall", "per_group"].includes(advancementMode)) {
+      throw new ConvexError("Qualification mode tidak valid.");
+    }
     let plans = createPresetStages(formatPreset, {
       groupCount: args.groupCount,
       topN: args.topN,
       bestOf: args.bestOf,
+      advancementMode: advancementMode as "overall" | "per_group",
     });
     if (formatPreset === "custom") {
       if (!args.customStages?.length) throw new ConvexError("Custom stages belum diisi.");
@@ -2041,7 +2103,9 @@ export const saveFormat = mutation({
             : undefined,
       },
     }));
-    const validation = validateStagePlan(plans, participants.length);
+    const validation = validateStagePlan(plans, participants.length, {
+      allowUnselectedParticipants: participants.length < 2,
+    });
     if (!validation.ok) throw new ConvexError(validation.reason);
     const serialized = JSON.stringify(plans.map((plan) => ({ ...plan, status: undefined })));
     const currentSerialized = JSON.stringify(
@@ -2174,6 +2238,105 @@ async function propagateResolvedMatches(ctx: DbCtx, stageId: any) {
   }
 }
 
+export const updateGroupAssignments = mutation({
+  args: {
+    adminToken: v.string(),
+    tournamentId: v.id("tournaments"),
+    stageId: v.id("tournamentStages"),
+    expectedRevision: v.number(),
+    assignments: v.array(
+      v.object({
+        participantId: v.id("tournamentParticipants"),
+        group: v.string(),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const tournament = await getTournament(ctx, args.tournamentId);
+    if (tournament.revision !== args.expectedRevision) {
+      throw new ConvexError("Pembagian grup sudah berubah. Muat ulang sebelum menyimpan.");
+    }
+    const stage = await ctx.db.get(args.stageId);
+    if (!stage || stage.tournamentId !== tournament._id || stage.type !== "round_robin") {
+      throw new ConvexError("Stage group round robin tidak ditemukan.");
+    }
+    if (["active", "completed", "locked"].includes(stage.status)) {
+      throw new ConvexError(
+        "Team tidak dapat dipindahkan karena Stage 1 sudah memiliki hasil pertandingan.",
+      );
+    }
+    const participants = (await stageParticipantRows(ctx, tournament._id, stage)).filter(
+      (participant: any) => participant.status === "selected",
+    );
+    const expectedIds = new Set(participants.map((participant: any) => String(participant._id)));
+    const assignedIds = args.assignments.map((assignment) => String(assignment.participantId));
+    const groupNames = new Set(
+      Array.from({ length: parseConfig(stage.config).groupCount }, (_, index) => groupLabel(index)),
+    );
+    if (
+      args.assignments.length !== participants.length ||
+      new Set(assignedIds).size !== assignedIds.length ||
+      assignedIds.some((participantId) => !expectedIds.has(participantId)) ||
+      args.assignments.some((assignment) => !groupNames.has(assignment.group))
+    ) {
+      throw new ConvexError(
+        "Setiap team terpilih harus berada tepat satu kali di group yang valid.",
+      );
+    }
+    const counts = new Map<string, number>();
+    for (const assignment of args.assignments) {
+      counts.set(assignment.group, (counts.get(assignment.group) ?? 0) + 1);
+    }
+    if ([...groupNames].some((group) => (counts.get(group) ?? 0) < 2)) {
+      throw new ConvexError("Setiap group membutuhkan minimal 2 team.");
+    }
+    const assignmentById = new Map(
+      args.assignments.map((assignment) => [String(assignment.participantId), assignment.group]),
+    );
+    const changed = participants.some(
+      (participant: any) => participant.group !== assignmentById.get(String(participant._id)),
+    );
+    if (!changed) return { changed: false, revision: tournament.revision };
+
+    const existingMatches = await listStageMatches(ctx, stage._id);
+    if (existingMatches.some(hasCompetitiveResult)) {
+      throw new ConvexError(
+        "Team tidak dapat dipindahkan karena Stage 1 sudah memiliki hasil pertandingan.",
+      );
+    }
+    const now = Date.now();
+    for (const participant of participants) {
+      await ctx.db.patch(participant._id, {
+        group: assignmentById.get(String(participant._id)),
+        updatedAt: now,
+      });
+    }
+    for (const match of existingMatches) await ctx.db.delete(match._id);
+    const revision = tournament.revision + 1;
+    await ctx.db.patch(stage._id, {
+      status: "configured",
+      participantIds: undefined,
+      groupAssignmentSource: "admin",
+      appliedRevision: undefined,
+      previewToken: undefined,
+      teamRosterFingerprint: undefined,
+      revision,
+      updatedAt: now,
+    });
+    const actor = await canonicalActor(ctx, session);
+    await ctx.db.patch(tournament._id, { revision, updatedAt: now, updatedBy: actor });
+    await writeAudit(ctx, {
+      roomId: tournament.roomId,
+      tournamentId: tournament._id,
+      actor,
+      action: "tournament.groups.update",
+      after: JSON.stringify({ stage: stage.order, assignments: args.assignments.length }),
+    });
+    return { changed: true, revision, resetMatchCount: existingMatches.length };
+  },
+});
+
 export const applyStage = mutation({
   args: {
     adminToken: v.string(),
@@ -2249,6 +2412,7 @@ export const applyStage = mutation({
         (participant: any) => participant._id,
       ),
       teamRosterFingerprint: teamReadiness?.rosterFingerprint,
+      groupAssignmentSource: stage.groupAssignmentSource ?? "auto",
       appliedRevision: tournament.revision,
       previewToken,
       updatedAt: now,
@@ -2382,12 +2546,6 @@ export const transition = mutation({
       updatedAt: now,
       updatedBy: actor,
     });
-    if (verdict.state === "archived") {
-      const room = await ctx.db.get(tournament.roomId);
-      if (room && room.status !== "Archived") {
-        await ctx.db.patch(room._id, { status: "Archived", archivedAt: now, updatedAt: now });
-      }
-    }
     await writeAudit(ctx, {
       roomId: tournament.roomId,
       tournamentId: tournament._id,
@@ -2790,6 +2948,7 @@ export const confirmAdvancement = mutation({
     stageId: v.id("tournamentStages"),
     expectedRevision: v.number(),
     manualQualifierIds: v.optional(v.array(v.id("tournamentParticipants"))),
+    manualSeedOrder: v.optional(v.array(v.id("tournamentParticipants"))),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -2803,6 +2962,7 @@ export const confirmAdvancement = mutation({
     }
     const preview = await advancementPreview(ctx, tournament, stage);
     const manualQualifierIds = args.manualQualifierIds?.map(String);
+    const manualSeedOrder = args.manualSeedOrder?.map(String);
     if (!preview.canAdvance && !args.manualQualifierIds) {
       throw new ConvexError("Tie belum terselesaikan. Pilih qualifier manual terlebih dahulu.");
     }
@@ -2810,20 +2970,8 @@ export const confirmAdvancement = mutation({
     const nextStage = stages.find((candidate: any) => candidate.order === stage.order + 1);
     if (!nextStage) throw new ConvexError("Stage lanjutan tidak ditemukan.");
     const seedingMethod = parseConfig(nextStage.config).seedingMethod ?? "standings";
-    if (seedingMethod === "manual" && !manualQualifierIds) {
+    if (seedingMethod === "manual" && !manualSeedOrder && !manualQualifierIds) {
       throw new ConvexError("Urutan seed manual belum dikonfirmasi.");
-    }
-    if (preview.canAdvance && manualQualifierIds) {
-      if (seedingMethod !== "manual") {
-        throw new ConvexError("Penyesuaian urutan hanya tersedia untuk seeding manual.");
-      }
-      const automatic = new Set(preview.qualifierIds);
-      if (
-        manualQualifierIds.length !== automatic.size ||
-        manualQualifierIds.some((id) => !automatic.has(id))
-      ) {
-        throw new ConvexError("Seeding manual harus mempertahankan qualifier hasil standings.");
-      }
     }
     let chosen = manualQualifierIds ?? preview.qualifierIds;
     if (
@@ -2839,7 +2987,38 @@ export const confirmAdvancement = mutation({
     if (chosen.some((id) => !sourceIds.has(id))) {
       throw new ConvexError("Qualifier bukan participant stage sumber.");
     }
-    if (seedingMethod !== "manual") {
+    if (parseConfig(stage.config).advancement?.mode === "per_group") {
+      const groupById = new Map(
+        sourceParticipants.map((participant: any) => [
+          String(participant._id),
+          participant.group ?? "A",
+        ]),
+      );
+      const counts = new Map<string, number>();
+      for (const id of chosen) {
+        const group = groupById.get(id);
+        counts.set(group ?? "", (counts.get(group ?? "") ?? 0) + 1);
+      }
+      const expectedPerGroup = parseConfig(stage.config).advancement?.topN ?? 0;
+      const groups = new Set(
+        sourceParticipants.map((participant: any) => participant.group ?? "A"),
+      );
+      if ([...groups].some((group) => (counts.get(group) ?? 0) !== expectedPerGroup)) {
+        throw new ConvexError("Qualifier manual harus mengikuti jumlah Top N setiap group.");
+      }
+    }
+    if (manualSeedOrder) {
+      if (
+        manualSeedOrder.length !== chosen.length ||
+        new Set(manualSeedOrder).size !== manualSeedOrder.length ||
+        manualSeedOrder.some((id) => !chosen.includes(id))
+      ) {
+        throw new ConvexError("Urutan seed manual harus memakai qualifier yang sudah dipilih.");
+      }
+      chosen = manualSeedOrder;
+    } else if (seedingMethod === "manual") {
+      chosen = manualQualifierIds!;
+    } else {
       chosen = orderQualifierIds(chosen, preview.standings, seedingMethod);
     }
     const existingMatches = await listStageMatches(ctx, nextStage._id);

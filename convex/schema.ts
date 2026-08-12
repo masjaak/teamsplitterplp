@@ -221,6 +221,7 @@ export default defineSchema({
     config: v.string(),
     sourceStageId: v.optional(v.id("tournamentStages")),
     participantIds: v.optional(v.array(v.id("tournamentParticipants"))),
+    groupAssignmentSource: v.optional(v.string()), // "auto" | "admin"
     // Additive roster fingerprint. Team-mode bracket publication/start must
     // detect a room roster change after the bracket was generated.
     teamRosterFingerprint: v.optional(v.string()),

@@ -308,6 +308,57 @@ describe("stage preview is deterministic and non-mutating", () => {
     expect(grouped).toHaveLength(11);
     expect(preview.groups.map((group) => group.participantIds.length).sort()).toEqual([3, 4, 4]);
   });
+
+  it("supports the 32-team eight-group shape and never pairs across groups", () => {
+    const stage = createPresetStages("group_to_single", { groupCount: 8, topN: 2 })[0];
+    const preview = buildStagePreview(stage, participants(32));
+
+    expect(preview.groups.map((group) => group.name)).toEqual([
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+    ]);
+    expect(preview.groups.map((group) => group.participantIds.length)).toEqual([
+      4, 4, 4, 4, 4, 4, 4, 4,
+    ]);
+    expect(preview.matches).toHaveLength(48);
+    const groupByParticipant = new Map(
+      preview.groups.flatMap((group) =>
+        group.participantIds.map((participantId) => [participantId, group.name] as const),
+      ),
+    );
+    expect(
+      preview.matches.every(
+        (match) =>
+          groupByParticipant.get(match.participantAId!) ===
+          groupByParticipant.get(match.participantBId!),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps one-group mode available for a 32-team round robin", () => {
+    const stage = createPresetStages("round_robin", { groupCount: 1 });
+    expect(buildStagePreview(stage[0], participants(32)).matches).toHaveLength(496);
+  });
+
+  it("honors valid persisted group assignments instead of reshuffling them", () => {
+    const stage = createPresetStages("group_to_single", { groupCount: 2, topN: 1 })[0];
+    const input = participants(4).map((participant, index) => ({
+      ...participant,
+      group: index % 2 === 0 ? "B" : "A",
+    }));
+    const preview = buildStagePreview(stage, input);
+
+    expect(preview.groups).toEqual([
+      { name: "A", participantIds: ["p2", "p4"] },
+      { name: "B", participantIds: ["p1", "p3"] },
+    ]);
+  });
 });
 
 describe("preview/apply lifecycle guards", () => {

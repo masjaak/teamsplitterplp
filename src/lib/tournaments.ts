@@ -55,6 +55,7 @@ export async function saveTournamentFormat(input: {
   formatPreset: string;
   groupCount: number;
   topN: number;
+  advancementMode?: "overall" | "per_group";
   bestOf: number;
   seedingMethod?: "standings" | "snake" | "manual";
   thirdPlace?: boolean;
@@ -119,6 +120,23 @@ export async function deleteTournamentRoom(tournamentId: string, previewToken: s
   return await adminMutation(anyApi.tournaments.deletePermanent, {
     tournamentId: tournamentId as Id<"tournaments">,
     previewToken,
+  });
+}
+
+export async function updateTournamentGroupAssignments(input: {
+  tournamentId: string;
+  stageId: string;
+  expectedRevision: number;
+  assignments: Array<{ participantId: string; group: string }>;
+}) {
+  return await adminMutation(anyApi.tournaments.updateGroupAssignments, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+    assignments: input.assignments.map((assignment) => ({
+      participantId: assignment.participantId as Id<"tournamentParticipants">,
+      group: assignment.group,
+    })),
   });
 }
 
@@ -195,12 +213,14 @@ export async function confirmTournamentAdvancement(input: {
   stageId: string;
   expectedRevision: number;
   manualQualifierIds?: string[];
+  manualSeedOrder?: string[];
 }) {
   return await adminMutation(api.tournaments.confirmAdvancement, {
     ...input,
     tournamentId: input.tournamentId as Id<"tournaments">,
     stageId: input.stageId as Id<"tournamentStages">,
     manualQualifierIds: input.manualQualifierIds as Id<"tournamentParticipants">[] | undefined,
+    manualSeedOrder: input.manualSeedOrder as Id<"tournamentParticipants">[] | undefined,
   });
 }
 

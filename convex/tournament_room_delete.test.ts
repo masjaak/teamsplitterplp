@@ -152,8 +152,7 @@ describe("safe tournament room deletion", () => {
     expect(preview).toMatchObject({
       canDelete: true,
       counts: {
-        rooms: 1,
-        registrations: 1,
+        preservedRegistrations: 1,
         tournamentParticipants: 2,
         tournamentStages: 1,
         tournamentMatches: 1,
@@ -177,7 +176,7 @@ describe("safe tournament room deletion", () => {
     });
   }, 30_000);
 
-  it("deletes only room and tournament data, preserving catalog and profiles", async () => {
+  it("deletes the tournament instance while preserving the source room and registrations", async () => {
     const t = createTest();
     const fixture = await seedRoom(t);
     const preview = await t.query(anyApi.tournaments.previewPermanentDelete, {
@@ -201,14 +200,59 @@ describe("safe tournament room deletion", () => {
       stages: await ctx.db.query("tournamentStages").collect(),
       matches: await ctx.db.query("tournamentMatches").collect(),
     }));
-    expect(state.room).toBeNull();
+    expect(state.room).toMatchObject({ roomCode: "delete-room-draft" });
     expect(state.tournament).toBeNull();
-    expect(state.players).toEqual([]);
+    expect(state.players).toHaveLength(1);
     expect(state.catalog).toHaveLength(1);
     expect(state.profile).toMatchObject({ displayName: "Preserved Profile" });
     expect(state.participants).toEqual([]);
     expect(state.stages).toEqual([]);
     expect(state.matches).toEqual([]);
+
+    await t.run(async (ctx) => {
+      await ctx.db.insert("players", {
+        roomId: fixture.roomId,
+        roomCode: "delete-room-draft",
+        name: "Registered Player Two",
+        nickname: "registered-player-two",
+        mainRole: "Flex",
+        secondaryRole: "Flex",
+        rank: "Mythic",
+        status: "Ready",
+        isValid: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+    const sourcePlayers = await t.run(async (ctx) =>
+      ctx.db
+        .query("players")
+        .withIndex("by_roomId", (q) => q.eq("roomId", fixture.roomId))
+        .collect(),
+    );
+
+    const recreated = await t.mutation(anyApi.tournaments.create, {
+      adminToken: ADMIN_TOKEN,
+      roomId: fixture.roomId,
+      name: "Recreated Tournament",
+      participantMode: "individual",
+      teamSize: 1,
+      formatPreset: "single_elimination",
+    });
+    await t.mutation(anyApi.tournaments.syncParticipants, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: recreated.tournamentId,
+      entries: sourcePlayers.map((player) => ({ sourcePlayerId: player._id, status: "selected" })),
+    });
+    const recreatedState = await t.run(async (ctx) => ({
+      players: await ctx.db.query("players").collect(),
+      participants: await ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", recreated.tournamentId))
+        .collect(),
+    }));
+    expect(recreatedState.players).toHaveLength(2);
+    expect(recreatedState.participants).toHaveLength(2);
 
     await expect(
       t.mutation(anyApi.tournaments.deletePermanent, {
@@ -234,5 +278,23 @@ describe("safe tournament room deletion", () => {
     }));
     expect(state.room).toMatchObject({ status: "Archived" });
     expect(state.tournament).toMatchObject({ status: "draft" });
+  }, 30_000);
+
+  it("archives the tournament instance without archiving its source room", async () => {
+    const t = createTest();
+    const fixture = await seedRoom(t);
+
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      event: "archive",
+    });
+
+    const state = await t.run(async (ctx) => ({
+      room: await ctx.db.get(fixture.roomId),
+      tournament: await ctx.db.get(fixture.tournamentId),
+    }));
+    expect(state.tournament).toMatchObject({ status: "archived" });
+    expect(state.room).toMatchObject({ status: "Closed", registrationState: "closed" });
   }, 30_000);
 });

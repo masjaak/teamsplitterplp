@@ -54,6 +54,7 @@ import {
   startTournamentStage,
   syncTournamentParticipants,
   transitionTournament,
+  updateTournamentGroupAssignments,
   updateTournamentSettings,
   updateTournamentMatchResult,
 } from "@/lib/tournaments";
@@ -98,6 +99,7 @@ type Stage = {
   name: string;
   status: string;
   participantIds?: string[];
+  groupAssignmentSource?: "auto" | "admin";
   config: {
     groupCount: number;
     bestOf: number;
@@ -275,6 +277,17 @@ const label = (value: string) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 
+function groupName(index: number): string {
+  let value = index + 1;
+  let result = "";
+  while (value > 0) {
+    value -= 1;
+    result = String.fromCharCode(65 + (value % 26)) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
+}
+
 export function TournamentDetailPage({
   tournamentId,
   tab,
@@ -384,7 +397,7 @@ function TournamentDetailContent({
 
         {tab === "overview" && <OverviewTab data={data} />}
         {tab === "participants" && <ParticipantsTab data={data} />}
-        {tab === "format" && <FormatTab data={data} />}
+        {tab === "format" && <FormatTab data={data} adminToken={adminToken} />}
         {tab === "matches" && <MatchesTab data={data} />}
         {tab === "settings" && <SettingsTab data={data} adminToken={adminToken} />}
         {tab === "activity" && <ActivityTab data={data} />}
@@ -1371,12 +1384,16 @@ function TeamRoster({ id, roster }: { id?: string; roster: TeamRosterMember[] })
   );
 }
 
-function FormatTab({ data }: { data: TournamentData }) {
+function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: string }) {
   const participantMode = data.tournament.participantMode;
   const initial = data.stages[0]?.config;
   const [preset, setPreset] = useState(data.tournament.formatPreset);
   const [groupCount, setGroupCount] = useState(initial?.groupCount ?? 1);
   const [topN, setTopN] = useState(initial?.advancement?.topN ?? 2);
+  const [advancementMode, setAdvancementMode] = useState<"overall" | "per_group">(
+    initial?.advancement?.mode ??
+      (initial?.groupCount && initial.groupCount > 1 ? "per_group" : "overall"),
+  );
   const [bestOf, setBestOf] = useState(initial?.bestOf ?? 1);
   const [seedingMethod, setSeedingMethod] = useState(
     data.stages.find((stage) => stage.type !== "round_robin")?.config.seedingMethod ?? "standings",
@@ -1398,6 +1415,9 @@ function FormatTab({ data }: { data: TournamentData }) {
   const invalidCount = data.participants.filter(
     (participant) => participant.status === "invalid",
   ).length;
+  const selectedParticipants = data.participants.filter(
+    (participant) => participant.status === "selected",
+  );
   const eligibleCount =
     participantMode === "team"
       ? (data.teamReadiness?.eligibleParticipantCount ?? 0)
@@ -1408,6 +1428,49 @@ function FormatTab({ data }: { data: TournamentData }) {
   const stageToPreview =
     data.stages.find((stage) => stage.status === "configured") ??
     data.stages.find((stage) => stage.status === "draft");
+  const draftHasAdvancement =
+    preset.includes("_to_") ||
+    preset.startsWith("group_") ||
+    (preset === "custom" && customTypes.length > 1);
+  const persistedHasAdvancement = data.stages.some((stage) => stage.config.advancement);
+  const persistedFingerprint = JSON.stringify({
+    preset: data.tournament.formatPreset,
+    groupCount: initial?.groupCount ?? 1,
+    topN: persistedHasAdvancement ? (initial?.advancement?.topN ?? 2) : undefined,
+    advancementMode: persistedHasAdvancement
+      ? (initial?.advancement?.mode ?? "overall")
+      : undefined,
+    bestOf: initial?.bestOf ?? 1,
+    seedingMethod:
+      data.stages.find((stage) => stage.type !== "round_robin")?.config.seedingMethod ??
+      "standings",
+    thirdPlace: initial?.thirdPlace ?? false,
+    finalBestOf: initial?.finalBestOf ?? initial?.bestOf ?? 1,
+    customTypes: data.stages.map((stage) => stage.type),
+  });
+  const draftFingerprint = JSON.stringify({
+    preset,
+    groupCount,
+    topN: draftHasAdvancement ? topN : undefined,
+    advancementMode: draftHasAdvancement ? advancementMode : undefined,
+    bestOf,
+    seedingMethod,
+    thirdPlace,
+    finalBestOf,
+    customTypes,
+  });
+  const formatDirty = draftFingerprint !== persistedFingerprint;
+  const livePreview = useQuery(
+    anyApi.tournaments.previewStage,
+    stageToPreview && selectedCount >= 2 && !formatDirty
+      ? {
+          adminToken,
+          tournamentId: data.tournament._id as Id<"tournaments">,
+          stageId: stageToPreview._id as Id<"tournamentStages">,
+          expectedRevision: data.tournament.revision,
+        }
+      : "skip",
+  ) as { groups?: Array<{ name: string; participantIds: string[] }> } | undefined;
   const completedRoundRobin = data.stages.find(
     (stage) =>
       stage.type === "round_robin" && stage.status === "completed" && stage.config.advancement,
@@ -1419,16 +1482,51 @@ function FormatTab({ data }: { data: TournamentData }) {
   const previewRounds: number[] = [
     ...new Set<number>((preview?.matches ?? []).map((match: any) => Number(match.round))),
   ];
+  const groupSizes = Array.from(
+    { length: Math.max(1, groupCount) },
+    (_, index) =>
+      Math.floor(selectedCount / Math.max(1, groupCount)) +
+      (index < selectedCount % Math.max(1, groupCount) ? 1 : 0),
+  );
+  const expectedRoundRobinMatches = groupSizes.reduce(
+    (total, size) => total + (size * (size - 1)) / 2,
+    0,
+  );
+  const expectedQualifierCount = advancementMode === "per_group" ? topN * groupCount : topN;
+  const playoffSize =
+    expectedQualifierCount > 0 ? 2 ** Math.ceil(Math.log2(expectedQualifierCount)) : 0;
+  const expectedPlayoffByes = Math.max(0, playoffSize - expectedQualifierCount);
+  const groupPreview = useMemo(() => {
+    const source = preview?.groups?.length
+      ? preview.groups
+      : livePreview?.groups?.length
+        ? livePreview.groups
+        : Array.from({ length: Math.max(1, groupCount) }, (_, index) => ({
+            name: groupName(index),
+            participantIds: selectedParticipants
+              .filter((participant) => participant.group === groupName(index))
+              .map((participant) => participant._id),
+          }));
+    return source;
+  }, [groupCount, livePreview, preview, selectedParticipants]);
+  const groupEditStage = data.stages.find((stage) => stage.type === "round_robin");
+  const groupAssignmentLabel =
+    groupEditStage?.groupAssignmentSource === "admin"
+      ? "Admin-adjusted distribution"
+      : "Auto-generated distribution";
+  const groupEditLocked =
+    data.tournament.status === "ongoing" ||
+    data.matches.some((match) => match.status === "finished") ||
+    data.stages.some((stage) => ["active", "completed", "locked"].includes(stage.status));
 
   async function save() {
     if (
       data.matches.length > 0 &&
       !window.confirm(
-        "Perubahan format akan membuat bracket perlu digenerate ulang. Participant dan pendaftaran tidak akan dihapus.",
+        "Perubahan format akan membuat bracket perlu digenerate ulang. Participant dan pendaftaran tidak akan dihapus. Jadwal yang belum memiliki hasil akan dibuat ulang.",
       )
-    ) {
+    )
       return;
-    }
     setBusy(true);
     setPreview(null);
     try {
@@ -1437,6 +1535,7 @@ function FormatTab({ data }: { data: TournamentData }) {
         formatPreset: preset,
         groupCount,
         topN,
+        advancementMode,
         bestOf,
         seedingMethod: seedingMethod as "standings" | "snake" | "manual",
         thirdPlace,
@@ -1452,7 +1551,8 @@ function FormatTab({ data }: { data: TournamentData }) {
               }))
             : undefined,
       });
-      toast.success("Format draft disimpan.");
+      setPreview(null);
+      toast.success("Format disimpan.");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menyimpan format."));
     } finally {
@@ -1559,19 +1659,67 @@ function FormatTab({ data }: { data: TournamentData }) {
 
   async function confirmAdvancement() {
     if (!completedRoundRobin || !advancement) return;
+    if (!window.confirm("Konfirmasi qualifier dan lanjutkan ke review Stage 2?")) return;
     setBusy(true);
     try {
+      const automatic = new Set<string>(advancement.qualifierIds);
+      const selectedQualifierIds = [...manualQualifiers];
+      const qualifierOverride =
+        selectedQualifierIds.length !== automatic.size ||
+        selectedQualifierIds.some((participantId) => !automatic.has(participantId));
       await confirmTournamentAdvancement({
         tournamentId: data.tournament._id,
         stageId: completedRoundRobin._id,
         expectedRevision: data.tournament.revision,
         manualQualifierIds:
-          !advancement.canAdvance || seedingMethod === "manual" ? manualSeedOrder : undefined,
+          !advancement.canAdvance || qualifierOverride ? selectedQualifierIds : undefined,
+        manualSeedOrder: seedingMethod === "manual" ? manualSeedOrder : undefined,
       });
       toast.success("Qualifier dikonfirmasi. Preview stage berikutnya sekarang tersedia.");
       setAdvancement(null);
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal confirm qualifier."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveParticipant(participantId: string, group: string) {
+    if (!groupEditStage || groupEditLocked) return;
+    const groupByParticipant = new Map<string, string>(
+      groupPreview.flatMap((candidate: any) =>
+        candidate.participantIds.map((id: string) => [String(id), candidate.name] as const),
+      ),
+    );
+    const currentGroup = groupByParticipant.get(participantId);
+    groupByParticipant.set(participantId, group);
+    if (currentGroup && currentGroup !== group) {
+      const currentMembers = selectedParticipants.filter(
+        (participant) => groupByParticipant.get(participant._id) === currentGroup,
+      );
+      if (currentMembers.length < 2) {
+        const swap = selectedParticipants.find(
+          (participant) =>
+            participant._id !== participantId && groupByParticipant.get(participant._id) === group,
+        );
+        if (swap) groupByParticipant.set(swap._id, currentGroup);
+      }
+    }
+    setBusy(true);
+    try {
+      await updateTournamentGroupAssignments({
+        tournamentId: data.tournament._id,
+        stageId: groupEditStage._id,
+        expectedRevision: data.tournament.revision,
+        assignments: selectedParticipants.map((participant) => ({
+          participantId: participant._id,
+          group: groupByParticipant.get(participant._id) ?? group,
+        })),
+      });
+      setPreview(null);
+      toast.success("Pembagian group diperbarui.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memperbarui group."));
     } finally {
       setBusy(false);
     }
@@ -1607,7 +1755,11 @@ function FormatTab({ data }: { data: TournamentData }) {
               min={1}
               value={groupCount}
               disabled={topologyLocked}
-              onChange={(event) => setGroupCount(Number(event.target.value))}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setGroupCount(next);
+                setAdvancementMode(next > 1 ? "per_group" : "overall");
+              }}
             />
           </Field>
           <Field label="Top N">
@@ -1618,6 +1770,18 @@ function FormatTab({ data }: { data: TournamentData }) {
               disabled={topologyLocked}
               onChange={(event) => setTopN(Number(event.target.value))}
             />
+          </Field>
+          <Field label="Qualification mode">
+            <SoftSelect
+              value={advancementMode}
+              onValueChange={(value) => setAdvancementMode(value as "overall" | "per_group")}
+              disabled={topologyLocked}
+            >
+              <SoftSelectItem value="per_group">Top N per group</SoftSelectItem>
+              <SoftSelectItem value="overall" disabled={groupCount > 1}>
+                Top N overall{groupCount > 1 ? " (1 group only)" : ""}
+              </SoftSelectItem>
+            </SoftSelect>
           </Field>
           <Field label="Best-of">
             <Input
@@ -1659,6 +1823,28 @@ function FormatTab({ data }: { data: TournamentData }) {
             />
             Third-place match (Single Elimination)
           </label>
+        </div>
+
+        <div className="mt-4 rounded-xl bg-[var(--surface-frame)] p-4 text-sm">
+          <p className="font-semibold">Format consequence</p>
+          <p className="mt-1 text-[var(--ink-muted)]">
+            {selectedCount} team · {groupCount} grup · {groupSizes.join("/")} team/grup ·{" "}
+            {expectedRoundRobinMatches} pertandingan Round Robin ·{" "}
+            {advancementMode === "per_group" ? `Top ${topN}/grup` : `Top ${topN} overall`} →{" "}
+            {expectedQualifierCount} team playoff · {expectedPlayoffByes} BYE
+          </p>
+          {groupCount === 1 && selectedCount >= 16 && (
+            <p className="mt-2 text-amber-700">
+              {selectedCount} team dalam 1 grup akan menghasilkan {expectedRoundRobinMatches}{" "}
+              pertandingan Round Robin.
+            </p>
+          )}
+          {selectedCount >= 8 && groupCount === 1 && (
+            <p className="mt-2 text-[var(--ink-muted)]">
+              Rekomendasi: {Math.max(2, Math.ceil(selectedCount / 4))} grup × sekitar 4 team. Ini
+              hanya rekomendasi; admin tetap dapat memilih konfigurasi lain.
+            </p>
+          )}
         </div>
 
         {preset === "custom" && (
@@ -1723,11 +1909,14 @@ function FormatTab({ data }: { data: TournamentData }) {
         )}
 
         <div className="mt-5 flex flex-col-reverse gap-2 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+          {!formatDirty && (
+            <p className="self-center text-sm text-[var(--ink-muted)]">Format tersimpan</p>
+          )}
           <Button variant="outline" onClick={runPreview} disabled={busy || !stageToPreview}>
-            Preview
+            Preview Format
           </Button>
-          <Button onClick={save} disabled={busy || topologyLocked}>
-            <Save /> Simpan Draft
+          <Button onClick={save} disabled={busy || topologyLocked || !formatDirty}>
+            <Save /> Simpan Format
           </Button>
         </div>
       </section>
@@ -1749,6 +1938,59 @@ function FormatTab({ data }: { data: TournamentData }) {
           </div>
         ))}
       </section>
+
+      {groupEditStage && groupEditStage.config.groupCount > 1 && (
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-semibold">Group Review</h2>
+              <p className="mt-1 text-sm text-[var(--ink-muted)]">
+                {groupAssignmentLabel}. Admin dapat memindahkan team sebelum Stage 1 memiliki hasil.
+              </p>
+            </div>
+            {groupEditLocked && <Badge variant="outline">Terkunci setelah hasil</Badge>}
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {groupPreview.map((group: any) => (
+              <article key={group.name} className="rounded-xl border border-[var(--line)] p-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold">Group {group.name}</h3>
+                  <span className="text-xs text-[var(--ink-muted)]">
+                    {group.participantIds.length} team
+                  </span>
+                </div>
+                <ul className="mt-3 space-y-2">
+                  {group.participantIds.map((participantId: string) => (
+                    <li
+                      key={participantId}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-frame)] px-2 py-2 text-sm"
+                    >
+                      <span className="min-w-0 truncate">
+                        {participantName(data, participantId)}
+                      </span>
+                      <select
+                        className="min-h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-xs"
+                        value={group.name}
+                        disabled={busy || groupEditLocked}
+                        aria-label={`Group ${participantName(data, participantId)}`}
+                        onChange={(event) =>
+                          void moveParticipant(participantId, event.target.value)
+                        }
+                      >
+                        {groupPreview.map((option: any) => (
+                          <option key={option.name} value={option.name}>
+                            Group {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="font-semibold">Stage Timeline</h2>
@@ -1805,7 +2047,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                     busy || (participantMode === "team" && !data.teamReadiness?.canGenerateBracket)
                   }
                 >
-                  Generate Bracket
+                  {stage.order === 1 ? "Generate Stage 1" : "Generate Stage 2"}
                 </Button>
               )}
               {stage.status === "ready" && (
@@ -1921,6 +2163,12 @@ function FormatTab({ data }: { data: TournamentData }) {
           </div>
           {advancement && (
             <div className="mt-4">
+              <p className="mb-3 rounded-xl bg-[var(--surface-frame)] p-3 text-sm font-semibold">
+                {advancement.requiredQualifierCount} Team Qualified ·{" "}
+                {completedRoundRobin.config.advancement?.mode === "per_group"
+                  ? `Top ${completedRoundRobin.config.advancement.topN} per group`
+                  : `Top ${completedRoundRobin.config.advancement?.topN} overall`}
+              </p>
               {advancement.unresolvedParticipantIds.length > 0 && (
                 <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   Manual resolution required. Pilih tepat {advancement.requiredQualifierCount}{" "}
@@ -1947,7 +2195,7 @@ function FormatTab({ data }: { data: TournamentData }) {
                           <input
                             type="checkbox"
                             checked={manualQualifiers.has(row.participantId)}
-                            disabled={advancement.canAdvance}
+                            disabled={busy}
                             onChange={() => {
                               const next = toggleSet(manualQualifiers, row.participantId);
                               setManualQualifiers(next);
@@ -2216,16 +2464,16 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
         warnings: string[];
         previewToken: string;
         counts: {
-          registrations: number;
+          preservedRegistrations: number;
           tournamentParticipants: number;
           teamInstances: number;
           rosterMemberships: number;
           tournamentStages: number;
           tournamentMatches: number;
-          legacyBrackets: number;
-          legacyBracketMatches: number;
           results: number;
         };
+        willDelete: Record<string, number>;
+        preserved: Record<string, number>;
       }
     | undefined;
 
@@ -2267,13 +2515,13 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
   async function permanentDelete() {
     if (!deletePreview?.canDelete) return;
     const confirmation = window.prompt(
-      `Hapus room "${data.room.title}" secara permanen? Data setup yang terkait tidak dapat dipulihkan. Ketik kode room: ${data.room.roomCode}`,
+      `Hapus Tournament Instance "${data.tournament.name}"? Registration Room dan pendaftar tetap disimpan. Ketik kode room: ${data.room.roomCode}`,
     );
     if (confirmation?.trim() !== data.room.roomCode) return;
     setBusy(true);
     try {
       await deleteTournamentRoom(data.tournament._id, deletePreview.previewToken);
-      toast.success("Tournament room dihapus permanen.");
+      toast.success("Tournament instance dihapus. Room dan registration tetap disimpan.");
       window.location.assign("/admin/tournaments");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menghapus tournament room."));
@@ -2346,27 +2594,31 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
       <section className="rounded-2xl border border-destructive/30 bg-[var(--surface)] p-5">
         <h2 className="font-semibold text-destructive">Danger Zone</h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Archive menyimpan data. Hapus permanen hanya tersedia untuk room tanpa hasil kompetitif.
+          Archive menyimpan data. Hapus permanen hanya menghapus Tournament Instance tanpa menghapus
+          Registration Room atau pendaftar.
         </p>
-        <div className="mt-4 border-t border-[var(--line)] pt-4">
-          <Button
-            variant="destructive"
-            onClick={archive}
-            disabled={busy || data.tournament.status === "archived"}
-          >
-            <Archive /> Archive Tournament
-          </Button>
-        </div>
+        {data.tournament.status !== "archived" && (
+          <div className="mt-4 border-t border-[var(--line)] pt-4">
+            <Button variant="destructive" onClick={archive} disabled={busy}>
+              <Archive /> Archive Tournament Instance
+            </Button>
+          </div>
+        )}
         {deletePreview?.counts && (
           <div className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">
             <p className="font-semibold">Preview penghapusan</p>
+            <p className="mt-1 font-medium">Akan dihapus</p>
             <p className="mt-1 text-[var(--ink-muted)]">
-              {deletePreview.counts.registrations} registration ·{" "}
-              {deletePreview.counts.tournamentParticipants} participant ·{" "}
+              Tournament · {deletePreview.counts.tournamentParticipants} participant ·{" "}
               {deletePreview.counts.teamInstances} team · {deletePreview.counts.rosterMemberships}{" "}
               roster member · {deletePreview.counts.tournamentStages} stage ·{" "}
-              {deletePreview.counts.tournamentMatches + deletePreview.counts.legacyBracketMatches}{" "}
-              match
+              {deletePreview.counts.tournamentMatches} match
+            </p>
+            <p className="mt-3 font-medium">Tetap disimpan</p>
+            <p className="mt-1 text-[var(--ink-muted)]">
+              Registration Room · {deletePreview.preserved.registrations} pendaftar ·{" "}
+              {deletePreview.preserved.memberProfiles} member profiles ·{" "}
+              {deletePreview.preserved.globalTeamCatalog} global Team Catalog
             </p>
             {deletePreview.blockers.length > 0 ? (
               <p className="mt-3 text-destructive">{deletePreview.blockers[0]}</p>
