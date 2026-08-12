@@ -226,6 +226,15 @@ function activeRoomTeamName(player: any): string | undefined {
   return player.teamName?.trim() || player.registeredTeamName?.trim() || undefined;
 }
 
+function safeTournamentRosterMember(player: any) {
+  return {
+    displayName: player.name?.trim() || player.nickname?.trim() || "Member PLP",
+    nickname: player.nickname?.trim() || "",
+    primaryRole: player.assignedRole?.trim() || player.mainRole?.trim() || "",
+    secondaryRole: player.secondaryRole?.trim() || "",
+  };
+}
+
 function teamRoster(roomPlayers: any[], sourceTeamName: string): any[] {
   const key = sourceTeamName.trim().toLowerCase();
   return roomPlayers
@@ -916,6 +925,18 @@ export const getAdmin = query({
           })),
         })),
     });
+    const roomPlayerById = new Map(roomPlayers.map((player: any) => [String(player._id), player]));
+    const selectedRosterPlayerIds = new Set(
+      teamRows.filter((row) => row.status === "selected").flatMap((row) => row.rosterPlayerIds),
+    );
+    const unassignedMembers = roomPlayers
+      .filter(
+        (player: any) =>
+          player.isValid !== false &&
+          !["Batal", "No-show", "Cadangan"].includes(player.status) &&
+          !selectedRosterPlayerIds.has(String(player._id)),
+      )
+      .map(safeTournamentRosterMember);
     const teamIdentityByParticipantId = new Map(
       participants.map((participant: any) => [
         String(participant._id),
@@ -1010,7 +1031,7 @@ export const getAdmin = query({
         ),
       })),
       startReadiness: readiness,
-      teamReadiness: rosterReadiness,
+      teamReadiness: rosterReadiness ? { ...rosterReadiness, unassignedMembers } : rosterReadiness,
       standings,
       registration: registrationProjection(room),
       activity,
@@ -1041,7 +1062,10 @@ export const getAdmin = query({
                 name: row.displayName,
                 sourceTeamName: row.sourceTeamName,
                 memberCount: row.rosterCount,
-                rosterPlayerIds: row.rosterPlayerIds,
+                roster: row.rosterPlayerIds.flatMap((playerId) => {
+                  const player = roomPlayerById.get(String(playerId));
+                  return player ? [safeTournamentRosterMember(player)] : [];
+                }),
                 readiness: row.readiness,
                 status: row.status,
                 seed: row.seed,
@@ -1727,6 +1751,7 @@ export const generateTeams = mutation({
   args: {
     adminToken: v.string(),
     tournamentId: v.id("tournaments"),
+    regenerate: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -1748,8 +1773,20 @@ export const generateTeams = mutation({
     const roomPlayers = await listRoomPlayers(ctx, room);
     const existing = await listParticipants(ctx, tournament._id);
     const existingTeams = existing.filter((participant: any) => participant.sourceType === "team");
-    if (existingTeams.some((participant: any) => participant.status === "selected")) {
+    if (
+      existingTeams.some((participant: any) => participant.status === "selected") &&
+      !args.regenerate
+    ) {
       throw new ConvexError("Team sudah tersedia. Gunakan Review Team untuk memeriksanya.");
+    }
+    if (args.regenerate) {
+      const matches = await ctx.db
+        .query("tournamentMatches")
+        .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
+        .collect();
+      if (matches.length > 0) {
+        throw new ConvexError("Hapus atau selesaikan draft bracket sebelum regenerate team.");
+      }
     }
 
     const selectedPlayerIds = new Set(

@@ -100,9 +100,10 @@ export async function regenerateTeamNames(tournamentId: string) {
   });
 }
 
-export async function generateTournamentTeams(tournamentId: string) {
+export async function generateTournamentTeams(tournamentId: string, regenerate = false) {
   return await adminMutation(api.tournaments.generateTeams, {
     tournamentId: tournamentId as Id<"tournaments">,
+    regenerate,
   });
 }
 

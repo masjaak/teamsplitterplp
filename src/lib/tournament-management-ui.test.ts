@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
+const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
 
 describe("dedicated Tournament Management information architecture", () => {
   it("registers the dedicated navigation item and routes", () => {
@@ -46,6 +47,24 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("Round {round}");
     expect(detail).toContain("Hapus Permanen");
     expect(detail).toContain("previewPermanentDelete");
+  });
+
+  it("exposes canonical Team Review search, roster expansion, and unassigned state", () => {
+    expect(detail).toContain("expandedTeams");
+    expect(detail).toContain("Cari team atau member");
+    expect(detail).toContain("Belum Masuk Team");
+    expect(detail).toContain("roster");
+    expect(detail).toContain("aria-expanded={isExpanded}");
+    expect(detail).toContain("Complete");
+    expect(detail).toContain("Incomplete");
+    expect(detail).toContain("Regenerate Team");
+    expect(detail).toContain("Assignment player dan team dapat berubah");
+  });
+
+  it("does not make persisted team generation require another participant save", () => {
+    expect(detail).toContain("selectionEdited");
+    expect(detail).toContain("Review Team");
+    expect(detail).not.toContain("Regenerate Nama Team");
   });
 
   it("reuses the canonical 44px Button contract", () => {

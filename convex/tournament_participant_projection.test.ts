@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { BRANDED_TEAMS } from "../src/lib/branded-teams";
 import {
   projectTeamParticipantRows,
   resolveRoomTournamentEntrants,
@@ -160,6 +161,141 @@ describe("team participant projection", () => {
       incompleteTeamCount: 0,
       unassignedEligibleCount: 0,
     });
+  }, 30_000);
+
+  it("projects a production-shaped canonical Team Review without exposing roster ids", async () => {
+    const t = convexTest(schema, convexModules);
+    const fixture = await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("adminSessions", {
+        token: "team-review-admin",
+        label: "Team Review QA",
+        expiresAt: now + 86_400_000,
+        createdAt: now,
+      });
+      const roomId = await ctx.db.insert("rooms", {
+        roomCode: "team-review-room",
+        title: "Team Review Room",
+        status: "Closed",
+        registrationState: "closed",
+        registrationClosedReason: "manual",
+        matchTime: "14.00",
+        registrationDeadline: "13.00",
+        maxPlayers: 160,
+        closedMessage: "Closed",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const tournamentId = await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Team Review Fixture",
+        participantMode: "team",
+        teamSize: 5,
+        formatPreset: "single_elimination",
+        status: "registration_closed",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "Team Review QA",
+        updatedBy: "Team Review QA",
+      });
+      const roles = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"];
+      const playerIds = [];
+      for (let index = 0; index < 160; index++) {
+        playerIds.push(
+          await ctx.db.insert("players", {
+            roomId,
+            roomCode: "team-review-room",
+            name: `Player ${index + 1}`,
+            nickname: `Nick ${index + 1}`,
+            mainRole: roles[index % roles.length],
+            secondaryRole: "Flex",
+            rank: "Mythic",
+            status: "Ready",
+            isValid: true,
+            createdAt: now + index,
+            updatedAt: now,
+          }),
+        );
+      }
+      for (let teamIndex = 0; teamIndex < 32; teamIndex++) {
+        const identity = BRANDED_TEAMS[teamIndex];
+        await ctx.db.insert("tournamentParticipants", {
+          tournamentId,
+          sourceType: "team",
+          sourceTeamName: identity.name,
+          displayName: identity.name,
+          catalogIdentity: {
+            key: identity.key,
+            name: identity.name,
+            code: identity.code,
+            accent: identity.accent,
+            logoSrc: identity.logoSrc,
+          },
+          rosterPlayerIds: playerIds.slice(teamIndex * 5, teamIndex * 5 + 5),
+          status: "selected",
+          seed: teamIndex + 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      return { tournamentId };
+    });
+
+    const detail = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: "team-review-admin",
+      tournamentId: fixture.tournamentId,
+    });
+    const teams = detail.teamCandidates as Array<{
+      name: string;
+      logoSrc?: string;
+      memberCount: number;
+      roster: Array<{
+        displayName: string;
+        nickname: string;
+        primaryRole: string;
+        secondaryRole: string;
+      }>;
+    }>;
+
+    expect(teams).toHaveLength(32);
+    expect(teams.reduce((total, team) => total + team.memberCount, 0)).toBe(160);
+    expect(teams.every((team) => team.roster.length === 5)).toBe(true);
+    expect(
+      new Set(teams.flatMap((team) => team.roster.map((member) => member.displayName))).size,
+    ).toBe(160);
+    expect(teams[0]).toMatchObject({
+      name: BRANDED_TEAMS[0].name,
+      logoSrc: BRANDED_TEAMS[0].logoSrc,
+    });
+    expect(teams[0].roster[0]).toEqual({
+      displayName: "Player 1",
+      nickname: "Nick 1",
+      primaryRole: "Roamer",
+      secondaryRole: "Flex",
+    });
+    expect(JSON.stringify(teams)).not.toContain("rosterPlayerIds");
+    expect(detail.teamReadiness).toMatchObject({
+      selectedTeamCount: 32,
+      assignedUniqueParticipantCount: 160,
+      completeTeamCount: 32,
+      incompleteTeamCount: 0,
+      unassignedEligibleCount: 0,
+    });
+
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: "team-review-admin",
+      tournamentId: fixture.tournamentId,
+      regenerate: true,
+    });
+    const afterRegeneration = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: "team-review-admin",
+      tournamentId: fixture.tournamentId,
+    });
+    expect(afterRegeneration.teamCandidates).toHaveLength(32);
+    expect(afterRegeneration.teamCandidates.every((team: any) => team.roster.length === 5)).toBe(
+      true,
+    );
   }, 30_000);
 
   it("keeps mixed legacy and current room registrations visible after registration closes", async () => {
