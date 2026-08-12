@@ -12,6 +12,7 @@
 
 import type { BracketMatchRow } from "./brackets";
 import type { Player } from "./players";
+import type { TeamIdentity } from "./branded-teams";
 
 export type MatchNodeKind = "bye" | "upcoming" | "finished";
 export type MatchNodeSide = "A" | "B";
@@ -23,10 +24,13 @@ export type MatchNodeView = {
   kind: MatchNodeKind;
   teamAName: string;
   teamBName: string;
+  teamAIdentity?: TeamIdentity;
+  teamBIdentity?: TeamIdentity;
   avatarAUrl: string | null;
   avatarBUrl: string | null;
   /** Bye-team display name when kind === "bye". Empty otherwise. */
   byeTeamName: string;
+  byeTeamIdentity?: TeamIdentity;
   byeAvatarUrl: string | null;
   /** "2 – 1" when finished, null otherwise. */
   scoreLabel: string | null;
@@ -77,9 +81,12 @@ export function getMatchNodeView(match: BracketMatchRow, players: Player[]): Mat
     kind,
     teamAName,
     teamBName,
+    teamAIdentity: match.teamAIdentity,
+    teamBIdentity: match.teamBIdentity,
     avatarAUrl: avatarFor(teamAName),
     avatarBUrl: avatarFor(teamBName),
     byeTeamName,
+    byeTeamIdentity: match.byeTeamIdentity,
     byeAvatarUrl: avatarFor(byeTeamName),
     scoreLabel,
     winnerSide,

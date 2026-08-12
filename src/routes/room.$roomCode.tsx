@@ -725,21 +725,43 @@ function RoomFormInner() {
 type ParticipationView = {
   isLoggedIn: boolean;
   memberProfile: {
-    _id: string;
     whatsappName: string;
     ingameNickname: string;
     mainRole: string;
     currentRank: string;
   } | null;
-  participant: ConvexPlayerRow | null;
+  participant: { isValid: boolean } | null;
   preferredTeammates: MemberPickerOption[];
   assignedTeam: string | null;
+  team: TournamentTeamAssignmentView | null;
+  tournamentId?: string;
+  tournamentMode: "individual" | "team" | null;
   participationMode: "solo" | "party" | null;
   status: "guest" | "missing_profile" | "not_joined" | "joined" | "assigned" | "cancelled";
   canEdit: boolean;
   canLeave: boolean;
   /** Effective server-owned setting; undefined => fail-closed (solo only). */
   teamJoinEnabled?: boolean;
+};
+
+type TournamentTeamIdentityView = {
+  key: string;
+  name: string;
+  code: string;
+  accent: string;
+  logoSrc: string;
+};
+
+type TournamentTeamAssignmentView = {
+  tournamentId: string;
+  roomId: string;
+  teamId: string;
+  teamName: string;
+  catalogIdentity?: TournamentTeamIdentityView;
+  rosterCount: number;
+  teamSize: number;
+  rosterReady: boolean;
+  roster: Array<{ displayName: string; isCurrentMember: boolean }>;
 };
 
 type MemberPickerOption = {
@@ -781,6 +803,8 @@ function TournamentParticipationCard({
     participant: null,
     preferredTeammates: [],
     assignedTeam: null,
+    team: null,
+    tournamentMode: null,
     participationMode: null,
     status: "guest",
     canEdit: false,
@@ -953,21 +977,50 @@ function TournamentParticipationCard({
   }
 
   if (teamLocked) {
+    const teamIdentity =
+      participationView.team?.catalogIdentity ??
+      participationView.team?.teamName ??
+      participationView.assignedTeam ??
+      "Team";
     return (
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Masuk Turney</p>
-        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Team Lu Sudah Dibentuk</h2>
+        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Team Kamu</h2>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Tinggal siap-siap match pak. Kalau mau ubah, hubungi admin.
         </p>
         <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
           <div className="flex items-center gap-3">
-            <TeamLogo team={participationView.assignedTeam ?? "Team"} size="md" />
+            <TeamLogo team={teamIdentity} size="md" />
             <div>
-              <p className="text-xs text-[var(--ink-muted)]">Team</p>
-              <p className="font-bold text-[var(--ink)]">{participationView.assignedTeam}</p>
+              <p className="text-xs text-[var(--ink-muted)]">Nama Team</p>
+              <p className="font-bold text-[var(--ink)]">
+                {participationView.team?.teamName ?? participationView.assignedTeam}
+              </p>
+              {participationView.team && (
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  {participationView.team.rosterCount}/{participationView.team.teamSize} member
+                </p>
+              )}
             </div>
           </div>
+          {participationView.team && (
+            <div className="mt-4 border-t border-[var(--line)] pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                Roster Team
+              </p>
+              <ul className="mt-2 space-y-1 text-sm text-[var(--ink-secondary)]">
+                {participationView.team.roster.map((member) => (
+                  <li key={`${member.displayName}-${member.isCurrentMember ? "me" : "member"}`}>
+                    {member.displayName}
+                    {member.isCurrentMember && (
+                      <span className="ml-2 text-xs font-semibold text-[var(--action)]">Kamu</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
           <a href="#daftar-player" className="soft-button-secondary inline-flex justify-center">
@@ -1003,7 +1056,9 @@ function TournamentParticipationCard({
         {partyMode
           ? "Admin/system bakal coba masukin lu bareng pilihan temen di bawah."
           : joined
-            ? "Nanti admin/system bakal assign team. Pantau jadwal dan notif turney ya pak."
+            ? participationView.tournamentMode === "team" && !participationView.team
+              ? "Team sedang disiapkan oleh admin."
+              : "Nanti admin/system bakal assign team. Pantau jadwal dan notif turney ya pak."
             : cancelled
               ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"
               : teamJoinAllowed
@@ -1909,7 +1964,33 @@ function TournamentMemberBracketSection({ data }: { data: MemberTournamentBracke
   const participantNames = new Map(
     data.participants.map((participant) => [participant._id, participant.displayName]),
   );
-  const bracketRows = tournamentMatchesToBracketRows(matches, participantNames);
+  const participantIdentities = new Map(
+    data.participants.map((participant) => [participant._id, participant.teamIdentity]),
+  );
+  const participantById = new Map(
+    data.participants.map((participant) => [participant._id, participant]),
+  );
+  const participantLabel = (participantId?: string | null) => {
+    const participant = participantId ? participantById.get(participantId) : undefined;
+    const displayName = participant?.displayName ?? "TBD / BYE";
+    if (data.tournament.participantMode !== "team" || !participant) {
+      return <span className="truncate">{displayName}</span>;
+    }
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <TeamLogo team={participant.teamIdentity ?? displayName} size="sm" />
+        <span className="truncate">{displayName}</span>
+      </span>
+    );
+  };
+  const bracketRows = tournamentMatchesToBracketRows(
+    matches,
+    participantNames,
+    participantIdentities,
+  );
+  const participantIdsByMatchId = new Map(
+    matches.map((match) => [match._id, { a: match.participantAId, b: match.participantBId }]),
+  );
   const players = tournamentParticipantsToPlayers(data.participants);
   const elimination = stage.type === "single_elimination" || stage.type === "double_elimination";
 
@@ -1952,19 +2033,25 @@ function TournamentMemberBracketSection({ data }: { data: MemberTournamentBracke
         </div>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {bracketRows.map((match) => (
-            <article key={match._id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
-              <p className="text-xs text-[var(--ink-muted)]">
-                Round {match.round} · Match {match.matchNumber} · {match.status}
-              </p>
-              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
-                <span className="truncate">{match.teamAName || "TBD / BYE"}</span>
-                <strong className="text-right">{match.teamAScore ?? "—"}</strong>
-                <span className="truncate">{match.teamBName || "TBD / BYE"}</span>
-                <strong className="text-right">{match.teamBScore ?? "—"}</strong>
-              </div>
-            </article>
-          ))}
+          {bracketRows.map((match) => {
+            const participantIds = participantIdsByMatchId.get(match._id);
+            return (
+              <article
+                key={match._id}
+                className="rounded-xl border border-[var(--line)] p-3 text-sm"
+              >
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Round {match.round} · Match {match.matchNumber} · {match.status}
+                </p>
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
+                  {participantLabel(participantIds?.a)}
+                  <strong className="text-right">{match.teamAScore ?? "—"}</strong>
+                  {participantLabel(participantIds?.b)}
+                  <strong className="text-right">{match.teamBScore ?? "—"}</strong>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
@@ -2263,7 +2350,7 @@ function PublicBracketSectionImpl({
                               className="inline-flex rounded-md p-0.5 align-middle transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
                               title="Lihat lineup tim"
                             >
-                              <TeamBadge team={m.byeTeamName} size="sm" />
+                              <TeamBadge team={m.byeTeamIdentity ?? m.byeTeamName!} size="sm" />
                             </button>
                           )}{" "}
                           <span className="text-xs text-[var(--ink-muted)]">mendapat BYE</span>
@@ -2275,8 +2362,12 @@ function PublicBracketSectionImpl({
                     // can render code (primary) and full name (secondary)
                     // on separate rows without crossing into the "vs"
                     // center cell.
-                    const brandedA = m.teamAName ? findBrandedTeamByName(m.teamAName) : null;
-                    const brandedB = m.teamBName ? findBrandedTeamByName(m.teamBName) : null;
+                    const brandedA = m.teamAName
+                      ? (m.teamAIdentity ?? findBrandedTeamByName(m.teamAName))
+                      : null;
+                    const brandedB = m.teamBName
+                      ? (m.teamBIdentity ?? findBrandedTeamByName(m.teamBName))
+                      : null;
                     const center =
                       m.status === "Finished" && m.winnerTeamName
                         ? `${m.teamAScore ?? 0} – ${m.teamBScore ?? 0}`
@@ -2583,6 +2674,16 @@ function RoundRobinEmbeddedPublic({
   onTeamClick: (teamName: string) => void;
 }) {
   const grouped = useMemo(() => groupByRound(matches), [matches]);
+  const identityByName = useMemo(() => {
+    const identities = new Map<string, NonNullable<BracketMatchRow["teamAIdentity"]>>();
+    for (const match of matches) {
+      if (match.teamAName && match.teamAIdentity)
+        identities.set(match.teamAName, match.teamAIdentity);
+      if (match.teamBName && match.teamBIdentity)
+        identities.set(match.teamBName, match.teamBIdentity);
+    }
+    return identities;
+  }, [matches]);
   return (
     <div className="mt-3 space-y-3">
       <div className="soft-card overflow-x-auto">
@@ -2610,7 +2711,7 @@ function RoundRobinEmbeddedPublic({
                     className="rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
                     title="Lihat lineup tim"
                   >
-                    <TeamBadge team={row.teamName} size="sm" />
+                    <TeamBadge team={identityByName.get(row.teamName) ?? row.teamName} size="sm" />
                   </button>
                 </td>
                 <td className="py-2 pr-3 text-right">{row.played}</td>
@@ -2638,7 +2739,7 @@ function RoundRobinEmbeddedPublic({
                         onClick={() => onTeamClick(m.teamAName!)}
                         className="min-w-0 rounded-md p-0.5 transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
                       >
-                        <TeamBadge team={m.teamAName} size="sm" />
+                        <TeamBadge team={m.teamAIdentity ?? m.teamAName!} size="sm" />
                       </button>
                     ) : (
                       <span className="text-[var(--ink-muted)]">—</span>
@@ -2654,7 +2755,7 @@ function RoundRobinEmbeddedPublic({
                         onClick={() => onTeamClick(m.teamBName!)}
                         className="min-w-0 rounded-md p-0.5 text-right transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40"
                       >
-                        <TeamBadge team={m.teamBName} size="sm" />
+                        <TeamBadge team={m.teamBIdentity ?? m.teamBName!} size="sm" />
                       </button>
                     ) : (
                       <span className="text-right text-[var(--ink-muted)]">—</span>

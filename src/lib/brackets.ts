@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { getConvexClient } from "./convex";
 import { adminMutation } from "./admin-auth";
 import { getTournamentFormat, type TournamentFormat } from "./tournament-format";
+import type { TeamIdentity } from "./branded-teams";
 
 const api = anyApi;
 
@@ -46,11 +47,14 @@ export type BracketMatchRow = {
   matchNumber: number;
   teamAName?: string;
   teamBName?: string;
+  teamAIdentity?: TeamIdentity;
+  teamBIdentity?: TeamIdentity;
   teamAScore?: number;
   teamBScore?: number;
   winnerTeamName?: string;
   loserTeamName?: string;
   byeTeamName?: string;
+  byeTeamIdentity?: TeamIdentity;
   /** Optional MVP. Resolved client-side via the room's player list. */
   mvpPlayerId?: string;
   status: "Upcoming" | "Finished" | "Bye";

@@ -1,5 +1,6 @@
 import type { BracketMatchRow } from "./brackets";
 import type { Player } from "./players";
+import type { TeamIdentity } from "./branded-teams";
 
 export type TournamentMatchProjection = {
   _id: string;
@@ -31,18 +32,27 @@ export type TournamentParticipantProjection = {
   avatarUrl?: string;
   profileUsername?: string;
   identityStatus?: string;
+  teamIdentity?: TeamIdentity;
 };
 
 export function tournamentMatchesToBracketRows(
   matches: TournamentMatchProjection[],
   participantMap: Map<string, string>,
+  participantIdentityMap: Map<string, TeamIdentity | undefined> = new Map(),
 ): BracketMatchRow[] {
   const idByKey = new Map(matches.map((match) => [match.matchKey, match._id]));
   return matches.map((m) => {
     const teamAName = m.participantAId ? (participantMap.get(m.participantAId) ?? "TBD") : "";
     const teamBName = m.participantBId ? (participantMap.get(m.participantBId) ?? "TBD") : "";
+    const teamAIdentity = m.participantAId
+      ? participantIdentityMap.get(m.participantAId)
+      : undefined;
+    const teamBIdentity = m.participantBId
+      ? participantIdentityMap.get(m.participantBId)
+      : undefined;
     const isBye = !m.participantAId || !m.participantBId;
     const advancingName = isBye ? teamAName || teamBName || "Pemain belum ditentukan" : "";
+    const byeTeamIdentity = isBye ? (m.participantAId ? teamAIdentity : teamBIdentity) : undefined;
     const winnerTeamName = m.winnerParticipantId
       ? (participantMap.get(m.winnerParticipantId) ?? undefined)
       : undefined;
@@ -59,11 +69,14 @@ export function tournamentMatchesToBracketRows(
       matchNumber: m.matchNumber,
       teamAName,
       teamBName,
+      teamAIdentity,
+      teamBIdentity,
       teamAScore: m.scoreA,
       teamBScore: m.scoreB,
       winnerTeamName,
       loserTeamName,
       byeTeamName: advancingName,
+      byeTeamIdentity,
       status: isBye ? "Bye" : m.status === "finished" ? "Finished" : "Upcoming",
       nextMatchId: m.nextMatchKey ? idByKey.get(m.nextMatchKey) : undefined,
       nextSlot: m.nextSlot ?? undefined,

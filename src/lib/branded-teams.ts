@@ -31,6 +31,8 @@ export type BrandedTeam = {
   logoSrc: string;
 };
 
+export type TeamIdentity = Pick<BrandedTeam, "key" | "name" | "code" | "accent" | "logoSrc">;
+
 function teamSlug(name: string): string {
   return name
     .toLowerCase()

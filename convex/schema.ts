@@ -244,6 +244,17 @@ export default defineSchema({
     avatarUrl: v.optional(v.string()),
     identityStatus: v.optional(v.string()),
     nameSource: v.optional(v.string()), // "registered" | "admin" | "generated"
+    // Atomic team identity snapshot for new canonical team participants.
+    // Legacy rows may omit it and remain readable through a safe fallback.
+    catalogIdentity: v.optional(
+      v.object({
+        key: v.string(),
+        name: v.string(),
+        code: v.string(),
+        accent: v.string(),
+        logoSrc: v.string(),
+      }),
+    ),
     // Tournament-scoped roster snapshot. Legacy room player assignments stay
     // readable, but new tournament generation does not depend on them.
     rosterPlayerIds: v.optional(v.array(v.id("players"))),

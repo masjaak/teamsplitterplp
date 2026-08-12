@@ -59,6 +59,40 @@ describe("tournament runtime UI contract", () => {
     ).not.toThrow();
   });
 
+  it("keeps each canonical team logo attached to its own bracket entrant", () => {
+    const rows = tournamentMatchesToBracketRows(
+      [
+        {
+          _id: "match",
+          stageId: "stage",
+          matchKey: "m1",
+          round: 1,
+          matchNumber: 1,
+          participantAId: "team-a",
+          participantBId: "team-b",
+          status: "scheduled",
+        },
+      ],
+      new Map([
+        ["team-a", "Similar Name"],
+        ["team-b", "Similar Name"],
+      ]),
+      new Map([
+        [
+          "team-a",
+          { key: "a", name: "Similar Name", code: "A", accent: "#111", logoSrc: "/a.png" },
+        ],
+        [
+          "team-b",
+          { key: "b", name: "Similar Name", code: "B", accent: "#222", logoSrc: "/b.png" },
+        ],
+      ]),
+    );
+
+    expect(rows[0].teamAIdentity?.logoSrc).toBe("/a.png");
+    expect(rows[0].teamBIdentity?.logoSrc).toBe("/b.png");
+  });
+
   it("subscribes the member room to the typed canonical bracket query", () => {
     const route = readFileSync("src/routes/room.$roomCode.tsx", "utf8");
     expect(route).toContain("api.tournaments.getPublishedBracketForRoom");

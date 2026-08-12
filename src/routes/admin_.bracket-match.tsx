@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
+import { TeamLogo } from "@/components/ui/team-badge";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import {
@@ -32,6 +33,7 @@ import {
   tournamentMatchesToBracketRows,
   tournamentParticipantsToPlayers,
 } from "@/lib/tournament-bridge";
+import type { TeamIdentity } from "@/lib/branded-teams";
 
 type SourceMode = "tournament" | "legacy";
 
@@ -503,15 +505,29 @@ function TournamentPanel({
     const stageStandings = (detail?.standings ?? []).filter(
       (row: any) => row.stageId === activeStageId,
     );
-    const participantMap = new Map(
-      bracketParticipants.map((p: any) => [p.participantId, p.displayName]),
+    const participantMap = new Map<string, { displayName: string; teamIdentity?: TeamIdentity }>(
+      bracketParticipants.map((p: any) => [p.participantId, p]),
     );
     const nameOf = (match: any, side: "A" | "B") => {
       const resolved = side === "A" ? match.participantA : match.participantB;
       const id = resolved?.participantId ?? match[`participant${side}Id`];
       if (resolved?.displayName) return resolved.displayName;
-      if (id && participantMap.has(id)) return participantMap.get(id);
-      return "BYE";
+      return (id && participantMap.get(id)?.displayName) || "BYE";
+    };
+    const labelOf = (match: any, side: "A" | "B") => {
+      const resolved = side === "A" ? match.participantA : match.participantB;
+      const id = resolved?.participantId ?? match[`participant${side}Id`];
+      const participant = id ? participantMap.get(id) : undefined;
+      const displayName = nameOf(match, side);
+      if (selectedTournament?.participantMode !== "team" || !participant) {
+        return <span className="truncate">{displayName}</span>;
+      }
+      return (
+        <span className="flex min-w-0 items-center gap-2">
+          <TeamLogo team={participant.teamIdentity ?? displayName} size="sm" />
+          <span className="truncate">{displayName}</span>
+        </span>
+      );
     };
     const sortedMatches = [...bracketMatches].sort((a: any, b: any) => {
       const groupDiff = String(a.group ?? "").localeCompare(String(b.group ?? ""));
@@ -573,9 +589,9 @@ function TournamentPanel({
                       {match.matchNumber}
                     </p>
                     <div className="mt-3 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
-                      <span className="truncate">{nameOf(match, "A")}</span>
+                      {labelOf(match, "A")}
                       <strong className="text-right">{match.scoreA ?? "—"}</strong>
-                      <span className="truncate">{nameOf(match, "B")}</span>
+                      {labelOf(match, "B")}
                       <strong className="text-right">{match.scoreB ?? "—"}</strong>
                     </div>
                   </article>
@@ -599,6 +615,9 @@ function TournamentPanel({
     }
     const participantMap = new Map<string, string>(
       bracketParticipants.map((p: any) => [p.participantId, p.displayName]),
+    );
+    const participantIdentityMap = new Map<string, TeamIdentity | undefined>(
+      bracketParticipants.map((p: any) => [p.participantId, p.teamIdentity]),
     );
     const bridgeMatches = bracketMatches.map((m: any) => ({
       _id: m._id,
@@ -630,7 +649,11 @@ function TournamentPanel({
           <span>{selectedTournament.participantMode}</span>
         </div>
         <BracketBoardView
-          matches={tournamentMatchesToBracketRows(bridgeMatches, participantMap)}
+          matches={tournamentMatchesToBracketRows(
+            bridgeMatches,
+            participantMap,
+            participantIdentityMap,
+          )}
           players={tournamentParticipantsToPlayers(bracketParticipants)}
           mode="public"
           entryType={selectedTournament.participantMode}

@@ -12,7 +12,14 @@
 //   lg  48px   admin team cards, expanded roster
 
 import { useState } from "react";
-import { type BrandedTeam, findBrandedTeamByName, getBrandedTeam } from "@/lib/branded-teams";
+import {
+  type BrandedTeam,
+  type TeamIdentity,
+  findBrandedTeamByName,
+  getBrandedTeam,
+} from "@/lib/branded-teams";
+
+type TeamInput = BrandedTeam | TeamIdentity | string | number;
 
 type Size = "sm" | "md" | "lg" | "xl";
 
@@ -28,6 +35,14 @@ const SIZE = {
 
 function cn(...c: Array<string | undefined | false | null>): string {
   return c.filter(Boolean).join(" ");
+}
+
+function normalizeTeam(team: TeamInput): BrandedTeam {
+  if (typeof team === "object") {
+    if ("index" in team) return team;
+    return { ...team, index: 0, slug: team.key, logoFile: "" };
+  }
+  return typeof team === "string" ? findBrandedTeamByName(team) : getBrandedTeam(team);
 }
 
 function TeamLogoInner({ team, size }: { team: BrandedTeam; size: Size }) {
@@ -73,20 +88,9 @@ function TeamLogoInner({ team, size }: { team: BrandedTeam; size: Size }) {
  * to compose its own layout — e.g. compact match cards that render
  * `code` as primary text with the full name as secondary text.
  */
-export function TeamLogo({
-  team,
-  size = "sm",
-}: {
-  team: BrandedTeam | string | number;
-  size?: Size;
-}) {
-  const branded =
-    typeof team === "string"
-      ? findBrandedTeamByName(team)
-      : typeof team === "number"
-        ? getBrandedTeam(team)
-        : team;
-  return <TeamLogoInner team={branded} size={size} />;
+export function TeamLogo({ team, size = "sm" }: { team: TeamInput; size?: Size }) {
+  const branded = normalizeTeam(team);
+  return <TeamLogoInner key={`${branded.key}:${branded.logoSrc}`} team={branded} size={size} />;
 }
 
 /**
@@ -100,22 +104,17 @@ export function TeamBadge({
   showName = true,
 }: {
   /** Pass a BrandedTeam, a team name, or a 1-based team index. */
-  team: BrandedTeam | string | number;
+  team: TeamInput;
   size?: Size;
   className?: string;
   showName?: boolean;
 }) {
-  const branded =
-    typeof team === "string"
-      ? findBrandedTeamByName(team)
-      : typeof team === "number"
-        ? getBrandedTeam(team)
-        : team;
+  const branded = normalizeTeam(team);
   return (
     <span
       className={cn("inline-flex items-center gap-2 align-middle", SIZE[size].label, className)}
     >
-      <TeamLogoInner team={branded} size={size} />
+      <TeamLogoInner key={`${branded.key}:${branded.logoSrc}`} team={branded} size={size} />
       {showName && (
         <span className="font-semibold" style={{ color: "var(--ink)" }}>
           {branded.name}
@@ -138,16 +137,11 @@ export function TeamCodeStack({
   size = "md",
   align = "left",
 }: {
-  team: BrandedTeam | string | number;
+  team: TeamInput;
   size?: Size;
   align?: "left" | "right";
 }) {
-  const branded =
-    typeof team === "string"
-      ? findBrandedTeamByName(team)
-      : typeof team === "number"
-        ? getBrandedTeam(team)
-        : team;
+  const branded = normalizeTeam(team);
   return (
     <span
       className={cn(
@@ -155,7 +149,7 @@ export function TeamCodeStack({
         align === "right" && "flex-row-reverse",
       )}
     >
-      <TeamLogoInner team={branded} size={size} />
+      <TeamLogoInner key={`${branded.key}:${branded.logoSrc}`} team={branded} size={size} />
       <span className={cn("min-w-0 leading-tight", align === "right" ? "text-right" : "text-left")}>
         <span className="block text-base font-bold tracking-tight" style={{ color: "var(--ink)" }}>
           {branded.code}

@@ -37,7 +37,7 @@ import { pairMatchesByNext } from "@/lib/bracket-pairs";
 import { isLegacyBracket } from "@/lib/legacy-bracket";
 import { getEmptySlotLabel } from "@/lib/bracket-slot-label";
 import { formatMatchSchedule, isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
-import { findBrandedTeamByName, type BrandedTeam } from "@/lib/branded-teams";
+import { findBrandedTeamByName, type BrandedTeam, type TeamIdentity } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import type { Player } from "@/lib/players";
 
@@ -331,9 +331,15 @@ function BracketBoardNode({
 }) {
   const isFinished = view.kind === "finished";
   const isBye = view.kind === "bye";
-  const brandedA = view.teamAName ? findBrandedTeamByName(view.teamAName) : null;
-  const brandedB = view.teamBName ? findBrandedTeamByName(view.teamBName) : null;
-  const brandedBye = view.byeTeamName ? findBrandedTeamByName(view.byeTeamName) : null;
+  const brandedA = view.teamAName
+    ? (view.teamAIdentity ?? findBrandedTeamByName(view.teamAName))
+    : null;
+  const brandedB = view.teamBName
+    ? (view.teamBIdentity ?? findBrandedTeamByName(view.teamBName))
+    : null;
+  const brandedBye = view.byeTeamName
+    ? (view.byeTeamIdentity ?? findBrandedTeamByName(view.byeTeamName))
+    : null;
   const [scoreA, scoreB] =
     isFinished && view.scoreLabel ? view.scoreLabel.split(" – ") : [null, null];
 
@@ -552,7 +558,7 @@ function BracketTeamRow({
 }: {
   code: string | null;
   name: string;
-  logo: BrandedTeam | null;
+  logo: BrandedTeam | TeamIdentity | null;
   score: string | null;
   isWinner: boolean;
   feederMatchNumber?: number;

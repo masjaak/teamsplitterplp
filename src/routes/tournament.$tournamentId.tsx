@@ -160,6 +160,7 @@ function PublicTournamentPage() {
                       matches={tournamentMatchesToBracketRows(
                         matches,
                         new Map(data.participants.map((p: any) => [p._id, p.displayName])),
+                        new Map(data.participants.map((p: any) => [p._id, p.teamIdentity])),
                       )}
                       players={tournamentParticipantsToPlayers(data.participants)}
                       mode="public"

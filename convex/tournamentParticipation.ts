@@ -22,8 +22,18 @@ import {
   resolveOwnedRegistrationTransition,
 } from "./room_registration";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
+import { resolveTournamentTeamIdentity } from "./tournamentTeamIdentity";
 
 const MAX_PREFERRED_TEAMMATES = 4;
+
+function memberProfileProjection(profile: any) {
+  return {
+    whatsappName: profile.whatsappName,
+    ingameNickname: profile.ingameNickname,
+    mainRole: profile.mainRole,
+    currentRank: profile.currentRank,
+  };
+}
 
 function normalize(value: string) {
   return value.trim().toLowerCase();
@@ -73,13 +83,77 @@ async function getRoom(ctx: any, roomId: string) {
   return room;
 }
 
-async function findOwnedPlayer(ctx: any, roomId: string, clerkUserId: string) {
-  return await ctx.db
+async function findOwnedPlayer(ctx: any, roomId: string, clerkUserId: string, profileId?: string) {
+  const byClerk = await ctx.db
     .query("players")
     .withIndex("by_roomId_clerkUserId", (q: any) =>
       q.eq("roomId", roomId).eq("clerkUserId", clerkUserId),
     )
     .first();
+  if (byClerk || !profileId) return byClerk;
+  const byProfile = await ctx.db
+    .query("players")
+    .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
+    .collect();
+  return byProfile.find((player: any) => String(player.profileId ?? "") === String(profileId));
+}
+
+async function latestTournamentForRoom(ctx: any, roomId: string) {
+  const tournaments = await ctx.db
+    .query("tournaments")
+    .withIndex("by_roomId", (q: any) => q.eq("roomId", roomId))
+    .collect();
+  return tournaments
+    .filter((tournament: any) => tournament.status !== "archived")
+    .sort((a: any, b: any) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
+}
+
+async function projectMyTournamentTeam(ctx: any, room: any, tournament: any, player: any) {
+  if (!tournament || tournament.participantMode !== "team" || !player) return null;
+  const participants = await ctx.db
+    .query("tournamentParticipants")
+    .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
+    .collect();
+  const team = participants.find(
+    (participant: any) =>
+      participant.sourceType === "team" &&
+      participant.status === "selected" &&
+      (participant.rosterPlayerIds ?? []).some(
+        (playerId: any) => String(playerId) === String(player._id),
+      ),
+  );
+  if (!team) return null;
+
+  const roster = (
+    await Promise.all(
+      (team.rosterPlayerIds ?? []).map(async (playerId: any) => {
+        const rosterPlayer = await ctx.db.get(playerId);
+        if (!rosterPlayer) return null;
+        if (rosterPlayer.roomId !== room._id && rosterPlayer.roomCode !== room.roomCode) {
+          return null;
+        }
+        return {
+          displayName: resolvePublicDisplayName({
+            approvedNickname: rosterPlayer.nickname,
+            legacyDisplayName: rosterPlayer.name,
+          }),
+          isCurrentMember: String(rosterPlayer._id) === String(player._id),
+        };
+      }),
+    )
+  ).filter(Boolean);
+  const catalogIdentity = resolveTournamentTeamIdentity(team);
+  return {
+    tournamentId: String(tournament._id),
+    roomId: String(room._id),
+    teamId: String(team._id),
+    teamName: catalogIdentity?.name ?? team.displayName?.trim() ?? "Team",
+    catalogIdentity,
+    rosterCount: roster.length,
+    teamSize: tournament.teamSize,
+    rosterReady: roster.length >= tournament.teamSize,
+    roster,
+  };
 }
 
 function assertExpectedLifecycle(
@@ -148,16 +222,25 @@ export const getMyTournamentParticipation = query({
   args: { clerkUserId: v.optional(v.string()), roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
+    const memberProfile = memberProfileProjection(profile);
     const room = await ctx.db.get(roomId);
+    const tournament = room ? await latestTournamentForRoom(ctx, roomId) : undefined;
+    const tournamentMode =
+      tournament?.participantMode === "team" || tournament?.participantMode === "individual"
+        ? tournament.participantMode
+        : null;
 
-    const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
+    const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId, profile._id);
     if (!participant) {
       return {
         isLoggedIn: true,
-        memberProfile: profile,
+        memberProfile,
         participant: null,
         preferredTeammates: [],
         assignedTeam: null,
+        team: null,
+        tournamentId: tournament ? String(tournament._id) : undefined,
+        tournamentMode,
         participationMode: null,
         status: "not_joined",
         canEdit: true,
@@ -167,7 +250,8 @@ export const getMyTournamentParticipation = query({
       };
     }
 
-    const assignedTeam = (participant.teamName ?? "").trim() || null;
+    const team = room ? await projectMyTournamentTeam(ctx, room, tournament, participant) : null;
+    const assignedTeam = team?.teamName ?? ((participant.teamName ?? "").trim() || null);
     const active = participant.isValid !== false;
     const preferredTeammates = await hydratePreferredTeammates(
       ctx,
@@ -176,10 +260,13 @@ export const getMyTournamentParticipation = query({
     const mode = participant.participationMode === "party" ? "party" : "solo";
     return {
       isLoggedIn: true,
-      memberProfile: profile,
-      participant,
+      memberProfile,
+      participant: { isValid: participant.isValid },
       preferredTeammates,
       assignedTeam,
+      team,
+      tournamentId: tournament ? String(tournament._id) : undefined,
+      tournamentMode,
       participationMode: mode,
       status: assignedTeam ? "assigned" : active ? "joined" : "cancelled",
       canEdit: active && !assignedTeam,

@@ -43,6 +43,11 @@ import {
   type CompetitiveTeamSourcePlayer,
 } from "./competitive_selection";
 import { loadActiveTeamCatalog } from "./teams";
+import {
+  resolveTournamentTeamIdentity,
+  snapshotTournamentTeamIdentity,
+  type TournamentTeamIdentity,
+} from "./tournamentTeamIdentity";
 
 const MAX_PARTICIPANTS = 256;
 const PARTICIPANT_STATUSES = ["selected", "reserve", "invalid"] as const;
@@ -732,6 +737,7 @@ async function publicProjection(ctx: DbCtx, tournament: any) {
       profileUsername: participantProjections[index].profileUsername,
       avatarUrl: participantProjections[index].avatarUrl,
       identityStatus: participantProjections[index].identityStatus,
+      teamIdentity: participantProjections[index].teamIdentity,
       seed: participant.seed,
       group: participant.group,
       qualifyingRank: participant.qualifyingRank,
@@ -910,6 +916,12 @@ export const getAdmin = query({
           })),
         })),
     });
+    const teamIdentityByParticipantId = new Map(
+      participants.map((participant: any) => [
+        String(participant._id),
+        resolveTournamentTeamIdentity(participant),
+      ]),
+    );
     const projectedRosterByParticipantId = new Map(
       teamRows.map((row) => [row.id, row.rosterPlayerIds]),
     );
@@ -1023,7 +1035,7 @@ export const getAdmin = query({
       teamCandidates:
         teamRows.length > 0
           ? teamRows.map((row) => {
-              const catalogIdentity = findBrandedTeamByName(row.displayName);
+              const catalogIdentity = teamIdentityByParticipantId.get(row.id);
               return {
                 participantId: row.id,
                 name: row.displayName,
@@ -1033,8 +1045,8 @@ export const getAdmin = query({
                 readiness: row.readiness,
                 status: row.status,
                 seed: row.seed,
-                nameSource: catalogIdentity.index > 0 ? "catalog" : "tournament",
-                logoSrc: catalogIdentity.index > 0 ? catalogIdentity.logoSrc : undefined,
+                nameSource: catalogIdentity ? "catalog" : "tournament",
+                logoSrc: catalogIdentity?.logoSrc,
               };
             })
           : [...legacyTeams.values()].sort((a, b) => a.name.localeCompare(b.name)),
@@ -1818,11 +1830,12 @@ export const generateTeams = mutation({
         `Minimal ${tournament.teamSize * 2} peserta eligible untuk membuat dua team penuh.`,
       );
     }
+    const catalog = await loadActiveTeamCatalog(ctx);
     const generated = generateBalancedCompetitiveTeams(sourcePlayers, {
       teamSize: tournament.teamSize,
       includeFlex: true,
       includeWaitlist: false,
-      catalog: await loadActiveTeamCatalog(ctx),
+      catalog,
     });
     const now = Date.now();
     const existingBySource = new Map(
@@ -1839,11 +1852,14 @@ export const generateTeams = mutation({
     }
     for (const team of generated.teams) {
       const key = team.teamName.toLowerCase();
+      const catalogTeam = catalog[team.teamIndex - 1];
+      if (!catalogTeam) throw new ConvexError("Identity catalog team tidak ditemukan.");
       const fields = {
         sourceType: "team",
         sourceTeamName: team.teamName,
         displayName: team.teamName,
         nameSource: "catalog",
+        catalogIdentity: snapshotTournamentTeamIdentity(catalogTeam),
         status: "selected",
         seed: team.teamIndex,
         rosterPlayerIds: team.players.map((player) => player.playerId as Id<"players">),
@@ -2908,6 +2924,7 @@ async function resolveParticipantProjection(
   profileUsername?: string;
   avatarUrl?: string;
   identityStatus?: string;
+  teamIdentity?: TournamentTeamIdentity;
   seed: number | undefined;
   status: string;
 }> {
@@ -2919,6 +2936,8 @@ async function resolveParticipantProjection(
     profileUsername: participant.profileUsername,
     avatarUrl: participant.avatarUrl,
     identityStatus: participant.identityStatus,
+    teamIdentity:
+      participant.sourceType === "team" ? resolveTournamentTeamIdentity(participant) : undefined,
     seed: participant.seed,
     status: participant.status,
   };

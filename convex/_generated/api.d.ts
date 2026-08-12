@@ -86,6 +86,7 @@ import type * as teams from "../teams.js";
 import type * as tournamentParticipantIdentity from "../tournamentParticipantIdentity.js";
 import type * as tournamentParticipation from "../tournamentParticipation.js";
 import type * as tournamentResponses from "../tournamentResponses.js";
+import type * as tournamentTeamIdentity from "../tournamentTeamIdentity.js";
 import type * as tournament_builder_guards from "../tournament_builder_guards.js";
 import type * as tournament_format from "../tournament_format.js";
 import type * as tournament_management_core from "../tournament_management_core.js";
@@ -176,6 +177,7 @@ declare const fullApi: ApiFromModules<{
   tournamentParticipantIdentity: typeof tournamentParticipantIdentity;
   tournamentParticipation: typeof tournamentParticipation;
   tournamentResponses: typeof tournamentResponses;
+  tournamentTeamIdentity: typeof tournamentTeamIdentity;
   tournament_builder_guards: typeof tournament_builder_guards;
   tournament_format: typeof tournament_format;
   tournament_management_core: typeof tournament_management_core;
