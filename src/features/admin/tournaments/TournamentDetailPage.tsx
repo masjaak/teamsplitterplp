@@ -2222,7 +2222,7 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
                   </tbody>
                 </table>
               </div>
-              {advancement.canAdvance && seedingMethod === "manual" && (
+              {seedingMethod === "manual" && (
                 <div className="mt-4 rounded-xl border border-[var(--line)] p-3">
                   <p className="text-sm font-semibold">Urutan seed manual</p>
                   <div className="mt-3 space-y-2">
