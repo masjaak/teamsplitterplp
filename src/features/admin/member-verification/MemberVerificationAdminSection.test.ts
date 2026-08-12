@@ -5,6 +5,11 @@ import { resolve } from "node:path";
 const src = readFileSync(resolve(__dirname, "MemberVerificationAdminSection.tsx"), "utf-8");
 
 describe("MemberVerificationAdminSection", () => {
+  it("renders the server-projected MLBB ID without a client-side mask", () => {
+    expect(src).toContain("row.mlbbIdMasked");
+    expect(src).not.toContain("maskMlbbId");
+  });
+
   it("does not render a separate Needs Completion tab or stat card", () => {
     expect(src).not.toContain('id: "completion"');
     expect(src).not.toContain('label: "Needs Completion"');

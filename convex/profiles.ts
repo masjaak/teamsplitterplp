@@ -515,12 +515,6 @@ function publicSafeAdminProfile(row: ProfileDoc) {
   };
 }
 
-function maskMlbbId(value: string | null | undefined): string {
-  if (!value) return "-";
-  if (value.length <= 4) return "***";
-  return `${value.slice(0, 3)}***${value.slice(-2)}`;
-}
-
 function getVerificationBucketLabels(bucket: AdminVerificationStatus): string[] {
   if (bucket === "needs_update") {
     return ["Needs Update", "Perlu Update Data"];
@@ -614,7 +608,7 @@ function publicSafeMemberVerificationProfile(
     discordUsername: row.discordUsername ?? null,
     whatsappDisplayName: row.whatsappName ?? null,
     mlbbNickname: row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
-    mlbbIdMasked: maskMlbbId(row.mobileLegendId),
+    mlbbIdMasked: row.mobileLegendId || "-",
     mlbbServer: row.mlbbServer ?? null,
     mainRole: row.mainRole ?? null,
     currentRank: row.currentRank ?? null,

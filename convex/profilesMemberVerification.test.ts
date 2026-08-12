@@ -157,6 +157,20 @@ const baseProfile = {
 };
 
 describe("member verification admin dashboard shape", () => {
+  it("returns the exact stored MLBB ID without masking or losing leading zeros", () => {
+    const dashboard = buildMemberVerificationDashboard([
+      {
+        ...baseProfile,
+        mobileLegendId: "00123456",
+      },
+    ] as never);
+    const row = dashboard.needsUpdate[0];
+
+    expect(row).toMatchObject({ mlbbIdMasked: "00123456" });
+    expect(row).not.toHaveProperty("mlbbId");
+    expect(JSON.stringify(row)).not.toContain("***");
+  });
+
   it("uses the exported canonical classifier for legacy field combinations", () => {
     expect(
       classifyMemberVerificationRow({
@@ -214,7 +228,7 @@ describe("member verification admin dashboard shape", () => {
     expect(dashboard.needsUpdate[0]).toMatchObject({
       profileId: "profile_pending",
       memberStatus: "needs_update",
-      mlbbIdMasked: "123***89",
+      mlbbIdMasked: "123456789",
     });
   });
 
@@ -372,7 +386,7 @@ describe("member verification admin dashboard shape", () => {
       profileId: "profile_missing_optional_fields",
       memberStatus: "needs_update",
       discordUsername: null,
-      mlbbIdMasked: "***",
+      mlbbIdMasked: "1",
     });
   });
 
