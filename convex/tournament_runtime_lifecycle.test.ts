@@ -150,7 +150,76 @@ async function seedPublishedTournament(t: ReturnType<typeof createTest>) {
   });
 }
 
+async function seedRoundRobinTournament(t: ReturnType<typeof createTest>) {
+  const seeded = await seedPublishedTournament(t);
+  const stage2Id = await t.run(async (ctx) => {
+    await ctx.db.patch(seeded.tournamentId, { formatPreset: "round_robin_to_single" });
+    await ctx.db.patch(seeded.stageId, {
+      type: "round_robin",
+      name: "Group Round Robin",
+      config: JSON.stringify({
+        groupCount: 2,
+        bestOf: 1,
+        pointsWin: 3,
+        pointsLoss: 0,
+        advancement: { mode: "per_group", topN: 1 },
+      }),
+    });
+    await ctx.db.patch(seeded.participantIds[0], { group: "A" });
+    await ctx.db.patch(seeded.participantIds[3], { group: "A" });
+    await ctx.db.patch(seeded.participantIds[1], { group: "B" });
+    await ctx.db.patch(seeded.participantIds[2], { group: "B" });
+    await ctx.db.patch(seeded.match1, {
+      group: "A",
+      nextMatchKey: undefined,
+      nextSlot: undefined,
+    });
+    await ctx.db.patch(seeded.match2, {
+      group: "B",
+      nextMatchKey: undefined,
+      nextSlot: undefined,
+    });
+    await ctx.db.delete(seeded.finalMatch);
+    return await ctx.db.insert("tournamentStages", {
+      tournamentId: seeded.tournamentId,
+      order: 2,
+      type: "single_elimination",
+      name: "Playoff",
+      status: "configured",
+      config: JSON.stringify({
+        groupCount: 1,
+        bestOf: 1,
+        pointsWin: 3,
+        pointsLoss: 0,
+        seedingMethod: "standings",
+      }),
+      sourceStageId: seeded.stageId,
+      revision: 1,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  });
+  return { ...seeded, stage2Id };
+}
+
 describe("tournament runtime lifecycle recovery", () => {
+  it("exposes correction capability without making finished scores freely editable", () => {
+    expect(
+      resolveMatchScoreCapability("ongoing", "active", {
+        status: "finished",
+        participantAId: "a",
+        participantBId: "b",
+      }),
+    ).toMatchObject({ canEditScore: false, canCorrectScore: true });
+    expect(
+      resolveMatchScoreCapability("ongoing", "completed", {
+        status: "finished",
+        participantAId: "a",
+        participantBId: "b",
+      }),
+    ).toMatchObject({ canEditScore: false, canCorrectScore: true });
+  });
+
   it("recognizes the production-shaped published first stage as start-ready", async () => {
     const t = createTest();
     const seeded = await seedPublishedTournament(t);
@@ -407,6 +476,335 @@ describe("tournament runtime lifecycle recovery", () => {
     expect(state.destination?.participantAId).toBe(seeded.participantIds[3]);
     expect(state.oldWinner?.eliminatedAt).toEqual(expect.any(Number));
     expect(state.newWinner?.eliminatedAt).toBeUndefined();
+  });
+
+  it("corrects a finished result atomically and keeps the match finished", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    await t.mutation(anyApi.tournaments.updateMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.match1,
+      scoreA: 1,
+      scoreB: 0,
+    });
+
+    await expect(
+      t.mutation(anyApi.tournaments.correctMatchResult, {
+        adminToken: "not-admin",
+        matchId: seeded.match1,
+        scoreA: 0,
+        scoreB: 1,
+        reason: "Koreksi hasil dari Matches",
+      }),
+    ).rejects.toThrow("Akses admin ditolak.");
+    await expect(
+      t.mutation(anyApi.tournaments.correctMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: -1,
+        scoreB: 1,
+        reason: "Koreksi hasil dari Matches",
+      }),
+    ).rejects.toThrow("Score harus bilangan non-negatif");
+
+    await t.mutation(anyApi.tournaments.correctMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.match1,
+      scoreA: 0,
+      scoreB: 1,
+      reason: "Koreksi hasil dari Matches",
+    });
+
+    const state = await t.run(async (ctx) => ({
+      match: await ctx.db.get(seeded.match1),
+      audit: await ctx.db
+        .query("auditLogs")
+        .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", seeded.roomId))
+        .order("desc")
+        .first(),
+    }));
+    expect(state.match).toMatchObject({
+      scoreA: 0,
+      scoreB: 1,
+      winnerParticipantId: seeded.participantIds[3],
+      loserParticipantId: seeded.participantIds[0],
+      status: "finished",
+    });
+    expect(state.audit?.action).toBe("tournament.match.correct");
+    expect(state.audit?.before).toContain('"scoreA":1');
+    expect(state.audit?.after).toContain('"scoreB":1');
+  });
+
+  it("corrects a completed final without reopening the tournament and updates champion", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    await t.mutation(anyApi.tournaments.updateMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.finalMatch,
+      scoreA: 1,
+      scoreB: 0,
+    });
+    await t.mutation(anyApi.tournaments.correctMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.finalMatch,
+      scoreA: 0,
+      scoreB: 1,
+      reason: "Koreksi hasil dari Matches",
+    });
+    const state = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(seeded.tournamentId),
+      final: await ctx.db.get(seeded.finalMatch),
+    }));
+    expect(state.tournament).toMatchObject({
+      status: "completed",
+      championParticipantId: seeded.participantIds[1],
+    });
+    expect(state.final).toMatchObject({
+      scoreA: 0,
+      scoreB: 1,
+      winnerParticipantId: seeded.participantIds[1],
+      status: "finished",
+    });
+  });
+
+  it("recalculates only the affected group standings and provisional qualifiers", async () => {
+    const t = createTest();
+    const seeded = await seedRoundRobinTournament(t);
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    const before = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+    });
+    await t.mutation(anyApi.tournaments.correctMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.match1,
+      scoreA: 0,
+      scoreB: 1,
+      reason: "Koreksi hasil dari Matches",
+    });
+    const after = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+    });
+    const beforeGroupB = before.standings.filter((row: { group?: string }) => row.group === "B");
+    const afterGroupB = after.standings.filter((row: { group?: string }) => row.group === "B");
+    expect(
+      after.matches.find((match: { _id: string }) => match._id === seeded.match1),
+    ).toMatchObject({
+      scoreA: 0,
+      scoreB: 1,
+      status: "finished",
+    });
+    expect(after.standings.filter((row: { group?: string }) => row.group === "A")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: seeded.participantIds[3], wins: 1, points: 3 }),
+        expect.objectContaining({ participantId: seeded.participantIds[0], losses: 1, points: 0 }),
+      ]),
+    );
+    expect(afterGroupB).toEqual(beforeGroupB);
+    const advancement = await t.query(anyApi.tournaments.previewAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      stageId: seeded.stageId,
+      expectedRevision: 2,
+    });
+    expect(advancement.qualifierIds).toEqual(
+      expect.arrayContaining([seeded.participantIds[3], seeded.participantIds[1]]),
+    );
+    expect(advancement.qualifierIds).not.toContain(seeded.participantIds[0]);
+  });
+
+  it("allows Round Robin correction when another completed match shares participants", async () => {
+    const t = createTest();
+    const seeded = await seedRoundRobinTournament(t);
+    const extraMatch = await t.run(async (ctx) =>
+      ctx.db.insert("tournamentMatches", {
+        tournamentId: seeded.tournamentId,
+        stageId: seeded.stageId,
+        matchKey: "rr-extra",
+        group: "A",
+        round: 2,
+        matchNumber: 4,
+        participantAId: seeded.participantIds[0],
+        participantBId: seeded.participantIds[3],
+        status: "scheduled",
+        bestOf: 1,
+        revision: 1,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }),
+    );
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2, extraMatch]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    await t.mutation(anyApi.tournaments.correctMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.match1,
+      scoreA: 0,
+      scoreB: 1,
+      reason: "Koreksi hasil dari Matches",
+    });
+    const corrected = await t.run((ctx) => ctx.db.get(seeded.match1));
+    expect(corrected).toMatchObject({ scoreA: 0, scoreB: 1, status: "finished" });
+  });
+
+  it("blocks Round Robin correction after the next stage is ready", async () => {
+    const t = createTest();
+    const seeded = await seedRoundRobinTournament(t);
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    await t.run((ctx) => ctx.db.patch(seeded.stage2Id, { status: "ready" }));
+    await expect(
+      t.mutation(anyApi.tournaments.correctMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: 0,
+        scoreB: 1,
+        reason: "Koreksi hasil dari Matches",
+      }),
+    ).rejects.toThrow("Klasemen sudah digunakan untuk stage berikutnya");
+  });
+
+  it("blocks Round Robin correction after qualifiers are confirmed", async () => {
+    const t = createTest();
+    const seeded = await seedRoundRobinTournament(t);
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    await t.run((ctx) =>
+      ctx.db.patch(seeded.stage2Id, {
+        participantIds: [seeded.participantIds[0], seeded.participantIds[1]],
+      }),
+    );
+    await expect(
+      t.mutation(anyApi.tournaments.correctMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: 0,
+        scoreB: 1,
+        reason: "Koreksi hasil dari Matches",
+      }),
+    ).rejects.toThrow("Klasemen sudah digunakan untuk stage berikutnya");
+  });
+
+  it("blocks a correction whose winner already has a downstream result", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("tournamentMatches", {
+        tournamentId: seeded.tournamentId,
+        stageId: seeded.stageId,
+        matchKey: "se-third-place",
+        bracketSection: "third_place",
+        round: 2,
+        matchNumber: 4,
+        participantAId: seeded.participantIds[1],
+        participantBId: seeded.participantIds[2],
+        status: "scheduled",
+        bestOf: 1,
+        revision: 1,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    for (const matchId of [seeded.match1, seeded.match2]) {
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId,
+        scoreA: 1,
+        scoreB: 0,
+      });
+    }
+    await t.mutation(anyApi.tournaments.updateMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.finalMatch,
+      scoreA: 1,
+      scoreB: 0,
+    });
+    await expect(
+      t.mutation(anyApi.tournaments.correctMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: 0,
+        scoreB: 1,
+        reason: "Koreksi hasil dari Matches",
+      }),
+    ).rejects.toThrow("Reset hasil pertandingan lanjutan terlebih dahulu");
+    const final = await t.run((ctx) => ctx.db.get(seeded.finalMatch));
+    expect(final).toMatchObject({ scoreA: 1, scoreB: 0, status: "finished" });
   });
 
   it("makes a newly published linked-room bracket discoverable without manual sync", async () => {

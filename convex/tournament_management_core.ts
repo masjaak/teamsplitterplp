@@ -234,8 +234,14 @@ export function resolveMatchScoreCapability(
   } else if (!match.participantAId || !match.participantBId) {
     reason = "Participant match belum lengkap.";
   }
+  const canCorrectScore =
+    ["ongoing", "completed"].includes(tournamentState) &&
+    ["active", "completed"].includes(stageState) &&
+    match.status === "finished" &&
+    Boolean(match.participantAId && match.participantBId);
   return {
     canEditScore: reason === undefined,
+    canCorrectScore,
     reason,
     matchState: match.status,
     tournamentState,

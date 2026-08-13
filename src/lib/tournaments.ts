@@ -194,6 +194,19 @@ export async function updateTournamentMatchResult(matchId: string, scoreA: numbe
   });
 }
 
+export async function correctTournamentMatchResult(
+  matchId: string,
+  scoreA: number,
+  scoreB: number,
+) {
+  return await adminMutation(api.tournaments.correctMatchResult, {
+    matchId: matchId as Id<"tournamentMatches">,
+    scoreA,
+    scoreB,
+    reason: "Koreksi hasil dari Matches",
+  });
+}
+
 export async function previewTournamentAdvancement(input: {
   tournamentId: string;
   stageId: string;

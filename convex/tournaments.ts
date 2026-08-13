@@ -2749,8 +2749,19 @@ export const correctMatchResult = mutation({
       throw new ConvexError("Hanya match selesai yang dapat dikoreksi.");
     const tournament = await getTournament(ctx, match.tournamentId);
     const stage = await ctx.db.get(match.stageId);
-    if (!stage || stage.status !== "active" || tournament.status !== "ongoing") {
-      throw new ConvexError("Match hanya dapat dikoreksi pada stage aktif.");
+    const stages = await listStages(ctx, tournament._id);
+    const isFinalStage = stages.at(-1)?._id === stage?._id;
+    if (
+      !stage ||
+      stage.tournamentId !== tournament._id ||
+      !["active", "completed"].includes(stage.status) ||
+      !(tournament.status === "ongoing" || (tournament.status === "completed" && isFinalStage))
+    ) {
+      throw new ConvexError(
+        tournament.status === "completed"
+          ? "Tournament sudah selesai dan hasil stage ini sudah memiliki dampak lanjutan."
+          : "Match hanya dapat dikoreksi pada stage aktif atau stage yang baru selesai.",
+      );
     }
     if (
       !match.participantAId ||
@@ -2773,31 +2784,60 @@ export const correctMatchResult = mutation({
     if (Math.max(args.scoreA, args.scoreB) !== winsNeeded) {
       throw new ConvexError(`Pemenang best-of-${match.bestOf} harus mencapai ${winsNeeded}.`);
     }
+    const newWinnerId = args.scoreA > args.scoreB ? match.participantAId : match.participantBId;
+    const newLoserId = args.scoreA > args.scoreB ? match.participantBId : match.participantAId;
+    if (
+      match.scoreA === args.scoreA &&
+      match.scoreB === args.scoreB &&
+      match.winnerParticipantId === newWinnerId &&
+      match.loserParticipantId === newLoserId
+    ) {
+      return {
+        completed: stage.status === "completed",
+        idempotent: true,
+        winnerParticipantId: newWinnerId,
+      };
+    }
     const downstreamMatches = await ctx.db
       .query("tournamentMatches")
       .withIndex("by_stageId", (q: any) => q.eq("stageId", stage._id))
       .collect();
-    const downstreamConflict = downstreamMatches.filter(
-      (dm: any) =>
-        dm.status === "finished" &&
-        dm.matchKey !== match.matchKey &&
-        (dm.participantAId === match.winnerParticipantId ||
-          dm.participantBId === match.winnerParticipantId ||
-          dm.participantAId === match.loserParticipantId ||
-          dm.participantBId === match.loserParticipantId),
-    );
+    const downstreamConflict =
+      stage.type === "round_robin" ||
+      (newWinnerId === match.winnerParticipantId && newLoserId === match.loserParticipantId)
+        ? []
+        : downstreamMatches.filter(
+            (dm: any) =>
+              dm.status === "finished" &&
+              [match.nextMatchKey, match.loserNextMatchKey].includes(dm.matchKey),
+          );
     if (downstreamConflict.length > 0) {
       throw new ConvexError(
-        "Koreksi tidak dapat dilakukan karena match lanjutan sudah selesai. Selesaikan match lanjutan terlebih dahulu.",
+        "Hasil ini sudah digunakan oleh pertandingan berikutnya yang memiliki skor. Reset hasil pertandingan lanjutan terlebih dahulu sebelum mengubah pemenang.",
       );
     }
+    if (stage.type === "round_robin") {
+      const nextStage = stages.find((candidate: any) => candidate.order === stage.order + 1);
+      if (nextStage) {
+        const nextMatches = await listStageMatches(ctx, nextStage._id);
+        if (
+          ["ready", "published", "active", "completed", "locked"].includes(nextStage.status) ||
+          nextMatches.length > 0 ||
+          (nextStage.participantIds?.length ?? 0) > 0
+        ) {
+          throw new ConvexError(
+            "Klasemen sudah digunakan untuk stage berikutnya. Reset stage berikutnya terlebih dahulu sebelum mengoreksi hasil.",
+          );
+        }
+      }
+    }
     const before = {
+      matchId: String(match._id),
+      matchKey: match.matchKey,
       scoreA: match.scoreA,
       scoreB: match.scoreB,
       winnerParticipantId: match.winnerParticipantId,
     };
-    const newWinnerId = args.scoreA > args.scoreB ? match.participantAId : match.participantBId;
-    const newLoserId = args.scoreA > args.scoreB ? match.participantBId : match.participantAId;
     const now = Date.now();
     for (const edge of [
       {
@@ -2835,6 +2875,12 @@ export const correctMatchResult = mutation({
       await ctx.db.patch(newWinnerId, { eliminatedAt: undefined, updatedAt: now });
       await ctx.db.patch(newLoserId, { eliminatedAt: now, updatedAt: now });
     }
+    if (tournament.status === "completed" && isFinalStage) {
+      await ctx.db.patch(tournament._id, {
+        championParticipantId: newWinnerId,
+        updatedAt: now,
+      });
+    }
     await propagateResolvedMatches(ctx, stage._id);
     const completed = await finishStageWhenSettled(ctx, stage);
     const actor = await canonicalActor(ctx, session);
@@ -2845,12 +2891,16 @@ export const correctMatchResult = mutation({
       action: "tournament.match.correct",
       before: JSON.stringify(before),
       after: JSON.stringify({
+        matchId: String(match._id),
+        matchKey: match.matchKey,
         scoreA: args.scoreA,
         scoreB: args.scoreB,
+        winnerParticipantId: newWinnerId,
+        loserParticipantId: newLoserId,
         reason,
       }),
     });
-    return { completed };
+    return { completed, idempotent: false, winnerParticipantId: newWinnerId };
   },
 });
 

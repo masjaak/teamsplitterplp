@@ -17,8 +17,8 @@ describe("Phase 2B — live match operations and automatic progression", () => {
 
   it("correctMatchResult writes audit with before/after", () => {
     const correct = server.indexOf("correctMatchResult");
-    const block = server.slice(correct, correct + 5000);
-    expect(block).toContain("action: \"tournament.match.correct\"");
+    const block = server.slice(correct, correct + 7500);
+    expect(block).toContain('action: "tournament.match.correct"');
     expect(block).toContain("before");
     expect(block).toContain("after");
   });

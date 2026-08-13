@@ -106,4 +106,13 @@ describe("tournament runtime UI contract", () => {
     expect(detail).toContain("match.scoreCapability.reason");
     expect(detail).toContain("Mulai tournament terlebih dahulu untuk mengisi score.");
   });
+
+  it("exposes direct correction controls for finished matches", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    expect(detail).toContain("correctTournamentMatchResult");
+    expect(detail).toContain("Edit Hasil");
+    expect(detail).toContain("Simpan Perubahan");
+    expect(detail).toContain("Batal");
+    expect(detail).not.toContain("Match selesai hanya dapat diubah melalui koreksi hasil.");
+  });
 });

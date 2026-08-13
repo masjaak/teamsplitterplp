@@ -44,6 +44,7 @@ import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
+  correctTournamentMatchResult,
   deleteTournamentRoom,
   generateTournamentTeams,
   previewTournamentAdvancement,
@@ -129,6 +130,7 @@ type TournamentMatch = {
   bestOf: number;
   scoreCapability: {
     canEditScore: boolean;
+    canCorrectScore: boolean;
     reason?: string;
     matchState: string;
     tournamentState: string;
@@ -2354,7 +2356,12 @@ function MatchesTab({ data }: { data: TournamentData }) {
                       {matches
                         .filter((match) => match.round === round)
                         .map((match) => (
-                          <MatchCard key={match._id} match={match} participants={participants} />
+                          <MatchCard
+                            key={match._id}
+                            match={match}
+                            participants={participants}
+                            stageType={stage.type}
+                          />
                         ))}
                     </div>
                   </section>
@@ -2363,7 +2370,12 @@ function MatchesTab({ data }: { data: TournamentData }) {
             ) : (
               <div className="mt-4 grid gap-3 lg:grid-cols-2">
                 {matches.map((match) => (
-                  <MatchCard key={match._id} match={match} participants={participants} />
+                  <MatchCard
+                    key={match._id}
+                    match={match}
+                    participants={participants}
+                    stageType={stage.type}
+                  />
                 ))}
               </div>
             )}
@@ -2377,14 +2389,33 @@ function MatchesTab({ data }: { data: TournamentData }) {
 function MatchCard({
   match,
   participants,
+  stageType,
 }: {
   match: TournamentMatch;
   participants: Map<string, Participant>;
+  stageType: Stage["type"];
 }) {
   const [scoreA, setScoreA] = useState(match.scoreA ?? 0);
   const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
   const [busy, setBusy] = useState(false);
-  async function save() {
+  const [editing, setEditing] = useState(false);
+  const isFinished = match.status === "finished";
+
+  useEffect(() => {
+    if (!editing) {
+      setScoreA(match.scoreA ?? 0);
+      setScoreB(match.scoreB ?? 0);
+    }
+  }, [editing, match.scoreA, match.scoreB]);
+
+  function cancelEdit() {
+    setScoreA(match.scoreA ?? 0);
+    setScoreB(match.scoreB ?? 0);
+    setEditing(false);
+  }
+
+  async function saveInitialResult() {
+    if (busy) return;
     setBusy(true);
     try {
       await updateTournamentMatchResult(match._id, scoreA, scoreB);
@@ -2395,6 +2426,38 @@ function MatchCard({
       setBusy(false);
     }
   }
+
+  async function saveCorrection() {
+    if (busy) return;
+    const oldWinner = match.winnerParticipantId;
+    const newWinner = scoreA > scoreB ? match.participantAId : match.participantBId;
+    const impact =
+      stageType === "round_robin"
+        ? newWinner !== oldWinner
+          ? "Pemenang, klasemen, dan qualifier sementara akan dihitung ulang."
+          : "Klasemen dan qualifier sementara akan dihitung ulang."
+        : newWinner !== oldWinner
+          ? "Pemenang dan pertandingan lanjutan akan berubah."
+          : "";
+    if (
+      !window.confirm(
+        `Ubah hasil pertandingan?\n\nHasil ${match.scoreA ?? 0}–${match.scoreB ?? 0} akan diubah menjadi ${scoreA}–${scoreB}.${impact ? `\n${impact}` : ""}`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await correctTournamentMatchResult(match._id, scoreA, scoreB);
+      setEditing(false);
+      toast.success("Hasil pertandingan diperbarui.");
+    } catch (error) {
+      cancelEdit();
+      toast.error(extractErrorMessage(error, "Gagal memperbarui hasil pertandingan."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <article className="rounded-xl border border-[var(--line)] p-4">
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
@@ -2414,7 +2477,7 @@ function MatchCard({
           min={0}
           value={scoreA}
           onChange={(event) => setScoreA(Number(event.target.value))}
-          disabled={!match.scoreCapability.canEditScore}
+          disabled={busy || (isFinished ? !editing : !match.scoreCapability.canEditScore)}
           aria-label="Score participant A"
         />
         <span className="truncate font-semibold">
@@ -2425,18 +2488,50 @@ function MatchCard({
           min={0}
           value={scoreB}
           onChange={(event) => setScoreB(Number(event.target.value))}
-          disabled={!match.scoreCapability.canEditScore}
+          disabled={busy || (isFinished ? !editing : !match.scoreCapability.canEditScore)}
           aria-label="Score participant B"
         />
       </div>
-      {!match.scoreCapability.canEditScore && (
+      {!isFinished && !match.scoreCapability.canEditScore && (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           {match.scoreCapability.reason ?? "Mulai tournament terlebih dahulu untuk mengisi score."}
         </p>
       )}
-      {match.scoreCapability.canEditScore && (
-        <Button size="sm" className="mt-4 w-full" onClick={save} disabled={busy}>
-          Simpan Hasil
+      {isFinished && editing && (
+        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+          <Button
+            size="sm"
+            variant="outline"
+            className="sm:flex-1"
+            onClick={cancelEdit}
+            disabled={busy}
+          >
+            Batal
+          </Button>
+          <Button
+            size="sm"
+            className="sm:flex-1"
+            onClick={saveCorrection}
+            disabled={busy || !match.scoreCapability.canCorrectScore}
+          >
+            {busy ? "Menyimpan Perubahan…" : "Simpan Perubahan"}
+          </Button>
+        </div>
+      )}
+      {isFinished && !editing && match.scoreCapability.canCorrectScore && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-4 w-full"
+          onClick={() => setEditing(true)}
+          disabled={busy}
+        >
+          Edit Hasil
+        </Button>
+      )}
+      {!isFinished && match.scoreCapability.canEditScore && (
+        <Button size="sm" className="mt-4 w-full" onClick={saveInitialResult} disabled={busy}>
+          {busy ? "Menyimpan…" : "Simpan Hasil"}
         </Button>
       )}
     </article>
