@@ -140,21 +140,6 @@ export async function updateTournamentGroupAssignments(input: {
   });
 }
 
-export async function previewTournamentRoomDelete(tournamentId: string) {
-  const { client, adminToken } = queryContext();
-  return await client.query(anyApi.tournaments.previewPermanentDelete, {
-    adminToken,
-    tournamentId: tournamentId as Id<"tournaments">,
-  });
-}
-
-export async function deleteTournamentRoom(tournamentId: string, previewToken: string) {
-  return await adminMutation(anyApi.tournaments.deletePermanent, {
-    tournamentId: tournamentId as Id<"tournaments">,
-    previewToken,
-  });
-}
-
 export async function previewTournamentStage(input: {
   tournamentId: string;
   stageId: string;

@@ -343,10 +343,7 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     auditLogs,
     legacyBrackets,
     legacyMatches,
-<<<<<<< HEAD
     teamCatalog,
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   ] = await Promise.all([
     ctx.db
       .query("tournamentParticipants")
@@ -393,20 +390,13 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
       .query("bracketMatches")
       .withIndex("by_roomCode", (q: any) => q.eq("roomCode", room.roomCode))
       .collect(),
-<<<<<<< HEAD
     ctx.db.query("teamCatalog").collect(),
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   ]);
   const rosterMemberships = participants.reduce(
     (total: number, participant: any) => total + (participant.rosterPlayerIds?.length ?? 0),
     0,
   );
-<<<<<<< HEAD
   const resultCount = matches.filter(hasCompetitiveResult).length;
-=======
-  const resultCount = [...matches, ...legacyMatches].filter(hasCompetitiveResult).length;
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   const hasResult =
     tournament.status === "completed" ||
     room.status === "Finished" ||
@@ -416,21 +406,14 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     ? ["Tournament memiliki hasil kompetitif dan tidak dapat dihapus melalui normal flow."]
     : [];
   const counts = {
-<<<<<<< HEAD
     tournaments: 1,
     preservedRegistrations: players.length,
-=======
-    rooms: 1,
-    tournaments: 1,
-    registrations: players.length,
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     tournamentParticipants: participants.length,
     teamInstances: participants.filter((participant: any) => participant.sourceType === "team")
       .length,
     rosterMemberships,
     tournamentStages: stages.length,
     tournamentMatches: matches.length,
-<<<<<<< HEAD
     matches: matches.length,
     results: resultCount,
     preservedRoomCompetitiveSelections: selections.length,
@@ -466,19 +449,6 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     teamGenerations: counts.preservedTeamGenerations,
     legacyBrackets: counts.preservedLegacyBrackets,
     legacyBracketMatches: counts.preservedLegacyBracketMatches,
-=======
-    legacyBrackets: legacyBrackets.length,
-    legacyBracketMatches: legacyMatches.length,
-    matches: matches.length + legacyMatches.length,
-    results: resultCount,
-    roomCompetitiveSelections: selections.length,
-    teamGenerations: generations.length,
-    tournamentResponses: responses.length,
-    attendance: attendance.length,
-    calendarEngagement: calendar.length,
-    auditLogs: auditLogs.length,
-    activityReferences: auditLogs.length,
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   };
   const previewToken = stablePreviewToken({
     tournamentId: String(tournament._id),
@@ -497,30 +467,19 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
     responses,
     attendance,
     calendar,
-<<<<<<< HEAD
     auditLogs: auditLogs.filter((row: any) => row.targetId === String(tournament._id)),
-=======
-    auditLogs,
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     legacyBrackets,
     legacyMatches,
     preview: {
       canDelete: blockers.length === 0,
-<<<<<<< HEAD
       requiresCascadeConfirmation: counts.matches > 0,
-=======
-      requiresCascadeConfirmation: counts.matches > 0 || counts.registrations > 0,
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
       blockers,
       warnings: counts.matches > 0 ? ["Data pertandingan terjadwal juga akan dihapus."] : [],
       room: { id: room._id, name: room.title, roomCode: room.roomCode },
       tournament: { id: tournament._id, name: tournament.name },
       counts,
-<<<<<<< HEAD
       willDelete,
       preserved,
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
       previewToken,
     },
   };
@@ -1201,22 +1160,8 @@ export const deletePermanent = mutation({
     for (const row of plan.matches) await ctx.db.delete(row._id);
     for (const row of plan.stages) await ctx.db.delete(row._id);
     for (const row of plan.participants) await ctx.db.delete(row._id);
-<<<<<<< HEAD
     for (const row of plan.auditLogs) await ctx.db.delete(row._id);
     await ctx.db.delete(tournament._id);
-=======
-    for (const row of plan.selections) await ctx.db.delete(row._id);
-    for (const row of plan.generations) await ctx.db.delete(row._id);
-    for (const row of plan.responses) await ctx.db.delete(row._id);
-    for (const row of plan.attendance) await ctx.db.delete(row._id);
-    for (const row of plan.calendar) await ctx.db.delete(row._id);
-    for (const row of plan.legacyMatches) await ctx.db.delete(row._id);
-    for (const row of plan.legacyBrackets) await ctx.db.delete(row._id);
-    for (const row of plan.auditLogs) await ctx.db.delete(row._id);
-    for (const row of plan.players) await ctx.db.delete(row._id);
-    await ctx.db.delete(tournament._id);
-    await ctx.db.delete(plan.room._id);
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     return { deleted: true, counts: plan.preview.counts };
   },
 });
@@ -1777,13 +1722,7 @@ export const syncParticipants = mutation({
       }
     }
     for (const participant of existing) {
-<<<<<<< HEAD
       const key = participantSourceKey(participant);
-=======
-      const key = participant.sourcePlayerId
-        ? `player:${participant.sourcePlayerId}`
-        : `team:${participant.sourceTeamName?.toLowerCase()}`;
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
       const canonicalKey = `participant:${participant._id}`;
       if (
         !desiredKeys.has(key) &&
@@ -2607,12 +2546,6 @@ export const transition = mutation({
       updatedAt: now,
       updatedBy: actor,
     });
-    if (verdict.state === "archived") {
-      const room = await ctx.db.get(tournament.roomId);
-      if (room && room.status !== "Archived") {
-        await ctx.db.patch(room._id, { status: "Archived", archivedAt: now, updatedAt: now });
-      }
-    }
     await writeAudit(ctx, {
       roomId: tournament.roomId,
       tournamentId: tournament._id,

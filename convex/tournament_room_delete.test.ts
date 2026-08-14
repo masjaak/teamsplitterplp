@@ -152,12 +152,7 @@ describe("safe tournament room deletion", () => {
     expect(preview).toMatchObject({
       canDelete: true,
       counts: {
-<<<<<<< HEAD
         preservedRegistrations: 1,
-=======
-        rooms: 1,
-        registrations: 1,
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
         tournamentParticipants: 2,
         tournamentStages: 1,
         tournamentMatches: 1,
@@ -181,11 +176,7 @@ describe("safe tournament room deletion", () => {
     });
   }, 30_000);
 
-<<<<<<< HEAD
   it("deletes the tournament instance while preserving the source room and registrations", async () => {
-=======
-  it("deletes only room and tournament data, preserving catalog and profiles", async () => {
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     const t = createTest();
     const fixture = await seedRoom(t);
     const preview = await t.query(anyApi.tournaments.previewPermanentDelete, {
@@ -209,22 +200,15 @@ describe("safe tournament room deletion", () => {
       stages: await ctx.db.query("tournamentStages").collect(),
       matches: await ctx.db.query("tournamentMatches").collect(),
     }));
-<<<<<<< HEAD
     expect(state.room).toMatchObject({ roomCode: "delete-room-draft" });
     expect(state.tournament).toBeNull();
     expect(state.players).toHaveLength(1);
-=======
-    expect(state.room).toBeNull();
-    expect(state.tournament).toBeNull();
-    expect(state.players).toEqual([]);
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     expect(state.catalog).toHaveLength(1);
     expect(state.profile).toMatchObject({ displayName: "Preserved Profile" });
     expect(state.participants).toEqual([]);
     expect(state.stages).toEqual([]);
     expect(state.matches).toEqual([]);
 
-<<<<<<< HEAD
     await t.run(async (ctx) => {
       await ctx.db.insert("players", {
         roomId: fixture.roomId,
@@ -270,8 +254,6 @@ describe("safe tournament room deletion", () => {
     expect(recreatedState.players).toHaveLength(2);
     expect(recreatedState.participants).toHaveLength(2);
 
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     await expect(
       t.mutation(anyApi.tournaments.deletePermanent, {
         adminToken: ADMIN_TOKEN,
@@ -297,7 +279,6 @@ describe("safe tournament room deletion", () => {
     expect(state.room).toMatchObject({ status: "Archived" });
     expect(state.tournament).toMatchObject({ status: "draft" });
   }, 30_000);
-<<<<<<< HEAD
 
   it("archives the tournament instance without archiving its source room", async () => {
     const t = createTest();
@@ -316,6 +297,4 @@ describe("safe tournament room deletion", () => {
     expect(state.tournament).toMatchObject({ status: "archived" });
     expect(state.room).toMatchObject({ status: "Closed", registrationState: "closed" });
   }, 30_000);
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
 });

@@ -47,7 +47,6 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("Round {round}");
     expect(detail).toContain("Hapus Permanen");
     expect(detail).toContain("previewPermanentDelete");
-<<<<<<< HEAD
   });
 
   it("exposes canonical Team Review search, roster expansion, and unassigned state", () => {
@@ -66,8 +65,6 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("selectionEdited");
     expect(detail).toContain("Review Team");
     expect(detail).not.toContain("Regenerate Nama Team");
-=======
->>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   });
 
   it("reuses the canonical 44px Button contract", () => {
