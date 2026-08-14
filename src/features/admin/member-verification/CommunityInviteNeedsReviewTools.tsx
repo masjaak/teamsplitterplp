@@ -75,13 +75,21 @@ type CampaignDetail = {
   campaign: Campaign;
   summary: {
     recipients: number;
+    selected?: number;
+    eligible?: number;
     inboxCreated: number;
+    inboxIdempotent?: number;
     skipped: number;
+    alreadyInvited?: number;
+    alreadyJoined?: number;
+    invalid?: number;
+    pushTargets?: number;
     pushSent: number;
     noSubscription: number;
     pushFailed: number;
     opened: number;
     clicked: number;
+    countsReconciled?: boolean;
   };
   recipients: {
     page: Array<{
@@ -186,7 +194,7 @@ export function CommunityInviteNeedsReviewTools({
   const campaignDetail = useQuery(
     anyApi.communityInviteCampaigns.getCampaignDetail,
     adminToken && selectedCampaignId
-      ? { adminToken, campaignId: selectedCampaignId, paginationOpts: { numItems: 25, cursor: null } }
+      ? { adminToken, campaignId: selectedCampaignId, paginationOpts: { numItems: 500, cursor: null } }
       : "skip",
   ) as CampaignDetail | null | undefined;
   const visibleRows = useMemo(
@@ -206,16 +214,26 @@ export function CommunityInviteNeedsReviewTools({
     const ids = new Set(rows.map((row) => row.profileId));
     setSelected((current) => current.filter((profileId) => ids.has(profileId)));
   }, [rows]);
+  const visibleProfileIds = useMemo(
+    () => visibleRows.map((row) => row.profileId),
+    [visibleRows],
+  );
+  const allVisibleSelected =
+    visibleProfileIds.length > 0 && visibleProfileIds.every((profileId) => selected.includes(profileId));
+  const someVisibleSelected = visibleProfileIds.some((profileId) => selected.includes(profileId));
+
   useEffect(() => {
     if (!selectAllRef.current) return;
-    selectAllRef.current.indeterminate =
-      selected.length > 0 && selected.length < visibleRows.length;
-  }, [selected.length, visibleRows.length]);
+    selectAllRef.current.indeterminate = someVisibleSelected && !allVisibleSelected;
+  }, [allVisibleSelected, someVisibleSelected]);
 
   const hasSelection = selected.length > 0;
   const toggleAllVisible = () => {
-    setSelected(
-      selected.length === visibleRows.length ? [] : visibleRows.map((row) => row.profileId),
+    const visible = new Set(visibleProfileIds);
+    setSelected((current) =>
+      allVisibleSelected
+        ? current.filter((profileId) => !visible.has(profileId))
+        : [...new Set([...current, ...visibleProfileIds])],
     );
   };
 
@@ -386,11 +404,12 @@ export function CommunityInviteNeedsReviewTools({
                 <input
                   ref={selectAllRef}
                   type="checkbox"
-                  checked={visibleRows.length > 0 && selected.length === visibleRows.length}
+                  checked={allVisibleSelected}
+                  disabled={visibleRows.length === 0}
                   onChange={toggleAllVisible}
-                  aria-label="Pilih semua calon member yang terlihat"
+                  aria-label="Pilih semua calon member yang sesuai filter"
                 />
-                Pilih Semua
+                Pilih Semua Sesuai Filter
               </label>
               <button
                 type="button"
@@ -601,7 +620,7 @@ function Composer({
                 checked={form.includePreviouslyInvited}
                 onChange={(event) => onChange({ includePreviouslyInvited: event.target.checked })}
               />
-              Sertakan user yang pernah diundang
+              Kirim ulang ke user yang pernah diundang tetapi belum join
             </label>
             <button type="button" onClick={onPreview} className="soft-button-primary min-h-11">
               Lihat Preview
@@ -860,15 +879,27 @@ function CampaignDetailPanel({ detail, onCancel }: { detail: CampaignDetail; onC
         ) : null}
       </div>
       <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <Summary label="Terpilih" value={summary.selected ?? campaign.snapshotRecipientCount} />
+        <Summary label="Memenuhi syarat" value={summary.eligible ?? 0} />
         <Summary label="Inbox" value={summary.inboxCreated} />
+        <Summary label="Inbox idempotent" value={summary.inboxIdempotent ?? 0} />
+        <Summary label="Target push" value={summary.pushTargets ?? 0} />
         <Summary label="Push terkirim" value={summary.pushSent} />
         <Summary label="Tanpa push" value={summary.noSubscription} />
         <Summary label="Push gagal" value={summary.pushFailed} />
+        <Summary label="Sudah join" value={summary.alreadyJoined ?? 0} />
+        <Summary label="Pernah diundang" value={summary.alreadyInvited ?? 0} />
+        <Summary label="Invalid/eksklusi" value={summary.invalid ?? 0} />
         <Summary label="Dibuka" value={summary.opened} />
         <Summary label="Link dibuka" value={summary.clicked} />
         <Summary label="Dilewati" value={summary.skipped} />
         <Summary label="Total snapshot" value={campaign.snapshotRecipientCount} />
       </div>
+      <p className="mt-3 text-xs text-[var(--ink-muted)]" aria-live="polite">
+        {summary.countsReconciled === false
+          ? "Perhitungan campaign belum lengkap; periksa detail penerima."
+          : "Inbox adalah sumber delivery. Push dihitung terpisah berdasarkan perangkat aktif."}
+      </p>
       <div className="mt-4 space-y-2">
         {detail.recipients.page.map((recipient) => (
           <div key={recipient.recipientId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface)] px-3 py-2 text-sm">

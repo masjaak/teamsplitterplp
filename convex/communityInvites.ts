@@ -16,7 +16,7 @@ export const COMMUNITY_INVITE_CAMPAIGN_STATES = [
 export type CommunityInviteCampaignState = (typeof COMMUNITY_INVITE_CAMPAIGN_STATES)[number];
 export type CommunityInviteGateMode = "disabled" | "controlled_test" | "production_enabled";
 export type CommunityInviteRecipientPolicy = "controlled_allowlist" | "admin_selected";
-export const DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS = 50;
+export const DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS = 500;
 export const MAX_COMMUNITY_INVITE_RECIPIENTS = 500;
 
 export function normalizeCommunityInviteMaxRecipients(value: number | undefined) {
@@ -106,6 +106,7 @@ type CommunityInviteProfile = MemberStatusProfile & {
   _id?: string;
   participationStatus?: string | null;
   moderationStatus?: string | null;
+  alreadyJoinedCommunityGroup?: string | null;
 };
 
 export type CommunityInviteSkipReason =
@@ -116,7 +117,8 @@ export type CommunityInviteSkipReason =
   | "suspended"
   | "not_needs_review"
   | "incomplete_profile"
-  | "already_invited";
+  | "already_invited"
+  | "already_joined";
 
 export type CommunityInviteRecipientDecision =
   | { status: "eligible" }
@@ -138,6 +140,9 @@ export function evaluateCommunityInviteRecipient(
   }
   if (profile.participationStatus !== "active" || profile.moderationStatus === "security_review") {
     return { status: "skipped_ineligible", reason: "suspended" };
+  }
+  if (profile.alreadyJoinedCommunityGroup === "yes") {
+    return { status: "skipped_ineligible", reason: "already_joined" };
   }
   if (profile.memberStatus !== "needs_review") {
     return { status: "skipped_ineligible", reason: "not_needs_review" };

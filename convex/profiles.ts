@@ -1125,7 +1125,7 @@ export const listMemberVerificationProfiles = query({
     await requireAdmin(ctx, args.adminToken);
     if (args.section) {
       const section = args.section;
-      const pageSize = Math.min(Math.max(args.pageSize ?? 25, 1), 50);
+      const pageSize = Math.min(Math.max(args.pageSize ?? 25, 1), MEMBER_VERIFICATION_SCAN_LIMIT);
       const search = normalizeVerificationSearchValue(args.search ?? "");
       const offset = parseMemberVerificationCursor(args.cursor, section, search);
       if (offset === null) return memberVerificationEmptyPage();

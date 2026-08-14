@@ -5,6 +5,10 @@ import { resolve } from "node:path";
 const src = readFileSync(resolve(__dirname, "MemberVerificationAdminSection.tsx"), "utf-8");
 
 describe("MemberVerificationAdminSection", () => {
+  it("loads the complete Needs Review result for bulk invitation selection", () => {
+    expect(src).toContain('section === "needs" ? 2_000 : 25');
+  });
+
   it("renders the server-projected MLBB ID without a client-side mask", () => {
     expect(src).toContain("row.mlbbIdMasked");
     expect(src).not.toContain("maskMlbbId");

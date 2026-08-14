@@ -1100,6 +1100,7 @@ export default defineSchema({
     snapshotRecipientCount: v.optional(v.number()),
     processedCount: v.optional(v.number()),
     inboxCreatedCount: v.optional(v.number()),
+    inboxIdempotentCount: v.optional(v.number()),
     skippedCount: v.optional(v.number()),
     batchSize: v.optional(v.number()),
     scheduledBatchToken: v.optional(v.number()),
@@ -1119,6 +1120,7 @@ export default defineSchema({
       v.literal("missing_identity"),
       v.literal("ineligible"),
       v.literal("already_invited"),
+      v.literal("already_joined"),
     ),
     processingState: v.union(
       v.literal("pending"),
@@ -1128,6 +1130,7 @@ export default defineSchema({
     createdAt: v.number(),
     notificationId: v.optional(v.id("userNotifications")),
     inboxCreatedAt: v.optional(v.number()),
+    inboxIdempotent: v.optional(v.boolean()),
     pushStatus: v.optional(
       v.union(
         v.literal("queued"),
@@ -1150,6 +1153,7 @@ export default defineSchema({
         v.literal("not_needs_review"),
         v.literal("incomplete_profile"),
         v.literal("already_invited"),
+        v.literal("already_joined"),
       ),
     ),
   })

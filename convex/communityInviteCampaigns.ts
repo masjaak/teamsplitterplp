@@ -32,6 +32,7 @@ const BATCH_SIZE = 50;
 const HARD_RECIPIENT_LIMIT = MAX_COMMUNITY_INVITE_RECIPIENTS;
 const CONTROLLED_RECIPIENT_LIMIT = 10;
 const PROFILE_SCAN_LIMIT = HARD_RECIPIENT_LIMIT + 1;
+const STATUS_LOOKUP_LIMIT = 2_000;
 const ACTIVE_CAMPAIGN_STATUSES = new Set<CommunityInviteCampaignState>([
   "queued",
   "sending",
@@ -286,6 +287,7 @@ function campaignProjection(campaign: Campaign) {
     snapshotRecipientCount: campaign.snapshotRecipientCount ?? 0,
     processedCount: campaign.processedCount ?? 0,
     inboxCreatedCount: campaign.inboxCreatedCount ?? 0,
+    inboxIdempotentCount: campaign.inboxIdempotentCount ?? 0,
     skippedCount: campaign.skippedCount ?? 0,
     lastErrorCategory: campaign.lastErrorCategory ?? null,
     maskedInviteUrl: maskCommunityInviteUrl(campaign.inviteUrl),
@@ -305,16 +307,38 @@ async function campaignDeliverySummary(ctx: QueryCtx, campaign: Campaign) {
   const pushStatus = notifications.map(
     (notification, index) => notification?.pushDeliveryStatus ?? recipients[index].pushStatus,
   );
+  const eligible = recipients.filter(
+    (recipient) =>
+      recipient.eligibilitySnapshot === "eligible" && recipient.processingState !== "skipped",
+  ).length;
+  const skipped = recipients.filter((recipient) => recipient.skippedAt !== undefined).length;
+  const selected = campaign.selectedProfileIds?.length ?? recipients.length;
+  const alreadyInvited = recipients.filter((recipient) => recipient.skipReason === "already_invited").length;
+  const alreadyJoined = recipients.filter((recipient) => recipient.skipReason === "already_joined").length;
+  const invalid = recipients.filter(
+    (recipient) =>
+      recipient.skippedAt !== undefined &&
+      recipient.skipReason !== "already_invited" &&
+      recipient.skipReason !== "already_joined",
+  ).length;
   return {
     recipients: recipients.length,
+    selected,
+    eligible,
     inboxCreated: recipients.filter((recipient) => recipient.inboxCreatedAt !== undefined).length,
-    skipped: recipients.filter((recipient) => recipient.skippedAt !== undefined).length,
+    inboxIdempotent: recipients.filter((recipient) => recipient.inboxIdempotent === true).length,
+    skipped,
+    alreadyInvited,
+    alreadyJoined,
+    invalid,
+    pushTargets: pushStatus.filter((status) => status !== undefined && status !== "no_subscription").length,
     pushSent: pushStatus.filter((status) => status === "sent").length,
     noSubscription: pushStatus.filter((status) => status === "no_subscription").length,
     pushFailed: pushStatus.filter((status) => status === "failed" || status === "partial_failure")
       .length,
     opened: recipients.filter((recipient) => recipient.openedAt !== undefined).length,
     clicked: recipients.filter((recipient) => recipient.ctaClickedAt !== undefined).length,
+    countsReconciled: selected === eligible + skipped && recipients.length === selected,
     capped: recipients.length >= PROFILE_SCAN_LIMIT,
   };
 }
@@ -688,6 +712,8 @@ export const queueCampaign = mutation({
             ? "missing_identity"
             : skipped.reason === "already_invited"
               ? "already_invited"
+              : skipped.reason === "already_joined"
+                ? "already_joined"
               : "ineligible",
         processingState: "skipped",
         createdAt: now,
@@ -702,7 +728,9 @@ export const queueCampaign = mutation({
       snapshotRecipientCount: snapshot.eligible.length + snapshot.skipped.length,
       processedCount: snapshot.skipped.length,
       inboxCreatedCount: 0,
+      inboxIdempotentCount: 0,
       skippedCount: snapshot.skipped.length,
+      batchSize: BATCH_SIZE,
       scheduledBatchToken: 1,
     });
     await appendAudit(ctx, campaign._id, "queued", admin.label, snapshot.eligible.length);
@@ -749,6 +777,7 @@ export const processCampaignBatch = internalMutation({
     }
     let processed = campaign.processedCount ?? 0;
     let inboxCreated = campaign.inboxCreatedCount ?? 0;
+    let inboxIdempotent = campaign.inboxIdempotentCount ?? 0;
     let skipped = campaign.skippedCount ?? 0;
     if (campaign.status === "queued") {
       await ctx.db.patch(campaign._id, { status: "sending", startedAt: Date.now(), updatedAt: Date.now() });
@@ -799,10 +828,12 @@ export const processCampaignBatch = internalMutation({
           processingState: "inbox_created",
           notificationId: notification.notificationId,
           inboxCreatedAt: Date.now(),
+          inboxIdempotent: !notification.created,
           pushStatus: "queued",
         });
         processed += 1;
         inboxCreated += 1;
+        if (!notification.created) inboxIdempotent += 1;
       }
     } catch {
       await ctx.db.patch(campaign._id, {
@@ -812,6 +843,7 @@ export const processCampaignBatch = internalMutation({
         scheduledBatchToken: undefined,
         processedCount: processed,
         inboxCreatedCount: inboxCreated,
+        inboxIdempotentCount: inboxIdempotent,
         skippedCount: skipped,
       });
       await appendAudit(ctx, campaign._id, "partial_failed");
@@ -831,6 +863,7 @@ export const processCampaignBatch = internalMutation({
         scheduledBatchToken: undefined,
         processedCount: processed,
         inboxCreatedCount: inboxCreated,
+        inboxIdempotentCount: inboxIdempotent,
         skippedCount: skipped,
       });
       await appendAudit(ctx, campaign._id, "completed", undefined, campaign.snapshotRecipientCount);
@@ -842,6 +875,7 @@ export const processCampaignBatch = internalMutation({
       scheduledBatchToken: nextBatchToken,
       processedCount: processed,
       inboxCreatedCount: inboxCreated,
+      inboxIdempotentCount: inboxIdempotent,
       skippedCount: skipped,
     });
     await ctx.scheduler.runAfter(0, internal.communityInviteCampaigns.processCampaignBatch, {
@@ -938,7 +972,7 @@ export const getCampaignDetail = query({
     const campaign = await ctx.db.get(args.campaignId);
     if (!campaign || campaign.type !== "community_invite") return null;
     const requested = args.paginationOpts?.numItems ?? 25;
-    const numItems = Math.max(1, Math.min(Math.floor(requested), 50));
+    const numItems = Math.max(1, Math.min(Math.floor(requested), HARD_RECIPIENT_LIMIT));
     const recipients = await ctx.db
       .query("notificationCampaignRecipients")
       .withIndex("by_campaign", (q) => q.eq("campaignId", campaign._id))
@@ -977,7 +1011,7 @@ export const getNeedsReviewInviteStatuses = query({
   args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    const profileIds = [...new Set(args.profileIds.map(String))].slice(0, 50) as Id<"profiles">[];
+    const profileIds = [...new Set(args.profileIds.map(String))].slice(0, STATUS_LOOKUP_LIMIT) as Id<"profiles">[];
     const entries = await Promise.all(
       profileIds.map(async (profileId) => {
         const recipient = await ctx.db

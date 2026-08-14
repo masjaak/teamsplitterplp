@@ -147,12 +147,18 @@ export function MemberVerificationAdminSection() {
     query: api.profiles.getMemberVerificationCounts,
     args: adminToken ? { adminToken } : "skip",
   });
+  const memberVerificationPageSize = section === "needs" ? 2_000 : 25;
   const profilesQuery = useQuery_experimental({
     query: api.profiles.listMemberVerificationProfiles,
     args: adminToken
       ? section === "diagnostics"
         ? { adminToken, limit: 2_000 }
-        : { adminToken, section, search: debouncedSearch || undefined, pageSize: 25 }
+        : {
+            adminToken,
+            section,
+            search: debouncedSearch || undefined,
+            pageSize: memberVerificationPageSize,
+          }
       : "skip",
   });
   const liveCounts = countsQuery.status === "success" ? countsQuery.data : null;
@@ -240,7 +246,12 @@ export function MemberVerificationAdminSection() {
         api.profiles.listMemberVerificationProfiles,
         section === "diagnostics"
           ? { adminToken, limit: 2_000 }
-          : { adminToken, section, search: debouncedSearch || undefined, pageSize: 25 },
+          : {
+              adminToken,
+              section,
+              search: debouncedSearch || undefined,
+              pageSize: memberVerificationPageSize,
+            },
       );
       if (section === "diagnostics") {
         if (!normalizeVerificationDashboard(next))
@@ -288,7 +299,7 @@ export function MemberVerificationAdminSection() {
         adminToken,
         section,
         search: debouncedSearch || undefined,
-        pageSize: 25,
+        pageSize: memberVerificationPageSize,
         cursor: nextCursor,
       });
       if (!isMemberVerificationProfilesPage(next))

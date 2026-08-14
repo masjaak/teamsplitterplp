@@ -83,12 +83,12 @@ async function createReadyCampaign(
 }
 
 describe("community invite campaigns", () => {
-  it("uses admin-selected and a maximum of 50 for absent or legacy settings", async () => {
+  it("uses admin-selected and a maximum of 500 when settings are absent", async () => {
     const t = createTest();
     await seedAdmin(t);
     expect(
       await t.query(anyApi.communityInviteCampaigns.getCommunityInviteSettings, { adminToken: ADMIN_TOKEN }),
-    ).toMatchObject({ mode: "controlled_test", recipientPolicy: "admin_selected", maxRecipients: 50 });
+    ).toMatchObject({ mode: "controlled_test", recipientPolicy: "admin_selected", maxRecipients: 500 });
 
     await t.run(async (ctx) => {
       await ctx.db.insert("communityInviteSettings", {
@@ -177,7 +177,7 @@ describe("community invite campaigns", () => {
       eligibleRecipients: 1,
       activePushRecipients: 0,
       withoutPushRecipients: 1,
-      maximumRecipients: 50,
+      maximumRecipients: 500,
       recipientPolicy: "admin_selected",
       gate: { allowed: true },
     });
@@ -326,6 +326,165 @@ describe("community invite campaigns", () => {
     expect(state.recipients.filter((row) => row.processingState === "skipped")).toHaveLength(1);
     expect(state.notifications).toHaveLength(15);
     expect(state.claims).toHaveLength(0);
+  });
+
+  it("delivers a production-shaped 112-recipient campaign across Inbox batches", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileIds = await Promise.all(
+      Array.from({ length: 112 }, (_, index) => seedNeedsReviewProfile(t, `invite-112-${index}`)),
+    );
+    const memberVerificationPage = await t.query(anyApi.profiles.listMemberVerificationProfiles, {
+      adminToken: ADMIN_TOKEN,
+      section: "needs",
+      pageSize: 2_000,
+    });
+    expect(memberVerificationPage).toMatchObject({ totalMatched: 112, hasMore: false });
+    expect(memberVerificationPage.rows).toHaveLength(112);
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      maxRecipients: 500,
+    });
+    const draft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+      adminToken: ADMIN_TOKEN,
+      title: "Invite 112",
+      notificationTitle: "Undangan Grup",
+      body: "Buka Inbox untuk undangan resmi.",
+      inviteUrl: INVITE_URL,
+      recipientMode: "selected",
+      selectedProfileIds: profileIds,
+      idempotencyKey: "community-invite-112-boundary",
+    });
+    const preview = await t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    expect(preview).toMatchObject({
+      selectedRows: 112,
+      eligibleRecipients: 112,
+      skippedRecipients: 0,
+      maximumRecipients: 500,
+      gate: { allowed: true },
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.prepareCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: draft.campaignId,
+      batchToken: 1,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: draft.campaignId,
+      batchToken: 2,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: draft.campaignId,
+      batchToken: 3,
+    });
+
+    const state = await t.run(async (ctx) => ({
+      campaign: await ctx.db.get(draft.campaignId),
+      recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+    }));
+    expect(state.campaign).toMatchObject({
+      status: "completed",
+      snapshotRecipientCount: 112,
+      processedCount: 112,
+      inboxCreatedCount: 112,
+      inboxIdempotentCount: 0,
+      skippedCount: 0,
+    });
+    expect(state.recipients).toHaveLength(112);
+    expect(state.notifications).toHaveLength(112);
+
+    const detail = await t.query(anyApi.communityInviteCampaigns.getCampaignDetail, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+      paginationOpts: { numItems: 50, cursor: null },
+    });
+    expect(detail?.summary).toMatchObject({
+      selected: 112,
+      eligible: 112,
+      inboxCreated: 112,
+      inboxIdempotent: 0,
+      pushTargets: 112,
+      countsReconciled: true,
+    });
+
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: draft.campaignId,
+      batchToken: 3,
+    });
+    expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(112);
+  });
+
+  it("allows a new re-send to a previously invited member who has not joined", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const notJoined = await seedNeedsReviewProfile(t, "invite-resend-not-joined");
+    const alreadyJoined = await seedNeedsReviewProfile(t, "invite-resend-joined");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(alreadyJoined, { alreadyJoinedCommunityGroup: "yes" });
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      maxRecipients: 2,
+    });
+
+    const first = await createReadyCampaign(t, String(notJoined), "community-invite-resend-a");
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: first.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: first.campaignId,
+      batchToken: 1,
+    });
+
+    const secondDraft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+      adminToken: ADMIN_TOKEN,
+      title: "Reminder",
+      notificationTitle: "Reminder",
+      body: "Buka Inbox untuk reminder.",
+      inviteUrl: INVITE_URL,
+      recipientMode: "selected",
+      selectedProfileIds: [notJoined, alreadyJoined],
+      idempotencyKey: "community-invite-resend-b",
+      includePreviouslyInvited: true,
+    });
+    const secondPreview = await t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: secondDraft.campaignId,
+    });
+    expect(secondPreview).toMatchObject({
+      selectedRows: 2,
+      eligibleRecipients: 1,
+      skippedRecipients: 1,
+      skippedByReason: { already_joined: 1 },
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.prepareCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: secondDraft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: secondDraft.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: secondDraft.campaignId,
+      batchToken: 1,
+    });
+    expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(2);
   });
 
   it("blocks disabled delivery and revalidates a recipient that became approved", async () => {

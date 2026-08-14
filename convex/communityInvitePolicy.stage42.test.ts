@@ -6,8 +6,8 @@ import {
 } from "./communityInvites";
 
 describe("Stage 4.2 admin-selected community invite policy", () => {
-  it("permits 1 through 50 admin-selected recipients without an allowlist", () => {
-    for (const recipientCount of [1, 10, 40, 50]) {
+  it("permits 1 through 500 admin-selected recipients without an allowlist", () => {
+    for (const recipientCount of [1, 10, 40, 112, 500]) {
       const selectedProfileIds = Array.from({ length: recipientCount }, (_, index) => `profile-${index}`);
       expect(
         resolveCommunityInviteGate({
@@ -16,7 +16,7 @@ describe("Stage 4.2 admin-selected community invite policy", () => {
           allowedProfileIds: [],
           selectedProfileIds,
           recipientCount,
-          maximumRecipients: 50,
+          maximumRecipients: 500,
         }),
       ).toEqual({ allowed: true });
     }
@@ -25,17 +25,17 @@ describe("Stage 4.2 admin-selected community invite policy", () => {
         mode: "controlled_test",
         recipientPolicy: "admin_selected",
         allowedProfileIds: [],
-        selectedProfileIds: Array.from({ length: 51 }, (_, index) => `profile-${index}`),
-        recipientCount: 51,
-        maximumRecipients: 50,
+        selectedProfileIds: Array.from({ length: 501 }, (_, index) => `profile-${index}`),
+        recipientCount: 501,
+        maximumRecipients: 500,
       }),
     ).toEqual({ allowed: false, reason: "limit" });
   });
 
   it.each([undefined, 0, -1, Number.NaN, 1.5, 501])(
-    "normalizes invalid legacy maximum %s to 50",
+    "normalizes invalid legacy maximum %s to 500",
     (maximum) => {
-      expect(normalizeCommunityInviteMaxRecipients(maximum)).toBe(50);
+      expect(normalizeCommunityInviteMaxRecipients(maximum)).toBe(500);
     },
   );
 
@@ -48,7 +48,7 @@ describe("Stage 4.2 admin-selected community invite policy", () => {
       mode: "controlled_test",
       recipientPolicy: "admin_selected",
       controlledProfileIds: [],
-      maxRecipients: 50,
+      maxRecipients: 500,
       productionEnabled: false,
     });
     expect(

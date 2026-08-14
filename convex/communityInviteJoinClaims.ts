@@ -30,6 +30,7 @@ export function joinClaimCanTransition(from: JoinClaimStatus, to: JoinClaimStatu
 export const JOIN_CLAIM_RESUBMISSION_COOLDOWN_MS = 5 * 60 * 1000;
 const ADMIN_PAGE_SIZE_MAX = 50;
 const CLAIM_SUMMARY_LIMIT = 500;
+const NEEDS_REVIEW_STATUS_LIMIT = 2_000;
 
 type Claim = Doc<"communityInviteJoinClaims">;
 type ClaimStatus = Claim["status"];
@@ -448,7 +449,7 @@ export const getNeedsReviewJoinClaimStatuses = query({
   args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    const profileIds = [...new Set(args.profileIds.map(String))].slice(0, ADMIN_PAGE_SIZE_MAX) as Id<"profiles">[];
+    const profileIds = [...new Set(args.profileIds.map(String))].slice(0, NEEDS_REVIEW_STATUS_LIMIT) as Id<"profiles">[];
     const entries = await Promise.all(
       profileIds.map(async (profileId) => {
         const latest = await ctx.db

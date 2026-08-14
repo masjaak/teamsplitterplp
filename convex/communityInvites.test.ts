@@ -101,6 +101,50 @@ describe("community invite recipients", () => {
     );
   });
 
+  it("does not treat a previously invited member who already joined as eligible", () => {
+    expect(
+      evaluateCommunityInviteRecipient({
+        ...eligibleProfile,
+        alreadyJoinedCommunityGroup: "yes",
+      }),
+    ).toEqual({ status: "skipped_ineligible", reason: "already_joined" });
+  });
+
+  it("accounts for a production-shaped 112-recipient snapshot without truncation", () => {
+    const profiles = Array.from({ length: 112 }, (_, index) => ({
+      ...eligibleProfile,
+      _id: `profile_${index}`,
+      clerkUserId: `user_${index}`,
+    }));
+    const snapshot = resolveRecipientSnapshot({
+      requestedProfileIds: profiles.map((profile) => profile._id),
+      profiles,
+      alreadyInvitedProfileIds: [],
+    });
+
+    expect(snapshot.eligible).toHaveLength(112);
+    expect(snapshot.skipped).toHaveLength(0);
+  });
+
+  it("keeps previously invited and not-joined members available for explicit re-send", () => {
+    const excluded = resolveRecipientSnapshot({
+      requestedProfileIds: [eligibleProfile._id],
+      profiles: [eligibleProfile],
+      alreadyInvitedProfileIds: [eligibleProfile._id],
+    });
+    expect(excluded).toEqual({
+      eligible: [],
+      skipped: [{ profileId: eligibleProfile._id, reason: "already_invited" }],
+    });
+
+    const included = resolveRecipientSnapshot({
+      requestedProfileIds: [eligibleProfile._id],
+      profiles: [eligibleProfile],
+      alreadyInvitedProfileIds: [],
+    });
+    expect(included.eligible).toEqual([eligibleProfile._id]);
+  });
+
   it("uses one deterministic Inbox dedupe namespace and bounded batches", () => {
     expect(communityInviteDedupeKey("campaign_1", "user_eligible")).toBe(
       "community-invite:campaign_1:user_eligible",
