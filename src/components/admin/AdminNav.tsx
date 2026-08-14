@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import {
@@ -216,6 +216,7 @@ function useHydratedAdminToken() {
 type AdminNotificationCounts = {
   pendingReviewCount?: number;
   landingHealth?: { emptyRequiredSlots: number; emptySlots: number };
+  adminInboxUnread?: number;
 };
 
 function useAdminNotificationCounts(currentPath: string): AdminNotificationCounts {
@@ -228,7 +229,11 @@ function useAdminNotificationCounts(currentPath: string): AdminNotificationCount
     api.landingAssets.health,
     adminLandingHealthArgs({ adminToken, currentPath }),
   );
-  return { pendingReviewCount, landingHealth };
+  const adminInboxUnread = useQuery(
+    anyApi.notifications.adminUnreadSummary,
+    adminToken ? { adminToken } : "skip",
+  ) as { count: number } | undefined;
+  return { pendingReviewCount, landingHealth, adminInboxUnread: adminInboxUnread?.count };
 }
 
 function AdminHeader({
@@ -553,9 +558,14 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   );
 }
 
-function NotificationButtons({ pendingReviewCount, landingHealth }: AdminNotificationCounts) {
+function NotificationButtons({
+  pendingReviewCount,
+  landingHealth,
+  adminInboxUnread,
+}: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
+      <AdminInboxBell count={adminInboxUnread} />
       <HeaderIconLink
         to="/admin/review-approval"
         label="Pending Review Approval"
@@ -569,6 +579,88 @@ function NotificationButtons({ pendingReviewCount, landingHealth }: AdminNotific
         icon={ImageIcon}
       />
     </div>
+  );
+}
+
+type AdminInboxRow = {
+  notificationId: string;
+  title: string;
+  bodyPreview: string;
+  readAt: number | null;
+  action: { label: string; target: string } | null;
+};
+
+function AdminInboxBell({ count }: { count?: number }) {
+  const adminToken = useHydratedAdminToken();
+  const rows = useQuery(
+    anyApi.notifications.listAdminMine,
+    adminToken ? { adminToken, paginationOpts: { numItems: 10, cursor: null } } : "skip",
+  ) as { page: AdminInboxRow[] } | undefined;
+  const markRead = useMutation(anyApi.notifications.markAdminRead);
+
+  async function openNotification(row: AdminInboxRow) {
+    if (adminToken) {
+      await markRead({ adminToken, notificationId: row.notificationId });
+    }
+    if (row.action?.target) window.location.assign(row.action.target);
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] transition-colors hover:border-[var(--ink-muted)]"
+          title="Admin Inbox"
+          aria-label={count && count > 0 ? `Admin Inbox: ${count}` : "Admin Inbox"}
+        >
+          <Bell className="h-4 w-4" />
+          {count && count > 0 ? (
+            <span className="absolute -right-1 -top-1 inline-flex min-w-5 justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+              {count > 99 ? "99+" : count}
+            </span>
+          ) : null}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-[min(360px,calc(100vw-2rem))] rounded-2xl border-[var(--line)] bg-[var(--surface)] p-2 shadow-xl"
+      >
+        <p className="px-3 py-2 text-sm font-bold text-[var(--ink)]">Admin Inbox</p>
+        <DropdownMenuSeparator className="bg-[var(--line)]" />
+        {rows?.page.length ? (
+          rows.page.map((row) => (
+            <DropdownMenuItem
+              key={row.notificationId}
+              onSelect={(event) => {
+                event.preventDefault();
+                void openNotification(row);
+              }}
+              className="cursor-pointer items-start gap-2 rounded-xl px-3 py-3 text-left focus:bg-[var(--surface-frame)]"
+            >
+              <span
+                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${row.readAt ? "bg-[var(--line)]" : "bg-amber-500"}`}
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-[var(--ink)]">{row.title}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {row.bodyPreview}
+                </span>
+                {row.action ? (
+                  <span className="mt-1 block text-xs font-bold text-[var(--ink)]">
+                    {row.action.label}
+                  </span>
+                ) : null}
+              </span>
+            </DropdownMenuItem>
+          ))
+        ) : (
+          <p className="px-3 py-4 text-sm text-[var(--ink-muted)]">
+            Belum ada notifikasi operasional.
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

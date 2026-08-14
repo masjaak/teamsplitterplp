@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { canRequestStagePreview } from "@/lib/tournament-format";
 import { updatePlayer } from "@/lib/players";
 import { closeRegistration, openRegistration, rowToRoom } from "@/lib/rooms";
 import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
@@ -1430,6 +1431,12 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   const stageToPreview =
     data.stages.find((stage) => stage.status === "configured") ??
     data.stages.find((stage) => stage.status === "draft");
+  const previousStageCompleted =
+    !stageToPreview ||
+    stageToPreview.order === 1 ||
+    data.stages.some(
+      (stage) => stage.order === stageToPreview.order - 1 && stage.status === "completed",
+    );
   const draftHasAdvancement =
     preset.includes("_to_") ||
     preset.startsWith("group_") ||
@@ -1464,7 +1471,8 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   const formatDirty = draftFingerprint !== persistedFingerprint;
   const livePreview = useQuery(
     anyApi.tournaments.previewStage,
-    stageToPreview && selectedCount >= 2 && !formatDirty
+    stageToPreview &&
+    canRequestStagePreview(stageToPreview, selectedCount, formatDirty, previousStageCompleted)
       ? {
           adminToken,
           tournamentId: data.tournament._id as Id<"tournaments">,

@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 
 // A single externally-visible rejection intentionally avoids telling callers
 // whether a token was missing, malformed, revoked, or expired.
@@ -71,7 +72,12 @@ export function isAdminSessionValid(input: {
 export async function requireAdmin(
   ctx: any,
   adminToken: string | undefined,
-): Promise<{ _id: unknown; expiresAt: number; label?: string }> {
+): Promise<{
+  _id: Id<"adminSessions">;
+  expiresAt: number;
+  label?: string;
+  adminId?: Id<"admins">;
+}> {
   if (!adminToken || typeof adminToken !== "string" || adminToken.length < 16) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
@@ -88,5 +94,10 @@ export async function requireAdmin(
   if (!verdict.valid) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
-  return session as { _id: unknown; expiresAt: number; label?: string };
+  return session as {
+    _id: Id<"adminSessions">;
+    expiresAt: number;
+    label?: string;
+    adminId?: Id<"admins">;
+  };
 }

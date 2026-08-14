@@ -15,6 +15,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
+import { createAdminOperationalNotifications } from "./notifications";
 import {
   MEMBER_STATUSES,
   PROFILE_RANKS,
@@ -102,6 +103,28 @@ type ProfileDoc = {
   createdAt: number;
   updatedAt: number;
 };
+
+async function notifyAdminPendingReview(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+  displayName: string | undefined,
+  eventReference: string,
+) {
+  const cleanName = displayName?.trim();
+  const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
+  return createAdminOperationalNotifications(ctx, {
+    title: "Member baru menunggu verifikasi",
+    body: `${safeName} masuk ke Pending Review dan menunggu pemeriksaan admin.`,
+    action: {
+      kind: "internal_route",
+      label: "Review Member",
+      target: "/admin/member-verification?section=pending",
+    },
+    sourceType: "member_verification",
+    sourceReference: eventReference,
+    dedupeKey: `member-pending-review:${String(profileId)}:${eventReference}`,
+  });
+}
 
 type SignedUserDoc = {
   _id: unknown;
@@ -1547,6 +1570,14 @@ export const createProfile = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
+      profileId: id,
+      action: "member_status_changed",
+      actorLabel: "Member",
+      afterStatus: "pending_review",
+      createdAt: now,
+    });
+    await notifyAdminPendingReview(ctx, id, profileInput.displayName, String(auditId));
     return { id };
   },
 });
@@ -1627,6 +1658,14 @@ export const submitOnboarding = mutation({
         createdAt: now,
         updatedAt: now,
       });
+      const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
+        profileId: id,
+        action: "member_status_changed",
+        actorLabel: "Member",
+        afterStatus: "pending_review",
+        createdAt: now,
+      });
+      await notifyAdminPendingReview(ctx, id, profileInput.displayName, String(auditId));
       return { ok: true, memberStatus: "pending_review", profileId: id };
     }
 
@@ -1717,6 +1756,23 @@ export const submitOnboarding = mutation({
     if (profileInput.plpUsername !== undefined) patch.plpUsername = profileInput.plpUsername;
     if (profileInput.mlbbServer !== undefined) patch.mlbbServer = profileInput.mlbbServer;
     await ctx.db.patch(row._id as never, patch);
+
+    if (currentStatus !== "pending_review") {
+      const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
+        profileId: row._id as Id<"profiles">,
+        action: "member_status_changed",
+        actorLabel: "Member",
+        beforeStatus: currentStatus ?? undefined,
+        afterStatus: nextStatus,
+        createdAt: now,
+      });
+      await notifyAdminPendingReview(
+        ctx,
+        row._id as Id<"profiles">,
+        profileInput.displayName,
+        String(auditId),
+      );
+    }
 
     return { ok: true, memberStatus: nextStatus, profileId: row._id };
   },
@@ -1903,6 +1959,22 @@ export const updateProfile = mutation({
 
     updates.updatedAt = now;
     await ctx.db.patch(row._id, updates);
+    if (updates.memberStatus === "pending_review" && currentStatus !== "pending_review") {
+      const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
+        profileId: row._id as Id<"profiles">,
+        action: "member_status_changed",
+        actorLabel: "Member",
+        beforeStatus: currentStatus ?? undefined,
+        afterStatus: "pending_review",
+        createdAt: now,
+      });
+      await notifyAdminPendingReview(
+        ctx,
+        row._id as Id<"profiles">,
+        typeof updates.displayName === "string" ? updates.displayName : row.displayName,
+        String(auditId),
+      );
+    }
     return { id: row._id, memberStatus: updates.memberStatus ?? row.memberStatus };
   },
 });
@@ -2070,7 +2142,7 @@ export const updateMemberVerificationStatus = mutation({
     }
 
     await ctx.db.patch(args.profileId, patch);
-    await ctx.db.insert("profileVerificationAuditLogs", {
+    const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
       profileId: args.profileId,
       action: "member_status_changed",
       actorLabel: admin.label ?? "Admin PLP",
@@ -2079,6 +2151,9 @@ export const updateMemberVerificationStatus = mutation({
       reason,
       createdAt: now,
     });
+    if (nextStatus === "pending_review") {
+      await notifyAdminPendingReview(ctx, args.profileId, row.displayName, String(auditId));
+    }
 
     return { memberStatus: nextStatus };
   },
@@ -2198,7 +2273,16 @@ export async function applyMemberVerificationAction(
     idempotencyKey: approval?.idempotencyKey,
     createdAt: now,
   });
-  return { ok: true, profileId: args.profileId, memberStatus: nextStatus, transitionedAt: now, auditId };
+  if (nextStatus === "pending_review") {
+    await notifyAdminPendingReview(ctx, args.profileId, row.displayName, String(auditId));
+  }
+  return {
+    ok: true,
+    profileId: args.profileId,
+    memberStatus: nextStatus,
+    transitionedAt: now,
+    auditId,
+  };
 }
 
 export const approveMemberVerificationProfile = mutation({

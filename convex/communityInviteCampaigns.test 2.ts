@@ -258,12 +258,12 @@ describe("community invite campaigns", () => {
       campaignId,
       batchToken: 1,
     });
+    const campaign = await t.run((ctx) => ctx.db.get(campaignId));
     state = await t.run(async (ctx) => ({
-      campaign: await ctx.db.get(campaignId),
       recipients: await ctx.db.query("notificationCampaignRecipients").collect(),
       notifications: await ctx.db.query("userNotifications").collect(),
     }));
-    expect(state.campaign).toMatchObject({ status: "completed", inboxCreatedCount: 1 });
+    expect(campaign).toMatchObject({ status: "completed", inboxCreatedCount: 1 });
     expect(state.recipients).toHaveLength(1);
     expect(state.notifications).toHaveLength(1);
     expect(state.notifications[0]).toMatchObject({

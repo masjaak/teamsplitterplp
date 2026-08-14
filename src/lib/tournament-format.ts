@@ -38,3 +38,18 @@ export function tournamentFormatShortLabel(format: TournamentFormat): string {
   if (format === "round_robin") return "Round Robin";
   return "Double Elim";
 }
+
+export function canRequestStagePreview(
+  stage: { order: number; participantIds?: string[] } | null | undefined,
+  selectedCount: number,
+  formatDirty: boolean,
+  previousStageCompleted = true,
+) {
+  return Boolean(
+    stage &&
+    selectedCount >= 2 &&
+    !formatDirty &&
+    (stage.order === 1 ||
+      ((stage.participantIds?.length ?? 0) > 0 && previousStageCompleted)),
+  );
+}

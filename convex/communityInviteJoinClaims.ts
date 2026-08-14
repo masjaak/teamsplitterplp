@@ -7,6 +7,7 @@ import { requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient, resolveCampaignAvailability } from "./communityInvites";
 import {
   canReceiveVerificationNotification,
+  createAdminOperationalNotifications,
   createNotification,
   notificationIsExpired,
 } from "./notifications";
@@ -187,6 +188,23 @@ async function appendClaimAudit(
   });
 }
 
+async function notifyAdminNewJoinClaim(ctx: MutationCtx, claim: Claim, profile: Doc<"profiles">) {
+  const cleanName = profile.displayName?.trim();
+  const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
+  return createAdminOperationalNotifications(ctx, {
+    title: "Join claim baru",
+    body: `${safeName} mengirim klaim bahwa ia sudah bergabung ke grup.`,
+    action: {
+      kind: "internal_route",
+      label: "Review Claim",
+      target: "/admin/member-verification?section=needs&view=claims",
+    },
+    sourceType: "join_claim",
+    sourceReference: String(claim._id),
+    dedupeKey: `join-claim:${String(claim._id)}:attempt:${claim.attemptCount}`,
+  });
+}
+
 function cooldownRemaining(claim: Claim, now = Date.now()) {
   if (statusOf(claim) !== "rejected") return 0;
   return Math.max(0, JOIN_CLAIM_RESUBMISSION_COOLDOWN_MS - (now - claim.lastClaimedAt));
@@ -274,6 +292,7 @@ export const submitMyJoinClaim = mutation({
       await ctx.db.patch(existing._id, next);
       const updated = (await ctx.db.get(existing._id))!;
       await appendClaimAudit(ctx, updated, "resubmitted", "member", "Member");
+      await notifyAdminNewJoinClaim(ctx, updated, current.profile);
       return claimProjection(updated);
     }
 
@@ -292,6 +311,7 @@ export const submitMyJoinClaim = mutation({
     });
     const claim = (await ctx.db.get(claimId))!;
     await appendClaimAudit(ctx, claim, "submitted", "member", "Member");
+    await notifyAdminNewJoinClaim(ctx, claim, current.profile);
     return claimProjection(claim);
   },
 });

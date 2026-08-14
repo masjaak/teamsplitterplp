@@ -180,6 +180,25 @@ describe("Inbox Stage 4.2I safe action contract", () => {
     ).toMatchObject({ kind: "internal_route", target: "/room/ABC" });
   });
 
+  it("allows only Member Verification for admin operational CTAs", () => {
+    expect(
+      parseNotificationAction(
+        {
+          kind: "internal_route",
+          label: "Review Claim",
+          target: "/admin/member-verification?section=needs&view=claims",
+        },
+        "admin",
+      ),
+    ).toMatchObject({ target: "/admin/member-verification?section=needs&view=claims" });
+    expect(
+      parseNotificationAction(
+        { kind: "internal_route", label: "Dashboard", target: "/admin" },
+        "admin",
+      ),
+    ).toBeNull();
+  });
+
   it.each(["http://example.com", "javascript:alert(1)", "data:text/html,x", "file:///tmp/x"])(
     "rejects blocked external protocol %s",
     (target) => {

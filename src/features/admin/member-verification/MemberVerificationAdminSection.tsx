@@ -86,11 +86,17 @@ function getSectionCount(
   return counts.banned;
 }
 
-export function MemberVerificationAdminSection() {
+export function MemberVerificationAdminSection({
+  initialSection = "update",
+  initialInviteView,
+}: {
+  initialSection?: SectionId;
+  initialInviteView?: "recipients" | "campaigns" | "claims";
+} = {}) {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [section, setSection] = useState<SectionId>("update");
+  const [section, setSection] = useState<SectionId>(initialSection);
   const [extraRows, setExtraRows] = useState<unknown[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -568,6 +574,7 @@ export function MemberVerificationAdminSection() {
           adminToken={adminToken!}
           rows={activeRows as VerificationProfile[]}
           search={debouncedSearch}
+          initialView={initialInviteView}
           renderProfile={(row) => (
             <VerificationProfileCard
               row={row}

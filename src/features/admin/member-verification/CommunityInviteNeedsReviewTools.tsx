@@ -159,11 +159,13 @@ export function CommunityInviteNeedsReviewTools({
   adminToken,
   rows,
   search = "",
+  initialView,
   renderProfile,
 }: {
   adminToken: string;
   rows: VerificationProfile[];
   search?: string;
+  initialView?: "recipients" | "campaigns" | "claims";
   renderProfile: (row: VerificationProfile) => ReactNode;
 }) {
   const convex = useConvex();
@@ -176,7 +178,7 @@ export function CommunityInviteNeedsReviewTools({
   const [selectionMode, setSelectionMode] = useState<"explicit" | "all">("explicit");
   const [inviteFilter, setInviteFilter] = useState("all");
   const [claimFilter, setClaimFilter] = useState("all");
-  const [view, setView] = useState<"recipients" | "campaigns" | "claims">("recipients");
+  const [view, setView] = useState<"recipients" | "campaigns" | "claims">(initialView ?? "recipients");
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);

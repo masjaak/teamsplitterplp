@@ -7,14 +7,33 @@ import {
   getLatestMemberVerificationDebugState,
   MEMBER_VERIFICATION_ERROR_MESSAGE,
 } from "@/features/admin/member-verification/memberVerificationState";
+import type { SectionId } from "@/features/admin/member-verification/memberVerificationState";
 import { getAdminToken } from "@/lib/admin-auth";
 
 export const Route = createFileRoute("/admin_/member-verification")({
   head: () => ({ meta: [{ title: "Verifikasi Member - Admin" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    section:
+      typeof search.section === "string" &&
+      [
+        "update",
+        "pending",
+        "updates",
+        "needs",
+        "verified",
+        "rejected",
+        "banned",
+        "diagnostics",
+      ].includes(search.section)
+        ? (search.section as SectionId)
+        : undefined,
+    view: search.view === "claims" ? ("claims" as const) : undefined,
+  }),
   component: AdminMemberVerificationRoute,
 });
 
 function AdminMemberVerificationRoute() {
+  const search = Route.useSearch();
   const [unlocked, setUnlocked] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return getAdminToken() !== null;
@@ -29,7 +48,10 @@ function AdminMemberVerificationRoute() {
   return (
     <AdminShell currentPath="/admin/member-verification">
       <MemberVerificationErrorBoundary>
-        <MemberVerificationAdminSection />
+        <MemberVerificationAdminSection
+          initialSection={search.section ?? (search.view === "claims" ? "needs" : undefined)}
+          initialInviteView={search.view}
+        />
       </MemberVerificationErrorBoundary>
     </AdminShell>
   );

@@ -71,8 +71,8 @@ describe("Tournament 17 Agustus recovery", () => {
   it("keeps getAdmin readable when a later Round Robin stage has no qualifiers yet", async () => {
     const t = createTest();
     const base = await seedBase(t);
-    await t.run(async (ctx) => {
-      await ctx.db.insert("tournamentStages", {
+    const stageIds = await t.run(async (ctx) => {
+      const stage1 = await ctx.db.insert("tournamentStages", {
         tournamentId: base.tournamentId,
         order: 1,
         type: "single_elimination",
@@ -83,7 +83,7 @@ describe("Tournament 17 Agustus recovery", () => {
         createdAt: base.now,
         updatedAt: base.now,
       });
-      await ctx.db.insert("tournamentStages", {
+      const stage2 = await ctx.db.insert("tournamentStages", {
         tournamentId: base.tournamentId,
         order: 2,
         type: "round_robin",
@@ -94,6 +94,7 @@ describe("Tournament 17 Agustus recovery", () => {
         createdAt: base.now,
         updatedAt: base.now,
       });
+      return [stage1, stage2];
     });
 
     const detail = await t.query(anyApi.tournaments.getAdmin, {
@@ -103,6 +104,14 @@ describe("Tournament 17 Agustus recovery", () => {
 
     expect(detail.tournament.name).toBe("TURNAMEN 17 AGUSTUS");
     expect(detail.standings).toEqual([]);
+    await expect(
+      t.query(anyApi.tournaments.previewStage, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: base.tournamentId,
+        stageId: stageIds[1],
+        expectedRevision: detail.tournament.revision,
+      }),
+    ).rejects.toThrow("Stage sebelumnya harus selesai sebelum membuat bracket stage ini.");
   });
 
   it("separates manual registration close/open from tournament and bracket state", async () => {

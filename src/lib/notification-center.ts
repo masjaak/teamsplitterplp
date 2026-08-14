@@ -190,7 +190,7 @@ export function resolveNotificationDetailState(value: unknown): NotificationDeta
   return "recoverable_error";
 }
 
-export type NotificationAccessTier = "pending_review" | "verified_member";
+export type NotificationAccessTier = "pending_review" | "verified_member" | "admin";
 
 export type SafeNotificationAction =
   | { kind: "internal_route"; label: string; target: string }
@@ -208,6 +208,7 @@ const verifiedSafeRoutes = [
   "/upcoming-event",
   "/turnamen",
 ];
+const adminSafeRoutes = ["/admin/member-verification"];
 
 export function isAllowedNotificationRoute(target: string, accessTier: NotificationAccessTier) {
   if (!target.startsWith("/") || target.startsWith("//") || target.length > 500) return false;
@@ -222,6 +223,9 @@ export function isAllowedNotificationRoute(target: string, accessTier: Notificat
       return false;
     }
     const pathname = decodeURIComponent(url.pathname);
+    if (accessTier === "admin") {
+      return adminSafeRoutes.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+    }
     if (accessTier === "pending_review") {
       return reviewSafeRoutes.some(
         (root) => pathname === root || pathname.startsWith(`${root}/`),

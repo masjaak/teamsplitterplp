@@ -49,3 +49,5 @@ dist-ssr
 skills-lock.json
 .vercel
 .env*
+
+.env.convex.prod

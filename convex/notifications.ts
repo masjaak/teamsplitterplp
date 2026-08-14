@@ -201,12 +201,13 @@ function notificationAccessTier(profile: Doc<"profiles">): NotificationAccessTie
 function validateCanonicalAction(
   action: CreateNotificationInput["action"],
   attachmentCount: number,
+  accessTier: NotificationAccessTier = "verified_member",
 ) {
   if (!action) return undefined;
   const label = requiredText(action.label, "Label aksi", 80);
   if (action.kind === "internal_route") {
     const target = action.target?.trim();
-    if (!target || !isAllowedNotificationRoute(target, "verified_member")) {
+    if (!target || !isAllowedNotificationRoute(target, accessTier)) {
       throw new ConvexError("Route aksi notifikasi tidak didukung.");
     }
     return { kind: action.kind, label, target } as const;
@@ -393,6 +394,60 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
   return { notificationId, created: true as const };
 }
 
+type AdminOperationalNotificationInput = {
+  title: string;
+  body: string;
+  action: NonNullable<CreateNotificationInput["action"]>;
+  sourceType: string;
+  sourceReference: string;
+  dedupeKey: string;
+};
+
+export async function createAdminOperationalNotifications(
+  ctx: MutationCtx,
+  input: AdminOperationalNotificationInput,
+) {
+  const title = requiredText(input.title, "Judul", 100);
+  const body = requiredText(input.body, "Isi", 2_000);
+  const sourceType = optionalReference(input.sourceType, "Tipe sumber", 80);
+  const sourceReference = optionalReference(input.sourceReference, "Referensi sumber");
+  const dedupeKey = optionalReference(input.dedupeKey, "Dedupe key");
+  const action = validateCanonicalAction(input.action, 0, "admin");
+  const createdAt = Date.now();
+  const expiresAt = notificationExpiryAt(createdAt);
+  let created = 0;
+
+  // ponytail: one bounded scan is enough for the current admin count; add a
+  // paginated recipient job only when the admin roster becomes large.
+  const admins = await ctx.db.query("admins").collect();
+  for (const admin of admins) {
+    const existing = await ctx.db
+      .query("userNotifications")
+      .withIndex("by_recipientAdminId_dedupeKey", (q) =>
+        q.eq("recipientAdminId", admin._id).eq("dedupeKey", dedupeKey),
+      )
+      .first();
+    if (existing) continue;
+    await ctx.db.insert("userNotifications", {
+      recipientClerkUserId: `admin:${String(admin._id)}`,
+      recipientAdminId: admin._id,
+      type: "verification",
+      title,
+      body,
+      priority: "high",
+      actionType: "none",
+      sourceType,
+      sourceReference,
+      dedupeKey,
+      action,
+      createdAt,
+      expiresAt,
+    });
+    created += 1;
+  }
+  return { created };
+}
+
 async function requireInboxOwner(ctx: MutationCtx | QueryCtx) {
   const clerkUserId = await requireCurrentClerkUserId(ctx);
   const owner = await resolveCanonicalNotificationOwner(ctx, clerkUserId);
@@ -553,6 +608,22 @@ function projectCanonicalDetail(row: Doc<"userNotifications">, accessTier: Notif
   };
 }
 
+async function resolveAdminNotificationOwner(ctx: QueryCtx | MutationCtx, adminToken: string) {
+  const session = await requireAdmin(ctx, adminToken);
+  if (!session.adminId) return null;
+  const admin = await ctx.db.get(session.adminId);
+  return admin ? session.adminId : null;
+}
+
+function projectAdminListRow(row: Doc<"userNotifications">) {
+  const action = parseNotificationAction(row.action, "admin");
+  return {
+    ...projectListRow(row),
+    action,
+    actionUnavailable: Boolean(row.action && !action),
+  };
+}
+
 export const _internalCreate = internalMutation({
   args: createArgs,
   handler: createNotification,
@@ -591,6 +662,87 @@ export const _internalCreateAdminTestNotification = internalMutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     return createAuthorizedAdminTest(ctx, args);
+  },
+});
+
+export const listAdminMine = query({
+  args: {
+    adminToken: v.string(),
+    paginationOpts: v.optional(paginationOptsValidator),
+  },
+  handler: async (ctx, { adminToken, paginationOpts }) => {
+    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!adminId) {
+      return { page: [], isDone: true, continueCursor: "" };
+    }
+    const requested = paginationOpts?.numItems ?? 20;
+    const numItems = Math.min(Math.max(Math.floor(requested), 1), 50);
+    const now = Date.now();
+    const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
+    try {
+      const result = await ctx.db
+        .query("userNotifications")
+        .withIndex("by_recipientAdminId_createdAt", (q) => q.eq("recipientAdminId", adminId))
+        .filter((q) =>
+          q.or(
+            q.gt(q.field("expiresAt"), now),
+            q.and(
+              q.eq(q.field("expiresAt"), undefined),
+              q.gt(q.field("createdAt"), legacyExpiryCutoff),
+            ),
+          ),
+        )
+        .order("desc")
+        .paginate({ numItems, cursor: paginationOpts?.cursor ?? null });
+      return { ...result, page: result.page.map(projectAdminListRow) };
+    } catch {
+      throw new ConvexError("Cursor Admin Inbox tidak valid.");
+    }
+  },
+});
+
+export const adminUnreadSummary = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!adminId) return { count: 0, capped: false };
+    const now = Date.now();
+    const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
+    const rows = await ctx.db
+      .query("userNotifications")
+      .withIndex("by_recipientAdminId_readAt_createdAt", (q) =>
+        q.eq("recipientAdminId", adminId).eq("readAt", undefined),
+      )
+      .filter((q) =>
+        q.or(
+          q.gt(q.field("expiresAt"), now),
+          q.and(
+            q.eq(q.field("expiresAt"), undefined),
+            q.gt(q.field("createdAt"), legacyExpiryCutoff),
+          ),
+        ),
+      )
+      .order("desc")
+      .take(100);
+    return { count: rows.length, capped: rows.length === 100 };
+  },
+});
+
+export const markAdminRead = mutation({
+  args: {
+    adminToken: v.string(),
+    notificationId: v.id("userNotifications"),
+  },
+  handler: async (ctx, { adminToken, notificationId }) => {
+    await requireAdmin(ctx, adminToken);
+    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!adminId) return null;
+    const row = await ctx.db.get(notificationId);
+    if (!row || row.recipientAdminId !== adminId || notificationIsExpired(row)) return null;
+    if (row.readAt !== undefined) return { readAt: row.readAt };
+    const readAt = Date.now();
+    await ctx.db.patch(notificationId, { readAt });
+    return { readAt };
   },
 });
 

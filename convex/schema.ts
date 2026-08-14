@@ -975,6 +975,9 @@ export default defineSchema({
   // Persistent member Inbox. Push is only a delivery channel for these rows.
   userNotifications: defineTable({
     recipientClerkUserId: v.string(),
+    // Admin Inbox rows reuse this canonical table without becoming member
+    // Inbox rows. The Clerk field stays required for backward compatibility.
+    recipientAdminId: v.optional(v.id("admins")),
     type: v.union(
       v.literal("system"),
       v.literal("announcement"),
@@ -1022,6 +1025,9 @@ export default defineSchema({
     .index("by_recipient_createdAt", ["recipientClerkUserId", "createdAt"])
     .index("by_recipient_readAt_createdAt", ["recipientClerkUserId", "readAt", "createdAt"])
     .index("by_recipient_dedupeKey", ["recipientClerkUserId", "dedupeKey"])
+    .index("by_recipientAdminId_createdAt", ["recipientAdminId", "createdAt"])
+    .index("by_recipientAdminId_readAt_createdAt", ["recipientAdminId", "readAt", "createdAt"])
+    .index("by_recipientAdminId_dedupeKey", ["recipientAdminId", "dedupeKey"])
     .index("by_sourceType_sourceReference", ["sourceType", "sourceReference"])
     .index("by_expiresAt", ["expiresAt"])
     .index("by_createdAt", ["createdAt"]),
