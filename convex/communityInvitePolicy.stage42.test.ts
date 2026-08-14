@@ -7,7 +7,7 @@ import {
 
 describe("Stage 4.2 admin-selected community invite policy", () => {
   it("permits 1 through 500 admin-selected recipients without an allowlist", () => {
-    for (const recipientCount of [1, 10, 40, 112, 500]) {
+    for (const recipientCount of [1, 10, 40, 49, 50, 51, 100, 112, 500]) {
       const selectedProfileIds = Array.from({ length: recipientCount }, (_, index) => `profile-${index}`);
       expect(
         resolveCommunityInviteGate({

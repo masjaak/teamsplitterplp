@@ -3,10 +3,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const src = readFileSync(resolve(__dirname, "MemberVerificationAdminSection.tsx"), "utf-8");
+const inviteSrc = readFileSync(resolve(__dirname, "CommunityInviteNeedsReviewTools.tsx"), "utf-8");
 
 describe("MemberVerificationAdminSection", () => {
   it("loads the complete Needs Review result for bulk invitation selection", () => {
     expect(src).toContain('section === "needs" ? 2_000 : 25');
+  });
+
+  it("keeps Select All server-owned and preserves the active search filter", () => {
+    expect(src).toContain("search={debouncedSearch}");
+    expect(inviteSrc).toContain("previewNeedsReviewSelection");
+    expect(inviteSrc).toContain('recipientMode: selectionMode === "all"');
+    expect(inviteSrc).toContain("selectionFilter");
+    expect(inviteSrc).not.toContain("Pilih semua calon member yang terlihat");
   });
 
   it("renders the server-projected MLBB ID without a client-side mask", () => {

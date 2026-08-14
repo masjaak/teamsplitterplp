@@ -1085,6 +1085,31 @@ export default defineSchema({
     ),
     recipientMode: v.union(v.literal("selected"), v.literal("all_eligible")),
     selectedProfileIds: v.optional(v.array(v.id("profiles"))),
+    selectionFilter: v.optional(
+      v.object({
+        search: v.optional(v.string()),
+        inviteStatus: v.optional(
+          v.union(
+            v.literal("all"),
+            v.literal("Belum Diundang"),
+            v.literal("Inbox Terkirim"),
+            v.literal("Undangan Dibuka"),
+            v.literal("Link Dibuka"),
+            v.literal("Undangan Kedaluwarsa"),
+            v.literal("Gagal Diproses"),
+          ),
+        ),
+        claimStatus: v.optional(
+          v.union(
+            v.literal("all"),
+            v.literal("none"),
+            v.literal("pending"),
+            v.literal("confirmed"),
+            v.literal("rejected"),
+          ),
+        ),
+      }),
+    ),
     includePreviouslyInvited: v.optional(v.boolean()),
     // Admin-only raw value. Never project this to a member notification.
     inviteUrl: v.string(),

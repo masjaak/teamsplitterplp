@@ -44,7 +44,10 @@ import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
+<<<<<<< HEAD
   correctTournamentMatchResult,
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   deleteTournamentRoom,
   generateTournamentTeams,
   previewTournamentAdvancement,
@@ -681,8 +684,11 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   const [eligibility, setEligibility] = useState("all");
   const [saving, setSaving] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+<<<<<<< HEAD
   const [selectionEdited, setSelectionEdited] = useState(false);
   const [expandedTeams, setExpandedTeams] = useState<Set<string>>(new Set());
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
 
   useEffect(() => {
     const sourceIds = data.participants
@@ -698,13 +704,18 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   }, [data.participants, hasGeneratedTeams, participantMode]);
 
   useEffect(() => {
+<<<<<<< HEAD
     if (hasGeneratedTeams) setEligibility("all");
+=======
+    if (hasGeneratedTeams) setEligibility("selected");
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     else if (participantMode === "team") setEligibility("all");
   }, [hasGeneratedTeams, participantMode]);
 
   const rows = useMemo(() => {
     if (participantMode === "team" && hasGeneratedTeams) {
       return data.teamCandidates
+<<<<<<< HEAD
         .map((team) => {
           const roster = team.roster ?? [];
           return {
@@ -734,6 +745,25 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
         .filter((row) => {
           if (eligibility === "complete" && row.readiness !== "complete") return false;
           if (eligibility === "incomplete" && row.readiness !== "incomplete") return false;
+=======
+        .map((team) => ({
+          key: (team.sourceTeamName ?? team.name).toLowerCase(),
+          name: team.name,
+          nickname: `${team.memberCount} member`,
+          primaryRole: "—",
+          secondaryRole: "—",
+          rank: "—",
+          registrationStatus: "Registered",
+          eligible: team.status !== "invalid",
+          sourceTeamName: team.sourceTeamName ?? team.name,
+          memberCount: team.memberCount,
+          readiness: team.readiness,
+          logoSrc: team.logoSrc,
+          seed: team.seed,
+        }))
+        .filter((row) => `${row.name} ${row.nickname}`.toLowerCase().includes(search.toLowerCase()))
+        .filter((row) => {
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
           if (eligibility === "eligible" && !row.eligible) return false;
           if (eligibility === "invalid" && row.eligible) return false;
           if (eligibility === "selected" && !selected.has(row.key)) return false;
@@ -787,6 +817,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
     ]),
   );
   const selectedTeamCount = data.teamCandidates.filter((team) => team.status === "selected").length;
+<<<<<<< HEAD
   const persistedSelectionKeys = new Set(
     participantMode === "individual"
       ? data.participants
@@ -800,6 +831,9 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
     selectionEdited &&
     (selected.size !== persistedSelectionKeys.size ||
       [...selected].some((key) => !persistedSelectionKeys.has(key)));
+=======
+  const reserveTeamCount = data.teamCandidates.filter((team) => team.status === "reserve").length;
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
 
   function toggle(key: string) {
     setSelectionEdited(true);
@@ -858,6 +892,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
     }
   }
 
+<<<<<<< HEAD
   async function regenerateTeams() {
     if (!canRegenerateTeams) return;
     if (
@@ -880,6 +915,8 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
     }
   }
 
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   function exportRows() {
     const csv = [
       ["name", "nickname", "role", "rank", "selection"].join(","),
@@ -916,6 +953,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
                   : "Eligible Members"}
             </h2>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
+<<<<<<< HEAD
               {teamReview
                 ? `${data.teamReadiness?.selectedTeamCount ?? selectedTeamCount} Teams · ${data.teamReadiness?.assignedUniqueParticipantCount ?? 0} Participants Assigned`
                 : participantMode === "individual"
@@ -924,6 +962,26 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
+=======
+              {hasGeneratedTeams || participantMode === "individual"
+                ? participantMode === "team"
+                  ? `${selectedTeamCount || selected.size} selected · ${reserveTeamCount} reserve`
+                  : `${selected.size} selected · ${Math.max(0, rows.length - selected.size)} reserve`
+                : `${rows.filter((row) => row.eligible).length} eligible member · team size ${data.tournament.teamSize}`}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {participantMode === "team" && hasGeneratedTeams && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })
+                }
+              >
+                Review Team
+              </Button>
+            )}
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
             {participantMode === "individual" && (
               <Button variant="outline" onClick={() => setManualOpen(true)}>
                 <Plus /> Manual Participant
@@ -1043,6 +1101,7 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
                 const saved = participantBySource.get(row.key);
                 const isExpanded = expandedTeams.has(row.key);
                 return (
+<<<<<<< HEAD
                   <Fragment key={row.key}>
                     <tr className="border-b border-[var(--line)] last:border-0">
                       <td className="px-3 py-3">
@@ -1103,6 +1162,82 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
                                   return next;
                                 })
                               }
+=======
+                  <tr key={row.key} className="border-b border-[var(--line)] last:border-0">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.key)}
+                        onChange={() => toggle(row.key)}
+                        disabled={
+                          !row.eligible || (participantMode === "team" && !hasGeneratedTeams)
+                        }
+                        aria-label={`Pilih ${row.nickname}`}
+                        className="h-4 w-4"
+                      />
+                    </td>
+                    {participantMode === "team" && hasGeneratedTeams ? (
+                      <>
+                        <td className="px-3 py-3">
+                          {row.logoSrc ? (
+                            <img
+                              src={row.logoSrc}
+                              alt={`Logo ${row.name}`}
+                              className="h-9 w-9 rounded-lg object-contain"
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="px-3 py-3 font-semibold">{row.name}</td>
+                        <td className="px-3 py-3">
+                          {row.memberCount ?? 0}/{data.tournament.teamSize}
+                        </td>
+                        <td className="px-3 py-3">
+                          {row.readiness === "complete" ? "Lengkap" : "Belum lengkap"}
+                        </td>
+                        <td className="px-3 py-3">
+                          {selected.has(row.key)
+                            ? "Selected"
+                            : row.eligible
+                              ? "Reserve"
+                              : "Invalid"}
+                        </td>
+                        <td className="px-3 py-3">{saved?.seed ?? row.seed ?? "—"}</td>
+                        <td className="px-3 py-3">—</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-3 py-3">{row.name}</td>
+                        <td className="px-3 py-3 font-semibold">{row.nickname}</td>
+                        <td className="px-3 py-3">{row.primaryRole}</td>
+                        <td className="px-3 py-3">{row.secondaryRole}</td>
+                        <td className="px-3 py-3">{row.rank}</td>
+                        <td className="px-3 py-3">{row.registrationStatus}</td>
+                        <td className="px-3 py-3">{row.eligible ? "Valid" : "Invalid"}</td>
+                        <td className="px-3 py-3">
+                          {selected.has(row.key)
+                            ? "Selected"
+                            : row.eligible
+                              ? "Reserve"
+                              : "Invalid"}
+                        </td>
+                        <td className="px-3 py-3">{saved?.seed ?? "—"}</td>
+                        <td className="px-3 py-3">
+                          {"sourcePlayerId" in row && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  await updatePlayer(row.sourcePlayerId!, {
+                                    is_valid: !row.eligible,
+                                  });
+                                } catch (error) {
+                                  toast.error(extractErrorMessage(error, "Gagal update validity."));
+                                }
+                              }}
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
                             >
                               <ChevronRight
                                 className={`transition-transform ${isExpanded ? "rotate-90" : ""}`}
@@ -1259,8 +1394,15 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
             <div>
+<<<<<<< HEAD
               <dt className="text-[var(--ink-muted)]">Total Teams</dt>
               <dd className="mt-1 font-semibold">{data.teamReadiness?.selectedTeamCount ?? 0}</dd>
+=======
+              <dt className="text-[var(--ink-muted)]">Expected Teams</dt>
+              <dd className="mt-1 font-semibold">
+                {data.teamReadiness?.expectedCompleteTeamCount ?? 0}
+              </dd>
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
             </div>
             <div>
               <dt className="text-[var(--ink-muted)]">Assigned Participants</dt>
@@ -1277,7 +1419,11 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
               <dd className="mt-1 font-semibold">{data.teamReadiness?.incompleteTeamCount ?? 0}</dd>
             </div>
             <div>
+<<<<<<< HEAD
               <dt className="text-[var(--ink-muted)]">Unassigned Members</dt>
+=======
+              <dt className="text-[var(--ink-muted)]">Unassigned</dt>
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
               <dd className="mt-1 font-semibold">
                 {data.teamReadiness?.unassignedEligibleCount ?? 0}
               </dd>
@@ -1484,6 +1630,7 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   const previewRounds: number[] = [
     ...new Set<number>((preview?.matches ?? []).map((match: any) => Number(match.round))),
   ];
+<<<<<<< HEAD
   const groupSizes = Array.from(
     { length: Math.max(1, groupCount) },
     (_, index) =>
@@ -1520,6 +1667,8 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
     data.tournament.status === "ongoing" ||
     data.matches.some((match) => match.status === "finished") ||
     data.stages.some((stage) => ["active", "completed", "locked"].includes(stage.status));
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
 
   async function save() {
     if (
@@ -2356,12 +2505,16 @@ function MatchesTab({ data }: { data: TournamentData }) {
                       {matches
                         .filter((match) => match.round === round)
                         .map((match) => (
+<<<<<<< HEAD
                           <MatchCard
                             key={match._id}
                             match={match}
                             participants={participants}
                             stageType={stage.type}
                           />
+=======
+                          <MatchCard key={match._id} match={match} participants={participants} />
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
                         ))}
                     </div>
                   </section>
@@ -2559,16 +2712,27 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
         warnings: string[];
         previewToken: string;
         counts: {
+<<<<<<< HEAD
           preservedRegistrations: number;
+=======
+          registrations: number;
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
           tournamentParticipants: number;
           teamInstances: number;
           rosterMemberships: number;
           tournamentStages: number;
           tournamentMatches: number;
+<<<<<<< HEAD
           results: number;
         };
         willDelete: Record<string, number>;
         preserved: Record<string, number>;
+=======
+          legacyBrackets: number;
+          legacyBracketMatches: number;
+          results: number;
+        };
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
       }
     | undefined;
 
@@ -2610,13 +2774,21 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
   async function permanentDelete() {
     if (!deletePreview?.canDelete) return;
     const confirmation = window.prompt(
+<<<<<<< HEAD
       `Hapus Tournament Instance "${data.tournament.name}"? Registration Room dan pendaftar tetap disimpan. Ketik kode room: ${data.room.roomCode}`,
+=======
+      `Hapus room "${data.room.title}" secara permanen? Data setup yang terkait tidak dapat dipulihkan. Ketik kode room: ${data.room.roomCode}`,
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
     );
     if (confirmation?.trim() !== data.room.roomCode) return;
     setBusy(true);
     try {
       await deleteTournamentRoom(data.tournament._id, deletePreview.previewToken);
+<<<<<<< HEAD
       toast.success("Tournament instance dihapus. Room dan registration tetap disimpan.");
+=======
+      toast.success("Tournament room dihapus permanen.");
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
       window.location.assign("/admin/tournaments");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menghapus tournament room."));
@@ -2689,6 +2861,7 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
       <section className="rounded-2xl border border-destructive/30 bg-[var(--surface)] p-5">
         <h2 className="font-semibold text-destructive">Danger Zone</h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
+<<<<<<< HEAD
           Archive menyimpan data. Hapus permanen hanya menghapus Tournament Instance tanpa menghapus
           Registration Room atau pendaftar.
         </p>
@@ -2714,6 +2887,29 @@ function SettingsTab({ data, adminToken }: { data: TournamentData; adminToken: s
               Registration Room · {deletePreview.preserved.registrations} pendaftar ·{" "}
               {deletePreview.preserved.memberProfiles} member profiles ·{" "}
               {deletePreview.preserved.globalTeamCatalog} global Team Catalog
+=======
+          Archive menyimpan data. Hapus permanen hanya tersedia untuk room tanpa hasil kompetitif.
+        </p>
+        <div className="mt-4 border-t border-[var(--line)] pt-4">
+          <Button
+            variant="destructive"
+            onClick={archive}
+            disabled={busy || data.tournament.status === "archived"}
+          >
+            <Archive /> Archive Tournament
+          </Button>
+        </div>
+        {deletePreview?.counts && (
+          <div className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">
+            <p className="font-semibold">Preview penghapusan</p>
+            <p className="mt-1 text-[var(--ink-muted)]">
+              {deletePreview.counts.registrations} registration ·{" "}
+              {deletePreview.counts.tournamentParticipants} participant ·{" "}
+              {deletePreview.counts.teamInstances} team · {deletePreview.counts.rosterMemberships}{" "}
+              roster member · {deletePreview.counts.tournamentStages} stage ·{" "}
+              {deletePreview.counts.tournamentMatches + deletePreview.counts.legacyBracketMatches}{" "}
+              match
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
             </p>
             {deletePreview.blockers.length > 0 ? (
               <p className="mt-3 text-destructive">{deletePreview.blockers[0]}</p>

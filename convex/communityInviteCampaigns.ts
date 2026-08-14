@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
+import { findMemberVerificationSearchMatch } from "./profiles";
 import {
   campaignCanTransition,
   DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS,
@@ -42,6 +43,40 @@ const ACTIVE_CAMPAIGN_STATUSES = new Set<CommunityInviteCampaignState>([
 type Campaign = Doc<"notificationCampaigns">;
 type Recipient = Doc<"notificationCampaignRecipients">;
 type Profile = Doc<"profiles">;
+type InviteSelectionStatus =
+  | "all"
+  | "Belum Diundang"
+  | "Inbox Terkirim"
+  | "Undangan Dibuka"
+  | "Link Dibuka"
+  | "Undangan Kedaluwarsa"
+  | "Gagal Diproses";
+type ClaimSelectionStatus = "all" | "none" | "pending" | "confirmed" | "rejected";
+type InviteSelectionFilter = {
+  search?: string;
+  inviteStatus?: InviteSelectionStatus;
+  claimStatus?: ClaimSelectionStatus;
+};
+
+const selectionFilterValidator = v.object({
+  search: v.optional(v.string()),
+  inviteStatus: v.optional(v.union(
+    v.literal("all"),
+    v.literal("Belum Diundang"),
+    v.literal("Inbox Terkirim"),
+    v.literal("Undangan Dibuka"),
+    v.literal("Link Dibuka"),
+    v.literal("Undangan Kedaluwarsa"),
+    v.literal("Gagal Diproses"),
+  )),
+  claimStatus: v.optional(v.union(
+    v.literal("all"),
+    v.literal("none"),
+    v.literal("pending"),
+    v.literal("confirmed"),
+    v.literal("rejected"),
+  )),
+});
 
 function plainText(value: string, label: string, max: number) {
   const clean = value.trim();
@@ -67,6 +102,115 @@ function operationKey(value: string, label: string, max = 120) {
   return clean;
 }
 
+function normalizeSelectionFilter(filter?: InviteSelectionFilter): InviteSelectionFilter {
+  const search = filter?.search?.trim();
+  if (search && search.length > 200) throw new ConvexError("Filter pencarian terlalu panjang.");
+  return {
+    search: search || undefined,
+    inviteStatus: filter?.inviteStatus ?? "all",
+    claimStatus: filter?.claimStatus ?? "all",
+  };
+}
+
+function deriveLatestInviteStatus(input: {
+  inboxCreatedAt?: number;
+  pushStatus?: Recipient["pushStatus"];
+  openedAt?: number;
+  ctaClickedAt?: number;
+  skippedAt?: number;
+  expiresAt?: number;
+}) {
+  if (input.ctaClickedAt) return "Link Dibuka" as const;
+  if (input.openedAt) return "Undangan Dibuka" as const;
+  if (input.expiresAt !== undefined && input.expiresAt <= Date.now()) {
+    return "Undangan Kedaluwarsa" as const;
+  }
+  if (input.skippedAt) return "Gagal Diproses" as const;
+  if (input.inboxCreatedAt) return "Inbox Terkirim" as const;
+  return "Belum Diundang" as const;
+}
+
+async function latestInviteStatus(ctx: QueryCtx | MutationCtx, profileId: Id<"profiles">) {
+  const recipient = (
+    await ctx.db
+      .query("notificationCampaignRecipients")
+      .withIndex("by_profile_createdAt", (q) => q.eq("profileId", profileId))
+      .order("desc")
+      .take(1)
+  )[0];
+  if (!recipient) return "Belum Diundang" as const;
+  const notification = recipient.notificationId ? await ctx.db.get(recipient.notificationId) : null;
+  return deriveLatestInviteStatus({
+    inboxCreatedAt: recipient.inboxCreatedAt,
+    pushStatus: notification?.pushDeliveryStatus ?? recipient.pushStatus,
+    openedAt: recipient.openedAt,
+    ctaClickedAt: recipient.ctaClickedAt,
+    skippedAt: recipient.skippedAt,
+    expiresAt: notification?.expiresAt,
+  });
+}
+
+async function latestClaimStatus(ctx: QueryCtx | MutationCtx, profileId: Id<"profiles">) {
+  const claim = (
+    await ctx.db
+      .query("communityInviteJoinClaims")
+      .withIndex("by_profile_updatedAt", (q) => q.eq("profileId", profileId))
+      .order("desc")
+      .take(1)
+  )[0];
+  return claim?.status ?? ("none" as const);
+}
+
+async function loadNeedsReviewSelection(
+  ctx: QueryCtx | MutationCtx,
+  input?: InviteSelectionFilter,
+) {
+  const filter = normalizeSelectionFilter(input);
+  // ponytail: resolve the complete server set here; the browser only receives bounded IDs.
+  // If this collection reaches Convex function limits, add a denormalized selection index rather than a page cap.
+  const scanned = await ctx.db
+    .query("profiles")
+    .withIndex("by_memberStatus", (q) => q.eq("memberStatus", "needs_review"))
+    .collect();
+  const search = filter.search;
+  const signedUsers = search ? await ctx.db.query("signedUsers").collect() : [];
+  const usernames = new Map(
+    signedUsers.flatMap((row) => (row.username ? [[row.clerkUserId, row.username] as const] : [])),
+  );
+  // ponytail: bounded per-profile status lookups; add denormalized selection indexes if this ceiling matters.
+  const matches = await Promise.all(
+    scanned.map(async (profile) => {
+      if (
+        search &&
+        !findMemberVerificationSearchMatch(
+          profile as Parameters<typeof findMemberVerificationSearchMatch>[0],
+          search,
+          {
+            currentUsername: usernames.get(profile.clerkUserId),
+            legacyUsername: profile.plpUsername,
+          },
+        )
+      ) {
+        return null;
+      }
+      if (
+        filter.inviteStatus !== "all" &&
+        (await latestInviteStatus(ctx, profile._id)) !== filter.inviteStatus
+      ) {
+        return null;
+      }
+      if (
+        filter.claimStatus !== "all" &&
+        (await latestClaimStatus(ctx, profile._id)) !== filter.claimStatus
+      ) {
+        return null;
+      }
+      return profile;
+    }),
+  );
+  return matches.filter((profile): profile is Profile => profile !== null);
+}
+
 function validateDraft(input: {
   title: string;
   notificationTitle: string;
@@ -75,6 +219,7 @@ function validateDraft(input: {
   expiresAt?: number;
   recipientMode: "selected" | "all_eligible";
   selectedProfileIds?: Id<"profiles">[];
+  selectionFilter?: InviteSelectionFilter;
   includePreviouslyInvited?: boolean;
 }) {
   const expiresAt = input.expiresAt;
@@ -100,6 +245,10 @@ function validateDraft(input: {
     selectedProfileIds:
       input.recipientMode === "selected"
         ? (selected as Id<"profiles">[])
+        : undefined,
+    selectionFilter:
+      input.recipientMode === "all_eligible"
+        ? normalizeSelectionFilter(input.selectionFilter)
         : undefined,
   };
 }
@@ -139,10 +288,7 @@ async function loadCandidateProfiles(ctx: QueryCtx | MutationCtx, campaign: Camp
       (profile): profile is Profile => profile !== null,
     );
   }
-  return await ctx.db
-    .query("profiles")
-    .withIndex("by_memberStatus", (q) => q.eq("memberStatus", "needs_review"))
-    .take(PROFILE_SCAN_LIMIT);
+  return await loadNeedsReviewSelection(ctx, campaign.selectionFilter);
 }
 
 async function hasActiveInviteForProfile(ctx: QueryCtx | MutationCtx, profileId: Id<"profiles">) {
@@ -165,8 +311,8 @@ type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;
 
 async function buildSnapshot(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
   const profiles = await loadCandidateProfiles(ctx, campaign);
-  if (campaign.recipientMode === "all_eligible" && profiles.length >= PROFILE_SCAN_LIMIT) {
-    throw new ConvexError("Jumlah Needs Review melebihi batas campaign. Pecah campaign terlebih dahulu.");
+  if (campaign.recipientMode === "all_eligible" && profiles.length > HARD_RECIPIENT_LIMIT) {
+    throw new ConvexError(`Jumlah Needs Review melebihi batas campaign ${HARD_RECIPIENT_LIMIT}.`);
   }
   const requestedProfileIds =
     campaign.recipientMode === "selected"
@@ -238,8 +384,7 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     mode: settings.mode,
     recipientPolicy: settings.recipientPolicy,
     allowedProfileIds: settings.controlledProfileIds,
-    selectedProfileIds:
-      campaign.recipientMode === "selected" ? snapshot.eligible : [],
+    selectedProfileIds: snapshot.eligible,
     recipientCount: snapshot.eligible.length,
     maximumRecipients: settings.maxRecipients,
   });
@@ -321,12 +466,19 @@ async function campaignDeliverySummary(ctx: QueryCtx, campaign: Campaign) {
       recipient.skipReason !== "already_invited" &&
       recipient.skipReason !== "already_joined",
   ).length;
+  const inboxCreated = recipients.filter(
+    (recipient) => recipient.inboxCreatedAt !== undefined && recipient.inboxIdempotent !== true,
+  ).length;
+  const inboxIdempotent = recipients.filter(
+    (recipient) => recipient.inboxIdempotent === true,
+  ).length;
   return {
     recipients: recipients.length,
     selected,
     eligible,
-    inboxCreated: recipients.filter((recipient) => recipient.inboxCreatedAt !== undefined).length,
-    inboxIdempotent: recipients.filter((recipient) => recipient.inboxIdempotent === true).length,
+    inboxCreated,
+    inboxIdempotent,
+    inboxDelivered: inboxCreated + inboxIdempotent,
     skipped,
     alreadyInvited,
     alreadyJoined,
@@ -338,7 +490,10 @@ async function campaignDeliverySummary(ctx: QueryCtx, campaign: Campaign) {
       .length,
     opened: recipients.filter((recipient) => recipient.openedAt !== undefined).length,
     clicked: recipients.filter((recipient) => recipient.ctaClickedAt !== undefined).length,
-    countsReconciled: selected === eligible + skipped && recipients.length === selected,
+    countsReconciled:
+      selected === eligible + skipped &&
+      recipients.length === selected &&
+      eligible === inboxCreated + inboxIdempotent,
     capped: recipients.length >= PROFILE_SCAN_LIMIT,
   };
 }
@@ -414,6 +569,27 @@ export const getCommunityInviteSettings = query({
       controlledRecipientCount: settings.controlledProfileIds.length,
       maxRecipients: settings.maxRecipients,
       productionEnabled: settings.productionEnabled,
+    };
+  },
+});
+
+export const previewNeedsReviewSelection = query({
+  args: {
+    adminToken: v.string(),
+    selectionFilter: v.optional(selectionFilterValidator),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const [profiles, settings] = await Promise.all([
+      loadNeedsReviewSelection(ctx, args.selectionFilter),
+      getSettings(ctx),
+    ]);
+    return {
+      selectedCount: profiles.length,
+      profileIds: profiles.slice(0, settings.maxRecipients).map((profile) => profile._id),
+      maximumRecipients: settings.maxRecipients,
+      overLimit: profiles.length > settings.maxRecipients,
+      capped: profiles.length >= PROFILE_SCAN_LIMIT,
     };
   },
 });
@@ -557,6 +733,7 @@ export const createCampaignDraft = mutation({
     expiresAt: v.optional(v.number()),
     recipientMode: v.union(v.literal("selected"), v.literal("all_eligible")),
     selectedProfileIds: v.optional(v.array(v.id("profiles"))),
+    selectionFilter: v.optional(selectionFilterValidator),
     includePreviouslyInvited: v.optional(v.boolean()),
     idempotencyKey: v.string(),
   },
@@ -578,6 +755,7 @@ export const createCampaignDraft = mutation({
       status: "draft",
       recipientMode: args.recipientMode,
       selectedProfileIds: draft.selectedProfileIds,
+      selectionFilter: draft.selectionFilter,
       includePreviouslyInvited: args.includePreviouslyInvited === true,
       inviteUrl: draft.inviteUrl,
       expiresAt: draft.expiresAt,
@@ -608,6 +786,7 @@ export const updateCampaignDraft = mutation({
     expiresAt: v.optional(v.number()),
     recipientMode: v.union(v.literal("selected"), v.literal("all_eligible")),
     selectedProfileIds: v.optional(v.array(v.id("profiles"))),
+    selectionFilter: v.optional(selectionFilterValidator),
     includePreviouslyInvited: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
@@ -618,6 +797,7 @@ export const updateCampaignDraft = mutation({
     await ctx.db.patch(args.campaignId, {
       ...draft,
       recipientMode: args.recipientMode,
+      selectionFilter: draft.selectionFilter,
       includePreviouslyInvited: args.includePreviouslyInvited === true,
       updatedAt: Date.now(),
     });
@@ -679,8 +859,7 @@ export const queueCampaign = mutation({
       mode: settings.mode,
       recipientPolicy: settings.recipientPolicy,
       allowedProfileIds: settings.controlledProfileIds,
-      selectedProfileIds:
-        campaign.recipientMode === "selected" ? snapshot.eligible : [],
+      selectedProfileIds: snapshot.eligible,
       recipientCount: snapshot.eligible.length,
       maximumRecipients: settings.maxRecipients,
     });
@@ -832,8 +1011,8 @@ export const processCampaignBatch = internalMutation({
           pushStatus: "queued",
         });
         processed += 1;
-        inboxCreated += 1;
-        if (!notification.created) inboxIdempotent += 1;
+        if (notification.created) inboxCreated += 1;
+        else inboxIdempotent += 1;
       }
     } catch {
       await ctx.db.patch(campaign._id, {

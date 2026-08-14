@@ -1,0 +1,122 @@
+import { useEffect, useRef } from "react";
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
+import type { CircleMarker as LeafletCircleMarker, LeafletMouseEvent } from "leaflet";
+import { type CityData, getMarkerColor, getMarkerRadius } from "@/services/locationAggregator";
+import { ProvinceChoropleth } from "./ProvinceChoropleth";
+import "leaflet/dist/leaflet.css";
+
+export type MapMode = "markers" | "heatmap";
+
+interface DistributionMapProps {
+  data: CityData[];
+  mode?: MapMode;
+  membersByProvince?: Map<string, number>;
+  focusCity?: CityData | null;
+  onSelectCity: (city: CityData) => void;
+  onSelectProvince?: (province: string) => void;
+}
+
+const keyOf = (c: CityData) => `${c.city}-${c.lat.toFixed(3)}-${c.lng.toFixed(3)}`;
+
+/** Imperatively flies the map to the focused city. */
+function MapController({ focus }: { focus?: CityData | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (focus) map.flyTo([focus.lat, focus.lng], 9, { duration: 1.2 });
+  }, [focus, map]);
+  return null;
+}
+
+export function DistributionMap({
+  data,
+  mode = "markers",
+  membersByProvince,
+  focusCity,
+  onSelectCity,
+  onSelectProvince,
+}: DistributionMapProps) {
+  const maxCount = data[0]?.count ?? 1;
+  const markerRefs = useRef<Record<string, LeafletCircleMarker>>({});
+  const focusKey = focusCity ? keyOf(focusCity) : null;
+
+  useEffect(() => {
+    if (focusCity && mode === "markers") markerRefs.current[keyOf(focusCity)]?.openPopup();
+  }, [focusCity, mode]);
+
+  return (
+    <div className="soft-card-flat h-full">
+      <MapContainer
+        center={[-2.5, 118]}
+        zoom={5}
+        scrollWheelZoom
+        zoomControl={false}
+        className="h-full w-full"
+        style={{ background: "#f1f1ee" }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO'
+          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        />
+        <MapController focus={focusCity} />
+
+        {mode === "heatmap" && membersByProvince ? (
+          <ProvinceChoropleth
+            membersByProvince={membersByProvince}
+            onSelectProvince={(p) => onSelectProvince?.(p)}
+          />
+        ) : (
+          data.map((city) => {
+          const color = getMarkerColor(city.count);
+          const radius = getMarkerRadius(city.count, maxCount);
+          const k = keyOf(city);
+          const focused = k === focusKey;
+          return (
+            <CircleMarker
+              key={k}
+              ref={(el) => {
+                if (el) markerRefs.current[k] = el;
+              }}
+              center={[city.lat, city.lng]}
+              radius={focused ? radius + 4 : radius}
+              pathOptions={{
+                color: focused ? "#0e0e12" : "#ffffff",
+                fillColor: color,
+                fillOpacity: focused ? 1 : 0.9,
+                weight: focused ? 3 : 2,
+              }}
+              eventHandlers={{
+                click: () => onSelectCity(city),
+                mouseover: (e: LeafletMouseEvent) => e.target.setStyle({ weight: 3, fillOpacity: 1 }),
+                mouseout: (e: LeafletMouseEvent) =>
+                  e.target.setStyle({
+                    weight: focused ? 3 : 2,
+                    fillOpacity: focused ? 1 : 0.9,
+                  }),
+              }}
+            >
+              <Popup>
+                <div className="min-w-[140px] text-sm">
+                  <p className="font-semibold text-[#111111] capitalize">{city.city}</p>
+                  <p className="text-[#666666]">{city.province}</p>
+                  <p className="mt-1 font-semibold text-[#111111]">{city.count} members</p>
+                  <button
+                    onClick={() => onSelectCity(city)}
+                    className="mt-2 text-xs font-medium text-[#111111] underline-offset-2 hover:underline"
+                  >
+                    View details →
+                  </button>
+                </div>
+              </Popup>
+            </CircleMarker>
+          );
+          })
+        )}
+      </MapContainer>
+
+      <style>{`
+        .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); }
+        .leaflet-interactive { transition: fill-opacity 0.2s ease, stroke-width 0.2s ease; }
+      `}</style>
+    </div>
+  );
+}

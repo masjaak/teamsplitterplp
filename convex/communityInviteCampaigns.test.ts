@@ -53,6 +53,42 @@ async function seedNeedsReviewProfile(
   });
 }
 
+async function seedNeedsReviewProfiles(
+  t: ReturnType<typeof createTest>,
+  clerkUserIds: string[],
+) {
+  return await t.run(async (ctx) => {
+    const ids = [];
+    for (const clerkUserId of clerkUserIds) {
+      const now = Date.now();
+      ids.push(
+        await ctx.db.insert("profiles", {
+          clerkUserId,
+          displayName: "Pak Invite",
+          whatsappName: "Pak Invite",
+          ingameNickname: `invite-${clerkUserId}`,
+          mobileLegendId: "123456789",
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          province: "DKI Jakarta",
+          cityOrRegency: "Jakarta Selatan",
+          reasonToJoin: "Mabar",
+          cultureConsent: true,
+          memberStatus: "needs_review",
+          submittedAt: now,
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    return ids;
+  });
+}
+
 const asOwner = (t: ReturnType<typeof createTest>, clerkUserId: string) =>
   t.withIdentity({ subject: clerkUserId, issuer: "https://clerk.test" });
 
@@ -261,6 +297,66 @@ describe("community invite campaigns", () => {
     expect(JSON.stringify(inbox.page)).not.toContain(INVITE_URL);
   });
 
+  it("reconciles new Inbox and same-campaign idempotent delivery separately", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const profileId = await seedNeedsReviewProfile(t, "invite-idempotent");
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      maxRecipients: 1,
+    });
+    const { campaignId } = await createReadyCampaign(
+      t,
+      String(profileId),
+      "community-invite-idempotent",
+    );
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("userNotifications", {
+        recipientClerkUserId: "invite-idempotent",
+        type: "community_invite",
+        title: "Existing Inbox",
+        body: "Existing message",
+        priority: "high",
+        actionType: "community_invite",
+        sourceType: "community_invite",
+        sourceReference: String(campaignId),
+        dedupeKey: `community-invite:${campaignId}:invite-idempotent`,
+        createdAt: now,
+        expiresAt: now + 60_000,
+        pushDeliveryStatus: "queued",
+      });
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId,
+      batchToken: 1,
+    });
+
+    const detail = await t.query(anyApi.communityInviteCampaigns.getCampaignDetail, {
+      adminToken: ADMIN_TOKEN,
+      campaignId,
+      paginationOpts: { numItems: 50, cursor: null },
+    });
+    expect(detail?.campaign).toMatchObject({
+      inboxCreatedCount: 0,
+      inboxIdempotentCount: 1,
+    });
+    expect(detail?.summary).toMatchObject({
+      selected: 1,
+      eligible: 1,
+      inboxCreated: 0,
+      inboxIdempotent: 1,
+      inboxDelivered: 1,
+      countsReconciled: true,
+    });
+  });
+
   it("allows selected 16 with 15 eligible, then sends only the 15 eligible recipients", async () => {
     const t = createTest();
     await seedAdmin(t);
@@ -424,6 +520,114 @@ describe("community invite campaigns", () => {
       batchToken: 3,
     });
     expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(112);
+  });
+
+  it("resolves Select All from the server-filtered Needs Review set", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await Promise.all(
+      Array.from({ length: 112 }, (_, index) => seedNeedsReviewProfile(t, `select-all-${index}`)),
+    );
+
+    const all = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+    });
+    expect(all).toMatchObject({ selectedCount: 112, overLimit: false, maximumRecipients: 500 });
+    expect(all.profileIds).toHaveLength(112);
+
+    const filtered = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { search: "select-all-111", inviteStatus: "all", claimStatus: "all" },
+    });
+    expect(filtered).toMatchObject({ selectedCount: 1, overLimit: false });
+    expect(filtered.profileIds).toHaveLength(1);
+  });
+
+  it("resolves a filtered Select All match beyond the old 501-row scan", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedNeedsReviewProfiles(
+      t,
+      Array.from({ length: 501 }, (_, index) => `select-all-filler-${index}`),
+    );
+    const tailProfileId = (
+      await seedNeedsReviewProfiles(t, ["select-all-tail-target"])
+    )[0];
+
+    const filtered = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { search: "tail-target", inviteStatus: "all", claimStatus: "all" },
+    });
+    expect(filtered).toMatchObject({ selectedCount: 1, overLimit: false });
+    expect(filtered.profileIds).toEqual([tailProfileId]);
+  });
+
+  it("resolves an all-eligible campaign at send time instead of trusting loaded rows", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await Promise.all(
+      Array.from({ length: 51 }, (_, index) => seedNeedsReviewProfile(t, `all-eligible-${index}`)),
+    );
+    const draft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+      adminToken: ADMIN_TOKEN,
+      title: "All Needs Review",
+      notificationTitle: "Undangan Grup",
+      body: "Buka Inbox untuk undangan resmi.",
+      inviteUrl: INVITE_URL,
+      recipientMode: "all_eligible",
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+      idempotencyKey: "community-invite-all-needs-review",
+    });
+    const preview = await t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: draft.campaignId,
+    });
+    expect(preview).toMatchObject({
+      selectedRows: 51,
+      eligibleRecipients: 51,
+      maximumRecipients: 500,
+    });
+  });
+
+  it("accepts 500 server matches and rejects 501 without truncating the campaign", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await Promise.all(
+      Array.from({ length: 500 }, (_, index) => seedNeedsReviewProfile(t, `limit-${index}`)),
+    );
+
+    const atCapacity = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+    });
+    expect(atCapacity).toMatchObject({ selectedCount: 500, overLimit: false, maximumRecipients: 500 });
+    expect(atCapacity.profileIds).toHaveLength(500);
+
+    await seedNeedsReviewProfile(t, "limit-500");
+    const overCapacity = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+    });
+    expect(overCapacity).toMatchObject({ selectedCount: 501, overLimit: true, maximumRecipients: 500 });
+    expect(overCapacity.profileIds).toHaveLength(500);
+
+    const draft = await t.mutation(anyApi.communityInviteCampaigns.createCampaignDraft, {
+      adminToken: ADMIN_TOKEN,
+      title: "Over-limit Needs Review",
+      notificationTitle: "Undangan Grup",
+      body: "Buka Inbox untuk undangan resmi.",
+      inviteUrl: INVITE_URL,
+      recipientMode: "all_eligible",
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+      idempotencyKey: "community-invite-over-limit",
+    });
+    await expect(
+      t.query(anyApi.communityInviteCampaigns.previewCampaign, {
+        adminToken: ADMIN_TOKEN,
+        campaignId: draft.campaignId,
+      }),
+    ).rejects.toThrow("melebihi batas campaign 500");
   });
 
   it("allows a new re-send to a previously invited member who has not joined", async () => {

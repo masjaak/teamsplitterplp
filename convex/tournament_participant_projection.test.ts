@@ -3,7 +3,10 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+<<<<<<< HEAD
 import { BRANDED_TEAMS } from "../src/lib/branded-teams";
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
 import {
   projectTeamParticipantRows,
   resolveRoomTournamentEntrants,
@@ -163,6 +166,7 @@ describe("team participant projection", () => {
     });
   }, 30_000);
 
+<<<<<<< HEAD
   it("projects a production-shaped canonical Team Review without exposing roster ids", async () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
@@ -298,6 +302,8 @@ describe("team participant projection", () => {
     );
   }, 30_000);
 
+=======
+>>>>>>> 8729dea924f914bd4095c5006208f703549dd0bc
   it("keeps mixed legacy and current room registrations visible after registration closes", async () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {

@@ -567,6 +567,7 @@ export function MemberVerificationAdminSection() {
         <CommunityInviteNeedsReviewTools
           adminToken={adminToken!}
           rows={activeRows as VerificationProfile[]}
+          search={debouncedSearch}
           renderProfile={(row) => (
             <VerificationProfileCard
               row={row}

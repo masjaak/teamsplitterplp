@@ -47,6 +47,27 @@ type Preview = {
   pushPreview: string;
 };
 
+type InviteSelectionFilter = {
+  search?: string;
+  inviteStatus:
+    | "all"
+    | "Belum Diundang"
+    | "Inbox Terkirim"
+    | "Undangan Dibuka"
+    | "Link Dibuka"
+    | "Undangan Kedaluwarsa"
+    | "Gagal Diproses";
+  claimStatus: "all" | "none" | "pending" | "confirmed" | "rejected";
+};
+
+type SelectionPreview = {
+  selectedCount: number;
+  profileIds: string[];
+  maximumRecipients: number;
+  overLimit: boolean;
+  capped: boolean;
+};
+
 type ReviewPreview = {
   selectedCount: number;
   eligibleCount: number;
@@ -66,6 +87,7 @@ type Campaign = {
   snapshotRecipientCount: number;
   processedCount: number;
   inboxCreatedCount: number;
+  inboxIdempotentCount?: number;
   skippedCount: number;
   maskedInviteUrl: string;
   expiresAt: number | null;
@@ -79,6 +101,7 @@ type CampaignDetail = {
     eligible?: number;
     inboxCreated: number;
     inboxIdempotent?: number;
+    inboxDelivered?: number;
     skipped: number;
     alreadyInvited?: number;
     alreadyJoined?: number;
@@ -135,10 +158,12 @@ function parseWibDate(value: string) {
 export function CommunityInviteNeedsReviewTools({
   adminToken,
   rows,
+  search = "",
   renderProfile,
 }: {
   adminToken: string;
   rows: VerificationProfile[];
+  search?: string;
   renderProfile: (row: VerificationProfile) => ReactNode;
 }) {
   const convex = useConvex();
@@ -148,6 +173,7 @@ export function CommunityInviteNeedsReviewTools({
   const cancelCampaign = useMutation(anyApi.communityInviteCampaigns.cancelCampaign);
   const sendReviewNotification = useMutation(anyApi.communityInviteCampaigns.sendReviewNotification);
   const [selected, setSelected] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState<"explicit" | "all">("explicit");
   const [inviteFilter, setInviteFilter] = useState("all");
   const [claimFilter, setClaimFilter] = useState("all");
   const [view, setView] = useState<"recipients" | "campaigns" | "claims">("recipients");
@@ -197,6 +223,18 @@ export function CommunityInviteNeedsReviewTools({
       ? { adminToken, campaignId: selectedCampaignId, paginationOpts: { numItems: 500, cursor: null } }
       : "skip",
   ) as CampaignDetail | null | undefined;
+  const selectionFilter = useMemo<InviteSelectionFilter>(
+    () => ({
+      search: search.trim() || undefined,
+      inviteStatus: inviteFilter as InviteSelectionFilter["inviteStatus"],
+      claimStatus: claimFilter as InviteSelectionFilter["claimStatus"],
+    }),
+    [claimFilter, inviteFilter, search],
+  );
+  const selectionPreview = useQuery(
+    anyApi.communityInviteCampaigns.previewNeedsReviewSelection,
+    adminToken ? { adminToken, selectionFilter } : "skip",
+  ) as SelectionPreview | undefined;
   const visibleRows = useMemo(
     () =>
       rows.filter((row) => {
@@ -210,31 +248,51 @@ export function CommunityInviteNeedsReviewTools({
     [claimFilter, inviteFilter, joinClaimStatusByProfile, rows, statusByProfile],
   );
 
+  const selectionFilterKey = JSON.stringify(selectionFilter);
   useEffect(() => {
-    const ids = new Set(rows.map((row) => row.profileId));
-    setSelected((current) => current.filter((profileId) => ids.has(profileId)));
-  }, [rows]);
+    setSelected([]);
+    setSelectionMode("explicit");
+  }, [selectionFilterKey]);
   const visibleProfileIds = useMemo(
     () => visibleRows.map((row) => row.profileId),
     [visibleRows],
   );
   const allVisibleSelected =
-    visibleProfileIds.length > 0 && visibleProfileIds.every((profileId) => selected.includes(profileId));
-  const someVisibleSelected = visibleProfileIds.some((profileId) => selected.includes(profileId));
+    selectionMode === "all" ||
+    (visibleProfileIds.length > 0 && visibleProfileIds.every((profileId) => selected.includes(profileId)));
+  const someVisibleSelected =
+    selectionMode !== "all" && visibleProfileIds.some((profileId) => selected.includes(profileId));
 
   useEffect(() => {
     if (!selectAllRef.current) return;
     selectAllRef.current.indeterminate = someVisibleSelected && !allVisibleSelected;
   }, [allVisibleSelected, someVisibleSelected]);
 
-  const hasSelection = selected.length > 0;
+  const selectedCount =
+    selectionMode === "all" ? (selectionPreview?.selectedCount ?? 0) : selected.length;
+  const hasSelection = selectedCount > 0;
+  const selectedProfileIdsForAction =
+    selectionMode === "all" ? (selectionPreview?.profileIds ?? []) : selected;
   const toggleAllVisible = () => {
-    const visible = new Set(visibleProfileIds);
-    setSelected((current) =>
-      allVisibleSelected
-        ? current.filter((profileId) => !visible.has(profileId))
-        : [...new Set([...current, ...visibleProfileIds])],
-    );
+    if (selectionMode === "all") {
+      setSelectionMode("explicit");
+      setSelected([]);
+      return;
+    }
+    if (!selectionPreview || selectionPreview.overLimit || selectionPreview.selectedCount === 0) {
+      return;
+    }
+    setSelectionMode("all");
+    setSelected([]);
+  };
+
+  const toggleRow = (profileId: string) => {
+    if (selectionMode === "all") {
+      setSelected((selectionPreview?.profileIds ?? []).filter((id) => id !== profileId));
+      setSelectionMode("explicit");
+      return;
+    }
+    setSelected((current) => toggleInviteSelection(current, profileId));
   };
 
   const openComposer = () => {
@@ -254,8 +312,9 @@ export function CommunityInviteNeedsReviewTools({
     body: form.body,
     inviteUrl: form.inviteUrl,
     expiresAt: parseWibDate(form.expiresAtWib),
-    recipientMode: "selected" as const,
-    selectedProfileIds: selected,
+    recipientMode: selectionMode === "all" ? ("all_eligible" as const) : ("selected" as const),
+    selectedProfileIds: selectionMode === "all" ? undefined : selected,
+    selectionFilter: selectionMode === "all" ? selectionFilter : undefined,
     includePreviouslyInvited: form.includePreviouslyInvited,
   });
 
@@ -308,7 +367,7 @@ export function CommunityInviteNeedsReviewTools({
     }
   };
 
-  const openReviewComposer = (profileIds = selected) => {
+  const openReviewComposer = (profileIds = selectedProfileIdsForAction) => {
     if (profileIds.length === 0) return;
     setReviewProfileIds(profileIds);
     setReviewPreview(null);
@@ -405,11 +464,15 @@ export function CommunityInviteNeedsReviewTools({
                   ref={selectAllRef}
                   type="checkbox"
                   checked={allVisibleSelected}
-                  disabled={visibleRows.length === 0}
+                  disabled={
+                    !selectionPreview ||
+                    selectionPreview.selectedCount === 0 ||
+                    selectionPreview.overLimit
+                  }
                   onChange={toggleAllVisible}
-                  aria-label="Pilih semua calon member yang sesuai filter"
+                  aria-label="Pilih semua calon member sesuai filter server"
                 />
-                Pilih Semua Sesuai Filter
+                Pilih Semua Sesuai Filter{selectedCount > 0 ? ` (${selectedCount})` : ""}
               </label>
               <button
                 type="button"
@@ -417,7 +480,7 @@ export function CommunityInviteNeedsReviewTools({
                 onClick={openComposer}
                 className="soft-button-primary min-h-11 text-xs disabled:opacity-50"
               >
-                Kirim Undangan Grup{selected.length > 0 ? ` (${selected.length})` : ""}
+                Kirim Undangan Grup{selectedCount > 0 ? ` (${selectedCount})` : ""}
               </button>
               <button
                 type="button"
@@ -425,7 +488,7 @@ export function CommunityInviteNeedsReviewTools({
                 onClick={() => openReviewComposer()}
                 className="soft-button-secondary min-h-11 text-xs disabled:opacity-50"
               >
-                Kirim Notifikasi{selected.length > 0 ? ` (${selected.length})` : ""}
+                Kirim Notifikasi{selectedCount > 0 ? ` (${selectedCount})` : ""}
               </button>
               <label className="ml-auto flex min-h-11 items-center gap-2 text-xs text-[var(--ink-secondary)]">
                 Status undangan
@@ -459,7 +522,9 @@ export function CommunityInviteNeedsReviewTools({
               </label>
             </div>
             <p className="mt-2 text-xs text-[var(--ink-muted)]" aria-live="polite">
-              {`${selected.length} calon member dipilih. Pilihan dipertahankan saat filter status berubah.`}
+              {selectionPreview?.overLimit
+                ? `Hasil filter berisi ${selectionPreview.selectedCount}+ member; batas campaign ${selectionPreview.maximumRecipients}. Persempit filter.`
+                : `${selectedCount} calon member dipilih dari hasil filter server. Mengubah filter akan mengosongkan pilihan.`}
             </p>
           </div>
 
@@ -472,10 +537,8 @@ export function CommunityInviteNeedsReviewTools({
                     <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--ink)]">
                       <input
                         type="checkbox"
-                        checked={selected.includes(row.profileId)}
-                        onChange={() => {
-                          setSelected((current) => toggleInviteSelection(current, row.profileId));
-                        }}
+                        checked={selectionMode === "all" || selected.includes(row.profileId)}
+                        onChange={() => toggleRow(row.profileId)}
                         aria-label={`Pilih ${row.displayName || row.mlbbNickname || "member"}`}
                       />
                       Pilih untuk tindakan admin
@@ -844,7 +907,7 @@ function CampaignList({
             <div>
               <h3 className="font-bold text-[var(--ink)]">{campaign.title}</h3>
               <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                {campaign.status} · Inbox {campaign.inboxCreatedCount}/{campaign.snapshotRecipientCount} · Dilewati {campaign.skippedCount}
+                {campaign.status} · Inbox {(campaign.inboxCreatedCount ?? 0) + (campaign.inboxIdempotentCount ?? 0)}/{campaign.snapshotRecipientCount} · Dilewati {campaign.skippedCount}
               </p>
               <p className="mt-1 text-xs text-[var(--ink-muted)]">{campaign.maskedInviteUrl}</p>
             </div>
@@ -881,7 +944,8 @@ function CampaignDetailPanel({ detail, onCancel }: { detail: CampaignDetail; onC
       <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Summary label="Terpilih" value={summary.selected ?? campaign.snapshotRecipientCount} />
         <Summary label="Memenuhi syarat" value={summary.eligible ?? 0} />
-        <Summary label="Inbox" value={summary.inboxCreated} />
+        <Summary label="Inbox total" value={summary.inboxDelivered ?? summary.inboxCreated + (summary.inboxIdempotent ?? 0)} />
+        <Summary label="Inbox baru" value={summary.inboxCreated} />
         <Summary label="Inbox idempotent" value={summary.inboxIdempotent ?? 0} />
         <Summary label="Target push" value={summary.pushTargets ?? 0} />
         <Summary label="Push terkirim" value={summary.pushSent} />
