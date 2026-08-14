@@ -319,7 +319,7 @@ describe("community invite campaigns", () => {
       skippedRecipients: 1,
       activePushRecipients: 0,
       withoutPushRecipients: 15,
-      maximumRecipients: 15,
+      maximumRecipients: 500,
       gate: { allowed: true },
     });
 
