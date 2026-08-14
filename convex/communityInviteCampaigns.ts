@@ -40,6 +40,10 @@ const ACTIVE_CAMPAIGN_STATUSES = new Set<CommunityInviteCampaignState>([
   "completed",
 ]);
 
+function effectiveRecipientLimit(recipientPolicy: "controlled_allowlist" | "admin_selected", configuredLimit: number) {
+  return recipientPolicy === "admin_selected" ? HARD_RECIPIENT_LIMIT : configuredLimit;
+}
+
 type Campaign = Doc<"notificationCampaigns">;
 type Recipient = Doc<"notificationCampaignRecipients">;
 type Profile = Doc<"profiles">;
@@ -380,13 +384,14 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     }),
   );
   const settings = await getSettings(ctx);
+  const maximumRecipients = effectiveRecipientLimit(settings.recipientPolicy, settings.maxRecipients);
   const gate = resolveCommunityInviteGate({
     mode: settings.mode,
     recipientPolicy: settings.recipientPolicy,
     allowedProfileIds: settings.controlledProfileIds,
     selectedProfileIds: snapshot.eligible,
     recipientCount: snapshot.eligible.length,
-    maximumRecipients: settings.maxRecipients,
+    maximumRecipients,
   });
   const skippedByReason = snapshot.skipped.reduce<Record<string, number>>((counts, skipped) => {
     counts[skipped.reason] = (counts[skipped.reason] ?? 0) + 1;
@@ -403,7 +408,7 @@ async function buildPreview(ctx: QueryCtx | MutationCtx, campaign: Campaign) {
     gate,
     gateMode: settings.mode,
     recipientPolicy: settings.recipientPolicy,
-    maximumRecipients: settings.maxRecipients,
+    maximumRecipients,
     productionEnabled: settings.productionEnabled,
     expiresAt: campaign.expiresAt ?? null,
     maskedInviteUrl: maskCommunityInviteUrl(campaign.inviteUrl),
@@ -584,11 +589,12 @@ export const previewNeedsReviewSelection = query({
       loadNeedsReviewSelection(ctx, args.selectionFilter),
       getSettings(ctx),
     ]);
+    const maximumRecipients = effectiveRecipientLimit(settings.recipientPolicy, settings.maxRecipients);
     return {
       selectedCount: profiles.length,
-      profileIds: profiles.slice(0, settings.maxRecipients).map((profile) => profile._id),
-      maximumRecipients: settings.maxRecipients,
-      overLimit: profiles.length > settings.maxRecipients,
+      profileIds: profiles.slice(0, maximumRecipients).map((profile) => profile._id),
+      maximumRecipients,
+      overLimit: profiles.length > maximumRecipients,
       capped: profiles.length >= PROFILE_SCAN_LIMIT,
     };
   },
@@ -861,7 +867,7 @@ export const queueCampaign = mutation({
       allowedProfileIds: settings.controlledProfileIds,
       selectedProfileIds: snapshot.eligible,
       recipientCount: snapshot.eligible.length,
-      maximumRecipients: settings.maxRecipients,
+      maximumRecipients: effectiveRecipientLimit(settings.recipientPolicy, settings.maxRecipients),
     });
     if (!gate.allowed) {
       throw new ConvexError("Pengiriman campaign masih diblokir oleh production safety gate.");

@@ -281,6 +281,11 @@ const defaultConfig = (): StageConfig => ({
   pointsLoss: 0,
 });
 
+export function normalizeStageConfig(value: unknown): StageConfig {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return defaultConfig();
+  return { ...defaultConfig(), ...(value as Partial<StageConfig>) };
+}
+
 function stage(
   order: number,
   type: StageType,

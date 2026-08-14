@@ -26,6 +26,7 @@ import {
   validateParticipantSources,
   validateStagePlan,
   groupLabel,
+  normalizeStageConfig,
   type FormatPreset,
   type ParticipantMode,
   type StageConfig,
@@ -86,7 +87,7 @@ function parsePreset(value: string): FormatPreset {
 
 function parseConfig(value: string): StageConfig {
   try {
-    return JSON.parse(value) as StageConfig;
+    return normalizeStageConfig(JSON.parse(value));
   } catch {
     throw new ConvexError("Konfigurasi stage rusak.");
   }

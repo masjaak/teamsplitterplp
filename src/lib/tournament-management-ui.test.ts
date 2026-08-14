@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
 
 describe("dedicated Tournament Management information architecture", () => {
   it("registers the dedicated navigation item and routes", () => {
@@ -83,5 +84,9 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(dashboard).toContain("RouteErrorBoundary");
     expect(dashboard).toContain("TournamentWidget");
     expect(dashboard).toContain("TournamentManagementErrorCard");
+  });
+
+  it("wraps room-card actions instead of forcing three buttons into one row", () => {
+    expect(rooms).toContain('className="mt-4 flex flex-wrap gap-2"');
   });
 });

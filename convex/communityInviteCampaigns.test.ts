@@ -396,7 +396,7 @@ describe("community invite campaigns", () => {
       skippedRecipients: 1,
       activePushRecipients: 0,
       withoutPushRecipients: 15,
-      maximumRecipients: 15,
+      maximumRecipients: 500,
       gate: { allowed: true },
     });
 
@@ -542,6 +542,34 @@ describe("community invite campaigns", () => {
     });
     expect(filtered).toMatchObject({ selectedCount: 1, overLimit: false });
     expect(filtered.profileIds).toHaveLength(1);
+  });
+
+  it("does not turn a legacy 50 setting into an admin-selected campaign cap", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await Promise.all(
+      Array.from({ length: 112 }, (_, index) =>
+        seedNeedsReviewProfile(t, `select-all-legacy-${index}`),
+      ),
+    );
+    await t.mutation(anyApi.communityInviteCampaigns.setCommunityInviteSettings, {
+      adminToken: ADMIN_TOKEN,
+      mode: "controlled_test",
+      recipientPolicy: "admin_selected",
+      maxRecipients: 50,
+    });
+
+    const selection = await t.query(anyApi.communityInviteCampaigns.previewNeedsReviewSelection, {
+      adminToken: ADMIN_TOKEN,
+      selectionFilter: { inviteStatus: "all", claimStatus: "all" },
+    });
+
+    expect(selection).toMatchObject({
+      selectedCount: 112,
+      overLimit: false,
+      maximumRecipients: 500,
+    });
+    expect(selection.profileIds).toHaveLength(112);
   });
 
   it("resolves a filtered Select All match beyond the old 501-row scan", async () => {

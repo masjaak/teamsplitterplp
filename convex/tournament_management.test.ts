@@ -11,6 +11,7 @@ import {
   tournamentTransition,
   validateParticipantSources,
   validateStagePlan,
+  normalizeStageConfig,
   type TournamentParticipantInput,
 } from "./tournament_management_core";
 
@@ -42,6 +43,17 @@ describe("tournament participant identity", () => {
         { id: "tp2", displayName: "Alpha again", sourcePlayerId: "player-1" },
       ]),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("tournament stage data contract", () => {
+  it("normalizes a legacy empty stage config before Format & Bracket reads it", () => {
+    expect(normalizeStageConfig(null)).toMatchObject({
+      groupCount: 1,
+      bestOf: 1,
+      pointsWin: 3,
+      pointsLoss: 0,
+    });
   });
 });
 

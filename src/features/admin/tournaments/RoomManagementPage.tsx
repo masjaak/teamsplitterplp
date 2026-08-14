@@ -212,7 +212,7 @@ function RoomManagementContent({
                         <Badge variant="outline">Legacy Room</Badge>
                       )}
                     </div>
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       <Button
                         variant={selectedRoom?.id === room.id ? "secondary" : "outline"}
                         onClick={() => onSelectRoom(room.roomCode)}
