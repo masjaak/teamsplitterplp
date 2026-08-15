@@ -95,6 +95,14 @@ describe("Inbox Stage 3 join claim contract", () => {
   it("creates an idempotent pending claim for the exact clicked invite owner", async () => {
     const t = createTest();
     const invite = await seedClaimableInvite(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: "plp-hermes",
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+    });
 
     const first = await asUser(t, "join-claim-owner").mutation(
       anyApi.communityInviteJoinClaims.submitMyJoinClaim,
@@ -108,6 +116,9 @@ describe("Inbox Stage 3 join claim contract", () => {
     expect(first).toMatchObject({ status: "pending", attemptCount: 1 });
     expect(repeated).toEqual(first);
     expect((await t.run((ctx) => ctx.db.get(invite.profileId)))?.memberStatus).toBe("needs_review");
+    const outbox = await t.run((ctx) => ctx.db.query("hermesOutboundEvents").collect());
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]).toMatchObject({ eventType: "join_claim_pending", status: "pending" });
   });
 
   it("documents the only valid lifecycle transitions", () => {

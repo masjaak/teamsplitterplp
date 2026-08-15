@@ -98,6 +98,24 @@ describe("Hermes feature registry", () => {
       enabled: false,
     });
   });
+
+  it("only exposes Admin Bridge after the worker reports that capability", () => {
+    const beforeWorker = resolveHermesFeatureState(HERMES_AGENT_ID, []);
+    expect(beforeWorker.find((feature) => feature.featureKey === "admin_bridge")).toMatchObject({
+      available: false,
+      enabled: false,
+    });
+
+    const afterWorker = resolveHermesFeatureState(HERMES_AGENT_ID, [], ["admin_bridge"]);
+    expect(afterWorker.find((feature) => feature.featureKey === "admin_bridge")).toMatchObject({
+      available: true,
+      enabled: false,
+    });
+    expect(afterWorker.find((feature) => feature.featureKey === "tournament_write")).toMatchObject({
+      available: false,
+      enabled: false,
+    });
+  });
 });
 
 describe("Hermes Ops Convex contract", () => {
@@ -205,6 +223,7 @@ describe("Hermes Ops Convex contract", () => {
         agentId: HERMES_AGENT_ID,
         version: "test",
         environment: "test",
+        capabilities: ["admin_bridge"],
         whatsappConnected: true,
         queueDepth: 0,
         activityType: "collector_ready",
@@ -239,8 +258,31 @@ describe("Hermes Ops Convex contract", () => {
         whatsappConnected: true,
         version: "test",
         environment: "test",
+        capabilities: ["admin_bridge"],
       });
       expect(row[0]?.lastHeartbeatAt).toEqual(expect.any(Number));
+
+      await seedAdmin(t);
+      const state = await t.query(anyApi.hermesOps.getOps, {
+        adminToken: ADMIN_TOKEN,
+        refreshKey: 0,
+      });
+      expect(state.features.find((feature) => feature.featureKey === "admin_bridge")).toMatchObject({
+        available: true,
+        enabled: false,
+      });
+      await t.mutation(anyApi.hermesOps.setFeatureEnabled, {
+        adminToken: ADMIN_TOKEN,
+        agentId: HERMES_AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+      });
+      const enabledState = await t.query(anyApi.hermesOps.getOps, {
+        adminToken: ADMIN_TOKEN,
+        refreshKey: 0,
+      });
+      expect(enabledState.features.find((feature) => feature.featureKey === "admin_bridge"))
+        .toMatchObject({ available: true, enabled: true });
     } finally {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;

@@ -15,6 +15,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
+import { enqueueHermesOperationalEvent } from "./hermesOps";
 import { createAdminOperationalNotifications } from "./notifications";
 import {
   MEMBER_STATUSES,
@@ -112,18 +113,27 @@ async function notifyAdminPendingReview(
 ) {
   const cleanName = displayName?.trim();
   const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
-  return createAdminOperationalNotifications(ctx, {
+  const deepLink = "/admin/member-verification?section=pending";
+  const dedupeKey = `member-pending-review:${String(profileId)}:${eventReference}`;
+  const result = await createAdminOperationalNotifications(ctx, {
     title: "Member baru menunggu verifikasi",
     body: `${safeName} masuk ke Pending Review dan menunggu pemeriksaan admin.`,
     action: {
       kind: "internal_route",
       label: "Review Member",
-      target: "/admin/member-verification?section=pending",
+      target: deepLink,
     },
     sourceType: "member_verification",
     sourceReference: eventReference,
-    dedupeKey: `member-pending-review:${String(profileId)}:${eventReference}`,
+    dedupeKey,
   });
+  await enqueueHermesOperationalEvent(ctx, {
+    eventType: "member_pending_review",
+    dedupeKey,
+    displayName: safeName,
+    deepLink,
+  });
+  return result;
 }
 
 async function hasConfirmedCommunityInviteJoinClaim(ctx: MutationCtx, profileId: Id<"profiles">) {
@@ -824,6 +834,29 @@ async function createOrReplacePendingProfileUpdateRequest(
     submittedAt: now,
     createdAt: now,
     updatedAt: now,
+  });
+
+  const cleanName = row.displayName?.trim();
+  const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
+  const deepLink = "/admin/member-verification?section=updates";
+  const dedupeKey = `profile-update:${String(row._id)}:${String(requestId)}`;
+  await createAdminOperationalNotifications(ctx, {
+    title: "Update profil menunggu review",
+    body: `${safeName} mengirim perubahan profil yang membutuhkan verifikasi admin.`,
+    action: {
+      kind: "internal_route",
+      label: "Review Profile Update",
+      target: deepLink,
+    },
+    sourceType: "profile_update",
+    sourceReference: String(requestId),
+    dedupeKey,
+  });
+  await enqueueHermesOperationalEvent(ctx, {
+    eventType: "profile_update_pending",
+    dedupeKey,
+    displayName: safeName,
+    deepLink,
   });
 
   return {

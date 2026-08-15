@@ -551,6 +551,7 @@ export default defineSchema({
     name: v.string(),
     environment: v.optional(v.string()),
     version: v.optional(v.string()),
+    capabilities: v.optional(v.array(v.string())),
     lastHeartbeatAt: v.optional(v.number()),
     whatsappConnected: v.optional(v.boolean()),
     queueDepth: v.optional(v.number()),
@@ -586,6 +587,40 @@ export default defineSchema({
     errorCode: v.optional(v.string()),
     errorSummary: v.optional(v.string()),
   }).index("by_agentId_createdAt", ["agentId", "createdAt"]),
+
+  hermesOutboundEvents: defineTable({
+    agentId: v.string(),
+    eventType: v.string(),
+    category: v.string(),
+    dedupeKey: v.string(),
+    target: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("processing"),
+      v.literal("delivered"),
+      v.literal("retry"),
+      v.literal("failed"),
+      v.literal("suppressed"),
+    ),
+    payload: v.object({
+      displayName: v.string(),
+      deepLink: v.string(),
+    }),
+    payloadVersion: v.number(),
+    createdAt: v.number(),
+    availableAt: v.number(),
+    leasedAt: v.number(),
+    leaseExpiresAt: v.number(),
+    leaseToken: v.string(),
+    deliveredAt: v.optional(v.number()),
+    attemptCount: v.number(),
+    lastAttemptAt: v.optional(v.number()),
+    lastErrorCode: v.optional(v.string()),
+    lastErrorSummary: v.optional(v.string()),
+  })
+    .index("by_agentId_dedupeKey", ["agentId", "dedupeKey"])
+    .index("by_agentId_status_availableAt", ["agentId", "status", "availableAt"])
+    .index("by_agentId_status_leaseExpiresAt", ["agentId", "status", "leaseExpiresAt"]),
 
   // ---------------------------------------------------------------------------
   // Phase 2 — Player Profile System (staging branch only — staging Convex

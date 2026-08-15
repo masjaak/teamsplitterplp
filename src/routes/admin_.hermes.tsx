@@ -105,8 +105,7 @@ function HermesOpsContent() {
               server, bukan dari toggle.
             </p>
             <p className="mt-2 max-w-2xl text-xs text-[var(--ink-muted)]">
-              Phase 1 menyimpan konfigurasi di control plane; worker existing tetap berjalan sampai
-              membaca flag ini.
+              Admin Bridge baru bisa diaktifkan setelah worker melaporkan capability-nya.
             </p>
           </div>
           <RuntimeBadge status={runtime} />

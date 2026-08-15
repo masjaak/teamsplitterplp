@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { action, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import {
   HERMES_AGENT_ID,
@@ -15,6 +16,22 @@ declare const process: { env: Record<string, string | undefined> };
 const HEARTBEAT_AUTH_ERROR = "Hermes heartbeat ditolak.";
 const MAX_SHORT_VALUE = 160;
 const MAX_EVENT_MESSAGE = 240;
+const MAX_CAPABILITIES = 20;
+const OUTBOUND_LEASE_MS = 90_000;
+const OUTBOUND_MAX_ATTEMPTS = 6;
+const OUTBOUND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 900_000, 1_800_000] as const;
+
+export type HermesOperationalEventType =
+  | "member_pending_review"
+  | "join_claim_pending"
+  | "profile_update_pending";
+
+type HermesOperationalEventInput = {
+  eventType: HermesOperationalEventType;
+  dedupeKey: string;
+  displayName: string;
+  deepLink: string;
+};
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -36,6 +53,14 @@ function requiredShortValue(value: string, field: string): string {
   const normalized = shortValue(value, field);
   if (normalized) return normalized;
   throw new ConvexError(`${field} Hermes wajib diisi.`);
+}
+
+function normalizedCapabilities(value: string[] | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (value.length > MAX_CAPABILITIES) {
+    throw new ConvexError("Capabilities Hermes terlalu banyak.");
+  }
+  return [...new Set(value.map((capability) => requiredShortValue(capability, "capability")))];
 }
 
 async function writeEvent(
@@ -61,11 +86,70 @@ function newestByUpdatedAt<T extends { updatedAt?: number }>(rows: T[]): T | und
   return rows.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
 }
 
+export async function enqueueHermesOperationalEvent(
+  ctx: MutationCtx,
+  input: HermesOperationalEventInput,
+) {
+  const dedupeKey = requiredShortValue(input.dedupeKey, "dedupeKey");
+  const displayName = requiredShortValue(input.displayName, "displayName");
+  const deepLink = requiredShortValue(input.deepLink, "deepLink");
+  if (!deepLink.startsWith("/admin/")) {
+    throw new ConvexError("Deep-link Hermes tidak valid.");
+  }
+
+  const existing = await ctx.db
+    .query("hermesOutboundEvents")
+    .withIndex("by_agentId_dedupeKey", (q) =>
+      q.eq("agentId", HERMES_AGENT_ID).eq("dedupeKey", dedupeKey),
+    )
+    .first();
+  if (existing) return { created: false as const, eventId: existing._id, status: existing.status };
+
+  const flag = await ctx.db
+    .query("hermesFeatureFlags")
+    .withIndex("by_agentId_featureKey", (q) =>
+      q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "admin_bridge"),
+    )
+    .order("desc")
+    .first();
+  const enabled = flag?.enabled === true;
+  const status = enabled ? ("pending" as const) : ("suppressed" as const);
+  const now = Date.now();
+  const eventId = await ctx.db.insert("hermesOutboundEvents", {
+    agentId: HERMES_AGENT_ID,
+    eventType: input.eventType,
+    category: "operations",
+    dedupeKey,
+    target: "admin_group",
+    status,
+    payload: { displayName, deepLink },
+    payloadVersion: 1,
+    createdAt: now,
+    availableAt: now,
+    leasedAt: 0,
+    leaseExpiresAt: 0,
+    leaseToken: "",
+    attemptCount: 0,
+  });
+  await writeEvent(ctx, {
+    agentId: HERMES_AGENT_ID,
+    eventType: "admin_bridge_outbound",
+    category: "delivery",
+    status,
+    targetType: "admin_group",
+    targetReference: dedupeKey,
+    message: enabled ? "Admin Bridge event queued" : "Admin Bridge disabled; event suppressed",
+    createdAt: now,
+  });
+  return { created: true as const, eventId, status };
+}
+
 export const _recordHeartbeat = internalMutation({
   args: {
     agentId: v.string(),
     version: v.optional(v.string()),
     environment: v.optional(v.string()),
+    capabilities: v.optional(v.array(v.string())),
     whatsappConnected: v.boolean(),
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
@@ -75,6 +159,7 @@ export const _recordHeartbeat = internalMutation({
     const agentId = requiredShortValue(args.agentId, "agentId");
     const version = shortValue(args.version, "version");
     const environment = shortValue(args.environment, "environment");
+    const capabilities = normalizedCapabilities(args.capabilities);
     const activityType = shortValue(args.activityType, "activityType");
     if (
       args.queueDepth !== undefined &&
@@ -98,6 +183,7 @@ export const _recordHeartbeat = internalMutation({
       name: current?.name ?? (agentId === HERMES_AGENT_ID ? "Hermes Pak Login Pak" : agentId),
       environment: environment ?? current?.environment,
       version: version ?? current?.version,
+      capabilities: capabilities ?? current?.capabilities,
       lastHeartbeatAt: now,
       whatsappConnected: args.whatsappConnected,
       queueDepth: args.queueDepth ?? current?.queueDepth,
@@ -147,6 +233,7 @@ export const heartbeat = action({
     agentId: v.string(),
     version: v.optional(v.string()),
     environment: v.optional(v.string()),
+    capabilities: v.optional(v.array(v.string())),
     whatsappConnected: v.boolean(),
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
@@ -165,6 +252,7 @@ export const heartbeat = action({
       agentId: args.agentId,
       version: args.version,
       environment: args.environment,
+      capabilities: args.capabilities,
       whatsappConnected: args.whatsappConnected,
       queueDepth: args.queueDepth,
       activityType: args.activityType,
@@ -206,6 +294,7 @@ export const getOps = query({
             name: agent.name,
             environment: agent.environment ?? null,
             version: agent.version ?? null,
+            capabilities: agent.capabilities ?? [],
             lastHeartbeatAt: lastHeartbeatAt ?? null,
             whatsappConnected: agent.whatsappConnected ?? null,
             queueDepth: agent.queueDepth ?? null,
@@ -223,6 +312,7 @@ export const getOps = query({
           enabled: flag.enabled,
           updatedAt: flag.updatedAt,
         })),
+        agent?.capabilities ?? [],
       ),
       events: events.map((event) => ({
         eventType: event.eventType,
@@ -253,7 +343,16 @@ export const setFeatureEnabled = mutation({
     const featureKey = requiredShortValue(args.featureKey, "featureKey");
     const definition = getHermesFeatureDefinition(featureKey);
     if (!definition) throw new ConvexError("Fitur Hermes tidak dikenal.");
-    if (!definition.available) throw new ConvexError("Fitur Hermes belum terhubung.");
+    const agentRows = await ctx.db
+      .query("hermesAgents")
+      .withIndex("by_agentId", (q) => q.eq("agentId", agentId))
+      .take(20);
+    const agent = newestByUpdatedAt(agentRows);
+    const workerSupportsFeature =
+      featureKey === "admin_bridge" && agent?.capabilities?.includes("admin_bridge");
+    if (!definition.available && !workerSupportsFeature) {
+      throw new ConvexError("Fitur Hermes belum terhubung.");
+    }
 
     const now = Date.now();
     const rows = await ctx.db
@@ -289,5 +388,219 @@ export const setFeatureEnabled = mutation({
     });
 
     return { ok: true, featureKey, enabled: args.enabled };
+  },
+});
+
+function retryDelayMs(attemptCount: number) {
+  return OUTBOUND_RETRY_DELAYS_MS[Math.min(Math.max(attemptCount - 1, 0), OUTBOUND_RETRY_DELAYS_MS.length - 1)];
+}
+
+function safeErrorSummary(value: string | undefined) {
+  return value?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_EVENT_MESSAGE);
+}
+
+function outboundProjection(row: {
+  _id: Id<"hermesOutboundEvents">;
+  eventType: string;
+  target: string;
+  status: string;
+  payload: { displayName: string; deepLink: string };
+  payloadVersion: number;
+  attemptCount: number;
+  createdAt: number;
+}) {
+  return {
+    eventId: row._id,
+    eventType: row.eventType,
+    target: row.target,
+    status: row.status,
+    payload: row.payload,
+    payloadVersion: row.payloadVersion,
+    attemptCount: row.attemptCount,
+    createdAt: row.createdAt,
+  };
+}
+
+export const _claimOutbound = internalMutation({
+  args: {
+    agentId: v.string(),
+    leaseToken: v.string(),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const agentId = requiredShortValue(args.agentId, "agentId");
+    const leaseToken = requiredShortValue(args.leaseToken, "leaseToken");
+    const limit = args.limit ?? 10;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
+      throw new ConvexError("Limit outbound Hermes tidak valid.");
+    }
+
+    const now = Date.now();
+    const expired = await ctx.db
+      .query("hermesOutboundEvents")
+      .withIndex("by_agentId_status_leaseExpiresAt", (q) =>
+        q.eq("agentId", agentId).eq("status", "processing").lt("leaseExpiresAt", now),
+      )
+      .take(20);
+    for (const row of expired) {
+      await ctx.db.patch(row._id, {
+        status: "retry",
+        availableAt: now,
+        leaseExpiresAt: 0,
+        leaseToken: "",
+        lastErrorCode: "lease_expired",
+        lastErrorSummary: "Worker lease expired",
+      });
+    }
+
+    const [pending, retry] = await Promise.all([
+      ctx.db
+        .query("hermesOutboundEvents")
+        .withIndex("by_agentId_status_availableAt", (q) =>
+          q.eq("agentId", agentId).eq("status", "pending").lte("availableAt", now),
+        )
+        .take(limit),
+      ctx.db
+        .query("hermesOutboundEvents")
+        .withIndex("by_agentId_status_availableAt", (q) =>
+          q.eq("agentId", agentId).eq("status", "retry").lte("availableAt", now),
+        )
+        .take(limit),
+    ]);
+    const candidates = [...pending, ...retry]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .slice(0, limit);
+    const leaseExpiresAt = now + OUTBOUND_LEASE_MS;
+    for (const row of candidates) {
+      await ctx.db.patch(row._id, {
+        status: "processing",
+        leasedAt: now,
+        leaseExpiresAt,
+        leaseToken,
+        attemptCount: row.attemptCount + 1,
+        lastAttemptAt: now,
+      });
+    }
+    return candidates.map((row) =>
+      outboundProjection({
+        ...row,
+        status: "processing",
+        attemptCount: row.attemptCount + 1,
+      }),
+    );
+  },
+});
+
+export const _ackOutbound = internalMutation({
+  args: {
+    agentId: v.string(),
+    eventId: v.id("hermesOutboundEvents"),
+    leaseToken: v.string(),
+    delivered: v.boolean(),
+    errorCode: v.optional(v.string()),
+    errorSummary: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const agentId = requiredShortValue(args.agentId, "agentId");
+    const leaseToken = requiredShortValue(args.leaseToken, "leaseToken");
+    const row = await ctx.db.get(args.eventId);
+    if (!row || row.agentId !== agentId) throw new ConvexError("Outbound Hermes tidak ditemukan.");
+    if (row.status === "delivered") return { ok: true as const, status: "delivered" as const };
+    if (row.status !== "processing" || row.leaseToken !== leaseToken) {
+      throw new ConvexError("Hermes outbound lease tidak valid.");
+    }
+
+    const now = Date.now();
+    if (args.delivered) {
+      await ctx.db.patch(row._id, {
+        status: "delivered",
+        deliveredAt: now,
+        leaseExpiresAt: 0,
+        leaseToken: "",
+        lastErrorCode: undefined,
+        lastErrorSummary: undefined,
+      });
+      await writeEvent(ctx, {
+        agentId,
+        eventType: "admin_bridge_delivery",
+        category: "delivery",
+        status: "delivered",
+        targetType: row.target,
+        targetReference: row.dedupeKey,
+        message: "Admin Bridge delivery sent",
+        createdAt: now,
+      });
+      return { ok: true as const, status: "delivered" as const };
+    }
+
+    const errorCode = safeErrorSummary(args.errorCode) ?? "delivery_failed";
+    const errorSummary = safeErrorSummary(args.errorSummary) ?? "Admin Bridge delivery failed";
+    const terminal = row.attemptCount >= OUTBOUND_MAX_ATTEMPTS;
+    const status = terminal ? ("failed" as const) : ("retry" as const);
+    await ctx.db.patch(row._id, {
+      status,
+      availableAt: terminal ? now : now + retryDelayMs(row.attemptCount),
+      leaseExpiresAt: 0,
+      leaseToken: "",
+      lastErrorCode: errorCode,
+      lastErrorSummary: errorSummary,
+    });
+    await writeEvent(ctx, {
+      agentId,
+      eventType: "admin_bridge_delivery",
+      category: "delivery",
+      status,
+      targetType: row.target,
+      targetReference: row.dedupeKey,
+      message: terminal ? "Admin Bridge delivery failed" : "Admin Bridge delivery retry scheduled",
+      createdAt: now,
+    });
+    return { ok: true as const, status };
+  },
+});
+
+export const claimOutbound = action({
+  args: {
+    secret: v.string(),
+    agentId: v.string(),
+    leaseToken: v.string(),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._claimOutbound, {
+      agentId: args.agentId,
+      leaseToken: args.leaseToken,
+      limit: args.limit,
+    });
+  },
+});
+
+export const ackOutbound = action({
+  args: {
+    secret: v.string(),
+    agentId: v.string(),
+    eventId: v.id("hermesOutboundEvents"),
+    leaseToken: v.string(),
+    delivered: v.boolean(),
+    errorCode: v.optional(v.string()),
+    errorSummary: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._ackOutbound, {
+      agentId: args.agentId,
+      eventId: args.eventId,
+      leaseToken: args.leaseToken,
+      delivered: args.delivered,
+      errorCode: args.errorCode,
+      errorSummary: args.errorSummary,
+    });
   },
 });

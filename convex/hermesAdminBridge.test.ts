@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { internal } from "./_generated/api";
+import { convexTest } from "convex-test";
+import schema from "./schema";
+import { enqueueHermesOperationalEvent } from "./hermesOps";
+import { convexModules } from "./test.setup";
+
+const AGENT_ID = "plp-hermes";
+
+function createTest() {
+  return convexTest(schema, convexModules);
+}
+
+const event = {
+  eventType: "join_claim_pending" as const,
+  dedupeKey: "join-claim:claim-1:attempt:1",
+  displayName: "Pak Budi",
+  deepLink: "/admin/member-verification?section=needs&view=claims&claimId=claim-1",
+};
+
+describe("Hermes Admin Bridge outbox", () => {
+  it("suppresses disabled events and never replays them after enablement", async () => {
+    const t = createTest();
+    const first = await t.run((ctx) => enqueueHermesOperationalEvent(ctx, event));
+    expect(first).toMatchObject({ created: true, status: "suppressed" });
+
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+    });
+
+    const duplicate = await t.run((ctx) => enqueueHermesOperationalEvent(ctx, event));
+    expect(duplicate).toMatchObject({ created: false, status: "suppressed" });
+  });
+
+  it("deduplicates enabled events and delivers them through a leased ack", async () => {
+    const t = createTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+    });
+
+    const first = await t.run((ctx) => enqueueHermesOperationalEvent(ctx, event));
+    const duplicate = await t.run((ctx) => enqueueHermesOperationalEvent(ctx, event));
+    expect(first).toMatchObject({ created: true, status: "pending" });
+    expect(duplicate).toMatchObject({ created: false, status: "pending" });
+
+    const claimed = await t.mutation(internal.hermesOps._claimOutbound, {
+      agentId: AGENT_ID,
+      leaseToken: "lease-1",
+      limit: 10,
+    });
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0]).toMatchObject({
+      status: "processing",
+      attemptCount: 1,
+      payload: { displayName: "Pak Budi" },
+    });
+
+    const ack = await t.mutation(internal.hermesOps._ackOutbound, {
+      agentId: AGENT_ID,
+      eventId: claimed[0].eventId,
+      leaseToken: "lease-1",
+      delivered: true,
+    });
+    expect(ack).toEqual({ ok: true, status: "delivered" });
+
+    const rows = await t.run((ctx) => ctx.db.query("hermesOutboundEvents").collect());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "delivered", attemptCount: 1 });
+  });
+
+  it("moves temporary delivery failures to retry and caps permanent failure", async () => {
+    const t = createTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+      await enqueueHermesOperationalEvent(ctx, {
+        ...event,
+        dedupeKey: "join-claim:claim-2:attempt:1",
+      });
+    });
+
+    const claimed = await t.mutation(internal.hermesOps._claimOutbound, {
+      agentId: AGENT_ID,
+      leaseToken: "lease-2",
+      limit: 1,
+    });
+    const retry = await t.mutation(internal.hermesOps._ackOutbound, {
+      agentId: AGENT_ID,
+      eventId: claimed[0].eventId,
+      leaseToken: "lease-2",
+      delivered: false,
+      errorCode: "bridge_unavailable",
+      errorSummary: "temporary bridge failure",
+    });
+    expect(retry).toEqual({ ok: true, status: "retry" });
+
+    const row = await t.run((ctx) => ctx.db.get(claimed[0].eventId));
+    expect(row).toMatchObject({ status: "retry", attemptCount: 1 });
+    expect(row?.lastErrorSummary).toBe("temporary bridge failure");
+  });
+});

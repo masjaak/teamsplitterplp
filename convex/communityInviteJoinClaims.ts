@@ -5,6 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient, resolveCampaignAvailability } from "./communityInvites";
+import { enqueueHermesOperationalEvent } from "./hermesOps";
 import {
   canReceiveVerificationNotification,
   createAdminOperationalNotifications,
@@ -191,18 +192,27 @@ async function appendClaimAudit(
 async function notifyAdminNewJoinClaim(ctx: MutationCtx, claim: Claim, profile: Doc<"profiles">) {
   const cleanName = profile.displayName?.trim();
   const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
-  return createAdminOperationalNotifications(ctx, {
+  const deepLink = `/admin/member-verification?section=needs&view=claims&claimId=${String(claim._id)}`;
+  const dedupeKey = `join-claim:${String(claim._id)}:attempt:${claim.attemptCount}`;
+  const result = await createAdminOperationalNotifications(ctx, {
     title: "Member mengaku sudah bergabung",
     body: `${safeName} mengonfirmasi bahwa ia sudah masuk grup.`,
     action: {
       kind: "internal_route",
       label: "Review Claim",
-      target: `/admin/member-verification?section=needs&view=claims&claimId=${String(claim._id)}`,
+      target: deepLink,
     },
     sourceType: "join_claim",
     sourceReference: String(claim._id),
-    dedupeKey: `join-claim:${String(claim._id)}:attempt:${claim.attemptCount}`,
+    dedupeKey,
   });
+  await enqueueHermesOperationalEvent(ctx, {
+    eventType: "join_claim_pending",
+    dedupeKey,
+    displayName: safeName,
+    deepLink,
+  });
+  return result;
 }
 
 function cooldownRemaining(claim: Claim, now = Date.now()) {

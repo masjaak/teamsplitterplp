@@ -22,6 +22,7 @@ export type HermesOpsSnapshot = {
     name: string;
     environment: string | null;
     version: string | null;
+    capabilities: string[];
     lastHeartbeatAt: number | null;
     whatsappConnected: boolean | null;
     queueDepth: number | null;

@@ -128,17 +128,25 @@ export function getHermesHeartbeatAgeMs(
   return Math.max(0, serverNowMs - lastHeartbeatAt);
 }
 
-export function resolveHermesFeatureState(agentId: string, rows: readonly HermesFeatureRow[]) {
+export function resolveHermesFeatureState(
+  agentId: string,
+  rows: readonly HermesFeatureRow[],
+  capabilities: readonly string[] = [],
+) {
   return HERMES_FEATURE_REGISTRY.map((definition) => {
     const latest = rows
       .filter((row) => row.featureKey === definition.featureKey)
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
     const configuredEnabled = latest?.enabled ?? definition.defaultEnabled;
+    const workerAvailable =
+      definition.featureKey === "admin_bridge" && capabilities.includes("admin_bridge");
+    const available = definition.available || workerAvailable;
     return {
       ...definition,
       agentId,
+      available,
       configuredEnabled,
-      enabled: definition.available && configuredEnabled,
+      enabled: available && configuredEnabled,
       updatedAt: latest?.updatedAt ?? null,
     };
   });
