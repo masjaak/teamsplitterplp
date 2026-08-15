@@ -559,19 +559,12 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
 }
 
 function NotificationButtons({
-  pendingReviewCount,
   landingHealth,
   adminInboxUnread,
 }: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
       <AdminInboxBell count={adminInboxUnread} />
-      <HeaderIconLink
-        to="/admin/review-approval"
-        label="Pending Review Approval"
-        count={pendingReviewCount}
-        icon={Bell}
-      />
       <HeaderIconLink
         to="/admin/landing-assets"
         label="Landing Content Alert"

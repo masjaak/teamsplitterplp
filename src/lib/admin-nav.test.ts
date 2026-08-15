@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS, isAdminNavItemActive, resolveAdminNavHref } from "./admin-nav";
+
+const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+const reviewApprovalRouteSource = readFileSync("src/routes/admin_.review-approval.tsx", "utf8");
 
 // State machine for the active admin nav item:
 //   states:  "active" | "inactive"
@@ -100,5 +104,26 @@ describe("ADMIN_NAV_GROUPS catalog", () => {
   it("Member Verification has a dedicated admin menu item", () => {
     const allItems = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
     expect(allItems.some((i) => i.href === "/admin/member-verification")).toBe(true);
+  });
+});
+
+describe("Admin header notification contract", () => {
+  it("keeps Admin Inbox, media, and profile controls", () => {
+    expect(adminNavSource).toContain("<AdminInboxBell count={adminInboxUnread} />");
+    expect(adminNavSource).toContain('to="/admin/landing-assets"');
+    expect(adminNavSource).toContain("<ProfileDropdown");
+  });
+
+  it("does not render the legacy Review Approval header bell", () => {
+    expect(adminNavSource).not.toContain('to="/admin/review-approval"');
+    expect(adminNavSource).not.toContain('label="Pending Review Approval"');
+  });
+
+  it("keeps Review Approval in the canonical queue and route", () => {
+    const reviewApprovalItem = ADMIN_NAV_GROUPS.flatMap((group) => group.items).find(
+      (item) => item.href === "/admin/review-approval",
+    );
+    expect(reviewApprovalItem).toMatchObject({ badge: "pendingReviews" });
+    expect(reviewApprovalRouteSource).toContain('currentPath="/admin/review-approval"');
   });
 });
