@@ -544,6 +544,49 @@ export default defineSchema({
     key: v.optional(v.string()),
   }).index("by_attemptedAt", ["attemptedAt"]),
 
+  // Hermes Ops control plane. Runtime rows are updated in place by the
+  // server-owned heartbeat contract; no row is created per heartbeat.
+  hermesAgents: defineTable({
+    agentId: v.string(),
+    name: v.string(),
+    environment: v.optional(v.string()),
+    version: v.optional(v.string()),
+    lastHeartbeatAt: v.optional(v.number()),
+    whatsappConnected: v.optional(v.boolean()),
+    queueDepth: v.optional(v.number()),
+    lastActivityAt: v.optional(v.number()),
+    lastActivityType: v.optional(v.string()),
+    runtimeStartedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_agentId", ["agentId"])
+    .index("by_agentId_updatedAt", ["agentId", "updatedAt"]),
+
+  hermesFeatureFlags: defineTable({
+    agentId: v.string(),
+    featureKey: v.string(),
+    enabled: v.boolean(),
+    updatedAt: v.number(),
+    updatedByAdminId: v.optional(v.id("admins")),
+  })
+    .index("by_agentId", ["agentId"])
+    .index("by_agentId_featureKey", ["agentId", "featureKey"]),
+
+  hermesEventLog: defineTable({
+    agentId: v.string(),
+    eventType: v.string(),
+    category: v.string(),
+    status: v.string(),
+    targetType: v.optional(v.string()),
+    targetReference: v.optional(v.string()),
+    message: v.optional(v.string()),
+    createdAt: v.number(),
+    processedAt: v.optional(v.number()),
+    errorCode: v.optional(v.string()),
+    errorSummary: v.optional(v.string()),
+  }).index("by_agentId_createdAt", ["agentId", "createdAt"]),
+
   // ---------------------------------------------------------------------------
   // Phase 2 — Player Profile System (staging branch only — staging Convex
   // doesn't share data with prod). Each Clerk user owns exactly one
