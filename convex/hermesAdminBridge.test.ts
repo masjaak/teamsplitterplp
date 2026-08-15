@@ -19,6 +19,26 @@ const event = {
 };
 
 describe("Hermes Admin Bridge outbox", () => {
+  it("queues one fixed controlled test without enabling Admin Bridge", async () => {
+    const t = createTest();
+    const first = await t.mutation(internal.hermesOps._enqueueControlledTest, {});
+    const duplicate = await t.mutation(internal.hermesOps._enqueueControlledTest, {});
+
+    expect(first).toMatchObject({ created: true, status: "pending" });
+    expect(duplicate).toMatchObject({ created: false, status: "pending" });
+
+    const rows = await t.run((ctx) => ctx.db.query("hermesOutboundEvents").collect());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      eventType: "admin_bridge_test",
+      target: "admin_group",
+      status: "pending",
+      payload: { displayName: "Hermes Admin Bridge Test", deepLink: "/admin/hermes" },
+    });
+    const flags = await t.run((ctx) => ctx.db.query("hermesFeatureFlags").collect());
+    expect(flags).toHaveLength(0);
+  });
+
   it("suppresses disabled events and never replays them after enablement", async () => {
     const t = createTest();
     const first = await t.run((ctx) => enqueueHermesOperationalEvent(ctx, event));

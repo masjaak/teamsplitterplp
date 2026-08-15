@@ -20,6 +20,7 @@ const MAX_CAPABILITIES = 20;
 const OUTBOUND_LEASE_MS = 90_000;
 const OUTBOUND_MAX_ATTEMPTS = 6;
 const OUTBOUND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 900_000, 1_800_000] as const;
+const CONTROLLED_TEST_DEDUPE_KEY = "hermes-admin-bridge-test-v1";
 
 export type HermesOperationalEventType =
   | "member_pending_review"
@@ -258,6 +259,66 @@ export const heartbeat = action({
       activityType: args.activityType,
       runtimeStartedAt: args.runtimeStartedAt,
     });
+  },
+});
+
+export const _enqueueControlledTest = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const existing = await ctx.db
+      .query("hermesOutboundEvents")
+      .withIndex("by_agentId_dedupeKey", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("dedupeKey", CONTROLLED_TEST_DEDUPE_KEY),
+      )
+      .first();
+    if (existing) return { created: false as const, eventId: existing._id, status: existing.status };
+
+    // Explicit one-shot service test: fixed target/payload, idempotent key, and
+    // deliberately independent of the Admin Bridge feature flag so the flag
+    // remains OFF while the already-wired transport is proven end to end.
+    const now = Date.now();
+    const eventId = await ctx.db.insert("hermesOutboundEvents", {
+      agentId: HERMES_AGENT_ID,
+      eventType: "admin_bridge_test",
+      category: "delivery",
+      dedupeKey: CONTROLLED_TEST_DEDUPE_KEY,
+      target: "admin_group",
+      status: "pending",
+      payload: { displayName: "Hermes Admin Bridge Test", deepLink: "/admin/hermes" },
+      payloadVersion: 1,
+      createdAt: now,
+      availableAt: now,
+      leasedAt: 0,
+      leaseExpiresAt: 0,
+      leaseToken: "",
+      attemptCount: 0,
+    });
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: "admin_bridge_test",
+      category: "delivery",
+      status: "pending",
+      targetType: "admin_group",
+      targetReference: CONTROLLED_TEST_DEDUPE_KEY,
+      message: "Controlled Admin Bridge test queued",
+      createdAt: now,
+    });
+    return { created: true as const, eventId, status: "pending" as const };
+  },
+});
+
+export const enqueueControlledTest = action({
+  args: { secret: v.string() },
+  handler: async (ctx, args): Promise<{
+    created: boolean;
+    eventId: Id<"hermesOutboundEvents">;
+    status: string;
+  }> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._enqueueControlledTest, {});
   },
 });
 
