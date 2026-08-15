@@ -28,6 +28,10 @@ export const Route = createFileRoute("/admin_/member-verification")({
         ? (search.section as SectionId)
         : undefined,
     view: search.view === "claims" ? ("claims" as const) : undefined,
+    claimId:
+      typeof search.claimId === "string" && /^[A-Za-z0-9_-]{10,80}$/.test(search.claimId)
+        ? search.claimId
+        : undefined,
   }),
   component: AdminMemberVerificationRoute,
 });
@@ -51,6 +55,7 @@ function AdminMemberVerificationRoute() {
         <MemberVerificationAdminSection
           initialSection={search.section ?? (search.view === "claims" ? "needs" : undefined)}
           initialInviteView={search.view}
+          initialClaimId={search.claimId}
         />
       </MemberVerificationErrorBoundary>
     </AdminShell>

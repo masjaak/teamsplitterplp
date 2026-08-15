@@ -160,12 +160,14 @@ export function CommunityInviteNeedsReviewTools({
   rows,
   search = "",
   initialView,
+  initialClaimId,
   renderProfile,
 }: {
   adminToken: string;
   rows: VerificationProfile[];
   search?: string;
   initialView?: "recipients" | "campaigns" | "claims";
+  initialClaimId?: string;
   renderProfile: (row: VerificationProfile) => ReactNode;
 }) {
   const convex = useConvex();
@@ -448,7 +450,7 @@ export function CommunityInviteNeedsReviewTools({
         </button>
       </div>
 
-      {view === "claims" ? <JoinClaimsPanel adminToken={adminToken} /> : view === "campaigns" ? (
+      {view === "claims" ? <JoinClaimsPanel adminToken={adminToken} initialClaimId={initialClaimId} /> : view === "campaigns" ? (
         <>
           <CampaignList
             campaigns={campaigns}

@@ -89,9 +89,11 @@ function getSectionCount(
 export function MemberVerificationAdminSection({
   initialSection = "update",
   initialInviteView,
+  initialClaimId,
 }: {
   initialSection?: SectionId;
   initialInviteView?: "recipients" | "campaigns" | "claims";
+  initialClaimId?: string;
 } = {}) {
   const adminToken = getAdminToken();
   const [search, setSearch] = useState("");
@@ -575,6 +577,7 @@ export function MemberVerificationAdminSection({
           rows={activeRows as VerificationProfile[]}
           search={debouncedSearch}
           initialView={initialInviteView}
+          initialClaimId={initialClaimId}
           renderProfile={(row) => (
             <VerificationProfileCard
               row={row}

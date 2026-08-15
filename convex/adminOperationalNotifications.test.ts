@@ -203,14 +203,16 @@ describe("admin operational notifications", () => {
     });
     expect(inbox.page).toHaveLength(1);
     expect(inbox.page[0]).toMatchObject({
-      title: "Join claim baru",
-      bodyPreview: "Claim Member mengirim klaim bahwa ia sudah bergabung ke grup.",
+      title: "Member mengaku sudah bergabung",
+      bodyPreview: "Claim Member mengonfirmasi bahwa ia sudah masuk grup.",
       action: {
         kind: "internal_route",
         label: "Review Claim",
-        target: "/admin/member-verification?section=needs&view=claims",
       },
     });
+    expect(inbox.page[0].action?.target).toMatch(
+      /^\/admin\/member-verification\?section=needs&view=claims&claimId=[A-Za-z0-9_-]+$/,
+    );
 
     const claims = await t.query(anyApi.communityInviteJoinClaims.listJoinClaims, {
       adminToken: ADMIN_TOKEN,

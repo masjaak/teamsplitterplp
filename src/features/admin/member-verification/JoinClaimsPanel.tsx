@@ -93,12 +93,18 @@ function approvalLabel(status: ClaimRow["approvalHandoff"]["status"]) {
   return "Tidak Dapat Disetujui";
 }
 
-export function JoinClaimsPanel({ adminToken }: { adminToken: string }) {
+export function JoinClaimsPanel({
+  adminToken,
+  initialClaimId,
+}: {
+  adminToken: string;
+  initialClaimId?: string;
+}) {
   const [status, setStatus] = useState<"all" | ClaimStatus>("pending");
   const [campaignId, setCampaignId] = useState("");
   const [claimedDate, setClaimedDate] = useState("");
   const [search, setSearch] = useState("");
-  const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
+  const [selectedClaimId, setSelectedClaimId] = useState<string | null>(initialClaimId ?? null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [reviewNote, setReviewNote] = useState("");

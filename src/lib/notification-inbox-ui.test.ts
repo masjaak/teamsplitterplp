@@ -109,8 +109,12 @@ describe("member Notification Inbox routes", () => {
     for (const contract of [
       "getMyJoinClaim",
       "submitMyJoinClaim",
+      "Buka Grup WhatsApp",
       "Saya Sudah Bergabung",
       "Sudah bergabung ke grup?",
+      "Status bergabungmu akan diajukan ke admin untuk dikonfirmasi.",
+      "Batal",
+      "Ajukan Sudah Bergabung",
       "Menunggu Konfirmasi Admin",
       "Bergabung Dikonfirmasi",
       "Klaim Belum Dikonfirmasi",

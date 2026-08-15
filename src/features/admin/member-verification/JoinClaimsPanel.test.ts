@@ -12,6 +12,7 @@ describe("admin Join Claims view", () => {
       "listJoinClaims",
       "getJoinClaimSummary",
       "getJoinClaimForAdmin",
+      "initialClaimId",
       "confirmJoinClaim",
       "rejectJoinClaim",
       "Pending Review",

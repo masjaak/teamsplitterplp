@@ -451,7 +451,7 @@ function CommunityInviteAction({
             rel="noopener noreferrer"
             className="soft-button-primary inline-flex min-h-11 items-center"
           >
-            Gabung Grup WhatsApp
+            Buka Grup WhatsApp
           </a>
           <p className="mt-3 text-sm text-[var(--ink-muted)]">
             Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
@@ -485,13 +485,13 @@ function CommunityInviteAction({
           <AlertDialogHeader>
             <AlertDialogTitle>Sudah bergabung ke grup?</AlertDialogTitle>
             <AlertDialogDescription>
-              Admin akan memeriksa keanggotaanmu di grup. {claimDisclaimer}
+              Status bergabungmu akan diajukan ke admin untuk dikonfirmasi. {claimDisclaimer}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Belum</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={() => void sendClaim()} disabled={submitting}>
-              Ya, Kirim Klaim
+              Ajukan Sudah Bergabung
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

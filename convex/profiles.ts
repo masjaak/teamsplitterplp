@@ -126,6 +126,14 @@ async function notifyAdminPendingReview(
   });
 }
 
+async function hasConfirmedCommunityInviteJoinClaim(ctx: MutationCtx, profileId: Id<"profiles">) {
+  const claims = await ctx.db
+    .query("communityInviteJoinClaims")
+    .withIndex("by_profile_updatedAt", (q) => q.eq("profileId", profileId))
+    .collect();
+  return claims.some((claim) => claim.status === "confirmed");
+}
+
 type SignedUserDoc = {
   _id: unknown;
   clerkUserId: string;
@@ -1669,6 +1677,14 @@ export const submitOnboarding = mutation({
       return { ok: true, memberStatus: "pending_review", profileId: id };
     }
 
+    const groupMembershipConfirmed = await hasConfirmedCommunityInviteJoinClaim(
+      ctx,
+      row._id as Id<"profiles">,
+    );
+    const alreadyJoinedCommunityGroup = groupMembershipConfirmed
+      ? "yes"
+      : profileInput.alreadyJoinedCommunityGroup;
+
     if (profileInput.ingameNickname !== row.ingameNickname) {
       const clash = await ctx.db
         .query("profiles")
@@ -1737,7 +1753,7 @@ export const submitOnboarding = mutation({
       cityOrRegencyNormalized: profileInput.cityOrRegencyNormalized,
       district: profileInput.district,
       districtNormalized: profileInput.districtNormalized,
-      alreadyJoinedCommunityGroup: profileInput.alreadyJoinedCommunityGroup,
+      alreadyJoinedCommunityGroup,
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
@@ -1836,6 +1852,12 @@ export const updateProfile = mutation({
       currentRank:
         patch.currentRank ?? (patch.currentRankStars !== undefined ? row.currentRank : undefined),
     });
+    const groupMembershipConfirmed =
+      patch.alreadyJoinedCommunityGroup !== undefined &&
+      (await hasConfirmedCommunityInviteJoinClaim(ctx, row._id as Id<"profiles">));
+    const alreadyJoinedCommunityGroup = groupMembershipConfirmed
+      ? "yes"
+      : cleanPatch.alreadyJoinedCommunityGroup;
     assertDistinctRoles(
       cleanPatch.mainRole ?? row.mainRole,
       patch.secondaryRole !== undefined ? cleanPatch.secondaryRole : row.secondaryRole,
@@ -1906,7 +1928,7 @@ export const updateProfile = mutation({
       updates.districtNormalized = cleanPatch.districtNormalized;
     }
     if (patch.alreadyJoinedCommunityGroup !== undefined) {
-      updates.alreadyJoinedCommunityGroup = cleanPatch.alreadyJoinedCommunityGroup;
+      updates.alreadyJoinedCommunityGroup = alreadyJoinedCommunityGroup;
     }
     if (patch.referralName !== undefined) {
       updates.referralName = cleanPatch.referralName;
@@ -2025,7 +2047,11 @@ export const approveProfileUpdateRequest = mutation({
     }
 
     const now = Date.now();
-    await ctx.db.patch(profile._id as never, buildProfileUpdateApprovalPatch({ request, now }));
+    const approvalPatch = buildProfileUpdateApprovalPatch({ request, now });
+    if (await hasConfirmedCommunityInviteJoinClaim(ctx, profile._id as Id<"profiles">)) {
+      approvalPatch.alreadyJoinedCommunityGroup = "yes";
+    }
+    await ctx.db.patch(profile._id as never, approvalPatch);
     await ctx.db.patch(args.requestId, {
       status: "approved",
       reviewedAt: now,

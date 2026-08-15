@@ -168,8 +168,76 @@ describe("Inbox Stage 3 join claim contract", () => {
       notifications: await ctx.db.query("userNotifications").collect(),
     }));
     expect(state.profile?.memberStatus).toBe("needs_review");
+    expect(state.profile?.alreadyJoinedCommunityGroup).toBe("yes");
     expect(state.notifications).toHaveLength(2);
     expect(state.notifications[1]).toMatchObject({ type: "verification", actionType: "open_inbox" });
+  });
+
+  it("keeps group membership joined on repeated confirmation without changing profile verification", async () => {
+    const t = createTest();
+    const invite = await seedClaimableInvite(t);
+    await asUser(t, "join-claim-owner").mutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim, {
+      notificationId: invite.notificationId,
+    });
+    const pending = await t.query(anyApi.communityInviteJoinClaims.listJoinClaims, {
+      adminToken: ADMIN_TOKEN,
+      status: "pending",
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+
+    await t.mutation(anyApi.communityInviteJoinClaims.confirmJoinClaim, {
+      adminToken: ADMIN_TOKEN,
+      claimId: pending.page[0].claimId,
+    });
+    await t.mutation(anyApi.communityInviteJoinClaims.confirmJoinClaim, {
+      adminToken: ADMIN_TOKEN,
+      claimId: pending.page[0].claimId,
+    });
+
+    const state = await t.run(async (ctx) => ({
+      profile: await ctx.db.get(invite.profileId),
+      claimAudit: await ctx.db.query("communityInviteJoinClaimAuditLogs").collect(),
+      notifications: await ctx.db.query("userNotifications").collect(),
+    }));
+    expect(state.profile).toMatchObject({
+      alreadyJoinedCommunityGroup: "yes",
+      memberStatus: "needs_review",
+    });
+    expect(state.claimAudit.map((row) => row.action)).toEqual(["submitted", "confirmed"]);
+    expect(state.notifications).toHaveLength(2);
+    await expect(
+      asUser(t, "join-claim-owner").query(anyApi.communityInviteCampaigns.getInviteState, {
+        notificationId: invite.notificationId,
+      }),
+    ).resolves.toEqual({ state: "unavailable" });
+    await expect(
+      asUser(t, "join-claim-owner").mutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim, {
+        notificationId: invite.notificationId,
+      }),
+    ).rejects.toThrow("Undangan sudah tidak aktif.");
+  });
+
+  it("does not let member profile writes undo confirmed group membership", async () => {
+    const t = createTest();
+    const invite = await seedClaimableInvite(t);
+    await asUser(t, "join-claim-owner").mutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim, {
+      notificationId: invite.notificationId,
+    });
+    const pending = await t.query(anyApi.communityInviteJoinClaims.listJoinClaims, {
+      adminToken: ADMIN_TOKEN,
+      status: "pending",
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    await t.mutation(anyApi.communityInviteJoinClaims.confirmJoinClaim, {
+      adminToken: ADMIN_TOKEN,
+      claimId: pending.page[0].claimId,
+    });
+
+    await asUser(t, "join-claim-owner").mutation(anyApi.profiles.updateProfile, {
+      clerkUserId: "join-claim-owner",
+      patch: { alreadyJoinedCommunityGroup: "no" },
+    });
+    expect((await t.run((ctx) => ctx.db.get(invite.profileId)))?.alreadyJoinedCommunityGroup).toBe("yes");
   });
 
   it("requires a safe rejection note and retains the claim after its source notification is purged", async () => {

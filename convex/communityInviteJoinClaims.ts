@@ -11,7 +11,7 @@ import {
   createNotification,
   notificationIsExpired,
 } from "./notifications";
-import { applyMemberVerificationAction } from "./profiles";
+import { applyMemberVerificationAction, hasCompleteVerificationSubmission } from "./profiles";
 
 export const JOIN_CLAIM_STATUSES = ["pending", "confirmed", "rejected"] as const;
 export type JoinClaimStatus = (typeof JOIN_CLAIM_STATUSES)[number];
@@ -192,12 +192,12 @@ async function notifyAdminNewJoinClaim(ctx: MutationCtx, claim: Claim, profile: 
   const cleanName = profile.displayName?.trim();
   const safeName = cleanName && !/[<>\u0000-\u001f\u007f]/.test(cleanName) ? cleanName : "Member";
   return createAdminOperationalNotifications(ctx, {
-    title: "Join claim baru",
-    body: `${safeName} mengirim klaim bahwa ia sudah bergabung ke grup.`,
+    title: "Member mengaku sudah bergabung",
+    body: `${safeName} mengonfirmasi bahwa ia sudah masuk grup.`,
     action: {
       kind: "internal_route",
       label: "Review Claim",
-      target: "/admin/member-verification?section=needs&view=claims",
+      target: `/admin/member-verification?section=needs&view=claims&claimId=${String(claim._id)}`,
     },
     sourceType: "join_claim",
     sourceReference: String(claim._id),
@@ -348,7 +348,9 @@ function adminClaimProjection(
                 approvalSource: "existing_approval" as const,
                 onboardingNotificationCreated: false,
               }
-            : !controlled || evaluateCommunityInviteRecipient(profile).status !== "eligible"
+            : !controlled ||
+                profile.memberStatus !== "needs_review" ||
+                !hasCompleteVerificationSubmission(profile)
               ? { status: "blocked" as const, reason: "Status akun atau controlled test gate mencegah approval." }
               : { status: "ready" as const, reason: null };
   return {
@@ -569,7 +571,12 @@ export const confirmJoinClaim = mutation({
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx, args.adminToken);
     const { claim, profile } = await reviewableClaimContext(ctx, args.claimId);
-    if (statusOf(claim) === "confirmed") return claimProjection(claim);
+    if (statusOf(claim) === "confirmed") {
+      if (profile.alreadyJoinedCommunityGroup !== "yes") {
+        await ctx.db.patch(profile._id, { alreadyJoinedCommunityGroup: "yes", updatedAt: Date.now() });
+      }
+      return claimProjection(claim);
+    }
     if (statusOf(claim) !== "pending" || !joinClaimCanTransition("pending", "confirmed")) {
       throw new ConvexError("Klaim sudah ditinjau.");
     }
@@ -582,6 +589,7 @@ export const confirmJoinClaim = mutation({
       reviewedBy: admin.label ?? "Admin PLP",
       updatedAt: now,
     });
+    await ctx.db.patch(profile._id, { alreadyJoinedCommunityGroup: "yes", updatedAt: now });
     const updated = (await ctx.db.get(claim._id))!;
     await appendClaimAudit(ctx, updated, "confirmed", "admin", admin.label);
     await notifyDecision(ctx, updated, "confirmed", profile);
@@ -656,10 +664,6 @@ export const approveMemberFromJoinClaim = mutation({
     if (!(await controlledApprovalGate(ctx, profile._id))) {
       throw new ConvexError("Approval claim diblokir oleh controlled test gate.");
     }
-    if (evaluateCommunityInviteRecipient(profile).status !== "eligible") {
-      throw new ConvexError("Status akun saat ini mencegah approval member.");
-    }
-
     const idempotencyKey = `member-approval:${claim._id}`;
     const approval = await applyMemberVerificationAction(
       ctx,
