@@ -22,6 +22,7 @@ import {
 import { getAdminToken } from "@/lib/admin-auth";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { adminDashboardStatsArgs } from "@/lib/phase4a-query-activation";
+import { HermesOpsCard } from "@/components/admin/HermesOpsCard";
 
 export type DashboardStats = {
   members: { total: number; newLast30d: number; newLast24h?: number; activeLast24h?: number };
@@ -362,6 +363,8 @@ export function AdminDashboardWidgets() {
             <p className="mt-2 text-sm text-[var(--ink-muted)]">Belum ada announcement dikirim.</p>
           )}
         </Link>
+
+        <HermesOpsCard />
       </div>
     </section>
   );

@@ -31,6 +31,8 @@ import type * as crons from "../crons.js";
 import type * as dataStrip from "../dataStrip.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
+import type * as hermesOps from "../hermesOps.js";
+import type * as hermesOpsModel from "../hermesOpsModel.js";
 import type * as landingAssetDefinitions from "../landingAssetDefinitions.js";
 import type * as landingAssets from "../landingAssets.js";
 import type * as landingStats from "../landingStats.js";
@@ -122,6 +124,8 @@ declare const fullApi: ApiFromModules<{
   dataStrip: typeof dataStrip;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
+  hermesOps: typeof hermesOps;
+  hermesOpsModel: typeof hermesOpsModel;
   landingAssetDefinitions: typeof landingAssetDefinitions;
   landingAssets: typeof landingAssets;
   landingStats: typeof landingStats;

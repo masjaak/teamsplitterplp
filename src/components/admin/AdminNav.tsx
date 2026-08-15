@@ -15,6 +15,7 @@ import {
   Megaphone,
   Menu,
   MessageSquareText,
+  RadioTower,
   Search,
   Settings,
   Shield,
@@ -59,12 +60,17 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   ImageIcon,
   UserCheck,
   ShoppingBag,
+  RadioTower,
 };
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
     title: "Dashboard",
     subtitle: "Pantau aktivitas PLP, member, room, dan landing page.",
+  },
+  "/admin/hermes": {
+    title: "Hermes Ops",
+    subtitle: "Pantau runtime Hermes dan kontrol fitur operasional.",
   },
   "/admin/analytics": {
     title: "Analytics",

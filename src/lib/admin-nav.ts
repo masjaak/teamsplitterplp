@@ -57,6 +57,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: "LayoutDashboard",
       },
       {
+        label: "Hermes Ops",
+        description: "Status runtime dan kontrol fitur Hermes.",
+        href: "/admin/hermes",
+        icon: "RadioTower",
+      },
+      {
         label: "Analytics",
         description: "Sebaran komunitas + distribusi map.",
         href: "/admin/analytics",

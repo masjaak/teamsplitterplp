@@ -53,6 +53,7 @@ import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-ba
 import { Route as AdminMerchRouteImport } from './routes/admin_.merch'
 import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
 import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
+import { Route as AdminHermesRouteImport } from './routes/admin_.hermes'
 import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
 import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
 import { Route as AdminCommunitySettingsRouteImport } from './routes/admin_.community-settings'
@@ -297,6 +298,11 @@ const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
   path: '/admin/landing-assets',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminHermesRoute = AdminHermesRouteImport.update({
+  id: '/admin_/hermes',
+  path: '/admin/hermes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDistributionRoute = AdminDistributionRouteImport.update({
   id: '/admin_/distribution',
   path: '/admin/distribution',
@@ -447,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/admin/community-settings': typeof AdminCommunitySettingsRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/hermes': typeof AdminHermesRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
   '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/merch': typeof AdminMerchRoute
@@ -514,6 +521,7 @@ export interface FileRoutesByTo {
   '/admin/community-settings': typeof AdminCommunitySettingsRoute
   '/admin/database-member': typeof AdminDatabaseMemberRoute
   '/admin/distribution': typeof AdminDistributionRoute
+  '/admin/hermes': typeof AdminHermesRoute
   '/admin/landing-assets': typeof AdminLandingAssetsRoute
   '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/merch': typeof AdminMerchRoute
@@ -581,6 +589,7 @@ export interface FileRoutesById {
   '/admin_/community-settings': typeof AdminCommunitySettingsRoute
   '/admin_/database-member': typeof AdminDatabaseMemberRoute
   '/admin_/distribution': typeof AdminDistributionRoute
+  '/admin_/hermes': typeof AdminHermesRoute
   '/admin_/landing-assets': typeof AdminLandingAssetsRoute
   '/admin_/member-verification': typeof AdminMemberVerificationRoute
   '/admin_/merch': typeof AdminMerchRoute
@@ -650,6 +659,7 @@ export interface FileRouteTypes {
     | '/admin/community-settings'
     | '/admin/database-member'
     | '/admin/distribution'
+    | '/admin/hermes'
     | '/admin/landing-assets'
     | '/admin/member-verification'
     | '/admin/merch'
@@ -717,6 +727,7 @@ export interface FileRouteTypes {
     | '/admin/community-settings'
     | '/admin/database-member'
     | '/admin/distribution'
+    | '/admin/hermes'
     | '/admin/landing-assets'
     | '/admin/member-verification'
     | '/admin/merch'
@@ -783,6 +794,7 @@ export interface FileRouteTypes {
     | '/admin_/community-settings'
     | '/admin_/database-member'
     | '/admin_/distribution'
+    | '/admin_/hermes'
     | '/admin_/landing-assets'
     | '/admin_/member-verification'
     | '/admin_/merch'
@@ -851,6 +863,7 @@ export interface RootRouteChildren {
   AdminCommunitySettingsRoute: typeof AdminCommunitySettingsRoute
   AdminDatabaseMemberRoute: typeof AdminDatabaseMemberRoute
   AdminDistributionRoute: typeof AdminDistributionRoute
+  AdminHermesRoute: typeof AdminHermesRoute
   AdminLandingAssetsRoute: typeof AdminLandingAssetsRoute
   AdminMemberVerificationRoute: typeof AdminMemberVerificationRoute
   AdminMerchRoute: typeof AdminMerchRoute
@@ -1177,6 +1190,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLandingAssetsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/hermes': {
+      id: '/admin_/hermes'
+      path: '/admin/hermes'
+      fullPath: '/admin/hermes'
+      preLoaderRoute: typeof AdminHermesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/distribution': {
       id: '/admin_/distribution'
       path: '/admin/distribution'
@@ -1440,6 +1460,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCommunitySettingsRoute: AdminCommunitySettingsRoute,
   AdminDatabaseMemberRoute: AdminDatabaseMemberRoute,
   AdminDistributionRoute: AdminDistributionRoute,
+  AdminHermesRoute: AdminHermesRoute,
   AdminLandingAssetsRoute: AdminLandingAssetsRoute,
   AdminMemberVerificationRoute: AdminMemberVerificationRoute,
   AdminMerchRoute: AdminMerchRoute,
