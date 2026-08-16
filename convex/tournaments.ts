@@ -234,6 +234,7 @@ function safeTournamentRosterMember(player: any) {
     nickname: player.nickname?.trim() || "",
     primaryRole: player.assignedRole?.trim() || player.mainRole?.trim() || "",
     secondaryRole: player.secondaryRole?.trim() || "",
+    rank: player.rank?.trim() || "",
   };
 }
 

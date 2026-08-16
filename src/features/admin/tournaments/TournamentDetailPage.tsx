@@ -38,7 +38,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { toCsv } from "@/lib/member-admin";
 import { canRequestStagePreview } from "@/lib/tournament-format";
+import { buildTournamentTeamExportCsv } from "@/lib/tournament-participant-export";
 import { updatePlayer } from "@/lib/players";
 import { closeRegistration, openRegistration, rowToRoom } from "@/lib/rooms";
 import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
@@ -92,6 +94,7 @@ type TeamRosterMember = {
   nickname: string;
   primaryRole: string;
   secondaryRole: string;
+  rank: string;
 };
 
 type Stage = {
@@ -882,21 +885,30 @@ function ParticipantsTab({ data }: { data: TournamentData }) {
   }
 
   function exportRows() {
-    const csv = [
-      ["name", "nickname", "role", "rank", "selection"].join(","),
-      ...rows.map((row) =>
-        [
-          row.name,
-          row.nickname,
-          row.primaryRole,
-          row.rank,
-          selected.has(row.key) ? "selected" : "reserve",
-        ]
-          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
-          .join(","),
-      ),
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const csv = teamReview
+      ? buildTournamentTeamExportCsv(
+          rows.map((row) => ({
+            name: row.name,
+            seed: participantBySource.get(row.key)?.seed ?? row.seed,
+            readiness: row.readiness,
+            selection: selected.has(row.key) ? "selected" : row.eligible ? "reserve" : "invalid",
+            roster: row.roster,
+          })),
+          data.tournament.teamSize,
+        )
+      : toCsv(
+          rows.map((row) => ({
+            name: row.name,
+            nickname: row.nickname,
+            role: row.primaryRole,
+            rank: row.rank,
+            selection: selected.has(row.key) ? "selected" : "reserve",
+          })),
+          ["name", "nickname", "role", "rank", "selection"],
+        );
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }),
+    );
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `${data.room.roomCode}-participants.csv`;
@@ -1472,7 +1484,7 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   const livePreview = useQuery(
     anyApi.tournaments.previewStage,
     stageToPreview &&
-    canRequestStagePreview(stageToPreview, selectedCount, formatDirty, previousStageCompleted)
+      canRequestStagePreview(stageToPreview, selectedCount, formatDirty, previousStageCompleted)
       ? {
           adminToken,
           tournamentId: data.tournament._id as Id<"tournaments">,

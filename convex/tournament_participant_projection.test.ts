@@ -255,6 +255,7 @@ describe("team participant projection", () => {
         nickname: string;
         primaryRole: string;
         secondaryRole: string;
+        rank: string;
       }>;
     }>;
 
@@ -273,6 +274,7 @@ describe("team participant projection", () => {
       nickname: "Nick 1",
       primaryRole: "Roamer",
       secondaryRole: "Flex",
+      rank: "Mythic",
     });
     expect(JSON.stringify(teams)).not.toContain("rosterPlayerIds");
     expect(detail.teamReadiness).toMatchObject({
