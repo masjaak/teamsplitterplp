@@ -132,4 +132,58 @@ describe("Hermes Admin Bridge outbox", () => {
     expect(row).toMatchObject({ status: "retry", attemptCount: 1 });
     expect(row?.lastErrorSummary).toBe("temporary bridge failure");
   });
+
+  it("marks every batch event delivered while writing one activity row", async () => {
+    const t = createTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+      for (let index = 0; index < 10; index += 1) {
+        await enqueueHermesOperationalEvent(ctx, {
+          eventType: "member_pending_review",
+          dedupeKey: `member-pending:${index}`,
+          displayName: `Member ${index}`,
+          deepLink: "/admin/member-verification?section=pending",
+        });
+      }
+    });
+
+    const claimed = await t.mutation(internal.hermesOps._claimOutbound, {
+      agentId: AGENT_ID,
+      leaseToken: "batch-lease-1",
+      limit: 10,
+    });
+    expect(claimed).toHaveLength(10);
+
+    for (let index = 0; index < claimed.length; index += 1) {
+      await t.mutation(internal.hermesOps._ackOutbound, {
+        agentId: AGENT_ID,
+        eventId: claimed[index].eventId,
+        leaseToken: "batch-lease-1",
+        delivered: true,
+        batchDeliveryId: "batch-pending-1",
+        batchSize: 10,
+        batchIndex: index,
+      });
+    }
+
+    const state = await t.run(async (ctx) => ({
+      rows: await ctx.db.query("hermesOutboundEvents").collect(),
+      activity: (await ctx.db.query("hermesEventLog").collect()).filter(
+        (row) => row.eventType === "admin_bridge_delivery",
+      ),
+    }));
+    expect(state.rows).toHaveLength(10);
+    expect(state.rows.every((row) => row.status === "delivered")).toBe(true);
+    expect(state.activity).toHaveLength(1);
+    expect(state.activity[0]).toMatchObject({
+      status: "delivered",
+      targetReference: "batch-pending-1",
+      message: "Pending Review batch sent · 10 events · Delivered",
+    });
+  });
 });

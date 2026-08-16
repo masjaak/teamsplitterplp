@@ -21,6 +21,12 @@ const OUTBOUND_LEASE_MS = 90_000;
 const OUTBOUND_MAX_ATTEMPTS = 6;
 const OUTBOUND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 900_000, 1_800_000] as const;
 const CONTROLLED_TEST_DEDUPE_KEY = "hermes-admin-bridge-test-v1";
+const OUTBOUND_BATCH_MAX_SIZE = 20;
+const OUTBOUND_BATCH_LABELS: Record<string, string> = {
+  member_pending_review: "Pending Review",
+  join_claim_pending: "Join Claim",
+  profile_update_pending: "Profile Update",
+};
 
 export type HermesOperationalEventType =
   | "member_pending_review"
@@ -460,6 +466,44 @@ function safeErrorSummary(value: string | undefined) {
   return value?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_EVENT_MESSAGE);
 }
 
+function batchDeliveryMeta(args: {
+  batchDeliveryId?: string;
+  batchSize?: number;
+  batchIndex?: number;
+}) {
+  const batchDeliveryId = shortValue(args.batchDeliveryId, "batchDeliveryId");
+  const batchSize = args.batchSize;
+  const batchIndex = args.batchIndex;
+  const hasBatchField =
+    batchDeliveryId !== undefined || batchSize !== undefined || batchIndex !== undefined;
+  if (!hasBatchField) return undefined;
+  if (
+    !batchDeliveryId ||
+    typeof batchSize !== "number" ||
+    !Number.isInteger(batchSize) ||
+    batchSize < 2 ||
+    batchSize > OUTBOUND_BATCH_MAX_SIZE ||
+    typeof batchIndex !== "number" ||
+    !Number.isInteger(batchIndex) ||
+    batchIndex < 0 ||
+    batchIndex >= batchSize
+  ) {
+    throw new ConvexError("Metadata batch Hermes tidak valid.");
+  }
+  return {
+    batchDeliveryId,
+    batchSize,
+    batchIndex,
+  };
+}
+
+function batchDeliveryMessage(eventType: string, batchSize: number, status: string) {
+  const label = OUTBOUND_BATCH_LABELS[eventType] ?? "Admin Bridge";
+  if (status === "delivered") return `${label} batch sent · ${batchSize} events · Delivered`;
+  if (status === "failed") return `${label} batch failed · ${batchSize} events · Failed`;
+  return `${label} batch failed · ${batchSize} events · Retry scheduled`;
+}
+
 function outboundProjection(row: {
   _id: Id<"hermesOutboundEvents">;
   eventType: string;
@@ -560,10 +604,14 @@ export const _ackOutbound = internalMutation({
     delivered: v.boolean(),
     errorCode: v.optional(v.string()),
     errorSummary: v.optional(v.string()),
+    batchDeliveryId: v.optional(v.string()),
+    batchSize: v.optional(v.number()),
+    batchIndex: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const agentId = requiredShortValue(args.agentId, "agentId");
     const leaseToken = requiredShortValue(args.leaseToken, "leaseToken");
+    const batch = batchDeliveryMeta(args);
     const row = await ctx.db.get(args.eventId);
     if (!row || row.agentId !== agentId) throw new ConvexError("Outbound Hermes tidak ditemukan.");
     if (row.status === "delivered") return { ok: true as const, status: "delivered" as const };
@@ -581,16 +629,20 @@ export const _ackOutbound = internalMutation({
         lastErrorCode: undefined,
         lastErrorSummary: undefined,
       });
-      await writeEvent(ctx, {
-        agentId,
-        eventType: "admin_bridge_delivery",
-        category: "delivery",
-        status: "delivered",
-        targetType: row.target,
-        targetReference: row.dedupeKey,
-        message: "Admin Bridge delivery sent",
-        createdAt: now,
-      });
+      if (!batch || batch.batchIndex === 0) {
+        await writeEvent(ctx, {
+          agentId,
+          eventType: "admin_bridge_delivery",
+          category: "delivery",
+          status: "delivered",
+          targetType: row.target,
+          targetReference: batch?.batchDeliveryId ?? row.dedupeKey,
+          message: batch
+            ? batchDeliveryMessage(row.eventType, batch.batchSize, "delivered")
+            : "Admin Bridge delivery sent",
+          createdAt: now,
+        });
+      }
       return { ok: true as const, status: "delivered" as const };
     }
 
@@ -606,16 +658,20 @@ export const _ackOutbound = internalMutation({
       lastErrorCode: errorCode,
       lastErrorSummary: errorSummary,
     });
-    await writeEvent(ctx, {
-      agentId,
-      eventType: "admin_bridge_delivery",
-      category: "delivery",
-      status,
-      targetType: row.target,
-      targetReference: row.dedupeKey,
-      message: terminal ? "Admin Bridge delivery failed" : "Admin Bridge delivery retry scheduled",
-      createdAt: now,
-    });
+    if (!batch || batch.batchIndex === 0) {
+      await writeEvent(ctx, {
+        agentId,
+        eventType: "admin_bridge_delivery",
+        category: "delivery",
+        status,
+        targetType: row.target,
+        targetReference: batch?.batchDeliveryId ?? row.dedupeKey,
+        message: batch
+          ? batchDeliveryMessage(row.eventType, batch.batchSize, status)
+          : terminal ? "Admin Bridge delivery failed" : "Admin Bridge delivery retry scheduled",
+        createdAt: now,
+      });
+    }
     return { ok: true as const, status };
   },
 });
@@ -649,6 +705,9 @@ export const ackOutbound = action({
     delivered: v.boolean(),
     errorCode: v.optional(v.string()),
     errorSummary: v.optional(v.string()),
+    batchDeliveryId: v.optional(v.string()),
+    batchSize: v.optional(v.number()),
+    batchIndex: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<unknown> => {
     const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
@@ -662,6 +721,9 @@ export const ackOutbound = action({
       delivered: args.delivered,
       errorCode: args.errorCode,
       errorSummary: args.errorSummary,
+      batchDeliveryId: args.batchDeliveryId,
+      batchSize: args.batchSize,
+      batchIndex: args.batchIndex,
     });
   },
 });
