@@ -248,3 +248,23 @@ export async function publishTournamentStage(
     expectedRevision,
   });
 }
+
+export async function getTournamentHealth(tournamentId: string) {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.healthCheck, {
+    adminToken,
+    tournamentId: tournamentId as Id<"tournaments">,
+  });
+}
+
+export async function repairTournamentStage(
+  tournamentId: string,
+  stageId: string,
+  dryRun: boolean,
+) {
+  return await adminMutation(anyApi.tournaments.repairStage, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    stageId: stageId as Id<"tournamentStages">,
+    dryRun,
+  });
+}
