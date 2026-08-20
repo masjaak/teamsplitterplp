@@ -227,35 +227,41 @@ describe("Tournament 17 Agustus recovery", () => {
   });
 
   it("repairs only an explicitly archived future-event room and preserves tournament data", async () => {
-    const t = createTest();
-    const base = await seedBase(t, "2026-07-30T23:00:00+07:00");
-    await t.run(async (ctx) => {
-      await ctx.db.patch(base.roomId, { status: "Archived", archivedAt: base.now });
-    });
+    vi.useFakeTimers();
+    vi.setSystemTime("2026-08-01T07:00:00.000Z");
+    try {
+      const t = createTest();
+      const base = await seedBase(t, "2026-07-30T23:00:00+07:00");
+      await t.run(async (ctx) => {
+        await ctx.db.patch(base.roomId, { status: "Archived", archivedAt: base.now });
+      });
 
-    const preview = await t.mutation(anyApi.tournaments.repairFutureArchivedRoom, {
-      adminToken: ADMIN_TOKEN,
-      tournamentId: base.tournamentId,
-      dryRun: true,
-    });
-    expect(preview).toMatchObject({ repairAction: "restore_future_event", dryRun: true });
+      const preview = await t.mutation(anyApi.tournaments.repairFutureArchivedRoom, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: base.tournamentId,
+        dryRun: true,
+      });
+      expect(preview).toMatchObject({ repairAction: "restore_future_event", dryRun: true });
 
-    await t.mutation(anyApi.tournaments.repairFutureArchivedRoom, {
-      adminToken: ADMIN_TOKEN,
-      tournamentId: base.tournamentId,
-      dryRun: false,
-    });
-    const state = await t.run(async (ctx) => ({
-      room: await ctx.db.get(base.roomId),
-      tournament: await ctx.db.get(base.tournamentId),
-    }));
-    expect(state.room).toMatchObject({
-      status: "Open",
-      registrationState: "closed",
-      registrationClosedReason: "deadline",
-    });
-    expect(state.room?.archivedAt).toBeUndefined();
-    expect(state.tournament).toMatchObject({ status: "draft", revision: 4 });
+      await t.mutation(anyApi.tournaments.repairFutureArchivedRoom, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: base.tournamentId,
+        dryRun: false,
+      });
+      const state = await t.run(async (ctx) => ({
+        room: await ctx.db.get(base.roomId),
+        tournament: await ctx.db.get(base.tournamentId),
+      }));
+      expect(state.room).toMatchObject({
+        status: "Open",
+        registrationState: "closed",
+        registrationClosedReason: "deadline",
+      });
+      expect(state.room?.archivedAt).toBeUndefined();
+      expect(state.tournament).toMatchObject({ status: "draft", revision: 4 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("replaces generated structure with no results while preserving participants", async () => {

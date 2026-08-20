@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
 import {
@@ -221,33 +221,39 @@ describe("tournament runtime lifecycle recovery", () => {
   });
 
   it("recognizes the production-shaped published first stage as start-ready", async () => {
-    const t = createTest();
-    const seeded = await seedPublishedTournament(t);
+    vi.useFakeTimers();
+    vi.setSystemTime("2026-08-01T07:00:00.000Z");
+    try {
+      const t = createTest();
+      const seeded = await seedPublishedTournament(t);
 
-    const detail = await t.query(anyApi.tournaments.getAdmin, {
-      adminToken: ADMIN_TOKEN,
-      tournamentId: seeded.tournamentId,
-    });
-    const health = await t.query(anyApi.tournaments.healthCheck, {
-      adminToken: ADMIN_TOKEN,
-      tournamentId: seeded.tournamentId,
-    });
+      const detail = await t.query(anyApi.tournaments.getAdmin, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+      });
+      const health = await t.query(anyApi.tournaments.healthCheck, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+      });
 
-    expect(detail.startReadiness).toMatchObject({
-      canStart: true,
-      blockers: [],
-      tournamentState: "ready",
-      firstStageState: "published",
-      activeRevision: 1,
-      participantCount: 4,
-      matchCount: 3,
-      playableMatchCount: 2,
-      requiresConfirmation: true,
-    });
-    expect(health.startReadiness).toEqual(detail.startReadiness);
-    expect(
-      health.issues.filter((issue: { severity: string }) => issue.severity === "critical"),
-    ).toEqual([]);
+      expect(detail.startReadiness).toMatchObject({
+        canStart: true,
+        blockers: [],
+        tournamentState: "ready",
+        firstStageState: "published",
+        activeRevision: 1,
+        participantCount: 4,
+        matchCount: 3,
+        playableMatchCount: 2,
+        requiresConfirmation: true,
+      });
+      expect(health.startReadiness).toEqual(detail.startReadiness);
+      expect(
+        health.issues.filter((issue: { severity: string }) => issue.severity === "critical"),
+      ).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts atomically, preserves bracket/participants, and is idempotent", async () => {
@@ -935,6 +941,23 @@ describe("canonical tournament runtime state machines", () => {
       ],
     });
     expect(result).toMatchObject({ canStart: true, playableMatchCount: 1 });
+  });
+
+  it("derives requiresConfirmation from match time, never from lifecycle status alone", () => {
+    const futureMatch = resolveTournamentStartReadiness(readyInput);
+    expect(futureMatch).toMatchObject({ requiresConfirmation: true });
+
+    const pastMatch = resolveTournamentStartReadiness({
+      ...readyInput,
+      now: new Date("2026-08-20T00:00:00.000Z").getTime(),
+    });
+    expect(pastMatch).toMatchObject({ requiresConfirmation: false });
+
+    const noMatchTime = resolveTournamentStartReadiness({
+      ...readyInput,
+      matchAt: undefined,
+    });
+    expect(noMatchTime).toMatchObject({ requiresConfirmation: false });
   });
 
   it("documents score capability transitions", () => {
