@@ -27,6 +27,7 @@ const OUTBOUND_BATCH_LABELS: Record<string, string> = {
   join_claim_pending: "Join Claim",
   profile_update_pending: "Profile Update",
 };
+const TOURNAMENT_EVENT_PREFIX = "tournament_";
 
 export type HermesOperationalEventType =
   | "member_pending_review"
@@ -40,7 +41,7 @@ type HermesOperationalEventInput = {
   deepLink: string;
 };
 
-function constantTimeEqual(a: string, b: string): boolean {
+export function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let mismatch = 0;
   for (let i = 0; i < a.length; i += 1) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -161,6 +162,18 @@ export const _recordHeartbeat = internalMutation({
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    tournamentOps: v.optional(
+      v.object({
+        enabled: v.boolean(),
+        todayScheduled: v.number(),
+        todayCompleted: v.number(),
+        upcoming: v.number(),
+        needsAttention: v.number(),
+        nextReminderAt: v.optional(v.union(v.number(), v.null())),
+        nextReminderLabel: v.optional(v.union(v.string(), v.null())),
+        updatedAt: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args): Promise<{ ok: true; lastHeartbeatAt: number }> => {
     const agentId = requiredShortValue(args.agentId, "agentId");
@@ -200,6 +213,7 @@ export const _recordHeartbeat = internalMutation({
         args.runtimeStartedAt !== undefined && Number.isFinite(args.runtimeStartedAt)
           ? Math.min(Math.max(args.runtimeStartedAt, 0), now)
           : current?.runtimeStartedAt,
+      tournamentOps: args.tournamentOps ?? current?.tournamentOps,
       createdAt: current?.createdAt ?? now,
       updatedAt: now,
     };
@@ -245,6 +259,18 @@ export const heartbeat = action({
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    tournamentOps: v.optional(
+      v.object({
+        enabled: v.boolean(),
+        todayScheduled: v.number(),
+        todayCompleted: v.number(),
+        upcoming: v.number(),
+        needsAttention: v.number(),
+        nextReminderAt: v.optional(v.union(v.number(), v.null())),
+        nextReminderLabel: v.optional(v.union(v.string(), v.null())),
+        updatedAt: v.number(),
+      }),
+    ),
   },
   // Integration boundary: the external Hermes bridge should call this action
   // from its connection.update/health path after HERMES_HEARTBEAT_SECRET is
@@ -264,6 +290,171 @@ export const heartbeat = action({
       queueDepth: args.queueDepth,
       activityType: args.activityType,
       runtimeStartedAt: args.runtimeStartedAt,
+      tournamentOps: args.tournamentOps,
+    });
+  },
+});
+
+export const _enqueueTournamentEvent = internalMutation({
+  args: {
+    dedupeKey: v.string(),
+    eventType: v.string(),
+    message: v.string(),
+    deepLink: v.string(),
+    matchId: v.optional(v.string()),
+    scheduleFingerprint: v.optional(v.string()),
+    matchIds: v.optional(v.array(v.string())),
+    scheduleFingerprints: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args): Promise<{
+    created: boolean;
+    eventId: Id<"hermesOutboundEvents">;
+    status: string;
+  }> => {
+    const dedupeKey = requiredShortValue(args.dedupeKey, "dedupeKey");
+    const eventType = requiredShortValue(args.eventType, "eventType");
+    const message = args.message
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+      .trim();
+    const deepLink = requiredShortValue(args.deepLink, "deepLink");
+    const matchId = shortValue(args.matchId, "matchId");
+    const scheduleFingerprint = shortValue(args.scheduleFingerprint, "scheduleFingerprint");
+    const matchIds = args.matchIds?.map((value) => requiredShortValue(value, "matchId"));
+    const scheduleFingerprints = args.scheduleFingerprints?.map((value) =>
+      requiredShortValue(value, "scheduleFingerprint"),
+    );
+    if (!eventType.startsWith(TOURNAMENT_EVENT_PREFIX)) {
+      throw new ConvexError("Event tournament Hermes tidak valid.");
+    }
+    if (!message || message.length > 4_096) throw new ConvexError("Pesan tournament Hermes tidak valid.");
+    if (!deepLink.startsWith("/admin/")) throw new ConvexError("Deep-link Hermes tidak valid.");
+
+    const existing = await ctx.db
+      .query("hermesOutboundEvents")
+      .withIndex("by_agentId_dedupeKey", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("dedupeKey", dedupeKey),
+      )
+      .first();
+    if (existing) return { created: false as const, eventId: existing._id, status: existing.status };
+
+    const observedMatchIds = matchIds?.length ? matchIds : matchId ? [matchId] : [];
+    const observedFingerprints = scheduleFingerprints?.length
+      ? scheduleFingerprints
+      : scheduleFingerprint
+        ? [scheduleFingerprint]
+        : [];
+    if (observedMatchIds.length > 0 && observedFingerprints.length > 0) {
+      const candidates = await Promise.all(
+        (["pending", "retry", "processing"] as const).map((status) =>
+          ctx.db
+            .query("hermesOutboundEvents")
+            .withIndex("by_agentId_status_availableAt", (q) =>
+              q.eq("agentId", HERMES_AGENT_ID).eq("status", status),
+            )
+            .take(100),
+        ),
+      );
+      for (const row of candidates.flat()) {
+        if (
+          row.eventType.startsWith(TOURNAMENT_EVENT_PREFIX) &&
+          (() => {
+            const oldMatchIds = row.payload.matchIds ?? (row.payload.matchId ? [row.payload.matchId] : []);
+            const oldFingerprints = row.payload.scheduleFingerprints ??
+              (row.payload.scheduleFingerprint ? [row.payload.scheduleFingerprint] : []);
+            return oldMatchIds.some((oldMatchId: string, index: number) => {
+              const currentIndex = observedMatchIds.indexOf(oldMatchId);
+              return currentIndex >= 0 && oldFingerprints[index] !== observedFingerprints[currentIndex];
+            });
+          })()
+        ) {
+          await ctx.db.patch(row._id, {
+            status: "suppressed",
+            availableAt: Date.now(),
+            leaseExpiresAt: 0,
+            leaseToken: "",
+          });
+        }
+      }
+    }
+
+    const flag = await ctx.db
+      .query("hermesFeatureFlags")
+      .withIndex("by_agentId_featureKey", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "tournament_reminder"),
+      )
+      .order("desc")
+      .first();
+    const enabled = flag?.enabled === true;
+    const status = enabled ? ("pending" as const) : ("suppressed" as const);
+    const now = Date.now();
+    const eventId = await ctx.db.insert("hermesOutboundEvents", {
+      agentId: HERMES_AGENT_ID,
+      eventType,
+      category: "tournament",
+      dedupeKey,
+      target: "admin_group",
+      status,
+      payload: {
+        displayName: "Tournament Ops",
+        deepLink,
+        message,
+        matchId,
+        scheduleFingerprint,
+        matchIds: observedMatchIds.length ? observedMatchIds : undefined,
+        scheduleFingerprints: observedFingerprints.length ? observedFingerprints : undefined,
+      },
+      payloadVersion: 2,
+      createdAt: now,
+      availableAt: now,
+      leasedAt: 0,
+      leaseExpiresAt: 0,
+      leaseToken: "",
+      attemptCount: 0,
+    });
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: "tournament_outbound",
+      category: "delivery",
+      status,
+      targetType: "admin_group",
+      targetReference: dedupeKey,
+      message: enabled ? "Tournament Ops event queued" : "Tournament Reminder disabled; event suppressed",
+      createdAt: now,
+    });
+    return { created: true as const, eventId, status };
+  },
+});
+
+export const enqueueTournamentEvent = action({
+  args: {
+    secret: v.string(),
+    dedupeKey: v.string(),
+    eventType: v.string(),
+    message: v.string(),
+    deepLink: v.string(),
+    matchId: v.optional(v.string()),
+    scheduleFingerprint: v.optional(v.string()),
+    matchIds: v.optional(v.array(v.string())),
+    scheduleFingerprints: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args): Promise<{
+    created: boolean;
+    eventId: Id<"hermesOutboundEvents">;
+    status: string;
+  }> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._enqueueTournamentEvent, {
+      dedupeKey: args.dedupeKey,
+      eventType: args.eventType,
+      message: args.message,
+      deepLink: args.deepLink,
+      matchId: args.matchId,
+      scheduleFingerprint: args.scheduleFingerprint,
+      matchIds: args.matchIds,
+      scheduleFingerprints: args.scheduleFingerprints,
     });
   },
 });
@@ -368,6 +559,7 @@ export const getOps = query({
             lastActivityAt: agent.lastActivityAt ?? null,
             lastActivityType: agent.lastActivityType ?? null,
             runtimeStartedAt: agent.runtimeStartedAt ?? null,
+            tournamentOps: agent.tournamentOps ?? null,
           }
         : null,
       runtimeHealth: getHermesRuntimeHealth(lastHeartbeatAt, now),
@@ -416,7 +608,8 @@ export const setFeatureEnabled = mutation({
       .take(20);
     const agent = newestByUpdatedAt(agentRows);
     const workerSupportsFeature =
-      featureKey === "admin_bridge" && agent?.capabilities?.includes("admin_bridge");
+      (featureKey === "admin_bridge" && agent?.capabilities?.includes("admin_bridge")) ||
+      (featureKey === "tournament_reminder" && agent?.capabilities?.includes("tournament_reminder"));
     if (!definition.available && !workerSupportsFeature) {
       throw new ConvexError("Fitur Hermes belum terhubung.");
     }
@@ -509,7 +702,15 @@ function outboundProjection(row: {
   eventType: string;
   target: string;
   status: string;
-  payload: { displayName: string; deepLink: string };
+  payload: {
+    displayName: string;
+    deepLink: string;
+    message?: string;
+    matchId?: string;
+    scheduleFingerprint?: string;
+    matchIds?: string[];
+    scheduleFingerprints?: string[];
+  };
   payloadVersion: number;
   attemptCount: number;
   createdAt: number;
@@ -572,7 +773,27 @@ export const _claimOutbound = internalMutation({
         )
         .take(limit),
     ]);
-    const candidates = [...pending, ...retry]
+    const tournamentFlag = await ctx.db
+      .query("hermesFeatureFlags")
+      .withIndex("by_agentId_featureKey", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "tournament_reminder"),
+      )
+      .order("desc")
+      .first();
+    const candidates: (typeof pending)[number][] = [];
+    for (const row of [...pending, ...retry]) {
+      if (row.eventType.startsWith(TOURNAMENT_EVENT_PREFIX) && tournamentFlag?.enabled !== true) {
+        await ctx.db.patch(row._id, {
+          status: "suppressed",
+          availableAt: now,
+          leaseExpiresAt: 0,
+          leaseToken: "",
+        });
+        continue;
+      }
+      candidates.push(row);
+    }
+    candidates
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(0, limit);
     const leaseExpiresAt = now + OUTBOUND_LEASE_MS;

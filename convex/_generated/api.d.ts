@@ -33,6 +33,7 @@ import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as hermesOps from "../hermesOps.js";
 import type * as hermesOpsModel from "../hermesOpsModel.js";
+import type * as hermesTournamentOps from "../hermesTournamentOps.js";
 import type * as landingAssetDefinitions from "../landingAssetDefinitions.js";
 import type * as landingAssets from "../landingAssets.js";
 import type * as landingStats from "../landingStats.js";
@@ -126,6 +127,7 @@ declare const fullApi: ApiFromModules<{
   double_elim_builder: typeof double_elim_builder;
   hermesOps: typeof hermesOps;
   hermesOpsModel: typeof hermesOpsModel;
+  hermesTournamentOps: typeof hermesTournamentOps;
   landingAssetDefinitions: typeof landingAssetDefinitions;
   landingAssets: typeof landingAssets;
   landingStats: typeof landingStats;

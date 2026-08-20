@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Activity, Clock3, Database, RadioTower, RefreshCw, Wifi } from "lucide-react";
+import { Activity, AlertTriangle, Clock3, Database, RadioTower, RefreshCw, Trophy, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -165,6 +165,8 @@ function HermesOpsContent() {
         ) : null}
       </section>
 
+      <TournamentOpsSection snapshot={snapshot} />
+
       <section className="space-y-4">
         <div>
           <p className="eyebrow">Feature Controls</p>
@@ -231,6 +233,49 @@ function HermesOpsContent() {
       </section>
     </div>
   );
+}
+
+function TournamentOpsSection({ snapshot }: { snapshot: HermesOpsSnapshot }) {
+  const feature = snapshot.features.find((item) => item.featureKey === "tournament_reminder");
+  const summary = snapshot.agent?.tournamentOps;
+  const status = !feature?.available ? "Belum terhubung" : feature.enabled ? "ON" : "OFF";
+  return (
+    <section className="soft-card p-5">
+      <div className="flex items-center gap-2">
+        <Trophy className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+        <div>
+          <p className="eyebrow">Tournament Ops</p>
+          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Match Reminder</h2>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <OverviewItem icon={Trophy} label="Status" value={status} />
+        <OverviewItem
+          icon={Clock3}
+          label="Hari ini"
+          value={summary ? `${summary.todayScheduled} terjadwal · ${summary.todayCompleted} selesai` : "Menunggu poll"}
+        />
+        <OverviewItem icon={RadioTower} label="Upcoming" value={summary ? String(summary.upcoming) : "—"} />
+        <OverviewItem
+          icon={AlertTriangle}
+          label="Needs Attention"
+          value={summary ? String(summary.needsAttention) : "—"}
+        />
+      </div>
+      <p className="mt-4 text-sm text-[var(--ink-muted)]">
+        Next Reminder: {summary?.nextReminderAt ? `${formatWib(summary.nextReminderAt)} · ${summary.nextReminderLabel ?? "Match"}` : "—"}
+      </p>
+    </section>
+  );
+}
+
+function formatWib(timestamp: number) {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(timestamp).replace(":", ".") + " WIB";
 }
 
 function RuntimeBadge({ status }: { status: HermesOpsSnapshot["runtimeHealth"] }) {

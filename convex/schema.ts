@@ -558,6 +558,18 @@ export default defineSchema({
     lastActivityAt: v.optional(v.number()),
     lastActivityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    tournamentOps: v.optional(
+      v.object({
+        enabled: v.boolean(),
+        todayScheduled: v.number(),
+        todayCompleted: v.number(),
+        upcoming: v.number(),
+        needsAttention: v.number(),
+        nextReminderAt: v.optional(v.union(v.number(), v.null())),
+        nextReminderLabel: v.optional(v.union(v.string(), v.null())),
+        updatedAt: v.number(),
+      }),
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -605,6 +617,11 @@ export default defineSchema({
     payload: v.object({
       displayName: v.string(),
       deepLink: v.string(),
+      message: v.optional(v.string()),
+      matchId: v.optional(v.string()),
+      scheduleFingerprint: v.optional(v.string()),
+      matchIds: v.optional(v.array(v.string())),
+      scheduleFingerprints: v.optional(v.array(v.string())),
     }),
     payloadVersion: v.number(),
     createdAt: v.number(),

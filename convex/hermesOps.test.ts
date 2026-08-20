@@ -115,6 +115,16 @@ describe("Hermes feature registry", () => {
       available: false,
       enabled: false,
     });
+
+    const tournamentWorker = resolveHermesFeatureState(
+      HERMES_AGENT_ID,
+      [],
+      ["admin_bridge", "tournament_reminder"],
+    );
+    expect(tournamentWorker.find((feature) => feature.featureKey === "tournament_reminder"))
+      .toMatchObject({ available: true, enabled: false });
+    expect(tournamentWorker.find((feature) => feature.featureKey === "tournament_write"))
+      .toMatchObject({ available: false, enabled: false });
   });
 });
 
@@ -223,7 +233,7 @@ describe("Hermes Ops Convex contract", () => {
         agentId: HERMES_AGENT_ID,
         version: "test",
         environment: "test",
-        capabilities: ["admin_bridge"],
+        capabilities: ["admin_bridge", "tournament_reminder"],
         whatsappConnected: true,
         queueDepth: 0,
         activityType: "collector_ready",
@@ -258,7 +268,7 @@ describe("Hermes Ops Convex contract", () => {
         whatsappConnected: true,
         version: "test",
         environment: "test",
-        capabilities: ["admin_bridge"],
+        capabilities: ["admin_bridge", "tournament_reminder"],
       });
       expect(row[0]?.lastHeartbeatAt).toEqual(expect.any(Number));
 
@@ -283,6 +293,20 @@ describe("Hermes Ops Convex contract", () => {
       });
       expect(enabledState.features.find((feature) => feature.featureKey === "admin_bridge"))
         .toMatchObject({ available: true, enabled: true });
+      await t.mutation(anyApi.hermesOps.setFeatureEnabled, {
+        adminToken: ADMIN_TOKEN,
+        agentId: HERMES_AGENT_ID,
+        featureKey: "tournament_reminder",
+        enabled: true,
+      });
+      const tournamentEnabledState = await t.query(anyApi.hermesOps.getOps, {
+        adminToken: ADMIN_TOKEN,
+        refreshKey: 0,
+      });
+      expect(tournamentEnabledState.features.find((feature) => feature.featureKey === "tournament_reminder"))
+        .toMatchObject({ available: true, enabled: true });
+      expect(tournamentEnabledState.features.find((feature) => feature.featureKey === "tournament_write"))
+        .toMatchObject({ available: false, enabled: false });
     } finally {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;

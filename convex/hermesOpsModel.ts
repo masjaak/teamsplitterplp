@@ -139,7 +139,8 @@ export function resolveHermesFeatureState(
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
     const configuredEnabled = latest?.enabled ?? definition.defaultEnabled;
     const workerAvailable =
-      definition.featureKey === "admin_bridge" && capabilities.includes("admin_bridge");
+      (definition.featureKey === "admin_bridge" && capabilities.includes("admin_bridge")) ||
+      (definition.featureKey === "tournament_reminder" && capabilities.includes("tournament_reminder"));
     const available = definition.available || workerAvailable;
     return {
       ...definition,

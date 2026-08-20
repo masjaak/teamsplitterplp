@@ -29,6 +29,16 @@ export type HermesOpsSnapshot = {
     lastActivityAt: number | null;
     lastActivityType: string | null;
     runtimeStartedAt: number | null;
+    tournamentOps: {
+      enabled: boolean;
+      todayScheduled: number;
+      todayCompleted: number;
+      upcoming: number;
+      needsAttention: number;
+      nextReminderAt: number | null;
+      nextReminderLabel: string | null;
+      updatedAt: number;
+    } | null;
   } | null;
   runtimeHealth: HermesRuntimeHealth;
   heartbeatAgeMs: number | null;
