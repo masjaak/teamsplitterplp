@@ -61,6 +61,10 @@ import {
 import { resolveMemberTab } from "../lib/member-shell";
 import { resolveSessionGateState } from "../lib/auth-session-lifecycle";
 import { resolvePendingReviewAccess } from "../lib/pending-review-access";
+import {
+  resolveCompleteProfileRouteAccess,
+  resolveMemberExperience,
+} from "../lib/member-experience";
 import { PushSubscriptionLifecycle } from "../components/PushSubscriptionLifecycle";
 
 // Strips Clerk's prebuilt card chrome (border/shadow/bg/padding) and
@@ -455,7 +459,9 @@ function RootComponent() {
                     </RouteErrorBoundary>
                   ) : (
                     <GlobalPortalGate pathname={pathname}>
-                      <SignedInWithProfileGate />
+                      <RouteErrorBoundary key={pathname}>
+                        <SignedInWithProfileGate />
+                      </RouteErrorBoundary>
                     </GlobalPortalGate>
                   )}
                 </PendingSessionGate>
@@ -751,21 +757,59 @@ function SignedInWithProfileGate() {
     | null
     | undefined;
 
+  // Deterministic member-experience resolution (see member-experience.ts).
+  // Convex `useQuery` here throws on a server/query error, so an errored read
+  // can never surface as `null` and is held by the RouteErrorBoundary wrapped
+  // around this gate below — a transient profile failure is NEVER treated as
+  // "registration required". Only a CONFIRMED backend `null` profile
+  // (`resolution.absent`) resolves to the create/registration form.
+  const resolution =
+    profile === undefined
+      ? ({ state: "loading" } as const)
+      : profile === null
+        ? ({ state: "absent" } as const)
+        : ({ state: "present", profile } as const);
+  const experience = resolveMemberExperience({
+    authenticated: true,
+    resolution,
+  });
+
+  // `/complete-profile` hardening: a member who already holds a canonical
+  // pending/verified/blocked state must never be handed a (re-)registration
+  // form. Only genuinely-incomplete members may use the route.
+  const mustRedirectRegistrationRoute =
+    onCompleteProfilePath &&
+    !onAdminPath &&
+    !onAuthCallbackPath &&
+    resolveCompleteProfileRouteAccess(experience) === "redirect";
+
+  const canonicalDestinationForRegistered =
+    experience === "pending_review"
+      ? "/home"
+      : experience === "blocked"
+        ? "/profile"
+        : DEFAULT_AUTHENTICATED_APP_ROUTE;
+
+  const pendingReviewOnUnsafePath =
+    profile !== null &&
+    profile !== undefined &&
+    (profile.memberStatus === "pending_review" || profile.memberStatus === "needs_review") &&
+    !resolvePendingReviewAccess(pathname).allowed;
+
   const internalDestination =
-    profile === null && !onCompleteProfilePath && !onAdminPath
+    experience === "registration" && !onCompleteProfilePath && !onAdminPath
       ? buildOnboardingPath(
           typeof window === "undefined"
             ? null
             : captureRedirectTarget(pathname, window.location.search),
         )
-      : profile !== null &&
-          profile !== undefined &&
-          (profile.memberStatus === "pending_review" || profile.memberStatus === "needs_review") &&
-          !resolvePendingReviewAccess(pathname).allowed
-        ? "/home"
-        : profile !== null && profile !== undefined && isAuthPath(pathname)
-        ? DEFAULT_AUTHENTICATED_APP_ROUTE
-        : null;
+      : mustRedirectRegistrationRoute
+        ? canonicalDestinationForRegistered
+        : pendingReviewOnUnsafePath
+          ? "/home"
+          : profile !== null && profile !== undefined && isAuthPath(pathname)
+            ? DEFAULT_AUTHENTICATED_APP_ROUTE
+            : null;
 
   useEffect(() => {
     if (!internalDestination || attemptedDestination.current === internalDestination) return;

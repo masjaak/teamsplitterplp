@@ -49,6 +49,14 @@ function HomeRoute() {
     }).catch(() => {});
   }, [isLoaded, recordEvent, user]);
 
+  if (profile === undefined) {
+    return (
+      <main className="page-shell calm flex min-h-screen items-center justify-center">
+        <p className="text-sm text-[var(--ink-muted)]">Loading...</p>
+      </main>
+    );
+  }
+
   if (profile && getEffectiveAccessTier(profile) === "pending_review") {
     return <PendingReviewHome />;
   }
