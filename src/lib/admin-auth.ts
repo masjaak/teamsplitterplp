@@ -183,12 +183,13 @@ export async function removeAdmin(id: string): Promise<void> {
 export type AdminAccess = {
   _id: string;
   adminId: string;
-  accessId?: string;
+  accessId: string | null;
   username: string;
   label: string;
-  role: string;
-  status: string;
+  role: "superadmin" | "admin" | null;
+  status: "pending" | "active" | "disabled" | "unconfigured";
   permissions: string[];
+  lastLoginAt: number | null;
   createdAt: number;
   updatedAt: number;
 };

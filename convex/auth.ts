@@ -766,16 +766,39 @@ export const getCurrentAdminAccess = query({
  */
 export const listAdminAccess = query({
   args: { adminToken: v.string() },
+  returns: v.array(
+    v.object({
+      _id: v.id("admins"),
+      adminId: v.id("admins"),
+      accessId: v.union(v.id("adminAccess"), v.null()),
+      username: v.string(),
+      label: v.string(),
+      lastLoginAt: v.union(v.number(), v.null()),
+      role: v.union(v.literal("superadmin"), v.literal("admin"), v.null()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("active"),
+        v.literal("disabled"),
+        v.literal("unconfigured"),
+      ),
+      permissions: v.array(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }),
+  ),
   handler: async (ctx, { adminToken }) => {
-    const { requireSuperadmin } = await import("./admin_auth");
     await requireSuperadmin(ctx, adminToken);
     const [admins, accessRows] = await Promise.all([
       ctx.db.query("admins").collect(),
       ctx.db.query("adminAccess").collect(),
     ]);
+    const adminIds = new Set(admins.map((admin) => String(admin._id)));
     const accessByAdmin = new Map<string, (typeof accessRows)[number]>();
     for (const row of accessRows) {
       const key = String(row.adminId);
+      if (!adminIds.has(key)) {
+        throw new ConvexError("Data akses Admin menggantung.");
+      }
       if (accessByAdmin.has(key)) {
         throw new ConvexError("Data akses Admin duplikat.");
       }
@@ -785,15 +808,30 @@ export const listAdminAccess = query({
     return admins
       .map((admin) => {
         const access = accessByAdmin.get(String(admin._id));
+        const role = access?.role ?? null;
+        const status = access?.status ?? "unconfigured";
+        if (role !== null && role !== "superadmin" && role !== "admin") {
+          throw new ConvexError("Role akses Admin tidak valid.");
+        }
+        if (
+          status !== "pending" &&
+          status !== "active" &&
+          status !== "disabled" &&
+          status !== "unconfigured"
+        ) {
+          throw new ConvexError("Status akses Admin tidak valid.");
+        }
+        const safeRole = role as "superadmin" | "admin" | null;
+        const safeStatus = status as "pending" | "active" | "disabled" | "unconfigured";
         return {
           _id: admin._id,
           adminId: admin._id,
-          accessId: access?._id,
+          accessId: access?._id ?? null,
           username: admin.username,
           label: admin.label,
-          lastLoginAt: admin.lastLoginAt,
-          role: access?.role ?? "admin",
-          status: access?.status ?? "unconfigured",
+          lastLoginAt: admin.lastLoginAt ?? null,
+          role: safeRole,
+          status: safeStatus,
           permissions: access?.permissions ?? [],
           createdAt: access?.createdAt ?? admin.createdAt ?? 0,
           updatedAt: access?.updatedAt ?? admin.createdAt ?? 0,

@@ -619,6 +619,11 @@ function AdminAccounts() {
                   const expanded = expandedAccessId === access.adminId;
                   const isSuperadminRow = access.role === "superadmin";
                   const hasAccess = Boolean(access.accessId);
+                  const roleLabel = isSuperadminRow
+                    ? "Superadmin"
+                    : access.role === "admin"
+                      ? "Admin"
+                      : "Belum dikonfigurasi";
                   return (
                     <div
                       key={access.adminId}
@@ -634,7 +639,7 @@ function AdminAccounts() {
                           </p>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                              {isSuperadminRow ? "Superadmin" : "Admin"}
+                              {roleLabel}
                             </span>
                             <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 font-semibold text-[var(--ink-secondary)]">
                               {access.status === "unconfigured"
@@ -644,7 +649,9 @@ function AdminAccounts() {
                             <span className="text-[var(--ink-muted)]">
                               {isSuperadminRow
                                 ? "Semua Section"
-                                : hasAccess
+                                : access.status === "unconfigured"
+                                  ? "Belum dikonfigurasi"
+                                  : hasAccess
                                   ? `${access.permissions.length} section`
                                   : "Belum ada section"}
                             </span>
