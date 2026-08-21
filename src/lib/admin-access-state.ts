@@ -4,6 +4,23 @@ export type AdminAccessSnapshot = {
   permissions: string[];
 };
 
+export type AdminEffectiveAccessState =
+  | "loading"
+  | "superadmin"
+  | "active_admin"
+  | "pending"
+  | "disabled"
+  | "missing";
+
+export type EffectiveAdminCapabilities = "all" | string[];
+
+export type EffectiveAdminAccess = {
+  state: AdminEffectiveAccessState;
+  role: string | null;
+  status: string | null;
+  capabilities: EffectiveAdminCapabilities | undefined;
+};
+
 export type AdminAccessPageState =
   | "loading"
   | "superadmin"
@@ -12,12 +29,51 @@ export type AdminAccessPageState =
   | "waiting"
   | "unauthorized";
 
-export function effectiveAdminRoleLabel(
+export function resolveEffectiveAdminAccess(
   access: AdminAccessSnapshot | null | undefined,
-): string {
-  if (access === undefined) return "Memuat…";
-  if (access?.role === "superadmin" && access.status === "active") return "Superadmin";
-  if (access?.role === "admin" && access.status === "active") return "Admin";
+): EffectiveAdminAccess {
+  if (access === undefined) {
+    return { state: "loading", role: null, status: null, capabilities: undefined };
+  }
+  if (access === null) {
+    return { state: "missing", role: null, status: null, capabilities: [] };
+  }
+  if (access.role === "superadmin" && access.status === "active") {
+    return {
+      state: "superadmin",
+      role: access.role,
+      status: access.status,
+      capabilities: "all",
+    };
+  }
+  if (access.role === "admin" && access.status === "active") {
+    return {
+      state: "active_admin",
+      role: access.role,
+      status: access.status,
+      capabilities: access.permissions,
+    };
+  }
+  if (access.status === "pending") {
+    return { state: "pending", role: access.role, status: access.status, capabilities: [] };
+  }
+  if (access.status === "disabled") {
+    return { state: "disabled", role: access.role, status: access.status, capabilities: [] };
+  }
+  return { state: "missing", role: access.role, status: access.status, capabilities: [] };
+}
+
+export function resolveEffectiveAdminCapabilities(
+  access: AdminAccessSnapshot | null | undefined,
+): EffectiveAdminCapabilities | undefined {
+  return resolveEffectiveAdminAccess(access).capabilities;
+}
+
+export function effectiveAdminRoleLabel(access: AdminAccessSnapshot | null | undefined): string {
+  const state = resolveEffectiveAdminAccess(access).state;
+  if (state === "loading") return "Memuat…";
+  if (state === "superadmin") return "Superadmin";
+  if (state === "active_admin") return "Admin";
   return "Akses tidak aktif";
 }
 
@@ -25,12 +81,18 @@ export function resolveAdminAccessPageState(input: {
   loaded: boolean;
   access: AdminAccessSnapshot | null;
 }): AdminAccessPageState {
-  if (!input.loaded) return "loading";
-  if (!input.access) return "unauthorized";
-  if (input.access.role === "superadmin" && input.access.status === "active") {
-    return "superadmin";
+  switch (resolveEffectiveAdminAccess(input.loaded ? input.access : undefined).state) {
+    case "loading":
+      return "loading";
+    case "superadmin":
+      return "superadmin";
+    case "active_admin":
+      return "regular";
+    case "pending":
+      return "pending";
+    case "disabled":
+      return "waiting";
+    case "missing":
+      return "unauthorized";
   }
-  if (input.access.status === "pending") return "pending";
-  if (input.access.status === "active") return "regular";
-  return "waiting";
 }

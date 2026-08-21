@@ -15,6 +15,8 @@
 //   - dynamic-href items (Bracket Match needs roomCode) returning null
 //     when the required param is absent.
 
+import type { EffectiveAdminCapabilities } from "./admin-access-state";
+
 export type AdminNavItem = {
   /** Display label, kept short — readable on mobile chip buttons. */
   label: string;
@@ -243,20 +245,24 @@ export function resolveAdminNavHref(
 /**
  * Filter nav groups based on the current admin's capabilities.
  * Items without a `capability` field are always shown.
- * `null` means the canonical resolver confirmed Superadmin; `undefined`
- * means access is unavailable/loading and fails closed.
+ * `"all"` means the canonical resolver confirmed Superadmin; `undefined`
+ * means access is unavailable/loading and fails closed. `null` remains a
+ * compatible alias for older callers.
  */
 export function filterNavGroupsByCapabilities(
   groups: AdminNavGroup[],
-  myCapabilities: string[] | null | undefined,
+  myCapabilities: EffectiveAdminCapabilities | null | undefined,
 ): AdminNavGroup[] {
-  if (myCapabilities === null) return groups;
+  if (myCapabilities === "all" || myCapabilities === null) return groups;
   if (myCapabilities === undefined) return [];
+  const visibleCapabilities = myCapabilities.filter(
+    (capability) => capability !== "admin_management",
+  );
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => Boolean(item.capability && myCapabilities.includes(item.capability)),
+      items: group.items.filter((item) =>
+        Boolean(item.capability && visibleCapabilities.includes(item.capability)),
       ),
     }))
     .filter((group) => group.items.length > 0);

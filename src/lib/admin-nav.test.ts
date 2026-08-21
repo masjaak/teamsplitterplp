@@ -118,6 +118,17 @@ describe("Admin navigation access state machine", () => {
     expect(filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, null)).toEqual(ADMIN_NAV_GROUPS);
   });
 
+  it("treats semantic Superadmin access as full even with empty permissions", () => {
+    expect(filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, "all")).toEqual(ADMIN_NAV_GROUPS);
+  });
+
+  it("keeps Admin management Superadmin-only even if a legacy Admin row lists it", () => {
+    const visible = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, ["admin_management"]);
+    expect(visible.flatMap((group) => group.items)).not.toContainEqual(
+      expect.objectContaining({ href: "/admin/admins" }),
+    );
+  });
+
   it.each([{ permissions: [] as string[] }, { permissions: ["member_review"] }])(
     "does not show unscoped operational sections for non-Superadmin state %j",
     ({ permissions }) => {

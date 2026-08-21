@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   effectiveAdminRoleLabel,
+  resolveEffectiveAdminAccess,
+  resolveEffectiveAdminCapabilities,
   resolveAdminAccessPageState,
   type AdminAccessSnapshot,
 } from "./admin-access-state";
@@ -47,6 +49,37 @@ describe("canonical profile role label", () => {
   });
 });
 
+describe("canonical effective access state machine", () => {
+  // States: loading -> superadmin | active_admin | pending | disabled | missing.
+  // Events: canonical access query resolves or fails. Non-canonical list failures
+  // must not change the resolved state.
+  it.each([
+    ["loading", undefined, undefined],
+    ["missing", null, []],
+    ["superadmin", access({ role: "superadmin", status: "active" }), "all"],
+    [
+      "active_admin",
+      access({ role: "admin", status: "active", permissions: ["member_review"] }),
+      ["member_review"],
+    ],
+    ["pending", access({ role: "admin", status: "pending" }), []],
+    ["disabled", access({ role: "admin", status: "disabled" }), []],
+  ] as const)(
+    "resolves %s without using permissions as Superadmin liveness",
+    (state, input, capabilities) => {
+      expect(resolveEffectiveAdminAccess(input).state).toBe(state);
+      expect(resolveEffectiveAdminCapabilities(input)).toEqual(capabilities);
+    },
+  );
+
+  it("treats active Superadmin with empty permissions as full access", () => {
+    const superadmin = access({ role: "superadmin", status: "active", permissions: [] });
+    expect(resolveEffectiveAdminCapabilities(superadmin)).toBe("all");
+    expect(effectiveAdminRoleLabel(superadmin)).toBe("Superadmin");
+    expect(resolveAdminAccessPageState({ loaded: true, access: superadmin })).toBe("superadmin");
+  });
+});
+
 describe("final admin management UI contract", () => {
   it("does not render first-Superadmin bootstrap", () => {
     expect(adminRouteSource).not.toContain("Aktifkan Superadmin");
@@ -55,8 +88,15 @@ describe("final admin management UI contract", () => {
 
   it("keeps Superadmin management and regular-admin navigation separate", () => {
     expect(adminRouteSource).toContain("Buat PIN Undangan Admin");
+    expect(adminRouteSource).toContain("PENGATURAN SUPERADMIN");
+    expect(adminRouteSource).toContain("Ubah Password");
     expect(adminRouteSource).toContain("Hak Akses Admin");
     expect(adminNavSource).not.toContain("bootstrapAvailable");
     expect(adminNavSource).toContain('"admin_management"');
+  });
+
+  it("does not demote canonical access when an admin list read fails", () => {
+    expect(adminRouteSource).toContain("Promise.allSettled");
+    expect(adminRouteSource).not.toContain("Promise.all([listAdminAccess(), listAdminInvites()])");
   });
 });

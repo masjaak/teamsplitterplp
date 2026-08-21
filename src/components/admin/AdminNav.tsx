@@ -29,7 +29,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
-import { effectiveAdminRoleLabel, type AdminAccessSnapshot } from "@/lib/admin-access-state";
+import {
+  effectiveAdminRoleLabel,
+  resolveEffectiveAdminAccess,
+  resolveEffectiveAdminCapabilities,
+  type AdminAccessSnapshot,
+  type EffectiveAdminCapabilities,
+} from "@/lib/admin-access-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -288,15 +294,9 @@ function AdminHeader({
     anyApi.auth.getCurrentAdminAccess,
     adminToken ? { adminToken } : "skip",
   ) as AdminAccessSnapshot | null | undefined;
+  const effectiveAccess = resolveEffectiveAdminAccess(currentAdminAccess);
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);
-  const navCapabilities =
-    currentAdminAccess === undefined
-      ? undefined
-      : currentAdminAccess?.role === "superadmin" && currentAdminAccess.status === "active"
-        ? null
-        : currentAdminAccess?.status === "active"
-          ? currentAdminAccess.permissions
-          : [];
+  const navCapabilities = effectiveAccess.capabilities;
   const displayName =
     adminName?.trim() ||
     currentAdmin?.label?.trim() ||
@@ -401,7 +401,7 @@ function SidebarContent({
   pendingReviewCount?: number;
 }) {
   const navigate = useNavigate();
-  const [myCapabilities, setMyCapabilities] = useState<string[] | null>([]);
+  const [myCapabilities, setMyCapabilities] = useState<EffectiveAdminCapabilities>([]);
 
   useEffect(() => {
     let alive = true;
@@ -415,13 +415,14 @@ function SidebarContent({
         .then((mod) => mod.getCurrentAdminAccess())
         .then((access) => {
           if (!alive) return;
-          if (access?.role === "superadmin" && access.status === "active") {
-            setMyCapabilities(null); // null = show all
-          } else {
-            setMyCapabilities(
-              (access?.permissions ?? []).filter((capability) => capability !== "admin_management"),
-            );
-          }
+          const capabilities = resolveEffectiveAdminCapabilities(access);
+          setMyCapabilities(
+            capabilities === undefined
+              ? []
+              : capabilities === "all"
+                ? capabilities
+                : capabilities.filter((capability) => capability !== "admin_management"),
+          );
         })
         .catch(() => alive && setMyCapabilities([]));
     };
@@ -546,7 +547,7 @@ function AdminSearch({
 }: {
   selectedRoomCode?: string;
   enabled: boolean;
-  myCapabilities: string[] | null | undefined;
+  myCapabilities: EffectiveAdminCapabilities | null | undefined;
 }) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
@@ -565,7 +566,9 @@ function AdminSearch({
   const results = useMemo(() => {
     const searchableGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);
     const canManageTournaments =
-      myCapabilities === null || myCapabilities?.includes("tournament_management") === true;
+      myCapabilities === "all" ||
+      myCapabilities === null ||
+      myCapabilities?.includes("tournament_management") === true;
     const menuResults = [
       ...searchableGroups
         .flatMap((group) => group.items)

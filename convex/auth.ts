@@ -3,6 +3,7 @@ import { action, mutation, query, internalMutation, internalQuery } from "./_gen
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
+  ADMIN_AUTHORIZATION_ERROR,
   isAdminSessionValid,
   requireAdmin,
   requireSuperadmin,
@@ -380,6 +381,88 @@ export const loginAdmin = action({
   },
 });
 
+/** Update the current Admin's own profile without changing session identity. */
+export const updateMyAdminProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    username: v.string(),
+    displayName: v.string(),
+  },
+  handler: async (ctx, { adminToken, username: requestedUsername, displayName }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    const adminId = session.adminId;
+    if (!adminId) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+
+    const username = normUsername(requestedUsername);
+    const label = displayName.trim();
+    if (username.length < 3) throw new ConvexError("Username minimal 3 karakter.");
+    if (label.length < 1) throw new ConvexError("Nama tampilan wajib diisi.");
+    if (label.length > 80) throw new ConvexError("Nama tampilan maksimal 80 karakter.");
+
+    const existing = await ctx.db
+      .query("admins")
+      .withIndex("by_username", (q) => q.eq("username", username))
+      .collect();
+    if (existing.some((row) => row._id !== adminId)) {
+      throw new ConvexError("Username sudah dipakai.");
+    }
+
+    const admin = await ctx.db.get(adminId);
+    if (!admin) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    const now = Date.now();
+    await ctx.db.patch(adminId, { username, label });
+    await ctx.db.patch(session._id, { label });
+    await ctx.db.insert("adminAuditLogs", {
+      action: "admin_profile_updated",
+      actorAdminId: adminId,
+      metadata: JSON.stringify({
+        usernameChanged: admin.username !== username,
+        displayNameChanged: admin.label !== label,
+      }),
+      createdAt: now,
+    });
+    return { updated: true, username, displayName: label };
+  },
+});
+
+/** Change the current Admin's password after verifying the existing password. */
+export const changeMyAdminPassword = action({
+  args: {
+    adminToken: v.string(),
+    currentPassword: v.string(),
+    newPassword: v.string(),
+  },
+  handler: async (
+    ctx,
+    { adminToken, currentPassword, newPassword },
+  ): Promise<{ changed: boolean; invalidatedOtherSessions: boolean }> => {
+    if (newPassword.length < 8) {
+      throw new ConvexError("Password minimal 8 karakter.");
+    }
+    const admin = (await ctx.runQuery(internal.auth._getCurrentAdminForPassword, {
+      adminToken,
+    })) as {
+      passwordHash: string;
+      salt: string;
+      iterations: number;
+    };
+    const currentHash = await pbkdf2Hex(currentPassword, admin.salt, admin.iterations);
+    if (!constantTimeEqual(currentHash, admin.passwordHash)) {
+      throw new ConvexError("Password saat ini salah.");
+    }
+
+    const salt = randomToken(16);
+    const passwordHash = await pbkdf2Hex(newPassword, salt, PBKDF2_ITERATIONS);
+    await ctx.runMutation(internal.auth._changeMyAdminPassword, {
+      adminToken,
+      passwordHash,
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+    });
+    return { changed: true, invalidatedOtherSessions: true };
+  },
+});
+
 /**
  * Internal invite/account transaction. The invite is only marked used in
  * the same Convex mutation that inserts the Admin and access row.
@@ -457,6 +540,51 @@ export const _getAdminByUsername = internalQuery({
       .query("admins")
       .withIndex("by_username", (q) => q.eq("username", username))
       .unique();
+  },
+});
+
+export const _getCurrentAdminForPassword = internalQuery({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    if (!session.adminId) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    const admin = await ctx.db.get(session.adminId);
+    if (!admin) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    return {
+      passwordHash: admin.passwordHash,
+      salt: admin.salt,
+      iterations: admin.iterations,
+    };
+  },
+});
+
+export const _changeMyAdminPassword = internalMutation({
+  args: {
+    adminToken: v.string(),
+    passwordHash: v.string(),
+    salt: v.string(),
+    iterations: v.number(),
+  },
+  handler: async (ctx, { adminToken, passwordHash, salt, iterations }) => {
+    const session = await requireAdmin(ctx, adminToken);
+    if (!session.adminId) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    const admin = await ctx.db.get(session.adminId);
+    if (!admin) throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+
+    await ctx.db.patch(session.adminId, { passwordHash, salt, iterations });
+    const sessions = await ctx.db.query("adminSessions").collect();
+    for (const row of sessions) {
+      if (row.adminId === session.adminId && row._id !== session._id) {
+        await ctx.db.delete(row._id);
+      }
+    }
+    await ctx.db.insert("adminAuditLogs", {
+      action: "admin_password_changed",
+      actorAdminId: session.adminId,
+      metadata: JSON.stringify({ sessionPolicy: "other_sessions_invalidated" }),
+      createdAt: Date.now(),
+    });
+    return null;
   },
 });
 

@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import {
   ADMIN_ACCESS_CHANGED_EVENT,
   activateAdmin,
+  changeMyAdminPassword,
   createAdminInvite,
   disableAdmin,
   getAdminToken,
+  getCurrentAdmin,
   getCurrentAdminAccess,
   grantPermission,
   listAdminAccess,
@@ -15,11 +17,17 @@ import {
   removeAdmin,
   revokeAdminInvite,
   revokePermission,
+  updateMyAdminProfile,
+  type CurrentAdmin,
   type AdminAccess,
   type AdminInvite,
 } from "@/lib/admin-auth";
 import { ADMIN_CAPABILITIES } from "@/lib/admin-capabilities";
-import { resolveAdminAccessPageState, type AdminAccessSnapshot } from "@/lib/admin-access-state";
+import {
+  resolveAdminAccessPageState,
+  resolveEffectiveAdminAccess,
+  type AdminAccessSnapshot,
+} from "@/lib/admin-access-state";
 import { extractErrorMessage } from "@/lib/errors";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
@@ -67,36 +75,65 @@ function AdminAccountsRoute() {
 function AdminAccounts() {
   const [accessRows, setAccessRows] = useState<AdminAccess[] | null>(null);
   const [invites, setInvites] = useState<AdminInvite[] | null>(null);
+  const [myProfile, setMyProfile] = useState<CurrentAdmin | null>(null);
   const [myAccess, setMyAccess] = useState<AdminAccessSnapshot | null>(null);
   const [accessLoaded, setAccessLoaded] = useState(false);
+  const [managementError, setManagementError] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [expiryDays, setExpiryDays] = useState(7);
   const [generatedInvite, setGeneratedInvite] = useState<GeneratedInvite | null>(null);
   const [busy, setBusy] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileForm, setProfileForm] = useState({ username: "", displayName: "" });
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
   const [expandedAccessId, setExpandedAccessId] = useState<string | null>(null);
   const [grantCap, setGrantCap] = useState("");
 
   const pageState = resolveAdminAccessPageState({ loaded: accessLoaded, access: myAccess });
-  const isSuperadmin = pageState === "superadmin";
+  const isSuperadmin =
+    resolveEffectiveAdminAccess(accessLoaded ? myAccess : undefined).state === "superadmin";
 
   const reload = useCallback(() => {
     setAccessLoaded(false);
+    setManagementError(false);
     getCurrentAdminAccess()
-      .then((access) => {
+      .then(async (access) => {
         setMyAccess(access);
-        if (access?.role === "superadmin" && access.status === "active") {
-          return Promise.all([listAdminAccess(), listAdminInvites()]).then(
-            ([accessList, inviteList]) => {
-              setAccessRows(accessList);
-              setInvites(inviteList);
-            },
-          );
+        if (resolveEffectiveAdminAccess(access).state !== "superadmin") {
+          setMyProfile(null);
+          setAccessRows(null);
+          setInvites(null);
+          return;
         }
-        setAccessRows(null);
-        setInvites(null);
+        const results = await Promise.allSettled([
+          getCurrentAdmin(),
+          listAdminAccess(),
+          listAdminInvites(),
+        ]);
+        const [profileResult, accessResult, inviteResult] = results;
+        setManagementError(results.some((result) => result.status === "rejected"));
+        if (profileResult.status === "fulfilled") {
+          setMyProfile(profileResult.value);
+          if (profileResult.value) {
+            setProfileForm({
+              username: profileResult.value.username,
+              displayName: profileResult.value.label,
+            });
+          }
+        } else {
+          setMyProfile(null);
+        }
+        setAccessRows(accessResult.status === "fulfilled" ? accessResult.value : null);
+        setInvites(inviteResult.status === "fulfilled" ? inviteResult.value : null);
       })
       .catch(() => {
         setMyAccess(null);
+        setMyProfile(null);
         setAccessRows(null);
         setInvites(null);
       })
@@ -104,6 +141,38 @@ function AdminAccounts() {
   }, []);
 
   useEffect(() => reload(), [reload]);
+
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setProfileBusy(true);
+    try {
+      await updateMyAdminProfile(profileForm.username, profileForm.displayName);
+      toast.success("Pengaturan profil disimpan.");
+      reload();
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menyimpan pengaturan profil."));
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const savePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("Konfirmasi password tidak cocok.");
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      await changeMyAdminPassword(passwordForm.currentPassword, passwordForm.newPassword);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      toast.success("Password berhasil diubah. Sesi Admin lain sudah dikeluarkan.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah password."));
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
 
   const generateInvite = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -239,6 +308,142 @@ function AdminAccounts() {
         <>
           <section className="space-y-4">
             <div>
+              <h2 className="text-xl font-semibold text-[var(--ink)]">PENGATURAN SUPERADMIN</h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Kelola identitas dan keamanan akun Superadmin yang sedang digunakan.
+              </p>
+            </div>
+            <div className="soft-card grid gap-6 p-5 sm:p-6 lg:grid-cols-2">
+              {myProfile ? (
+                <>
+                  <form onSubmit={saveProfile} className="space-y-4">
+                    <div>
+                      <label className="text-sm font-semibold text-[var(--ink)]">
+                        Username
+                        <input
+                          value={profileForm.username}
+                          onChange={(event) =>
+                            setProfileForm((current) => ({
+                              ...current,
+                              username: event.target.value,
+                            }))
+                          }
+                          className="soft-input mt-1 w-full"
+                          autoComplete="username"
+                          required
+                        />
+                      </label>
+                    </div>
+                    <div>
+                      <label className="text-sm font-semibold text-[var(--ink)]">
+                        Nama Tampilan
+                        <input
+                          value={profileForm.displayName}
+                          onChange={(event) =>
+                            setProfileForm((current) => ({
+                              ...current,
+                              displayName: event.target.value,
+                            }))
+                          }
+                          className="soft-input mt-1 w-full"
+                          required
+                        />
+                      </label>
+                    </div>
+                    <div className="grid gap-2 text-sm text-[var(--ink-secondary)] sm:grid-cols-2">
+                      <p>
+                        <span className="block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                          Role
+                        </span>
+                        Superadmin
+                      </p>
+                      <p>
+                        <span className="block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                          Status
+                        </span>
+                        Active
+                      </p>
+                    </div>
+                    <button type="submit" disabled={profileBusy} className="soft-button-primary">
+                      {profileBusy ? "Menyimpan…" : "Simpan Profil"}
+                    </button>
+                  </form>
+
+                  <form
+                    onSubmit={savePassword}
+                    className="space-y-4 border-t border-[var(--line)] pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"
+                  >
+                    <div>
+                      <h3 className="font-semibold text-[var(--ink)]">Ubah Password</h3>
+                      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                        Sesi lain untuk akun ini akan dikeluarkan setelah perubahan berhasil.
+                      </p>
+                    </div>
+                    <label className="block text-sm font-semibold text-[var(--ink)]">
+                      Password Saat Ini
+                      <input
+                        type="password"
+                        value={passwordForm.currentPassword}
+                        onChange={(event) =>
+                          setPasswordForm((current) => ({
+                            ...current,
+                            currentPassword: event.target.value,
+                          }))
+                        }
+                        className="soft-input mt-1 w-full"
+                        autoComplete="current-password"
+                        required
+                      />
+                    </label>
+                    <label className="block text-sm font-semibold text-[var(--ink)]">
+                      Password Baru
+                      <input
+                        type="password"
+                        value={passwordForm.newPassword}
+                        onChange={(event) =>
+                          setPasswordForm((current) => ({
+                            ...current,
+                            newPassword: event.target.value,
+                          }))
+                        }
+                        className="soft-input mt-1 w-full"
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                      />
+                    </label>
+                    <label className="block text-sm font-semibold text-[var(--ink)]">
+                      Konfirmasi Password Baru
+                      <input
+                        type="password"
+                        value={passwordForm.confirmPassword}
+                        onChange={(event) =>
+                          setPasswordForm((current) => ({
+                            ...current,
+                            confirmPassword: event.target.value,
+                          }))
+                        }
+                        className="soft-input mt-1 w-full"
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                      />
+                    </label>
+                    <button type="submit" disabled={passwordBusy} className="soft-button-secondary">
+                      {passwordBusy ? "Menyimpan…" : "Ubah Password"}
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <p className="text-sm text-[var(--ink-muted)]">
+                  {managementError ? "Pengaturan akun belum berhasil dimuat." : "Memuat…"}
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <div>
               <h2 className="text-xl font-semibold text-[var(--ink)]">Buat PIN Undangan Admin</h2>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Pilih section yang boleh digunakan Admin baru. PIN hanya dapat digunakan satu kali.
@@ -324,7 +529,9 @@ function AdminAccounts() {
             </div>
             <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
               {invites === null ? (
-                <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+                <div className="p-4 text-sm text-[var(--ink-muted)]">
+                  {managementError ? "Daftar undangan belum berhasil dimuat." : "Memuat…"}
+                </div>
               ) : invites.filter((invite) => invite.status === "active").length === 0 ? (
                 <div className="p-4 text-sm text-[var(--ink-muted)]">
                   Belum ada PIN undangan aktif.
@@ -369,7 +576,9 @@ function AdminAccounts() {
             </div>
             <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
               {accessRows === null ? (
-                <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+                <div className="p-4 text-sm text-[var(--ink-muted)]">
+                  {managementError ? "Daftar Admin belum berhasil dimuat." : "Memuat…"}
+                </div>
               ) : accessRows.length === 0 ? (
                 <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada Admin.</div>
               ) : (

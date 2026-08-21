@@ -214,6 +214,45 @@ export async function getCurrentAdminAccess(): Promise<AdminAccessSnapshot | nul
   })) as AdminAccessSnapshot | null;
 }
 
+export type CurrentAdmin = { _id: string; username: string; label: string };
+
+export async function getCurrentAdmin(): Promise<CurrentAdmin | null> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) return null;
+  return (await client.query(anyApi.auth.getCurrentAdmin, {
+    adminToken: token,
+  })) as CurrentAdmin | null;
+}
+
+export async function updateMyAdminProfile(
+  username: string,
+  displayName: string,
+): Promise<{ updated: boolean; username: string; displayName: string }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.updateMyAdminProfile, {
+    adminToken: token,
+    username,
+    displayName,
+  })) as { updated: boolean; username: string; displayName: string };
+}
+
+export async function changeMyAdminPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ changed: boolean; invalidatedOtherSessions: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.action(anyApi.auth.changeMyAdminPassword, {
+    adminToken: token,
+    currentPassword,
+    newPassword,
+  })) as { changed: boolean; invalidatedOtherSessions: boolean };
+}
+
 /** List invite lifecycle metadata; the raw code is never returned. */
 export async function listAdminInvites(): Promise<AdminInvite[]> {
   const client = getConvexClient();
