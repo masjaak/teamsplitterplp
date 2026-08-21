@@ -8,7 +8,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id, Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import {
   HOMEPAGE_SLIDE_LIMITS,
   buildChampionShowcaseSlide,
@@ -514,7 +514,7 @@ export const upsertCommunitySettings = mutation({
     championCaption: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
 
     validateSocialLinks(args.sosmedLinks);
     validateAdminWhatsappNumber(args.adminWhatsappNumber);
@@ -632,7 +632,7 @@ export const createUpcomingEventSlide = mutation({
     endsAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.upcomingEvents ?? [];
     const now = Date.now();
@@ -678,7 +678,7 @@ export const updateUpcomingEventSlide = mutation({
     endsAt: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.upcomingEvents ?? [];
     const existing = findUpcomingEventSlide(slides, args.id);
@@ -731,7 +731,7 @@ export const deleteUpcomingEventSlide = mutation({
     id: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.upcomingEvents ?? [];
     const existing = findUpcomingEventSlide(slides, args.id);
@@ -751,7 +751,7 @@ export const reorderUpcomingEventSlides = mutation({
     ids: v.array(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const reordered = reorderSlidesByIds(row.upcomingEvents ?? [], args.ids).map((slide) => ({
       ...slide,
@@ -772,7 +772,7 @@ export const toggleUpcomingEventSlide = mutation({
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.upcomingEvents ?? [];
     const existing = findUpcomingEventSlide(slides, args.id);
@@ -812,7 +812,7 @@ export const createChampionShowcaseSlide = mutation({
     sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.championShowcases ?? [];
     const now = Date.now();
@@ -856,7 +856,7 @@ export const updateChampionShowcaseSlide = mutation({
     sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.championShowcases ?? [];
     const existing = findChampionShowcaseSlide(slides, args.id);
@@ -909,7 +909,7 @@ export const deleteChampionShowcaseSlide = mutation({
     id: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.championShowcases ?? [];
     const existing = findChampionShowcaseSlide(slides, args.id);
@@ -929,7 +929,7 @@ export const reorderChampionShowcaseSlides = mutation({
     ids: v.array(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const reordered = reorderSlidesByIds(row.championShowcases ?? [], args.ids).map((slide) => ({
       ...slide,
@@ -950,7 +950,7 @@ export const toggleChampionShowcaseSlide = mutation({
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "community_settings");
     const row = await ensureCommunitySettingsRow(ctx);
     const slides = row.championShowcases ?? [];
     const existing = findChampionShowcaseSlide(slides, args.id);

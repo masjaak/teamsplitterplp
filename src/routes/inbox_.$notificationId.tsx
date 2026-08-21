@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
 import { extractErrorMessage } from "../lib/errors";
+import { getAdminToken } from "../lib/admin-auth";
 import { formatNotificationDateTimeWib } from "../lib/history-date";
 import {
   isSafeNotificationId,
@@ -98,17 +99,47 @@ function NotificationDetailPage() {
   );
 }
 
+function useHydratedAdminToken() {
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setAdminToken(getAdminToken());
+    sync();
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, []);
+
+  return adminToken;
+}
+
 function NotificationDetailQuery({ notificationId }: { notificationId: string }) {
   const { user, isLoaded } = useUser();
   const { isAuthenticated: convexAuthenticated } = useConvexAuth();
   const validId = isSafeNotificationId(notificationId);
-  const detailResponse = useQuery(
+  const adminToken = useHydratedAdminToken();
+
+  const memberDetailResponse = useQuery(
     anyApi.notifications.getMineDetail,
     isLoaded && user && convexAuthenticated && validId ? { notificationId } : "skip",
   ) as NotificationDetailResponse | undefined;
+
+  const memberNotFound =
+    memberDetailResponse?.state === "not_found" || memberDetailResponse === undefined;
+
+  const adminDetailResponse = useQuery(
+    anyApi.notifications.getAdminDetail,
+    isLoaded && convexAuthenticated && validId && adminToken && memberNotFound
+      ? { adminToken, notificationId }
+      : "skip",
+  ) as NotificationDetailResponse | undefined;
+
+  const detailResponse = memberNotFound ? adminDetailResponse : memberDetailResponse;
   const detailLifecycle = resolveNotificationDetailState(detailResponse);
   const detail = detailResponse?.state === "ready" ? detailResponse.notification : null;
-  const markRead = useMutation(anyApi.notifications.markRead);
+  const isAdminNotification = memberNotFound && adminDetailResponse?.state === "ready";
+
+  const markReadMember = useMutation(anyApi.notifications.markRead);
+  const markReadAdmin = useMutation(anyApi.notifications.markAdminRead);
   const recordInviteOpened = useMutation(anyApi.communityInviteCampaigns.recordInviteOpened);
   const canonicalAction = detail ? parseNotificationAction(detail.action, detail.accessTier) : null;
   const markReadStartedFor = useRef<string | null>(null);
@@ -127,10 +158,16 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
     if (!detail || detail.readAt !== null || markReadStartedFor.current === detail.notificationId)
       return;
     markReadStartedFor.current = detail.notificationId;
-    void markRead({ notificationId: detail.notificationId }).catch(() => {
-      if (markReadStartedFor.current === detail.notificationId) markReadStartedFor.current = null;
-    });
-  }, [detail, markRead]);
+    if (isAdminNotification && adminToken) {
+      void markReadAdmin({ adminToken, notificationId: detail.notificationId }).catch(() => {
+        if (markReadStartedFor.current === detail.notificationId) markReadStartedFor.current = null;
+      });
+    } else {
+      void markReadMember({ notificationId: detail.notificationId }).catch(() => {
+        if (markReadStartedFor.current === detail.notificationId) markReadStartedFor.current = null;
+      });
+    }
+  }, [detail, markReadMember, markReadAdmin, isAdminNotification, adminToken]);
 
   useEffect(() => {
     if (

@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { pairTeamsRandom } from "./bracketPairing";
 import { buildSingleEliminationStructure } from "./single_elim_builder";

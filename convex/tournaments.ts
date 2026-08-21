@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import {
   resolveTournamentParticipantIdentity,
@@ -1151,7 +1151,7 @@ export const deletePermanent = mutation({
     previewToken: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const tournament = await getTournament(ctx, args.tournamentId);
     const plan = await permanentDeletePlan(ctx, tournament);
     if (!plan.preview.canDelete) {
@@ -1436,7 +1436,8 @@ export const create = mutation({
     formatPreset: v.string(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+    const session = access.session;
     const room = await ctx.db.get(args.roomId);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
     const participantMode = parseParticipantMode(args.participantMode);
@@ -2020,7 +2021,8 @@ export const saveFormat = mutation({
     confirmScheduleLoss: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+    const session = access.session;
     const tournament = await getTournament(ctx, args.tournamentId);
     if (
       !["draft", "registration_open", "registration_closed", "ready"].includes(tournament.status)
@@ -2672,7 +2674,8 @@ export const updateMatchResult = mutation({
     confirmEarlyStart: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+    const session = access.session;
     const match = await ctx.db.get(args.matchId);
     if (!match) throw new ConvexError("Match tidak ditemukan.");
     const tournament = await getTournament(ctx, match.tournamentId);
@@ -2764,7 +2767,8 @@ export const setTournamentMatchSchedule = mutation({
     confirmPast: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+    const session = access.session;
     const match = await ctx.db.get(args.matchId);
     if (!match || match.tournamentId !== args.tournamentId) {
       throw new ConvexError("Match tidak ditemukan.");

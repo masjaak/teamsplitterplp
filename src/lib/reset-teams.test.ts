@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { resetTeamsForRoom } from "./reset-teams";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 describe("resetTeamsForRoom — state-machine contract", () => {
   // States:    TeamsAssigned, Empty

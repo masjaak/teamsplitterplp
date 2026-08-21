@@ -13,7 +13,7 @@
 
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import {
   shapeMemberDatabaseBackupRow,
   shapeSignedUserBackupRow,
@@ -62,7 +62,7 @@ function result(rows: ShapedRow[]): ExportResult {
 export const exportMemberDatabaseBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db.query("memberDatabaseRows").take(MAX_BACKUP);
     return result(rows.map(shapeMemberDatabaseBackupRow));
   },
@@ -71,7 +71,7 @@ export const exportMemberDatabaseBackup = query({
 export const exportSignedUsersBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db.query("signedUsers").take(MAX_BACKUP);
     return result(rows.map(shapeSignedUserBackupRow));
   },
@@ -80,7 +80,7 @@ export const exportSignedUsersBackup = query({
 export const exportProfilesBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db.query("profiles").take(MAX_BACKUP);
     return result(rows.map(shapeProfileBackupRow));
   },
@@ -89,7 +89,7 @@ export const exportProfilesBackup = query({
 export const exportRoomsBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rooms = await ctx.db.query("rooms").take(MAX_BACKUP);
     const players = await ctx.db.query("players").take(MAX_BACKUP);
 
@@ -119,7 +119,7 @@ export const exportRoomsBackup = query({
 export const exportParticipantsBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db.query("players").take(MAX_BACKUP);
     return result(rows.map(shapeParticipantBackupRow));
   },
@@ -128,7 +128,7 @@ export const exportParticipantsBackup = query({
 export const exportClaimsBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db.query("memberClaims").take(MAX_BACKUP);
     return result(rows.map(shapeClaimBackupRow));
   },
@@ -137,7 +137,7 @@ export const exportClaimsBackup = query({
 export const exportAuditLogsBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const rows = await ctx.db
       .query("memberDatabaseAuditLogs")
       .withIndex("by_createdAt")
@@ -150,7 +150,7 @@ export const exportAuditLogsBackup = query({
 export const exportPushSummaryBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const subs = await ctx.db.query("pushSubscriptions").take(MAX_BACKUP);
     // summarizePushSubscriptions returns aggregate rows only — no endpoint/
     // p256dh/auth ever reach the client. Cast via unknown: PushSummaryRow is
@@ -225,7 +225,7 @@ function claimFor(maps: EnrichmentMap, profile: Record<string, unknown>) {
 export const exportVerifiedMemberProfilesBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const profiles = await ctx.db.query("profiles").take(MAX_BACKUP);
     const maps = await buildEnrichmentMaps(ctx);
 
@@ -258,7 +258,7 @@ export const exportVerifiedMemberProfilesBackup = query({
 export const exportMemberLocationReviewBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const profiles = await ctx.db.query("profiles").take(MAX_BACKUP);
     const maps = await buildEnrichmentMaps(ctx);
 
@@ -288,7 +288,7 @@ export const exportMemberLocationReviewBackup = query({
 export const exportAccountProfileCoverageBackup = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args): Promise<ExportResult> => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const [signedUsers, profiles] = await Promise.all([
       ctx.db.query("signedUsers").take(MAX_BACKUP),
       ctx.db.query("profiles").take(MAX_BACKUP),
@@ -313,7 +313,7 @@ export const exportAccountProfileCoverageBackup = query({
 export const getBackupCounts = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const [members, signedUsers, profiles, rooms, players, claims, audits, subs] =
       await Promise.all([
         ctx.db.query("memberDatabaseRows").take(MAX_BACKUP),
@@ -361,14 +361,14 @@ export const recordBackupExport = mutation({
     errorMessage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "backup");
     const id = await ctx.db.insert("backupExports", {
       backupType: args.backupType,
       format: "csv",
       status: args.status,
       rowCount: args.rowCount,
       fileName: args.fileName,
-      createdBy: session.label ?? "admin",
+      createdBy: session.session.label ?? "admin",
       createdAt: Date.now(),
       filters: args.filters,
       errorMessage: args.errorMessage,
@@ -380,7 +380,7 @@ export const recordBackupExport = mutation({
 export const listBackupExports = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     const limit = Math.min(Math.max(args.limit ?? 50, 1), 200);
     return await ctx.db.query("backupExports").withIndex("by_createdAt").order("desc").take(limit);
   },

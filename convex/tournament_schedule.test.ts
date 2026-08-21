@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import {
   resolveMatchScheduleEditPolicy,
   type MatchScheduleEditVerdict,
@@ -28,12 +29,7 @@ async function seedBase(t: ReturnType<typeof createTest>, options: { status?: st
   return await t.run(async (ctx) => {
     const now = NOW;
     const token = options.token ?? ADMIN_TOKEN;
-    await ctx.db.insert("adminSessions", {
-      token,
-      label: "Schedule Admin",
-      expiresAt: now + 365 * 24 * 60 * 60 * 1000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, token, { now });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: "jadwalku",
       title: "TURNAMEN JADWAL",

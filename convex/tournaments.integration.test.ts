@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 const ADMIN_TOKEN = "tournament-integration-admin";
 
@@ -13,12 +14,7 @@ function createTest() {
 async function seedRoom(t: ReturnType<typeof createTest>) {
   return await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Tournament QA Admin",
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Tournament QA Admin" });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: "tournament-integration",
       title: "Tournament Integration Room",

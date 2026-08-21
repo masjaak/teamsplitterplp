@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 const ADMIN_TOKEN = "room-delete-admin";
 
@@ -13,12 +14,7 @@ function createTest() {
 async function seedRoom(t: ReturnType<typeof createTest>, withResult = false) {
   return await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Room Delete QA",
-      expiresAt: now + 86_400_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Room Delete QA" });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: `delete-room-${withResult ? "result" : "draft"}`,
       title: "Disposable Tournament Room",

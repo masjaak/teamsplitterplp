@@ -10,7 +10,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { isEligibleMemberProfile, requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient } from "./communityInvites";
 import { notificationAction, notificationAttachment } from "./notificationContract";
@@ -642,7 +642,7 @@ export const createAdminTestNotification = mutation({
     imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "announcements");
     return createAuthorizedAdminTest(ctx, args);
   },
 });
@@ -660,7 +660,7 @@ export const _internalCreateAdminTestNotification = internalMutation({
     imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "announcements");
     return createAuthorizedAdminTest(ctx, args);
   },
 });
@@ -757,7 +757,7 @@ export const _internalCreateAnnouncement = internalMutation({
     idempotencyKey: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "announcements");
     const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
     const existing = await ctx.db
       .query("pushAnnouncements")
@@ -897,6 +897,24 @@ export const getMineDetail = query({
     return {
       state: "ready" as const,
       notification: projectCanonicalDetail(row, notificationAccessTier(owner.profile)),
+    };
+  },
+});
+
+export const getAdminDetail = query({
+  args: {
+    adminToken: v.string(),
+    notificationId: v.id("userNotifications"),
+  },
+  handler: async (ctx, { adminToken, notificationId }) => {
+    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!adminId) return { state: "not_found" as const };
+    const row = await ctx.db.get(notificationId);
+    if (!row || row.recipientAdminId !== adminId) return { state: "not_found" as const };
+    if (notificationIsExpired(row)) return { state: "expired" as const };
+    return {
+      state: "ready" as const,
+      notification: projectCanonicalDetail(row, "admin"),
     };
   },
 });

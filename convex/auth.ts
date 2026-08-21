@@ -262,12 +262,18 @@ export const registerAdmin = action({
 
     const salt = randomToken(16);
     const passwordHash = await pbkdf2Hex(password, salt, PBKDF2_ITERATIONS);
-    await ctx.runMutation(internal.auth._insertAdmin, {
+    const adminId = await ctx.runMutation(internal.auth._insertAdmin, {
       username: u,
       passwordHash,
       salt,
       iterations: PBKDF2_ITERATIONS,
       label: (label ?? "").trim() || u,
+    }) as Id<"admins">;
+    // Create pending admin access — superadmin must activate and assign capabilities
+    await ctx.runMutation(internal.auth._insertAdminAccess, {
+      adminId,
+      role: "admin",
+      status: "pending",
     });
     return { username: u };
   },
@@ -347,8 +353,27 @@ export const _insertAdmin = internalMutation({
     label: v.string(),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("admins", { ...args, createdAt: Date.now() });
-    return null;
+    return await ctx.db.insert("admins", { ...args, createdAt: Date.now() });
+  },
+});
+
+export const _insertAdminAccess = internalMutation({
+  args: {
+    adminId: v.id("admins"),
+    role: v.string(),
+    status: v.string(),
+  },
+  handler: async (ctx, { adminId, role, status }) => {
+    const now = Date.now();
+    return await ctx.db.insert("adminAccess", {
+      clerkUserId: "",
+      adminId,
+      role,
+      status,
+      permissions: [],
+      createdAt: now,
+      updatedAt: now,
+    });
   },
 });
 

@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 const ADMIN_TOKEN = "push-reliability-admin";
 
@@ -43,12 +44,7 @@ async function seedProfile(
 
 async function seedAdmin(t: ReturnType<typeof createTest>) {
   await t.run((ctx) =>
-    ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Push reliability",
-      expiresAt: Date.now() + 60_000,
-      createdAt: Date.now(),
-    }),
+    createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Push reliability" }),
   );
 }
 

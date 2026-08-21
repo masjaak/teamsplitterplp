@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 const ADMIN_TOKEN = "tournament-recovery-admin";
 const FUTURE_MATCH = "2026-08-17T21:00:00+07:00";
@@ -14,12 +15,7 @@ function createTest() {
 async function seedBase(t: ReturnType<typeof createTest>, deadline = "2026-08-10T23:59:00+07:00") {
   return await t.run(async (ctx) => {
     const now = new Date("2026-08-01T07:00:00.000Z").getTime();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Tournament Recovery Admin",
-      expiresAt: now + 365 * 24 * 60 * 60 * 1000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Tournament Recovery Admin" });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: "turney17agus",
       title: "TURNAMEN 17 AGUSTUS",

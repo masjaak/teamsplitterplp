@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 
 function createTest() {
   return convexTest(schema, convexModules);
@@ -48,12 +49,7 @@ describe("Inbox Stage 4.2I owner-only details, actions, and attachments", () => 
     const t = createTest();
     await seedProfile(t, "pending-owner");
     await t.run((ctx) =>
-      ctx.db.insert("adminSessions", {
-        token: "stage42i-admin-session-token",
-        label: "Stage 4.2I",
-        expiresAt: Date.now() + 60_000,
-        createdAt: Date.now(),
-      }),
+      createTestSuperadmin(ctx, "stage42i-admin-session-token", { label: "Stage 4.2I" }),
     );
     const created = await t.mutation(anyApi.notifications.createAdminTestNotification, {
       adminToken: "stage42i-admin-session-token",

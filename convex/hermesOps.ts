@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { action, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import {
   HERMES_AGENT_ID,
   getHermesFeatureDefinition,
@@ -526,7 +526,7 @@ export const getOps = query({
     refreshKey: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "hermes_ops");
     const agentId = args.agentId?.trim() || HERMES_AGENT_ID;
     const now = Date.now();
     const agents = await ctx.db
@@ -597,7 +597,7 @@ export const setFeatureEnabled = mutation({
     enabled: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = await requireAdminCapability(ctx, args.adminToken, "hermes_ops");
     const agentId = requiredShortValue(args.agentId, "agentId");
     const featureKey = requiredShortValue(args.featureKey, "featureKey");
     const definition = getHermesFeatureDefinition(featureKey);

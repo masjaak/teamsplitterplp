@@ -198,6 +198,12 @@ export async function requireAdminCapability(
   status: string;
   permissions: string[];
   adminId: Id<"admins">;
+  session: {
+    _id: Id<"adminSessions">;
+    expiresAt: number;
+    label?: string;
+    adminId?: Id<"admins">;
+  };
 }> {
   const session = await requireAdmin(ctx, adminToken);
   if (!session.adminId) {
@@ -225,7 +231,7 @@ export async function requireAdminCapability(
   if (!verdict.allowed) {
     throw new ConvexError(verdict.reason);
   }
-  return access;
+  return { ...access, session };
 }
 
 /**

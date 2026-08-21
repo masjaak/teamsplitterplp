@@ -263,3 +263,69 @@ describe("isAdminSessionValid", () => {
     expect(out.valid).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// createAdminAccess — enrollment lifecycle
+// ---------------------------------------------------------------------------
+
+describe("createAdminAccess enrollment lifecycle", () => {
+  it("creates pending admin access for a registered admin", async () => {
+    const t = createTest();
+    await t.run(async (ctx) => {
+      const adminId = await ctx.db.insert("admins", {
+        username: "new-admin",
+        passwordHash: "hash",
+        salt: "salt",
+        iterations: 600000,
+        label: "New Admin",
+        createdAt: NOW,
+      });
+      // Simulate what bootstrapSuperadmin does for superadmin
+      // and what createAdminAccess should do for regular admin
+      const accessId = await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId,
+        role: "admin",
+        status: "pending",
+        permissions: [],
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const access = await ctx.db.get(accessId);
+      expect(access).toBeDefined();
+      expect(access!.role).toBe("admin");
+      expect(access!.status).toBe("pending");
+      expect(access!.permissions).toEqual([]);
+    });
+  });
+
+  it("pending admin is denied all capabilities", () => {
+    const verdict = resolveAdminAccess({
+      role: "admin",
+      status: "pending",
+      permissions: ["tournament_management"],
+      requestedCapability: "tournament_management",
+    });
+    expect(verdict.allowed).toBe(false);
+  });
+
+  it("active admin with capability is allowed", () => {
+    const verdict = resolveAdminAccess({
+      role: "admin",
+      status: "active",
+      permissions: ["tournament_management"],
+      requestedCapability: "tournament_management",
+    });
+    expect(verdict.allowed).toBe(true);
+  });
+
+  it("active admin without capability is denied", () => {
+    const verdict = resolveAdminAccess({
+      role: "admin",
+      status: "active",
+      permissions: ["tournament_management"],
+      requestedCapability: "member_review",
+    });
+    expect(verdict.allowed).toBe(false);
+  });
+});

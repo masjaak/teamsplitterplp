@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { convexTest } from "convex-test";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import {
   HERMES_AGENT_ID,
   HERMES_FEATURE_REGISTRY,
@@ -28,13 +29,7 @@ async function seedAdmin(t: ReturnType<typeof createTest>) {
       label: "Hermes Admin",
       createdAt: now,
     });
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      adminId,
-      label: "Hermes Admin",
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Hermes Admin" });
   });
 }
 

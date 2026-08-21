@@ -17,7 +17,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import {
   buildUnresolvedDuplicateGroups,
   type DuplicateCandidateStatus,
@@ -208,7 +208,7 @@ function adminRow(row: RowDoc) {
 export const getMemberImportDetail = query({
   args: { adminToken: v.string(), importId: v.id("memberImports") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const row = await ctx.db.get(args.importId);
     if (!row) return null;
     return {
@@ -249,7 +249,7 @@ export const listMemberRowsForExport = query({
     province: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
 
     let rows: RowDoc[];
     if (args.importId) {
@@ -306,7 +306,7 @@ export const listDuplicateMemberGroups = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
     const rows = (await ctx.db
       .query("memberDatabaseRows")
@@ -357,7 +357,7 @@ export const updateMemberDatabaseRow = mutation({
     }),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const row = (await ctx.db.get(args.rowId)) as RowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
 
@@ -407,7 +407,7 @@ export const updateMemberDatabaseRow = mutation({
 
     await logMemberDatabaseAudit(ctx, {
       action: statusChanged ? "row_status_changed" : "row_updated",
-      actorLabel: session.label,
+      actorLabel: session.session.label,
       memberDatabaseRowId: args.rowId,
       before,
       after: { ...before, ...patch },
@@ -429,7 +429,7 @@ export const markMemberRowStatus = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const row = (await ctx.db.get(args.rowId)) as RowDoc | null;
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
 
@@ -442,7 +442,7 @@ export const markMemberRowStatus = mutation({
 
     await logMemberDatabaseAudit(ctx, {
       action: args.status === "duplicate" ? "duplicate_marked" : "row_status_changed",
-      actorLabel: session.label,
+      actorLabel: session.session.label,
       memberDatabaseRowId: args.rowId,
       before: { status: beforeStatus },
       after: { status: args.status },
@@ -466,7 +466,7 @@ export const resolveMemberDuplicate = mutation({
     mergeEmptyFields: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "member_database");
     if (args.canonicalRowId === args.duplicateRowId) {
       throw new ConvexError("Canonical dan duplicate tidak boleh baris yang sama.");
     }
@@ -510,14 +510,14 @@ export const resolveMemberDuplicate = mutation({
       status: "duplicate",
       canonicalMemberDatabaseRowId: args.canonicalRowId,
       duplicateResolvedAt: now,
-      duplicateResolvedBy: session.label,
+      duplicateResolvedBy: session.session.label,
       duplicateResolutionNote: args.note ? clean(args.note) : undefined,
       updatedAt: now,
     });
 
     await logMemberDatabaseAudit(ctx, {
       action: "duplicate_resolved",
-      actorLabel: session.label,
+      actorLabel: session.session.label,
       memberDatabaseRowId: args.duplicateRowId,
       before: { status: beforeStatus },
       after: { status: "duplicate", canonicalMemberDatabaseRowId: String(args.canonicalRowId) },
@@ -538,10 +538,10 @@ export const recordCsvExport = mutation({
     rowCount: v.number(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "member_database");
     await logMemberDatabaseAudit(ctx, {
       action: "csv_exported",
-      actorLabel: session.label,
+      actorLabel: session.session.label,
       metadata: { mode: args.mode, rowCount: args.rowCount },
     });
     return { ok: true };
@@ -559,7 +559,7 @@ export const listMemberDatabaseAuditLogs = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
 
     const logs = args.action

@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import {
   LANDING_SLOT_KEYS,
   PUBLIC_SLOT_ALIASES,
@@ -568,14 +568,14 @@ export const updateUpcomingEventSlide = mutation({
     caption: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     await getUpcomingEventRowOrThrow(ctx, args.id);
     await ctx.db.patch(args.id, {
       label: cleanText(args.label, 80),
       description: cleanText(args.description ?? "", 240),
       altText: cleanText(args.altText, 160),
       caption: cleanText(args.caption ?? "", 160) || undefined,
-      updatedBy: session.label,
+      updatedBy: session.session.label,
       updatedAt: Date.now(),
     });
     return { ok: true, id: String(args.id), action: "updated" };
@@ -590,7 +590,7 @@ export const setUpcomingEventSlideImage = mutation({
     imageSlot: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     const row = await getUpcomingEventRowOrThrow(ctx, args.id);
     const now = Date.now();
     const imageSlot = normalizeImageSlot(args.imageSlot);
@@ -608,7 +608,7 @@ export const setUpcomingEventSlideImage = mutation({
     await ctx.db.patch(args.id, {
       storageId: images[0]?.storageId,
       images,
-      updatedBy: session.label,
+      updatedBy: session.session.label,
       updatedAt: now,
     });
     return { ok: true, id: String(args.id), action: "image_updated" };
@@ -622,7 +622,7 @@ export const setUpcomingEventSlideActive = mutation({
     isActive: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     const row = await getUpcomingEventRowOrThrow(ctx, args.id);
     if (args.isActive) {
       const validation = canActivateUpcomingEventSlide({
@@ -634,7 +634,7 @@ export const setUpcomingEventSlideActive = mutation({
     }
     await ctx.db.patch(args.id, {
       isActive: args.isActive,
-      updatedBy: session.label,
+      updatedBy: session.session.label,
       updatedAt: Date.now(),
     });
     return {
@@ -648,7 +648,7 @@ export const setUpcomingEventSlideActive = mutation({
 export const deleteUpcomingEventSlide = mutation({
   args: { adminToken: v.string(), id: v.id("landingImageAssets") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     await getUpcomingEventRowOrThrow(ctx, args.id);
     // Deliberately keep the storage blob. There is no proven orphan cleanup
     // flow for Landing Assets, and another record may still reference it.
@@ -660,7 +660,7 @@ export const deleteUpcomingEventSlide = mutation({
 export const reorderUpcomingEventSlides = mutation({
   args: { adminToken: v.string(), ids: v.array(v.id("landingImageAssets")) },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     const rows = collectUpcomingEventRows(
       (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[],
     );
@@ -695,7 +695,7 @@ export const reorderUpcomingEventSlides = mutation({
       if (!row) throw new ConvexError("Slide Upcoming Event tidak ditemukan.");
       await ctx.db.patch(row._id, {
         sortOrder: slide.sortOrder,
-        updatedBy: session.label,
+        updatedBy: session.session.label,
         updatedAt: now,
       });
     }
@@ -716,7 +716,7 @@ export const upsert = mutation({
     imageSlot: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "landing_assets");
     const slotKey = normalizeSlotKey(args.slotKey);
     assertSlotKey(slotKey);
     const defaults = SLOT_DEFAULTS[slotKey];
@@ -758,7 +758,7 @@ export const upsert = mutation({
       altText,
       caption,
       isActive: args.isActive,
-      updatedBy: session.label,
+      updatedBy: session.session.label,
       updatedAt: now,
       images,
       ...(args.storageId && imageSlot === 1 ? { storageId: args.storageId } : {}),

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { ConvexError } from "convex/values";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 
 function normalizeNick(s: string): string {
@@ -28,7 +28,7 @@ export const addPlayerBadge = mutation({
     season: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "player_badges");
     const nicknameNorm = normalizeNick(args.nickname);
     if (!nicknameNorm) throw new ConvexError("Nickname belum diisi.");
     if (!args.label.trim()) throw new ConvexError("Label badge belum diisi.");

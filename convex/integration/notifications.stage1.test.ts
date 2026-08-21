@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "../schema";
 import { convexModules } from "../test.setup";
+import { createTestSuperadmin } from "../test_admin_helpers";
 
 const ADMIN_TOKEN = "notification-admin-session-token";
 
@@ -44,12 +45,7 @@ async function seedEligibleProfile(
 
 async function seedAdmin(t: ReturnType<typeof createTest>) {
   await t.run(async (ctx) => {
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Notification test admin",
-      expiresAt: Date.now() + 60_000,
-      createdAt: Date.now(),
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Notification test admin" });
   });
 }
 

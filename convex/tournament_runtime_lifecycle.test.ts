@@ -3,6 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import {
   resolveMatchScoreCapability,
   resolveTournamentStartReadiness,
@@ -17,12 +18,7 @@ function createTest() {
 async function seedPublishedTournament(t: ReturnType<typeof createTest>) {
   return await t.run(async (ctx) => {
     const now = new Date("2026-08-01T07:00:00.000Z").getTime();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Runtime QA Admin",
-      expiresAt: now + 365 * 24 * 60 * 60 * 1000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { now });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: "runtime-lifecycle",
       title: "Controlled Runtime Tournament",

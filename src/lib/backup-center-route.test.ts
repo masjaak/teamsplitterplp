@@ -77,9 +77,10 @@ describe("convex/backups.ts admin guard + completeness", () => {
   });
 
   it("every backup function calls requireAdmin (no public backup access)", () => {
-    // Count requireAdmin guards — one per exported function at minimum.
-    const guards = backendSrc.match(/await requireAdmin\(/g) ?? [];
-    expect(guards.length).toBeGreaterThanOrEqual(ADMIN_FNS.length);
+    // Count requireAdmin or requireAdminCapability guards — one per exported function at minimum.
+    const guards = (backendSrc.match(/await requireAdmin\(/g) ?? []).length
+      + (backendSrc.match(/await requireAdminCapability\(/g) ?? []).length;
+    expect(guards).toBeGreaterThanOrEqual(ADMIN_FNS.length);
   });
 
   it("imports its shaping from the tested pure helper (no ad-hoc shaping)", () => {

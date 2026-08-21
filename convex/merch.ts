@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { getPublicVariantsByProduct, getOrderabilityReadiness } from "./merchVariants";
 
 type MerchProductDoc = Doc<"merchProducts">;
@@ -396,7 +396,7 @@ export const createProduct = mutation({
     isFeatured: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "merch");
     assertCategory(args.category);
     assertStatus(args.status);
 
@@ -428,8 +428,8 @@ export const createProduct = mutation({
       sortOrder: args.sortOrder ?? 0,
       createdAt: now,
       updatedAt: now,
-      createdBy: session.label,
-      updatedBy: session.label,
+      createdBy: session.session.label,
+      updatedBy: session.session.label,
     });
 
     return { _id: id, slug };
@@ -459,12 +459,12 @@ export const updateProduct = mutation({
     isFeatured: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const session = await requireAdminCapability(ctx, args.adminToken, "merch");
     const existing = await ctx.db.get(args.id);
     if (!existing) throw new ConvexError("Produk tidak ditemukan.");
     if (existing.archivedAt) throw new ConvexError("Produk yang sudah diarsipkan tidak bisa diedit.");
 
-    const patch: Record<string, unknown> = { updatedAt: Date.now(), updatedBy: session.label };
+    const patch: Record<string, unknown> = { updatedAt: Date.now(), updatedBy: session.session.label };
 
     if (args.name !== undefined) {
       const name = cleanText(args.name, 120);
@@ -558,7 +558,7 @@ export const updateProduct = mutation({
           .then((featuredProducts) => {
             for (const fp of featuredProducts) {
               if (fp._id !== args.id && !fp.archivedAt) {
-                void ctx.db.patch(fp._id, { isFeatured: false, updatedAt: Date.now(), updatedBy: session.label });
+                void ctx.db.patch(fp._id, { isFeatured: false, updatedAt: Date.now(), updatedBy: session.session.label });
               }
             }
           });
@@ -867,7 +867,7 @@ export const removeImage = mutation({
       if (remainingCovers.length === 0) {
         const product = await ctx.db.get(image.productId);
         if (product) {
-          const patch: Record<string, unknown> = { updatedAt: Date.now(), updatedBy: session.label };
+    const patch: Record<string, unknown> = { updatedAt: Date.now(), updatedBy: session.label };
           if (product.showOnLanding) patch.showOnLanding = undefined;
           if (product.isOrderable) patch.isOrderable = undefined;
           await ctx.db.patch(image.productId, patch);
