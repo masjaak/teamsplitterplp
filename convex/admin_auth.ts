@@ -9,11 +9,10 @@ export const ADMIN_AUTHORIZATION_ERROR = "Akses admin ditolak.";
 // Admin auth helpers — server-side gate for every admin mutation.
 //
 // Flow:
-//   1. Admin enters PIN in /admin → frontend calls `auth.verifyAdminPin`
-//      action with the PIN.
-//   2. Action compares PIN against `process.env.ADMIN_PIN` (Convex env
-//      var, NEVER exposed to browser). On match, inserts an
+//   1. Admin logs in with username + password; the action inserts an
 //      `adminSessions` row and returns its `token` to the client.
+//   2. First-superadmin bootstrap separately validates the server-only
+//      `process.env.ADMIN_PIN` and upgrades the current session's admin.
 //   3. Frontend stores `{ token, expiresAt }` in sessionStorage and
 //      passes `adminToken` arg with every subsequent admin mutation.
 //   4. Every admin mutation handler starts with

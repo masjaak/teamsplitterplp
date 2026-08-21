@@ -37,7 +37,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
+import { ADMIN_ACCESS_CHANGED_EVENT, getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import {
   ADMIN_NAV_GROUPS,
   filterNavGroupsByCapabilities,
@@ -365,21 +365,35 @@ function SidebarContent({
   const [myCapabilities, setMyCapabilities] = useState<string[] | null>(null);
 
   useEffect(() => {
-    const token = getAdminToken();
-    if (!token) {
-      setMyCapabilities([]);
-      return;
-    }
-    import("@/lib/admin-auth")
-      .then((mod) => mod.getCurrentAdminAccess())
-      .then((access) => {
-        if (access?.role === "superadmin") {
-          setMyCapabilities(null); // null = show all
-        } else {
-          setMyCapabilities(access?.permissions ?? []);
-        }
-      })
-      .catch(() => setMyCapabilities([]));
+    let alive = true;
+    const syncCapabilities = () => {
+      const token = getAdminToken();
+      if (!token) {
+        setMyCapabilities([]);
+        return;
+      }
+      import("@/lib/admin-auth")
+        .then((mod) => mod.getCurrentAdminAccess())
+        .then((access) => {
+          if (!alive) return;
+          if (access?.role === "superadmin" && access.status === "active") {
+            setMyCapabilities(null); // null = show all
+          } else if (access?.bootstrapAvailable) {
+            setMyCapabilities(["admin_management"]);
+          } else {
+            setMyCapabilities(
+              (access?.permissions ?? []).filter((capability) => capability !== "admin_management"),
+            );
+          }
+        })
+        .catch(() => alive && setMyCapabilities([]));
+    };
+    syncCapabilities();
+    window.addEventListener(ADMIN_ACCESS_CHANGED_EVENT, syncCapabilities);
+    return () => {
+      alive = false;
+      window.removeEventListener(ADMIN_ACCESS_CHANGED_EVENT, syncCapabilities);
+    };
   }, []);
 
   const filteredGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);

@@ -87,6 +87,7 @@ import type * as substitute_guard from "../substitute_guard.js";
 import type * as swap_match_team_guard from "../swap_match_team_guard.js";
 import type * as team_slot_assignment from "../team_slot_assignment.js";
 import type * as teams from "../teams.js";
+import type * as test_admin_helpers from "../test_admin_helpers.js";
 import type * as tournamentParticipantIdentity from "../tournamentParticipantIdentity.js";
 import type * as tournamentParticipation from "../tournamentParticipation.js";
 import type * as tournamentResponses from "../tournamentResponses.js";
@@ -182,6 +183,7 @@ declare const fullApi: ApiFromModules<{
   swap_match_team_guard: typeof swap_match_team_guard;
   team_slot_assignment: typeof team_slot_assignment;
   teams: typeof teams;
+  test_admin_helpers: typeof test_admin_helpers;
   tournamentParticipantIdentity: typeof tournamentParticipantIdentity;
   tournamentParticipation: typeof tournamentParticipation;
   tournamentResponses: typeof tournamentResponses;

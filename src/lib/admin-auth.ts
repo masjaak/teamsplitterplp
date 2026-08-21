@@ -21,6 +21,7 @@
 
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { anyApi } from "convex/server";
+import type { AdminAccessSnapshot } from "./admin-access-state";
 import { extractErrorMessage } from "./errors";
 import { setAdminLabel } from "./admin-session";
 
@@ -137,7 +138,7 @@ export async function registerAdminAccount(
   const client = getConvexClient();
   if (!client) throw new Error("Convex client unavailable.");
   return (await client.action(anyApi.auth.registerAdmin, {
-    setupKey,
+    setupKey: setupKey.trim(),
     username,
     password,
     label,
@@ -206,20 +207,16 @@ export type AdminAccess = {
   updatedAt: number;
 };
 
+export const ADMIN_ACCESS_CHANGED_EVENT = "plp:admin-access-changed";
+
 /** Get the current admin's access record. */
-export async function getCurrentAdminAccess(): Promise<{
-  role: string;
-  status: string;
-  permissions: string[];
-} | null> {
+export async function getCurrentAdminAccess(): Promise<AdminAccessSnapshot | null> {
   const client = getConvexClient();
   const token = getAdminToken();
   if (!client || !token) return null;
-  return (await client.query(anyApi.auth.getCurrentAdminAccess, { adminToken: token })) as {
-    role: string;
-    status: string;
-    permissions: string[];
-  } | null;
+  return (await client.query(anyApi.auth.getCurrentAdminAccess, {
+    adminToken: token,
+  })) as AdminAccessSnapshot | null;
 }
 
 /** List all admin access records (superadmin only). */
@@ -240,7 +237,7 @@ export async function bootstrapSuperadmin(setupKey: string): Promise<{
   if (!client || !token) throw new Error("Sesi admin tidak valid.");
   return (await client.mutation(anyApi.auth.bootstrapSuperadmin, {
     adminToken: token,
-    setupKey,
+    setupKey: setupKey.trim(),
   })) as { bootstrapped: boolean; alreadySuperadmin: boolean };
 }
 

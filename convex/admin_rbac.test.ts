@@ -10,7 +10,6 @@ import {
   type AdminAccessVerdict,
 } from "./admin_auth";
 
-const SUPERADMIN_PIN = "superadmin-pin-for-test";
 const NOW = new Date("2026-08-21T07:00:00.000Z").getTime();
 
 function createTest() {

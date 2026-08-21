@@ -37,11 +37,9 @@ declare class TextEncoder {
 // Admin auth — public-facing actions for the /admin PinGate.
 // ---------------------------------------------------------------------------
 //
-// `verifyAdminPin` is an Action (NOT a mutation) so it can read
-// `process.env.ADMIN_PIN` — Convex queries / mutations don't have
-// access to env vars; only actions do. The action does a constant-time
-// PIN compare, then calls an internal mutation to insert the
-// adminSessions row, and returns the session token to the client.
+// `verifyAdminPin` remains an Action for the legacy endpoint, but PIN-only
+// login is disabled. Registration and first-superadmin bootstrap validate the
+// server-only `process.env.ADMIN_PIN` at their own trust boundaries.
 //
 // `revokeAdminSession` is a regular mutation — callable when admin
 // logs out OR when the client detects an expired token and wants to
@@ -421,8 +419,8 @@ export const getCurrentAdmin = query({
 export const listAdmins = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const { requireAdminCapability } = await import("./admin_auth");
-    await requireAdminCapability(ctx, adminToken, "admin_management");
+    const { requireSuperadmin } = await import("./admin_auth");
+    await requireSuperadmin(ctx, adminToken);
     const rows = await ctx.db.query("admins").collect();
     return rows
       .map((r) => ({
@@ -441,8 +439,8 @@ export const deleteAdmin = mutation({
   args: { adminToken: v.string(), id: v.id("admins") },
   handler: async (ctx, { adminToken, id }) => {
     await requireAdmin(ctx, adminToken);
-    const { requireAdminCapability } = await import("./admin_auth");
-    await requireAdminCapability(ctx, adminToken, "admin_management");
+    const { requireSuperadmin } = await import("./admin_auth");
+    await requireSuperadmin(ctx, adminToken);
     await ctx.db.delete(id);
     return null;
   },
@@ -465,23 +463,34 @@ export const bootstrapSuperadmin = mutation({
     setupKey: v.string(),
   },
   handler: async (ctx, { adminToken, setupKey }) => {
-    const expected = process.env.ADMIN_PIN;
-    if (!expected || expected.length === 0) {
-      throw new ConvexError("ADMIN_PIN belum di-set di Convex env.");
-    }
-    if (setupKey !== expected) {
-      throw new ConvexError("Setup key (PIN master) salah.");
-    }
     const session = await requireAdmin(ctx, adminToken);
     if (!session.adminId) {
       throw new ConvexError("Session tidak valid.");
     }
+
     const existing = await ctx.db
       .query("adminAccess")
       .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
       .unique();
+    // ponytail: linear scan is intentional; add a by_role index if the admin registry grows.
+    const allAccess = await ctx.db.query("adminAccess").collect();
+    const hasSuperadmin = allAccess.some((row) => row.role === "superadmin");
+
+    const expected = process.env.ADMIN_PIN;
+    if (!expected || expected.length === 0) {
+      throw new ConvexError("ADMIN_PIN belum di-set di Convex env.");
+    }
+    if (!constantTimeEqual(setupKey, expected)) {
+      throw new ConvexError("Setup key (PIN master) salah.");
+    }
     if (existing && existing.role === "superadmin") {
       return { bootstrapped: false, alreadySuperadmin: true };
+    }
+    if (hasSuperadmin) {
+      throw new ConvexError("Superadmin pertama sudah diaktifkan.");
+    }
+    if (existing?.status === "disabled") {
+      throw new ConvexError("Akun admin dinonaktifkan.");
     }
     if (existing) {
       await ctx.db.patch(existing._id, {
@@ -511,21 +520,32 @@ export const bootstrapSuperadmin = mutation({
 export const getCurrentAdminAccess = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    if (!adminToken || adminToken.length < 16) return null;
-    const session = await ctx.db
-      .query("adminSessions")
-      .withIndex("by_token", (q) => q.eq("token", adminToken))
-      .unique();
-    if (!session || session.expiresAt <= Date.now() || !session.adminId) return null;
+    const session = await requireAdmin(ctx, adminToken);
+    if (!session.adminId) return null;
     const access = await ctx.db
       .query("adminAccess")
       .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
       .unique();
-    if (!access) return null;
+    // ponytail: linear scan is intentional; add a by_role index if the admin registry grows.
+    const allAccess = await ctx.db.query("adminAccess").collect();
+    const hasSuperadmin = allAccess.some((row) => row.role === "superadmin");
+    const bootstrapAvailable =
+      !hasSuperadmin && (!access || (access.role === "admin" && access.status !== "disabled"));
+    if (!access) {
+      return {
+        role: null,
+        status: null,
+        permissions: [],
+        bootstrapAvailable,
+        hasSuperadmin,
+      };
+    }
     return {
       role: access.role,
       status: access.status,
       permissions: access.permissions,
+      bootstrapAvailable,
+      hasSuperadmin,
     };
   },
 });

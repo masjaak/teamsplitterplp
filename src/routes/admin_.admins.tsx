@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Trash2, UserPlus, ShieldCheck, ShieldOff, Key, Crown } from "lucide-react";
 import {
+  ADMIN_ACCESS_CHANGED_EVENT,
   getAdminToken,
   listAdmins,
   registerAdminAccount,
@@ -16,6 +17,7 @@ import {
   getCurrentAdminAccess,
   type AdminAccess,
 } from "@/lib/admin-auth";
+import { resolveAdminAccessPageState, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
@@ -71,7 +73,8 @@ function AdminAccountsRoute() {
 function AdminAccounts() {
   const [rows, setRows] = useState<AdminRow[] | null>(null);
   const [accessRows, setAccessRows] = useState<AdminAccess[] | null>(null);
-  const [myAccess, setMyAccess] = useState<{ role: string; status: string; permissions: string[] } | null>(null);
+  const [myAccess, setMyAccess] = useState<AdminAccessSnapshot | null>(null);
+  const [accessLoaded, setAccessLoaded] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [label, setLabel] = useState("");
@@ -83,18 +86,29 @@ function AdminAccounts() {
   const [grantCap, setGrantCap] = useState("");
   const slowLoading = useSlowLoading(rows === null);
 
-  const isSuperadmin = myAccess?.role === "superadmin";
+  const pageState = resolveAdminAccessPageState({ loaded: accessLoaded, access: myAccess });
+  const isSuperadmin = pageState === "superadmin";
 
   const reload = useCallback(() => {
-    listAdmins()
-      .then((r) => setRows(r as AdminRow[]))
-      .catch(() => setRows([]));
-    listAdminAccess()
-      .then((r) => setAccessRows(r))
-      .catch(() => setAccessRows([]));
+    setAccessLoaded(false);
     getCurrentAdminAccess()
-      .then((r) => setMyAccess(r))
-      .catch(() => setMyAccess(null));
+      .then((access) => {
+        setMyAccess(access);
+        if (access?.role === "superadmin" && access.status === "active") {
+          return Promise.all([listAdmins(), listAdminAccess()]).then(([admins, accessList]) => {
+            setRows(admins as AdminRow[]);
+            setAccessRows(accessList);
+          });
+        }
+        setRows(null);
+        setAccessRows(null);
+      })
+      .catch(() => {
+        setMyAccess(null);
+        setRows(null);
+        setAccessRows(null);
+      })
+      .finally(() => setAccessLoaded(true));
   }, []);
   useEffect(() => reload(), [reload]);
 
@@ -106,7 +120,7 @@ function AdminAccounts() {
     }
     setBusy(true);
     try {
-      await registerAdminAccount(pin, username, password, label);
+      await registerAdminAccount(pin.trim(), username, password, label);
       toast.success(`Admin "${username.trim().toLowerCase()}" dibuat.`);
       setUsername("");
       setPassword("");
@@ -139,13 +153,14 @@ function AdminAccounts() {
     }
     setBootstrapping(true);
     try {
-      const result = await bootstrapSuperadmin(setupKey);
+      const result = await bootstrapSuperadmin(setupKey.trim());
       if (result.alreadySuperadmin) {
         toast.info("Akun ini sudah superadmin.");
       } else if (result.bootstrapped) {
         toast.success("Berhasil menjadi superadmin!");
       }
       setSetupKey("");
+      window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
       reload();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal bootstrap superadmin."));
@@ -206,97 +221,157 @@ function AdminAccounts() {
         <p className="eyebrow">Kelola Admin</p>
         <h1 className="hero-display-md">Akun Admin</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          Tiap admin punya username + password sendiri. Bikin akun butuh <strong>PIN master</strong>{" "}
-          (yang dipakai login PIN). Habis dibuat, admin login pakai username + password-nya.
+          Kelola akun admin dan hak akses operasional. Login admin tetap menggunakan username dan
+          password; PIN master hanya digunakan untuk bootstrap atau pendaftaran akun.
         </p>
       </header>
 
-      {/* Bootstrap Superadmin */}
-      {myAccess && myAccess.role !== "superadmin" && (
+      {pageState === "loading" && (
+        <div className="soft-card p-4 text-sm text-[var(--ink-muted)]">
+          Memuat status akses admin…
+        </div>
+      )}
+
+      {pageState === "bootstrap" && (
         <form onSubmit={handleBootstrap} className="soft-card flex items-end gap-3 p-4">
-          <label className="flex-1 text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Jadikan Superadmin
-            </span>
-            <input
-              className="soft-input"
-              type="password"
-              value={setupKey}
-              onChange={(e) => setSetupKey(e.target.value)}
-              placeholder="PIN master"
-              autoComplete="off"
-            />
-          </label>
+          <div className="flex-1">
+            <h2 className="text-base font-semibold text-[var(--ink)]">Aktifkan Superadmin</h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN master.
+            </p>
+            <label className="mt-3 block text-sm">
+              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                PIN Master
+              </span>
+              <input
+                className="soft-input"
+                type="password"
+                value={setupKey}
+                onChange={(e) => setSetupKey(e.target.value)}
+                placeholder="PIN master"
+                autoComplete="off"
+              />
+            </label>
+          </div>
           <button
             type="submit"
             disabled={bootstrapping}
             className="soft-button-primary inline-flex items-center gap-1.5"
           >
-            <Crown className="h-4 w-4" /> {bootstrapping ? "Memproses…" : "Bootstrap"}
+            <Crown className="h-4 w-4" />
+            {bootstrapping ? "Memproses…" : "Aktifkan Superadmin"}
           </button>
         </form>
       )}
 
-      {/* Create Admin Form */}
-      <form onSubmit={register} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Username *
-          </span>
-          <input
-            className="soft-input"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="mis. budi"
-            autoComplete="off"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Nama tampilan
-          </span>
-          <input
-            className="soft-input"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Budi (opsional)"
-            autoComplete="off"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Password * (min 8)
-          </span>
-          <input
-            className="soft-input"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            PIN master *
-          </span>
-          <input
-            className="soft-input"
-            type="password"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <div className="sm:col-span-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="soft-button-primary inline-flex items-center gap-1.5"
-          >
-            <UserPlus className="h-4 w-4" /> {busy ? "Membuat…" : "Buat Akun Admin"}
-          </button>
+      {pageState === "regular" && (
+        <div className="soft-card p-4">
+          <h2 className="text-base font-semibold text-[var(--ink)]">Akses RBAC</h2>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Akun aktif ini belum memiliki izin Admin Access. Hubungi Superadmin untuk memberikan
+            akses section yang diperlukan.
+          </p>
         </div>
-      </form>
+      )}
+
+      {pageState === "pending" && (
+        <div className="soft-card p-4">
+          <h2 className="text-base font-semibold text-[var(--ink)]">
+            Akses RBAC menunggu persetujuan
+          </h2>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Akun ini berstatus pending. Superadmin harus mengaktifkan akun dan memilih permission.
+          </p>
+        </div>
+      )}
+
+      {pageState === "waiting" && (
+        <div className="soft-card p-4">
+          <h2 className="text-base font-semibold text-[var(--ink)]">Akses admin tidak tersedia</h2>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            {myAccess?.hasSuperadmin
+              ? "Superadmin pertama sudah aktif. Hubungi Superadmin untuk memulihkan akses akun ini."
+              : "Akun admin ini dinonaktifkan."}
+          </p>
+        </div>
+      )}
+
+      {pageState === "unauthorized" && (
+        <div className="soft-card p-4 text-sm text-[var(--ink-secondary)]">
+          Sesi admin tidak memiliki identitas akun yang valid. Login ulang untuk melanjutkan.
+        </div>
+      )}
+
+      {isSuperadmin && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--ink)]">Buat Akun Admin</h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Akun baru dibuat sebagai <strong>pending</strong>. Setelah itu aktifkan akun dan pilih
+              permission melalui Admin Access.
+            </p>
+          </div>
+          <form onSubmit={register} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
+            <label className="text-sm">
+              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                Username *
+              </span>
+              <input
+                className="soft-input"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="mis. budi"
+                autoComplete="off"
+              />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                Nama tampilan
+              </span>
+              <input
+                className="soft-input"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="Budi (opsional)"
+                autoComplete="off"
+              />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                Password * (min 8)
+              </span>
+              <input
+                className="soft-input"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                PIN master untuk otorisasi *
+              </span>
+              <input
+                className="soft-input"
+                type="password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                autoComplete="off"
+              />
+            </label>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                disabled={busy}
+                className="soft-button-primary inline-flex items-center gap-1.5"
+              >
+                <UserPlus className="h-4 w-4" /> {busy ? "Membuat…" : "Buat Akun Admin"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Admin Access List (superadmin only) */}
       {isSuperadmin && (
@@ -435,58 +510,58 @@ function AdminAccounts() {
       )}
 
       {/* Account List */}
-      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-        <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          Akun Terdaftar ({rows?.length ?? 0})
-        </div>
-        {rows === null ? (
-          slowLoading ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">
-              <p>Akun admin belum kebaca dari staging.</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-              >
-                Refresh halaman
-              </button>
-            </div>
-          ) : (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
-          )
-        ) : rows.length === 0 ? (
-          <div className="p-4 text-sm text-[var(--ink-muted)]">
-            Belum ada akun. Bikin akun pertama di atas (pakai PIN master).
+      {isSuperadmin && (
+        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+          <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Akun Terdaftar ({rows?.length ?? 0})
           </div>
-        ) : (
-          rows.map((a) => (
-            <div
-              key={a._id}
-              className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-[var(--ink)]">
-                  {a.label || a.username}
-                  <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
-                    @{a.username}
-                  </span>
-                </p>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  {a.lastLoginAt
-                    ? `Login terakhir ${new Date(a.lastLoginAt).toLocaleDateString("id-ID")}`
-                    : "Belum pernah login"}
-                </p>
+          {rows === null ? (
+            slowLoading ? (
+              <div className="p-4 text-sm text-[var(--ink-muted)]">
+                <p>Akun admin belum termuat.</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+                >
+                  Refresh halaman
+                </button>
               </div>
-              <button
-                onClick={() => remove(a)}
-                className="soft-button-secondary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs text-destructive"
+            ) : (
+              <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+            )
+          ) : rows.length === 0 ? (
+            <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada akun admin.</div>
+          ) : (
+            rows.map((a) => (
+              <div
+                key={a._id}
+                className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Hapus
-              </button>
-            </div>
-          ))
-        )}
-      </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                    {a.label || a.username}
+                    <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
+                      @{a.username}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    {a.lastLoginAt
+                      ? `Login terakhir ${new Date(a.lastLoginAt).toLocaleDateString("id-ID")}`
+                      : "Belum pernah login"}
+                  </p>
+                </div>
+                <button
+                  onClick={() => remove(a)}
+                  className="soft-button-secondary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Hapus
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
