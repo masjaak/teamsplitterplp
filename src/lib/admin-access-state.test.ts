@@ -18,7 +18,7 @@ const access = (overrides: Partial<AdminAccessSnapshot>): AdminAccessSnapshot =>
 describe("admin access page state machine", () => {
   // State table:
   // loading --access_loaded--> bootstrap | superadmin | regular | pending | waiting
-  // bootstrap --valid_pin--> superadmin
+  // bootstrap --valid_bootstrap_pin--> superadmin
   // bootstrap --existing_superadmin--> waiting
   // regular/pending/waiting --no_superadmin_capability--> unchanged
   it.each([
@@ -38,15 +38,15 @@ describe("admin route recovery contract", () => {
   it("renders an explicit first-superadmin path", () => {
     expect(adminRouteSource).toContain("Aktifkan Superadmin");
     expect(adminRouteSource).toContain(
-      "Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN master.",
+      "Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN bootstrap.",
     );
     expect(adminRouteSource).toContain("resolveAdminAccessPageState");
     expect(adminAccessStateSource).toContain("bootstrapAvailable");
   });
 
   it("separates account enrollment from access management", () => {
-    expect(adminRouteSource).toContain("Buat Akun Admin");
-    expect(adminRouteSource).toContain("Admin Access");
+    expect(adminRouteSource).toContain("Buat Admin");
+    expect(adminRouteSource).toContain("Hak Akses Admin");
     expect(adminRouteSource).toContain("Akses RBAC");
   });
 

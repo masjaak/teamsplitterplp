@@ -6,7 +6,7 @@ import {
   ADMIN_ACCESS_CHANGED_EVENT,
   getAdminToken,
   listAdmins,
-  registerAdminAccount,
+  createAdminAccount,
   removeAdmin,
   listAdminAccess,
   activateAdmin,
@@ -78,9 +78,9 @@ function AdminAccounts() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [label, setLabel] = useState("");
-  const [pin, setPin] = useState("");
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [setupKey, setSetupKey] = useState("");
+  const [bootstrapPin, setBootstrapPin] = useState("");
   const [bootstrapping, setBootstrapping] = useState(false);
   const [expandedAccessId, setExpandedAccessId] = useState<string | null>(null);
   const [grantCap, setGrantCap] = useState("");
@@ -112,23 +112,23 @@ function AdminAccounts() {
   }, []);
   useEffect(() => reload(), [reload]);
 
-  const register = async (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || password.length < 8 || !pin.trim()) {
-      toast.error("Lengkapi username, password (min 8), dan PIN master.");
+    if (!username.trim() || password.length < 8) {
+      toast.error("Lengkapi username dan password (min 8).");
       return;
     }
     setBusy(true);
     try {
-      await registerAdminAccount(pin.trim(), username, password, label);
+      await createAdminAccount(username, password, label, selectedPermissions);
       toast.success(`Admin "${username.trim().toLowerCase()}" dibuat.`);
       setUsername("");
       setPassword("");
       setLabel("");
-      setPin("");
+      setSelectedPermissions([]);
       reload();
     } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal daftar admin."));
+      toast.error(extractErrorMessage(err, "Gagal buat Admin."));
     } finally {
       setBusy(false);
     }
@@ -147,19 +147,19 @@ function AdminAccounts() {
 
   const handleBootstrap = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!setupKey.trim()) {
-      toast.error("Masukkan PIN master.");
+    if (!bootstrapPin.trim()) {
+      toast.error("Masukkan PIN bootstrap Superadmin.");
       return;
     }
     setBootstrapping(true);
     try {
-      const result = await bootstrapSuperadmin(setupKey.trim());
+      const result = await bootstrapSuperadmin(bootstrapPin.trim());
       if (result.alreadySuperadmin) {
         toast.info("Akun ini sudah superadmin.");
       } else if (result.bootstrapped) {
         toast.success("Berhasil menjadi superadmin!");
       }
-      setSetupKey("");
+      setBootstrapPin("");
       window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
       reload();
     } catch (err) {
@@ -221,8 +221,8 @@ function AdminAccounts() {
         <p className="eyebrow">Kelola Admin</p>
         <h1 className="hero-display-md">Akun Admin</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          Kelola akun admin dan hak akses operasional. Login admin tetap menggunakan username dan
-          password; PIN master hanya digunakan untuk bootstrap atau pendaftaran akun.
+          Kelola akun admin dan hak akses operasional. Login Admin menggunakan username dan
+          password.
         </p>
       </header>
 
@@ -233,30 +233,33 @@ function AdminAccounts() {
       )}
 
       {pageState === "bootstrap" && (
-        <form onSubmit={handleBootstrap} className="soft-card flex items-end gap-3 p-4">
-          <div className="flex-1">
-            <h2 className="text-base font-semibold text-[var(--ink)]">Aktifkan Superadmin</h2>
-            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN master.
+        <form
+          onSubmit={handleBootstrap}
+          className="soft-card grid gap-5 p-5 lg:max-w-4xl lg:grid-cols-[minmax(0,1.35fr)_minmax(17rem,0.65fr)] lg:items-end"
+        >
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-[var(--ink)]">Aktifkan Superadmin</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--ink-secondary)]">
+              Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN bootstrap.
             </p>
-            <label className="mt-3 block text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                PIN Master
-              </span>
-              <input
-                className="soft-input"
-                type="password"
-                value={setupKey}
-                onChange={(e) => setSetupKey(e.target.value)}
-                placeholder="PIN master"
-                autoComplete="off"
-              />
-            </label>
           </div>
+          <label className="block min-w-0 max-w-md text-sm lg:max-w-none">
+            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              PIN BOOTSTRAP SUPERADMIN
+            </span>
+            <input
+              className="soft-input w-full"
+              type="password"
+              value={bootstrapPin}
+              onChange={(e) => setBootstrapPin(e.target.value)}
+              placeholder="Masukkan PIN bootstrap"
+              autoComplete="off"
+            />
+          </label>
           <button
             type="submit"
             disabled={bootstrapping}
-            className="soft-button-primary inline-flex items-center gap-1.5"
+            className="soft-button-primary inline-flex w-full items-center justify-center gap-1.5 lg:col-start-2 lg:w-fit lg:justify-self-start"
           >
             <Crown className="h-4 w-4" />
             {bootstrapping ? "Memproses…" : "Aktifkan Superadmin"}
@@ -305,13 +308,12 @@ function AdminAccounts() {
       {isSuperadmin && (
         <section className="space-y-3">
           <div>
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Buat Akun Admin</h2>
+            <h2 className="text-lg font-semibold text-[var(--ink)]">Buat Admin</h2>
             <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Akun baru dibuat sebagai <strong>pending</strong>. Setelah itu aktifkan akun dan pilih
-              permission melalui Admin Access.
+              Buat akun aktif dan pilih section yang boleh digunakan Admin ini.
             </p>
           </div>
-          <form onSubmit={register} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
+          <form onSubmit={create} className="soft-card grid gap-4 p-5 sm:grid-cols-2">
             <label className="text-sm">
               <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                 Username *
@@ -348,25 +350,41 @@ function AdminAccounts() {
                 autoComplete="new-password"
               />
             </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                PIN master untuk otorisasi *
-              </span>
-              <input
-                className="soft-input"
-                type="password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
+            <fieldset className="sm:col-span-2">
+              <legend className="mb-2 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                Section Admin
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {ALL_CAPABILITIES.filter((capability) => capability.key !== "admin_management").map(
+                  (capability) => (
+                    <label
+                      key={capability.key}
+                      className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-2 text-sm text-[var(--ink-secondary)]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedPermissions.includes(capability.key)}
+                        onChange={(e) =>
+                          setSelectedPermissions((current) =>
+                            e.target.checked
+                              ? [...current, capability.key]
+                              : current.filter((permission) => permission !== capability.key),
+                          )
+                        }
+                      />
+                      {capability.label}
+                    </label>
+                  ),
+                )}
+              </div>
+            </fieldset>
             <div className="sm:col-span-2">
               <button
                 type="submit"
                 disabled={busy}
                 className="soft-button-primary inline-flex items-center gap-1.5"
               >
-                <UserPlus className="h-4 w-4" /> {busy ? "Membuat…" : "Buat Akun Admin"}
+                <UserPlus className="h-4 w-4" /> {busy ? "Membuat…" : "Simpan Admin"}
               </button>
             </div>
           </form>

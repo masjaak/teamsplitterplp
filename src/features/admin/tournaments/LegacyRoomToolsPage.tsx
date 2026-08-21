@@ -4,6 +4,7 @@ import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
@@ -50,12 +51,8 @@ import {
   setAdminLabel as persistAdminLabel,
 } from "@/lib/admin-session";
 import {
-  loginAdminWithPassword,
-  loginAdmin,
-  registerAdminAccount,
   getAdminToken,
   logoutAdmin,
-  describeAdminAuthError,
 } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { logAdminAction } from "@/lib/audit-log";
@@ -82,12 +79,6 @@ import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
 import { getBracketBoard, resetBracket } from "@/lib/brackets";
 
-// PIN constant intentionally removed — credentials are now compared
-// server-side via the `auth.verifyAdminPin` Convex action against the
-// `ADMIN_PIN` env var. The browser bundle never holds the PIN value.
-// `src/lib/admin-auth.ts` handles legacy `pakLoginAdminUnlocked`
-// flag clean-up so any tab that opened pre-deploy gets re-prompted
-// on first hit.
 const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 // REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
 // reactive subscriptions; data updates push over the websocket
@@ -97,7 +88,7 @@ export function LegacyRoomToolsRoute({ initialRoom }: { initialRoom?: string }) 
   // Initial check + reactive: if a valid session token exists in
   // sessionStorage, render the dashboard immediately. The check
   // re-runs on focus so a token that expires while the tab is in
-  // the background bumps the user back to PinGate on return.
+  // the background bumps the user back to the login gate on return.
   const [unlocked, setUnlocked] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return getAdminToken() !== null;
@@ -107,194 +98,12 @@ export function LegacyRoomToolsRoute({ initialRoom }: { initialRoom?: string }) 
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
-  if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+  if (!unlocked) return <AdminGate onUnlock={() => setUnlocked(true)} />;
   return <LegacyRoomToolsPage initialRoom={initialRoom} onLogout={() => setUnlocked(false)} />;
 }
 
-function PinGate({ onUnlock }: { onUnlock: () => void }) {
-  // PIN-only login was disabled — the master PIN is now exclusively a
-  // setup key for registering new admin accounts. Day-to-day access
-  // requires a personal username + password so an attacker who learns
-  // the PIN still hits a wall.
-  const [mode, setMode] = useState<"login" | "pin" | "register">("login");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [pin, setPin] = useState("");
-  const [label, setLabel] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  function reset() {
-    setError("");
-    setPassword("");
-    setPin("");
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
-    try {
-      if (mode === "login") {
-        if (!username.trim() || !password) {
-          setError("Username & password wajib diisi.");
-          return;
-        }
-        await loginAdminWithPassword(username, password);
-        onUnlock();
-      } else if (mode === "pin") {
-        if (!pin.trim()) {
-          setError("PIN master wajib diisi.");
-          return;
-        }
-        await loginAdmin(pin, label.trim() || undefined);
-        onUnlock();
-      } else {
-        // register — gated by master PIN as setupKey
-        if (!username.trim() || password.length < 8 || !pin.trim()) {
-          setError("Lengkapi: username, password (min 8 karakter), PIN master.");
-          return;
-        }
-        await registerAdminAccount(pin, username, password, label);
-        await loginAdminWithPassword(username, password);
-        onUnlock();
-      }
-    } catch (err) {
-      setError(describeAdminAuthError(err));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const Tab = ({ m, children }: { m: typeof mode; children: React.ReactNode }) => (
-    <button
-      type="button"
-      onClick={() => {
-        setMode(m);
-        reset();
-      }}
-      className={
-        "flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
-        (mode === m
-          ? "bg-[var(--surface-frame)] text-[var(--ink)]"
-          : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
-      }
-    >
-      {children}
-    </button>
-  );
-
-  return (
-    <main className="page-shell calm flex items-center justify-center">
-      <form
-        onSubmit={submit}
-        className="soft-card mx-auto w-full p-6 sm:p-7"
-        style={{ maxWidth: "min(420px, calc(100vw - 32px))" }}
-      >
-        <h1 className="hero-display-md" style={{ color: "var(--card-text)" }}>
-          Admin Dashboard
-        </h1>
-        <p className="mt-2 text-sm" style={{ color: "var(--card-muted)" }}>
-          {mode === "register"
-            ? "Daftarkan akun admin baru (butuh PIN master)."
-            : mode === "pin"
-              ? "Masuk cepat pakai PIN master staging."
-              : "Masuk ke admin Pak Login Pak."}
-        </p>
-
-        <div className="mt-4 inline-flex w-full rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5">
-          <Tab m="login">Login</Tab>
-          <Tab m="pin">PIN</Tab>
-          <Tab m="register">Daftar</Tab>
-        </div>
-
-        {mode === "pin" ? (
-          <>
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              className="soft-input mt-4"
-              placeholder="Nama admin (opsional)"
-              autoFocus
-              disabled={submitting}
-            />
-            <input
-              type="password"
-              value={pin}
-              onChange={(e) => {
-                setPin(e.target.value);
-                setError("");
-              }}
-              className="soft-input mt-2"
-              placeholder="PIN master"
-              autoComplete="off"
-              disabled={submitting}
-            />
-          </>
-        ) : (
-          <>
-            <input
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setError("");
-              }}
-              className="soft-input mt-4"
-              placeholder="Username"
-              autoComplete="username"
-              autoFocus
-              disabled={submitting}
-            />
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError("");
-              }}
-              className="soft-input mt-2"
-              placeholder={mode === "register" ? "Password baru (min 8)" : "Password"}
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-              disabled={submitting}
-            />
-            {mode === "register" && (
-              <>
-                <input
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  className="soft-input mt-2"
-                  placeholder="Nama tampilan (opsional)"
-                  disabled={submitting}
-                />
-                <input
-                  type="password"
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value);
-                    setError("");
-                  }}
-                  className="soft-input mt-2"
-                  placeholder="PIN master (untuk otorisasi)"
-                  disabled={submitting}
-                />
-              </>
-            )}
-          </>
-        )}
-
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        <button type="submit" className="soft-button-primary mt-5" disabled={submitting}>
-          {submitting
-            ? "Memproses..."
-            : mode === "pin"
-              ? "Masuk dengan PIN"
-              : mode === "register"
-                ? "Daftar & Masuk"
-                : "Masuk Dashboard"}
-        </button>
-      </form>
-    </main>
-  );
+function AdminGate({ onUnlock }: { onUnlock: () => void }) {
+  return <AdminLoginGate pageTitle="Admin Dashboard" onUnlock={onUnlock} />;
 }
 
 function LegacyRoomToolsPage({
@@ -331,7 +140,7 @@ function LegacyRoomToolsPage({
   // login), keep `adminLabel` in lockstep with the admin's `label`
   // field. A rename via /admin/admins flows through Convex's websocket
   // and updates the chip + audit-stamps without a re-login. Falls back
-  // to the local label when there's no link (PIN-only sessions).
+  // to the local label when there's no linked Admin account.
   const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
   const teamCatalogSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
     | { catalog: Array<BrandedTeam & { active: boolean }> }

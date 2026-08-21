@@ -496,12 +496,10 @@ export default defineSchema({
     .index("by_code", ["code"])
     .index("by_active", ["active"]),
 
-  // Admin sessions — opaque session tokens issued by `auth.verifyAdminPin`
-  // after a server-side PIN check. Every admin mutation ends with
+  // Admin sessions — opaque session tokens issued after username/password
+  // verification. Every admin mutation ends with
   // `requireAdmin(ctx, args.adminToken)` which validates the row + expiry.
-  // No password / OAuth — community-internal tool, but the PIN is now
-  // server-only (Convex env var `ADMIN_PIN`) and the session is opaque
-  // and revocable; client never holds the credential.
+  // The one-time bootstrap PIN is never stored in this table.
   adminSessions: defineTable({
     token: v.string(),
     expiresAt: v.number(),
@@ -523,7 +521,7 @@ export default defineSchema({
   }).index("by_username", ["username"]),
 
   // RBAC — per-admin access control. Each enrolled admin gets one row
-  // tying their Clerk identity to a role, status, and capability set.
+  // tying the Admin account to a role, status, and capability set.
   // The superadmin role bypasses all capability checks.
   adminAccess: defineTable({
     clerkUserId: v.string(),
@@ -543,7 +541,7 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   // ---------------------------------------------------------------------------
-  // PIN attempt log — backs the rate limiter on `verifyAdminPin`.
+  // Login attempt log — backs the username/password rate limiter.
   // Convex actions don't expose request IPs, so this is a global rolling
   // bucket. Constants live in `convex/pin_rate_limit.ts`. Old rows can be
   // pruned by hand or by a future cron; the helper only looks at attempts

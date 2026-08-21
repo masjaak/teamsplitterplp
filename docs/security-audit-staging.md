@@ -85,10 +85,10 @@ Portal open/close is backed by canonical Convex `mabarSettings`, and the global 
 - Severity: Low
 - Area: Admin account lifecycle
 - File(s): `convex/auth.ts`, `src/components/admin/AdminLoginGate.tsx`, `src/routes/admin.tsx`
-- Current behavior: Admin registration is gated by master `ADMIN_PIN`; username/password login uses PBKDF2 and rate limiting. PIN-only login action is intentionally disabled, but UI still offers a PIN tab that always rejects.
+- Current behavior: Admin provisioning is Superadmin-only and uses username/password plus selected existing capabilities. First-Superadmin bootstrap is the only PIN-based operation and reads the server-only `SUPERADMIN_BOOTSTRAP_PIN`; PIN-only login and public registration are disabled.
 - Risk: Not a bypass, but it creates confusing UX and encourages repeated attempts against a disabled path.
-- Recommendation: Remove or hide the PIN login tab after confirming all admins use personal accounts. Keep master PIN only for registration/setup.
-- Safe fix now? No. UX cleanup is not required for this audit.
+- Recommendation: Keep Admin login on username/password and reserve the dedicated bootstrap PIN for first-Superadmin activation only.
+- Safe fix now? Yes. Completed: the PIN login and shared-PIN registration paths are disabled/removed.
 
 ### Finding 6
 
@@ -127,8 +127,9 @@ Portal open/close is backed by canonical Convex `mabarSettings`, and the global 
 
 | Function | Type | Intended Access | Server-side Check | Risk |
 |---|---|---|---|---|
-| `auth.verifyAdminPin` | action | Disabled legacy admin PIN login | Always throws | Info |
-| `auth.registerAdmin` | action | Setup/master PIN only | Constant-time `ADMIN_PIN` compare | Low |
+| `auth.verifyAdminPin` | action | Disabled compatibility endpoint | Always throws | Info |
+| `auth.createAdmin` | action | Active Superadmin only | `requireSuperadmin` via internal auth guard | Low |
+| `auth.bootstrapSuperadmin` | mutation | First Superadmin only | `requireAdmin` + constant-time `SUPERADMIN_BOOTSTRAP_PIN` compare | Low |
 | `auth.loginAdmin` | action | Admin credentials | Password hash + rate limit | Low |
 | `auth.revokeAdminSession` | mutation | Holder of token | Deletes matching token only | Low |
 | `auth.getCurrentAdmin/listAdmins/deleteAdmin` | query/mutation | Admin only | `requireAdmin` except current-admin null-safe validation | Low |
@@ -221,7 +222,7 @@ Admin auth details:
 - Browser stores token in `sessionStorage`, not `localStorage`.
 - Admin password login uses PBKDF2-SHA256 with per-admin salt.
 - Login is rate-limited per username through `pinAttempts`.
-- Master PIN setup key is server-side only.
+- The dedicated Superadmin bootstrap PIN is server-side only and is never used for normal login or Admin provisioning.
 
 ## User Surface Review
 
@@ -330,7 +331,7 @@ Notes:
   - announcement send attempts
 - Add explicit tests asserting every admin Convex function calls `requireAdmin`.
 - Add tests for portal closed direct mutation attempts.
-- Hide the disabled PIN login tab after admin account migration is complete.
+- Completed: the disabled PIN login tab and shared-PIN Admin registration path are no longer exposed.
 
 ## Not Changed
 
@@ -346,4 +347,3 @@ Audited but not modified:
 - Room/team/bracket logic.
 - Deployment scripts.
 - Production configuration.
-

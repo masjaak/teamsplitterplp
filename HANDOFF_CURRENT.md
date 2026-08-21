@@ -12,7 +12,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **Public homepage** lists all mabar rooms with status pills (Open / Penuh / Berjalan / Tutup / Arsip) and per-status CTAs (Masuk Room / Lihat Roster / Lihat Hasil). Default tab on the homepage is **Open**; users can switch to Selesai / Arsip / Semua.
 - **Public room route** (`/room/$roomCode`) shows status, registration form when Open, submitted-state confirmation card with team + final role after Split Team has run, Jadwal Match (collapsed accordion), and Daftar Player grouped by team.
-- **Admin route** (`/admin`) is PIN-protected. Admin creates rooms, edits/invalidates/deletes players, runs **Split Team** + **Acak Ulang** + **Reset Teams**, generates brackets, records match results.
+- **Admin route** (`/admin`) uses Admin username/password sessions. Admin creates rooms, edits/invalidates/deletes players, runs **Split Team** + **Acak Ulang** + **Reset Teams**, generates brackets, records match results.
 
 ## Stack
 
@@ -113,7 +113,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(prev)`** — **Home tab + Community Settings (Phase 2 supporting)**. Schema additive `communitySettings` singleton (heroImageStorageId, introText, sosmedLinks array of {platform,username,url}, adminWhatsappNumber, championPhotoStorageId, championTeamName, championCaption). `convex/community.ts`: getCommunitySettings (public Q resolves storage IDs to URLs) + 5 admin mutations. `<HomeTab>` at `/` (root): hero greeting w/ admin banner, "Apa itu PLP" intro card with 3 stats, Tournament CTA → /jadwal, 5 sosmed cards (Discord/Instagram/Threads/YouTube/TikTok all @pakloginpak default with brand-colored inline SVG icons), Champion showcase placeholder, Quick actions (Update Profil, Lapor Admin via WhatsApp). Old Landing rooms list moved to `/jadwal` with full filter tabs preserved. Admin route `/admin/community` with hero+champion image upload, intro text editor, sosmed link inputs per platform, WhatsApp number validator. Default content draft when settings null.
 
-- **`(prev)`** — **Hybrid security hardening** (3 phases A/B/C, completed earlier). Phase A: `adminSessions` schema, `requireAdmin(ctx, adminToken)` guard, `verifyAdminPin` action with `ADMIN_PIN` env var, sessionStorage 12h tokens, `useAdminMutation` hook. PIN no longer in bundle. Phase B: 12 critical mutations gated. Phase C: 32 lower-priority mutations gated. PUBLIC_BY_DESIGN allowlist documents 6 intentional public mutations (auth bootstrap, public registration, idempotent tasks). Static-scan `convex/adminMutationGuard.test.ts` fails CI on regression. Rate limiting on `verifyAdminPin` (10 fails / 5min window). Admin auth refactored to Option A — PIN-only login disabled, login uses username/password (PIN now setup-key for register only). 4 admin sub-routes (badges, distribution, teams, bracket) replaced with shared `<AdminLoginGate>`. New `getCurrentAdmin` query joins session→admin reactively. **Admin login via Clerk (hybrid) NOT YET — keeping password login as primary**, can add Clerk-based path later as alternative without breaking existing 40+ adminToken-gated mutations.
+- **`(prev)`** — **Hybrid security hardening** (3 phases A/B/C, completed earlier). `adminSessions`, `requireAdmin(ctx, adminToken)`, username/password login, sessionStorage 12h tokens, `useAdminMutation`, and capability guards are established. PIN-only login and public Admin registration are disabled. The only PIN operation is first-Superadmin bootstrap through the server-only `SUPERADMIN_BOOTSTRAP_PIN`. Admin sub-routes use shared `<AdminLoginGate>` and `getCurrentAdmin` resolves the linked Admin reactively.
 
 - **`(prev)`** — **Geocode cache TTL + lazy xlsx**. Pure helpers `evaluatePinAttemptRateLimit` and `evaluateGeocodeFreshness`, 90 days for hits, 7 days for misses, auto-migrate v1→v2, negative-result caching. `admin_.distribution.tsx` lazy-loads xlsx via dynamic import in upload handler — saved ~300KB on first paint of `/admin/distribution`.
 
@@ -121,7 +121,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(prev)`** — **Portal maintenance toggle (Hybrid C)**. portalStatus/portalMessage/portalSubtext on mabarSettings. `setPortalStatus` admin-gated. Defense-in-depth in `submitPlayerToRoom`/`submitTeamToRoom`. `<PortalGate>` overlays homepage + /room/:code. Bracket/map/team-detail stay open. Admin toggle card with red/green semantics.
 
-- **`(prev)`** — **Bracket Match dedicated route** at `/admin/bracket/$roomCode` with PinGate auth, reactive room+players, derived splitResult+brandedSelection. Replaced inline `<BracketSection>` on /admin with `<BracketMatchCta>` reactive state badge. Bracket Match link in admin nav. Fixed pre-existing setUnlocked bug via Dashboard onLogout prop.
+- **`(prev)`** — **Bracket Match dedicated route** at `/admin/bracket/$roomCode` with shared Admin session auth, reactive room+players, derived splitResult+brandedSelection. Replaced inline `<BracketSection>` on /admin with `<BracketMatchCta>` reactive state badge. Bracket Match link in admin nav. Fixed pre-existing setUnlocked bug via Dashboard onLogout prop.
 
 ## Roadmap state
 

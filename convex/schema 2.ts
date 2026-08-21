@@ -462,21 +462,18 @@ export default defineSchema({
     updatedAt: v.number(),
   }),
 
-  // Admin sessions — opaque session tokens issued by `auth.verifyAdminPin`
-  // after a server-side PIN check. Every admin mutation ends with
+  // Admin sessions — opaque session tokens issued after username/password
+  // verification. Every admin mutation ends with
   // `requireAdmin(ctx, args.adminToken)` which validates the row + expiry.
-  // No password / OAuth — community-internal tool, but the PIN is now
-  // server-only (Convex env var `ADMIN_PIN`) and the session is opaque
-  // and revocable; client never holds the credential.
+  // The one-time bootstrap PIN is never stored in this table.
   adminSessions: defineTable({
     token: v.string(),
     expiresAt: v.number(),
     createdAt: v.number(),
     lastUsedAt: v.optional(v.number()),
     label: v.optional(v.string()), // matches `getAdminLabel()` for audit
-    // Optional link to the admins table — present only for sessions
-    // minted via `loginAdmin` (username + password). Sessions from
-    // PIN-only `verifyAdminPin` won't have it. When present, the
+    // Optional link to the admins table — present for sessions minted via
+    // `loginAdmin` (username + password). When present, the
     // dashboard can resolve the current admin's live label
     // reactively so renames in /admin/admins flow through to the
     // "Admin aktif" chip without a re-login.
@@ -484,8 +481,8 @@ export default defineSchema({
   }).index("by_token", ["token"]),
 
   // Admin accounts — username + self-chosen password (PBKDF2-SHA256 hash).
-  // Registration is gated by the master ADMIN_PIN (see auth.registerAdmin),
-  // so only the organizer can mint accounts. Login mints an adminSessions row.
+  // Admin accounts are provisioned by Superadmin. Login mints an
+  // adminSessions row.
   admins: defineTable({
     username: v.string(), // normalized: trim + lowercase
     passwordHash: v.string(), // hex
@@ -497,7 +494,7 @@ export default defineSchema({
   }).index("by_username", ["username"]),
 
   // ---------------------------------------------------------------------------
-  // PIN attempt log — backs the rate limiter on `verifyAdminPin`.
+  // Login attempt log — backs the username/password rate limiter.
   // Convex actions don't expose request IPs, so this is a global rolling
   // bucket. Constants live in `convex/pin_rate_limit.ts`. Old rows can be
   // pruned by hand or by a future cron; the helper only looks at attempts

@@ -1,13 +1,13 @@
 # Pak Login Pak Team Splitter — Build Plan
 
-A mobile-first web app for a Mobile Legends WhatsApp community. Members submit their data on a public form; the admin (PIN-protected) curates players and auto-generates balanced 5-person teams ready to copy into WhatsApp.
+A mobile-first web app for a Mobile Legends WhatsApp community. Members submit their data on a public form; Admin username/password sessions protect the dashboard where admins curate players and auto-generate balanced 5-person teams ready to copy into WhatsApp.
 
 ## Scope
 
 **In scope (tonight's priority):**
 1. Public form at `/` — submit player data
 2. Shared database (Lovable Cloud) so all submissions land in one place
-3. Admin dashboard at `/admin` — PIN gate, player management, team split, WhatsApp copy
+3. Admin dashboard at `/admin` — Admin login, player management, team split, WhatsApp copy
 4. Mobile-first clean UI per the provided design rules (no icons, no gradients, solid palette)
 
 **Out of scope:** auth/login system, dark mode, animations, icons, gaming UI flourishes.
@@ -35,14 +35,14 @@ Enable Lovable Cloud and create one table:
 
 **RLS policies:**
 - Public INSERT allowed (anyone can submit)
-- Public SELECT allowed (admin reads from browser; PIN gate is client-side UX only, not security — explicitly per spec)
+- Public SELECT allowed (admin reads from browser; server-owned Admin sessions enforce dashboard access)
 - Public UPDATE/DELETE allowed (admin edits/deletes from browser)
 
 This matches the user's explicit note: "This is not meant for high security, only to prevent regular members from accessing admin controls quickly."
 
 ### Frontend — TanStack Start routes
 - `src/routes/index.tsx` — Public form
-- `src/routes/admin.tsx` — PIN gate + dashboard (single route, gate toggles via local state; PIN `paklogin21` stored as constant)
+- `src/routes/admin.tsx` — Admin login gate + dashboard (single route, gate toggles via local state)
 
 ### State / data
 - Convex client mutations and queries — simple reads/writes
@@ -76,7 +76,7 @@ Validation with friendly Indonesian errors. On submit → insert to `players`, c
 
 ## Admin Dashboard (`/admin`)
 
-**PIN gate:** input + "Masuk Dashboard" button. Compares to `paklogin21`. Stores unlock in `sessionStorage` so refresh during session keeps access.
+**Admin login gate:** username/password inputs + "Masuk Dashboard" button. Stores the opaque Admin session in `sessionStorage`.
 
 **Sections (stacked on mobile, grid on desktop):**
 
@@ -133,7 +133,7 @@ Export Player List → CSV download (name, nickname, main_role, secondary_role, 
 
 - `src/styles.css` — palette + Inter
 - `src/routes/index.tsx` — public form
-- `src/routes/admin.tsx` — PIN gate + dashboard shell
+- `src/routes/admin.tsx` — Admin login gate + dashboard shell
 - `src/components/admin/StatsCards.tsx`
 - `src/components/admin/PlayerTable.tsx` (responsive table/card)
 - `src/components/admin/EditPlayerDialog.tsx`
@@ -147,4 +147,4 @@ Export Player List → CSV download (name, nickname, main_role, secondary_role, 
 
 ## QA before handing off
 
-Walk the 23-step checklist from the brief: seed ~15 dummy players, verify public ↔ admin separation, PIN error/success, search/filter, edit/invalidate/delete, split produces 5-per-team with balance notes, reshuffle varies output, WhatsApp copy is clean, refresh persists data, mobile layout readable. Remove dummy data before final.
+Walk the 23-step checklist from the brief: seed ~15 dummy players, verify public ↔ admin separation, Admin login success/failure, search/filter, edit/invalidate/delete, split produces 5-per-team with balance notes, reshuffle varies output, WhatsApp copy is clean, refresh persists data, mobile layout readable. Remove dummy data before final.

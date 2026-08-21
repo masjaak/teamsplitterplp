@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { action, mutation, query, internalMutation, internalQuery } from "./_generated/server";
-import { internal } from "./_generated/api";import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { requireAdmin, requireSuperadmin, ADMIN_CAPABILITIES } from "./admin_auth";
 import {
   evaluatePinAttemptRateLimit,
   PIN_RATE_LIMIT_WINDOW_MS,
@@ -34,12 +35,12 @@ declare class TextEncoder {
 }
 
 // ---------------------------------------------------------------------------
-// Admin auth — public-facing actions for the /admin PinGate.
+// Admin auth — public-facing actions for the /admin login gate.
 // ---------------------------------------------------------------------------
 //
-// `verifyAdminPin` remains an Action for the legacy endpoint, but PIN-only
-// login is disabled. Registration and first-superadmin bootstrap validate the
-// server-only `process.env.ADMIN_PIN` at their own trust boundaries.
+// PIN-only login and public Admin registration are disabled. The only PIN
+// trust boundary left is first-Superadmin bootstrap, which validates the
+// server-only `process.env.SUPERADMIN_BOOTSTRAP_PIN`.
 //
 // `revokeAdminSession` is a regular mutation — callable when admin
 // logs out OR when the client detects an expired token and wants to
@@ -81,10 +82,8 @@ function randomToken(byteLen: number): string {
 }
 
 /**
- * The /admin PinGate calls this with the user's PIN attempt. We
- * compare against the server-only `ADMIN_PIN` env var, NEVER bundled
- * to the browser. On match, we create a session row and return its
- * token + expiry so the client can stash both in sessionStorage.
+ * Kept as a compatibility endpoint for stale clients. It never authenticates
+ * and does not read any server secret.
  */
 export const verifyAdminPin = action({
   args: {
@@ -95,11 +94,8 @@ export const verifyAdminPin = action({
     token: string;
     expiresAt: number;
   }> => {
-    // PIN-only login was disabled by design — the master PIN is now
-    // exclusively a setup key for `registerAdmin`. The action stays
-    // exported (callsites + types still reference it) but always
-    // rejects so an attacker who knows the PIN can't curl their way
-    // past the new password gate.
+    // PIN-only login is permanently disabled. Admin sessions come from the
+    // username/password action below.
     throw new ConvexError(
       "Login PIN dinonaktifkan. Pakai username + password di /admin.",
     );
@@ -107,7 +103,7 @@ export const verifyAdminPin = action({
 });
 
 /**
- * Internal mutation — only called by `verifyAdminPin` action.
+ * Internal mutation — called by the username/password login action.
  * Underscore prefix is convention for "don't call from frontend".
  * Convex doesn't enforce that, but we're consistent.
  */
@@ -170,8 +166,7 @@ export const _listRecentPinAttempts = internalQuery({
 });
 
 /**
- * Internal — log a single PIN attempt. Called by `verifyAdminPin`
- * after the constant-time compare, regardless of success.
+ * Internal — log a single username/password attempt.
  */
 export const _logPinAttempt = internalMutation({
   args: { success: v.boolean(), key: v.optional(v.string()) },
@@ -189,9 +184,8 @@ export const _logPinAttempt = internalMutation({
 // ---------------------------------------------------------------------------
 // Admin ACCOUNTS — username + self-chosen password (PBKDF2-SHA256).
 //
-// Registration is gated by the master ADMIN_PIN so only the organizer can
-// mint accounts (no open signup). Login verifies the password and mints the
-// same `adminSessions` token the PIN flow uses, so every downstream
+// Superadmin provisioning mints accounts. Login verifies the password and
+// mints the same `adminSessions` token, so every downstream
 // `requireAdmin` keeps working unchanged.
 // ---------------------------------------------------------------------------
 
@@ -230,28 +224,32 @@ function normUsername(u: string): string {
 }
 
 /**
- * Register a new admin account. Gated by the master ADMIN_PIN (setupKey),
- * so random visitors can't grant themselves admin. Username is normalized
- * (trim + lowercase) and must be unique.
+ * Provision a new Admin account. Only an active Superadmin may call this;
+ * there is no public registration or PIN/setup-key branch.
  */
-export const registerAdmin = action({
+export const createAdmin = action({
   args: {
-    setupKey: v.string(),
+    adminToken: v.string(),
     username: v.string(),
     password: v.string(),
     label: v.optional(v.string()),
+    permissions: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, { setupKey, username, password, label }): Promise<{ username: string }> => {
-    const expected = process.env.ADMIN_PIN;
-    if (!expected || expected.length === 0) {
-      throw new ConvexError("ADMIN_PIN belum di-set di Convex env.");
-    }
-    if (!constantTimeEqual(setupKey, expected)) {
-      throw new ConvexError("Setup key (PIN master) salah.");
-    }
+  handler: async (
+    ctx,
+    { adminToken, username, password, label, permissions: requestedPermissions },
+  ): Promise<{ username: string }> => {
+    const superadmin = (await ctx.runQuery(internal.auth._assertSuperadmin, {
+      adminToken,
+    })) as { adminId: Id<"admins"> };
     const u = normUsername(username);
     if (u.length < 3) throw new ConvexError("Username minimal 3 karakter.");
     if (password.length < 8) throw new ConvexError("Password minimal 8 karakter.");
+    const permissions = [...new Set(requestedPermissions ?? [])];
+    const invalidCapability = permissions.find(
+      (permission) => !ADMIN_CAPABILITIES.some((capability) => capability.id === permission),
+    );
+    if (invalidCapability) throw new ConvexError("Capability tidak valid.");
 
     const existing = (await ctx.runQuery(internal.auth._getAdminByUsername, {
       username: u,
@@ -267,11 +265,15 @@ export const registerAdmin = action({
       iterations: PBKDF2_ITERATIONS,
       label: (label ?? "").trim() || u,
     }) as Id<"admins">;
-    // Create pending admin access — superadmin must activate and assign capabilities
+    const now = Date.now();
     await ctx.runMutation(internal.auth._insertAdminAccess, {
       adminId,
       role: "admin",
-      status: "pending",
+      status: "active",
+      permissions,
+      createdBy: String(superadmin.adminId),
+      approvedBy: String(superadmin.adminId),
+      approvedAt: now,
     });
     return { username: u };
   },
@@ -279,7 +281,7 @@ export const registerAdmin = action({
 
 /**
  * Log in with username + password. Rate-limited via the shared pinAttempts
- * bucket. On success mints an adminSessions token (same as the PIN flow).
+ * bucket. On success mints an adminSessions token for the shared Admin flow.
  */
 export const loginAdmin = action({
   args: { username: v.string(), password: v.string() },
@@ -342,6 +344,14 @@ export const _getAdminByUsername = internalQuery({
   },
 });
 
+export const _assertSuperadmin = internalQuery({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    const access = await requireSuperadmin(ctx, adminToken);
+    return { adminId: access.adminId };
+  },
+});
+
 export const _insertAdmin = internalMutation({
   args: {
     username: v.string(),
@@ -360,17 +370,27 @@ export const _insertAdminAccess = internalMutation({
     adminId: v.id("admins"),
     role: v.string(),
     status: v.string(),
+    permissions: v.optional(v.array(v.string())),
+    createdBy: v.optional(v.string()),
+    approvedBy: v.optional(v.string()),
+    approvedAt: v.optional(v.number()),
   },
-  handler: async (ctx, { adminId, role, status }) => {
+  handler: async (
+    ctx,
+    { adminId, role, status, permissions, createdBy, approvedBy, approvedAt },
+  ) => {
     const now = Date.now();
     return await ctx.db.insert("adminAccess", {
       clerkUserId: "",
       adminId,
       role,
       status,
-      permissions: [],
+      permissions: permissions ?? [],
       createdAt: now,
       updatedAt: now,
+      createdBy,
+      approvedBy,
+      approvedAt,
     });
   },
 });
@@ -388,7 +408,7 @@ export const _touchAdminLogin = internalMutation({
  * Resolve the admin account associated with the current session token.
  * Returns null when:
  *   - the token is missing/invalid/expired
- *   - the session was minted via PIN-only (no `adminId` link)
+ *   - the session has no linked Admin identity
  *   - the linked admin row was since deleted
  *
  * The dashboard subscribes via useQuery so a rename in /admin/admins
@@ -454,15 +474,15 @@ export const deleteAdmin = mutation({
 // ---------------------------------------------------------------------------
 
 /**
- * One-time superadmin bootstrap. Safe to rerun — will not replace an
- * existing superadmin. Requires the configured master PIN.
+ * One-time superadmin bootstrap. Safe to rerun for the current active
+ * superadmin, but never replaces an existing superadmin.
  */
 export const bootstrapSuperadmin = mutation({
   args: {
     adminToken: v.string(),
-    setupKey: v.string(),
+    bootstrapPin: v.string(),
   },
-  handler: async (ctx, { adminToken, setupKey }) => {
+  handler: async (ctx, { adminToken, bootstrapPin }) => {
     const session = await requireAdmin(ctx, adminToken);
     if (!session.adminId) {
       throw new ConvexError("Session tidak valid.");
@@ -476,14 +496,7 @@ export const bootstrapSuperadmin = mutation({
     const allAccess = await ctx.db.query("adminAccess").collect();
     const hasSuperadmin = allAccess.some((row) => row.role === "superadmin");
 
-    const expected = process.env.ADMIN_PIN;
-    if (!expected || expected.length === 0) {
-      throw new ConvexError("ADMIN_PIN belum di-set di Convex env.");
-    }
-    if (!constantTimeEqual(setupKey, expected)) {
-      throw new ConvexError("Setup key (PIN master) salah.");
-    }
-    if (existing && existing.role === "superadmin") {
+    if (existing?.role === "superadmin" && existing.status === "active") {
       return { bootstrapped: false, alreadySuperadmin: true };
     }
     if (hasSuperadmin) {
@@ -492,11 +505,22 @@ export const bootstrapSuperadmin = mutation({
     if (existing?.status === "disabled") {
       throw new ConvexError("Akun admin dinonaktifkan.");
     }
+    const expected = process.env.SUPERADMIN_BOOTSTRAP_PIN;
+    if (!expected || expected.length === 0) {
+      throw new ConvexError("PIN bootstrap Superadmin belum dikonfigurasi di server.");
+    }
+    if (!constantTimeEqual(bootstrapPin, expected)) {
+      throw new ConvexError("PIN bootstrap Superadmin salah.");
+    }
+    const now = Date.now();
+    const actor = String(session.adminId);
     if (existing) {
       await ctx.db.patch(existing._id, {
         role: "superadmin",
         status: "active",
-        updatedAt: Date.now(),
+        approvedBy: actor,
+        approvedAt: now,
+        updatedAt: now,
       });
     } else {
       await ctx.db.insert("adminAccess", {
@@ -505,8 +529,11 @@ export const bootstrapSuperadmin = mutation({
         role: "superadmin",
         status: "active",
         permissions: [],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
+        createdAt: now,
+        updatedAt: now,
+        createdBy: actor,
+        approvedBy: actor,
+        approvedAt: now,
       });
     }
     return { bootstrapped: true, alreadySuperadmin: false };

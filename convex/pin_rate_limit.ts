@@ -1,17 +1,17 @@
-// Pure rate-limiter for the /admin PinGate.
+// Pure rate-limiter for the /admin username/password gate.
 //
 // Convex actions don't expose request IPs, so this is a GLOBAL rolling
 // limiter — one shared bucket. Generous thresholds keep legit admins
 // unblocked; the goal is to prevent a brute-force script from cycling
-// through dictionary PINs faster than once every ~30s on average.
+// through password guesses faster than once every ~30s on average.
 //
 // State machine: a list of `{ success, attemptedAt }` rows persisted
-// in `pinAttempts`. `verifyAdminPin` queries the last 24h, calls this
-// helper, and either rejects with a "Coba lagi nanti" ConvexError or
-// proceeds with the constant-time compare.
+// in the compatibility table `pinAttempts`. `loginAdmin` queries recent rows, calls this helper,
+// and either rejects with a "Coba lagi nanti" ConvexError or proceeds with
+// the password hash comparison.
 //
 // Transitions:
-//   inWindow_fails < MAX  → allow         (admin can attempt PIN)
+//   inWindow_fails < MAX  → allow         (admin can attempt password)
 //   inWindow_fails ≥ MAX  → block         (return retryAfterMs)
 //   nowMs ≥ oldest + WIN  → entry leaves  (the oldest fail aging out
 //                                            is what computes retryAfterMs)

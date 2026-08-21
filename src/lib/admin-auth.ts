@@ -1,9 +1,8 @@
 // Frontend wrapper around the Convex admin auth flow.
 //
-// The /admin PinGate calls `loginAdmin(pin)` which:
-//   1. Calls Convex action `auth.verifyAdminPin` with the entered PIN.
-//   2. Server compares against `process.env.ADMIN_PIN` and returns
-//      `{ token, expiresAt }` on success — or throws ConvexError.
+// The /admin login gate calls `loginAdminWithPassword`, which:
+//   1. Calls the username/password Convex action.
+//   2. The server returns `{ token, expiresAt }` after password verification.
 //   3. We persist `{ token, expiresAt }` to sessionStorage under
 //      ADMIN_SESSION_KEY so subsequent admin mutations can pull the
 //      token via `getAdminToken()` and pass it as `adminToken` arg.
@@ -14,10 +13,9 @@
 //   - reduces XSS blast radius (still vulnerable to in-page XSS, but
 //     a stale token can't survive a tab close).
 //
-// Why the legacy `pakLoginAdminUnlocked` flag is read on import:
-//   - migration grace period — admins who entered the old hardcoded
-//     PIN before deploy still see the gate after deploy. Cleared
-//     once detected so we don't re-prompt forever.
+// Why the legacy `pakLoginAdminUnlocked` flag is cleared:
+//   - old clients may leave this unlock marker in sessionStorage. It is
+//     never trusted for authentication and is removed during login/logout.
 
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { anyApi } from "convex/server";
@@ -103,49 +101,26 @@ function clearSession(): void {
   }
 }
 
-/**
- * Verify a PIN against the server. On success, persists the session
- * locally + returns it. On failure, throws an error with a
- * user-facing message.
- */
-export async function loginAdmin(
-  pin: string,
-  label?: string,
-): Promise<AdminSession> {
-  const client = getConvexClient();
-  if (!client) {
-    throw new Error("Convex client unavailable.");
-  }
-  const session = (await client.action(anyApi.auth.verifyAdminPin, {
-    pin,
-    label,
-  })) as AdminSession;
-  writeSession(session);
-  clearLegacyKey();
-  return session;
-}
-
-/**
- * Register a new admin account (gated server-side by the master ADMIN_PIN
- * passed as `setupKey`). Does NOT log in — call `loginAdminWithPassword` after.
- */
-export async function registerAdminAccount(
-  setupKey: string,
+/** Provision a new Admin account (Superadmin-only; no PIN). */
+export async function createAdminAccount(
   username: string,
   password: string,
   label?: string,
+  permissions: string[] = [],
 ): Promise<{ username: string }> {
   const client = getConvexClient();
-  if (!client) throw new Error("Convex client unavailable.");
-  return (await client.action(anyApi.auth.registerAdmin, {
-    setupKey: setupKey.trim(),
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.action(anyApi.auth.createAdmin, {
+    adminToken: token,
     username,
     password,
     label,
+    permissions,
   })) as { username: string };
 }
 
-/** Log in with username + password. Persists the session like the PIN flow. */
+/** Log in with username + password and persist the Admin session. */
 export async function loginAdminWithPassword(
   username: string,
   password: string,
@@ -227,8 +202,8 @@ export async function listAdminAccess(): Promise<AdminAccess[]> {
   return (await client.query(anyApi.auth.listAdminAccess, { adminToken: token })) as AdminAccess[];
 }
 
-/** Bootstrap superadmin (one-time, requires master PIN). */
-export async function bootstrapSuperadmin(setupKey: string): Promise<{
+/** Bootstrap the first superadmin (one-time, dedicated bootstrap PIN). */
+export async function bootstrapSuperadmin(bootstrapPin: string): Promise<{
   bootstrapped: boolean;
   alreadySuperadmin: boolean;
 }> {
@@ -237,7 +212,7 @@ export async function bootstrapSuperadmin(setupKey: string): Promise<{
   if (!client || !token) throw new Error("Sesi admin tidak valid.");
   return (await client.mutation(anyApi.auth.bootstrapSuperadmin, {
     adminToken: token,
-    setupKey: setupKey.trim(),
+    bootstrapPin: bootstrapPin.trim(),
   })) as { bootstrapped: boolean; alreadySuperadmin: boolean };
 }
 
@@ -296,7 +271,7 @@ export async function revokePermission(
 /**
  * Returns the current admin token if the session exists AND hasn't
  * expired. Otherwise returns null and clears the stale row so the
- * UI can re-prompt PIN.
+ * UI can show the Admin login form again.
  *
  * Strict: a session expiring exactly now is treated as expired —
  * matches the server-side `isAdminSessionValid` boundary.
@@ -352,14 +327,13 @@ export async function logoutAdmin(): Promise<void> {
  * Re-exported so callers don't have to remember which lib it lives in.
  */
 export function describeAdminAuthError(err: unknown): string {
-  return extractErrorMessage(err, "Gagal verifikasi PIN admin.");
+  return extractErrorMessage(err, "Gagal autentikasi admin.");
 }
 
 /**
  * Error thrown by `adminMutation` / the `useAdminMutation` hook when
  * the local session is missing/expired BEFORE the mutation can be
- * sent. Frontend should catch + show a "PIN expired, login again"
- * toast and route the user back to PinGate.
+ * sent. Frontend should catch it and route the user back to Admin login.
  */
 export class AdminSessionExpiredError extends Error {
   constructor() {

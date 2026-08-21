@@ -12,7 +12,7 @@ staging branch ─►  Vercel preview     ──►  Convex staging (hardy-panth
 ```
 
 The two stacks share **nothing** — separate database, separate admin
-sessions, separate ADMIN_PIN env, separate functions. Schema migrations
+sessions, separate `SUPERADMIN_BOOTSTRAP_PIN` env, separate functions. Schema migrations
 land on staging first, get tested, then merge to main.
 
 ---
@@ -145,7 +145,7 @@ npx convex env list --deployment teamsplitter-staging
 npx convex dashboard --deployment teamsplitter-staging
 ```
 
-Expected: `functions` list non-empty, `ADMIN_PIN` set.
+Expected: `functions` list non-empty, `SUPERADMIN_BOOTSTRAP_PIN` set.
 
 ---
 
@@ -216,5 +216,5 @@ git checkout main -- convex/
   rebuilds — pin it via custom domain (Settings → Domains) for a
   stable QA link.
 - **Admin sessions are per-deployment** — admin accounts created on
-  staging don't exist on prod and vice versa. PIN can be the same
-  string but they're independent env vars.
+  staging don't exist on prod and vice versa. The Superadmin bootstrap
+  secret is independently configured per deployment.

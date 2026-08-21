@@ -17,7 +17,7 @@ import {
  *
  * If the local admin session is missing or expired, the call rejects
  * with `AdminSessionExpiredError` BEFORE hitting the network. The UI
- * should catch + redirect to PinGate.
+ * should catch + redirect to the Admin login gate.
  *
  * The hook does NOT silently log the user out on rejection — that
  * decision belongs to the caller, since some flows want to retry

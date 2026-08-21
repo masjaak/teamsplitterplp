@@ -21,7 +21,8 @@ Prepared in Phase 12. Verified against the actual codebase (env var usage,
   `ConvexProviderWithClerk` + `convex/auth.config.ts`.
 - **Auth:** Clerk (username/email + optional OAuth), Clerk JWT template named
   exactly **`convex`** → Convex validates it via `CLERK_JWT_ISSUER_DOMAIN`.
-- **Admin:** separate PIN/password session (`ADMIN_PIN` + `adminSessions`),
+- **Admin:** separate username/password session (`adminSessions`) with a
+  one-time Superadmin bootstrap PIN,
   every admin function calls `requireAdmin`. Not Clerk-based.
 - **Push:** Web Push (VAPID) — server env only; the client fetches the public
   key from Convex (`push.getVapidPublicKey`). Optional.
@@ -51,7 +52,7 @@ Prepared in Phase 12. Verified against the actual codebase (env var usage,
 | Variable | Required | Notes |
 |---|---|---|
 | `CLERK_JWT_ISSUER_DOMAIN` | ✅ | **Production** Clerk Frontend API / issuer URL (NOT the staging one) |
-| `ADMIN_PIN` | ✅ | Admin login PIN — strong, prod-only value |
+| `SUPERADMIN_BOOTSTRAP_PIN` | ✅ | First-Superadmin bootstrap PIN — strong, prod-only value |
 | `VAPID_PUBLIC_KEY` | if push used | Web Push public key |
 | `VAPID_PRIVATE_KEY` | if push used | Web Push private key (secret) |
 | `VAPID_SUBJECT` | if push used | `mailto:` or site URL |
@@ -94,7 +95,7 @@ Prepared in Phase 12. Verified against the actual codebase (env var usage,
 ## 4. Convex — Production checklist
 - [ ] Production Convex deployment exists and is **separate** from `dev:exciting-goose-514` (staging).
 - [ ] Prod `CLERK_JWT_ISSUER_DOMAIN` = **production** Clerk issuer (never the staging issuer).
-- [ ] Prod `ADMIN_PIN` set (prod-only, strong).
+- [ ] Prod `SUPERADMIN_BOOTSTRAP_PIN` set (prod-only, strong).
 - [ ] `VAPID_*` set on prod **only if** push is enabled in production.
 - [ ] No staging keys / no staging issuer present in prod env.
 - [ ] `auth.config.ts` verified to resolve the prod issuer (template `convex`).
@@ -182,7 +183,7 @@ Use the CSV Backup Center (`/admin/backup`) and store files safely:
 **Public/SEO:** `/`, `/about`, `/map`, `/turnamen`, `/faq` render; `/sitemap.xml` + `/robots.txt` serve; canonical = prod domain.
 **Auth:** sign-up, sign-in, sign-out; OAuth (if used); `useUser()` resolves; Convex `ctx.auth.getUserIdentity()` returns subject == Clerk user id (JWT template `convex`).
 **Member:** complete-profile, profile edit, jadwal, history, join solo/party, push opt-in (if enabled).
-**Admin:** `/admin` login (prod `ADMIN_PIN`); Database Member tabs load; Backup Center CSV export works; non-admin/signed-out blocked from `/admin/*`.
+**Admin:** `/admin` login (username + password); first-Superadmin bootstrap and Superadmin Admin provisioning work; Database Member tabs load; Backup Center CSV export works; non-admin/signed-out blocked from `/admin/*`.
 **Portal:** admin can close portal globally → members see closed screen, **admin still reaches `/admin`**.
 **PWA:** install, service worker registers, offline shell.
 
@@ -203,7 +204,7 @@ Use the CSV Backup Center (`/admin/backup`) and store files safely:
 ## 11. Go / No-Go criteria
 **GO only when ALL are true:**
 - [ ] Production Clerk app + `convex` JWT template ready; prod publishable key in Vercel.
-- [ ] Production Convex deployment ready; prod `CLERK_JWT_ISSUER_DOMAIN` + `ADMIN_PIN` set; **no** staging values; **no** `GOOGLE_*`.
+- [ ] Production Convex deployment ready; prod `CLERK_JWT_ISSUER_DOMAIN` + `SUPERADMIN_BOOTSTRAP_PIN` set; **no** staging values; **no** `GOOGLE_*`.
 - [ ] Vercel prod env points to prod Convex + prod Clerk; prod domain + OAuth redirects configured; CSP updated if custom Clerk domain.
 - [ ] §7 CSV backups taken and verified.
 - [ ] Full local gate green: `check:env-safety`, `check:routes`, `typecheck`, `build`, `test`.

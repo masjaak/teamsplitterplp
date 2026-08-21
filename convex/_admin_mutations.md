@@ -4,9 +4,9 @@
 > `requireAdmin(ctx, args.adminToken)` wired and which stay anonymous
 > by design.
 >
-> **Phase A (DONE):** Server-side PIN verification + signed session
-> token. The `/admin` PinGate now calls the `auth.verifyAdminPin`
-> Convex action; no PIN literal in the JS bundle.
+> **Phase A (DONE):** Server-side username/password verification + opaque
+> session token. First-Superadmin bootstrap uses the server-only
+> `SUPERADMIN_BOOTSTRAP_PIN`; no PIN literal is in the JS bundle.
 >
 > **Phase B (TODO — critical 12):** Wire `requireAdmin` to the 12
 > highest-impact mutations so a random visitor can't sabotage live
@@ -62,7 +62,6 @@ Phase B/C** — drops the per-call boilerplate to one import.
 
 | File | Mutation | Why public |
 |---|---|---|
-| `auth.ts` | `verifyAdminPin` | Action — PIN check itself, by definition pre-auth |
 | `auth.ts` | `revokeAdminSession` | Logout — caller already holds the token |
 | `players.ts` | `submitPlayer` | Legacy compatibility shim (roomCode required for a write) |
 | `players.ts` | `submitPlayerToRoom` | Public registration (solo) |
@@ -180,7 +179,7 @@ After Phase C, run a defensive grep:
 ```bash
 # Should match only the 5 PUBLIC mutations + the 2 in auth.ts.
 grep -rn "^export const.*= mutation(" convex \
-  | grep -v "submitPlayer\|submitTeamToRoom\|verifyAdminPin\|revokeAdminSession\|_insertAdminSession" \
+  | grep -v "submitPlayer\|submitTeamToRoom\|revokeAdminSession\|_insertAdminSession" \
   | wc -l   #  → must match number of mutations that DO have requireAdmin
 ```
 

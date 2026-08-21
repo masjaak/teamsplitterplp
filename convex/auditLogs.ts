@@ -56,7 +56,7 @@ export const createAuditLog = mutation({
     // Authoritative actor: if the session is linked to a registered
     // admin account (username+password login), use that account's
     // live label/username so the Riwayat reflects the real identity
-    // and can't be spoofed via the client-supplied actorLabel. PIN-only
+    // and can't be spoofed via the client-supplied actorLabel. Legacy
     // sessions (no adminId) fall back to the passed label.
     let actorLabel = args.actorLabel || "Admin";
     const session = await ctx.db

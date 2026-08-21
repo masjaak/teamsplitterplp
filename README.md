@@ -31,7 +31,7 @@ The production environment is active and serving as the primary hub for the Pak 
 - **Tournament RSVP**: Allows community members to declare availability status (Yes / Maybe / No) for active matches.
 - **Jadwal & Match Schedule**: Public scheduling system with calendar integration (Google Calendar, Outlook, Apple Calendar via `.ics` exports).
 - **Distribution Map**: Geographic choropleth and marker map aggregating member sebaran across 60+ cities and provinces in Indonesia.
-- **Admin Dashboard**: PIN-protected control panel for community settings, team management, player badges, manual bracket editor, announcement updates, and administrative roster tools.
+- **Admin Dashboard**: username/password-protected control panel for community settings, team management, player badges, manual bracket editor, announcement updates, and administrative roster tools.
 - **Progressive Web App (PWA)**: Full offline-caching capability, splash screens, and bottom tab navigation for mobile devices.
 - **SEO & PSEO Infrastructure**: robots.txt, sitemap.xml, llms.txt, Open Graph, Twitter cards, and dedicated search landing pages.
 
@@ -126,7 +126,7 @@ These variables may be exposed to the browser when prefixed with `VITE_`, so the
 - `VITE_CLERK_PUBLISHABLE_KEY` — Public Clerk publishable key.
 - `VITE_CLERK_SIGN_IN_URL` — Optional Clerk sign-in route override.
 - `VITE_CLERK_SIGN_UP_URL` — Optional Clerk sign-up route override.
-- `VITE_ADMIN_PIN` — Secret PIN gating access to admin dashboard.
+- `SUPERADMIN_BOOTSTRAP_PIN` — server-only one-time PIN for activating the first Superadmin; regular Admins are provisioned by a Superadmin.
 
 ### Server-Side Variables
 
@@ -155,7 +155,7 @@ Commits pushed to the `main` branch are automatically built and deployed to the 
 
 ## Admin and Private Areas
 
-The application contains private routes `/admin` and `/profile` to manage community data, announcements, and profiles. Access to admin areas is PIN-protected (using `<AdminLoginGate>`) and member profiles are auth-gated via Clerk. To preserve community privacy and prevent indexing errors, these routes are explicitly blocked in `robots.txt` and excluded from `sitemap.xml`.
+The application contains private routes `/admin` and `/profile` to manage community data, announcements, and profiles. Access to admin areas uses Admin username/password sessions (with a dedicated first-Superadmin bootstrap step), while member profiles are auth-gated via Clerk. To preserve community privacy and prevent indexing errors, these routes are explicitly blocked in `robots.txt` and excluded from `sitemap.xml`.
 
 ---
 
