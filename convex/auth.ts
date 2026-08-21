@@ -2,7 +2,12 @@ import { ConvexError, v } from "convex/values";
 import { action, mutation, query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin, requireSuperadmin, ADMIN_CAPABILITIES } from "./admin_auth";
+import {
+  isAdminSessionValid,
+  requireAdmin,
+  requireSuperadmin,
+  ADMIN_CAPABILITIES,
+} from "./admin_auth";
 import { evaluatePinAttemptRateLimit, PIN_RATE_LIMIT_WINDOW_MS } from "./pin_rate_limit";
 
 // Convex action runtime exposes Web Crypto and process.env, but the
@@ -605,8 +610,14 @@ export const deleteAdmin = mutation({
 export const getCurrentAdminAccess = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const session = await requireAdmin(ctx, adminToken);
-    if (!session.adminId) return null;
+    if (!adminToken || adminToken.length < 16) return null;
+    const session = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_token", (q) => q.eq("token", adminToken))
+      .unique();
+    if (!isAdminSessionValid({ session, nowMs: Date.now() }).valid || !session?.adminId) {
+      return null;
+    }
     const accessRows = await ctx.db
       .query("adminAccess")
       .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))

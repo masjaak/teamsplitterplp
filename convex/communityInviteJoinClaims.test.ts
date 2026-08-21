@@ -6,6 +6,7 @@ import {
   joinClaimCanTransition,
 } from "./communityInviteJoinClaims";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "join-claim-admin-token";
@@ -78,12 +79,7 @@ async function seedClaimableInvite(t: ReturnType<typeof createTest>, clerkUserId
       ctaClickedAt: now,
       createdAt: now,
     });
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Join Claim QA Admin",
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Join Claim QA Admin", now });
     return { profileId, campaignId, recipientId, notificationId };
   });
 }
@@ -180,8 +176,13 @@ describe("Inbox Stage 3 join claim contract", () => {
     }));
     expect(state.profile?.memberStatus).toBe("needs_review");
     expect(state.profile?.alreadyJoinedCommunityGroup).toBe("yes");
-    expect(state.notifications).toHaveLength(2);
-    expect(state.notifications[1]).toMatchObject({ type: "verification", actionType: "open_inbox" });
+    expect(state.notifications).toHaveLength(3);
+    expect(
+      state.notifications.find((row) => row.sourceType === "join_claim"),
+    ).toMatchObject({ resolvedAt: expect.any(Number), recipientAdminId: expect.any(String) });
+    expect(
+      state.notifications.find((row) => row.sourceType === "join_claim" && !row.recipientAdminId),
+    ).toMatchObject({ type: "verification", actionType: "open_inbox" });
   });
 
   it("keeps group membership joined on repeated confirmation without changing profile verification", async () => {
@@ -215,7 +216,7 @@ describe("Inbox Stage 3 join claim contract", () => {
       memberStatus: "needs_review",
     });
     expect(state.claimAudit.map((row) => row.action)).toEqual(["submitted", "confirmed"]);
-    expect(state.notifications).toHaveLength(2);
+    expect(state.notifications).toHaveLength(3);
     await expect(
       asUser(t, "join-claim-owner").query(anyApi.communityInviteCampaigns.getInviteState, {
         notificationId: invite.notificationId,
@@ -338,7 +339,7 @@ describe("Inbox Stage 3 join claim contract", () => {
       "resubmitted",
       "submitted",
     ]);
-    expect(state.notifications).toHaveLength(3);
+    expect(state.notifications).toHaveLength(5);
     expect(JSON.stringify(state.notifications)).not.toContain("chat.whatsapp.com");
   });
 

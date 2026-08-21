@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "distribution-admin-token";
@@ -34,11 +35,7 @@ async function seed() {
   const t = convexTest(schema, convexModules);
   const snapshotId = await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { now });
     return await ctx.db.insert("distributionSnapshots", {
       name: "Security Fixture",
       status: "active",

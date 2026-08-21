@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 import { describe, expect, it } from "vitest";
 
@@ -11,12 +12,7 @@ describe("Stage 4.2 review notifications", () => {
     const t = convexTest(schema, convexModules);
     const { profileIds, ownerIds, missingIdentityProfileId } = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: ADMIN_TOKEN,
-        label: "Stage 4.2H QA",
-        expiresAt: now + 60_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Stage 4.2H QA", now });
       const createProfile = (clerkUserId: string) =>
         ctx.db.insert("profiles", {
           clerkUserId,
@@ -122,12 +118,7 @@ describe("Stage 4.2 review notifications", () => {
     const t = convexTest(schema, convexModules);
     const profileIds = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: ADMIN_TOKEN,
-        label: "Stage 4.2 QA",
-        expiresAt: now + 60_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Stage 4.2 QA", now });
       const createProfile = (clerkUserId: string, memberStatus: "needs_review" | "verified_member") =>
         ctx.db.insert("profiles", {
           clerkUserId,

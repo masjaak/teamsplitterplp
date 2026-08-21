@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV_GROUPS, isAdminNavItemActive, resolveAdminNavHref } from "./admin-nav";
+import {
+  ADMIN_NAV_GROUPS,
+  filterNavGroupsByCapabilities,
+  isAdminNavItemActive,
+  resolveAdminNavHref,
+} from "./admin-nav";
 
 const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+const adminInboxRouteSource = readFileSync("src/routes/admin_.inbox.tsx", "utf8");
 const reviewApprovalRouteSource = readFileSync("src/routes/admin_.review-approval.tsx", "utf8");
 
 // State machine for the active admin nav item:
@@ -107,11 +113,43 @@ describe("ADMIN_NAV_GROUPS catalog", () => {
   });
 });
 
+describe("Admin navigation access state machine", () => {
+  it("shows all sections only for explicit Superadmin state", () => {
+    expect(filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, null)).toEqual(ADMIN_NAV_GROUPS);
+  });
+
+  it.each([{ permissions: [] as string[] }, { permissions: ["member_review"] }])(
+    "does not show unscoped operational sections for non-Superadmin state %j",
+    ({ permissions }) => {
+      const visible = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, permissions);
+      expect(visible.flatMap((group) => group.items)).not.toContainEqual(
+        expect.objectContaining({ href: "/admin" }),
+      );
+    },
+  );
+
+  it("fails closed while access is unavailable", () => {
+    expect(filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, undefined)).toEqual([]);
+  });
+});
+
 describe("Admin header notification contract", () => {
   it("keeps Admin Inbox, media, and profile controls", () => {
-    expect(adminNavSource).toContain("<AdminInboxBell count={adminInboxUnread} />");
+    expect(adminNavSource).toContain(
+      "<AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />",
+    );
     expect(adminNavSource).toContain('to="/admin/landing-assets"');
+    expect(adminNavSource).toContain("Lihat Semua");
     expect(adminNavSource).toContain("<ProfileDropdown");
+  });
+
+  it("keeps the bounded Admin Inbox history route and lifecycle filters", () => {
+    expect(adminInboxRouteSource).toContain('createFileRoute("/admin_/inbox")');
+    expect(adminInboxRouteSource).toContain('"Semua"');
+    expect(adminInboxRouteSource).toContain('"Belum Dibaca"');
+    expect(adminInboxRouteSource).toContain('"Selesai"');
+    expect(adminInboxRouteSource).toContain("Muat Lebih Banyak");
+    expect(adminInboxRouteSource).toContain("anyApi.notifications.listAdminMine");
   });
 
   it("does not render the legacy Review Approval header bell", () => {

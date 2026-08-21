@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "team-join-admin-token-1234567890";
@@ -14,12 +15,7 @@ function createTest() {
 async function seedAdminSession(t: ReturnType<typeof createTest>) {
   await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Team Join QA Admin",
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Team Join QA Admin", now });
   });
 }
 

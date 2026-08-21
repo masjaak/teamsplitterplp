@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 import { toPublicPlayerRow } from "./dataStrip";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 function createTest() {
@@ -177,11 +178,7 @@ describe("public player display privacy", () => {
     const adminToken = "public-player-admin-token";
     await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: adminToken,
-        expiresAt: now + 60_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, adminToken, { now });
     });
 
     const result = await t.mutation(api.players.addManualPlayerToRoom, {
@@ -204,11 +201,7 @@ describe("public player display privacy", () => {
     const adminToken = "public-player-update-admin-token";
     const playerId = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: adminToken,
-        expiresAt: now + 60_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, adminToken, { now });
       return await ctx.db.insert("players", {
         name: "Safe Display",
         nickname: "SafeNick",

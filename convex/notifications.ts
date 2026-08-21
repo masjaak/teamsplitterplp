@@ -42,6 +42,12 @@ const notificationActionType = v.union(
   v.literal("open_profile"),
   v.literal("community_invite"),
 );
+const adminInboxFilter = v.union(
+  v.literal("active"),
+  v.literal("all"),
+  v.literal("unread"),
+  v.literal("resolved"),
+);
 const failureCategory = v.union(
   v.literal("subscription_expired"),
   v.literal("permission_revoked"),
@@ -144,6 +150,13 @@ export function notificationIsExpired(
   now = Date.now(),
 ) {
   return now >= notificationEffectiveExpiresAt(input);
+}
+
+export function isAdminNotificationUnread(input: {
+  readAt?: number;
+  resolvedAt?: number;
+}) {
+  return input.readAt === undefined && input.resolvedAt === undefined;
 }
 
 function notificationExpiryAt(createdAt: number, requestedExpiresAt?: number) {
@@ -419,7 +432,20 @@ export async function createAdminOperationalNotifications(
 
   // ponytail: one bounded scan is enough for the current admin count; add a
   // paginated recipient job only when the admin roster becomes large.
-  const admins = await ctx.db.query("admins").collect();
+  const activeAccess = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_status", (q) => q.eq("status", "active"))
+    .collect();
+  const eligibleAdminIds = new Set(
+    activeAccess
+      .filter(
+        (access) => access.role === "superadmin" || access.permissions.includes("member_review"),
+      )
+      .map((access) => String(access.adminId)),
+  );
+  const admins = (await ctx.db.query("admins").collect()).filter(
+    (admin) => eligibleAdminIds.has(String(admin._id)),
+  );
   for (const admin of admins) {
     const existing = await ctx.db
       .query("userNotifications")
@@ -446,6 +472,47 @@ export async function createAdminOperationalNotifications(
     created += 1;
   }
   return { created };
+}
+
+export async function resolveAdminOperationalNotifications(
+  ctx: MutationCtx,
+  input: { sourceType: string; sourceReference: string },
+) {
+  const rows = await ctx.db
+    .query("userNotifications")
+    .withIndex("by_sourceType_sourceReference", (q) =>
+      q.eq("sourceType", input.sourceType).eq("sourceReference", input.sourceReference),
+    )
+    .collect();
+  const resolvedAt = Date.now();
+  let resolved = 0;
+  for (const row of rows) {
+    if (row.recipientAdminId === undefined || row.resolvedAt !== undefined) continue;
+    await ctx.db.patch(row._id, { resolvedAt });
+    resolved += 1;
+  }
+  return { resolved };
+}
+
+export async function resolveMemberReviewNotifications(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+) {
+  const auditRows = await ctx.db
+    .query("profileVerificationAuditLogs")
+    .withIndex("by_profileId_createdAt", (q) => q.eq("profileId", profileId))
+    .collect();
+  const references = new Set([String(profileId), ...auditRows.map((row) => String(row._id))]);
+  let resolved = 0;
+  for (const sourceReference of references) {
+    resolved += (
+      await resolveAdminOperationalNotifications(ctx, {
+        sourceType: "member_verification",
+        sourceReference,
+      })
+    ).resolved;
+  }
+  return { resolved };
 }
 
 async function requireInboxOwner(ctx: MutationCtx | QueryCtx) {
@@ -608,17 +675,50 @@ function projectCanonicalDetail(row: Doc<"userNotifications">, accessTier: Notif
   };
 }
 
-async function resolveAdminNotificationOwner(ctx: QueryCtx | MutationCtx, adminToken: string) {
+type AdminNotificationOwner = {
+  adminId: Id<"admins">;
+  role: string;
+  permissions: string[];
+};
+
+async function resolveAdminNotificationOwner(
+  ctx: QueryCtx | MutationCtx,
+  adminToken: string,
+): Promise<AdminNotificationOwner | null> {
   const session = await requireAdmin(ctx, adminToken);
   if (!session.adminId) return null;
+  const accessRows = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
+    .collect();
+  const access = accessRows.length === 1 ? accessRows[0] : null;
+  if (!access || access.status !== "active") return null;
   const admin = await ctx.db.get(session.adminId);
-  return admin ? session.adminId : null;
+  if (!admin) return null;
+  return { adminId: admin._id, role: access.role, permissions: access.permissions };
+}
+
+function canReadAdminNotification(
+  owner: AdminNotificationOwner,
+  row: Doc<"userNotifications">,
+) {
+  if (
+    row.sourceType === "member_verification" ||
+    row.sourceType === "profile_update" ||
+    row.sourceType === "join_claim"
+  ) {
+    return owner.role === "superadmin" || owner.permissions.includes("member_review");
+  }
+  return true;
 }
 
 function projectAdminListRow(row: Doc<"userNotifications">) {
   const action = parseNotificationAction(row.action, "admin");
   return {
     ...projectListRow(row),
+    sourceType: row.sourceType ?? null,
+    sourceReference: row.sourceReference ?? null,
+    resolvedAt: row.resolvedAt ?? null,
     action,
     actionUnavailable: Boolean(row.action && !action),
   };
@@ -668,33 +768,56 @@ export const _internalCreateAdminTestNotification = internalMutation({
 export const listAdminMine = query({
   args: {
     adminToken: v.string(),
+    filter: v.optional(adminInboxFilter),
     paginationOpts: v.optional(paginationOptsValidator),
   },
-  handler: async (ctx, { adminToken, paginationOpts }) => {
-    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
-    if (!adminId) {
+  handler: async (ctx, { adminToken, filter, paginationOpts }) => {
+    const owner = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!owner) {
       return { page: [], isDone: true, continueCursor: "" };
     }
     const requested = paginationOpts?.numItems ?? 20;
     const numItems = Math.min(Math.max(Math.floor(requested), 1), 50);
     const now = Date.now();
     const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
+    const lifecycleFilter = filter ?? "active";
     try {
       const result = await ctx.db
         .query("userNotifications")
-        .withIndex("by_recipientAdminId_createdAt", (q) => q.eq("recipientAdminId", adminId))
-        .filter((q) =>
-          q.or(
+        .withIndex("by_recipientAdminId_createdAt", (q) =>
+          q.eq("recipientAdminId", owner.adminId),
+        )
+        .filter((q) => {
+          const notExpired = q.or(
             q.gt(q.field("expiresAt"), now),
             q.and(
               q.eq(q.field("expiresAt"), undefined),
               q.gt(q.field("createdAt"), legacyExpiryCutoff),
             ),
-          ),
-        )
+          );
+          if (lifecycleFilter === "active") {
+            return q.and(notExpired, q.eq(q.field("resolvedAt"), undefined));
+          }
+          if (lifecycleFilter === "unread") {
+            return q.and(
+              notExpired,
+              q.eq(q.field("readAt"), undefined),
+              q.eq(q.field("resolvedAt"), undefined),
+            );
+          }
+          if (lifecycleFilter === "resolved") {
+            return q.and(notExpired, q.neq(q.field("resolvedAt"), undefined));
+          }
+          return notExpired;
+        })
         .order("desc")
         .paginate({ numItems, cursor: paginationOpts?.cursor ?? null });
-      return { ...result, page: result.page.map(projectAdminListRow) };
+      return {
+        ...result,
+        page: result.page
+          .filter((row) => canReadAdminNotification(owner, row))
+          .map(projectAdminListRow),
+      };
     } catch {
       throw new ConvexError("Cursor Admin Inbox tidak valid.");
     }
@@ -704,27 +827,33 @@ export const listAdminMine = query({
 export const adminUnreadSummary = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
-    if (!adminId) return { count: 0, capped: false };
+    const owner = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!owner) return { count: 0, capped: false };
     const now = Date.now();
     const legacyExpiryCutoff = now - NOTIFICATION_RETENTION_MS;
     const rows = await ctx.db
       .query("userNotifications")
       .withIndex("by_recipientAdminId_readAt_createdAt", (q) =>
-        q.eq("recipientAdminId", adminId).eq("readAt", undefined),
+        q.eq("recipientAdminId", owner.adminId).eq("readAt", undefined),
       )
       .filter((q) =>
-        q.or(
-          q.gt(q.field("expiresAt"), now),
-          q.and(
-            q.eq(q.field("expiresAt"), undefined),
-            q.gt(q.field("createdAt"), legacyExpiryCutoff),
+        q.and(
+          q.or(
+            q.gt(q.field("expiresAt"), now),
+            q.and(
+              q.eq(q.field("expiresAt"), undefined),
+              q.gt(q.field("createdAt"), legacyExpiryCutoff),
+            ),
           ),
+          q.eq(q.field("resolvedAt"), undefined),
         ),
       )
       .order("desc")
       .take(100);
-    return { count: rows.length, capped: rows.length === 100 };
+    const visibleUnread = rows.filter(
+      (row) => canReadAdminNotification(owner, row) && isAdminNotificationUnread(row),
+    );
+    return { count: visibleUnread.length, capped: rows.length === 100 };
   },
 });
 
@@ -735,10 +864,17 @@ export const markAdminRead = mutation({
   },
   handler: async (ctx, { adminToken, notificationId }) => {
     await requireAdmin(ctx, adminToken);
-    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
-    if (!adminId) return null;
+    const owner = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!owner) return null;
     const row = await ctx.db.get(notificationId);
-    if (!row || row.recipientAdminId !== adminId || notificationIsExpired(row)) return null;
+    if (
+      !row ||
+      row.recipientAdminId !== owner.adminId ||
+      !canReadAdminNotification(owner, row) ||
+      notificationIsExpired(row)
+    ) {
+      return null;
+    }
     if (row.readAt !== undefined) return { readAt: row.readAt };
     const readAt = Date.now();
     await ctx.db.patch(notificationId, { readAt });
@@ -907,10 +1043,16 @@ export const getAdminDetail = query({
     notificationId: v.id("userNotifications"),
   },
   handler: async (ctx, { adminToken, notificationId }) => {
-    const adminId = await resolveAdminNotificationOwner(ctx, adminToken);
-    if (!adminId) return { state: "not_found" as const };
+    const owner = await resolveAdminNotificationOwner(ctx, adminToken);
+    if (!owner) return { state: "not_found" as const };
     const row = await ctx.db.get(notificationId);
-    if (!row || row.recipientAdminId !== adminId) return { state: "not_found" as const };
+    if (
+      !row ||
+      row.recipientAdminId !== owner.adminId ||
+      !canReadAdminNotification(owner, row)
+    ) {
+      return { state: "not_found" as const };
+    }
     if (notificationIsExpired(row)) return { state: "expired" as const };
     return {
       state: "ready" as const,

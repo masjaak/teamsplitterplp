@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "snapshot-lifecycle-admin";
@@ -10,11 +11,7 @@ async function seed() {
   const t = convexTest(schema, convexModules);
   const ids = await t.run(async (ctx) => {
     const now = 1_000;
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      expiresAt: Date.now() + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN);
     const profileId = await ctx.db.insert("profiles", {
       clerkUserId: "linked-member",
       whatsappName: "Private Member",

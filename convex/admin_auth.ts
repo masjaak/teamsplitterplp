@@ -94,16 +94,17 @@ export async function requireAdmin(
   if (!verdict.valid) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
-  if (session?.adminId) {
-    const accessRows = await ctx.db
-      .query("adminAccess")
-      .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
-        q.eq("adminId", session.adminId),
-      )
-      .collect();
-    if (accessRows.length !== 1 || accessRows[0].status !== "active") {
-      throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
-    }
+  if (!session?.adminId) {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+  }
+  const accessRows = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
+      q.eq("adminId", session.adminId!),
+    )
+    .collect();
+  if (accessRows.length !== 1 || accessRows[0].status !== "active") {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
   return session as {
     _id: Id<"adminSessions">;

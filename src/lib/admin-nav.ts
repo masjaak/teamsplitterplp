@@ -57,6 +57,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Ringkasan operasional komunitas.",
         href: "/admin",
         icon: "LayoutDashboard",
+        capability: "dashboard",
       },
       {
         label: "Hermes Ops",
@@ -242,18 +243,20 @@ export function resolveAdminNavHref(
 /**
  * Filter nav groups based on the current admin's capabilities.
  * Items without a `capability` field are always shown.
- * If `myCapabilities` is null (e.g. loading or superadmin), show all items.
+ * `null` means the canonical resolver confirmed Superadmin; `undefined`
+ * means access is unavailable/loading and fails closed.
  */
 export function filterNavGroupsByCapabilities(
   groups: AdminNavGroup[],
-  myCapabilities: string[] | null,
+  myCapabilities: string[] | null | undefined,
 ): AdminNavGroup[] {
   if (myCapabilities === null) return groups;
+  if (myCapabilities === undefined) return [];
   return groups
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => !item.capability || myCapabilities.includes(item.capability),
+        (item) => Boolean(item.capability && myCapabilities.includes(item.capability)),
       ),
     }))
     .filter((group) => group.items.length > 0);

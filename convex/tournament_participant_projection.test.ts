@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { BRANDED_TEAMS } from "../src/lib/branded-teams";
 import {
   projectTeamParticipantRows,
@@ -93,12 +94,7 @@ describe("team participant projection", () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: "projection-admin",
-        label: "Projection QA",
-        expiresAt: now + 86_400_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, "projection-admin", { label: "Projection QA", now });
       const roomId = await ctx.db.insert("rooms", {
         roomCode: "projection-room",
         title: "Projection Room",
@@ -167,12 +163,7 @@ describe("team participant projection", () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: "team-review-admin",
-        label: "Team Review QA",
-        expiresAt: now + 86_400_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, "team-review-admin", { label: "Team Review QA", now });
       const roomId = await ctx.db.insert("rooms", {
         roomCode: "team-review-room",
         title: "Team Review Room",
@@ -304,12 +295,7 @@ describe("team participant projection", () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: "mixed-room-admin",
-        label: "Mixed Room QA",
-        expiresAt: now + 86_400_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, "mixed-room-admin", { label: "Mixed Room QA", now });
       const roomId = await ctx.db.insert("rooms", {
         roomCode: "mixed-room",
         title: "Mixed Room",
@@ -373,12 +359,7 @@ describe("team participant projection", () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
       const now = Date.now();
-      await ctx.db.insert("adminSessions", {
-        token: "canonical-team-admin",
-        label: "Canonical Team QA",
-        expiresAt: now + 86_400_000,
-        createdAt: now,
-      });
+      await createTestSuperadmin(ctx, "canonical-team-admin", { label: "Canonical Team QA", now });
       const roomId = await ctx.db.insert("rooms", {
         roomCode: "canonical-team-room",
         title: "Canonical Team Room",

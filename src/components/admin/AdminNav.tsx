@@ -30,6 +30,10 @@ import { useEffect, useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
 import {
+  effectiveAdminRoleLabel,
+  type AdminAccessSnapshot,
+} from "@/lib/admin-access-state";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -120,6 +124,10 @@ const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin/admins": {
     title: "Kelola Admin",
     subtitle: "Atur akun admin dan akses operasional.",
+  },
+  "/admin/inbox": {
+    title: "Inbox Admin",
+    subtitle: "Pantau notifikasi operasional dan riwayat pekerjaan admin.",
   },
   "/admin/backup": {
     title: "Backup Center",
@@ -224,23 +232,34 @@ type AdminNotificationCounts = {
   pendingReviewCount?: number;
   landingHealth?: { emptyRequiredSlots: number; emptySlots: number };
   adminInboxUnread?: number;
+  adminInboxToken?: string;
 };
 
 function useAdminNotificationCounts(currentPath: string): AdminNotificationCounts {
   const adminToken = useHydratedAdminToken();
+  const access = useQuery(
+    anyApi.auth.getCurrentAdminAccess,
+    adminToken ? { adminToken } : "skip",
+  ) as AdminAccessSnapshot | null | undefined;
+  const activeAdminToken = access?.status === "active" ? adminToken : null;
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
-    adminToken ? { adminToken } : "skip",
+    activeAdminToken ? { adminToken: activeAdminToken } : "skip",
   ) as number | undefined;
   const landingHealth = useQuery(
     api.landingAssets.health,
-    adminLandingHealthArgs({ adminToken, currentPath }),
+    adminLandingHealthArgs({ adminToken: activeAdminToken, currentPath }),
   );
   const adminInboxUnread = useQuery(
     anyApi.notifications.adminUnreadSummary,
-    adminToken ? { adminToken } : "skip",
+    activeAdminToken ? { adminToken: activeAdminToken } : "skip",
   ) as { count: number } | undefined;
-  return { pendingReviewCount, landingHealth, adminInboxUnread: adminInboxUnread?.count };
+  return {
+    pendingReviewCount,
+    landingHealth,
+    adminInboxUnread: adminInboxUnread?.count,
+    adminInboxToken: activeAdminToken ?? undefined,
+  };
 }
 
 function AdminHeader({
@@ -268,6 +287,11 @@ function AdminHeader({
     anyApi.auth.getCurrentAdmin,
     adminToken ? { adminToken } : "skip",
   ) as { _id: string; username: string; label: string } | null | undefined;
+  const currentAdminAccess = useQuery(
+    anyApi.auth.getCurrentAdminAccess,
+    adminToken ? { adminToken } : "skip",
+  ) as AdminAccessSnapshot | null | undefined;
+  const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);
   const displayName =
     adminName?.trim() ||
     currentAdmin?.label?.trim() ||
@@ -320,12 +344,16 @@ function AdminHeader({
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
-            <AdminSearch selectedRoomCode={selectedRoomCode} />
+            <AdminSearch
+              selectedRoomCode={selectedRoomCode}
+              enabled={currentAdminAccess?.status === "active"}
+            />
             <RouteErrorBoundary fallback={null}>
               <NotificationButtons {...notifications} />
             </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
+              roleLabel={roleLabel}
               imageUrl={user?.imageUrl}
               onLogout={signOut}
             />
@@ -333,13 +361,17 @@ function AdminHeader({
         </div>
 
         <div className="grid gap-2 md:hidden">
-          <AdminSearch selectedRoomCode={selectedRoomCode} />
+          <AdminSearch
+            selectedRoomCode={selectedRoomCode}
+            enabled={currentAdminAccess?.status === "active"}
+          />
           <div className="flex items-center justify-between gap-2">
             <RouteErrorBoundary fallback={null}>
               <NotificationButtons {...notifications} />
             </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
+              roleLabel={roleLabel}
               imageUrl={user?.imageUrl}
               onLogout={signOut}
             />
@@ -362,7 +394,7 @@ function SidebarContent({
   pendingReviewCount?: number;
 }) {
   const navigate = useNavigate();
-  const [myCapabilities, setMyCapabilities] = useState<string[] | null>(null);
+  const [myCapabilities, setMyCapabilities] = useState<string[] | null>([]);
 
   useEffect(() => {
     let alive = true;
@@ -500,14 +532,20 @@ function SidebarItem({
   );
 }
 
-function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
+function AdminSearch({
+  selectedRoomCode,
+  enabled,
+}: {
+  selectedRoomCode?: string;
+  enabled: boolean;
+}) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const adminToken = useHydratedAdminToken();
   const normalizedQuery = query.trim().toLowerCase();
   const tournaments = useQuery(
     anyApi.tournaments.list,
-    adminToken && normalizedQuery.length >= 2 ? { adminToken } : "skip",
+    enabled && adminToken && normalizedQuery.length >= 2 ? { adminToken } : "skip",
   ) as
     | Array<{
         _id: string;
@@ -598,10 +636,10 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   );
 }
 
-function NotificationButtons({ landingHealth, adminInboxUnread }: AdminNotificationCounts) {
+function NotificationButtons({ landingHealth, adminInboxUnread, adminInboxToken }: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
-      <AdminInboxBell count={adminInboxUnread} />
+      <AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />
       <HeaderIconLink
         to="/admin/landing-assets"
         label="Landing Content Alert"
@@ -617,14 +655,14 @@ type AdminInboxRow = {
   title: string;
   bodyPreview: string;
   readAt: number | null;
+  resolvedAt: number | null;
   action: { label: string; target: string } | null;
 };
 
-function AdminInboxBell({ count }: { count?: number }) {
-  const adminToken = useHydratedAdminToken();
+function AdminInboxBell({ count, adminToken }: { count?: number; adminToken?: string }) {
   const rows = useQuery(
     anyApi.notifications.listAdminMine,
-    adminToken ? { adminToken, paginationOpts: { numItems: 10, cursor: null } } : "skip",
+    adminToken ? { adminToken, paginationOpts: { numItems: 8, cursor: null } } : "skip",
   ) as { page: AdminInboxRow[] } | undefined;
   const markRead = useMutation(anyApi.notifications.markAdminRead);
 
@@ -689,6 +727,10 @@ function AdminInboxBell({ count }: { count?: number }) {
             Belum ada notifikasi operasional.
           </p>
         )}
+        <DropdownMenuSeparator className="bg-[var(--line)]" />
+        <DropdownMenuItem asChild className="rounded-xl px-3 py-2 text-sm font-bold">
+          <Link to="/admin/inbox">Lihat Semua</Link>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -724,14 +766,17 @@ function HeaderIconLink({
 
 function ProfileDropdown({
   displayName,
+  roleLabel,
   imageUrl,
   onLogout,
 }: {
   displayName: string;
+  roleLabel: string;
   imageUrl?: string;
   onLogout: () => void;
 }) {
   const initials = getInitials(displayName);
+  const activeAccess = roleLabel === "Admin" || roleLabel === "Superadmin";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -745,7 +790,7 @@ function ProfileDropdown({
               {displayName}
             </span>
             <span className="block text-[11px] font-semibold leading-tight text-[var(--ink-muted)]">
-              Admin
+              {roleLabel}
             </span>
           </span>
           <ChevronDown className="hidden h-4 w-4 shrink-0 text-[var(--ink-muted)] sm:block" />
@@ -759,12 +804,16 @@ function ProfileDropdown({
           <Avatar displayName={displayName} imageUrl={imageUrl} />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-[var(--ink)]">{displayName}</p>
-            <p className="text-xs font-semibold text-[var(--ink-muted)]">Admin</p>
+            <p className="text-xs font-semibold text-[var(--ink-muted)]">{roleLabel}</p>
           </div>
         </div>
         <div className="mt-2 rounded-xl border border-[var(--line)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]">
-          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />
-          Admin active
+          <span
+            className={`mr-2 inline-block h-2 w-2 rounded-full ${
+              activeAccess ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          {activeAccess ? "Admin active" : "Akses admin tidak aktif"}
         </div>
         <DropdownMenuSeparator className="my-2 bg-[var(--line)]" />
         <DropdownMenuItem

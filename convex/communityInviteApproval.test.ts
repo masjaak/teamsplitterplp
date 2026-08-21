@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "stage4-admin-token";
@@ -83,12 +84,7 @@ async function seedInvite(t: ReturnType<typeof createTest>, clerkUserId = "stage
       updatedBy: "Stage 4 QA Admin",
       updatedAt: now,
     });
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Stage 4 QA Admin",
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Stage 4 QA Admin", now });
     return { profileId, campaignId, notificationId, recipientId, clerkUserId };
   });
 }

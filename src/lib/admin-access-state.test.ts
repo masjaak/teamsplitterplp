@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { resolveAdminAccessPageState, type AdminAccessSnapshot } from "./admin-access-state";
+import {
+  effectiveAdminRoleLabel,
+  resolveAdminAccessPageState,
+  type AdminAccessSnapshot,
+} from "./admin-access-state";
 
 const adminRouteSource = readFileSync("src/routes/admin_.admins.tsx", "utf8");
 const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
@@ -24,6 +28,22 @@ describe("admin access page state machine", () => {
     ["unauthorized", { loaded: true, access: null }],
   ] as const)("resolves %s", (expected, input) => {
     expect(resolveAdminAccessPageState(input)).toBe(expected);
+  });
+});
+
+describe("canonical profile role label", () => {
+  it.each([
+    ["Superadmin", { role: "superadmin", status: "active" }],
+    ["Admin", { role: "admin", status: "active" }],
+    ["Akses tidak aktif", { role: "admin", status: "pending" }],
+    ["Akses tidak aktif", { role: "admin", status: "disabled" }],
+    ["Akses tidak aktif", null],
+  ] as const)("resolves %s from canonical access", (expected, access) => {
+    expect(effectiveAdminRoleLabel(access && { ...access, permissions: [] })).toBe(expected);
+  });
+
+  it("does not claim a role while canonical access is loading", () => {
+    expect(effectiveAdminRoleLabel(undefined)).toBe("Memuat…");
   });
 });
 

@@ -16,7 +16,11 @@ import type { Id } from "./_generated/dataModel";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
-import { createAdminOperationalNotifications } from "./notifications";
+import {
+  createAdminOperationalNotifications,
+  resolveAdminOperationalNotifications,
+  resolveMemberReviewNotifications,
+} from "./notifications";
 import {
   MEMBER_STATUSES,
   PROFILE_RANKS,
@@ -124,7 +128,7 @@ async function notifyAdminPendingReview(
       target: deepLink,
     },
     sourceType: "member_verification",
-    sourceReference: eventReference,
+    sourceReference: String(profileId),
     dedupeKey,
   });
   await enqueueHermesOperationalEvent(ctx, {
@@ -2100,6 +2104,10 @@ export const approveProfileUpdateRequest = mutation({
       reason: request.changedFields.join(", ").slice(0, 500),
       createdAt: now,
     });
+    await resolveAdminOperationalNotifications(ctx, {
+      sourceType: "profile_update",
+      sourceReference: String(args.requestId),
+    });
     return { ok: true, requestId: args.requestId, profileId: profile._id, status: "approved" };
   },
 });
@@ -2135,6 +2143,10 @@ export const rejectProfileUpdateRequest = mutation({
       afterStatus: "verified_member",
       reason: rejectionReason ?? request.changedFields.join(", ").slice(0, 500),
       createdAt: now,
+    });
+    await resolveAdminOperationalNotifications(ctx, {
+      sourceType: "profile_update",
+      sourceReference: String(args.requestId),
     });
     return { ok: true, requestId: args.requestId, profileId: profile._id, status: "rejected" };
   },
@@ -2210,6 +2222,9 @@ export const updateMemberVerificationStatus = mutation({
       reason,
       createdAt: now,
     });
+    if (nextStatus === "verified_member" || nextStatus === "rejected" || nextStatus === "banned") {
+      await resolveMemberReviewNotifications(ctx, args.profileId);
+    }
     if (nextStatus === "pending_review") {
       await notifyAdminPendingReview(ctx, args.profileId, row.displayName, String(auditId));
     }
@@ -2332,6 +2347,9 @@ export async function applyMemberVerificationAction(
     idempotencyKey: approval?.idempotencyKey,
     createdAt: now,
   });
+  if (nextStatus === "verified_member" || nextStatus === "rejected" || nextStatus === "banned") {
+    await resolveMemberReviewNotifications(ctx, args.profileId);
+  }
   if (nextStatus === "pending_review") {
     await notifyAdminPendingReview(ctx, args.profileId, row.displayName, String(auditId));
   }

@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../_generated/api";
 import schema from "../schema";
+import { createTestSuperadmin } from "../test_admin_helpers";
 import { convexModules } from "../test.setup";
 
 const ADMIN_TOKEN = "phase4a-admin-token-long-enough";
@@ -13,12 +14,7 @@ function createTest() {
 async function seedAdmin(t: ReturnType<typeof createTest>) {
   await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      expiresAt: now + 60_000,
-      createdAt: now,
-      label: "Phase 4A",
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Phase 4A", now });
   });
 }
 

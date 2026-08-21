@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BRANDED_TEAMS } from "../src/lib/branded-teams";
 import schema from "./schema";
 import { loadActiveTeamCatalog, planTeamCatalogSync } from "./teams";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "team-catalog-admin-token";
@@ -14,12 +15,7 @@ function createTest() {
 
 async function seedAdmin(t: ReturnType<typeof createTest>) {
   await t.run(async (ctx) => {
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Catalog Admin",
-      expiresAt: Date.now() + 60_000,
-      createdAt: Date.now(),
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Catalog Admin" });
   });
 }
 

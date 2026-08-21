@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../_generated/api";
 import schema from "../schema";
+import { createTestSuperadmin } from "../test_admin_helpers";
 import { convexModules } from "../test.setup";
 
 const ADMIN_AUTHORIZATION_ERROR = "Akses admin ditolak.";
@@ -100,12 +101,7 @@ async function seedPlayerHistory(t: ReturnType<typeof createTest>) {
       updatedAt: now,
       deterministicKey: "match-unrelated_nick_someone-else",
     });
-    await ctx.db.insert("adminSessions", {
-      token: VALID_ADMIN_TOKEN,
-      expiresAt: now + 60_000,
-      createdAt: now,
-      label: "Security test admin",
-    });
+    await createTestSuperadmin(ctx, VALID_ADMIN_TOKEN, { label: "Security test admin", now });
     await ctx.db.insert("adminSessions", {
       token: EXPIRED_ADMIN_TOKEN,
       expiresAt: now - 1,

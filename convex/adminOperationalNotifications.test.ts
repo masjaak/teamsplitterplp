@@ -53,7 +53,7 @@ async function seedAdmins(t: ReturnType<typeof createTest>) {
       adminId,
       role: "admin",
       status: "active",
-      permissions: [],
+      permissions: ["member_review"],
       createdAt: now,
       updatedAt: now,
     });
@@ -62,7 +62,7 @@ async function seedAdmins(t: ReturnType<typeof createTest>) {
       adminId: secondAdminId,
       role: "admin",
       status: "active",
-      permissions: [],
+      permissions: ["member_review"],
       createdAt: now,
       updatedAt: now,
     });
@@ -256,7 +256,13 @@ describe("admin operational notifications", () => {
       adminToken: ADMIN_TOKEN,
       paginationOpts: { numItems: 20, cursor: null },
     });
-    expect(inbox.page).toHaveLength(2);
+    expect(inbox.page).toHaveLength(1);
+    const history = await t.query(anyApi.notifications.listAdminMine, {
+      adminToken: ADMIN_TOKEN,
+      filter: "all",
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(history.page).toHaveLength(2);
     const rows = await t.run((ctx) =>
       ctx.db
         .query("userNotifications")

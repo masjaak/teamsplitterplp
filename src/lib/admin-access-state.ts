@@ -12,6 +12,15 @@ export type AdminAccessPageState =
   | "waiting"
   | "unauthorized";
 
+export function effectiveAdminRoleLabel(
+  access: AdminAccessSnapshot | null | undefined,
+): string {
+  if (access === undefined) return "Memuat…";
+  if (access?.role === "superadmin" && access.status === "active") return "Superadmin";
+  if (access?.role === "admin" && access.status === "active") return "Admin";
+  return "Akses tidak aktif";
+}
+
 export function resolveAdminAccessPageState(input: {
   loaded: boolean;
   access: AdminAccessSnapshot | null;

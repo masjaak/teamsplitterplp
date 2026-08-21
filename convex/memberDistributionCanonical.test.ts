@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "location-admin-token";
@@ -156,12 +157,7 @@ describe("canonical member distribution", () => {
     });
     await seedRows(t, [{ matchedProfileId: profileId, matchedClerkUserId: "approval-user" }]);
     const requestId = await t.run(async (ctx) => {
-      await ctx.db.insert("adminSessions", {
-        token: ADMIN_TOKEN,
-        label: "Location Admin",
-        expiresAt: Date.now() + 60_000,
-        createdAt: Date.now(),
-      });
+      await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Location Admin" });
       return await ctx.db.insert("profileUpdateRequests", {
         profileId,
         currentSnapshot: {},

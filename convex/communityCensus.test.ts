@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 import {
   buildCanonicalCommunityCensus,
@@ -333,12 +334,7 @@ function createTest() {
 
 async function seedAdmin(t: ReturnType<typeof createTest>, label?: string) {
   await t.run(async (ctx) => {
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      expiresAt: Date.now() + 60_000,
-      createdAt: Date.now(),
-      label,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label });
   });
 }
 

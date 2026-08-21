@@ -1144,6 +1144,7 @@ export default defineSchema({
     dedupeKey: v.optional(v.string()),
     createdAt: v.number(),
     readAt: v.optional(v.number()),
+    resolvedAt: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
     pushDeliveryStatus: v.optional(
       v.union(

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import schema from "./schema";
+import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 
 const ADMIN_TOKEN = "member-team-projection-admin";
@@ -20,12 +21,7 @@ function createTest() {
 async function seedFixture(t: ReturnType<typeof createTest>) {
   return await t.run(async (ctx) => {
     const now = Date.now();
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      label: "Member Team Projection QA",
-      expiresAt: now + 86_400_000,
-      createdAt: now,
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Member Team Projection QA", now });
     const roomId = await ctx.db.insert("rooms", {
       roomCode: "member-team-projection",
       title: "Member Team Projection",

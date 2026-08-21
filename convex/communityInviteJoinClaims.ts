@@ -11,6 +11,7 @@ import {
   createAdminOperationalNotifications,
   createNotification,
   notificationIsExpired,
+  resolveAdminOperationalNotifications,
 } from "./notifications";
 import { applyMemberVerificationAction, hasCompleteVerificationSubmission } from "./profiles";
 
@@ -602,6 +603,10 @@ export const confirmJoinClaim = mutation({
     await ctx.db.patch(profile._id, { alreadyJoinedCommunityGroup: "yes", updatedAt: now });
     const updated = (await ctx.db.get(claim._id))!;
     await appendClaimAudit(ctx, updated, "confirmed", "admin", admin.label);
+    await resolveAdminOperationalNotifications(ctx, {
+      sourceType: "join_claim",
+      sourceReference: String(claim._id),
+    });
     await notifyDecision(ctx, updated, "confirmed", profile);
     return claimProjection(updated);
   },
@@ -632,6 +637,10 @@ export const rejectJoinClaim = mutation({
     });
     const updated = (await ctx.db.get(claim._id))!;
     await appendClaimAudit(ctx, updated, "rejected", "admin", admin.label, reviewNote);
+    await resolveAdminOperationalNotifications(ctx, {
+      sourceType: "join_claim",
+      sourceReference: String(claim._id),
+    });
     await notifyDecision(ctx, updated, "rejected", profile);
     return claimProjection(updated);
   },
