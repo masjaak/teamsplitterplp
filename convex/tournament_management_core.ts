@@ -1,6 +1,6 @@
 import { buildDoubleEliminationStructure } from "./double_elim_builder";
 import { buildRoundRobinStructure } from "./round_robin_builder";
-import { distributeTeamsIntoGroups, generateRoundRobinPerGroup } from "./round_robin_grouped";
+import { distributeTeamsIntoGroups, resolveBalancedGroupSizes } from "./round_robin_grouped";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
 import { nextPow2, seedPositions } from "./seed_positions";
 
@@ -57,6 +57,7 @@ export type StageConfig = {
   advancement?: {
     mode: AdvancementMode;
     topN: number;
+    finalStageSize?: number;
   };
   seedingMethod?: SeedingMethod;
   thirdPlace?: boolean;
@@ -300,7 +301,7 @@ function stage(
 ): TournamentStagePlan {
   const label =
     type === "round_robin"
-      ? config.groupCount > 1
+      ? config.groupCount > 1 || config.balanced
         ? "Group Stage"
         : "Round Robin"
       : type === "single_elimination"
@@ -316,12 +317,25 @@ export function createPresetStages(
     topN?: number;
     bestOf?: number;
     advancementMode?: AdvancementMode;
+    finalStageSize?: number;
+    balanced?: boolean;
+    maxTeamsPerGroup?: number;
   } = {},
 ): TournamentStagePlan[] {
+  const balanced =
+    options.balanced ??
+    (options.groupCount === undefined &&
+      ["round_robin", "round_robin_to_single", "round_robin_to_double"].includes(preset));
   const groupCount =
-    options.groupCount ?? (preset === "group_to_single" || preset === "group_to_double" ? 2 : 1);
+    options.groupCount ??
+    (balanced || preset === "round_robin_balanced"
+      ? 1
+      : preset === "group_to_single" || preset === "group_to_double"
+        ? 2
+        : 1);
   const topN = options.topN ?? (preset === "round_robin_to_double" ? 4 : 2);
-  const advancementMode = options.advancementMode ?? (groupCount > 1 ? "per_group" : "overall");
+  const resolvedAdvancementMode =
+    options.advancementMode ?? (groupCount > 1 || balanced ? "per_group" : "overall");
   const bestOf = options.bestOf ?? 1;
   const elimination = (order: number, type: "single_elimination" | "double_elimination") =>
     stage(order, type, order === 1 ? "tournament" : "previous_stage", {
@@ -335,10 +349,13 @@ export function createPresetStages(
       ...defaultConfig(),
       groupCount,
       bestOf,
+      balanced: balanced || undefined,
+      maxTeamsPerGroup: balanced ? (options.maxTeamsPerGroup ?? 8) : undefined,
       advancement: followedByElimination
         ? {
-            mode: groupCount > 1 ? advancementMode : "overall",
+            mode: groupCount > 1 || balanced ? resolvedAdvancementMode : "overall",
             topN,
+            finalStageSize: options.finalStageSize,
           }
         : undefined,
     });
@@ -355,6 +372,7 @@ export function createPresetStages(
         stage(1, "round_robin", "tournament", {
           ...defaultConfig(),
           balanced: true,
+          maxTeamsPerGroup: options.maxTeamsPerGroup ?? 8,
           bestOf,
         }),
       ];
@@ -810,6 +828,15 @@ export function validateStagePlan(
       return { ok: false, reason: "Stage lanjutan harus berasal dari stage sebelumnya." };
     }
     const config = current.config;
+    const maxTeamsPerGroup = config.maxTeamsPerGroup ?? 8;
+    if (config.balanced && (!Number.isInteger(maxTeamsPerGroup) || maxTeamsPerGroup < 2)) {
+      return { ok: false, reason: "Maksimal team per group minimal 2." };
+    }
+    const balancedSizes =
+      config.balanced && hasEnoughParticipants
+        ? resolveBalancedGroupSizes(participantCount, maxTeamsPerGroup)
+        : [];
+    const effectiveGroupCount = balancedSizes.length || config.groupCount;
     if (!Number.isInteger(config.bestOf) || config.bestOf < 1 || config.bestOf % 2 === 0) {
       return { ok: false, reason: "Best-of harus bilangan ganjil positif." };
     }
@@ -825,7 +852,7 @@ export function validateStagePlan(
       !Number.isInteger(config.groupCount) ||
       config.groupCount < 1 ||
       (hasEnoughParticipants &&
-        (config.groupCount > participantCount || participantCount < config.groupCount * 2))
+        (effectiveGroupCount > participantCount || participantCount < effectiveGroupCount * 2))
     ) {
       return { ok: false, reason: "Setiap group membutuhkan minimal 2 participant." };
     }
@@ -837,17 +864,47 @@ export function validateStagePlan(
       if (!Number.isInteger(topN) || topN < 1) {
         return { ok: false, reason: "Jumlah qualifier harus bilangan positif." };
       }
-      if (mode === "overall" && config.groupCount > 1) {
+      if (mode === "overall" && effectiveGroupCount > 1) {
         return { ok: false, reason: "Top N Overall hanya tersedia untuk satu group." };
       }
-      const qualifierCount = mode === "per_group" ? topN * config.groupCount : topN;
-      if (hasEnoughParticipants && qualifierCount >= participantCount) {
+      const qualifierCount =
+        config.advancement.finalStageSize ??
+        (mode === "per_group" ? topN * effectiveGroupCount : topN);
+      if (
+        config.advancement.finalStageSize !== undefined &&
+        (!Number.isInteger(config.advancement.finalStageSize) ||
+          config.advancement.finalStageSize < 1 ||
+          (hasEnoughParticipants && config.advancement.finalStageSize > participantCount))
+      ) {
+        return { ok: false, reason: "Ukuran Final Stage tidak valid." };
+      }
+      if (
+        config.advancement.finalStageSize !== undefined &&
+        stages[index + 1]?.type === "double_elimination" &&
+        Math.log2(config.advancement.finalStageSize) % 1 !== 0
+      ) {
+        return { ok: false, reason: "Double Elimination membutuhkan ukuran bracket pangkat 2." };
+      }
+      if (
+        hasEnoughParticipants &&
+        config.advancement.finalStageSize === undefined &&
+        qualifierCount >= participantCount
+      ) {
         return { ok: false, reason: "Qualifier harus lebih sedikit dari participant stage." };
       }
       if (
         hasEnoughParticipants &&
         mode === "per_group" &&
-        topN > Math.floor(participantCount / config.groupCount)
+        topN >
+          Math.min(
+            ...(balancedSizes.length
+              ? balancedSizes
+              : [
+                  ...Array.from({ length: effectiveGroupCount }, () =>
+                    Math.floor(participantCount / effectiveGroupCount),
+                  ),
+                ]),
+          )
       ) {
         return { ok: false, reason: "Top N per group melebihi kapasitas group terkecil." };
       }
@@ -893,19 +950,52 @@ export function groupLabel(index: number): string {
   return label;
 }
 
+export function resolveQualifierSlots(groupSizes: number[], finalStageSize: number): number[] {
+  if (
+    groupSizes.length === 0 ||
+    groupSizes.some((size) => !Number.isInteger(size) || size < 0) ||
+    !Number.isInteger(finalStageSize) ||
+    finalStageSize < 1 ||
+    finalStageSize > groupSizes.reduce((sum, size) => sum + size, 0)
+  ) {
+    throw new Error("Ukuran qualifier group tidak valid.");
+  }
+  const slots = groupSizes.map(() => 0);
+  for (let remaining = finalStageSize; remaining > 0; remaining--) {
+    const candidate = slots
+      .map((slot, index) => ({ index, slot, size: groupSizes[index] }))
+      .filter(({ slot, size }) => slot < size)
+      .sort((a, b) => a.slot - b.slot || b.size - a.size || a.index - b.index)[0];
+    if (!candidate) throw new Error("Qualifier melebihi kapasitas group.");
+    slots[candidate.index]++;
+  }
+  return slots;
+}
+
 function distributeGroups(participants: TournamentParticipantInput[], groupCount: number) {
   const groups = Array.from({ length: groupCount }, (_, index) => ({
     name: groupLabel(index),
     participantIds: [] as string[],
   }));
+  const capacities = groups.map(
+    (_, index) =>
+      Math.floor(participants.length / groupCount) +
+      (index < participants.length % groupCount ? 1 : 0),
+  );
+  const path =
+    groupCount === 1
+      ? [0]
+      : [
+          ...Array.from({ length: groupCount }, (_, index) => index),
+          ...Array.from({ length: groupCount }, (_, index) => groupCount - index - 1),
+        ];
   let index = 0;
-  let direction = 1;
   for (const participant of sortedParticipants(participants)) {
-    groups[index].participantIds.push(participant.id);
-    if (groupCount === 1) continue;
-    if (direction === 1 && index === groupCount - 1) direction = -1;
-    else if (direction === -1 && index === 0) direction = 1;
-    else index += direction;
+    while (capacities[path[index]] === 0) index = (index + 1) % path.length;
+    const groupIndex = path[index];
+    groups[groupIndex].participantIds.push(participant.id);
+    capacities[groupIndex]--;
+    index = (index + 1) % path.length;
   }
   return groups;
 }
@@ -944,24 +1034,30 @@ export function buildStagePreview(
   if (stagePlan.type === "round_robin") {
     if (stagePlan.config.balanced) {
       const maxPerGroup = stagePlan.config.maxTeamsPerGroup ?? 8;
-      const teamNames = ordered.map((p) => p.id);
-      const groupArrays = distributeTeamsIntoGroups(teamNames, maxPerGroup);
-      const groupMatches = generateRoundRobinPerGroup(groupArrays);
-      const matches: StagePreviewMatch[] = groupMatches.map((gm) => ({
-        key: `g${gm.groupLabel}-m${gm.matchNumber}`,
-        group: gm.groupLabel,
-        section: "round_robin",
-        round: gm.round,
-        matchNumber: gm.matchNumber,
-        participantAId: gm.teamA,
-        participantBId: gm.teamB,
-        status: "scheduled",
-      }));
-      const groups = groupArrays.map((arr, i) => ({
-        name: i < "ABCDEFGHIJKLMNOPQRSTUVWXYZ".length ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i] : `Group ${i + 1}`,
-        participantIds: arr,
-      }));
-      const minGroupSize = Math.min(...groupArrays.map((g) => g.length));
+      const groupCount = resolveBalancedGroupSizes(ordered.length, maxPerGroup).length;
+      const groups =
+        persistedGroups(ordered, groupCount) ??
+        distributeTeamsIntoGroups(
+          ordered.map((participant) => participant.id),
+          maxPerGroup,
+        ).map((participantIds, index) => ({ name: groupLabel(index), participantIds }));
+      const matches: StagePreviewMatch[] = [];
+      let matchNumber = 1;
+      for (const group of groups) {
+        for (const match of buildRoundRobinStructure(group.participantIds).matches) {
+          matches.push({
+            key: `g${group.name}-m${match.matchNumber}`,
+            group: group.name,
+            section: "round_robin",
+            round: match.round,
+            matchNumber: matchNumber++,
+            participantAId: match.teamA,
+            participantBId: match.teamB,
+            status: "scheduled",
+          });
+        }
+      }
+      const minGroupSize = Math.min(...groups.map((group) => group.participantIds.length));
       return {
         matches,
         participantCount: ordered.length,
@@ -1336,7 +1432,10 @@ export function resolveMatchScheduleEditPolicy(input: {
     return { ok: false, reason: "Match sudah selesai. Jadwal sudah tidak bisa diubah." };
   }
   if (input.matchStatus !== "scheduled") {
-    return { ok: false, reason: `Status match '${input.matchStatus}' tidak mendukung penjadwalan.` };
+    return {
+      ok: false,
+      reason: `Status match '${input.matchStatus}' tidak mendukung penjadwalan.`,
+    };
   }
 
   if (input.requestedScheduledAt === null || input.requestedScheduledAt === undefined) {

@@ -50,6 +50,15 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("previewPermanentDelete");
   });
 
+  it("renders grouped Round Robin hierarchy and connected final-stage settings", () => {
+    expect(detail).toContain("const groupNames = [");
+    expect(detail).toContain("function StandingsTable");
+    expect(detail).toContain('{group ? `Group ${group}` : "Round Robin"}');
+    expect(detail).toContain("Ukuran Final Stage");
+    expect(detail).toContain("finalStageSize");
+    expect(detail).toContain("balancedGroups");
+  });
+
   it("exposes canonical Team Review search, roster expansion, and unassigned state", () => {
     expect(detail).toContain("expandedTeams");
     expect(detail).toContain("Cari team atau member");

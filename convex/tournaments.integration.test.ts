@@ -452,4 +452,137 @@ describe("tournament management server flow", () => {
       hybrid.matches.filter((match: any) => match.stageId === doubleElimination._id),
     ).toHaveLength(6);
   });
+
+  it("connects the balanced Round Robin preset to a qualified Single Elimination stage", async () => {
+    const t = createTest();
+    const seeded = await seedRoom(t);
+    const created = await t.mutation(anyApi.tournaments.create, {
+      adminToken: ADMIN_TOKEN,
+      roomId: seeded.roomId,
+      name: "Balanced Hybrid Advancement",
+      participantMode: "individual",
+      teamSize: 1,
+      formatPreset: "round_robin_to_single",
+    });
+    await t.mutation(anyApi.tournaments.syncParticipants, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      entries: seeded.playerIds.map((sourcePlayerId) => ({
+        sourcePlayerId,
+        status: "selected" as const,
+      })),
+    });
+    const format = await t.mutation(anyApi.tournaments.saveFormat, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      formatPreset: "round_robin_to_single",
+      groupCount: 1,
+      topN: 1,
+      finalStageSize: 4,
+      bestOf: 1,
+      seedingMethod: "standings",
+    });
+    const configured = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+    expect(configured.stages[0].config).toMatchObject({
+      balanced: true,
+      groupCount: 1,
+      advancement: { mode: "per_group", finalStageSize: 4 },
+    });
+    const roundRobin = configured.stages[0];
+    const roundRobinPreview = await t.query(anyApi.tournaments.previewStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: format.revision,
+    });
+    expect(roundRobinPreview.matches).toHaveLength(10);
+    await t.mutation(anyApi.tournaments.applyStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: format.revision,
+      previewToken: roundRobinPreview.previewToken,
+    });
+    for (const event of ["open_registration", "close_registration", "mark_ready"]) {
+      await t.mutation(anyApi.tournaments.transition, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: created.tournamentId,
+        event,
+      });
+    }
+    await t.mutation(anyApi.tournaments.publishStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: format.revision,
+    });
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    const active = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+    for (const match of active.matches.filter(
+      (candidate: any) => candidate.stageId === roundRobin._id,
+    )) {
+      const seedA =
+        active.participants.find((participant: any) => participant._id === match.participantAId)
+          ?.seed ?? 0;
+      const seedB =
+        active.participants.find((participant: any) => participant._id === match.participantBId)
+          ?.seed ?? 0;
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: match._id,
+        scoreA: seedA < seedB ? 1 : 0,
+        scoreB: seedB < seedA ? 1 : 0,
+      });
+    }
+    const completed = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+    const advancement = await t.query(anyApi.tournaments.previewAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: completed.tournament.revision,
+    });
+    expect(advancement).toMatchObject({
+      canAdvance: true,
+      requiredQualifierCount: 4,
+      qualifierSlotsByGroup: [{ group: "A", slots: 4 }],
+    });
+    const confirmed = await t.mutation(anyApi.tournaments.confirmAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: roundRobin._id,
+      expectedRevision: completed.tournament.revision,
+    });
+    const after = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+    });
+    const finalStage = after.stages[1];
+    expect(finalStage.participantIds.map(String)).toEqual(confirmed.qualifierIds);
+    const finalPreview = await t.query(anyApi.tournaments.previewStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: created.tournamentId,
+      stageId: finalStage._id,
+      expectedRevision: confirmed.revision,
+    });
+    expect(finalPreview).toMatchObject({ participantCount: 4, bracketSize: 4, byeCount: 0 });
+    expect(
+      finalPreview.matches
+        .filter((match: any) => match.round === 1)
+        .flatMap((match: any) => [match.participantAId, match.participantBId]),
+    ).toEqual(confirmed.qualifierIds);
+  });
 });

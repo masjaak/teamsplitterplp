@@ -19,6 +19,7 @@ import {
   resolveMatchScheduleEditPolicy,
   resolveTournamentTeamReadiness,
   resolveTournamentStartReadiness,
+  resolveQualifierSlots,
   projectTeamParticipantRows,
   resolveRoomTournamentEntrants,
   stablePreviewToken,
@@ -37,6 +38,7 @@ import {
   type TournamentStatus,
   type TournamentTeamReadiness,
 } from "./tournament_management_core";
+import { resolveBalancedGroupSizes } from "./round_robin_grouped";
 import { findBrandedTeamByName } from "../src/lib/branded-teams";
 import {
   COMPETITIVE_CORE_ROLES,
@@ -682,7 +684,7 @@ async function computeStageStandings(ctx: DbCtx, tournamentId: any, stage: any) 
     (match: any) => match.status === "finished",
   );
   const groups =
-    config.groupCount > 1
+    config.balanced || config.groupCount > 1
       ? [...new Set(participants.map((participant: any) => participant.group ?? "A"))]
       : ["overall"];
   const displayNameById = new Map(
@@ -2007,6 +2009,8 @@ export const saveFormat = mutation({
     seedingMethod: v.optional(v.string()),
     thirdPlace: v.optional(v.boolean()),
     finalBestOf: v.optional(v.number()),
+    finalStageSize: v.optional(v.number()),
+    maxTeamsPerGroup: v.optional(v.number()),
     customStages: v.optional(
       v.array(
         v.object({
@@ -2015,6 +2019,7 @@ export const saveFormat = mutation({
           topN: v.optional(v.number()),
           advancementMode: v.optional(v.string()),
           bestOf: v.number(),
+          finalStageSize: v.optional(v.number()),
         }),
       ),
     ),
@@ -2050,15 +2055,23 @@ export const saveFormat = mutation({
     if (!["standings", "snake", "manual"].includes(seedingMethod)) {
       throw new ConvexError("Seeding method tidak valid.");
     }
-    const advancementMode = args.advancementMode ?? (args.groupCount > 1 ? "per_group" : "overall");
+    const balancedPreset =
+      participants.length >= 2 &&
+      ["round_robin", "round_robin_to_single", "round_robin_to_double"].includes(formatPreset);
+    const advancementMode = balancedPreset
+      ? "per_group"
+      : (args.advancementMode ?? (args.groupCount > 1 ? "per_group" : "overall"));
     if (!["overall", "per_group"].includes(advancementMode)) {
       throw new ConvexError("Qualification mode tidak valid.");
     }
     let plans = createPresetStages(formatPreset, {
-      groupCount: args.groupCount,
+      groupCount: balancedPreset ? undefined : args.groupCount,
       topN: args.topN,
       bestOf: args.bestOf,
       advancementMode: advancementMode as "overall" | "per_group",
+      finalStageSize: args.finalStageSize,
+      balanced: balancedPreset ? true : undefined,
+      maxTeamsPerGroup: args.maxTeamsPerGroup,
     });
     if (formatPreset === "custom") {
       if (!args.customStages?.length) throw new ConvexError("Custom stages belum diisi.");
@@ -2076,6 +2089,7 @@ export const saveFormat = mutation({
               ? {
                   mode: input.advancementMode === "per_group" ? "per_group" : "overall",
                   topN: input.topN ?? 2,
+                  finalStageSize: input.finalStageSize,
                 }
               : undefined,
           seedingMethod: input.type === "round_robin" ? undefined : "standings",
@@ -2098,18 +2112,25 @@ export const saveFormat = mutation({
         } as TournamentStagePlan;
       });
     }
-    plans = plans.map((plan) => ({
-      ...plan,
-      config: {
+    plans = plans.map((plan) => {
+      const config = {
         ...plan.config,
+        groupCount:
+          plan.type === "round_robin" && plan.config.balanced && participants.length >= 2
+            ? resolveBalancedGroupSizes(
+                participants.length,
+                plan.config.maxTeamsPerGroup ?? args.maxTeamsPerGroup ?? 8,
+              ).length
+            : plan.config.groupCount,
         seedingMethod: plan.type === "round_robin" ? undefined : (seedingMethod as any),
         thirdPlace: plan.type === "single_elimination" ? Boolean(args.thirdPlace) : undefined,
         finalBestOf:
           plan.type === "single_elimination" || plan.type === "double_elimination"
             ? args.finalBestOf
             : undefined,
-      },
-    }));
+      };
+      return { ...plan, config };
+    });
     const validation = validateStagePlan(plans, participants.length, {
       allowUnselectedParticipants: participants.length < 2,
     });
@@ -2287,9 +2308,12 @@ export const updateGroupAssignments = mutation({
     );
     const expectedIds = new Set(participants.map((participant: any) => String(participant._id)));
     const assignedIds = args.assignments.map((assignment) => String(assignment.participantId));
-    const groupNames = new Set(
-      Array.from({ length: parseConfig(stage.config).groupCount }, (_, index) => groupLabel(index)),
-    );
+    const config = parseConfig(stage.config);
+    const groupCount =
+      config.balanced && participants.length >= 2
+        ? resolveBalancedGroupSizes(participants.length, config.maxTeamsPerGroup ?? 8).length
+        : config.groupCount;
+    const groupNames = new Set(Array.from({ length: groupCount }, (_, index) => groupLabel(index)));
     if (
       args.assignments.length !== participants.length ||
       new Set(assignedIds).size !== assignedIds.length ||
@@ -2307,6 +2331,12 @@ export const updateGroupAssignments = mutation({
     if ([...groupNames].some((group) => (counts.get(group) ?? 0) < 2)) {
       throw new ConvexError("Setiap group membutuhkan minimal 2 team.");
     }
+    if (
+      config.balanced &&
+      [...counts.values()].some((count) => count > (config.maxTeamsPerGroup ?? 8))
+    ) {
+      throw new ConvexError(`Group tidak boleh melebihi ${config.maxTeamsPerGroup ?? 8} team.`);
+    }
     const assignmentById = new Map(
       args.assignments.map((assignment) => [String(assignment.participantId), assignment.group]),
     );
@@ -2321,7 +2351,9 @@ export const updateGroupAssignments = mutation({
         "Team tidak dapat dipindahkan karena Stage 1 sudah memiliki hasil pertandingan.",
       );
     }
-    const scheduledMatches = existingMatches.filter((match: any) => match.scheduledAt !== undefined);
+    const scheduledMatches = existingMatches.filter(
+      (match: any) => match.scheduledAt !== undefined,
+    );
     if (scheduledMatches.length > 0 && !args.confirmScheduleLoss) {
       throw new ConvexError(
         `Jadwal ${scheduledMatches.length} match akan hilang. Konfirmasi untuk ubah pembagian grup.`,
@@ -2692,8 +2724,14 @@ export const updateMatchResult = mutation({
       };
     }
     if (!stage) throw new ConvexError("Stage match tidak ditemukan.");
-    if (typeof match.scheduledAt === "number" && match.scheduledAt > Date.now() && !args.confirmEarlyStart) {
-      throw new ConvexError("Jadwal match belum tiba. Konfirmasi untuk memasukkan hasil lebih awal.");
+    if (
+      typeof match.scheduledAt === "number" &&
+      match.scheduledAt > Date.now() &&
+      !args.confirmEarlyStart
+    ) {
+      throw new ConvexError(
+        "Jadwal match belum tiba. Konfirmasi untuk memasukkan hasil lebih awal.",
+      );
     }
     const capability = resolveMatchScoreCapability(tournament.status, stage.status, match);
     if (!capability.canEditScore) {
@@ -2995,13 +3033,24 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
     participants.map((participant: any) => [String(participant._id), participant.displayName]),
   );
   const groups =
-    config.advancement.mode === "per_group"
+    config.advancement.mode === "per_group" || config.balanced
       ? [...new Set(participants.map((participant: any) => participant.group ?? "A"))]
       : ["overall"];
+  const perGroup = groups[0] !== "overall";
+  const groupSizes = groups.map(
+    (group) =>
+      participants.filter((participant: any) => (participant.group ?? "A") === group).length,
+  );
+  const finalStageSize = config.advancement.finalStageSize;
+  const qualifierSlots = perGroup
+    ? finalStageSize !== undefined
+      ? resolveQualifierSlots(groupSizes, finalStageSize)
+      : groups.map(() => config.advancement!.topN)
+    : [config.advancement.topN];
   const standings: Array<any> = [];
   const qualifierIds: string[] = [];
   const unresolvedParticipantIds: string[] = [];
-  for (const group of groups) {
+  for (const [groupIndex, group] of groups.entries()) {
     const groupParticipants =
       group === "overall"
         ? participants
@@ -3023,7 +3072,7 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
         })),
       pointsWin: config.pointsWin,
       pointsLoss: config.pointsLoss,
-      topN: config.advancement.topN,
+      topN: qualifierSlots[groupIndex],
     });
     standings.push(
       ...ranked.standings.map((row) => ({
@@ -3040,10 +3089,12 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
     qualifierIds,
     unresolvedParticipantIds: [...new Set(unresolvedParticipantIds)],
     canAdvance: unresolvedParticipantIds.length === 0,
-    requiredQualifierCount:
-      config.advancement.mode === "per_group"
-        ? config.advancement.topN * config.groupCount
-        : config.advancement.topN,
+    requiredQualifierCount: finalStageSize ?? qualifierSlots.reduce((sum, slots) => sum + slots, 0),
+    qualifierSlots,
+    qualifierSlotsByGroup: groups.map((group, index) => ({
+      group: group === "overall" ? undefined : group,
+      slots: qualifierSlots[index],
+    })),
   };
 }
 
@@ -3114,7 +3165,7 @@ export const confirmAdvancement = mutation({
     if (chosen.some((id) => !sourceIds.has(id))) {
       throw new ConvexError("Qualifier bukan participant stage sumber.");
     }
-    if (parseConfig(stage.config).advancement?.mode === "per_group") {
+    if (preview.qualifierSlotsByGroup.some((entry: any) => entry.group !== undefined)) {
       const groupById = new Map(
         sourceParticipants.map((participant: any) => [
           String(participant._id),
@@ -3126,11 +3177,11 @@ export const confirmAdvancement = mutation({
         const group = groupById.get(id);
         counts.set(group ?? "", (counts.get(group ?? "") ?? 0) + 1);
       }
-      const expectedPerGroup = parseConfig(stage.config).advancement?.topN ?? 0;
-      const groups = new Set(
-        sourceParticipants.map((participant: any) => participant.group ?? "A"),
-      );
-      if ([...groups].some((group) => (counts.get(group) ?? 0) !== expectedPerGroup)) {
+      if (
+        preview.qualifierSlotsByGroup.some(
+          (entry: any) => (counts.get(entry.group) ?? 0) !== entry.slots,
+        )
+      ) {
         throw new ConvexError("Qualifier manual harus mengikuti jumlah Top N setiap group.");
       }
     }

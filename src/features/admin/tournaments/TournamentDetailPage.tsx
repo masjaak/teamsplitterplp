@@ -43,7 +43,13 @@ import { canRequestStagePreview } from "@/lib/tournament-format";
 import { buildTournamentTeamExportCsv } from "@/lib/tournament-participant-export";
 import { updatePlayer } from "@/lib/players";
 import { closeRegistration, openRegistration, rowToRoom } from "@/lib/rooms";
-import { isoToLocalInput, localInputToIso, epochToLocalInput, localInputToEpoch, formatEpochSchedule } from "@/lib/match-schedule";
+import {
+  isoToLocalInput,
+  localInputToIso,
+  epochToLocalInput,
+  localInputToEpoch,
+  formatEpochSchedule,
+} from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
@@ -118,10 +124,16 @@ type Stage = {
     bestOf: number;
     pointsWin: number;
     pointsLoss: number;
-    advancement?: { mode: "overall" | "per_group"; topN: number };
+    advancement?: {
+      mode: "overall" | "per_group";
+      topN: number;
+      finalStageSize?: number;
+    };
     seedingMethod?: string;
     thirdPlace?: boolean;
     finalBestOf?: number;
+    balanced?: boolean;
+    maxTeamsPerGroup?: number;
   };
 };
 
@@ -1424,6 +1436,7 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   );
   const [thirdPlace, setThirdPlace] = useState(initial?.thirdPlace ?? false);
   const [finalBestOf, setFinalBestOf] = useState(initial?.finalBestOf ?? initial?.bestOf ?? 1);
+  const [finalStageSize, setFinalStageSize] = useState(initial?.advancement?.finalStageSize ?? 0);
   const [customTypes, setCustomTypes] = useState<string[]>(data.stages.map((stage) => stage.type));
   const [preview, setPreview] = useState<any>(null);
   const [advancement, setAdvancement] = useState<any>(null);
@@ -1462,6 +1475,23 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
     preset.includes("_to_") ||
     preset.startsWith("group_") ||
     (preset === "custom" && customTypes.length > 1);
+  const balancedGroups =
+    preset === "round_robin" ||
+    preset === "round_robin_to_single" ||
+    preset === "round_robin_to_double" ||
+    preset === "round_robin_balanced" ||
+    Boolean(initial?.balanced);
+  const maxTeamsPerGroup = initial?.maxTeamsPerGroup ?? 8;
+  const derivedGroupCount =
+    balancedGroups && selectedCount >= 2
+      ? Math.ceil(selectedCount / maxTeamsPerGroup)
+      : Math.max(1, groupCount);
+  const effectiveAdvancementMode = balancedGroups ? "per_group" : advancementMode;
+  const finalStageOptions = Array.from({ length: 9 }, (_, index) => 2 ** (index + 1)).filter(
+    (size) => size <= selectedCount && (!preset.includes("to_double") || size >= 4),
+  );
+  const defaultFinalStageSize = finalStageOptions.includes(8) ? 8 : (finalStageOptions.at(-1) ?? 0);
+  const effectiveFinalStageSize = finalStageSize || defaultFinalStageSize;
   const persistedHasAdvancement = data.stages.some((stage) => stage.config.advancement);
   const persistedFingerprint = JSON.stringify({
     preset: data.tournament.formatPreset,
@@ -1480,13 +1510,14 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   });
   const draftFingerprint = JSON.stringify({
     preset,
-    groupCount,
+    groupCount: balancedGroups ? derivedGroupCount : groupCount,
     topN: draftHasAdvancement ? topN : undefined,
-    advancementMode: draftHasAdvancement ? advancementMode : undefined,
+    advancementMode: draftHasAdvancement ? effectiveAdvancementMode : undefined,
     bestOf,
     seedingMethod,
     thirdPlace,
     finalBestOf,
+    finalStageSize: draftHasAdvancement ? effectiveFinalStageSize : undefined,
     customTypes,
   });
   const formatDirty = draftFingerprint !== persistedFingerprint;
@@ -1510,20 +1541,19 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
     data.tournament.status === "ongoing" ||
     data.matches.some((match) => match.status === "finished") ||
     data.stages.some((stage) => ["active", "completed", "locked"].includes(stage.status));
-  const previewRounds: number[] = [
-    ...new Set<number>((preview?.matches ?? []).map((match: any) => Number(match.round))),
-  ];
   const groupSizes = Array.from(
-    { length: Math.max(1, groupCount) },
+    { length: Math.max(1, derivedGroupCount) },
     (_, index) =>
-      Math.floor(selectedCount / Math.max(1, groupCount)) +
-      (index < selectedCount % Math.max(1, groupCount) ? 1 : 0),
+      Math.floor(selectedCount / Math.max(1, derivedGroupCount)) +
+      (index < selectedCount % Math.max(1, derivedGroupCount) ? 1 : 0),
   );
   const expectedRoundRobinMatches = groupSizes.reduce(
     (total, size) => total + (size * (size - 1)) / 2,
     0,
   );
-  const expectedQualifierCount = advancementMode === "per_group" ? topN * groupCount : topN;
+  const expectedQualifierCount =
+    effectiveFinalStageSize ||
+    (effectiveAdvancementMode === "per_group" ? topN * derivedGroupCount : topN);
   const playoffSize =
     expectedQualifierCount > 0 ? 2 ** Math.ceil(Math.log2(expectedQualifierCount)) : 0;
   const expectedPlayoffByes = Math.max(0, playoffSize - expectedQualifierCount);
@@ -1532,14 +1562,14 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
       ? preview.groups
       : livePreview?.groups?.length
         ? livePreview.groups
-        : Array.from({ length: Math.max(1, groupCount) }, (_, index) => ({
+        : Array.from({ length: Math.max(1, derivedGroupCount) }, (_, index) => ({
             name: groupName(index),
             participantIds: selectedParticipants
               .filter((participant) => participant.group === groupName(index))
               .map((participant) => participant._id),
           }));
     return source;
-  }, [groupCount, livePreview, preview, selectedParticipants]);
+  }, [derivedGroupCount, livePreview, preview, selectedParticipants]);
   const groupEditStage = data.stages.find((stage) => stage.type === "round_robin");
   const groupAssignmentLabel =
     groupEditStage?.groupAssignmentSource === "admin"
@@ -1564,21 +1594,25 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
       await saveTournamentFormat({
         tournamentId: data.tournament._id,
         formatPreset: preset,
-        groupCount,
+        groupCount: derivedGroupCount,
         topN,
-        advancementMode,
+        advancementMode: effectiveAdvancementMode,
         bestOf,
         seedingMethod: seedingMethod as "standings" | "snake" | "manual",
         thirdPlace,
         finalBestOf,
+        finalStageSize: draftHasAdvancement ? effectiveFinalStageSize : undefined,
+        maxTeamsPerGroup: balancedGroups ? maxTeamsPerGroup : undefined,
         customStages:
           preset === "custom"
             ? customTypes.map((type, index) => ({
                 type,
-                groupCount: type === "round_robin" ? groupCount : 1,
+                groupCount: type === "round_robin" ? derivedGroupCount : 1,
                 topN: index < customTypes.length - 1 ? topN : undefined,
-                advancementMode: groupCount > 1 ? "per_group" : "overall",
+                advancementMode: derivedGroupCount > 1 ? "per_group" : "overall",
                 bestOf,
+                finalStageSize:
+                  index < customTypes.length - 1 ? effectiveFinalStageSize : undefined,
               }))
             : undefined,
       });
@@ -1784,8 +1818,8 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
             <Input
               type="number"
               min={1}
-              value={groupCount}
-              disabled={topologyLocked}
+              value={derivedGroupCount}
+              disabled={topologyLocked || balancedGroups}
               onChange={(event) => {
                 const next = Number(event.target.value);
                 setGroupCount(next);
@@ -1804,16 +1838,31 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
           </Field>
           <Field label="Qualification mode">
             <SoftSelect
-              value={advancementMode}
+              value={effectiveAdvancementMode}
               onValueChange={(value) => setAdvancementMode(value as "overall" | "per_group")}
-              disabled={topologyLocked}
+              disabled={topologyLocked || balancedGroups}
             >
               <SoftSelectItem value="per_group">Top N per group</SoftSelectItem>
-              <SoftSelectItem value="overall" disabled={groupCount > 1}>
-                Top N overall{groupCount > 1 ? " (1 group only)" : ""}
+              <SoftSelectItem value="overall" disabled={derivedGroupCount > 1}>
+                Top N overall{derivedGroupCount > 1 ? " (1 group only)" : ""}
               </SoftSelectItem>
             </SoftSelect>
           </Field>
+          {draftHasAdvancement && finalStageOptions.length > 0 && (
+            <Field label="Ukuran Final Stage">
+              <SoftSelect
+                value={String(effectiveFinalStageSize)}
+                onValueChange={(value) => setFinalStageSize(Number(value))}
+                disabled={topologyLocked}
+              >
+                {finalStageOptions.map((size) => (
+                  <SoftSelectItem key={size} value={String(size)}>
+                    Top {size}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </Field>
+          )}
           <Field label="Best-of">
             <Input
               type="number"
@@ -1859,18 +1908,28 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
         <div className="mt-4 rounded-xl bg-[var(--surface-frame)] p-4 text-sm">
           <p className="font-semibold">Format consequence</p>
           <p className="mt-1 text-[var(--ink-muted)]">
-            {selectedCount} team · {groupCount} grup · {groupSizes.join("/")} team/grup ·{" "}
+            {selectedCount} team · {derivedGroupCount} grup · {groupSizes.join("/")} team/grup ·{" "}
             {expectedRoundRobinMatches} pertandingan Round Robin ·{" "}
-            {advancementMode === "per_group" ? `Top ${topN}/grup` : `Top ${topN} overall`} →{" "}
-            {expectedQualifierCount} team playoff · {expectedPlayoffByes} BYE
+            {effectiveFinalStageSize
+              ? `Final Stage Top ${effectiveFinalStageSize}`
+              : effectiveAdvancementMode === "per_group"
+                ? `Top ${topN}/grup`
+                : `Top ${topN} overall`}{" "}
+            → {expectedQualifierCount} team playoff · {expectedPlayoffByes} BYE
           </p>
-          {groupCount === 1 && selectedCount >= 16 && (
+          {balancedGroups && selectedCount >= 2 && (
+            <p className="mt-2 text-[var(--ink-muted)]">
+              Distribusi otomatis seimbang, maksimal {maxTeamsPerGroup} team per group. Group dan
+              fixture Round Robin berdiri sendiri.
+            </p>
+          )}
+          {!balancedGroups && groupCount === 1 && selectedCount >= 16 && (
             <p className="mt-2 text-amber-700">
               {selectedCount} team dalam 1 grup akan menghasilkan {expectedRoundRobinMatches}{" "}
               pertandingan Round Robin.
             </p>
           )}
-          {selectedCount >= 8 && groupCount === 1 && (
+          {!balancedGroups && selectedCount >= 8 && groupCount === 1 && (
             <p className="mt-2 text-[var(--ink-muted)]">
               Rekomendasi: {Math.max(2, Math.ceil(selectedCount / 4))} grup × sekitar 4 team. Ini
               hanya rekomendasi; admin tetap dapat memilih konfigurasi lain.
@@ -1970,58 +2029,60 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
         ))}
       </section>
 
-      {groupEditStage && groupEditStage.config.groupCount > 1 && (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold">Group Review</h2>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                {groupAssignmentLabel}. Admin dapat memindahkan team sebelum Stage 1 memiliki hasil.
-              </p>
+      {groupEditStage &&
+        (groupEditStage.config.groupCount > 1 || groupEditStage.config.balanced) && (
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold">Group Review</h2>
+                <p className="mt-1 text-sm text-[var(--ink-muted)]">
+                  {groupAssignmentLabel}. Admin dapat memindahkan team sebelum Stage 1 memiliki
+                  hasil.
+                </p>
+              </div>
+              {groupEditLocked && <Badge variant="outline">Terkunci setelah hasil</Badge>}
             </div>
-            {groupEditLocked && <Badge variant="outline">Terkunci setelah hasil</Badge>}
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {groupPreview.map((group: any) => (
-              <article key={group.name} className="rounded-xl border border-[var(--line)] p-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold">Group {group.name}</h3>
-                  <span className="text-xs text-[var(--ink-muted)]">
-                    {group.participantIds.length} team
-                  </span>
-                </div>
-                <ul className="mt-3 space-y-2">
-                  {group.participantIds.map((participantId: string) => (
-                    <li
-                      key={participantId}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-frame)] px-2 py-2 text-sm"
-                    >
-                      <span className="min-w-0 truncate">
-                        {participantName(data, participantId)}
-                      </span>
-                      <select
-                        className="min-h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-xs"
-                        value={group.name}
-                        disabled={busy || groupEditLocked}
-                        aria-label={`Group ${participantName(data, participantId)}`}
-                        onChange={(event) =>
-                          void moveParticipant(participantId, event.target.value)
-                        }
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {groupPreview.map((group: any) => (
+                <article key={group.name} className="rounded-xl border border-[var(--line)] p-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold">Group {group.name}</h3>
+                    <span className="text-xs text-[var(--ink-muted)]">
+                      {group.participantIds.length} team
+                    </span>
+                  </div>
+                  <ul className="mt-3 space-y-2">
+                    {group.participantIds.map((participantId: string) => (
+                      <li
+                        key={participantId}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-frame)] px-2 py-2 text-sm"
                       >
-                        {groupPreview.map((option: any) => (
-                          <option key={option.name} value={option.name}>
-                            Group {option.name}
-                          </option>
-                        ))}
-                      </select>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+                        <span className="min-w-0 truncate">
+                          {participantName(data, participantId)}
+                        </span>
+                        <select
+                          className="min-h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-xs"
+                          value={group.name}
+                          disabled={busy || groupEditLocked}
+                          aria-label={`Group ${participantName(data, participantId)}`}
+                          onChange={(event) =>
+                            void moveParticipant(participantId, event.target.value)
+                          }
+                        >
+                          {groupPreview.map((option: any) => (
+                            <option key={option.name} value={option.name}>
+                              Group {option.name}
+                            </option>
+                          ))}
+                        </select>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="font-semibold">Stage Timeline</h2>
@@ -2130,30 +2191,67 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
           <div className="mt-4 overflow-x-auto">
             {stageToPreview?.type === "round_robin" ? (
               <div className="min-w-[680px] space-y-3">
-                {previewRounds.map((round) => (
-                  <section key={round} className="rounded-xl bg-[var(--surface-frame)] p-3">
-                    <h3 className="text-sm font-semibold">Round {round}</h3>
-                    <div className="mt-2 grid gap-2 lg:grid-cols-2">
-                      {preview.matches
-                        .filter((match: any) => match.round === round)
-                        .map((match: any) => (
-                          <div
-                            key={match.key}
-                            className="rounded-xl border border-[var(--line)] p-3 text-xs"
-                          >
-                            <p className="text-[var(--ink-muted)]">
-                              {match.group ? `Group ${match.group} · ` : ""}Match{" "}
-                              {match.matchNumber}
-                            </p>
-                            <p className="mt-2">
-                              {participantName(data, match.participantAId)} vs{" "}
-                              {participantName(data, match.participantBId)}
-                            </p>
+                {(preview.groups?.length
+                  ? preview.groups
+                  : [{ name: undefined, participantIds: [] }]
+                ).map((group: any) => {
+                  const groupMatches = group.name
+                    ? preview.matches.filter((match: any) => match.group === group.name)
+                    : preview.matches;
+                  const groupRounds = [
+                    ...new Set<number>(groupMatches.map((match: any) => Number(match.round))),
+                  ];
+                  return (
+                    <section
+                      key={group.name ?? "overall"}
+                      className="rounded-xl bg-[var(--surface-frame)] p-3"
+                    >
+                      {group.name && (
+                        <>
+                          <h3 className="text-sm font-semibold">Group {group.name}</h3>
+                          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                            {group.participantIds.length} team · {groupRounds.length} round
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                            {group.participantIds.map((participantId: string) => (
+                              <span
+                                key={participantId}
+                                className="rounded-lg border border-[var(--line)] px-2 py-1"
+                              >
+                                {participantName(data, participantId)}
+                              </span>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                      <div className="mt-3 space-y-2">
+                        {groupRounds.map((round) => (
+                          <div key={round} className="rounded-lg border border-[var(--line)] p-2">
+                            <h4 className="text-xs font-semibold">Round {round}</h4>
+                            <div className="mt-2 grid gap-2 lg:grid-cols-2">
+                              {groupMatches
+                                .filter((match: any) => match.round === round)
+                                .map((match: any) => (
+                                  <div
+                                    key={match.key}
+                                    className="rounded-lg border border-[var(--line)] p-2 text-xs"
+                                  >
+                                    <p className="text-[var(--ink-muted)]">
+                                      Match {match.matchNumber}
+                                    </p>
+                                    <p className="mt-1">
+                                      {participantName(data, match.participantAId)} vs{" "}
+                                      {participantName(data, match.participantBId)}
+                                    </p>
+                                  </div>
+                                ))}
+                            </div>
                           </div>
                         ))}
-                    </div>
-                  </section>
-                ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
             ) : (
               <div className="grid min-w-[680px] grid-cols-2 gap-2 lg:grid-cols-3">
@@ -2196,9 +2294,14 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
             <div className="mt-4">
               <p className="mb-3 rounded-xl bg-[var(--surface-frame)] p-3 text-sm font-semibold">
                 {advancement.requiredQualifierCount} Team Qualified ·{" "}
-                {completedRoundRobin.config.advancement?.mode === "per_group"
-                  ? `Top ${completedRoundRobin.config.advancement.topN} per group`
-                  : `Top ${completedRoundRobin.config.advancement?.topN} overall`}
+                {advancement.qualifierSlotsByGroup?.some((entry: any) => entry.group)
+                  ? advancement.qualifierSlotsByGroup
+                      .filter((entry: any) => entry.group)
+                      .map((entry: any) => `Group ${entry.group} Top ${entry.slots}`)
+                      .join(" · ")
+                  : completedRoundRobin.config.advancement?.mode === "per_group"
+                    ? `Top ${completedRoundRobin.config.advancement.topN} per group`
+                    : `Top ${completedRoundRobin.config.advancement?.topN} overall`}
               </p>
               {advancement.unresolvedParticipantIds.length > 0 && (
                 <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -2307,6 +2410,39 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   );
 }
 
+function StandingsTable({ rows }: { rows: TournamentData["standings"] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-[620px] text-left text-sm">
+        <thead>
+          <tr>
+            {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map((heading) => (
+              <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.group}-${row.participantId}`}>
+              <td className="px-3 py-2">{row.rank}</td>
+              <td className="px-3 py-2 font-semibold">{row.displayName}</td>
+              <td className="px-3 py-2">{row.group ?? "—"}</td>
+              <td className="px-3 py-2">{row.played}</td>
+              <td className="px-3 py-2">{row.wins}</td>
+              <td className="px-3 py-2">{row.losses}</td>
+              <td className="px-3 py-2">{row.points}</td>
+              <td className="px-3 py-2">{row.scoreDiff}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function MatchesTab({ data }: { data: TournamentData }) {
   const participants = new Map(
     data.participants.map((participant) => [participant._id, participant]),
@@ -2318,7 +2454,15 @@ function MatchesTab({ data }: { data: TournamentData }) {
           .filter((match) => match.stageId === stage._id)
           .sort((a, b) => a.round - b.round || a.matchNumber - b.matchNumber);
         const standings = data.standings.filter((row) => row.stageId === stage._id);
-        const rounds = [...new Set(matches.map((match) => match.round))];
+        const groupNames = [
+          ...new Set(
+            [...matches.map((match) => match.group), ...standings.map((row) => row.group)].filter(
+              (group): group is string => Boolean(group),
+            ),
+          ),
+        ].sort();
+        const rrGroups: Array<string | undefined> =
+          groupNames.length > 0 ? groupNames : [undefined];
         return (
           <section
             key={stage._id}
@@ -2331,41 +2475,7 @@ function MatchesTab({ data }: { data: TournamentData }) {
               </div>
               <Badge variant="outline">{label(stage.status)}</Badge>
             </div>
-            {standings.length > 0 && (
-              <div className="mt-4 overflow-x-auto">
-                <h3 className="mb-2 text-sm font-semibold">Standings</h3>
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead>
-                    <tr>
-                      {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
-                        (heading) => (
-                          <th
-                            key={heading}
-                            className="border-b border-[var(--line)] px-3 py-2 text-xs"
-                          >
-                            {heading}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {standings.map((row) => (
-                      <tr key={`${row.group}-${row.participantId}`}>
-                        <td className="px-3 py-2">{row.rank}</td>
-                        <td className="px-3 py-2 font-semibold">{row.displayName}</td>
-                        <td className="px-3 py-2">{row.group ?? "—"}</td>
-                        <td className="px-3 py-2">{row.played}</td>
-                        <td className="px-3 py-2">{row.wins}</td>
-                        <td className="px-3 py-2">{row.losses}</td>
-                        <td className="px-3 py-2">{row.points}</td>
-                        <td className="px-3 py-2">{row.scoreDiff}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {stage.type !== "round_robin" && <StandingsTable rows={standings} />}
             {matches.length === 0 ? (
               <p className="mt-4 text-sm text-[var(--ink-muted)]">
                 Belum ada production match. Buka Format & Bracket untuk preview dan apply.
@@ -2378,25 +2488,50 @@ function MatchesTab({ data }: { data: TournamentData }) {
                     menghasilkan {matches.length} pertandingan pada Single Round Robin.
                   </p>
                 )}
-                {rounds.map((round) => (
-                  <section key={round} className="rounded-xl bg-[var(--surface-frame)] p-3">
-                    <h3 className="text-sm font-semibold">Round {round}</h3>
-                    <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                      {matches
-                        .filter((match) => match.round === round)
-                        .map((match) => (
-                          <MatchCard
-                            key={match._id}
-                            match={match}
-                            participants={participants}
-                            stageType={stage.type}
-                            timezoneLabel={data.room.timezoneLabel}
-                            tournamentId={data.tournament._id}
-                          />
+                {rrGroups.map((group) => {
+                  const groupMatches = group
+                    ? matches.filter((match) => match.group === group)
+                    : matches.filter((match) => !match.group);
+                  const groupStandings = group
+                    ? standings.filter((row) => row.group === group)
+                    : standings.filter((row) => !row.group);
+                  const groupRounds = [...new Set(groupMatches.map((match) => match.round))];
+                  return (
+                    <section
+                      key={group ?? "overall"}
+                      className="rounded-xl bg-[var(--surface-frame)] p-3"
+                    >
+                      <h3 className="text-sm font-semibold">
+                        {group ? `Group ${group}` : "Round Robin"}
+                      </h3>
+                      <StandingsTable rows={groupStandings} />
+                      <div className="mt-4 space-y-3">
+                        {groupRounds.map((round) => (
+                          <section
+                            key={round}
+                            className="rounded-xl border border-[var(--line)] p-3"
+                          >
+                            <h4 className="text-sm font-semibold">Round {round}</h4>
+                            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                              {groupMatches
+                                .filter((match) => match.round === round)
+                                .map((match) => (
+                                  <MatchCard
+                                    key={match._id}
+                                    match={match}
+                                    participants={participants}
+                                    stageType={stage.type}
+                                    timezoneLabel={data.room.timezoneLabel}
+                                    tournamentId={data.tournament._id}
+                                  />
+                                ))}
+                            </div>
+                          </section>
                         ))}
-                    </div>
-                  </section>
-                ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
             ) : (
               <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -2437,7 +2572,9 @@ function MatchCard({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
-  const [scheduleInput, setScheduleInput] = useState(epochToLocalInput(match.scheduledAt, timezoneLabel));
+  const [scheduleInput, setScheduleInput] = useState(
+    epochToLocalInput(match.scheduledAt, timezoneLabel),
+  );
   const isFinished = match.status === "finished";
 
   useEffect(() => {
@@ -2553,7 +2690,9 @@ function MatchCard({
       </div>
       {match.scheduledAt && !showScheduleEditor && (
         <div className="mt-2 flex items-center gap-2 text-xs">
-          <span className="font-medium">{formatEpochSchedule(match.scheduledAt, timezoneLabel)}</span>
+          <span className="font-medium">
+            {formatEpochSchedule(match.scheduledAt, timezoneLabel)}
+          </span>
           {!isFinished && (
             <>
               <button

@@ -60,12 +60,15 @@ export async function saveTournamentFormat(input: {
   seedingMethod?: "standings" | "snake" | "manual";
   thirdPlace?: boolean;
   finalBestOf?: number;
+  finalStageSize?: number;
+  maxTeamsPerGroup?: number;
   customStages?: Array<{
     type: string;
     groupCount: number;
     topN?: number;
     advancementMode?: string;
     bestOf: number;
+    finalStageSize?: number;
   }>;
 }) {
   return await adminMutation(api.tournaments.saveFormat, {
@@ -186,7 +189,12 @@ export async function startTournamentStage(tournamentId: string, stageId: string
   });
 }
 
-export async function updateTournamentMatchResult(matchId: string, scoreA: number, scoreB: number, confirmEarlyStart?: boolean) {
+export async function updateTournamentMatchResult(
+  matchId: string,
+  scoreA: number,
+  scoreB: number,
+  confirmEarlyStart?: boolean,
+) {
   return await adminMutation(api.tournaments.updateMatchResult, {
     matchId: matchId as Id<"tournamentMatches">,
     scoreA,

@@ -6,6 +6,7 @@ import {
   isStageEditable,
   orderQualifierIds,
   rankRoundRobin,
+  resolveQualifierSlots,
   resolveTournamentTeamReadiness,
   suggestParticipantMode,
   tournamentTransition,
@@ -243,8 +244,44 @@ describe("format preset stage plans", () => {
     expect(validateStagePlan(stages, 17)).toEqual({ ok: true });
   });
 
+  it("builds the connected two-stage preset as balanced groups by default", () => {
+    const stages = createPresetStages("round_robin_to_single");
+    const preview = buildStagePreview(stages[0], participants(16));
+
+    expect(stages[0].config.balanced).toBe(true);
+    expect(preview.groups.map((group) => group.participantIds.length)).toEqual([8, 8]);
+    expect(preview.matches).toHaveLength(56);
+    for (const group of preview.groups) {
+      const groupMatches = preview.matches.filter((match) => match.group === group.name);
+      expect(new Set(groupMatches.map((match) => match.round)).size).toBe(7);
+      expect(
+        [...new Set(groupMatches.map((match) => match.round))].map(
+          (round) => groupMatches.filter((match) => match.round === round).length,
+        ),
+      ).toEqual([4, 4, 4, 4, 4, 4, 4]);
+    }
+    expect(
+      preview.groups.every((group) => {
+        const ids = new Set(group.participantIds);
+        return preview.matches
+          .filter((match) => match.group === group.name)
+          .every((match) => ids.has(match.participantAId!) && ids.has(match.participantBId!));
+      }),
+    ).toBe(true);
+  });
+
+  it("resolves balanced qualifier slots for an uneven three-group Final 8", () => {
+    const stages = createPresetStages("round_robin_to_single", {
+      finalStageSize: 8,
+    });
+
+    expect(stages[0].config.advancement?.finalStageSize).toBe(8);
+    expect(resolveQualifierSlots([6, 6, 5], 8)).toEqual([3, 3, 2]);
+    expect(validateStagePlan(stages, 17)).toEqual({ ok: true });
+  });
+
   it("rejects a hybrid plan that advances fewer than four participants into double elimination", () => {
-    const stages = createPresetStages("round_robin_to_double", { topN: 2 });
+    const stages = createPresetStages("round_robin_to_double", { groupCount: 1, topN: 2 });
     expect(validateStagePlan(stages, 12)).toMatchObject({
       ok: false,
       reason: expect.stringMatching(/minimal 4/i),
@@ -358,6 +395,40 @@ describe("stage preview is deterministic and non-mutating", () => {
     expect(buildStagePreview(stage[0], participants(32)).matches).toHaveLength(496);
   });
 
+  it("uses independent balanced groups for a default multi-group Round Robin", () => {
+    const stage = createPresetStages("round_robin")[0];
+    const preview = buildStagePreview(stage, participants(17));
+
+    expect(preview.groups.map((group) => group.participantIds.length)).toEqual([6, 6, 5]);
+    expect(preview.matches).toHaveLength(40);
+    expect(
+      preview.matches.every((match) => {
+        const owner = preview.groups.find((group) => group.name === match.group);
+        return (
+          owner?.participantIds.includes(match.participantAId!) &&
+          owner.participantIds.includes(match.participantBId!)
+        );
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    [8, [8]],
+    [9, [5, 4]],
+    [10, [5, 5]],
+    [15, [8, 7]],
+    [16, [8, 8]],
+    [17, [6, 6, 5]],
+    [18, [6, 6, 6]],
+    [20, [7, 7, 6]],
+    [24, [8, 8, 8]],
+    [25, [7, 6, 6, 6]],
+    [32, [8, 8, 8, 8]],
+  ] as const)("keeps canonical group distribution for %i teams", (count, sizes) => {
+    const preview = buildStagePreview(createPresetStages("round_robin")[0], participants(count));
+    expect(preview.groups.map((group) => group.participantIds.length)).toEqual(sizes);
+  });
+
   it("honors valid persisted group assignments instead of reshuffling them", () => {
     const stage = createPresetStages("group_to_single", { groupCount: 2, topN: 1 })[0];
     const input = participants(4).map((participant, index) => ({
@@ -448,6 +519,33 @@ describe("round-robin standings and advancement", () => {
       "b2",
     ]);
     expect(orderQualifierIds(qualifierIds, standings, "snake")).toEqual(["a1", "b1", "b2", "a2"]);
+  });
+
+  it("keeps final-stage opening pairs cross-group whenever the qualifier shape allows it", () => {
+    const standings = [
+      { participantId: "a1", group: "A", rank: 1 },
+      { participantId: "a2", group: "A", rank: 2 },
+      { participantId: "a3", group: "A", rank: 3 },
+      { participantId: "b1", group: "B", rank: 1 },
+      { participantId: "b2", group: "B", rank: 2 },
+      { participantId: "b3", group: "B", rank: 3 },
+      { participantId: "c1", group: "C", rank: 1 },
+      { participantId: "c2", group: "C", rank: 2 },
+    ];
+    const ordered = orderQualifierIds(
+      standings.map((row) => row.participantId),
+      standings,
+      "standings",
+    );
+    const groupById = new Map(standings.map((row) => [row.participantId, row.group]));
+
+    expect(ordered).toEqual(["a1", "b1", "c1", "a2", "b2", "c2", "a3", "b3"]);
+    expect(
+      Array.from(
+        { length: ordered.length / 2 },
+        (_, index) => groupById.get(ordered[index * 2]) === groupById.get(ordered[index * 2 + 1]),
+      ),
+    ).toEqual([false, false, false, false]);
   });
 
   it("uses head-to-head before score difference for a two-player points tie", () => {
@@ -556,9 +654,7 @@ describe("round_robin_balanced format", () => {
     expect(preview.matches.length).toBeGreaterThan(0);
     // No cross-group matches
     const groupByParticipant = new Map(
-      preview.groups.flatMap((g) =>
-        g.participantIds.map((id) => [id, g.name] as const),
-      ),
+      preview.groups.flatMap((g) => g.participantIds.map((id) => [id, g.name] as const)),
     );
     for (const match of preview.matches) {
       expect(groupByParticipant.get(match.participantAId!)).toBe(

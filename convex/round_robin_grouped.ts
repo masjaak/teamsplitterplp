@@ -42,18 +42,31 @@ export function resolveBalancedGroupSizes(
  * each group being an array of team names. The distribution follows
  * the same logic as resolveBalancedGroupSizes but assigns actual teams.
  *
- * Teams are assigned in order: first `remainder` groups get one extra.
+ * Teams follow deterministic serpentine seeding while target capacities keep
+ * the first `remainder` groups one team larger when a remainder exists.
  */
 export function distributeTeamsIntoGroups<T>(
   teams: readonly T[],
   maxPerGroup: number = DEFAULT_MAX_PER_GROUP,
 ): T[][] {
   const sizes = resolveBalancedGroupSizes(teams.length, maxPerGroup);
-  const groups: T[][] = [];
-  let offset = 0;
-  for (const size of sizes) {
-    groups.push(teams.slice(offset, offset + size));
-    offset += size;
+  const groups = sizes.map(() => [] as T[]);
+  const capacities = [...sizes];
+  const groupCount = groups.length;
+  const path =
+    groupCount === 1
+      ? [0]
+      : [
+          ...Array.from({ length: groupCount }, (_, index) => index),
+          ...Array.from({ length: groupCount }, (_, index) => groupCount - index - 1),
+        ];
+  let pathIndex = 0;
+  for (const team of teams) {
+    while (capacities[path[pathIndex]] === 0) pathIndex = (pathIndex + 1) % path.length;
+    const groupIndex = path[pathIndex];
+    groups[groupIndex].push(team);
+    capacities[groupIndex]--;
+    pathIndex = (pathIndex + 1) % path.length;
   }
   return groups;
 }
@@ -72,9 +85,7 @@ export type RoundRobinGroupMatch = {
  * circle-method builder from round_robin_builder.ts internally.
  * No cross-group matches.
  */
-export function generateRoundRobinPerGroup(
-  groups: string[][],
-): RoundRobinGroupMatch[] {
+export function generateRoundRobinPerGroup(groups: string[][]): RoundRobinGroupMatch[] {
   const allMatches: RoundRobinGroupMatch[] = [];
   let globalMatchNumber = 1;
 
