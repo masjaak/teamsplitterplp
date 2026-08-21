@@ -96,7 +96,8 @@ describe("final admin management UI contract", () => {
   });
 
   it("does not demote canonical access when an admin list read fails", () => {
-    expect(adminRouteSource).toContain("Promise.allSettled");
-    expect(adminRouteSource).not.toContain("Promise.all([listAdminAccess(), listAdminInvites()])");
+    expect(adminRouteSource).toContain("loadAdminList");
+    expect(adminRouteSource).toContain("adminListError");
+    expect(adminRouteSource).toContain("setAdminListError(true)");
   });
 });

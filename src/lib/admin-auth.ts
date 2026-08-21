@@ -183,6 +183,7 @@ export async function removeAdmin(id: string): Promise<void> {
 export type AdminAccess = {
   _id: string;
   adminId: string;
+  accessId?: string;
   username: string;
   label: string;
   role: string;

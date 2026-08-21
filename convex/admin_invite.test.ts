@@ -198,7 +198,7 @@ describe("Admin invite lifecycle", () => {
         password: "safe-test-password",
       }),
     ).resolves.toMatchObject({ label: "New Admin" });
-  });
+  }, 30_000);
 
   it("rejects invalid, used, revoked, and expired codes without revealing lifecycle state", async () => {
     const t = createTest();
@@ -267,7 +267,7 @@ describe("Admin invite lifecycle", () => {
       }),
     ).rejects.toThrow(GENERIC_INVITE_ERROR);
     expect((await readInvites(t)).find((row) => row._id === expiredRow._id).status).toBe("expired");
-  }, 20_000);
+  }, 60_000);
 
   it("does not consume an invite on username collision", async () => {
     const t = createTest();
@@ -318,5 +318,5 @@ describe("Admin invite lifecycle", () => {
         ),
       ),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 });

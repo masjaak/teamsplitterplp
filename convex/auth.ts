@@ -761,30 +761,45 @@ export const getCurrentAdminAccess = query({
 });
 
 /**
- * List all admin access records. Requires superadmin.
+ * Canonical Admin-management projection. Requires superadmin and includes
+ * legacy Admin accounts that do not have an adminAccess row yet.
  */
 export const listAdminAccess = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     const { requireSuperadmin } = await import("./admin_auth");
     await requireSuperadmin(ctx, adminToken);
-    const rows = await ctx.db.query("adminAccess").collect();
-    const results = [];
-    for (const row of rows) {
-      const admin = await ctx.db.get(row.adminId);
-      results.push({
-        _id: row._id,
-        adminId: row.adminId,
-        username: admin?.username ?? "unknown",
-        label: admin?.label ?? "unknown",
-        role: row.role,
-        status: row.status,
-        permissions: row.permissions,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      });
+    const [admins, accessRows] = await Promise.all([
+      ctx.db.query("admins").collect(),
+      ctx.db.query("adminAccess").collect(),
+    ]);
+    const accessByAdmin = new Map<string, (typeof accessRows)[number]>();
+    for (const row of accessRows) {
+      const key = String(row.adminId);
+      if (accessByAdmin.has(key)) {
+        throw new ConvexError("Data akses Admin duplikat.");
+      }
+      accessByAdmin.set(key, row);
     }
-    return results;
+
+    return admins
+      .map((admin) => {
+        const access = accessByAdmin.get(String(admin._id));
+        return {
+          _id: admin._id,
+          adminId: admin._id,
+          accessId: access?._id,
+          username: admin.username,
+          label: admin.label,
+          lastLoginAt: admin.lastLoginAt,
+          role: access?.role ?? "admin",
+          status: access?.status ?? "unconfigured",
+          permissions: access?.permissions ?? [],
+          createdAt: access?.createdAt ?? admin.createdAt ?? 0,
+          updatedAt: access?.updatedAt ?? admin.createdAt ?? 0,
+        };
+      })
+      .sort((a, b) => a.username.localeCompare(b.username));
   },
 });
 
