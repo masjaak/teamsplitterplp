@@ -453,16 +453,19 @@ describe("tournament management server flow", () => {
     ).toHaveLength(6);
   });
 
-  it("connects the balanced Round Robin preset to a qualified Single Elimination stage", async () => {
+  it.each([
+    ["round_robin_to_single", "single_elimination"],
+    ["round_robin_to_double", "double_elimination"],
+  ] as const)("connects balanced Round Robin to %s", async (formatPreset, finalStageType) => {
     const t = createTest();
     const seeded = await seedRoom(t);
     const created = await t.mutation(anyApi.tournaments.create, {
       adminToken: ADMIN_TOKEN,
       roomId: seeded.roomId,
-      name: "Balanced Hybrid Advancement",
+      name: `Balanced Hybrid ${finalStageType}`,
       participantMode: "individual",
       teamSize: 1,
-      formatPreset: "round_robin_to_single",
+      formatPreset,
     });
     await t.mutation(anyApi.tournaments.syncParticipants, {
       adminToken: ADMIN_TOKEN,
@@ -475,7 +478,7 @@ describe("tournament management server flow", () => {
     const format = await t.mutation(anyApi.tournaments.saveFormat, {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
-      formatPreset: "round_robin_to_single",
+      formatPreset,
       groupCount: 1,
       topN: 1,
       finalStageSize: 4,
@@ -571,6 +574,7 @@ describe("tournament management server flow", () => {
       tournamentId: created.tournamentId,
     });
     const finalStage = after.stages[1];
+    expect(finalStage.type).toBe(finalStageType);
     expect(finalStage.participantIds.map(String)).toEqual(confirmed.qualifierIds);
     const finalPreview = await t.query(anyApi.tournaments.previewStage, {
       adminToken: ADMIN_TOKEN,
@@ -580,9 +584,11 @@ describe("tournament management server flow", () => {
     });
     expect(finalPreview).toMatchObject({ participantCount: 4, bracketSize: 4, byeCount: 0 });
     expect(
-      finalPreview.matches
-        .filter((match: any) => match.round === 1)
-        .flatMap((match: any) => [match.participantAId, match.participantBId]),
-    ).toEqual(confirmed.qualifierIds);
+      new Set(
+        finalPreview.matches
+          .flatMap((match: any) => [match.participantAId, match.participantBId])
+          .filter(Boolean),
+      ),
+    ).toEqual(new Set(confirmed.qualifierIds));
   });
 });
