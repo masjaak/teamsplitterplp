@@ -1261,3 +1261,59 @@ export function decideStageApply(input: {
 export function suggestParticipantMode(input: { detectedTeamCount: number }): ParticipantMode {
   return input.detectedTeamCount >= 2 ? "team" : "individual";
 }
+
+// ---------------------------------------------------------------------------
+// Per-match scheduling policy (pure).
+//
+// The canonical tournamentMatches.scheduledAt stores an optional ms epoch.
+// Editing reuse is purely declarative here so the server mutation and any
+// future consumer agree on one verdict, and so the rule table is testable:
+//   A. unscheduled unfinished match  → may be scheduled
+//   B. scheduled unfinished match    → may be rescheduled
+//   C. scheduled unfinished match    → may be cleared (explicit null)
+//   D. finished match                → schedule is historical; no edit
+//   E. past timestamp (unfinished)   → allowed but requires confirmation
+//   F. future timestamp              → allowed, no confirmation
+//   G. no current schedule + clear   → noop (never stores undefined/0 as a value)
+//   H. unknown/bye lifecycle         → denied (valid at match existence time)
+// Results never touch the schedule; continuing a match resolves participants
+// but leaves scheduledAt alone.
+// ---------------------------------------------------------------------------
+
+export type MatchScheduleVerdict =
+  | { ok: true; action: "set" | "clear" | "noop"; requiresPastConfirmation: boolean }
+  | { ok: false; reason: string };
+
+export function resolveMatchScheduleEditPolicy(input: {
+  matchStatus: string;
+  requestedScheduledAt: number | null;
+  currentScheduledAt?: number;
+  now: number;
+}): MatchScheduleVerdict {
+  if (input.matchStatus === "finished") {
+    return { ok: false, reason: "Match sudah selesai. Jadwal sudah tidak bisa diubah." };
+  }
+  if (input.matchStatus !== "scheduled") {
+    return { ok: false, reason: `Status match '${input.matchStatus}' tidak mendukung penjadwalan.` };
+  }
+
+  if (input.requestedScheduledAt === null || input.requestedScheduledAt === undefined) {
+    return currentScheduledAtPresent(input.currentScheduledAt)
+      ? { ok: true, action: "clear", requiresPastConfirmation: false }
+      : { ok: true, action: "noop", requiresPastConfirmation: false };
+  }
+
+  if (input.requestedScheduledAt === input.currentScheduledAt) {
+    return { ok: true, action: "noop", requiresPastConfirmation: false };
+  }
+
+  return {
+    ok: true,
+    action: "set",
+    requiresPastConfirmation: input.requestedScheduledAt < input.now,
+  };
+
+  function currentScheduledAtPresent(value: number | undefined): boolean {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+}

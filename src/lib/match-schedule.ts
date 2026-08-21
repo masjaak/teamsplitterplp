@@ -58,6 +58,36 @@ export function localInputToIso(local: string, tz: string | undefined): string {
   return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
+// ---------------------------------------------------------------------------
+// Tournament per-match scheduling (storage unit: epoch milliseconds).
+// The tournamentMatches.scheduledAt field stores an ms epoch. These helpers
+// bridge it to/from the ISO-based fixed-offset helpers above without ever
+// depending on the browser's timezone.
+// ---------------------------------------------------------------------------
+
+/** Epoch ms → "YYYY-MM-DDTHH:MM" (local wall-clock in the room's tz). "" if absent. */
+export function epochToLocalInput(epochMs: number | undefined | null, tz: string | undefined): string {
+  if (epochMs === undefined || epochMs === null) return "";
+  const iso = new Date(epochMs).toISOString();
+  return isoToLocalInput(iso, tz);
+}
+
+/** "YYYY-MM-DDTHH:MM" (room tz local) → epoch ms. null if empty/invalid. */
+export function localInputToEpoch(local: string, tz: string | undefined): number | null {
+  if (!local) return null;
+  const iso = localInputToIso(local, tz);
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Epoch ms → "Kamis, 21 Agu · 21.00 WIB" (wall-clock in room tz). "" if absent. */
+export function formatEpochSchedule(epochMs: number | undefined | null, tz: string | undefined): string {
+  if (epochMs === undefined || epochMs === null) return "";
+  const iso = new Date(epochMs).toISOString();
+  return formatMatchSchedule(iso, tz);
+}
+
 export interface AutoScheduleParams {
   /** First day's start, "YYYY-MM-DDTHH:MM" (local in room tz). */
   startLocal: string;

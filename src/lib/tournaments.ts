@@ -186,11 +186,12 @@ export async function startTournamentStage(tournamentId: string, stageId: string
   });
 }
 
-export async function updateTournamentMatchResult(matchId: string, scoreA: number, scoreB: number) {
+export async function updateTournamentMatchResult(matchId: string, scoreA: number, scoreB: number, confirmEarlyStart?: boolean) {
   return await adminMutation(api.tournaments.updateMatchResult, {
     matchId: matchId as Id<"tournamentMatches">,
     scoreA,
     scoreB,
+    confirmEarlyStart,
   });
 }
 
@@ -266,5 +267,33 @@ export async function repairTournamentStage(
     tournamentId: tournamentId as Id<"tournaments">,
     stageId: stageId as Id<"tournamentStages">,
     dryRun,
+  });
+}
+
+export async function setTournamentMatchSchedule(input: {
+  tournamentId: string;
+  matchId: string;
+  scheduledAt: number | null;
+  confirmPast?: boolean;
+}) {
+  return await adminMutation(anyApi.tournaments.setTournamentMatchSchedule, {
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    matchId: input.matchId as Id<"tournamentMatches">,
+    scheduledAt: input.scheduledAt,
+    confirmPast: input.confirmPast,
+  });
+}
+
+export async function updateTournamentMatchResultWithConfirm(
+  matchId: string,
+  scoreA: number,
+  scoreB: number,
+  confirmEarlyStart?: boolean,
+) {
+  return await adminMutation(api.tournaments.updateMatchResult, {
+    matchId: matchId as Id<"tournamentMatches">,
+    scoreA,
+    scoreB,
+    confirmEarlyStart,
   });
 }

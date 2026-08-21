@@ -16,6 +16,7 @@ import {
   orderQualifierIds,
   rankRoundRobin,
   resolveMatchScoreCapability,
+  resolveMatchScheduleEditPolicy,
   resolveTournamentTeamReadiness,
   resolveTournamentStartReadiness,
   projectTeamParticipantRows,
@@ -799,6 +800,7 @@ async function publicProjection(ctx: DbCtx, tournament: any) {
       scoreB: match.scoreB,
       winnerParticipantId: match.winnerParticipantId,
       status: match.status,
+      scheduledAt: match.scheduledAt,
       bestOf: match.bestOf,
     })),
     standings,
@@ -2015,6 +2017,7 @@ export const saveFormat = mutation({
         }),
       ),
     ),
+    confirmScheduleLoss: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -2115,6 +2118,14 @@ export const saveFormat = mutation({
     );
     if (serialized === currentSerialized && tournament.formatPreset === formatPreset) {
       return { revision: tournament.revision, changed: false };
+    }
+    if (
+      currentMatches.some((match: any) => match.scheduledAt !== undefined) &&
+      !args.confirmScheduleLoss
+    ) {
+      throw new ConvexError(
+        `Jadwal ${currentMatches.filter((m: any) => m.scheduledAt !== undefined).length} match akan hilang. Konfirmasi untuk ganti format.`,
+      );
     }
     for (const match of currentMatches) await ctx.db.delete(match._id);
     for (const current of currentStages) await ctx.db.delete(current._id);
@@ -2252,6 +2263,7 @@ export const updateGroupAssignments = mutation({
         group: v.string(),
       }),
     ),
+    confirmScheduleLoss: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -2305,6 +2317,12 @@ export const updateGroupAssignments = mutation({
     if (existingMatches.some(hasCompetitiveResult)) {
       throw new ConvexError(
         "Team tidak dapat dipindahkan karena Stage 1 sudah memiliki hasil pertandingan.",
+      );
+    }
+    const scheduledMatches = existingMatches.filter((match: any) => match.scheduledAt !== undefined);
+    if (scheduledMatches.length > 0 && !args.confirmScheduleLoss) {
+      throw new ConvexError(
+        `Jadwal ${scheduledMatches.length} match akan hilang. Konfirmasi untuk ubah pembagian grup.`,
       );
     }
     const now = Date.now();
@@ -2651,6 +2669,7 @@ export const updateMatchResult = mutation({
     matchId: v.id("tournamentMatches"),
     scoreA: v.number(),
     scoreB: v.number(),
+    confirmEarlyStart: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const session = await requireAdmin(ctx, args.adminToken);
@@ -2670,6 +2689,9 @@ export const updateMatchResult = mutation({
       };
     }
     if (!stage) throw new ConvexError("Stage match tidak ditemukan.");
+    if (typeof match.scheduledAt === "number" && match.scheduledAt > Date.now() && !args.confirmEarlyStart) {
+      throw new ConvexError("Jadwal match belum tiba. Konfirmasi untuk memasukkan hasil lebih awal.");
+    }
     const capability = resolveMatchScoreCapability(tournament.status, stage.status, match);
     if (!capability.canEditScore) {
       throw new ConvexError(capability.reason ?? "Score match belum dapat diubah.");
@@ -2730,6 +2752,55 @@ export const updateMatchResult = mutation({
       idempotent: false,
       winnerParticipantId,
     };
+  },
+});
+
+export const setTournamentMatchSchedule = mutation({
+  args: {
+    adminToken: v.string(),
+    tournamentId: v.id("tournaments"),
+    matchId: v.id("tournamentMatches"),
+    scheduledAt: v.union(v.number(), v.null()),
+    confirmPast: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const session = await requireAdmin(ctx, args.adminToken);
+    const match = await ctx.db.get(args.matchId);
+    if (!match || match.tournamentId !== args.tournamentId) {
+      throw new ConvexError("Match tidak ditemukan.");
+    }
+    const tournament = await getTournament(ctx, match.tournamentId);
+    if (!tournament) throw new ConvexError("Tournament tidak ditemukan.");
+    const verdict = resolveMatchScheduleEditPolicy({
+      matchStatus: match.status,
+      requestedScheduledAt: args.scheduledAt,
+      currentScheduledAt: match.scheduledAt,
+      now: Date.now(),
+    });
+    if (!verdict.ok) throw new ConvexError(verdict.reason);
+    if (verdict.requiresPastConfirmation && !args.confirmPast) {
+      throw new ConvexError("Waktu yang dipilih sudah lewat. Konfirmasi untuk melanjutkan.");
+    }
+    if (verdict.action === "noop") {
+      return { updated: false, match: false, action: verdict.action };
+    }
+    const before = match.scheduledAt;
+    const after = verdict.action === "clear" ? undefined : args.scheduledAt;
+    const now = Date.now();
+    await ctx.db.patch(match._id, {
+      scheduledAt: after as number | undefined,
+      updatedAt: now,
+    });
+    const actor = await canonicalActor(ctx, session);
+    await writeAudit(ctx, {
+      roomId: tournament.roomId,
+      tournamentId: tournament._id,
+      actor,
+      action: "tournament.match_schedule.update",
+      before: before !== undefined ? String(before) : undefined,
+      after: after !== undefined ? String(after) : undefined,
+    });
+    return { updated: true, match: match._id, action: verdict.action };
   },
 });
 
@@ -3549,6 +3620,7 @@ export const repairStage = mutation({
       participantIds: stage.participantIds?.length ?? 0,
       matchCount: stageMatches.length,
       completedMatchCount: completedMatches.length,
+      scheduledMatchCount: stageMatches.filter((m: any) => m.scheduledAt !== undefined).length,
       configuredQualifierCount: config.advancement?.topN ?? 0,
       repairAction: "none" as string,
     };

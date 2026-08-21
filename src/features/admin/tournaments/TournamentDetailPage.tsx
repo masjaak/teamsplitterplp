@@ -43,7 +43,7 @@ import { canRequestStagePreview } from "@/lib/tournament-format";
 import { buildTournamentTeamExportCsv } from "@/lib/tournament-participant-export";
 import { updatePlayer } from "@/lib/players";
 import { closeRegistration, openRegistration, rowToRoom } from "@/lib/rooms";
-import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
+import { isoToLocalInput, localInputToIso, epochToLocalInput, localInputToEpoch, formatEpochSchedule } from "@/lib/match-schedule";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
@@ -55,6 +55,7 @@ import {
   previewTournamentStage,
   publishTournamentStage,
   saveTournamentFormat,
+  setTournamentMatchSchedule,
   startTournamentStage,
   syncTournamentParticipants,
   transitionTournament,
@@ -139,6 +140,7 @@ type TournamentMatch = {
   winnerParticipantId?: string;
   status: "scheduled" | "finished" | "bye";
   bestOf: number;
+  scheduledAt?: number;
   scoreCapability: {
     canEditScore: boolean;
     canCorrectScore: boolean;
@@ -2388,6 +2390,8 @@ function MatchesTab({ data }: { data: TournamentData }) {
                             match={match}
                             participants={participants}
                             stageType={stage.type}
+                            timezoneLabel={data.room.timezoneLabel}
+                            tournamentId={data.tournament._id}
                           />
                         ))}
                     </div>
@@ -2402,6 +2406,8 @@ function MatchesTab({ data }: { data: TournamentData }) {
                     match={match}
                     participants={participants}
                     stageType={stage.type}
+                    timezoneLabel={data.room.timezoneLabel}
+                    tournamentId={data.tournament._id}
                   />
                 ))}
               </div>
@@ -2417,15 +2423,21 @@ function MatchCard({
   match,
   participants,
   stageType,
+  timezoneLabel,
+  tournamentId,
 }: {
   match: TournamentMatch;
   participants: Map<string, Participant>;
   stageType: Stage["type"];
+  timezoneLabel?: string;
+  tournamentId: string;
 }) {
   const [scoreA, setScoreA] = useState(match.scoreA ?? 0);
   const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+  const [scheduleInput, setScheduleInput] = useState(epochToLocalInput(match.scheduledAt, timezoneLabel));
   const isFinished = match.status === "finished";
 
   useEffect(() => {
@@ -2434,6 +2446,50 @@ function MatchCard({
       setScoreB(match.scoreB ?? 0);
     }
   }, [editing, match.scoreA, match.scoreB]);
+
+  async function saveSchedule() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const epoch = scheduleInput ? localInputToEpoch(scheduleInput, timezoneLabel) : null;
+      if (epoch !== null && epoch < Date.now()) {
+        if (!window.confirm("Waktu yang dipilih sudah lewat. Tetapkan jadwal ini?")) {
+          setBusy(false);
+          return;
+        }
+      }
+      await setTournamentMatchSchedule({
+        tournamentId,
+        matchId: match._id,
+        scheduledAt: epoch,
+      });
+      setShowScheduleEditor(false);
+      toast.success("Jadwal match disimpan.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menyimpan jadwal match."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearSchedule() {
+    if (busy) return;
+    if (!window.confirm("Hapus jadwal match ini?")) return;
+    setBusy(true);
+    try {
+      await setTournamentMatchSchedule({
+        tournamentId,
+        matchId: match._id,
+        scheduledAt: null,
+      });
+      setShowScheduleEditor(false);
+      toast.success("Jadwal match dihapus.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus jadwal match."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function cancelEdit() {
     setScoreA(match.scoreA ?? 0);
@@ -2495,6 +2551,67 @@ function MatchCard({
         </span>
         <Badge variant="outline">{label(match.status)}</Badge>
       </div>
+      {match.scheduledAt && !showScheduleEditor && (
+        <div className="mt-2 flex items-center gap-2 text-xs">
+          <span className="font-medium">{formatEpochSchedule(match.scheduledAt, timezoneLabel)}</span>
+          {!isFinished && (
+            <>
+              <button
+                type="button"
+                className="text-[var(--accent)] hover:underline"
+                onClick={() => setShowScheduleEditor(true)}
+              >
+                Ubah Jadwal
+              </button>
+              <span className="text-[var(--ink-muted)]">·</span>
+              <button
+                type="button"
+                className="text-red-500 hover:underline"
+                onClick={clearSchedule}
+                disabled={busy}
+              >
+                Hapus Jadwal
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {!match.scheduledAt && !showScheduleEditor && !isFinished && (
+        <button
+          type="button"
+          className="mt-2 text-xs text-[var(--accent)] hover:underline"
+          onClick={() => setShowScheduleEditor(true)}
+        >
+          Atur Jadwal
+        </button>
+      )}
+      {showScheduleEditor && (
+        <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-3 space-y-2">
+          <Label className="text-xs">Jadwal Match ({timezoneLabel})</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              type="datetime-local"
+              value={scheduleInput}
+              onChange={(event) => setScheduleInput(event.target.value)}
+              className="flex-1"
+            />
+            <Button size="sm" onClick={saveSchedule} disabled={busy}>
+              {busy ? "Menyimpan…" : "Simpan"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setShowScheduleEditor(false);
+                setScheduleInput(epochToLocalInput(match.scheduledAt, timezoneLabel));
+              }}
+              disabled={busy}
+            >
+              Batal
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
         <span className="truncate font-semibold">
           {participants.get(match.participantAId ?? "")?.displayName ?? "TBD / BYE"}

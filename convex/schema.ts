@@ -286,6 +286,7 @@ export default defineSchema({
     winnerParticipantId: v.optional(v.id("tournamentParticipants")),
     loserParticipantId: v.optional(v.id("tournamentParticipants")),
     status: v.string(), // "scheduled" | "finished" | "bye"
+    scheduledAt: v.optional(v.number()), // ms epoch; owned by tournamentMatches, edited by admins
     nextMatchKey: v.optional(v.string()),
     nextSlot: v.optional(v.string()),
     loserNextMatchKey: v.optional(v.string()),

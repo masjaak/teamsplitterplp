@@ -203,4 +203,72 @@ describe("Hermes tournament read model", () => {
       else process.env.HERMES_HEARTBEAT_SECRET = previous;
     }
   });
+
+  it("reads scheduledAt as ISO from canonical match rows", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t, "scheduled-canonical");
+    const scheduledEpoch = new Date("2026-08-20T19:00:00.000Z").getTime();
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      const tournamentId = await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Scheduled Tournament",
+        participantMode: "individual",
+        teamSize: 1,
+        formatPreset: "single_elimination",
+        status: "ongoing",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "test",
+        updatedBy: "test",
+      });
+      const stageId = await ctx.db.insert("tournamentStages", {
+        tournamentId,
+        order: 1,
+        type: "single_elimination",
+        name: "Round 1",
+        status: "published",
+        config: "{}",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const participantId = await ctx.db.insert("tournamentParticipants", {
+        tournamentId,
+        sourceType: "player",
+        displayName: "Scheduled Player",
+        status: "selected",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.insert("tournamentMatches", {
+        tournamentId,
+        stageId,
+        matchKey: "R1M1",
+        round: 1,
+        matchNumber: 1,
+        participantAId: participantId,
+        status: "scheduled",
+        scheduledAt: scheduledEpoch,
+        bestOf: 1,
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      const state = await t.action(anyApi.hermesTournamentOps.getState, { secret: SECRET });
+      expect(state.tournaments).toHaveLength(1);
+      expect(state.tournaments[0].matches[0]).toMatchObject({
+        scheduledAt: new Date(scheduledEpoch).toISOString(),
+      });
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
 });
