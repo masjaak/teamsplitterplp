@@ -335,7 +335,7 @@ export const listPublic = query({
 export const listAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "landing_assets");
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
     const mergedAssets = mergeLandingAssetRows(rows);
 
@@ -380,7 +380,7 @@ export const listAdmin = query({
 export const health = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "landing_assets");
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];
     return buildLandingAssetStats(rows);
   },
@@ -389,7 +389,7 @@ export const health = query({
 export const generateUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "landing_assets");
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -397,7 +397,7 @@ export const generateUploadUrl = mutation({
 export const getUpcomingEventInitializationStatus = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "landing_assets");
     const marker = await ctx.db
       .query("landingAssetMigrations")
       .withIndex("by_migrationKey", (q) => q.eq("migrationKey", UPCOMING_EVENT_MIGRATION_KEY))
@@ -409,7 +409,9 @@ export const getUpcomingEventInitializationStatus = query({
 export const initializeUpcomingEventSlides = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "landing_assets");
+
+
     const existingMarker = await ctx.db
       .query("landingAssetMigrations")
       .withIndex("by_migrationKey", (q) => q.eq("migrationKey", UPCOMING_EVENT_MIGRATION_KEY))
@@ -798,7 +800,9 @@ export const removeImage = mutation({
     imageSlot: v.optional(v.number()),
   },
   handler: async (ctx, { adminToken, slotKey: rawSlotKey, imageSlot: rawImageSlot }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "landing_assets");
+
+
     const slotKey = normalizeSlotKey(rawSlotKey);
     assertSlotKey(slotKey);
     const rows = (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[];

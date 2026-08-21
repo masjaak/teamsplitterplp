@@ -123,20 +123,28 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
     isLoaded && user && convexAuthenticated && validId ? { notificationId } : "skip",
   ) as NotificationDetailResponse | undefined;
 
-  const memberNotFound =
-    memberDetailResponse?.state === "not_found" || memberDetailResponse === undefined;
+  // CRITICAL: distinguish "still loading" from "server confirmed not_found".
+  // undefined means Convex query is in flight — NOT a confirmed absence.
+  const memberConfirmedNotFound = memberDetailResponse?.state === "not_found";
 
   const adminDetailResponse = useQuery(
     anyApi.notifications.getAdminDetail,
-    isLoaded && convexAuthenticated && validId && adminToken && memberNotFound
+    isLoaded && convexAuthenticated && validId && adminToken && memberConfirmedNotFound
       ? { adminToken, notificationId }
       : "skip",
   ) as NotificationDetailResponse | undefined;
 
-  const detailResponse = memberNotFound ? adminDetailResponse : memberDetailResponse;
+  // Member detail takes priority. Only fall through to admin when member
+  // query has CONFIRMED not_found AND an admin token exists (never during loading or for non-admins).
+  const detailResponse =
+    memberConfirmedNotFound && adminToken
+      ? adminDetailResponse
+      : memberDetailResponse;
   const detailLifecycle = resolveNotificationDetailState(detailResponse);
   const detail = detailResponse?.state === "ready" ? detailResponse.notification : null;
-  const isAdminNotification = memberNotFound && adminDetailResponse?.state === "ready";
+  const isAdminNotification = memberConfirmedNotFound && adminDetailResponse?.state === "ready";
+
+
 
   const markReadMember = useMutation(anyApi.notifications.markRead);
   const markReadAdmin = useMutation(anyApi.notifications.markAdminRead);

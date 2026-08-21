@@ -6,6 +6,8 @@ import { api } from "./_generated/api";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
 
+import { createTestSuperadmin } from "./test_admin_helpers";
+
 const ADMIN_TOKEN = "schema-compatibility-admin-token";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -18,12 +20,8 @@ async function seedProductionStyleRows(t: ReturnType<typeof createTest>) {
     const now = 1_783_781_000_000;
     const currentStorageId = await ctx.storage.store(new Blob(["current"]));
     const legacyStorageId = await ctx.storage.store(new Blob(["legacy"]));
-    await ctx.db.insert("adminSessions", {
-      token: ADMIN_TOKEN,
-      expiresAt: Date.now() + 60_000,
-      createdAt: now,
-      label: "Schema compatibility",
-    });
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Schema compatibility", now });
+
     const communityId = await ctx.db.insert("communitySettings", {
       heroImageStorageId: currentStorageId,
       heroImageOriginalStorageId: legacyStorageId,

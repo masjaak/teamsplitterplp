@@ -6,7 +6,7 @@ const MEMBER_TAB_PATHS = [
   { tab: "map", roots: ["/map"] },
   { tab: "history", roots: ["/history"] },
   { tab: "profile", roots: ["/profile"] },
-  { tab: "inbox", roots: ["/inbox"] },
+  { tab: "inbox", roots: ["/inbox", "/inbox_"] },
 ] as const satisfies ReadonlyArray<{ tab: MemberTab; roots: readonly string[] }>;
 
 export function resolveMemberTab(pathname: string): MemberTab | null {

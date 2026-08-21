@@ -48,7 +48,7 @@ export const addPlayerBadge = mutation({
 export const removePlayerBadge = mutation({
   args: { adminToken: v.string(), id: v.id("playerBadges") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "player_badges");
     await ctx.db.delete(id);
     return null;
   },
@@ -129,7 +129,8 @@ export const autoAwardChampionBadges = mutation({
     includeFinalists: v.optional(v.boolean()),
   },
   handler: async (ctx, { adminToken, roomCode, season, includeFinalists }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "player_badges");
+
 
     const room = await ctx.db
       .query("rooms")
