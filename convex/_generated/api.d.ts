@@ -10,6 +10,7 @@
 
 import type * as active_team_guard from "../active_team_guard.js";
 import type * as admin_auth from "../admin_auth.js";
+import type * as admin_owner_migration from "../admin_owner_migration.js";
 import type * as analytics from "../analytics.js";
 import type * as attendance from "../attendance.js";
 import type * as attendanceActions from "../attendanceActions.js";
@@ -106,6 +107,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
   admin_auth: typeof admin_auth;
+  admin_owner_migration: typeof admin_owner_migration;
   analytics: typeof analytics;
   attendance: typeof attendance;
   attendanceActions: typeof attendanceActions;

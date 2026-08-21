@@ -2,13 +2,10 @@ export type AdminAccessSnapshot = {
   role: string | null;
   status: string | null;
   permissions: string[];
-  bootstrapAvailable: boolean;
-  hasSuperadmin: boolean;
 };
 
 export type AdminAccessPageState =
   | "loading"
-  | "bootstrap"
   | "superadmin"
   | "regular"
   | "pending"
@@ -21,7 +18,6 @@ export function resolveAdminAccessPageState(input: {
 }): AdminAccessPageState {
   if (!input.loaded) return "loading";
   if (!input.access) return "unauthorized";
-  if (input.access.bootstrapAvailable) return "bootstrap";
   if (input.access.role === "superadmin" && input.access.status === "active") {
     return "superadmin";
   }

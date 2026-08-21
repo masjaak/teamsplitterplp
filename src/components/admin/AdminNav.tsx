@@ -378,8 +378,6 @@ function SidebarContent({
           if (!alive) return;
           if (access?.role === "superadmin" && access.status === "active") {
             setMyCapabilities(null); // null = show all
-          } else if (access?.bootstrapAvailable) {
-            setMyCapabilities(["admin_management"]);
           } else {
             setMyCapabilities(
               (access?.permissions ?? []).filter((capability) => capability !== "admin_management"),
@@ -600,10 +598,7 @@ function AdminSearch({ selectedRoomCode }: { selectedRoomCode?: string }) {
   );
 }
 
-function NotificationButtons({
-  landingHealth,
-  adminInboxUnread,
-}: AdminNotificationCounts) {
+function NotificationButtons({ landingHealth, adminInboxUnread }: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
       <AdminInboxBell count={adminInboxUnread} />

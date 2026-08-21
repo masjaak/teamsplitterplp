@@ -22,6 +22,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // The _insert*/_log*/_touch* helpers are now internalMutation /
   // internalQuery (NOT client-callable), so they no longer belong here.
   "auth.ts:revokeAdminSession": "Logout — caller already proves possession of token.",
+  "admin_owner_migration.ts:promoteMasjakToSuperadmin":
+    "Temporary one-time migration protected by exact ID plus server-only migration secret.",
 
   // Public registration forms — anonymous players self-register from the
   // /room page. Server-side validates length, dedupes nicknames, enforces

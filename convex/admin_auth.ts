@@ -1,5 +1,8 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
+import { ADMIN_CAPABILITIES } from "../src/lib/admin-capabilities";
+
+export { ADMIN_CAPABILITIES };
 
 // A single externally-visible rejection intentionally avoids telling callers
 // whether a token was missing, malformed, revoked, or expired.
@@ -11,11 +14,9 @@ export const ADMIN_AUTHORIZATION_ERROR = "Akses admin ditolak.";
 // Flow:
 //   1. Admin logs in with username + password; the action inserts an
 //      `adminSessions` row and returns its `token` to the client.
-//   2. First-superadmin bootstrap separately validates the server-only
-//      `process.env.SUPERADMIN_BOOTSTRAP_PIN` and upgrades the current session's admin.
-//   3. Frontend stores `{ token, expiresAt }` in sessionStorage and
+//   2. Frontend stores `{ token, expiresAt }` in sessionStorage and
 //      passes `adminToken` arg with every subsequent admin mutation.
-//   4. Every admin mutation handler starts with
+//   3. Every admin mutation handler starts with
 //      `await requireAdmin(ctx, args.adminToken)` — looks up the row
 //      by `token` index, defers to `isAdminSessionValid` for the
 //      decision, throws `ConvexError(ADMIN_AUTHORIZATION_ERROR)` on
@@ -93,6 +94,17 @@ export async function requireAdmin(
   if (!verdict.valid) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
+  if (session?.adminId) {
+    const accessRows = await ctx.db
+      .query("adminAccess")
+      .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
+        q.eq("adminId", session.adminId),
+      )
+      .collect();
+    if (accessRows.length !== 1 || accessRows[0].status !== "active") {
+      throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    }
+  }
   return session as {
     _id: Id<"adminSessions">;
     expiresAt: number;
@@ -120,29 +132,9 @@ export type AdminStatus = "pending" | "active" | "disabled";
  * real admin section in the repository. Keep this list aligned with
  * the actual admin routes and sidebar navigation.
  */
-export const ADMIN_CAPABILITIES = [
-  { id: "tournament_management", label: "Tournament Management" },
-  { id: "member_review", label: "Review & Approve Member" },
-  { id: "member_database", label: "Database Member" },
-  { id: "announcements", label: "Announcements" },
-  { id: "review_approval", label: "Review Approval" },
-  { id: "merch", label: "Merch Management" },
-  { id: "community_settings", label: "Community Settings" },
-  { id: "landing_assets", label: "Landing Assets" },
-  { id: "backup", label: "Backup" },
-  { id: "hermes_ops", label: "Hermes Ops" },
-  { id: "analytics", label: "Analytics" },
-  { id: "player_badges", label: "Player Badges" },
-  { id: "team_management", label: "Team Management" },
-  { id: "bracket_match", label: "Bracket Match" },
-  { id: "admin_management", label: "Admin Management" },
-] as const;
-
 export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number]["id"];
 
-export type AdminAccessVerdict =
-  | { allowed: true }
-  | { allowed: false; reason: string };
+export type AdminAccessVerdict = { allowed: true } | { allowed: false; reason: string };
 
 /**
  * Pure access-resolution check. Determines whether an admin with the
@@ -216,9 +208,15 @@ export async function requireAdminCapability(
     )
     .collect();
   const access = accessRows[0] as
-    | { _id: Id<"adminAccess">; role: string; status: string; permissions: string[]; adminId: Id<"admins"> }
+    | {
+        _id: Id<"adminAccess">;
+        role: string;
+        status: string;
+        permissions: string[];
+        adminId: Id<"admins">;
+      }
     | undefined;
-  if (!access) {
+  if (accessRows.length !== 1 || !access) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
   const verdict = resolveAdminAccess({
@@ -259,7 +257,12 @@ export async function requireSuperadmin(
   const access = accessRows[0] as
     | { _id: Id<"adminAccess">; role: string; status: string; adminId: Id<"admins"> }
     | undefined;
-  if (!access || access.role !== "superadmin" || access.status !== "active") {
+  if (
+    accessRows.length !== 1 ||
+    !access ||
+    access.role !== "superadmin" ||
+    access.status !== "active"
+  ) {
     throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
   }
   return access;

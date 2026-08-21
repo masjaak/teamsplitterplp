@@ -540,6 +540,37 @@ export default defineSchema({
     .index("by_adminId", ["adminId"])
     .index("by_status", ["status"]),
 
+  // Superadmin-issued, one-time Admin registration codes. Raw codes never
+  // enter this table; only the normalized SHA-256 hash is persisted.
+  adminInvites: defineTable({
+    codeHash: v.string(),
+    status: v.string(), // "active" | "used" | "revoked" | "expired"
+    permissions: v.array(v.string()),
+    createdByAdminId: v.id("admins"),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+    usedByAdminId: v.optional(v.id("admins")),
+    revokedAt: v.optional(v.number()),
+    revokedByAdminId: v.optional(v.id("admins")),
+  })
+    .index("by_codeHash", ["codeHash"])
+    .index("by_status", ["status"])
+    .index("by_createdByAdminId", ["createdByAdminId"]),
+
+  // Account-management audit events. Metadata is deliberately optional and
+  // must never contain passwords, hashes, raw invite codes, or secrets.
+  adminAuditLogs: defineTable({
+    action: v.string(),
+    actorAdminId: v.id("admins"),
+    targetAdminId: v.optional(v.id("admins")),
+    inviteId: v.optional(v.id("adminInvites")),
+    metadata: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_actorAdminId", ["actorAdminId"]),
+
   // ---------------------------------------------------------------------------
   // Login attempt log — backs the username/password rate limiter.
   // Convex actions don't expose request IPs, so this is a global rolling

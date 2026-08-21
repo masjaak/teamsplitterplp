@@ -48,6 +48,24 @@ async function seedAdmins(t: ReturnType<typeof createTest>) {
       expiresAt: now + 60_000,
       createdAt: now,
     });
+    await ctx.db.insert("adminAccess", {
+      clerkUserId: "",
+      adminId,
+      role: "admin",
+      status: "active",
+      permissions: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("adminAccess", {
+      clerkUserId: "",
+      adminId: secondAdminId,
+      role: "admin",
+      status: "active",
+      permissions: [],
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 }
 

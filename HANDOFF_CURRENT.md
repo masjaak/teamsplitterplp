@@ -32,52 +32,52 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Source-of-truth state machines (with tests)
 
-| Concern | Module | Tests |
-|---|---|---|
-| Branded team pool + random N selection | `src/lib/branded-teams.ts` | `branded-teams.test.ts` (15) |
-| 5v5 splitter contract | `src/lib/team-splitter.ts` | `team-splitter.test.ts` (9) |
-| Re-Split: clear-before-assign | `src/lib/regenerate-assignments.ts` | `regenerate-assignments.test.ts` (6) |
-| Reset Teams: clear players + bracket | `src/lib/reset-teams.ts` | `reset-teams.test.ts` (5) |
-| Active-roster 5-player clamp | `src/lib/roster-clamp.ts` | `roster-clamp.test.ts` (9) |
-| Single-open accordion | `src/lib/single-accordion.ts` | `single-accordion.test.ts` (6) |
-| Player display hierarchy | `src/lib/player-display.ts` | `player-display.test.ts` (16) |
-| Submitted confirmation states | `src/lib/personal-confirmation.ts` | `personal-confirmation.test.ts` (11) |
-| Homepage status pill + CTA | `src/lib/room-card-status.ts` | `room-card-status.test.ts` (8) |
-| Homepage filter tabs | `src/lib/room-filter.ts` | `room-filter.test.ts` (9) |
-| Share My Team text builder | `src/lib/share-team.ts` | `share-team.test.ts` (10) |
-| Copy Team Lineup text builder | `src/lib/share-team-lineup.ts` | `share-team-lineup.test.ts` (12) |
-| Player operational status (Batal / No-show / promote) | `src/lib/player-status.ts` | `player-status.test.ts` (14) |
-| Restore-overflow + Promote-overflow guard (server-side) | `convex/active_team_guard.ts` | `convex/active_team_guard.test.ts` (18) |
-| Viewer timezone detection (browser → WIB/WITA/WIT) | `src/lib/viewer-tz.ts` | `viewer-tz.test.ts` (10) |
-| Time-only schedule formatter (HH.MM TZ) | `convex/roomTime.ts` (`formatTimeInTz`) | `roomTime-format-time.test.ts` (8) |
-| Room health check (pre-mabar admin sanity) | `src/lib/room-health-check.ts` | `room-health-check.test.ts` (15) |
-| Admin session label (localStorage, NOT auth) | `src/lib/admin-session.ts` | `admin-session.test.ts` (11) |
-| Audit log line formatter (time · actor · action · target) | `src/lib/audit-log-format.ts` | `audit-log-format.test.ts` (6) |
-| Full MLBB rank ladder + safe `rankWeight` for legacy values | `src/lib/players.ts` (`RANKS`, `rankWeight`) | `rank-ladder.test.ts` (9) |
-| Optional player Mood ("Mood malam ini") + server validator | `convex/mood.ts` (re-exported via `src/lib/mood.ts`) | `mood.test.ts` (8) |
-| In-joke special player flavor (Pablo Honey, El Jumawa) | `src/lib/special-player-flavor.ts` | `special-player-flavor.test.ts` (14) |
-| Typed-confirmation gate for destructive room delete | `src/lib/room-delete-confirm.ts` | `room-delete-confirm.test.ts` (9) |
-| Bracket node view derivation (List + Bracket views) | `src/lib/bracket-node-view.ts` | `bracket-node-view.test.ts` (10) |
-| Bracket public display gate (hidden / draft / active / finished) | `src/lib/bracket-public-display.ts` | `bracket-public-display.test.ts` (9) |
-| Manual team pool persistence (per-room localStorage) | `src/lib/manual-pool-store.ts` | `manual-pool-store.test.ts` (17) |
-| Team name validator (length / control-char / type — shared client+server) | `src/lib/team-name-validation.ts` | `team-name-validation.test.ts` (14) |
-| Tournament Builder mutation guards (assignTeamToSlot, startTournament) | `convex/tournament_builder_guards.ts` | `convex/tournament_builder_guards.test.ts` (20) |
-| Empty bracket-slot label (TBD / Pemenang Match N / Menunggu pemenang) | `src/lib/bracket-slot-label.ts` | `bracket-slot-label.test.ts` (6) |
-| Dummy team names generator (admin "Isi Dummy Team" preview) | `src/lib/dummy-team-names.ts` | `dummy-team-names.test.ts` (9) |
-| Team registration quota (max 4 squads per room — shared client+server) | `src/lib/team-registration-quota.ts` | `team-registration-quota.test.ts` (10) |
-| Cover-fit canvas geometry (OG image compressor target frame) | `src/lib/cover-fit.ts` | `cover-fit.test.ts` (9) |
-| Rebuild SplitResult from persisted player rows (refresh-safe) | `src/lib/derive-split-result.ts` | `derive-split-result.test.ts` (10) |
-| Pair bracket matches by `nextMatchId` for connector rendering | `src/lib/bracket-pairs.ts` | `bracket-pairs.test.ts` (9) |
-| Single-elimination bracket builder (full tree, play-in + byes) | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10) |
-| Detect legacy / casual single-round bracket data | `src/lib/legacy-bracket.ts` | `legacy-bracket.test.ts` (5) |
-| Substitute Pemain validator (Ganti Pemain admin flow) | `convex/substitute_guard.ts` | `convex/substitute_guard.test.ts` (12) |
-| Move Player validator (Pindah Team admin flow) | `convex/move_player_guard.ts` | `convex/move_player_guard.test.ts` (9) |
-| Swap Match Team validator (admin pre-match correction) | `convex/swap_match_team_guard.ts` | `convex/swap_match_team_guard.test.ts` (11) |
-| MVP candidate filter | `src/lib/mvp-candidates.ts` | `mvp-candidates.test.ts` (8) |
-| Player Card result derivation | `src/lib/player-match-result.ts` | `player-match-result.test.ts` (15) |
-| Copy Match Schedule text builder | `src/lib/share-match-schedule.ts` | `share-match-schedule.test.ts` (10) |
-| Player card quote bank + role-pooled selector | `src/lib/share-quote-bank.ts` | `share-quote-bank.test.ts` (15) |
-| Download share-card filename | `src/lib/share-card-filename.ts` | `share-card-filename.test.ts` (11) |
+| Concern                                                                   | Module                                                                             | Tests                                           |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Branded team pool + random N selection                                    | `src/lib/branded-teams.ts`                                                         | `branded-teams.test.ts` (15)                    |
+| 5v5 splitter contract                                                     | `src/lib/team-splitter.ts`                                                         | `team-splitter.test.ts` (9)                     |
+| Re-Split: clear-before-assign                                             | `src/lib/regenerate-assignments.ts`                                                | `regenerate-assignments.test.ts` (6)            |
+| Reset Teams: clear players + bracket                                      | `src/lib/reset-teams.ts`                                                           | `reset-teams.test.ts` (5)                       |
+| Active-roster 5-player clamp                                              | `src/lib/roster-clamp.ts`                                                          | `roster-clamp.test.ts` (9)                      |
+| Single-open accordion                                                     | `src/lib/single-accordion.ts`                                                      | `single-accordion.test.ts` (6)                  |
+| Player display hierarchy                                                  | `src/lib/player-display.ts`                                                        | `player-display.test.ts` (16)                   |
+| Submitted confirmation states                                             | `src/lib/personal-confirmation.ts`                                                 | `personal-confirmation.test.ts` (11)            |
+| Homepage status pill + CTA                                                | `src/lib/room-card-status.ts`                                                      | `room-card-status.test.ts` (8)                  |
+| Homepage filter tabs                                                      | `src/lib/room-filter.ts`                                                           | `room-filter.test.ts` (9)                       |
+| Share My Team text builder                                                | `src/lib/share-team.ts`                                                            | `share-team.test.ts` (10)                       |
+| Copy Team Lineup text builder                                             | `src/lib/share-team-lineup.ts`                                                     | `share-team-lineup.test.ts` (12)                |
+| Player operational status (Batal / No-show / promote)                     | `src/lib/player-status.ts`                                                         | `player-status.test.ts` (14)                    |
+| Restore-overflow + Promote-overflow guard (server-side)                   | `convex/active_team_guard.ts`                                                      | `convex/active_team_guard.test.ts` (18)         |
+| Viewer timezone detection (browser → WIB/WITA/WIT)                        | `src/lib/viewer-tz.ts`                                                             | `viewer-tz.test.ts` (10)                        |
+| Time-only schedule formatter (HH.MM TZ)                                   | `convex/roomTime.ts` (`formatTimeInTz`)                                            | `roomTime-format-time.test.ts` (8)              |
+| Room health check (pre-mabar admin sanity)                                | `src/lib/room-health-check.ts`                                                     | `room-health-check.test.ts` (15)                |
+| Admin session label (localStorage, NOT auth)                              | `src/lib/admin-session.ts`                                                         | `admin-session.test.ts` (11)                    |
+| Audit log line formatter (time · actor · action · target)                 | `src/lib/audit-log-format.ts`                                                      | `audit-log-format.test.ts` (6)                  |
+| Full MLBB rank ladder + safe `rankWeight` for legacy values               | `src/lib/players.ts` (`RANKS`, `rankWeight`)                                       | `rank-ladder.test.ts` (9)                       |
+| Optional player Mood ("Mood malam ini") + server validator                | `convex/mood.ts` (re-exported via `src/lib/mood.ts`)                               | `mood.test.ts` (8)                              |
+| In-joke special player flavor (Pablo Honey, El Jumawa)                    | `src/lib/special-player-flavor.ts`                                                 | `special-player-flavor.test.ts` (14)            |
+| Typed-confirmation gate for destructive room delete                       | `src/lib/room-delete-confirm.ts`                                                   | `room-delete-confirm.test.ts` (9)               |
+| Bracket node view derivation (List + Bracket views)                       | `src/lib/bracket-node-view.ts`                                                     | `bracket-node-view.test.ts` (10)                |
+| Bracket public display gate (hidden / draft / active / finished)          | `src/lib/bracket-public-display.ts`                                                | `bracket-public-display.test.ts` (9)            |
+| Manual team pool persistence (per-room localStorage)                      | `src/lib/manual-pool-store.ts`                                                     | `manual-pool-store.test.ts` (17)                |
+| Team name validator (length / control-char / type — shared client+server) | `src/lib/team-name-validation.ts`                                                  | `team-name-validation.test.ts` (14)             |
+| Tournament Builder mutation guards (assignTeamToSlot, startTournament)    | `convex/tournament_builder_guards.ts`                                              | `convex/tournament_builder_guards.test.ts` (20) |
+| Empty bracket-slot label (TBD / Pemenang Match N / Menunggu pemenang)     | `src/lib/bracket-slot-label.ts`                                                    | `bracket-slot-label.test.ts` (6)                |
+| Dummy team names generator (admin "Isi Dummy Team" preview)               | `src/lib/dummy-team-names.ts`                                                      | `dummy-team-names.test.ts` (9)                  |
+| Team registration quota (max 4 squads per room — shared client+server)    | `src/lib/team-registration-quota.ts`                                               | `team-registration-quota.test.ts` (10)          |
+| Cover-fit canvas geometry (OG image compressor target frame)              | `src/lib/cover-fit.ts`                                                             | `cover-fit.test.ts` (9)                         |
+| Rebuild SplitResult from persisted player rows (refresh-safe)             | `src/lib/derive-split-result.ts`                                                   | `derive-split-result.test.ts` (10)              |
+| Pair bracket matches by `nextMatchId` for connector rendering             | `src/lib/bracket-pairs.ts`                                                         | `bracket-pairs.test.ts` (9)                     |
+| Single-elimination bracket builder (full tree, play-in + byes)            | `convex/single_elim_builder.ts` (re-exported via `src/lib/single-elim-builder.ts`) | `single-elim-builder.test.ts` (10)              |
+| Detect legacy / casual single-round bracket data                          | `src/lib/legacy-bracket.ts`                                                        | `legacy-bracket.test.ts` (5)                    |
+| Substitute Pemain validator (Ganti Pemain admin flow)                     | `convex/substitute_guard.ts`                                                       | `convex/substitute_guard.test.ts` (12)          |
+| Move Player validator (Pindah Team admin flow)                            | `convex/move_player_guard.ts`                                                      | `convex/move_player_guard.test.ts` (9)          |
+| Swap Match Team validator (admin pre-match correction)                    | `convex/swap_match_team_guard.ts`                                                  | `convex/swap_match_team_guard.test.ts` (11)     |
+| MVP candidate filter                                                      | `src/lib/mvp-candidates.ts`                                                        | `mvp-candidates.test.ts` (8)                    |
+| Player Card result derivation                                             | `src/lib/player-match-result.ts`                                                   | `player-match-result.test.ts` (15)              |
+| Copy Match Schedule text builder                                          | `src/lib/share-match-schedule.ts`                                                  | `share-match-schedule.test.ts` (10)             |
+| Player card quote bank + role-pooled selector                             | `src/lib/share-quote-bank.ts`                                                      | `share-quote-bank.test.ts` (15)                 |
+| Download share-card filename                                              | `src/lib/share-card-filename.ts`                                                   | `share-card-filename.test.ts` (11)              |
 
 ## Hard invariants (do not break)
 
@@ -109,11 +109,11 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(prev)`** — **Phase 2: Profile system + Mobile shell + PWA**. Schema additive `profiles(clerkUserId, whatsappName, ingameNickname [unique], mobileLegendId, mainRole, secondaryRole?, currentRank, participationStatus, allowNotifications, calendarConnected, registrationMode, avatar?, timestamps)`. `convex/profiles.ts`: getMyProfile, checkNicknameAvailable, createProfile, updateProfile. `<SignedInWithProfileGate>` redirects to `/complete-profile` if profile null. `/profile` view+edit shared `<ProfileForm>` with `<SoftSelect>` (Radix-Select-backed, NONE_VALUE sentinel for empty). **Avatar overlap-card style**: profile.tsx redesigned with `<UserButton>` (96-112px) absolutely-positioned poking 50% above card top edge + small pencil overlay (28px) at bottom-right (matches user-provided ID-badge ref). 3-stat pills (rank/role/member-since) inside card. `<MobileShell>` 5-tab bottom nav (Home/Jadwal/Map/History/Profil) with safe-area iOS notch padding. Stub routes `/jadwal` `/map` `/history`. PWA: manifest.webmanifest with cream `#F8F7F4` theme + bg, icons composited via Python+PIL (logo on cream square, no transparent corners → iOS no white frame), apple-touch-startup meta, manual `public/sw.js` (now v5 — cache-first hashed assets, network-first HTML, stale-while-revalidate other GET). `<PlpSplash>` boot splash with logo pop animation (700ms cubic-bezier 0.34,1.56) + tagline "Mabar dulu, kantor mah urusan nanti" + Pak Login Pak wordmark. **Single splash render path** (combined `!useAuth().isLoaded || !bootHoldElapsed` — was bug: dual ClerkLoading/timer → animation re-trigger). Splash min hold 800ms (down from 1.8s) for faster perceived boot. Resource hints (preconnect Clerk + Google Fonts, dns-prefetch Convex). **Poppins font** replacing Inter globally.
 
-- **`(prev)`** — **Phase 1: Clerk authentication + Staging environment**. Branch `staging` from main (auto-deploys to `staging-teamsplitterplp.vercel.app`). Convex preview deployment `hardy-panther-832` (separate from prod `mellow-ermine-742`). Vercel env scoped: VITE_CONVEX_URL Production→mellow-ermine-742, Preview/staging→hardy-panther-832 (Sensitive=OFF for VITE_ inline). Clerk `@clerk/tanstack-react-start` installed, app_3E5G2PzXg65ShKIakIn0z2rSf6E. ClerkProvider in `<body>`. Path-based detection for `/sign-up` (uses `<Show when="signed-in">`/`<Show when="signed-out">` not SignedIn). SSO callback hash overlay `<PlpLoadingScreen>` during OAuth handshake. CSP updated (clerk.accounts.dev, clerk.com, challenges.cloudflare.com Turnstile, accounts.google.com, github.com + 'unsafe-eval' for Clerk SDK). Standalone /sign-in /sign-up route files removed (Clerk handles via hash routing). `STAGING.md` doc added.
+- **`(prev)`** — **Phase 1: Clerk authentication + Staging environment**. Branch `staging` from main (auto-deploys to `staging-teamsplitterplp.vercel.app`). Convex preview deployment `hardy-panther-832` (separate from prod `mellow-ermine-742`). Vercel env scoped: VITE*CONVEX_URL Production→mellow-ermine-742, Preview/staging→hardy-panther-832 (Sensitive=OFF for VITE* inline). Clerk `@clerk/tanstack-react-start` installed, app_3E5G2PzXg65ShKIakIn0z2rSf6E. ClerkProvider in `<body>`. Path-based detection for `/sign-up` (uses `<Show when="signed-in">`/`<Show when="signed-out">` not SignedIn). SSO callback hash overlay `<PlpLoadingScreen>` during OAuth handshake. CSP updated (clerk.accounts.dev, clerk.com, challenges.cloudflare.com Turnstile, accounts.google.com, github.com + 'unsafe-eval' for Clerk SDK). Standalone /sign-in /sign-up route files removed (Clerk handles via hash routing). `STAGING.md` doc added.
 
 - **`(prev)`** — **Home tab + Community Settings (Phase 2 supporting)**. Schema additive `communitySettings` singleton (heroImageStorageId, introText, sosmedLinks array of {platform,username,url}, adminWhatsappNumber, championPhotoStorageId, championTeamName, championCaption). `convex/community.ts`: getCommunitySettings (public Q resolves storage IDs to URLs) + 5 admin mutations. `<HomeTab>` at `/` (root): hero greeting w/ admin banner, "Apa itu PLP" intro card with 3 stats, Tournament CTA → /jadwal, 5 sosmed cards (Discord/Instagram/Threads/YouTube/TikTok all @pakloginpak default with brand-colored inline SVG icons), Champion showcase placeholder, Quick actions (Update Profil, Lapor Admin via WhatsApp). Old Landing rooms list moved to `/jadwal` with full filter tabs preserved. Admin route `/admin/community` with hero+champion image upload, intro text editor, sosmed link inputs per platform, WhatsApp number validator. Default content draft when settings null.
 
-- **`(prev)`** — **Hybrid security hardening** (3 phases A/B/C, completed earlier). `adminSessions`, `requireAdmin(ctx, adminToken)`, username/password login, sessionStorage 12h tokens, `useAdminMutation`, and capability guards are established. PIN-only login and public Admin registration are disabled. The only PIN operation is first-Superadmin bootstrap through the server-only `SUPERADMIN_BOOTSTRAP_PIN`. Admin sub-routes use shared `<AdminLoginGate>` and `getCurrentAdmin` resolves the linked Admin reactively.
+- **`(prev)`** — **Hybrid security hardening** (3 phases A/B/C, completed earlier). `adminSessions`, `requireAdmin(ctx, adminToken)`, username/password login, sessionStorage 12h tokens, `useAdminMutation`, and capability guards are established. Admin sub-routes use shared `<AdminLoginGate>` and `getCurrentAdmin` resolves the linked Admin reactively. Admin provisioning now uses Superadmin-generated one-time invitation PINs.
 
 - **`(prev)`** — **Geocode cache TTL + lazy xlsx**. Pure helpers `evaluatePinAttemptRateLimit` and `evaluateGeocodeFreshness`, 90 days for hits, 7 days for misses, auto-migrate v1→v2, negative-result caching. `admin_.distribution.tsx` lazy-loads xlsx via dynamic import in upload handler — saved ~300KB on first paint of `/admin/distribution`.
 

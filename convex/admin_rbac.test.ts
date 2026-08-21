@@ -54,13 +54,15 @@ describe("ADMIN_CAPABILITIES", () => {
 
 describe("resolveAdminAccess", () => {
   it("superadmin has all capabilities", () => {
-    const verdict = resolveAdminAccess({
-      role: "superadmin",
-      status: "active",
-      permissions: [],
-      requestedCapability: "tournament_management",
-    });
-    expect(verdict.allowed).toBe(true);
+    for (const capability of ADMIN_CAPABILITIES) {
+      const verdict = resolveAdminAccess({
+        role: "superadmin",
+        status: "active",
+        permissions: [],
+        requestedCapability: capability.id,
+      });
+      expect(verdict.allowed).toBe(true);
+    }
   });
 
   it("superadmin bypasses status check for capability", () => {
@@ -279,8 +281,7 @@ describe("createAdminAccess enrollment lifecycle", () => {
         label: "New Admin",
         createdAt: NOW,
       });
-      // Simulate what bootstrapSuperadmin does for superadmin
-      // and what createAdminAccess should do for regular admin
+      // Simulate the canonical access row created for a regular Admin.
       const accessId = await ctx.db.insert("adminAccess", {
         clerkUserId: "",
         adminId,

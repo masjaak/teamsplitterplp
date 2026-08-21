@@ -1,25 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Clipboard, Key, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Trash2, UserPlus, ShieldCheck, ShieldOff, Key, Crown } from "lucide-react";
 import {
   ADMIN_ACCESS_CHANGED_EVENT,
-  getAdminToken,
-  listAdmins,
-  createAdminAccount,
-  removeAdmin,
-  listAdminAccess,
   activateAdmin,
+  createAdminInvite,
   disableAdmin,
-  grantPermission,
-  revokePermission,
-  bootstrapSuperadmin,
+  getAdminToken,
   getCurrentAdminAccess,
+  grantPermission,
+  listAdminAccess,
+  listAdminInvites,
+  removeAdmin,
+  revokeAdminInvite,
+  revokePermission,
   type AdminAccess,
+  type AdminInvite,
 } from "@/lib/admin-auth";
+import { ADMIN_CAPABILITIES } from "@/lib/admin-capabilities";
 import { resolveAdminAccessPageState, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { extractErrorMessage } from "@/lib/errors";
-import { useSlowLoading } from "@/lib/use-slow-loading";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 
@@ -28,37 +29,30 @@ export const Route = createFileRoute("/admin_/admins")({
   component: AdminAccountsRoute,
 });
 
-const ALL_CAPABILITIES = [
-  { key: "tournament_management", label: "Turnamen" },
-  { key: "member_review", label: "Verifikasi" },
-  { key: "member_database", label: "Database Member" },
-  { key: "announcements", label: "Pengumuman" },
-  { key: "review_approval", label: "Review Approval" },
-  { key: "merch", label: "Merch" },
-  { key: "community_settings", label: "Community" },
-  { key: "landing_assets", label: "Landing" },
-  { key: "backup", label: "Backup" },
-  { key: "hermes_ops", label: "Hermes" },
-  { key: "analytics", label: "Analytics" },
-  { key: "player_badges", label: "Badge" },
-  { key: "team_management", label: "Team" },
-  { key: "bracket_match", label: "Bracket" },
-  { key: "admin_management", label: "Admin" },
-];
-
-type AdminRow = {
-  _id: string;
-  username: string;
-  label: string;
-  createdAt: number;
-  lastLoginAt?: number;
+type GeneratedInvite = {
+  code: string;
+  expiresAt: number;
+  permissions: string[];
 };
+
+const INVITE_CAPABILITIES = ADMIN_CAPABILITIES.filter(
+  (capability) => capability.id !== "admin_management",
+);
+
+function formatDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleString("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function capabilityLabel(id: string): string {
+  return ADMIN_CAPABILITIES.find((capability) => capability.id === id)?.label ?? id;
+}
 
 function AdminAccountsRoute() {
   const [authed, setAuthed] = useState(false);
-  useEffect(() => {
-    setAuthed(getAdminToken() !== null);
-  }, []);
+  useEffect(() => setAuthed(getAdminToken() !== null), []);
 
   if (!authed) {
     return <AdminLoginGate pageTitle="Kelola Admin" onUnlock={() => setAuthed(true)} />;
@@ -71,20 +65,16 @@ function AdminAccountsRoute() {
 }
 
 function AdminAccounts() {
-  const [rows, setRows] = useState<AdminRow[] | null>(null);
   const [accessRows, setAccessRows] = useState<AdminAccess[] | null>(null);
+  const [invites, setInvites] = useState<AdminInvite[] | null>(null);
   const [myAccess, setMyAccess] = useState<AdminAccessSnapshot | null>(null);
   const [accessLoaded, setAccessLoaded] = useState(false);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [label, setLabel] = useState("");
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
+  const [expiryDays, setExpiryDays] = useState(7);
+  const [generatedInvite, setGeneratedInvite] = useState<GeneratedInvite | null>(null);
   const [busy, setBusy] = useState(false);
-  const [bootstrapPin, setBootstrapPin] = useState("");
-  const [bootstrapping, setBootstrapping] = useState(false);
   const [expandedAccessId, setExpandedAccessId] = useState<string | null>(null);
   const [grantCap, setGrantCap] = useState("");
-  const slowLoading = useSlowLoading(rows === null);
 
   const pageState = resolveAdminAccessPageState({ loaded: accessLoaded, access: myAccess });
   const isSuperadmin = pageState === "superadmin";
@@ -95,77 +85,58 @@ function AdminAccounts() {
       .then((access) => {
         setMyAccess(access);
         if (access?.role === "superadmin" && access.status === "active") {
-          return Promise.all([listAdmins(), listAdminAccess()]).then(([admins, accessList]) => {
-            setRows(admins as AdminRow[]);
-            setAccessRows(accessList);
-          });
+          return Promise.all([listAdminAccess(), listAdminInvites()]).then(
+            ([accessList, inviteList]) => {
+              setAccessRows(accessList);
+              setInvites(inviteList);
+            },
+          );
         }
-        setRows(null);
         setAccessRows(null);
+        setInvites(null);
       })
       .catch(() => {
         setMyAccess(null);
-        setRows(null);
         setAccessRows(null);
+        setInvites(null);
       })
       .finally(() => setAccessLoaded(true));
   }, []);
+
   useEffect(() => reload(), [reload]);
 
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || password.length < 8) {
-      toast.error("Lengkapi username dan password (min 8).");
-      return;
-    }
+  const generateInvite = async (event: React.FormEvent) => {
+    event.preventDefault();
     setBusy(true);
     try {
-      await createAdminAccount(username, password, label, selectedPermissions);
-      toast.success(`Admin "${username.trim().toLowerCase()}" dibuat.`);
-      setUsername("");
-      setPassword("");
-      setLabel("");
-      setSelectedPermissions([]);
+      const result = await createAdminInvite(selectedPermissions, expiryDays);
+      setGeneratedInvite(result);
+      toast.success("PIN Undangan berhasil dibuat.");
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal buat Admin."));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal membuat PIN undangan."));
     } finally {
       setBusy(false);
     }
   };
 
-  const remove = async (a: AdminRow) => {
-    if (!confirm(`Hapus akun admin "${a.username}"?`)) return;
+  const copyInvite = async () => {
+    if (!generatedInvite) return;
     try {
-      await removeAdmin(a._id);
-      toast.success("Akun admin dihapus.");
-      reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal hapus admin."));
+      await navigator.clipboard.writeText(generatedInvite.code);
+      toast.success("PIN berhasil disalin.");
+    } catch {
+      toast.error("PIN tidak dapat disalin otomatis.");
     }
   };
 
-  const handleBootstrap = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!bootstrapPin.trim()) {
-      toast.error("Masukkan PIN bootstrap Superadmin.");
-      return;
-    }
-    setBootstrapping(true);
+  const handleRevokeInvite = async (invite: AdminInvite) => {
     try {
-      const result = await bootstrapSuperadmin(bootstrapPin.trim());
-      if (result.alreadySuperadmin) {
-        toast.info("Akun ini sudah superadmin.");
-      } else if (result.bootstrapped) {
-        toast.success("Berhasil menjadi superadmin!");
-      }
-      setBootstrapPin("");
-      window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+      const result = await revokeAdminInvite(invite._id);
+      toast.success(result.revoked ? "PIN undangan dicabut." : "PIN undangan sudah kedaluwarsa.");
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal bootstrap superadmin."));
-    } finally {
-      setBootstrapping(false);
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mencabut PIN undangan."));
     }
   };
 
@@ -173,412 +144,361 @@ function AdminAccounts() {
     try {
       await activateAdmin(accessId);
       toast.success("Admin diaktifkan.");
+      window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal aktifkan admin."));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengaktifkan Admin."));
     }
   };
 
   const handleDisable = async (accessId: string) => {
-    if (!confirm("Nonaktifkan admin ini?")) return;
+    if (!confirm("Nonaktifkan Admin ini?")) return;
     try {
       await disableAdmin(accessId);
       toast.success("Admin dinonaktifkan.");
+      window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal nonaktifkan admin."));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menonaktifkan Admin."));
+    }
+  };
+
+  const handleDelete = async (adminId: string, username: string) => {
+    if (!confirm(`Hapus akun Admin "${username}"?`)) return;
+    try {
+      await removeAdmin(adminId);
+      toast.success("Akun Admin dihapus.");
+      reload();
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus Admin."));
     }
   };
 
   const handleGrant = async (accessId: string) => {
-    if (!grantCap) {
-      toast.error("Pilih capability.");
-      return;
-    }
+    if (!grantCap) return;
     try {
       await grantPermission(accessId, grantCap);
-      toast.success(`Permission "${grantCap}" diberikan.`);
+      toast.success("Akses diberikan.");
       setGrantCap("");
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal berikan permission."));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memberikan akses."));
     }
   };
 
   const handleRevoke = async (accessId: string, capability: string) => {
     try {
       await revokePermission(accessId, capability);
-      toast.success(`Permission "${capability}" dicabut.`);
+      toast.success("Akses dicabut.");
       reload();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Gagal cabut permission."));
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mencabut akses."));
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-6xl space-y-8">
       <header>
         <p className="eyebrow">Kelola Admin</p>
-        <h1 className="hero-display-md">Akun Admin</h1>
+        <h1 className="hero-display-md">AKUN ADMIN</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          Kelola akun admin dan hak akses operasional. Login Admin menggunakan username dan
-          password.
+          Kelola akun Admin, PIN Undangan Admin, dan akses section operasional.
         </p>
       </header>
 
       {pageState === "loading" && (
         <div className="soft-card p-4 text-sm text-[var(--ink-muted)]">
-          Memuat status akses admin…
+          Memuat status akses Admin…
         </div>
       )}
-
-      {pageState === "bootstrap" && (
-        <form
-          onSubmit={handleBootstrap}
-          className="soft-card grid gap-5 p-5 lg:max-w-4xl lg:grid-cols-[minmax(0,1.35fr)_minmax(17rem,0.65fr)] lg:items-end"
-        >
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Aktifkan Superadmin</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--ink-secondary)]">
-              Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN bootstrap.
-            </p>
-          </div>
-          <label className="block min-w-0 max-w-md text-sm lg:max-w-none">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              PIN BOOTSTRAP SUPERADMIN
-            </span>
-            <input
-              className="soft-input w-full"
-              type="password"
-              value={bootstrapPin}
-              onChange={(e) => setBootstrapPin(e.target.value)}
-              placeholder="Masukkan PIN bootstrap"
-              autoComplete="off"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={bootstrapping}
-            className="soft-button-primary inline-flex w-full items-center justify-center gap-1.5 lg:col-start-2 lg:w-fit lg:justify-self-start"
-          >
-            <Crown className="h-4 w-4" />
-            {bootstrapping ? "Memproses…" : "Aktifkan Superadmin"}
-          </button>
-        </form>
-      )}
-
       {pageState === "regular" && (
         <div className="soft-card p-4">
-          <h2 className="text-base font-semibold text-[var(--ink)]">Akses RBAC</h2>
+          <h2 className="font-semibold text-[var(--ink)]">Akses Admin terbatas</h2>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Akun aktif ini belum memiliki izin Admin Access. Hubungi Superadmin untuk memberikan
-            akses section yang diperlukan.
+            Halaman ini hanya dapat dikelola oleh Superadmin.
           </p>
         </div>
       )}
-
       {pageState === "pending" && (
-        <div className="soft-card p-4">
-          <h2 className="text-base font-semibold text-[var(--ink)]">
-            Akses RBAC menunggu persetujuan
-          </h2>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Akun ini berstatus pending. Superadmin harus mengaktifkan akun dan memilih permission.
-          </p>
+        <div className="soft-card p-4 text-sm text-[var(--ink-secondary)]">
+          Akses Admin masih menunggu persetujuan Superadmin.
         </div>
       )}
-
       {pageState === "waiting" && (
-        <div className="soft-card p-4">
-          <h2 className="text-base font-semibold text-[var(--ink)]">Akses admin tidak tersedia</h2>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            {myAccess?.hasSuperadmin
-              ? "Superadmin pertama sudah aktif. Hubungi Superadmin untuk memulihkan akses akun ini."
-              : "Akun admin ini dinonaktifkan."}
-          </p>
+        <div className="soft-card p-4 text-sm text-[var(--ink-secondary)]">
+          Akses Admin tidak tersedia. Hubungi Superadmin.
         </div>
       )}
-
       {pageState === "unauthorized" && (
         <div className="soft-card p-4 text-sm text-[var(--ink-secondary)]">
-          Sesi admin tidak memiliki identitas akun yang valid. Login ulang untuk melanjutkan.
+          Sesi Admin tidak memiliki akses aktif.
         </div>
       )}
 
       {isSuperadmin && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Buat Admin</h2>
-            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Buat akun aktif dan pilih section yang boleh digunakan Admin ini.
-            </p>
-          </div>
-          <form onSubmit={create} className="soft-card grid gap-4 p-5 sm:grid-cols-2">
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Username *
-              </span>
-              <input
-                className="soft-input"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="mis. budi"
-                autoComplete="off"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Nama tampilan
-              </span>
-              <input
-                className="soft-input"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="Budi (opsional)"
-                autoComplete="off"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Password * (min 8)
-              </span>
-              <input
-                className="soft-input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-              />
-            </label>
-            <fieldset className="sm:col-span-2">
-              <legend className="mb-2 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                Section Admin
-              </legend>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {ALL_CAPABILITIES.filter((capability) => capability.key !== "admin_management").map(
-                  (capability) => (
+        <>
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--ink)]">Buat PIN Undangan Admin</h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Pilih section yang boleh digunakan Admin baru. PIN hanya dapat digunakan satu kali.
+              </p>
+            </div>
+            <form onSubmit={generateInvite} className="soft-card space-y-5 p-5 sm:p-6">
+              <fieldset>
+                <legend className="mb-3 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                  Section Access
+                </legend>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {INVITE_CAPABILITIES.map((capability) => (
                     <label
-                      key={capability.key}
-                      className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-2 text-sm text-[var(--ink-secondary)]"
+                      key={capability.id}
+                      className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-2 text-sm text-[var(--ink-secondary)]"
                     >
                       <input
                         type="checkbox"
-                        checked={selectedPermissions.includes(capability.key)}
-                        onChange={(e) =>
+                        checked={selectedPermissions.includes(capability.id)}
+                        onChange={(event) =>
                           setSelectedPermissions((current) =>
-                            e.target.checked
-                              ? [...current, capability.key]
-                              : current.filter((permission) => permission !== capability.key),
+                            event.target.checked
+                              ? [...current, capability.id]
+                              : current.filter((permission) => permission !== capability.id),
                           )
                         }
                       />
-                      {capability.label}
+                      <span>{capability.label}</span>
                     </label>
-                  ),
-                )}
+                  ))}
+                </div>
+              </fieldset>
+              <div className="flex flex-col gap-3 border-t border-[var(--line)] pt-4 sm:flex-row sm:items-end">
+                <label className="text-sm">
+                  <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                    Berlaku selama
+                  </span>
+                  <select
+                    value={expiryDays}
+                    onChange={(event) => setExpiryDays(Number(event.target.value))}
+                    className="soft-input min-w-36"
+                  >
+                    <option value={1}>1 hari</option>
+                    <option value={3}>3 hari</option>
+                    <option value={7}>7 hari</option>
+                  </select>
+                </label>
+                <button type="submit" disabled={busy} className="soft-button-primary sm:mb-0.5">
+                  {busy ? "Membuat…" : "Generate PIN Undangan"}
+                </button>
               </div>
-            </fieldset>
-            <div className="sm:col-span-2">
-              <button
-                type="submit"
-                disabled={busy}
-                className="soft-button-primary inline-flex items-center gap-1.5"
-              >
-                <UserPlus className="h-4 w-4" /> {busy ? "Membuat…" : "Simpan Admin"}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+            </form>
 
-      {/* Admin Access List (superadmin only) */}
-      {isSuperadmin && (
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Hak Akses Admin ({accessRows?.length ?? 0})
-          </div>
-          {accessRows === null ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
-          ) : accessRows.length === 0 ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada hak akses.</div>
-          ) : (
-            accessRows.map((a) => {
-              const expanded = expandedAccessId === a._id;
-              return (
-                <div key={a._id} className="border-b border-[var(--line)] last:border-0">
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[var(--ink)]">
-                        {a.label || a.username}
-                        <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
-                          @{a.username}
-                        </span>
-                      </p>
-                      <div className="mt-1 flex items-center gap-2 text-xs">
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
-                            a.role === "superadmin"
-                              ? "bg-amber-100 text-amber-800"
-                              : a.role === "admin"
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-gray-100 text-gray-800"
-                          }`}
-                        >
-                          {a.role}
-                        </span>
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
-                            a.status === "active"
-                              ? "bg-green-100 text-green-800"
-                              : a.status === "disabled"
-                                ? "bg-red-100 text-red-800"
-                                : "bg-yellow-100 text-yellow-800"
-                          }`}
-                        >
-                          {a.status}
-                        </span>
-                        <span className="text-[var(--ink-muted)]">
-                          {a.permissions.length} permissions
-                        </span>
+            {generatedInvite && (
+              <div className="max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+                <p className="text-xs font-semibold tracking-wider uppercase">PIN Undangan Admin</p>
+                <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <code className="min-w-0 flex-1 break-all text-lg font-bold tracking-[0.18em]">
+                    {generatedInvite.code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copyInvite()}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 px-3 py-2 text-sm font-semibold"
+                  >
+                    <Clipboard className="h-4 w-4" /> Copy PIN
+                  </button>
+                </div>
+                <p className="mt-3 text-xs">
+                  Berlaku sampai {formatDate(generatedInvite.expiresAt)}.
+                </p>
+                <p className="mt-1 text-xs font-semibold">PIN hanya ditampilkan sekali.</p>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold text-[var(--ink)]">Undangan Aktif</h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Kode asli tidak pernah ditampilkan kembali dari daftar ini.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+              {invites === null ? (
+                <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+              ) : invites.filter((invite) => invite.status === "active").length === 0 ? (
+                <div className="p-4 text-sm text-[var(--ink-muted)]">
+                  Belum ada PIN undangan aktif.
+                </div>
+              ) : (
+                invites
+                  .filter((invite) => invite.status === "active")
+                  .map((invite) => (
+                    <div
+                      key={invite._id}
+                      className="flex flex-col gap-3 border-b border-[var(--line)] px-4 py-4 last:border-0 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[var(--ink)]">
+                          Berlaku sampai {formatDate(invite.expiresAt)}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                          {invite.permissions.length === 0
+                            ? "Tidak ada section dipilih"
+                            : invite.permissions.map(capabilityLabel).join(" · ")}
+                        </p>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {a.status === "active" ? (
-                        <button
-                          onClick={() => handleDisable(a._id)}
-                          className="soft-button-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs text-destructive"
-                          title="Nonaktifkan"
-                        >
-                          <ShieldOff className="h-3.5 w-3.5" />
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleActivate(a._id)}
-                          className="soft-button-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs text-green-700"
-                          title="Aktifkan"
-                        >
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                        </button>
-                      )}
                       <button
-                        onClick={() => setExpandedAccessId(expanded ? null : a._id)}
-                        className="soft-button-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs"
-                        title="Kelola permissions"
+                        type="button"
+                        onClick={() => void handleRevokeInvite(invite)}
+                        className="soft-button-secondary inline-flex items-center justify-center gap-1.5 text-xs text-destructive sm:w-auto"
                       >
-                        <Key className="h-3.5 w-3.5" /> {expanded ? "Tutup" : "Kelola"}
+                        <ShieldOff className="h-3.5 w-3.5" /> Cabut
                       </button>
                     </div>
-                  </div>
-                  {expanded && (
-                    <div className="border-t border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3">
-                      <p className="mb-2 text-xs font-semibold text-[var(--ink-muted)] uppercase">
-                        Permissions
-                      </p>
-                      <div className="flex flex-wrap gap-1.5 mb-3">
-                        {a.permissions.length === 0 ? (
-                          <span className="text-xs text-[var(--ink-muted)]">Tidak ada</span>
-                        ) : (
-                          a.permissions.map((cap) => (
-                            <span
-                              key={cap}
-                              className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
-                            >
-                              {ALL_CAPABILITIES.find((c) => c.key === cap)?.label ?? cap}
-                              <button
-                                onClick={() => handleRevoke(a._id, cap)}
-                                className="ml-0.5 text-blue-400 hover:text-blue-700"
-                                title="Cabut"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={grantCap}
-                          onChange={(e) => setGrantCap(e.target.value)}
-                          className="soft-input !py-1.5 text-xs"
-                        >
-                          <option value="">Pilih capability…</option>
-                          {ALL_CAPABILITIES.filter((c) => !a.permissions.includes(c.key)).map(
-                            (c) => (
-                              <option key={c.key} value={c.key}>
-                                {c.label}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                        <button
-                          onClick={() => handleGrant(a._id)}
-                          disabled={!grantCap}
-                          className="soft-button-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs"
-                        >
-                          <Key className="h-3.5 w-3.5" /> Grant
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
+                  ))
+              )}
+            </div>
+          </section>
 
-      {/* Account List */}
-      {isSuperadmin && (
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Akun Terdaftar ({rows?.length ?? 0})
-          </div>
-          {rows === null ? (
-            slowLoading ? (
-              <div className="p-4 text-sm text-[var(--ink-muted)]">
-                <p>Akun admin belum termuat.</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-                >
-                  Refresh halaman
-                </button>
-              </div>
-            ) : (
-              <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
-            )
-          ) : rows.length === 0 ? (
-            <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada akun admin.</div>
-          ) : (
-            rows.map((a) => (
-              <div
-                key={a._id}
-                className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[var(--ink)]">
-                    {a.label || a.username}
-                    <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
-                      @{a.username}
-                    </span>
-                  </p>
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    {a.lastLoginAt
-                      ? `Login terakhir ${new Date(a.lastLoginAt).toLocaleDateString("id-ID")}`
-                      : "Belum pernah login"}
-                  </p>
-                </div>
-                <button
-                  onClick={() => remove(a)}
-                  className="soft-button-secondary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs text-destructive"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Hapus
-                </button>
-              </div>
-            ))
-          )}
-        </div>
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold text-[var(--ink)]">Hak Akses Admin</h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Perubahan akses berlaku server-side segera.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+              {accessRows === null ? (
+                <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat…</div>
+              ) : accessRows.length === 0 ? (
+                <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada Admin.</div>
+              ) : (
+                accessRows.map((access) => {
+                  const expanded = expandedAccessId === access._id;
+                  const isSuperadminRow = access.role === "superadmin";
+                  return (
+                    <div key={access._id} className="border-b border-[var(--line)] last:border-0">
+                      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                            {access.label || access.username}
+                            <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
+                              @{access.username}
+                            </span>
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                              {isSuperadminRow ? "Superadmin" : "Admin"}
+                            </span>
+                            <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 font-semibold text-[var(--ink-secondary)]">
+                              {access.status}
+                            </span>
+                            <span className="text-[var(--ink-muted)]">
+                              {isSuperadminRow
+                                ? "Semua Section"
+                                : `${access.permissions.length} section`}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {!isSuperadminRow &&
+                            (access.status === "active" ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleDisable(access._id)}
+                                className="soft-button-secondary inline-flex items-center gap-1.5 text-xs text-destructive"
+                              >
+                                <ShieldOff className="h-3.5 w-3.5" /> Nonaktifkan
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleActivate(access._id)}
+                                className="soft-button-secondary inline-flex items-center gap-1.5 text-xs text-emerald-700"
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" /> Aktifkan
+                              </button>
+                            ))}
+                          {!isSuperadminRow && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(access.adminId, access.username)}
+                              className="soft-button-secondary inline-flex items-center gap-1.5 text-xs text-destructive"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Hapus
+                            </button>
+                          )}
+                          {!isSuperadminRow && (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedAccessId(expanded ? null : access._id)}
+                              className="soft-button-secondary inline-flex items-center gap-1.5 text-xs"
+                            >
+                              <Key className="h-3.5 w-3.5" /> {expanded ? "Tutup" : "Kelola"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {expanded && !isSuperadminRow && (
+                        <div className="border-t border-[var(--line)] bg-[var(--surface-frame)] px-4 py-4">
+                          <p className="mb-2 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+                            Section yang diizinkan
+                          </p>
+                          <div className="mb-4 flex flex-wrap gap-1.5">
+                            {access.permissions.length === 0 ? (
+                              <span className="text-xs text-[var(--ink-muted)]">Tidak ada</span>
+                            ) : (
+                              access.permissions.map((capability) => (
+                                <span
+                                  key={capability}
+                                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
+                                >
+                                  {capabilityLabel(capability)}
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRevoke(access._id, capability)}
+                                    className="ml-0.5 text-blue-400 hover:text-blue-700"
+                                    title="Cabut akses"
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <select
+                              value={grantCap}
+                              onChange={(event) => setGrantCap(event.target.value)}
+                              className="soft-input text-xs"
+                            >
+                              <option value="">Pilih section…</option>
+                              {INVITE_CAPABILITIES.filter(
+                                (capability) => !access.permissions.includes(capability.id),
+                              ).map((capability) => (
+                                <option key={capability.id} value={capability.id}>
+                                  {capability.label}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => void handleGrant(access._id)}
+                              disabled={!grantCap}
+                              className="soft-button-secondary inline-flex items-center justify-center gap-1.5 text-xs"
+                            >
+                              <Key className="h-3.5 w-3.5" /> Beri Akses
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+        </>
       )}
     </div>
   );

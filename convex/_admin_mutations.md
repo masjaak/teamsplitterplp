@@ -5,8 +5,8 @@
 > by design.
 >
 > **Phase A (DONE):** Server-side username/password verification + opaque
-> session token. First-Superadmin bootstrap uses the server-only
-> `SUPERADMIN_BOOTSTRAP_PIN`; no PIN literal is in the JS bundle.
+> session token. Admin registration uses Superadmin-generated one-time
+> invitation PINs; no raw PIN is stored in the database or returned by lists.
 >
 > **Phase B (TODO — critical 12):** Wire `requireAdmin` to the 12
 > highest-impact mutations so a random visitor can't sabotage live
@@ -49,7 +49,7 @@ if (!token) {
   toast.error("Sesi admin sudah kadaluarsa. Silakan masuk lagi.");
   return;
 }
-await someAdminAction({ adminToken: token, /* existing args */ });
+await someAdminAction({ adminToken: token /* existing args */ });
 ```
 
 Optional helper: a `useAdminMutation(name)` hook that auto-injects
@@ -60,12 +60,12 @@ Phase B/C** — drops the per-call boilerplate to one import.
 
 ## PUBLIC — leave alone (5)
 
-| File | Mutation | Why public |
-|---|---|---|
-| `auth.ts` | `revokeAdminSession` | Logout — caller already holds the token |
-| `players.ts` | `submitPlayer` | Legacy compatibility shim (roomCode required for a write) |
-| `players.ts` | `submitPlayerToRoom` | Public registration (solo) |
-| `players.ts` | `submitTeamToRoom` | Public registration (team) |
+| File         | Mutation             | Why public                                                |
+| ------------ | -------------------- | --------------------------------------------------------- |
+| `auth.ts`    | `revokeAdminSession` | Logout — caller already holds the token                   |
+| `players.ts` | `submitPlayer`       | Legacy compatibility shim (roomCode required for a write) |
+| `players.ts` | `submitPlayerToRoom` | Public registration (solo)                                |
+| `players.ts` | `submitTeamToRoom`   | Public registration (team)                                |
 
 Every public participant-creation path (`submitPlayer`, `submitPlayerToRoom`,
 `submitTeamToRoom`, and the authenticated tournament joins) uses
@@ -85,20 +85,20 @@ until production telemetry confirms that old bundle is no longer in use.
 These mutations can wreck live tournament / community data with one
 curl. Protect FIRST.
 
-| # | File | Mutation | Impact if abused |
-|---|---|---|---|
-| 1 | `rooms.ts` | `deleteRoomWithCascade` | Wipes room + all players + bracket — **unrecoverable** |
-| 2 | `rooms.ts` | `archiveRoom` | Hides live tournament from public |
-| 3 | `rooms.ts` | `finishRoom` | Locks tournament state mid-mabar |
-| 4 | `rooms.ts` | `updateRoom` | Changes title/schedule/closed message |
-| 5 | `rooms.ts` | `createRoom` | Spam rooms in homepage list |
-| 6 | `players.ts` | `deletePlayer` | Removes player from active room |
-| 7 | `players.ts` | `assignTeamsToPlayers` | Wipes/overwrites split-team result |
-| 8 | `brackets.ts` | `resetBracket` | Wipes tournament progress |
-| 9 | `brackets.ts` | `updateMatchResult` | Fakes match results / champion |
-| 10 | `brackets.ts` | `swapMatchTeam` | Sabotages bracket pairings |
-| 11 | `distributionSnapshots.ts` | `publish` | Overwrites community map data |
-| 12 | `distributionSnapshots.ts` | `remove` | Deletes snapshot history |
+| #   | File                       | Mutation                | Impact if abused                                       |
+| --- | -------------------------- | ----------------------- | ------------------------------------------------------ |
+| 1   | `rooms.ts`                 | `deleteRoomWithCascade` | Wipes room + all players + bracket — **unrecoverable** |
+| 2   | `rooms.ts`                 | `archiveRoom`           | Hides live tournament from public                      |
+| 3   | `rooms.ts`                 | `finishRoom`            | Locks tournament state mid-mabar                       |
+| 4   | `rooms.ts`                 | `updateRoom`            | Changes title/schedule/closed message                  |
+| 5   | `rooms.ts`                 | `createRoom`            | Spam rooms in homepage list                            |
+| 6   | `players.ts`               | `deletePlayer`          | Removes player from active room                        |
+| 7   | `players.ts`               | `assignTeamsToPlayers`  | Wipes/overwrites split-team result                     |
+| 8   | `brackets.ts`              | `resetBracket`          | Wipes tournament progress                              |
+| 9   | `brackets.ts`              | `updateMatchResult`     | Fakes match results / champion                         |
+| 10  | `brackets.ts`              | `swapMatchTeam`         | Sabotages bracket pairings                             |
+| 11  | `distributionSnapshots.ts` | `publish`               | Overwrites community map data                          |
+| 12  | `distributionSnapshots.ts` | `remove`                | Deletes snapshot history                               |
 
 **Estimate:** 1.5 jam — 12 mutations × ~7 min each (2-line edit on
 both sides + verify build).
@@ -111,6 +111,7 @@ Lower-blast-radius admin mutations. Still admin-only, just not
 "one curl kills everything." Wire after Phase B is verified live.
 
 ### Players (8)
+
 - `updatePlayer` (status, role, etc.)
 - `promotePlayerToTeam`
 - `markPlayerValid`
@@ -121,6 +122,7 @@ Lower-blast-radius admin mutations. Still admin-only, just not
 - `renameRegisteredTeam`
 
 ### Rooms (7)
+
 - `openRoom`
 - `closeRoom`
 - `deleteRoom` (no cascade — needs cascade gone first)
@@ -131,6 +133,7 @@ Lower-blast-radius admin mutations. Still admin-only, just not
 - `clearRoomWinnerPhoto`
 
 ### Brackets (7)
+
 - `createBracketFromGeneratedTeams`
 - `resetMatchResult`
 - `setMatchMvp`
@@ -140,23 +143,28 @@ Lower-blast-radius admin mutations. Still admin-only, just not
 - `startTournament`
 
 ### Settings (4)
+
 - `ensureDefaultSettings`
 - `saveSettings`
 - `openRegistration`
 - `closeRegistration`
 
 ### Distribution snapshots (2)
+
 - `archive`
 - `setActive`
 
 ### Player badges (2)
+
 - `addPlayerBadge`
 - `removePlayerBadge`
 
 ### Audit logs (1)
+
 - `createAuditLog`
 
 ### Teams (1)
+
 - `setTeamDisabled`
 
 **Estimate:** 2.5 jam — 32 mutations × ~5 min each (mostly mechanical

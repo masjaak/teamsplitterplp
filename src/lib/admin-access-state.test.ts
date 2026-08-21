@@ -4,26 +4,19 @@ import { resolveAdminAccessPageState, type AdminAccessSnapshot } from "./admin-a
 
 const adminRouteSource = readFileSync("src/routes/admin_.admins.tsx", "utf8");
 const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
-const adminAccessStateSource = readFileSync("src/lib/admin-access-state.ts", "utf8");
 
 const access = (overrides: Partial<AdminAccessSnapshot>): AdminAccessSnapshot => ({
   role: null,
   status: null,
   permissions: [],
-  bootstrapAvailable: false,
-  hasSuperadmin: false,
   ...overrides,
 });
 
 describe("admin access page state machine", () => {
-  // State table:
-  // loading --access_loaded--> bootstrap | superadmin | regular | pending | waiting
-  // bootstrap --valid_bootstrap_pin--> superadmin
-  // bootstrap --existing_superadmin--> waiting
-  // regular/pending/waiting --no_superadmin_capability--> unchanged
+  // States: loading | superadmin | regular | pending | waiting | unauthorized.
+  // Events: access_loaded, access_changed. There is no bootstrap state.
   it.each([
     ["loading", { loaded: false, access: null }],
-    ["bootstrap", { loaded: true, access: access({ bootstrapAvailable: true }) }],
     ["superadmin", { loaded: true, access: access({ role: "superadmin", status: "active" }) }],
     ["regular", { loaded: true, access: access({ role: "admin", status: "active" }) }],
     ["pending", { loaded: true, access: access({ role: "admin", status: "pending" }) }],
@@ -34,24 +27,16 @@ describe("admin access page state machine", () => {
   });
 });
 
-describe("admin route recovery contract", () => {
-  it("renders an explicit first-superadmin path", () => {
-    expect(adminRouteSource).toContain("Aktifkan Superadmin");
-    expect(adminRouteSource).toContain(
-      "Aktifkan akun admin ini sebagai Superadmin pertama menggunakan PIN bootstrap.",
-    );
-    expect(adminRouteSource).toContain("resolveAdminAccessPageState");
-    expect(adminAccessStateSource).toContain("bootstrapAvailable");
+describe("final admin management UI contract", () => {
+  it("does not render first-Superadmin bootstrap", () => {
+    expect(adminRouteSource).not.toContain("Aktifkan Superadmin");
+    expect(adminRouteSource).not.toContain("bootstrap");
   });
 
-  it("separates account enrollment from access management", () => {
-    expect(adminRouteSource).toContain("Buat Admin");
+  it("keeps Superadmin management and regular-admin navigation separate", () => {
+    expect(adminRouteSource).toContain("Buat PIN Undangan Admin");
     expect(adminRouteSource).toContain("Hak Akses Admin");
-    expect(adminRouteSource).toContain("Akses RBAC");
-  });
-
-  it("lets the recovery link appear only for an eligible bootstrap state", () => {
-    expect(adminNavSource).toContain("bootstrapAvailable");
+    expect(adminNavSource).not.toContain("bootstrapAvailable");
     expect(adminNavSource).toContain('"admin_management"');
   });
 });

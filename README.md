@@ -15,7 +15,8 @@ Pak Login Pak is a Mobile Legends: Bang Bang (MLBB) community web and app platfo
 
 ## Current Status
 
-The production environment is active and serving as the primary hub for the Pak Login Pak community. Staging exists as an optional deployment environment for pre-flight testing. 
+The production environment is active and serving as the primary hub for the Pak Login Pak community. Staging exists as an optional deployment environment for pre-flight testing.
+
 - Technical SEO, GEO, and PSEO foundations are fully implemented and indexable.
 - Real-time matchmaking rooms, tournament brackets, and distribution maps are powered by Convex and synced instantly to the client.
 - Auth-gated member portals and admin settings are functional and secured.
@@ -72,6 +73,7 @@ Technical SEO foundations are optimized for discovery and local search (GEO/PSEO
 ## Tech Stack
 
 ### Frontend & Routing
+
 - **React**: UI rendering library.
 - **TanStack Start & Router**: Modern SSR framework and file-based client-side router.
 - **Tailwind CSS**: Core styling and custom soft-card utility variables.
@@ -81,6 +83,7 @@ Technical SEO foundations are optimized for discovery and local search (GEO/PSEO
 - **SheetJS (xlsx)**: Client-side parser for community census Domisili sheets.
 
 ### Backend & Infrastructure
+
 - **Convex**: Real-time database, cloud functions, and file storage.
 - **Clerk**: Member authentication and session management.
 - **Vercel**: Edge routing, dynamic middleware, and SSR build hosting.
@@ -126,7 +129,6 @@ These variables may be exposed to the browser when prefixed with `VITE_`, so the
 - `VITE_CLERK_PUBLISHABLE_KEY` — Public Clerk publishable key.
 - `VITE_CLERK_SIGN_IN_URL` — Optional Clerk sign-in route override.
 - `VITE_CLERK_SIGN_UP_URL` — Optional Clerk sign-up route override.
-- `SUPERADMIN_BOOTSTRAP_PIN` — server-only one-time PIN for activating the first Superadmin; regular Admins are provisioned by a Superadmin.
 
 ### Server-Side Variables
 
@@ -145,17 +147,19 @@ Never commit `.env.local`, production secrets, admin credentials, API keys, or p
 ## Deployment
 
 ### Backend (Convex)
+
 Convex serverless database mutations and schemas are deployed manually before frontend pushes:
 `npx convex deploy --yes`
 
 ### Frontend (Vercel)
+
 Commits pushed to the `main` branch are automatically built and deployed to the production domain (`https://www.pakloginpak.web.id`) by Vercel.
 
 ---
 
 ## Admin and Private Areas
 
-The application contains private routes `/admin` and `/profile` to manage community data, announcements, and profiles. Access to admin areas uses Admin username/password sessions (with a dedicated first-Superadmin bootstrap step), while member profiles are auth-gated via Clerk. To preserve community privacy and prevent indexing errors, these routes are explicitly blocked in `robots.txt` and excluded from `sitemap.xml`.
+The application contains private routes `/admin` and `/profile` to manage community data, announcements, and profiles. Access to admin areas uses Admin username/password sessions with Superadmin-generated one-time invitation PINs, while member profiles are auth-gated via Clerk. To preserve community privacy and prevent indexing errors, these routes are explicitly blocked in `robots.txt` and excluded from `sitemap.xml`.
 
 ---
 

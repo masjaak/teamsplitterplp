@@ -12,17 +12,17 @@ staging branch ─►  Vercel preview     ──►  Convex staging (hardy-panth
 ```
 
 The two stacks share **nothing** — separate database, separate admin
-sessions, separate `SUPERADMIN_BOOTSTRAP_PIN` env, separate functions. Schema migrations
+sessions, separate functions. Schema migrations
 land on staging first, get tested, then merge to main.
 
 ---
 
 ## Quick reference
 
-| Env       | Branch    | Vercel URL                                                        | Convex URL                              | Convex deployment id |
-| --------- | --------- | ----------------------------------------------------------------- | --------------------------------------- | -------------------- |
-| Prod      | `main`    | `https://teamsplitterplp.vercel.app`                              | `https://mellow-ermine-742.convex.cloud` | `mellow-ermine-742`  |
-| Staging   | `staging` | (auto by Vercel — see "Vercel setup" below)                       | `https://hardy-panther-832.convex.cloud` | `hardy-panther-832`  |
+| Env     | Branch    | Vercel URL                                  | Convex URL                               | Convex deployment id |
+| ------- | --------- | ------------------------------------------- | ---------------------------------------- | -------------------- |
+| Prod    | `main`    | `https://teamsplitterplp.vercel.app`        | `https://mellow-ermine-742.convex.cloud` | `mellow-ermine-742`  |
+| Staging | `staging` | (auto by Vercel — see "Vercel setup" below) | `https://hardy-panther-832.convex.cloud` | `hardy-panther-832`  |
 
 ---
 
@@ -145,7 +145,7 @@ npx convex env list --deployment teamsplitter-staging
 npx convex dashboard --deployment teamsplitter-staging
 ```
 
-Expected: `functions` list non-empty, `SUPERADMIN_BOOTSTRAP_PIN` set.
+Expected: `functions` list non-empty and the deployment has the current Admin invite functions.
 
 ---
 

@@ -83,10 +83,7 @@ function readSession(): AdminSession | null {
 function writeSession(session: AdminSession): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(
-      ADMIN_SESSION_KEY,
-      JSON.stringify(session),
-    );
+    window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
   } catch {
     // No-op (Safari Private Mode etc.).
   }
@@ -101,22 +98,35 @@ function clearSession(): void {
   }
 }
 
-/** Provision a new Admin account (Superadmin-only; no PIN). */
-export async function createAdminAccount(
-  username: string,
-  password: string,
-  label?: string,
-  permissions: string[] = [],
-): Promise<{ username: string }> {
+/** Create a one-time Superadmin-issued Admin invitation. */
+export async function createAdminInvite(
+  permissions: string[],
+  expiresInDays = 7,
+): Promise<{ code: string; expiresAt: number; permissions: string[] }> {
   const client = getConvexClient();
   const token = getAdminToken();
   if (!client || !token) throw new Error("Sesi admin tidak valid.");
-  return (await client.action(anyApi.auth.createAdmin, {
+  return (await client.action(anyApi.auth.createAdminInvite, {
     adminToken: token,
-    username,
-    password,
-    label,
     permissions,
+    expiresInDays,
+  })) as { code: string; expiresAt: number; permissions: string[] };
+}
+
+/** Register an Admin using a one-time invitation code. */
+export async function registerAdminWithInvite(
+  inviteCode: string,
+  username: string,
+  label: string,
+  password: string,
+): Promise<{ username: string }> {
+  const client = getConvexClient();
+  if (!client) throw new Error("Convex client unavailable.");
+  return (await client.action(anyApi.auth.registerAdminWithInvite, {
+    inviteCode,
+    username,
+    label,
+    password,
   })) as { username: string };
 }
 
@@ -182,6 +192,16 @@ export type AdminAccess = {
   updatedAt: number;
 };
 
+export type AdminInvite = {
+  _id: string;
+  status: string;
+  permissions: string[];
+  createdAt: number;
+  expiresAt: number;
+  usedAt?: number;
+  revokedAt?: number;
+};
+
 export const ADMIN_ACCESS_CHANGED_EVENT = "plp:admin-access-changed";
 
 /** Get the current admin's access record. */
@@ -194,26 +214,33 @@ export async function getCurrentAdminAccess(): Promise<AdminAccessSnapshot | nul
   })) as AdminAccessSnapshot | null;
 }
 
+/** List invite lifecycle metadata; the raw code is never returned. */
+export async function listAdminInvites(): Promise<AdminInvite[]> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) return [];
+  return (await client.query(anyApi.auth.listAdminInvites, { adminToken: token })) as AdminInvite[];
+}
+
+/** Revoke an active Admin invitation. */
+export async function revokeAdminInvite(
+  inviteId: string,
+): Promise<{ revoked: boolean; expired: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.revokeAdminInvite, {
+    adminToken: token,
+    inviteId,
+  })) as { revoked: boolean; expired: boolean };
+}
+
 /** List all admin access records (superadmin only). */
 export async function listAdminAccess(): Promise<AdminAccess[]> {
   const client = getConvexClient();
   const token = getAdminToken();
   if (!client || !token) return [];
   return (await client.query(anyApi.auth.listAdminAccess, { adminToken: token })) as AdminAccess[];
-}
-
-/** Bootstrap the first superadmin (one-time, dedicated bootstrap PIN). */
-export async function bootstrapSuperadmin(bootstrapPin: string): Promise<{
-  bootstrapped: boolean;
-  alreadySuperadmin: boolean;
-}> {
-  const client = getConvexClient();
-  const token = getAdminToken();
-  if (!client || !token) throw new Error("Sesi admin tidak valid.");
-  return (await client.mutation(anyApi.auth.bootstrapSuperadmin, {
-    adminToken: token,
-    bootstrapPin: bootstrapPin.trim(),
-  })) as { bootstrapped: boolean; alreadySuperadmin: boolean };
 }
 
 /** Activate a pending admin (superadmin only). */
@@ -362,8 +389,11 @@ export async function adminMutation<TArgs extends object, TResult>(
   if (!client) {
     throw new Error("Convex client unavailable.");
   }
-  return (await client.mutation(name as never, {
-    ...args,
-    adminToken: token,
-  } as never)) as TResult;
+  return (await client.mutation(
+    name as never,
+    {
+      ...args,
+      adminToken: token,
+    } as never,
+  )) as TResult;
 }
