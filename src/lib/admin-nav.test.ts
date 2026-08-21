@@ -138,6 +138,9 @@ describe("Admin header notification contract", () => {
     expect(adminNavSource).toContain(
       "<AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />",
     );
+    expect(adminNavSource).toContain(
+      "filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities)",
+    );
     expect(adminNavSource).toContain('to="/admin/landing-assets"');
     expect(adminNavSource).toContain("Lihat Semua");
     expect(adminNavSource).toContain("<ProfileDropdown");

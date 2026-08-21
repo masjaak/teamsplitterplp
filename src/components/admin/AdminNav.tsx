@@ -29,10 +29,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
-import {
-  effectiveAdminRoleLabel,
-  type AdminAccessSnapshot,
-} from "@/lib/admin-access-state";
+import { effectiveAdminRoleLabel, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -292,6 +289,14 @@ function AdminHeader({
     adminToken ? { adminToken } : "skip",
   ) as AdminAccessSnapshot | null | undefined;
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);
+  const navCapabilities =
+    currentAdminAccess === undefined
+      ? undefined
+      : currentAdminAccess?.role === "superadmin" && currentAdminAccess.status === "active"
+        ? null
+        : currentAdminAccess?.status === "active"
+          ? currentAdminAccess.permissions
+          : [];
   const displayName =
     adminName?.trim() ||
     currentAdmin?.label?.trim() ||
@@ -347,6 +352,7 @@ function AdminHeader({
             <AdminSearch
               selectedRoomCode={selectedRoomCode}
               enabled={currentAdminAccess?.status === "active"}
+              myCapabilities={navCapabilities}
             />
             <RouteErrorBoundary fallback={null}>
               <NotificationButtons {...notifications} />
@@ -364,6 +370,7 @@ function AdminHeader({
           <AdminSearch
             selectedRoomCode={selectedRoomCode}
             enabled={currentAdminAccess?.status === "active"}
+            myCapabilities={navCapabilities}
           />
           <div className="flex items-center justify-between gap-2">
             <RouteErrorBoundary fallback={null}>
@@ -535,9 +542,11 @@ function SidebarItem({
 function AdminSearch({
   selectedRoomCode,
   enabled,
+  myCapabilities,
 }: {
   selectedRoomCode?: string;
   enabled: boolean;
+  myCapabilities: string[] | null | undefined;
 }) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
@@ -554,8 +563,12 @@ function AdminSearch({
       }>
     | undefined;
   const results = useMemo(() => {
+    const searchableGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);
+    const canManageTournaments =
+      myCapabilities === null || myCapabilities?.includes("tournament_management") === true;
     const menuResults = [
-      ...ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+      ...searchableGroups
+        .flatMap((group) => group.items)
         .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
         .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null)
         .map(({ item, href }) => ({
@@ -563,40 +576,46 @@ function AdminSearch({
           description: item.description ?? "",
           href,
         })),
-      {
-        label: "Room Pendaftaran",
-        description: "Kelola room, deadline, capacity, dan join policy.",
-        href: "/admin/tournaments/rooms",
-      },
-      {
-        label: "Legacy Room Tools",
-        description: "Jalur kompatibilitas untuk room dan team setup lama.",
-        href: "/admin/tournaments/legacy-tools",
-      },
+      ...(canManageTournaments
+        ? [
+            {
+              label: "Room Pendaftaran",
+              description: "Kelola room, deadline, capacity, dan join policy.",
+              href: "/admin/tournaments/rooms",
+            },
+            {
+              label: "Legacy Room Tools",
+              description: "Jalur kompatibilitas untuk room dan team setup lama.",
+              href: "/admin/tournaments/legacy-tools",
+            },
+          ]
+        : []),
     ].filter(({ label, description }) => {
       if (!normalizedQuery) return false;
       return `${label} ${description}`.toLowerCase().includes(normalizedQuery);
     });
 
-    const entityResults = (tournaments ?? []).flatMap((tournament) => {
-      const values = [
-        {
-          label: tournament.name,
-          description: "Tournament",
-          href: `/admin/tournaments/${tournament._id}`,
-        },
-      ];
-      if (tournament.room) {
-        values.push({
-          label: `Room Pendaftaran · ${tournament.room.title}`,
-          description: tournament.room.roomCode,
-          href: `/admin/tournaments/rooms?room=${encodeURIComponent(tournament.room.roomCode)}`,
-        });
-      }
-      return values.filter(({ label, description }) =>
-        `${label} ${description}`.toLowerCase().includes(normalizedQuery),
-      );
-    });
+    const entityResults = canManageTournaments
+      ? (tournaments ?? []).flatMap((tournament) => {
+          const values = [
+            {
+              label: tournament.name,
+              description: "Tournament",
+              href: `/admin/tournaments/${tournament._id}`,
+            },
+          ];
+          if (tournament.room) {
+            values.push({
+              label: `Room Pendaftaran · ${tournament.room.title}`,
+              description: tournament.room.roomCode,
+              href: `/admin/tournaments/rooms?room=${encodeURIComponent(tournament.room.roomCode)}`,
+            });
+          }
+          return values.filter(({ label, description }) =>
+            `${label} ${description}`.toLowerCase().includes(normalizedQuery),
+          );
+        })
+      : [];
 
     return [...menuResults, ...entityResults]
       .filter(
@@ -604,7 +623,7 @@ function AdminSearch({
           entries.findIndex((candidate) => candidate.href === entry.href) === index,
       )
       .slice(0, 8);
-  }, [normalizedQuery, selectedRoomCode, tournaments]);
+  }, [myCapabilities, normalizedQuery, selectedRoomCode, tournaments]);
 
   return (
     <div className="admin-header-search relative w-full md:w-[320px]">
@@ -636,7 +655,11 @@ function AdminSearch({
   );
 }
 
-function NotificationButtons({ landingHealth, adminInboxUnread, adminInboxToken }: AdminNotificationCounts) {
+function NotificationButtons({
+  landingHealth,
+  adminInboxUnread,
+  adminInboxToken,
+}: AdminNotificationCounts) {
   return (
     <div className="flex items-center gap-2">
       <AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />
