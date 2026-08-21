@@ -9,6 +9,7 @@ import {
   getCanonicalCommunityCensus,
   type CommunityCensus,
 } from "./communityCensus";
+import { canonicalLocationKey } from "./canonicalLocation";
 
 type SnapshotRow = Record<string, unknown> & {
   _id: import("./_generated/dataModel").Id<"distributionSnapshots">;
@@ -29,6 +30,8 @@ type SnapshotRow = Record<string, unknown> & {
   signedUserCount?: number;
   profileCount?: number;
   missingLocationCount?: number;
+  unresolvedLocationCount?: number;
+  coordinateFailureCount?: number;
 };
 
 async function activeRows(ctx: QueryCtx | MutationCtx) {
@@ -57,12 +60,20 @@ function censusSnapshotData(census: CommunityCensus) {
   return JSON.stringify({
     cities: census.provinces.flatMap((province) =>
       province.cities.map((city) => ({
+        cityId: city.cityId,
+        locationId: city.locationId,
         city: city.city,
         province: province.province,
+        provinceId: province.provinceId,
         count: city.count,
+        entityType: city.entityType,
+        lat: city.lat,
+        lng: city.lng,
+        resolved: true,
       })),
     ),
     provinces: census.provinces.map((province) => ({
+      provinceId: province.provinceId,
       province: province.province,
       count: province.count,
     })),
@@ -155,16 +166,42 @@ export const getCityMembers = query({
     datasetId: v.optional(v.id("distributionSnapshots")),
     cityKey: v.string(),
     provinceKey: v.optional(v.string()),
+    locationId: v.optional(v.string()),
   },
-  handler: async (ctx, { datasetId, cityKey, provinceKey }) => {
-    let snapshotRow: SnapshotRow | null = null;
-    if (datasetId) {
-      snapshotRow = (await ctx.db.get(datasetId)) as SnapshotRow | null;
-    } else {
-      const rows = (await activeRows(ctx)) as SnapshotRow[];
-      rows.sort((a, b) => sortTime(b) - sortTime(a));
-      snapshotRow = rows[0] ?? null;
+  handler: async (ctx, { datasetId, cityKey, provinceKey, locationId }) => {
+    if (!datasetId) {
+      const census = await getCanonicalCommunityCensus(ctx);
+      const targetLocationId = locationId ?? (
+        cityKey.includes(":") ? cityKey : canonicalLocationKey(cityKey, provinceKey)
+      );
+      let members = census.resolvedMembers.filter(
+        (member) => member.locationStatus === "mappable" && member.locationId === targetLocationId,
+      );
+      if (members.length === 0 && !provinceKey && !locationId) {
+        const cityNorm = cityKey.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+        members = census.resolvedMembers.filter(
+          (member) =>
+            member.locationStatus === "mappable" &&
+            member.city?.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() === cityNorm,
+        );
+      }
+      const first = members[0];
+      return {
+        status: members.length > 0 ? "complete" : "zero_members",
+        city: first?.city ?? cityKey,
+        province: first?.province ?? provinceKey ?? "Unknown",
+        aggregateCount: members.length,
+        members: members.map((member) => member.displayName),
+        visibleMemberCount: members.length,
+        unresolvedMemberCount: 0,
+        consistencyStatus: members.length > 0 ? "complete" : "zero_members",
+        snapshotVersion: census.version,
+        sourceFingerprint: census.sourceFingerprint,
+      };
     }
+
+    let snapshotRow: SnapshotRow | null = null;
+    snapshotRow = (await ctx.db.get(datasetId)) as SnapshotRow | null;
 
     if (!snapshotRow) {
       return {
@@ -179,6 +216,7 @@ export const getCityMembers = query({
       };
     }
 
+    const targetLocationId = locationId ?? (cityKey.includes(":") ? cityKey : canonicalLocationKey(cityKey, provinceKey));
     const keyNorm = cityKey.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
     const provinceNorm = provinceKey?.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -195,7 +233,9 @@ export const getCityMembers = query({
             .toLowerCase()
             .replace(/\s+/g, " ")
             .trim();
-          return k === keyNorm && (!provinceNorm || province === provinceNorm);
+          return (
+            (c.locationId === targetLocationId || (k === keyNorm && (!provinceNorm || province === provinceNorm)))
+          );
         });
         if (matches[0]) {
           cityLabel = matches[0].city;
@@ -231,6 +271,7 @@ export const getCityMembers = query({
       province: string;
       cityKey?: string;
       provinceKey?: string;
+      locationId?: string;
     }> = [];
     let memberProjectionValid = true;
     try {
@@ -242,14 +283,19 @@ export const getCityMembers = query({
     }
 
     const cityMemberRows = memberRows.filter((m) => {
-      const k =
-        m.cityKey ??
-        (m.city ? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() : "");
+      const k = m.locationId ?? m.cityKey ?? (m.city ? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() : "");
+      const rawCity = m.city
+        ? m.city.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
+        : "";
       const province = m.provinceKey ?? m.province;
+      const exactLocationMatch = m.locationId === targetLocationId;
+      const provinceMatch =
+        !provinceNorm ||
+        province.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() === provinceNorm ||
+        (m.locationId?.split(":")[0] ?? "").toLowerCase() === provinceNorm;
       return (
-        k === keyNorm &&
-        (!provinceNorm ||
-          province.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim() === provinceNorm)
+        (exactLocationMatch || k === targetLocationId || k === keyNorm || rawCity === keyNorm) &&
+        (exactLocationMatch || provinceMatch)
       );
     });
     const visibleNames = cityMemberRows.map((m) => m.name).filter(Boolean);
@@ -337,6 +383,8 @@ export const generate = mutation({
       verifiedMemberCount: census.verifiedMemberCount,
       mappableMemberCount: census.mappableMemberCount,
       missingLocationCount: census.missingLocationCount,
+      unresolvedLocationCount: census.unresolvedLocationCount,
+      coordinateFailureCount: census.coordinateFailureCount,
       rawOnlyLocationCount: census.rawOnlyLocationCount,
       profileLocationCount: census.profileLocationCount,
       importedFallbackCount: census.importedFallbackCount,
@@ -354,6 +402,8 @@ export const generate = mutation({
         importedLocations: census.importedFallbackCount,
         rawOnlyLocations: census.rawOnlyLocationCount,
         missingLocations: census.missingLocationCount,
+        unresolvedLocations: census.unresolvedLocationCount,
+        coordinateFailures: census.coordinateFailureCount,
         conflicts: census.conflictCount,
         excludedPending: census.excludedPendingCount,
         excludedNeedsReview: census.excludedNeedsReviewCount,

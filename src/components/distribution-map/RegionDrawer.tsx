@@ -17,12 +17,19 @@ export function RegionDrawer({ city, datasetId, onClose }: RegionDrawerProps) {
 
   const cityKey =
     city && typeof city.city === "string" && city.city.trim().length > 0
-      ? city.city.trim()
+      ? city.locationId ?? city.city.trim()
       : null;
 
   const queryResult = useQuery(
     api.distributionSnapshots.getCityMembers,
-    cityKey ? { cityKey, provinceKey: city?.province, datasetId: datasetId as any } : "skip",
+    cityKey
+      ? {
+          cityKey,
+          provinceKey: city?.province,
+          locationId: city?.locationId,
+          datasetId: datasetId as any,
+        }
+      : "skip",
   ) as
     | {
         status?: string;

@@ -19,11 +19,17 @@
 
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  canonicalLocationKey,
+  resolveCanonicalLocation,
+  type CanonicalLocationResult,
+  type CanonicalLocationStatus,
+} from "./canonicalLocation";
 import { resolvePublicDisplayName } from "./dataStrip";
 
 /** Bumped whenever the census contract changes so old snapshots are never
  *  presented as live. Also the namespace prefix for source fingerprints. */
-export const CENSUS_VERSION = "census-v1";
+export const CENSUS_VERSION = "census-v2";
 
 const MAX_SCAN = 5_000;
 const UNKNOWN_LOCATION = /^(?:unknown|n\/?a|none|null|-|tidak diketahui|belum diisi)$/i;
@@ -92,15 +98,33 @@ export interface CensusResolvedMember {
   provinceKey: string | null;
   city: string | null;
   cityKey: string | null;
+  provinceId: string | null;
+  cityId: string | null;
+  locationId: string | null;
+  entityType: "kota" | "kabupaten" | null;
+  latitude: number | null;
+  longitude: number | null;
+  locationStatus: CanonicalLocationStatus;
+  locationReason: CanonicalLocationResult["reason"];
   profileHasDomicile: boolean;
   locationConflict: boolean;
   latestSourceUpdatedAt: number;
 }
 
 export interface CensusProvinceAggregate {
+  provinceId: string;
   province: string | null;
   count: number;
-  cities: Array<{ city: string | null; count: number; members: string[] }>;
+  cities: Array<{
+    cityId: string;
+    locationId: string;
+    city: string | null;
+    count: number;
+    members: string[];
+    entityType: "kota" | "kabupaten";
+    lat: number;
+    lng: number;
+  }>;
 }
 
 export interface CommunityCensus {
@@ -115,6 +139,8 @@ export interface CommunityCensus {
   mappableMemberCount: number;
   missingLocationCount: number;
   rawOnlyLocationCount: number;
+  unresolvedLocationCount: number;
+  coordinateFailureCount: number;
   // Location source breakdown
   profileLocationCount: number;
   importedFallbackCount: number;
@@ -137,8 +163,16 @@ export interface CommunityCensus {
   resolvedMembers: CensusResolvedMember[];
 }
 
+export interface CensusLocationDiagnostic {
+  status: CanonicalLocationStatus | "conflict";
+  reason: CensusResolvedMember["locationReason"];
+  province: string | null;
+  city: string | null;
+  count: number;
+}
+
 // ---------------------------------------------------------------------------
-// Location helpers
+// Location source helpers
 // ---------------------------------------------------------------------------
 
 function cleanLocation(value: unknown): string | null {
@@ -146,42 +180,11 @@ function cleanLocation(value: unknown): string | null {
   return text && !UNKNOWN_LOCATION.test(text) ? text : null;
 }
 
-function locationKey(value: string): string {
-  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-function profileValidLocation(profile: CensusProfileInput): {
-  province: string;
-  provinceKey: string;
-  city: string;
-  cityKey: string;
-} | null {
-  const province = cleanLocation(profile.province);
-  const city = cleanLocation(profile.cityOrRegency);
-  if (!province || !city) return null;
-  return {
-    province,
-    provinceKey: cleanLocation(profile.provinceNormalized) ?? locationKey(province),
-    city,
-    cityKey: cleanLocation(profile.cityOrRegencyNormalized) ?? locationKey(city),
-  };
-}
-
-function rowLegacyLocation(row: CensusMemberRowInput): {
-  province: string | null;
-  provinceKey: string | null;
-  city: string | null;
-  cityKey: string | null;
-} | null {
-  const province = cleanLocation(row.province);
-  const city = cleanLocation(row.city);
+function rawLocation(input: { province?: unknown; city?: unknown }) {
+  const province = cleanLocation(input.province);
+  const city = cleanLocation(input.city);
   if (!province && !city) return null;
-  return {
-    province,
-    provinceKey: province ? locationKey(province) : null,
-    city,
-    cityKey: city ? locationKey(city) : null,
-  };
+  return { province, city };
 }
 
 function hasDomicileText(profile: CensusProfileInput): boolean {
@@ -235,18 +238,18 @@ function linkedRowsForProfile(
 
 function pickLinkedLocation(
   rows: CensusMemberRowInput[],
-): { province: string | null; provinceKey: string | null; city: string | null; cityKey: string | null; conflict: boolean } | null {
+): { province: string | null; city: string | null; conflict: boolean } | null {
   if (rows.length === 0) return null;
   const sorted = [...rows].sort(
     (a, b) =>
       (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || String(b.id).localeCompare(String(a.id)),
   );
-  const best = rowLegacyLocation(sorted[0]);
+  const best = rawLocation({ province: sorted[0].province, city: sorted[0].city });
   if (!best) return null;
   const distinct = new Set(
     rows.map((row) => {
-      const loc = rowLegacyLocation(row);
-      return loc ? `${loc.provinceKey ?? ""}|${loc.cityKey ?? ""}` : "none";
+      const loc = rawLocation({ province: row.province, city: row.city });
+      return loc ? canonicalLocationKey(loc.city, loc.province) : "none";
     }),
   );
   return { ...best, conflict: distinct.size > 1 };
@@ -269,7 +272,7 @@ function buildSourceFingerprint(resolved: CensusResolvedMember[]): string {
   const lines = resolved
     .map(
       (member) =>
-        `${member.profileId}|${member.source}|${member.province ?? ""}|${member.provinceKey ?? ""}|${member.city ?? ""}|${member.cityKey ?? ""}`,
+        `${member.profileId}|${member.source}|${member.locationStatus}|${member.locationReason ?? ""}|${member.locationId ?? ""}|${member.province ?? ""}|${member.city ?? ""}`,
     )
     .sort();
   return `${CENSUS_VERSION}:${hashString(lines.join(";"))}`;
@@ -355,40 +358,33 @@ export function buildCanonicalCommunityCensus(input: {
     }
 
     const linkedRows = linkedRowsForProfile(profile, rowIndexes, profilesByClerkUserId);
-    const own = profileValidLocation(profile);
+    const profileRaw = rawLocation({ province: profile.province, city: profile.cityOrRegency });
     const fallback = pickLinkedLocation(linkedRows);
     const profileHasDomicile = hasDomicileText(profile);
 
     let source: CensusLocationSource;
-    let province: string | null;
-    let provinceKey: string | null;
-    let city: string | null;
-    let cityKey: string | null;
+    let selectedRaw: { province: string | null; city: string | null } | null;
+    let location: CanonicalLocationResult;
     let locationConflict = false;
 
-    if (own) {
-      source = "profile";
-      province = own.province;
-      provinceKey = own.provinceKey;
-      city = own.city;
-      cityKey = own.cityKey;
+    if (profileRaw) {
+      source = profileRaw.province && profileRaw.city ? "profile" : "missing";
+      selectedRaw = profileRaw;
+      location = resolveCanonicalLocation(profileRaw);
       if (fallback) {
         locationConflict =
-          fallback.provinceKey !== own.provinceKey || fallback.cityKey !== own.cityKey;
+          canonicalLocationKey(profileRaw.city, profileRaw.province) !==
+          canonicalLocationKey(fallback.city, fallback.province);
       }
     } else if (fallback) {
       source = "imported";
-      province = fallback.province;
-      provinceKey = fallback.provinceKey;
-      city = fallback.city;
-      cityKey = fallback.cityKey;
+      selectedRaw = fallback;
+      location = resolveCanonicalLocation(fallback);
       locationConflict = fallback.conflict;
     } else {
       source = "missing";
-      province = null;
-      provinceKey = null;
-      city = null;
-      cityKey = null;
+      selectedRaw = null;
+      location = resolveCanonicalLocation({});
     }
 
     const firstLinkedRow = linkedRows[0];
@@ -408,10 +404,18 @@ export function buildCanonicalCommunityCensus(input: {
       profileId: String(profile._id),
       displayName,
       source,
-      province,
-      provinceKey,
-      city,
-      cityKey,
+      province: location.province ?? selectedRaw?.province ?? null,
+      provinceKey: location.provinceId ?? null,
+      city: location.city ?? selectedRaw?.city ?? null,
+      cityKey: location.locationId ?? null,
+      provinceId: location.provinceId ?? null,
+      cityId: location.cityId ?? null,
+      locationId: location.locationId ?? null,
+      entityType: location.entityType ?? null,
+      latitude: location.lat ?? null,
+      longitude: location.lng ?? null,
+      locationStatus: location.status,
+      locationReason: location.reason,
       profileHasDomicile,
       locationConflict,
       latestSourceUpdatedAt,
@@ -421,45 +425,79 @@ export function buildCanonicalCommunityCensus(input: {
   // Geographic aggregates — one bucket per canonical province/city key.
   const provinceMap = new Map<
     string,
-    { province: string | null; count: number; cities: Map<string, { city: string | null; count: number; members: string[] }> }
+    {
+      provinceId: string;
+      province: string | null;
+      count: number;
+      cities: Map<
+        string,
+        {
+          cityId: string;
+          locationId: string;
+          city: string | null;
+          count: number;
+          members: string[];
+          entityType: "kota" | "kabupaten";
+          lat: number;
+          lng: number;
+        }
+      >;
+    }
   >();
   let mappableMemberCount = 0;
   let profileLocationCount = 0;
   let importedFallbackCount = 0;
   let missingLocationCount = 0;
   let rawOnlyLocationCount = 0;
+  let unresolvedLocationCount = 0;
+  let coordinateFailureCount = 0;
   let conflictCount = 0;
   let latestSourceUpdatedAt = 0;
 
   for (const member of resolvedMembers) {
     latestSourceUpdatedAt = Math.max(latestSourceUpdatedAt, member.latestSourceUpdatedAt);
     if (member.locationConflict) conflictCount += 1;
-    if (member.source === "profile") profileLocationCount += 1;
-    else if (member.source === "imported") importedFallbackCount += 1;
-    if (member.source === "missing") {
-      if (member.profileHasDomicile) rawOnlyLocationCount += 1;
-      else missingLocationCount += 1;
+    if (member.locationStatus !== "mappable") {
+      if (member.locationStatus === "missing" || member.locationStatus === "partial") {
+        if (member.profileHasDomicile) rawOnlyLocationCount += 1;
+        else missingLocationCount += 1;
+      } else {
+        unresolvedLocationCount += 1;
+        if (member.locationStatus === "unmappable_coordinate") coordinateFailureCount += 1;
+      }
       continue;
     }
+    if (member.source === "profile") profileLocationCount += 1;
+    else if (member.source === "imported") importedFallbackCount += 1;
     mappableMemberCount += 1;
 
-    const provinceKey = member.provinceKey ?? "__without_province__";
+    const provinceKey = member.provinceId!;
     let bucket = provinceMap.get(provinceKey);
     if (!bucket) {
-      bucket = { province: member.province, count: 0, cities: new Map() };
+      bucket = { provinceId: provinceKey, province: member.province, count: 0, cities: new Map() };
       provinceMap.set(provinceKey, bucket);
     }
     bucket.count += 1;
-    if (member.city && member.cityKey) {
-      const city = bucket.cities.get(member.cityKey) ?? { city: member.city, count: 0, members: [] };
+    if (member.city && member.locationId && member.cityId && member.entityType && member.latitude !== null && member.longitude !== null) {
+      const city = bucket.cities.get(member.locationId) ?? {
+        cityId: member.cityId,
+        locationId: member.locationId,
+        city: member.city,
+        count: 0,
+        members: [],
+        entityType: member.entityType,
+        lat: member.latitude,
+        lng: member.longitude,
+      };
       city.count += 1;
       city.members.push(member.displayName);
-      bucket.cities.set(member.cityKey, city);
+      bucket.cities.set(member.locationId, city);
     }
   }
 
   const provinces = [...provinceMap.values()]
     .map((bucket) => ({
+      provinceId: bucket.provinceId,
       province: bucket.province,
       count: bucket.count,
       cities: [...bucket.cities.values()].sort(
@@ -481,6 +519,8 @@ export function buildCanonicalCommunityCensus(input: {
     mappableMemberCount,
     missingLocationCount,
     rawOnlyLocationCount,
+    unresolvedLocationCount,
+    coordinateFailureCount,
     profileLocationCount,
     importedFallbackCount,
     conflictCount,
@@ -535,6 +575,8 @@ export function censusSummary(census: CommunityCensus) {
     mappableMemberCount: census.mappableMemberCount,
     missingLocationCount: census.missingLocationCount,
     rawOnlyLocationCount: census.rawOnlyLocationCount,
+    unresolvedLocationCount: census.unresolvedLocationCount,
+    coordinateFailureCount: census.coordinateFailureCount,
     profileLocationCount: census.profileLocationCount,
     importedFallbackCount: census.importedFallbackCount,
     conflictCount: census.conflictCount,
@@ -548,10 +590,82 @@ export function censusSummary(census: CommunityCensus) {
     excludedUnclassifiedCount: census.excludedUnclassifiedCount,
     totalCities: census.totalCities,
     totalProvinces: census.totalProvinces,
+    locationDiagnostics: censusLocationDiagnostics(census),
     provinces: census.provinces.map((p) => ({
+      provinceId: p.provinceId,
       province: p.province,
       count: p.count,
-      cities: p.cities.map((c) => ({ city: c.city, count: c.count })),
+      cities: p.cities.map((c) => ({
+        cityId: c.cityId,
+        locationId: c.locationId,
+        city: c.city,
+        count: c.count,
+        entityType: c.entityType,
+        lat: c.lat,
+        lng: c.lng,
+      })),
+    })),
+  };
+}
+
+/** Aggregate-only diagnostics for Superadmin/admin data-quality review. */
+export function censusLocationDiagnostics(census: CommunityCensus): CensusLocationDiagnostic[] {
+  const groups = new Map<string, CensusLocationDiagnostic>();
+  for (const member of census.resolvedMembers) {
+    if (member.locationStatus === "mappable" && !member.locationConflict) continue;
+    const status = member.locationConflict ? "conflict" : member.locationStatus;
+    const key = `${status}|${member.locationReason ?? ""}|${member.province ?? ""}|${member.city ?? ""}`;
+    const current = groups.get(key);
+    if (current) current.count += 1;
+    else {
+      groups.set(key, {
+        status,
+        reason: member.locationReason,
+        province: member.province,
+        city: member.city,
+        count: 1,
+      });
+    }
+  }
+  return [...groups.values()].sort(
+    (left, right) => right.count - left.count || left.status.localeCompare(right.status),
+  );
+}
+
+/** Public map read model. It contains only canonical aggregates and their
+ * validated centroids; member names stay behind getCityMembers. */
+export function censusMapSummary(census: CommunityCensus) {
+  return {
+    sourceVersion: census.version,
+    sourceFingerprint: census.sourceFingerprint,
+    generatedAt: census.generatedAt,
+    latestSourceUpdatedAt: census.latestSourceUpdatedAt,
+    totalMembers: census.mappableMemberCount,
+    totalCities: census.totalCities,
+    totalProvinces: census.totalProvinces,
+    verifiedMemberCount: census.verifiedMemberCount,
+    missingLocationCount: census.missingLocationCount,
+    rawOnlyLocationCount: census.rawOnlyLocationCount,
+    unresolvedLocationCount: census.unresolvedLocationCount,
+    cities: census.provinces.flatMap((province) =>
+      province.cities.map((city) => ({
+        cityId: city.cityId,
+        locationId: city.locationId,
+        city: city.city!,
+        provinceId: province.provinceId,
+        province: province.province!,
+        count: city.count,
+        lat: city.lat,
+        lng: city.lng,
+        resolved: true,
+        approx: false,
+        members: [],
+      })),
+    ),
+    provinces: census.provinces.map((province) => ({
+      provinceId: province.provinceId,
+      province: province.province!,
+      count: province.count,
     })),
   };
 }
@@ -559,12 +673,15 @@ export function censusSummary(census: CommunityCensus) {
 /** Safe member snapshot rows projected for member-level drilldown queries. */
 export function censusSnapshotMemberRows(census: CommunityCensus) {
   return census.resolvedMembers
-    .filter((m) => m.source !== "missing" && m.city !== null && m.province !== null)
+    .filter((m) => m.locationStatus === "mappable" && m.city !== null && m.province !== null)
     .map((m) => ({
       name: m.displayName,
       city: m.city!,
       province: m.province!,
       cityKey: m.cityKey!,
       provinceKey: m.provinceKey!,
+      cityId: m.cityId!,
+      provinceId: m.provinceId!,
+      locationId: m.locationId!,
     }));
 }

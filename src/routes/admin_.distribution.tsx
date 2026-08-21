@@ -57,6 +57,7 @@ interface LiveCensus {
   mappableMemberCount: number;
   missingLocationCount: number;
   rawOnlyLocationCount: number;
+  unresolvedLocationCount: number;
   profileLocationCount: number;
   importedFallbackCount: number;
   conflictCount: number;
@@ -70,6 +71,13 @@ interface LiveCensus {
   excludedUnclassifiedCount: number;
   totalCities: number;
   totalProvinces: number;
+  locationDiagnostics: Array<{
+    status: string;
+    reason?: string;
+    province: string | null;
+    city: string | null;
+    count: number;
+  }>;
   provinces: Array<{
     province: string | null;
     count: number;
@@ -222,9 +230,13 @@ export function CommunityAnalytics() {
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Kpi label="Missing location" value={live.missingLocationCount} hint="verified, belum ada lokasi" />
               <Kpi label="Partial location" value={live.rawOnlyLocationCount} hint="domisili belum lengkap" />
+              <Kpi label="Unresolved geo" value={live.unresolvedLocationCount} hint="tidak aman dipetakan" />
               <Kpi label="Cities" value={live.totalCities} />
               <Kpi label="Provinces" value={live.totalProvinces} />
             </div>
+            <p className="mt-3 text-[10px] text-[var(--ink-muted)]">
+              Projection {live.sourceVersion} · {live.sourceFingerprint}
+            </p>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Kpi
                 label="From profile"

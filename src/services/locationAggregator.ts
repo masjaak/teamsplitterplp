@@ -3,6 +3,10 @@ import type { MemberRow } from "./excelParser";
 export interface CityData {
   city: string;
   province: string;
+  cityId?: string;
+  provinceId?: string;
+  locationId?: string;
+  entityType?: "kota" | "kabupaten";
   count: number;
   lat: number;
   lng: number;

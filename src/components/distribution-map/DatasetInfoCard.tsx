@@ -8,6 +8,8 @@ interface DatasetInfoCardProps {
   publishedAt?: number;
   freshnessStatus?: "fresh" | "outdated" | "unknown";
   totalMembers: number;
+  sourceFingerprint?: string;
+  live?: boolean;
 }
 
 export function DatasetInfoCard({
@@ -18,6 +20,8 @@ export function DatasetInfoCard({
   publishedAt,
   freshnessStatus,
   totalMembers,
+  sourceFingerprint,
+  live = false,
 }: DatasetInfoCardProps) {
   const updated = new Date(publishedAt ?? generatedAt ?? uploadedAt).toLocaleString("id-ID", {
     day: "2-digit",
@@ -29,7 +33,7 @@ export function DatasetInfoCard({
   });
 
   const fields = [
-    { label: "Uploaded by", value: uploadedBy },
+    { label: live ? "Source" : "Uploaded by", value: live ? "Live canonical projection" : uploadedBy },
     { label: "Total members", value: totalMembers.toLocaleString() },
   ];
 
@@ -41,13 +45,16 @@ export function DatasetInfoCard({
         </div>
         <div>
           <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Current Dataset
+            {live ? "LIVE MEMBER DATA" : "Current Dataset"}
           </p>
           <p className="text-lg font-semibold text-[var(--ink)]">{name}</p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             Data diperbarui pada {updated} WIB
             {freshnessStatus === "outdated" ? " · menunggu publikasi data terbaru" : ""}
           </p>
+          {sourceFingerprint && (
+            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">Projection {sourceFingerprint}</p>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-2">

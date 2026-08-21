@@ -25,8 +25,9 @@ describe("distribution snapshot lifecycle UI", () => {
     expect(adminSource).toContain("members (legacy source)");
   });
 
-  it("shows the published freshness timestamp on the public map", () => {
-    expect(publicSource).toContain("publishedAt={snapshot.publishedAt}");
+  it("shows the live projection timestamp on the public map", () => {
+    expect(publicSource).toContain("generatedAt={live.generatedAt}");
+    expect(publicSource).toContain("live\n");
     expect(freshnessCard).toContain("Data diperbarui pada");
     expect(freshnessCard).toContain('timeZone: "Asia/Jakarta"');
   });

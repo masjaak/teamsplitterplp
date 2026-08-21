@@ -34,6 +34,8 @@ export interface DistributionSnapshot {
   verifiedMemberCount?: number;
   mappableMemberCount?: number;
   missingLocationCount?: number;
+  unresolvedLocationCount?: number;
+  coordinateFailureCount?: number;
   rawOnlyLocationCount?: number;
   profileLocationCount?: number;
   importedFallbackCount?: number;
@@ -71,6 +73,8 @@ export interface SnapshotRow {
   verifiedMemberCount?: number;
   mappableMemberCount?: number;
   missingLocationCount?: number;
+  unresolvedLocationCount?: number;
+  coordinateFailureCount?: number;
   rawOnlyLocationCount?: number;
   profileLocationCount?: number;
   importedFallbackCount?: number;
@@ -149,6 +153,8 @@ export function rowToSnapshot(r: SnapshotRow): DistributionSnapshot {
     verifiedMemberCount: r.verifiedMemberCount,
     mappableMemberCount: r.mappableMemberCount,
     missingLocationCount: r.missingLocationCount,
+    unresolvedLocationCount: r.unresolvedLocationCount,
+    coordinateFailureCount: r.coordinateFailureCount,
     rawOnlyLocationCount: r.rawOnlyLocationCount,
     profileLocationCount: r.profileLocationCount,
     importedFallbackCount: r.importedFallbackCount,

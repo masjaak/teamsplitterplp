@@ -446,6 +446,8 @@ export default defineSchema({
     verifiedMemberCount: v.optional(v.number()),
     mappableMemberCount: v.optional(v.number()),
     missingLocationCount: v.optional(v.number()),
+    unresolvedLocationCount: v.optional(v.number()),
+    coordinateFailureCount: v.optional(v.number()),
     rawOnlyLocationCount: v.optional(v.number()),
     profileLocationCount: v.optional(v.number()),
     importedFallbackCount: v.optional(v.number()),

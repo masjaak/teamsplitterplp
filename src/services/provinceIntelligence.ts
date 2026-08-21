@@ -4,6 +4,7 @@ const isKnown = (p: string) => !!p && p.toLowerCase() !== "unknown";
 
 export interface ProvinceStat {
   province: string;
+  provinceId?: string;
   members: number;
   cityCount: number;
   largestCity: string;
@@ -16,17 +17,20 @@ export function buildProvinceStats(cities: CityData[]): ProvinceStat[] {
   const map = new Map<string, CityData[]>();
   for (const c of cities) {
     if (!isKnown(c.province)) continue;
-    const arr = map.get(c.province) ?? [];
+    const key = c.provinceId ?? c.province;
+    const arr = map.get(key) ?? [];
     arr.push(c);
-    map.set(c.province, arr);
+    map.set(key, arr);
   }
   const stats: ProvinceStat[] = [];
-  for (const [province, list] of map) {
+  for (const [key, list] of map) {
+    const province = list[0]?.province ?? key;
     const members = list.reduce((s, c) => s + c.count, 0);
     const resolved = list.filter((c) => c.resolved).reduce((s, c) => s + c.count, 0);
     const top = [...list].sort((a, b) => b.count - a.count)[0];
     stats.push({
       province,
+      provinceId: list[0]?.provinceId,
       members,
       cityCount: list.length,
       largestCity: top?.city ?? "—",

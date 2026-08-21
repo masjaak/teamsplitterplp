@@ -59,9 +59,13 @@ function publicDistributionData(value: unknown): string {
     if (!row || typeof row.city !== "string" || typeof row.province !== "string") return [];
     return [
       withDefined({
+        cityId: typeof row.cityId === "string" ? row.cityId : undefined,
+        locationId: typeof row.locationId === "string" ? row.locationId : undefined,
+        provinceId: typeof row.provinceId === "string" ? row.provinceId : undefined,
         city: row.city,
         province: row.province,
         count: finiteNumber(row.count),
+        entityType: row.entityType === "kota" || row.entityType === "kabupaten" ? row.entityType : undefined,
         lat: finiteNumber(row.lat),
         lng: finiteNumber(row.lng),
         resolved: typeof row.resolved === "boolean" ? row.resolved : undefined,
@@ -72,7 +76,11 @@ function publicDistributionData(value: unknown): string {
   const provinces = (Array.isArray(parsed?.provinces) ? parsed.provinces : []).flatMap((value) => {
     const row = record(value);
     if (!row || typeof row.province !== "string") return [];
-    return [withDefined({ province: row.province, count: finiteNumber(row.count) })];
+    return [withDefined({
+      provinceId: typeof row.provinceId === "string" ? row.provinceId : undefined,
+      province: row.province,
+      count: finiteNumber(row.count),
+    })];
   });
 
   return JSON.stringify({ cities, provinces });
@@ -151,6 +159,8 @@ export function toAdminDistributionSnapshot(row: AnyRow) {
     verifiedMemberCount: row.verifiedMemberCount,
     mappableMemberCount: row.mappableMemberCount,
     missingLocationCount: row.missingLocationCount,
+    unresolvedLocationCount: row.unresolvedLocationCount,
+    coordinateFailureCount: row.coordinateFailureCount,
     rawOnlyLocationCount: row.rawOnlyLocationCount,
     profileLocationCount: row.profileLocationCount,
     importedFallbackCount: row.importedFallbackCount,

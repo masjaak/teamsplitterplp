@@ -6,6 +6,8 @@ import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
 import {
   buildCanonicalCommunityCensus,
+  censusMapSummary,
+  censusLocationDiagnostics,
   CENSUS_VERSION,
   type CensusProfileInput,
   type CensusSignedUserInput,
@@ -142,9 +144,12 @@ describe("canonical community census — population", () => {
       [],
     );
     expect(result.mappableMemberCount).toBeLessThanOrEqual(result.verifiedMemberCount);
-    expect(result.mappableMemberCount + result.rawOnlyLocationCount + result.missingLocationCount).toBe(
-      result.verifiedMemberCount,
-    );
+    expect(
+      result.mappableMemberCount +
+        result.rawOnlyLocationCount +
+        result.missingLocationCount +
+        result.unresolvedLocationCount,
+    ).toBe(result.verifiedMemberCount);
   });
 
   it("reports profile coverage without exposing private signed-user details", () => {
@@ -156,6 +161,38 @@ describe("canonical community census — population", () => {
 });
 
 describe("canonical community census — location priority", () => {
+  it("drives Analytics and the live map from the same canonical projection", () => {
+    const result = census(
+      [],
+      [
+        profile({ _id: "wonosobo-1", province: "Jawa Tengah", cityOrRegency: "Kabupaten Wonosobo" }),
+        profile({ _id: "wonosobo-2", province: "Jateng", cityOrRegency: "Wonosobo" }),
+        profile({ _id: "unknown", province: "Jawa Tengah", cityOrRegency: "Atlantis" }),
+        profile({ _id: "missing", province: undefined, cityOrRegency: undefined }),
+      ],
+      [],
+    );
+    const map = censusMapSummary(result);
+
+    expect(result.mappableMemberCount).toBe(2);
+    expect(map.totalMembers).toBe(result.mappableMemberCount);
+    expect(map.totalCities).toBe(result.totalCities);
+    expect(map.totalProvinces).toBe(result.totalProvinces);
+    expect(map.sourceFingerprint).toBe(result.sourceFingerprint);
+    expect(map.cities).toHaveLength(1);
+    expect(map.cities[0]).toMatchObject({
+      locationId: "ID-JT:wonosobo",
+      city: "Wonosobo",
+      province: "Jawa Tengah",
+      count: 2,
+    });
+    expect(map.cities[0].lng).not.toBe(110.4196);
+    expect(censusLocationDiagnostics(result)).toEqual([
+      expect.objectContaining({ status: "invalid", reason: "unknown_city", count: 1 }),
+      expect.objectContaining({ status: "missing", reason: "missing_province", count: 1 }),
+    ]);
+  });
+
   it("prefers the approved profile location over an imported fallback", () => {
     const result = census(
       [],
@@ -249,7 +286,7 @@ describe("canonical community census — location priority", () => {
     expect(member?.city).toBe("Denpasar");
   });
 
-  it("never fabricates coordinates and keeps aggregates name/PII free", () => {
+  it("uses canonical city coordinates and keeps aggregates name/PII free", () => {
     const result = census(
       [signedUser("clerk-1", "p1")],
       [profile({ _id: "p1", province: "Bali", cityOrRegency: "Denpasar" })],
@@ -258,10 +295,11 @@ describe("canonical community census — location priority", () => {
     expect(result.provinces.length).toBe(1);
     expect(result.totalCities).toBe(1);
     expect(result.totalProvinces).toBe(1);
-    expect(result.provinces[0]).not.toHaveProperty("lat");
-    expect(result.provinces[0]).not.toHaveProperty("lng");
-    expect(result.provinces[0].cities[0]).not.toHaveProperty("lat");
-    expect(result.provinces[0].cities[0]).not.toHaveProperty("lng");
+    expect(result.provinces[0].cities[0]).toMatchObject({
+      city: "Denpasar",
+      lat: -8.6705,
+      lng: 115.2126,
+    });
     const serialized = JSON.stringify(result);
     expect(serialized).not.toMatch(/clerk-1|private|verified-member|100000001/);
   });
@@ -417,6 +455,29 @@ async function seedCensusData(t: ReturnType<typeof createTest>) {
 }
 
 describe("canonical census draft generation", () => {
+  it("exposes the same live fingerprint and aggregate counts to the public map", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    await seedCensusData(t);
+
+    const [map, live] = await Promise.all([
+      t.query(api.memberDirectory.getLiveMemberDistribution, {}),
+      t.query(api.distributionSnapshots.getLiveCensus, { adminToken: ADMIN_TOKEN }),
+    ]);
+
+    expect(map).toMatchObject({
+      totalMembers: live.mappableMemberCount,
+      totalCities: live.totalCities,
+      totalProvinces: live.totalProvinces,
+      sourceFingerprint: live.sourceFingerprint,
+    });
+    expect(map.cities[0]).toMatchObject({
+      locationId: "ID-BA:denpasar",
+      lat: -8.6705,
+      lng: 115.2126,
+    });
+  });
+
   it("generates a live census draft without a file upload and stores version + fingerprint", async () => {
     const t = createTest();
     await seedAdmin(t, "Census Admin");

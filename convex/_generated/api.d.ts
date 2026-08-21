@@ -20,6 +20,7 @@ import type * as authz from "../authz.js";
 import type * as backups from "../backups.js";
 import type * as bracketPairing from "../bracketPairing.js";
 import type * as brackets from "../brackets.js";
+import type * as canonicalLocation from "../canonicalLocation.js";
 import type * as community from "../community.js";
 import type * as communityCensus from "../communityCensus.js";
 import type * as communityInviteCampaigns from "../communityInviteCampaigns.js";
@@ -116,6 +117,7 @@ declare const fullApi: ApiFromModules<{
   backups: typeof backups;
   bracketPairing: typeof bracketPairing;
   brackets: typeof brackets;
+  canonicalLocation: typeof canonicalLocation;
   community: typeof community;
   communityCensus: typeof communityCensus;
   communityInviteCampaigns: typeof communityInviteCampaigns;

@@ -17,6 +17,7 @@ import type { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./admin_auth";
 import { requireEligibleMemberProfile } from "./authz";
 import { getCanonicalMemberDistribution } from "./memberDistributionProjection";
+import { censusMapSummary, getCanonicalCommunityCensus } from "./communityCensus";
 
 const MAX_SCAN = 5000;
 
@@ -63,6 +64,13 @@ function adminRow(row: RowDoc) {
 export const getMemberDistributionFromDatabase = query({
   args: {},
   handler: async (ctx) => await getCanonicalMemberDistribution(ctx),
+});
+
+/** Current public map data. Analytics and /distribution-map both derive from
+ * the same live verified-profile census and fingerprint. */
+export const getLiveMemberDistribution = query({
+  args: {},
+  handler: async (ctx) => censusMapSummary(await getCanonicalCommunityCensus(ctx)),
 });
 
 // ---------------------------------------------------------------------------

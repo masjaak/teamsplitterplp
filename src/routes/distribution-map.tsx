@@ -3,14 +3,8 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, MapPinned } from "lucide-react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import {
-  type CityData,
-  aggregateByCity,
-  rebucketCitiesByCanonicalKey,
-} from "@/services/locationAggregator";
-import { aggregateByProvince } from "@/services/provinceAggregator";
-import { resolveProvince } from "@/services/provinceResolver";
-import { rowToSnapshot, type SnapshotRow, type SnapshotData } from "@/lib/distribution-snapshots";
+import type { CityData } from "@/services/locationAggregator";
+import { rowToSnapshot, type SnapshotData, type SnapshotRow } from "@/lib/distribution-snapshots";
 import {
   buildProvinceStats,
   communityMetrics,
@@ -40,6 +34,22 @@ const DistributionMap = lazy(() =>
   })),
 );
 
+type LiveMapData = {
+  sourceVersion: string;
+  sourceFingerprint: string;
+  generatedAt: number;
+  latestSourceUpdatedAt: number;
+  totalMembers: number;
+  totalCities: number;
+  totalProvinces: number;
+  verifiedMemberCount: number;
+  missingLocationCount: number;
+  rawOnlyLocationCount: number;
+  unresolvedLocationCount: number;
+  cities: CityData[];
+  provinces: Array<{ province: string; provinceId: string; count: number }>;
+};
+
 export const Route = createFileRoute("/distribution-map")({
   head: () => ({
     meta: [
@@ -51,54 +61,18 @@ export const Route = createFileRoute("/distribution-map")({
 });
 
 function DashboardPage() {
-  const row = useQuery(anyApi.distributionSnapshots.getActive, {}) as
-    | SnapshotRow
-    | null
+  const live = useQuery(anyApi.memberDirectory.getLiveMemberDistribution, {}) as
+    | LiveMapData
     | undefined;
   const allRows = useQuery(anyApi.distributionSnapshots.listAll, {}) as
     | SnapshotRow[]
     | null
     | undefined;
 
-  const snapshot = useMemo(() => (row ? rowToSnapshot(row) : null), [row]);
-  // Public snapshots expose aggregate `data` only. Admin snapshots may
-  // include raw `members`, but this public route intentionally renders
-  // from the cached aggregate blob when members are absent.
   const liveData = useMemo<SnapshotData | null>(() => {
-    if (!snapshot) return null;
-    if (snapshot.members && snapshot.members.length > 0) {
-      // Defensive compatibility for admin-shaped rows in tests/local
-      // tooling. Public Convex queries strip raw members before this
-      // route receives them.
-      const normalised = snapshot.members.map((m) => ({
-        ...m,
-        province: resolveProvince(m.city, m.province),
-      }));
-      const cities = aggregateByCity(normalised);
-      const cachedByName = new Map(
-        snapshot.data.cities.map((c) => [c.city.toLowerCase(), c]),
-      );
-      for (const c of cities) {
-        const cached = cachedByName.get(c.city.toLowerCase());
-        if (cached && (!c.resolved || c.approx) && cached.resolved) {
-          c.lat = cached.lat;
-          c.lng = cached.lng;
-          c.resolved = true;
-          c.approx = false;
-        }
-      }
-      const provinces = aggregateByProvince(normalised);
-      return { cities, provinces };
-    }
-    // LEGACY snapshot path: no raw members stored. We can still
-    // collapse buckets that resolve to the same canonical key
-    // (Tangsel + Tangerang Selafan + Tangerang Selatan → one), so
-    // alias improvements reach old data without forcing a re-upload.
-    // Provinces are kept from the cached blob — re-deriving them
-    // from cities alone would lose the unresolved-province row.
-    const cities = rebucketCitiesByCanonicalKey(snapshot.data.cities);
-    return { cities, provinces: snapshot.data.provinces };
-  }, [snapshot]);
+    if (!live) return null;
+    return { cities: live.cities, provinces: live.provinces };
+  }, [live]);
   const previousData = useMemo<SnapshotData | null>(() => {
     if (!allRows) return null;
     const archived = allRows.filter((r) => r.status !== "active");
@@ -157,9 +131,9 @@ function DashboardPage() {
     }
   };
 
-  const loading = row === undefined;
+  const loading = live === undefined;
   const slowLoading = useSlowLoading(loading);
-  const hasData = !!snapshot && cities.length > 0;
+  const hasData = !!live && cities.length > 0;
 
   return (
     <main className="page-shell">
@@ -198,22 +172,22 @@ function DashboardPage() {
               <MapPinned className="h-9 w-9 text-[var(--ink-muted)]" />
             </div>
             <h2 className="mt-7 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-              No published dataset yet
+               No live member data yet
             </h2>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--ink-secondary)]">
-              The community distribution map will appear here once an admin publishes a dataset.
+               The community distribution map will appear here once a verified member has a canonical location.
             </p>
           </div>
         ) : (
           <div className="mt-8 space-y-8">
             <DatasetInfoCard
-              name={snapshot.name}
-              uploadedBy={snapshot.uploadedBy}
-              uploadedAt={snapshot.uploadedAt}
-              generatedAt={snapshot.generatedAt}
-              publishedAt={snapshot.publishedAt}
-              freshnessStatus={snapshot.freshnessStatus}
-              totalMembers={snapshot.totalMembers}
+              name="Live member data"
+              uploadedBy="Live"
+              uploadedAt={live.generatedAt}
+              generatedAt={live.generatedAt}
+              sourceFingerprint={live.sourceFingerprint}
+              live
+              totalMembers={live.totalMembers}
             />
 
             <ExecutiveSummary metrics={metrics} growth={growth} healthScore={health.score} />
@@ -301,7 +275,7 @@ function DashboardPage() {
         <ProvinceDetailPanel stat={province} cities={cities} onClose={() => setProvince(null)} />
       </RouteErrorBoundary>
       <RouteErrorBoundary label="Region Drawer">
-        <RegionDrawer city={drawerCity} datasetId={row?._id} onClose={() => setDrawerCity(null)} />
+        <RegionDrawer city={drawerCity} onClose={() => setDrawerCity(null)} />
       </RouteErrorBoundary>
     </main>
   );

@@ -83,9 +83,10 @@ describe("public distribution snapshot privacy", () => {
   });
 
   it("returns only safe display names from the member drilldown", async () => {
-    const { t } = await seed();
+    const { t, snapshotId } = await seed();
 
     const city = await t.query(api.distributionSnapshots.getCityMembers, {
+      datasetId: snapshotId,
       cityKey: "Jakarta",
     });
 

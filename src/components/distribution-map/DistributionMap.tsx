@@ -16,7 +16,8 @@ interface DistributionMapProps {
   onSelectProvince?: (province: string) => void;
 }
 
-const keyOf = (c: CityData) => `${c.city}-${c.lat.toFixed(3)}-${c.lng.toFixed(3)}`;
+const keyOf = (c: CityData) =>
+  c.locationId ?? `${c.provinceId ?? c.province}:${c.cityId ?? c.city}`;
 
 /** Imperatively flies the map to the focused city. */
 function MapController({ focus }: { focus?: CityData | null }) {

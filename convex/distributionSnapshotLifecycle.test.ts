@@ -19,10 +19,10 @@ async function seed() {
       mobileLegendId: "private-mlbb-id",
       mainRole: "Mid",
       currentRank: "Mythic",
-      province: "Profile Province",
-      provinceNormalized: "profile province",
-      cityOrRegency: "Profile City",
-      cityOrRegencyNormalized: "profile city",
+      province: "Banten",
+      provinceNormalized: "banten",
+      cityOrRegency: "Tangerang Selatan",
+      cityOrRegencyNormalized: "tangerang selatan",
       memberStatus: "verified_member",
       participationStatus: "active",
       allowNotifications: true,
@@ -108,8 +108,19 @@ describe("canonical distribution snapshot lifecycle", () => {
     expect(generated?.publishedAt).toBeUndefined();
     expect(generated?.members).toBeUndefined();
     expect(data).toEqual({
-      cities: [{ city: "Profile City", province: "Profile Province", count: 1 }],
-      provinces: [{ province: "Profile Province", count: 1 }],
+      cities: [{
+        cityId: "ID-BT:tangerang-selatan",
+        locationId: "ID-BT:tangerang-selatan",
+        city: "Tangerang Selatan",
+        province: "Banten",
+        provinceId: "ID-BT",
+        count: 1,
+        entityType: "kota",
+        lat: -6.29,
+        lng: 106.72,
+        resolved: true,
+      }],
+      provinces: [{ provinceId: "ID-BT", province: "Banten", count: 1 }],
     });
     expect(JSON.stringify(generated)).not.toMatch(
       /Private Member|private-member|private-mlbb|private@example|081234567890|linked-member|profileId/,
@@ -193,10 +204,10 @@ describe("canonical distribution snapshot lifecycle", () => {
 
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, {
-        province: "New Approved Province",
-        provinceNormalized: "new approved province",
-        cityOrRegency: "New Approved City",
-        cityOrRegencyNormalized: "new approved city",
+        province: "Jawa Timur",
+        provinceNormalized: "jawa timur",
+        cityOrRegency: "Surabaya",
+        cityOrRegencyNormalized: "surabaya",
         updatedAt: 3_000,
       });
     });
@@ -204,7 +215,18 @@ describe("canonical distribution snapshot lifecycle", () => {
 
     expect(active?.freshnessStatus).toBe("outdated");
     expect(JSON.parse(active!.data).cities).toEqual([
-      { city: "Profile City", province: "Profile Province", count: 1 },
+      {
+        cityId: "ID-BT:tangerang-selatan",
+        locationId: "ID-BT:tangerang-selatan",
+        city: "Tangerang Selatan",
+        province: "Banten",
+        provinceId: "ID-BT",
+        count: 1,
+        entityType: "kota",
+        lat: -6.29,
+        lng: 106.72,
+        resolved: true,
+      },
     ]);
   });
 
@@ -218,10 +240,10 @@ describe("canonical distribution snapshot lifecycle", () => {
 
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, {
-        province: "New Approved Province",
-        provinceNormalized: "new approved province",
-        cityOrRegency: "New Approved City",
-        cityOrRegencyNormalized: "new approved city",
+        province: "Jawa Timur",
+        provinceNormalized: "jawa timur",
+        cityOrRegency: "Surabaya",
+        cityOrRegencyNormalized: "surabaya",
         updatedAt: 3_000,
       });
     });
@@ -244,9 +266,15 @@ describe("canonical distribution snapshot lifecycle", () => {
     });
 
     const [movedCity, oldCity] = await Promise.all([
-      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "New Approved City" }),
-      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Profile City" }),
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Surabaya", provinceKey: "Jawa Timur" }),
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Tangerang Selatan", provinceKey: "Banten" }),
     ]);
+    const historicalCity = await t.query(api.distributionSnapshots.getCityMembers, {
+      datasetId: replacementId,
+      cityKey: "ID-JI:surabaya",
+      provinceKey: "Jawa Timur",
+      locationId: "ID-JI:surabaya",
+    });
 
     expect(movedCity.aggregateCount).toBe(movedCity.visibleMemberCount);
     expect(movedCity.aggregateCount).toBe(1);
@@ -255,6 +283,12 @@ describe("canonical distribution snapshot lifecycle", () => {
     expect(movedCity.consistencyStatus).toBe("complete");
     expect(oldCity.aggregateCount).toBe(oldCity.visibleMemberCount);
     expect(oldCity.aggregateCount).toBe(0);
+    expect(historicalCity).toMatchObject({
+      aggregateCount: 1,
+      visibleMemberCount: 1,
+      members: ["private-member"],
+      consistencyStatus: "complete",
+    });
   });
 
   it("rejects repair when the active snapshot fingerprint differs from the live census", async () => {
@@ -268,10 +302,10 @@ describe("canonical distribution snapshot lifecycle", () => {
 
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, {
-        province: "New Approved Province",
-        provinceNormalized: "new approved province",
-        cityOrRegency: "New Approved City",
-        cityOrRegencyNormalized: "new approved city",
+        province: "Jawa Timur",
+        provinceNormalized: "jawa timur",
+        cityOrRegency: "Surabaya",
+        cityOrRegencyNormalized: "surabaya",
         updatedAt: 3_000,
       });
     });
@@ -301,8 +335,8 @@ describe("canonical distribution snapshot lifecycle", () => {
       }),
     ).resolves.toEqual({ repaired: true, count: 1 });
     const repaired = await t.query(api.distributionSnapshots.getCityMembers, {
-      cityKey: "Profile City",
-      provinceKey: "Profile Province",
+      cityKey: "Tangerang Selatan",
+      provinceKey: "Banten",
     });
     expect(repaired).toMatchObject({
       aggregateCount: 1,
@@ -374,14 +408,14 @@ describe("canonical distribution snapshot lifecycle", () => {
     expect(result.consistencyStatus).toBe("corrupt");
   });
 
-  it("keeps same-named cities in different province buckets isolated", async () => {
+  it("keeps canonical city IDs province-scoped", async () => {
     const { t, profileId } = await seed();
     await t.run(async (ctx) => {
       await ctx.db.patch(profileId, {
-        province: "Province One",
-        provinceNormalized: "province one",
-        cityOrRegency: "Shared City",
-        cityOrRegencyNormalized: "shared city",
+        province: "Banten",
+        provinceNormalized: "banten",
+        cityOrRegency: "Tangerang Selatan",
+        cityOrRegencyNormalized: "tangerang selatan",
       });
       await ctx.db.insert("profiles", {
         clerkUserId: "second-linked-member",
@@ -390,10 +424,10 @@ describe("canonical distribution snapshot lifecycle", () => {
         mobileLegendId: "second-private-mlbb-id",
         mainRole: "Gold",
         currentRank: "Mythic",
-        province: "Province Two",
-        provinceNormalized: "province two",
-        cityOrRegency: "Shared City",
-        cityOrRegencyNormalized: "shared city",
+        province: "Jawa Barat",
+        provinceNormalized: "jawa barat",
+        cityOrRegency: "Bandung",
+        cityOrRegencyNormalized: "bandung",
         memberStatus: "verified_member",
         participationStatus: "active",
         allowNotifications: true,
@@ -411,14 +445,14 @@ describe("canonical distribution snapshot lifecycle", () => {
 
     const [one, two, unscoped] = await Promise.all([
       t.query(api.distributionSnapshots.getCityMembers, {
-        cityKey: "Shared City",
-        provinceKey: "Province One",
+        cityKey: "Tangerang Selatan",
+        provinceKey: "Banten",
       }),
       t.query(api.distributionSnapshots.getCityMembers, {
-        cityKey: "Shared City",
-        provinceKey: "Province Two",
+        cityKey: "Bandung",
+        provinceKey: "Jawa Barat",
       }),
-      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Shared City" }),
+      t.query(api.distributionSnapshots.getCityMembers, { cityKey: "Tangerang Selatan" }),
     ]);
 
     expect(one).toMatchObject({
@@ -433,7 +467,7 @@ describe("canonical distribution snapshot lifecycle", () => {
     });
     expect(one.consistencyStatus).toBe("complete");
     expect(two.consistencyStatus).toBe("complete");
-    expect(unscoped).toMatchObject({ aggregateCount: 2, visibleMemberCount: 2 });
+    expect(unscoped).toMatchObject({ aggregateCount: 1, visibleMemberCount: 1 });
     expect(unscoped.consistencyStatus).toBe("complete");
   });
 

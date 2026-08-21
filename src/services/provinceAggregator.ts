@@ -2,6 +2,7 @@ import type { MemberRow } from "./excelParser";
 
 export interface ProvinceData {
   province: string;
+  provinceId?: string;
   count: number;
 }
 
