@@ -396,7 +396,8 @@ export const getCurrentAdmin = query({
 export const listAdmins = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    const { requireAdminCapability } = await import("./admin_auth");
+    await requireAdminCapability(ctx, adminToken, "admin_management");
     const rows = await ctx.db.query("admins").collect();
     return rows
       .map((r) => ({
@@ -410,11 +411,13 @@ export const listAdmins = query({
   },
 });
 
-/** Remove an admin account. Requires a valid admin session. */
+/** Remove an admin account. Requires admin_management capability. */
 export const deleteAdmin = mutation({
   args: { adminToken: v.string(), id: v.id("admins") },
   handler: async (ctx, { adminToken, id }) => {
     await requireAdmin(ctx, adminToken);
+    const { requireAdminCapability } = await import("./admin_auth");
+    await requireAdminCapability(ctx, adminToken, "admin_management");
     await ctx.db.delete(id);
     return null;
   },
