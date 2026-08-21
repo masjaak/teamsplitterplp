@@ -40,6 +40,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import {
   ADMIN_NAV_GROUPS,
+  filterNavGroupsByCapabilities,
   isAdminNavItemActiveWithAliases,
   resolveAdminNavHref,
   type AdminNavItem,
@@ -361,6 +362,27 @@ function SidebarContent({
   pendingReviewCount?: number;
 }) {
   const navigate = useNavigate();
+  const [myCapabilities, setMyCapabilities] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    const token = getAdminToken();
+    if (!token) {
+      setMyCapabilities([]);
+      return;
+    }
+    import("@/lib/admin-auth")
+      .then((mod) => mod.getCurrentAdminAccess())
+      .then((access) => {
+        if (access?.role === "superadmin") {
+          setMyCapabilities(null); // null = show all
+        } else {
+          setMyCapabilities(access?.permissions ?? []);
+        }
+      })
+      .catch(() => setMyCapabilities([]));
+  }, []);
+
+  const filteredGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -389,7 +411,7 @@ function SidebarContent({
       </button>
 
       <nav className="mt-5 space-y-4" aria-label="Admin sidebar navigation">
-        {ADMIN_NAV_GROUPS.map((group) => {
+        {filteredGroups.map((group) => {
           const items = group.items
             .map((item) => ({ item, href: resolveAdminNavHref(item, selectedRoomCode) }))
             .filter((entry): entry is { item: AdminNavItem; href: string } => entry.href !== null);

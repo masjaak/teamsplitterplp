@@ -101,3 +101,161 @@ export async function requireAdmin(
     adminId?: Id<"admins">;
   };
 }
+
+// ---------------------------------------------------------------------------
+// RBAC — Role-Based Access Control
+//
+// Each enrolled admin gets an `adminAccess` row with:
+//   - role: "superadmin" | "admin"
+//   - status: "pending" | "active" | "disabled"
+//   - permissions: capability IDs (e.g. ["tournament_management"])
+//
+// Superadmin bypasses all capability checks.
+// ---------------------------------------------------------------------------
+
+export type AdminRole = "superadmin" | "admin";
+export type AdminStatus = "pending" | "active" | "disabled";
+
+/**
+ * Canonical capability registry. Each capability corresponds to a
+ * real admin section in the repository. Keep this list aligned with
+ * the actual admin routes and sidebar navigation.
+ */
+export const ADMIN_CAPABILITIES = [
+  { id: "tournament_management", label: "Tournament Management" },
+  { id: "member_review", label: "Review & Approve Member" },
+  { id: "member_database", label: "Database Member" },
+  { id: "announcements", label: "Announcements" },
+  { id: "review_approval", label: "Review Approval" },
+  { id: "merch", label: "Merch Management" },
+  { id: "community_settings", label: "Community Settings" },
+  { id: "landing_assets", label: "Landing Assets" },
+  { id: "backup", label: "Backup" },
+  { id: "hermes_ops", label: "Hermes Ops" },
+  { id: "analytics", label: "Analytics" },
+  { id: "player_badges", label: "Player Badges" },
+  { id: "team_management", label: "Team Management" },
+  { id: "bracket_match", label: "Bracket Match" },
+  { id: "admin_management", label: "Admin Management" },
+] as const;
+
+export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number]["id"];
+
+export type AdminAccessVerdict =
+  | { allowed: true }
+  | { allowed: false; reason: string };
+
+/**
+ * Pure access-resolution check. Determines whether an admin with the
+ * given role/status/permissions may access a requested capability.
+ *
+ * Superadmin always passes. Active admin passes only if the capability
+ * is in their permissions array. Pending/disabled admins are always denied.
+ */
+export function resolveAdminAccess(input: {
+  role: string;
+  status: string;
+  permissions: string[];
+  requestedCapability: string;
+}): AdminAccessVerdict {
+  if (input.role === "superadmin" && input.status === "active") {
+    return { allowed: true };
+  }
+  if (input.status !== "active") {
+    return {
+      allowed: false,
+      reason:
+        input.status === "pending"
+          ? "Akun admin belum diaktifkan oleh superadmin."
+          : "Akun admin dinonaktifkan.",
+    };
+  }
+  if (input.permissions.includes(input.requestedCapability)) {
+    return { allowed: true };
+  }
+  return {
+    allowed: false,
+    reason: `Tidak memiliki izin '${input.requestedCapability}'.`,
+  };
+}
+
+/**
+ * Server-side capability guard. Loads the admin's access record and
+ * checks whether they have the requested capability. Superadmin bypasses
+ * all capability checks.
+ *
+ * Usage:
+ *   const access = await requireAdminCapability(ctx, adminToken, "tournament_management");
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function requireAdminCapability(
+  ctx: any,
+  adminToken: string | undefined,
+  capability: string,
+): Promise<{
+  _id: Id<"adminAccess">;
+  role: string;
+  status: string;
+  permissions: string[];
+  adminId: Id<"admins">;
+}> {
+  const session = await requireAdmin(ctx, adminToken);
+  if (!session.adminId) {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+  }
+  const adminId = session.adminId;
+  const accessRows = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
+      q.eq("adminId", adminId),
+    )
+    .collect();
+  const access = accessRows[0] as
+    | { _id: Id<"adminAccess">; role: string; status: string; permissions: string[]; adminId: Id<"admins"> }
+    | undefined;
+  if (!access) {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+  }
+  const verdict = resolveAdminAccess({
+    role: access.role,
+    status: access.status,
+    permissions: access.permissions,
+    requestedCapability: capability,
+  });
+  if (!verdict.allowed) {
+    throw new ConvexError(verdict.reason);
+  }
+  return access;
+}
+
+/**
+ * Server-side superadmin guard. Only superadmins with active status
+ * may pass. Used for admin management operations.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function requireSuperadmin(
+  ctx: any,
+  adminToken: string | undefined,
+): Promise<{
+  _id: Id<"adminAccess">;
+  adminId: Id<"admins">;
+}> {
+  const session = await requireAdmin(ctx, adminToken);
+  if (!session.adminId) {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+  }
+  const adminId = session.adminId;
+  const accessRows = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
+      q.eq("adminId", adminId),
+    )
+    .collect();
+  const access = accessRows[0] as
+    | { _id: Id<"adminAccess">; role: string; status: string; adminId: Id<"admins"> }
+    | undefined;
+  if (!access || access.role !== "superadmin" || access.status !== "active") {
+    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+  }
+  return access;
+}

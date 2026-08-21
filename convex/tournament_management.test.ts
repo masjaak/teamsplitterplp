@@ -545,3 +545,51 @@ describe("tournament lifecycle", () => {
     expect(tournamentTransition("archived", "start")).toMatchObject({ ok: false });
   });
 });
+
+describe("round_robin_balanced format", () => {
+  it("uses default max 8 teams per group", () => {
+    const stage = createPresetStages("round_robin_balanced")[0];
+    const preview = buildStagePreview(stage, participants(17));
+
+    expect(preview.groups.length).toBe(3);
+    expect(preview.groups.map((g) => g.participantIds.length).sort()).toEqual([5, 6, 6]);
+    expect(preview.matches.length).toBeGreaterThan(0);
+    // No cross-group matches
+    const groupByParticipant = new Map(
+      preview.groups.flatMap((g) =>
+        g.participantIds.map((id) => [id, g.name] as const),
+      ),
+    );
+    for (const match of preview.matches) {
+      expect(groupByParticipant.get(match.participantAId!)).toBe(
+        groupByParticipant.get(match.participantBId!),
+      );
+    }
+  });
+
+  it("respects custom maxTeamsPerGroup", () => {
+    const stage = createPresetStages("round_robin_balanced")[0];
+    stage.config.maxTeamsPerGroup = 4;
+    const preview = buildStagePreview(stage, participants(10));
+
+    expect(preview.groups.length).toBe(3);
+    expect(preview.groups.map((g) => g.participantIds.length).sort()).toEqual([3, 3, 4]);
+  });
+
+  it("deterministic for same input", () => {
+    const stage = createPresetStages("round_robin_balanced")[0];
+    const first = buildStagePreview(stage, participants(12));
+    const second = buildStagePreview(stage, participants(12));
+
+    expect(first).toEqual(second);
+  });
+
+  it("all participants appear exactly once", () => {
+    const stage = createPresetStages("round_robin_balanced")[0];
+    const preview = buildStagePreview(stage, participants(9));
+    const grouped = preview.groups.flatMap((g) => g.participantIds);
+
+    expect(new Set(grouped).size).toBe(9);
+    expect(grouped).toHaveLength(9);
+  });
+});

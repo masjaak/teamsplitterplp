@@ -1,5 +1,6 @@
 import { buildDoubleEliminationStructure } from "./double_elim_builder";
 import { buildRoundRobinStructure } from "./round_robin_builder";
+import { distributeTeamsIntoGroups, generateRoundRobinPerGroup } from "./round_robin_grouped";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
 import { nextPow2, seedPositions } from "./seed_positions";
 
@@ -36,6 +37,7 @@ export const FORMAT_PRESETS = [
   "single_elimination",
   "double_elimination",
   "round_robin",
+  "round_robin_balanced",
   "round_robin_to_single",
   "round_robin_to_double",
   "group_to_single",
@@ -60,6 +62,10 @@ export type StageConfig = {
   thirdPlace?: boolean;
   finalBestOf?: number;
   grandFinalReset?: false;
+  /** When true, use balanced group distribution (maxTeamsPerGroup) instead of fixed groupCount. */
+  balanced?: boolean;
+  /** Max teams per group for balanced format. Default: 8. */
+  maxTeamsPerGroup?: number;
 };
 
 export type TournamentStagePlan = {
@@ -344,6 +350,14 @@ export function createPresetStages(
       return [elimination(1, "double_elimination")];
     case "round_robin":
       return [roundRobin(false)];
+    case "round_robin_balanced":
+      return [
+        stage(1, "round_robin", "tournament", {
+          ...defaultConfig(),
+          balanced: true,
+          bestOf,
+        }),
+      ];
     case "round_robin_to_single":
       return [roundRobin(true), elimination(2, "single_elimination")];
     case "round_robin_to_double":
@@ -928,6 +942,34 @@ export function buildStagePreview(
   if (participants.length < 2) throw new Error("Minimal 2 participant terpilih.");
   const ordered = sortedParticipants(participants);
   if (stagePlan.type === "round_robin") {
+    if (stagePlan.config.balanced) {
+      const maxPerGroup = stagePlan.config.maxTeamsPerGroup ?? 8;
+      const teamNames = ordered.map((p) => p.id);
+      const groupArrays = distributeTeamsIntoGroups(teamNames, maxPerGroup);
+      const groupMatches = generateRoundRobinPerGroup(groupArrays);
+      const matches: StagePreviewMatch[] = groupMatches.map((gm) => ({
+        key: `g${gm.groupLabel}-m${gm.matchNumber}`,
+        group: gm.groupLabel,
+        section: "round_robin",
+        round: gm.round,
+        matchNumber: gm.matchNumber,
+        participantAId: gm.teamA,
+        participantBId: gm.teamB,
+        status: "scheduled",
+      }));
+      const groups = groupArrays.map((arr, i) => ({
+        name: i < "ABCDEFGHIJKLMNOPQRSTUVWXYZ".length ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i] : `Group ${i + 1}`,
+        participantIds: arr,
+      }));
+      const minGroupSize = Math.min(...groupArrays.map((g) => g.length));
+      return {
+        matches,
+        participantCount: ordered.length,
+        requiredMinimum: minGroupSize >= 2 ? ordered.length : minGroupSize * 2,
+        byeCount: 0,
+        groups,
+      };
+    }
     const groups = resolveGroups(ordered, stagePlan.config.groupCount);
     const matches: StagePreviewMatch[] = [];
     let matchNumber = 1;

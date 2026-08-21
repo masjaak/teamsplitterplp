@@ -74,6 +74,7 @@ import type * as roomTime from "../roomTime.js";
 import type * as room_registration from "../room_registration.js";
 import type * as rooms from "../rooms.js";
 import type * as round_robin_builder from "../round_robin_builder.js";
+import type * as round_robin_grouped from "../round_robin_grouped.js";
 import type * as round_robin_standings from "../round_robin_standings.js";
 import type * as seedData from "../seedData.js";
 import type * as seed_positions from "../seed_positions.js";
@@ -168,6 +169,7 @@ declare const fullApi: ApiFromModules<{
   room_registration: typeof room_registration;
   rooms: typeof rooms;
   round_robin_builder: typeof round_robin_builder;
+  round_robin_grouped: typeof round_robin_grouped;
   round_robin_standings: typeof round_robin_standings;
   seedData: typeof seedData;
   seed_positions: typeof seed_positions;

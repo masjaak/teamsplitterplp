@@ -30,6 +30,8 @@ export type AdminNavItem = {
   badge?: "pendingReviews";
   /** When true, the item is hidden until a room is selected. */
   requiresRoom?: boolean;
+  /** RBAC capability required to see this item. If omitted, always visible. */
+  capability?: string;
 };
 
 export type AdminNavGroup = {
@@ -61,6 +63,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Status runtime dan kontrol fitur Hermes.",
         href: "/admin/hermes",
         icon: "RadioTower",
+        capability: "hermes_ops",
       },
       {
         label: "Analytics",
@@ -68,18 +71,21 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/analytics",
         activeHrefs: ["/admin/distribution"],
         icon: "BarChart3",
+        capability: "analytics",
       },
       {
         label: "Database Member",
         description: "Data lengkap member PLP.",
         href: "/admin/database-member",
         icon: "Users",
+        capability: "member_database",
       },
       {
         label: "Verifikasi Member",
         description: "Approve onboarding member baru.",
         href: "/admin/member-verification",
         icon: "UserCheck",
+        capability: "member_review",
       },
       {
         label: "Player Badges",
@@ -87,6 +93,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/player-badges",
         activeHrefs: ["/admin/badges"],
         icon: "Crown",
+        capability: "player_badges",
       },
     ],
   },
@@ -99,6 +106,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Format, participant, standings, bracket, dan match.",
         href: "/admin/tournaments",
         icon: "Trophy",
+        capability: "tournament_management",
       },
       {
         label: "Team Management",
@@ -106,6 +114,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/team-management",
         activeHrefs: ["/admin/teams"],
         icon: "Shield",
+        capability: "team_management",
       },
       {
         label: "Bracket Match",
@@ -113,6 +122,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/bracket-match",
         activeHrefs: ["/admin/bracket"],
         icon: "Trophy",
+        capability: "bracket_match",
       },
     ],
   },
@@ -125,6 +135,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Push notification + announcement history.",
         href: "/admin/announcements",
         icon: "Megaphone",
+        capability: "announcements",
       },
       {
         label: "Review Approval",
@@ -132,6 +143,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/review-approval",
         icon: "MessageSquareText",
         badge: "pendingReviews",
+        capability: "review_approval",
       },
     ],
   },
@@ -144,6 +156,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Kelola produk, gambar, status, dan tampilan Merch.",
         href: "/admin/merch",
         icon: "ShoppingBag",
+        capability: "merch",
       },
     ],
   },
@@ -157,24 +170,28 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/community-settings",
         activeHrefs: ["/admin/community"],
         icon: "Settings",
+        capability: "community_settings",
       },
       {
         label: "Landing Assets",
         description: "Upload gambar landing page.",
         href: "/admin/landing-assets",
         icon: "ImageIcon",
+        capability: "landing_assets",
       },
       {
         label: "Kelola Admin",
         description: "Hak akses dan password admin.",
         href: "/admin/admins",
         icon: "ShieldCheck",
+        capability: "admin_management",
       },
       {
         label: "Backup Center",
         description: "Export snapshot data PLP ke CSV untuk arsip dan audit.",
         href: "/admin/backup",
         icon: "DatabaseBackup",
+        capability: "backup",
       },
     ],
   },
@@ -220,4 +237,24 @@ export function resolveAdminNavHref(
     return item.href.replace(":roomCode", selectedRoomCode);
   }
   return item.href;
+}
+
+/**
+ * Filter nav groups based on the current admin's capabilities.
+ * Items without a `capability` field are always shown.
+ * If `myCapabilities` is null (e.g. loading or superadmin), show all items.
+ */
+export function filterNavGroupsByCapabilities(
+  groups: AdminNavGroup[],
+  myCapabilities: string[] | null,
+): AdminNavGroup[] {
+  if (myCapabilities === null) return groups;
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.capability || myCapabilities.includes(item.capability),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 }

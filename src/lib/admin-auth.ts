@@ -190,6 +190,112 @@ export async function removeAdmin(id: string): Promise<void> {
   await client.mutation(anyApi.auth.deleteAdmin, { adminToken: token, id });
 }
 
+// ---------------------------------------------------------------------------
+// RBAC — Admin Access Management
+// ---------------------------------------------------------------------------
+
+export type AdminAccess = {
+  _id: string;
+  adminId: string;
+  username: string;
+  label: string;
+  role: string;
+  status: string;
+  permissions: string[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** Get the current admin's access record. */
+export async function getCurrentAdminAccess(): Promise<{
+  role: string;
+  status: string;
+  permissions: string[];
+} | null> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) return null;
+  return (await client.query(anyApi.auth.getCurrentAdminAccess, { adminToken: token })) as {
+    role: string;
+    status: string;
+    permissions: string[];
+  } | null;
+}
+
+/** List all admin access records (superadmin only). */
+export async function listAdminAccess(): Promise<AdminAccess[]> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) return [];
+  return (await client.query(anyApi.auth.listAdminAccess, { adminToken: token })) as AdminAccess[];
+}
+
+/** Bootstrap superadmin (one-time, requires master PIN). */
+export async function bootstrapSuperadmin(setupKey: string): Promise<{
+  bootstrapped: boolean;
+  alreadySuperadmin: boolean;
+}> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.bootstrapSuperadmin, {
+    adminToken: token,
+    setupKey,
+  })) as { bootstrapped: boolean; alreadySuperadmin: boolean };
+}
+
+/** Activate a pending admin (superadmin only). */
+export async function activateAdmin(accessId: string): Promise<{ activated: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.activateAdmin, {
+    adminToken: token,
+    accessId,
+  })) as { activated: boolean };
+}
+
+/** Disable an admin (superadmin only). */
+export async function disableAdmin(accessId: string): Promise<{ disabled: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.disableAdmin, {
+    adminToken: token,
+    accessId,
+  })) as { disabled: boolean };
+}
+
+/** Grant a permission to an admin (superadmin only). */
+export async function grantPermission(
+  accessId: string,
+  capability: string,
+): Promise<{ granted: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.grantPermission, {
+    adminToken: token,
+    accessId,
+    capability,
+  })) as { granted: boolean };
+}
+
+/** Revoke a permission from an admin (superadmin only). */
+export async function revokePermission(
+  accessId: string,
+  capability: string,
+): Promise<{ revoked: boolean }> {
+  const client = getConvexClient();
+  const token = getAdminToken();
+  if (!client || !token) throw new Error("Sesi admin tidak valid.");
+  return (await client.mutation(anyApi.auth.revokePermission, {
+    adminToken: token,
+    accessId,
+    capability,
+  })) as { revoked: boolean };
+}
+
 /**
  * Returns the current admin token if the session exists AND hasn't
  * expired. Otherwise returns null and clears the stale row so the

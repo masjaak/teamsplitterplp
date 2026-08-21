@@ -419,3 +419,239 @@ export const deleteAdmin = mutation({
     return null;
   },
 });
+
+// ---------------------------------------------------------------------------
+// RBAC — Admin Access Management
+//
+// These mutations manage the adminAccess table. Only superadmins can
+// activate/disable admins and grant/revoke permissions.
+// ---------------------------------------------------------------------------
+
+/**
+ * One-time superadmin bootstrap. Safe to rerun — will not replace an
+ * existing superadmin. Requires the configured master PIN.
+ */
+export const bootstrapSuperadmin = mutation({
+  args: {
+    adminToken: v.string(),
+    setupKey: v.string(),
+  },
+  handler: async (ctx, { adminToken, setupKey }) => {
+    const expected = process.env.ADMIN_PIN;
+    if (!expected || expected.length === 0) {
+      throw new ConvexError("ADMIN_PIN belum di-set di Convex env.");
+    }
+    if (setupKey !== expected) {
+      throw new ConvexError("Setup key (PIN master) salah.");
+    }
+    const session = await requireAdmin(ctx, adminToken);
+    if (!session.adminId) {
+      throw new ConvexError("Session tidak valid.");
+    }
+    const existing = await ctx.db
+      .query("adminAccess")
+      .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
+      .unique();
+    if (existing && existing.role === "superadmin") {
+      return { bootstrapped: false, alreadySuperadmin: true };
+    }
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        role: "superadmin",
+        status: "active",
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId: session.adminId!,
+        role: "superadmin",
+        status: "active",
+        permissions: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    }
+    return { bootstrapped: true, alreadySuperadmin: false };
+  },
+});
+
+/**
+ * Get the current admin's access record. Used by the frontend to
+ * determine navigation and capabilities.
+ */
+export const getCurrentAdminAccess = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    if (!adminToken || adminToken.length < 16) return null;
+    const session = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_token", (q) => q.eq("token", adminToken))
+      .unique();
+    if (!session || session.expiresAt <= Date.now() || !session.adminId) return null;
+    const access = await ctx.db
+      .query("adminAccess")
+      .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
+      .unique();
+    if (!access) return null;
+    return {
+      role: access.role,
+      status: access.status,
+      permissions: access.permissions,
+    };
+  },
+});
+
+/**
+ * List all admin access records. Requires superadmin.
+ */
+export const listAdminAccess = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    const { requireSuperadmin } = await import("./admin_auth");
+    await requireSuperadmin(ctx, adminToken);
+    const rows = await ctx.db.query("adminAccess").collect();
+    const results = [];
+    for (const row of rows) {
+      const admin = await ctx.db.get(row.adminId);
+      results.push({
+        _id: row._id,
+        adminId: row.adminId,
+        username: admin?.username ?? "unknown",
+        label: admin?.label ?? "unknown",
+        role: row.role,
+        status: row.status,
+        permissions: row.permissions,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      });
+    }
+    return results;
+  },
+});
+
+/**
+ * Activate a pending admin. Requires superadmin.
+ */
+export const activateAdmin = mutation({
+  args: {
+    adminToken: v.string(),
+    accessId: v.id("adminAccess"),
+  },
+  handler: async (ctx, { adminToken, accessId }) => {
+    await requireAdmin(ctx, adminToken);
+    const { requireSuperadmin } = await import("./admin_auth");
+    const superadmin = await requireSuperadmin(ctx, adminToken);
+    const access = await ctx.db.get(accessId);
+    if (!access) throw new ConvexError("Admin access tidak ditemukan.");
+    if (access.status === "active") return { activated: false };
+    if (access.role === "superadmin" && access.status !== "pending") {
+      throw new ConvexError("Tidak dapat mengubah status superadmin.");
+    }
+    await ctx.db.patch(accessId, {
+      status: "active",
+      approvedBy: superadmin.adminId,
+      approvedAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return { activated: true };
+  },
+});
+
+/**
+ * Disable an admin. Requires superadmin. Cannot disable the last superadmin.
+ */
+export const disableAdmin = mutation({
+  args: {
+    adminToken: v.string(),
+    accessId: v.id("adminAccess"),
+  },
+  handler: async (ctx, { adminToken, accessId }) => {
+    await requireAdmin(ctx, adminToken);
+    const { requireSuperadmin } = await import("./admin_auth");
+    const superadmin = await requireSuperadmin(ctx, adminToken);
+    const access = await ctx.db.get(accessId);
+    if (!access) throw new ConvexError("Admin access tidak ditemukan.");
+    if (access.status === "disabled") return { disabled: false };
+    if (access._id === superadmin._id) {
+      throw new ConvexError("Tidak dapat menonaktifkan akun superadmin sendiri.");
+    }
+    if (access.role === "superadmin") {
+      const superadminCount = await ctx.db
+        .query("adminAccess")
+        .withIndex("by_status", (q) => q.eq("status", "active"))
+        .collect();
+      const activeSuperadmins = superadminCount.filter((r) => r.role === "superadmin");
+      if (activeSuperadmins.length <= 1) {
+        throw new ConvexError("Tidak dapat menonaktifkan superadmin terakhir.");
+      }
+    }
+    await ctx.db.patch(accessId, {
+      status: "disabled",
+      disabledAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return { disabled: true };
+  },
+});
+
+/**
+ * Grant a permission to an admin. Requires superadmin.
+ */
+export const grantPermission = mutation({
+  args: {
+    adminToken: v.string(),
+    accessId: v.id("adminAccess"),
+    capability: v.string(),
+  },
+  handler: async (ctx, { adminToken, accessId, capability }) => {
+    await requireAdmin(ctx, adminToken);
+    const { requireSuperadmin, ADMIN_CAPABILITIES } = await import("./admin_auth");
+    await requireSuperadmin(ctx, adminToken);
+    const access = await ctx.db.get(accessId);
+    if (!access) throw new ConvexError("Admin access tidak ditemukan.");
+    if (access.role === "superadmin") {
+      throw new ConvexError("Superadmin sudah memiliki semua izin.");
+    }
+    if (!ADMIN_CAPABILITIES.some((c) => c.id === capability)) {
+      throw new ConvexError("Capability tidak valid.");
+    }
+    if (access.permissions.includes(capability)) {
+      return { granted: false };
+    }
+    await ctx.db.patch(accessId, {
+      permissions: [...access.permissions, capability],
+      updatedAt: Date.now(),
+    });
+    return { granted: true };
+  },
+});
+
+/**
+ * Revoke a permission from an admin. Requires superadmin.
+ */
+export const revokePermission = mutation({
+  args: {
+    adminToken: v.string(),
+    accessId: v.id("adminAccess"),
+    capability: v.string(),
+  },
+  handler: async (ctx, { adminToken, accessId, capability }) => {
+    await requireAdmin(ctx, adminToken);
+    const { requireSuperadmin } = await import("./admin_auth");
+    await requireSuperadmin(ctx, adminToken);
+    const access = await ctx.db.get(accessId);
+    if (!access) throw new ConvexError("Admin access tidak ditemukan.");
+    if (access.role === "superadmin") {
+      throw new ConvexError("Tidak dapat mencabut izin superadmin.");
+    }
+    if (!access.permissions.includes(capability)) {
+      return { revoked: false };
+    }
+    await ctx.db.patch(accessId, {
+      permissions: access.permissions.filter((p) => p !== capability),
+      updatedAt: Date.now(),
+    });
+    return { revoked: true };
+  },
+});

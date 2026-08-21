@@ -507,28 +507,40 @@ export default defineSchema({
     expiresAt: v.number(),
     createdAt: v.number(),
     lastUsedAt: v.optional(v.number()),
-    label: v.optional(v.string()), // matches `getAdminLabel()` for audit
-    // Optional link to the admins table — present only for sessions
-    // minted via `loginAdmin` (username + password). Sessions from
-    // PIN-only `verifyAdminPin` won't have it. When present, the
-    // dashboard can resolve the current admin's live label
-    // reactively so renames in /admin/admins flow through to the
-    // "Admin aktif" chip without a re-login.
+    label: v.optional(v.string()),
     adminId: v.optional(v.id("admins")),
   }).index("by_token", ["token"]),
 
   // Admin accounts — username + self-chosen password (PBKDF2-SHA256 hash).
-  // Registration is gated by the master ADMIN_PIN (see auth.registerAdmin),
-  // so only the organizer can mint accounts. Login mints an adminSessions row.
   admins: defineTable({
-    username: v.string(), // normalized: trim + lowercase
-    passwordHash: v.string(), // hex
-    salt: v.string(), // hex
+    username: v.string(),
+    passwordHash: v.string(),
+    salt: v.string(),
     iterations: v.number(),
-    label: v.string(), // display name (for audit stamps)
+    label: v.string(),
     createdAt: v.number(),
     lastLoginAt: v.optional(v.number()),
   }).index("by_username", ["username"]),
+
+  // RBAC — per-admin access control. Each enrolled admin gets one row
+  // tying their Clerk identity to a role, status, and capability set.
+  // The superadmin role bypasses all capability checks.
+  adminAccess: defineTable({
+    clerkUserId: v.string(),
+    adminId: v.id("admins"),
+    role: v.string(), // "superadmin" | "admin"
+    status: v.string(), // "pending" | "active" | "disabled"
+    permissions: v.array(v.string()), // capability IDs e.g. ["tournament_management"]
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.optional(v.string()),
+    approvedBy: v.optional(v.string()),
+    approvedAt: v.optional(v.number()),
+    disabledAt: v.optional(v.number()),
+  })
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_adminId", ["adminId"])
+    .index("by_status", ["status"]),
 
   // ---------------------------------------------------------------------------
   // PIN attempt log — backs the rate limiter on `verifyAdminPin`.
