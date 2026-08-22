@@ -44,4 +44,8 @@ describe("OAuth CSP allowlist", () => {
     expect(frameSrc).toContain("https://accounts.google.com");
     expect(frameSrc).toContain("https://discord.com");
   });
+
+  it("allows the province GeoJSON used by the Distribution Map heatmap", () => {
+    expect(directive("connect-src")).toContain("https://cdn.jsdelivr.net");
+  });
 });
