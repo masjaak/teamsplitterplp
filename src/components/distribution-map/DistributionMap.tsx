@@ -45,13 +45,13 @@ export function DistributionMap({
   }, [focusCity, mode]);
 
   return (
-    <div className="soft-card-flat h-full">
+    <div className="soft-card-flat h-full min-h-[480px]">
       <MapContainer
         center={[-2.5, 118]}
         zoom={5}
         scrollWheelZoom
         zoomControl={false}
-        className="h-full w-full"
+        className="h-full min-h-[480px] w-full"
         style={{ background: "#f1f1ee" }}
       >
         <TileLayer
