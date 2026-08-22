@@ -123,9 +123,10 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
 
         <nav
           aria-label="Tournament Management sections"
+          data-ui-role="tournament-section-nav"
           className="flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2"
         >
-          <Button asChild variant="secondary" aria-current="page">
+          <Button asChild variant="default" data-ui-state="active" aria-current="page">
             <Link to="/admin/tournaments">Turnamen</Link>
           </Button>
           <Button asChild variant="ghost">
@@ -310,13 +311,13 @@ function TournamentTableRow({ row }: { row: TournamentListRow }) {
       <td className="px-4 py-4 text-right">
         <div className="flex justify-end gap-2">
           {row.room && (
-            <Button asChild size="sm" variant="ghost">
+            <Button asChild size="sm" variant="outline">
               <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
                 Kelola Room Pendaftaran
               </Link>
             </Button>
           )}
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="default">
             <Link
               to="/admin/tournaments/$tournamentId"
               params={{ tournamentId: row._id }}
@@ -362,7 +363,7 @@ function TournamentCard({ row }: { row: TournamentListRow }) {
         </div>
       </dl>
       <div className="mt-4 grid gap-2">
-        <Button asChild variant="outline" className="w-full">
+        <Button asChild variant="default" className="w-full">
           <Link
             to="/admin/tournaments/$tournamentId"
             params={{ tournamentId: row._id }}
@@ -372,7 +373,7 @@ function TournamentCard({ row }: { row: TournamentListRow }) {
           </Link>
         </Button>
         {row.room && (
-          <Button asChild variant="ghost" className="w-full">
+          <Button asChild variant="outline" className="w-full">
             <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
               Kelola Room Pendaftaran
             </Link>

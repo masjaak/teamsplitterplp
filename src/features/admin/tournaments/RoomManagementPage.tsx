@@ -123,12 +123,13 @@ function RoomManagementContent({
 
         <nav
           aria-label="Tournament Management sections"
+          data-ui-role="tournament-section-nav"
           className="flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2"
         >
           <Button asChild variant="ghost">
             <Link to="/admin/tournaments">Turnamen</Link>
           </Button>
-          <Button asChild variant="secondary" aria-current="page">
+          <Button asChild variant="default" data-ui-state="active" aria-current="page">
             <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
           </Button>
         </nav>
@@ -168,7 +169,7 @@ function RoomManagementContent({
                 return (
                   <article
                     key={room.id}
-                    className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
+                    className="flex h-full flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -212,14 +213,19 @@ function RoomManagementContent({
                         <Badge variant="outline">Legacy Room</Badge>
                       )}
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div
+                      data-ui-role="room-card-actions"
+                      className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4"
+                    >
                       <Button
-                        variant={selectedRoom?.id === room.id ? "secondary" : "outline"}
+                        data-ui-role="room-primary-action"
+                        variant="default"
+                        aria-pressed={selectedRoom?.id === room.id}
                         onClick={() => onSelectRoom(room.roomCode)}
                       >
                         Kelola Room
                       </Button>
-                      <Button asChild variant="ghost">
+                      <Button asChild variant="outline" data-ui-role="room-secondary-action">
                         <Link
                           to="/room/$roomCode"
                           params={{ roomCode: room.roomCode }}
@@ -230,7 +236,7 @@ function RoomManagementContent({
                         </Link>
                       </Button>
                       {tournament && (
-                        <Button asChild variant="ghost">
+                        <Button asChild variant="ghost" data-ui-role="room-tertiary-action">
                           <Link
                             to="/admin/tournaments/$tournamentId"
                             params={{ tournamentId: tournament._id }}
@@ -293,7 +299,7 @@ function RoomManagementContent({
                     </Link>
                   </Button>
                   {linkedTournament && (
-                    <Button asChild variant="outline">
+                    <Button asChild variant="ghost">
                       <Link
                         to="/admin/tournaments/$tournamentId"
                         params={{ tournamentId: linkedTournament._id }}

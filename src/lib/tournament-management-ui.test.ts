@@ -96,6 +96,7 @@ describe("dedicated Tournament Management information architecture", () => {
   });
 
   it("wraps room-card actions instead of forcing three buttons into one row", () => {
-    expect(rooms).toContain('className="mt-4 flex flex-wrap gap-2"');
+    expect(rooms).toContain('data-ui-role="room-card-actions"');
+    expect(rooms).toContain("mt-auto flex flex-wrap items-center gap-2");
   });
 });
