@@ -6,7 +6,7 @@ const routeSource = readFileSync("src/routes/distribution-map.tsx", "utf8");
 
 describe("DistributionMap rendering contract", () => {
   it("keeps a measurable canvas at the map component boundary", () => {
-    expect(source).toMatch(/soft-card-flat[^\"]*min-h-\[480px\]/);
+    expect(source).toMatch(/soft-card-flat[^"]*min-h-\[480px\]/);
     expect(source).toMatch(/MapContainer[\s\S]*min-h-\[480px\]/);
     expect(routeSource).toContain("h-[clamp(440px,66vh,750px)]");
   });
