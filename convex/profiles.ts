@@ -2222,7 +2222,7 @@ export const updateMemberVerificationStatus = mutation({
       reason,
       createdAt: now,
     });
-    if (nextStatus === "verified_member" || nextStatus === "rejected" || nextStatus === "banned") {
+    if (beforeStatus === "pending_review" && nextStatus !== "pending_review") {
       await resolveMemberReviewNotifications(ctx, args.profileId);
     }
     if (nextStatus === "pending_review") {
@@ -2347,7 +2347,7 @@ export async function applyMemberVerificationAction(
     idempotencyKey: approval?.idempotencyKey,
     createdAt: now,
   });
-  if (nextStatus === "verified_member" || nextStatus === "rejected" || nextStatus === "banned") {
+  if (beforeStatus === "pending_review" && nextStatus !== "pending_review") {
     await resolveMemberReviewNotifications(ctx, args.profileId);
   }
   if (nextStatus === "pending_review") {

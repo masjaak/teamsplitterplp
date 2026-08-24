@@ -157,6 +157,13 @@ describe("Admin header notification contract", () => {
     expect(adminNavSource).toContain("<ProfileDropdown");
   });
 
+  it("uses one stable Bell + Inbox slot and only feeds unread rows to the Bell", () => {
+    expect(adminNavSource).toContain('filter: "unread"');
+    expect(adminNavSource).toContain('label="Buka Admin Inbox"');
+    expect(adminNavSource).toContain('to="/admin/inbox"');
+    expect(adminNavSource).not.toContain("fallback={null}>\n              <NotificationButtons");
+  });
+
   it("keeps the bounded Admin Inbox history route and lifecycle filters", () => {
     expect(adminInboxRouteSource).toContain('createFileRoute("/admin_/inbox")');
     expect(adminInboxRouteSource).toContain('"Semua"');

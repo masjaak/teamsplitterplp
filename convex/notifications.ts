@@ -153,10 +153,10 @@ export function notificationIsExpired(
 }
 
 export function isAdminNotificationUnread(input: {
-  readAt?: number;
-  resolvedAt?: number;
+  readAt?: number | null;
+  resolvedAt?: number | null;
 }) {
-  return input.readAt === undefined && input.resolvedAt === undefined;
+  return input.readAt == null && input.resolvedAt == null;
 }
 
 function notificationExpiryAt(createdAt: number, requestedExpiresAt?: number) {
@@ -514,6 +514,99 @@ export async function resolveMemberReviewNotifications(
   }
   return { resolved };
 }
+
+type AdminActionableSourceType = "member_verification" | "profile_update" | "join_claim";
+
+function isAdminActionableSourceType(
+  value: string | undefined,
+): value is AdminActionableSourceType {
+  return value === "member_verification" || value === "profile_update" || value === "join_claim";
+}
+
+async function isAdminNotificationTargetActionable(
+  ctx: MutationCtx,
+  sourceType: AdminActionableSourceType,
+  sourceReference: string,
+): Promise<boolean | null> {
+  if (!safeReference.test(sourceReference)) return null;
+
+  try {
+    if (sourceType === "member_verification") {
+      const profile = await ctx.db.get(sourceReference as Id<"profiles">);
+      if (profile) return profile.memberStatus === "pending_review";
+
+      // Older rows used the profile audit id as the correlation reference.
+      const audit = await ctx.db.get(sourceReference as Id<"profileVerificationAuditLogs">);
+      if (!audit) return null;
+      const profileFromAudit = await ctx.db.get(audit.profileId);
+      return profileFromAudit ? profileFromAudit.memberStatus === "pending_review" : null;
+    }
+
+    if (sourceType === "profile_update") {
+      const request = await ctx.db.get(sourceReference as Id<"profileUpdateRequests">);
+      return request ? request.status === "pending" : null;
+    }
+
+    const claim = await ctx.db.get(sourceReference as Id<"communityInviteJoinClaims">);
+    return claim ? claim.status === "pending" : null;
+  } catch {
+    return null;
+  }
+}
+
+export const _internalReconcileAdminOperationalNotifications = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    // ponytail: query the admin index per known account; avoid scanning member
+    // Inbox history and add a cursor job only if the admin count outgrows limits.
+    const admins = await ctx.db.query("admins").collect();
+    const rows = [];
+    for (const admin of admins) {
+      const adminRows = await ctx.db
+        .query("userNotifications")
+        .withIndex("by_recipientAdminId_createdAt", (q) => q.eq("recipientAdminId", admin._id))
+        .collect();
+      rows.push(...adminRows.filter((row) => row.resolvedAt === undefined));
+    }
+    const stateCache = new Map<string, boolean | null>();
+    const resolvedAt = Date.now();
+    let resolved = 0;
+    let alreadyValid = 0;
+    let unreconcilableLegacy = 0;
+
+    for (const row of rows) {
+      const sourceType = row.sourceType;
+      const sourceReference = row.sourceReference;
+      if (!sourceReference || !isAdminActionableSourceType(sourceType)) {
+        unreconcilableLegacy += 1;
+        continue;
+      }
+
+      const cacheKey = `${sourceType}:${sourceReference}`;
+      let actionable = stateCache.get(cacheKey);
+      if (actionable === undefined) {
+        actionable = await isAdminNotificationTargetActionable(ctx, sourceType, sourceReference);
+        stateCache.set(cacheKey, actionable);
+      }
+      if (actionable === null) {
+        unreconcilableLegacy += 1;
+      } else if (actionable) {
+        alreadyValid += 1;
+      } else {
+        await ctx.db.patch(row._id, { resolvedAt });
+        resolved += 1;
+      }
+    }
+
+    return {
+      inspected: rows.length,
+      resolved,
+      alreadyValid,
+      unreconcilableLegacy,
+      failures: 0,
+    };
+  },
+});
 
 async function requireInboxOwner(ctx: MutationCtx | QueryCtx) {
   const clerkUserId = await requireCurrentClerkUserId(ctx);

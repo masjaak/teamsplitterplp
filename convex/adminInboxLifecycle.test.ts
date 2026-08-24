@@ -77,11 +77,15 @@ async function submitMember(
   return result.profileId;
 }
 
-async function adminRows(t: ReturnType<typeof createTest>, filter?: string) {
+async function adminRows(
+  t: ReturnType<typeof createTest>,
+  filter?: string,
+  adminToken = ADMIN_TOKEN,
+) {
   return (await t.query(
     anyApi.notifications.listAdminMine as never,
     {
-      adminToken: ADMIN_TOKEN,
+      adminToken,
       paginationOpts: { numItems: 50, cursor: null },
       ...(filter ? { filter } : {}),
     } as never,
@@ -97,6 +101,89 @@ async function adminRows(t: ReturnType<typeof createTest>, filter?: string) {
 }
 
 describe("Admin Inbox lifecycle", () => {
+  // State machine:
+  //   unread + unresolved -> read + unresolved (admin opens it)
+  //   unread + unresolved -> unread + resolved (workflow completes first)
+  //   read + unresolved -> read + resolved (workflow completes later)
+  //   either resolved state remains history-only and never returns to Bell.
+  it("resolves Pending Review notifications when the workflow exits through Needs Review", async () => {
+    const t = createTest();
+    await seedAdmin(t, ADMIN_TOKEN, "review-admin");
+    await seedAdmin(t, SECOND_ADMIN_TOKEN, "second-review-admin");
+    const fa = await submitMember(t, "fa", "Fa");
+    const fikri = await submitMember(t, "fikri", "fikri");
+
+    expect((await adminRows(t, "unread")).page).toHaveLength(2);
+    expect((await adminRows(t, "unread", SECOND_ADMIN_TOKEN)).page).toHaveLength(2);
+
+    await t.mutation(anyApi.profiles.markMemberVerificationNeedsReview, {
+      adminToken: ADMIN_TOKEN,
+      profileId: fa,
+    });
+
+    for (const token of [ADMIN_TOKEN, SECOND_ADMIN_TOKEN]) {
+      expect((await adminRows(t, "unread", token)).page).toHaveLength(1);
+      expect((await adminRows(t, "unread", token)).page[0].sourceReference).toBe(String(fikri));
+      expect(
+        (await adminRows(t, "all", token)).page.find((row) => row.sourceReference === String(fa)),
+      ).toMatchObject({ resolvedAt: expect.any(Number), readAt: null });
+    }
+
+    expect(
+      await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({ count: 1 });
+
+    await t.mutation(anyApi.profiles.markMemberVerificationNeedsReview, {
+      adminToken: ADMIN_TOKEN,
+      profileId: fikri,
+    });
+
+    for (const token of [ADMIN_TOKEN, SECOND_ADMIN_TOKEN]) {
+      expect((await adminRows(t, "unread", token)).page).toHaveLength(0);
+      expect((await adminRows(t, "resolved", token)).page).toHaveLength(2);
+    }
+    expect(
+      await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({ count: 0 });
+  });
+
+  it("keeps read and resolved as independent Inbox dimensions", async () => {
+    const t = createTest();
+    const adminId = await seedAdmin(t, ADMIN_TOKEN, "matrix-admin");
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      const rows = [
+        { readAt: undefined, resolvedAt: undefined },
+        { readAt: now, resolvedAt: undefined },
+        { readAt: undefined, resolvedAt: now },
+        { readAt: now, resolvedAt: now },
+      ];
+      for (const [index, state] of rows.entries()) {
+        await ctx.db.insert("userNotifications", {
+          recipientClerkUserId: `admin:${String(adminId)}`,
+          recipientAdminId: adminId,
+          type: "verification",
+          title: `State ${index}`,
+          body: "State matrix",
+          priority: "high",
+          actionType: "none",
+          sourceType: "state_matrix",
+          sourceReference: `state-${index}`,
+          createdAt: now + index,
+          expiresAt: now + 48 * 60 * 60 * 1000,
+          ...state,
+        });
+      }
+    });
+
+    expect((await adminRows(t, "all")).page).toHaveLength(4);
+    expect((await adminRows(t, "unread")).page).toHaveLength(1);
+    expect((await adminRows(t, "resolved")).page).toHaveLength(2);
+    expect(
+      await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({ count: 1 });
+  });
+
   it("resolves only the completed member review and keeps history", async () => {
     const t = createTest();
     await seedAdmin(t, ADMIN_TOKEN, "review-admin");
@@ -146,7 +233,9 @@ describe("Admin Inbox lifecycle", () => {
 
     expect(first).toMatchObject({ readAt: expect.any(Number) });
     expect(second).toEqual(first);
-    expect(await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN })).toMatchObject({
+    expect(
+      await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN }),
+    ).toMatchObject({
       count: 0,
     });
     expect((await adminRows(t)).page).toHaveLength(1);
@@ -269,5 +358,120 @@ describe("Admin Inbox lifecycle", () => {
     );
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.resolvedAt !== undefined)).toBe(true);
+  });
+
+  it("reconciles stale linked admin rows without guessing legacy rows and is idempotent", async () => {
+    const t = createTest();
+    const adminId = await seedAdmin(t, ADMIN_TOKEN, "reconcile-admin");
+    const staleProfileId = await submitMember(t, "stale-member", "Stale Member");
+    const validProfileId = await submitMember(t, "valid-member", "Valid Member");
+
+    const { requestId, claimId } = await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.patch(staleProfileId, { memberStatus: "needs_review", updatedAt: now });
+      const existing = await ctx.db
+        .query("userNotifications")
+        .withIndex("by_recipientAdminId_createdAt", (q) => q.eq("recipientAdminId", adminId))
+        .collect();
+      for (const row of existing) await ctx.db.delete(row._id);
+      const requestId = await ctx.db.insert("profileUpdateRequests", {
+        profileId: staleProfileId,
+        requestedByProfileId: staleProfileId,
+        currentSnapshot: {},
+        proposedChanges: {},
+        changedFields: [],
+        status: "approved",
+        submittedAt: now,
+        reviewedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const campaignId = await ctx.db.insert("notificationCampaigns", {
+        type: "community_invite",
+        title: "Reconcile campaign",
+        notificationTitle: "Reconcile campaign",
+        body: "Reconcile campaign",
+        status: "completed",
+        recipientMode: "selected",
+        selectedProfileIds: [validProfileId],
+        inviteUrl: "https://chat.whatsapp.com/AbCdEf123456",
+        createdBy: "Reconcile test",
+        createdAt: now,
+        updatedAt: now,
+        idempotencyKey: "reconcile-campaign",
+      });
+      const recipientId = await ctx.db.insert("notificationCampaignRecipients", {
+        campaignId,
+        profileId: validProfileId,
+        recipientClerkUserId: "valid-member",
+        eligibilitySnapshot: "eligible",
+        processingState: "inbox_created",
+        createdAt: now,
+      });
+      const claimId = await ctx.db.insert("communityInviteJoinClaims", {
+        campaignId,
+        campaignRecipientId: recipientId,
+        recipientClerkUserId: "valid-member",
+        profileId: validProfileId,
+        status: "confirmed",
+        attemptCount: 1,
+        claimedAt: now,
+        lastClaimedAt: now,
+        confirmedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { requestId, claimId };
+    });
+
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      const rows = [
+        ["member_verification", String(staleProfileId)],
+        ["member_verification", String(validProfileId)],
+        ["profile_update", String(requestId)],
+        ["join_claim", String(claimId)],
+        [undefined, undefined],
+      ] as const;
+      for (const [sourceType, sourceReference] of rows) {
+        await ctx.db.insert("userNotifications", {
+          recipientClerkUserId: `admin:${String(adminId)}`,
+          recipientAdminId: adminId,
+          type: "verification",
+          title: "Reconcile row",
+          body: "Reconcile row",
+          priority: "high",
+          actionType: "none",
+          sourceType,
+          sourceReference,
+          createdAt: now,
+          expiresAt: now + 48 * 60 * 60 * 1000,
+        });
+      }
+    });
+
+    const first = await t.mutation(
+      anyApi.notifications._internalReconcileAdminOperationalNotifications,
+      {},
+    );
+    expect(first).toMatchObject({
+      inspected: 5,
+      resolved: 3,
+      alreadyValid: 1,
+      unreconcilableLegacy: 1,
+      failures: 0,
+    });
+
+    const second = await t.mutation(
+      anyApi.notifications._internalReconcileAdminOperationalNotifications,
+      {},
+    );
+    expect(second).toMatchObject({
+      inspected: 2,
+      resolved: 0,
+      alreadyValid: 1,
+      unreconcilableLegacy: 1,
+      failures: 0,
+    });
   });
 });

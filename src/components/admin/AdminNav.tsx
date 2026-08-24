@@ -10,6 +10,7 @@ import {
   Crown,
   DatabaseBackup,
   ImageIcon,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -354,9 +355,7 @@ function AdminHeader({
               enabled={currentAdminAccess?.status === "active"}
               myCapabilities={navCapabilities}
             />
-            <RouteErrorBoundary fallback={null}>
-              <NotificationButtons {...notifications} />
-            </RouteErrorBoundary>
+            <NotificationButtons {...notifications} />
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
@@ -373,9 +372,7 @@ function AdminHeader({
             myCapabilities={navCapabilities}
           />
           <div className="flex items-center justify-between gap-2">
-            <RouteErrorBoundary fallback={null}>
-              <NotificationButtons {...notifications} />
-            </RouteErrorBoundary>
+            <NotificationButtons {...notifications} />
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
@@ -663,15 +660,19 @@ function NotificationButtons({
   adminInboxUnread,
   adminInboxToken,
 }: AdminNotificationCounts) {
+  const landingCount = landingHealth?.emptyRequiredSlots || landingHealth?.emptySlots;
   return (
     <div className="flex items-center gap-2">
       <AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />
-      <HeaderIconLink
-        to="/admin/landing-assets"
-        label="Landing Content Alert"
-        count={landingHealth?.emptyRequiredSlots || landingHealth?.emptySlots}
-        icon={ImageIcon}
-      />
+      <HeaderIconLink to="/admin/inbox" label="Buka Admin Inbox" icon={Inbox} />
+      {landingCount ? (
+        <HeaderIconLink
+          to="/admin/landing-assets"
+          label="Landing Content Alert"
+          count={landingCount}
+          icon={ImageIcon}
+        />
+      ) : null}
     </div>
   );
 }
@@ -688,7 +689,13 @@ type AdminInboxRow = {
 function AdminInboxBell({ count, adminToken }: { count?: number; adminToken?: string }) {
   const rows = useQuery(
     anyApi.notifications.listAdminMine,
-    adminToken ? { adminToken, paginationOpts: { numItems: 8, cursor: null } } : "skip",
+    adminToken
+      ? {
+          adminToken,
+          filter: "unread",
+          paginationOpts: { numItems: 8, cursor: null },
+        }
+      : "skip",
   ) as { page: AdminInboxRow[] } | undefined;
   const markRead = useMutation(anyApi.notifications.markAdminRead);
 
@@ -749,9 +756,7 @@ function AdminInboxBell({ count, adminToken }: { count?: number; adminToken?: st
             </DropdownMenuItem>
           ))
         ) : (
-          <p className="px-3 py-4 text-sm text-[var(--ink-muted)]">
-            Belum ada notifikasi operasional.
-          </p>
+          <p className="px-3 py-4 text-sm text-[var(--ink-muted)]">Tidak ada notifikasi baru.</p>
         )}
         <DropdownMenuSeparator className="bg-[var(--line)]" />
         <DropdownMenuItem asChild className="rounded-xl px-3 py-2 text-sm font-bold">
