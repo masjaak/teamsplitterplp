@@ -39,7 +39,6 @@ describe("member verification admin view state", () => {
       search: "",
       debouncedSearch: "",
       rowCount: 0,
-      bucketCount: null,
       loadingMore: false,
     },
     {
@@ -49,7 +48,6 @@ describe("member verification admin view state", () => {
       search: "",
       debouncedSearch: "",
       rowCount: 1,
-      bucketCount: null,
       loadingMore: false,
     },
     {
@@ -59,7 +57,6 @@ describe("member verification admin view state", () => {
       search: "Daddy",
       debouncedSearch: "",
       rowCount: 1,
-      bucketCount: 1,
       loadingMore: false,
     },
     {
@@ -69,7 +66,6 @@ describe("member verification admin view state", () => {
       search: "Daddy",
       debouncedSearch: "Daddy",
       rowCount: 0,
-      bucketCount: 1,
       loadingMore: false,
     },
     {
@@ -79,7 +75,6 @@ describe("member verification admin view state", () => {
       search: "Daddy",
       debouncedSearch: "Daddy",
       rowCount: 1,
-      bucketCount: 1,
       loadingMore: false,
     },
     {
@@ -89,7 +84,6 @@ describe("member verification admin view state", () => {
       search: "missing",
       debouncedSearch: "missing",
       rowCount: 0,
-      bucketCount: 1,
       loadingMore: false,
     },
     {
@@ -99,7 +93,6 @@ describe("member verification admin view state", () => {
       search: "Daddy",
       debouncedSearch: "Daddy",
       rowCount: 0,
-      bucketCount: 1,
       loadingMore: false,
     },
     {
@@ -109,17 +102,15 @@ describe("member verification admin view state", () => {
       search: "",
       debouncedSearch: "",
       rowCount: 0,
-      bucketCount: 0,
       loadingMore: false,
     },
     {
-      expected: { counts: "ready", rows: "rows_error" },
+      expected: { counts: "ready", rows: "ready" },
       countsStatus: "success",
       rowsStatus: "success",
       search: "",
       debouncedSearch: "",
       rowCount: 0,
-      bucketCount: 56,
       loadingMore: false,
     },
     {
@@ -129,7 +120,6 @@ describe("member verification admin view state", () => {
       search: "",
       debouncedSearch: "",
       rowCount: 25,
-      bucketCount: 56,
       loadingMore: true,
     },
     {
@@ -139,7 +129,6 @@ describe("member verification admin view state", () => {
       search: "",
       debouncedSearch: "",
       rowCount: 0,
-      bucketCount: 0,
       loadingMore: false,
     },
   ] as const;
@@ -148,6 +137,21 @@ describe("member verification admin view state", () => {
     for (const testCase of lifecycleCases) {
       expect(resolveMemberVerificationLifecycle(testCase)).toEqual(testCase.expected);
     }
+  });
+
+  // State machine: successful page {rows: []} is an empty queue even while
+  // the separate count query still reports the pre-mutation value.
+  it("keeps the last-item transition renderable while counts catch up", () => {
+    expect(
+      resolveMemberVerificationLifecycle({
+        countsStatus: "success",
+        rowsStatus: "success",
+        search: "",
+        debouncedSearch: "",
+        rowCount: 0,
+        loadingMore: false,
+      }),
+    ).toEqual({ counts: "ready", rows: "ready" });
   });
 
   it("deduplicates stale or repeated load-more rows by stable row identity", () => {

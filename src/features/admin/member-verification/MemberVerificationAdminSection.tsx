@@ -72,20 +72,6 @@ const EMPTY_COUNTS: VerificationDashboard["counts"] = {
   banned: 0,
 };
 
-function getSectionCount(
-  counts: VerificationDashboard["counts"] | null,
-  section: SectionId,
-): number | null {
-  if (!counts || section === "diagnostics") return null;
-  if (section === "update") return counts.needsUpdate;
-  if (section === "pending") return counts.pendingReview;
-  if (section === "updates") return counts.profileUpdates;
-  if (section === "needs") return counts.needsReview;
-  if (section === "verified") return counts.verified;
-  if (section === "rejected") return counts.rejected;
-  return counts.banned;
-}
-
 export function MemberVerificationAdminSection({
   initialSection = "update",
   initialInviteView,
@@ -229,7 +215,6 @@ export function MemberVerificationAdminSection({
     search: section === "diagnostics" ? "" : search.trim(),
     debouncedSearch,
     rowCount: activeRows.length,
-    bucketCount: getSectionCount(globalCounts, section),
     loadingMore,
   });
   const bodyIsLoading = lifecycle.rows === "loading_rows" || lifecycle.rows === "loading_search";

@@ -161,7 +161,6 @@ export function resolveMemberVerificationLifecycle({
   search,
   debouncedSearch,
   rowCount,
-  bucketCount,
   loadingMore,
 }: {
   countsStatus: "pending" | "success" | "error";
@@ -169,7 +168,6 @@ export function resolveMemberVerificationLifecycle({
   search: string;
   debouncedSearch: string;
   rowCount: number;
-  bucketCount: number | null;
   loadingMore: boolean;
 }): MemberVerificationLifecycle {
   const counts =
@@ -188,9 +186,6 @@ export function resolveMemberVerificationLifecycle({
     return { counts, rows: rowCount > 0 ? "search_results" : "no_results" };
   }
   if (rowsStatus === "pending") return { counts, rows: "loading_rows" };
-  if (bucketCount !== null && bucketCount > 0 && rowCount === 0) {
-    return { counts, rows: "rows_error" };
-  }
   return { counts, rows: "ready" };
 }
 
