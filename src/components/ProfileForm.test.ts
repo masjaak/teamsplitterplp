@@ -9,7 +9,7 @@ describe("ProfileForm simplified member identity fields", () => {
     expect(source).toContain('placeholder="Contoh: 081234567890"');
     expect(source).toContain('type="tel"');
     expect(source).toContain('inputMode="numeric"');
-    expect(source).toContain(
+    expect(source.replace(/\s+/g, " ")).toContain(
       "Masukkan nomor WhatsApp aktif yang digunakan untuk bergabung di grup PLP agar admin mudah melakukan verifikasi.",
     );
     expect(source).toContain("validateWhatsappNumber(whatsappName)");
@@ -24,5 +24,15 @@ describe("ProfileForm simplified member identity fields", () => {
     expect(source).not.toContain('Field label="Server MLBB"');
     expect(source).not.toContain("Username PLP wajib diisi.");
     expect(source).not.toContain("Server MLBB wajib diisi.");
+  });
+
+  it("supports a short staged onboarding flow with accessible optional context", () => {
+    expect(source).toContain(
+      '"Cek Kelayakan", "Tentang Bapak", "Kenalan dengan PLP", "Review & Submit"',
+    );
+    expect(source).toContain('type="radio"');
+    expect(source).toContain('name="hasChildren"');
+    expect(source).toContain("DISCOVERY_SOURCE_OPTIONS");
+    expect(source).toContain("Pernyataan");
   });
 });

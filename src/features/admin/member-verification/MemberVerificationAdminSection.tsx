@@ -5,6 +5,7 @@ import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
+import { getDiscoverySourceLabel, getMaritalStatusLabel } from "@/lib/onboarding-eligibility";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { CommunityInviteNeedsReviewTools } from "./CommunityInviteNeedsReviewTools";
 import {
@@ -776,6 +777,28 @@ function VerificationProfileCard({
         />
         <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
         <DetailRow label="Source" value={describeProfileSource(row)} />
+        <DetailRow
+          label="Status pernikahan"
+          value={getMaritalStatusLabel(row.maritalStatus ?? undefined)}
+        />
+        <DetailRow
+          label="Self-attestation"
+          value={
+            row.eligibilityAttestedAt
+              ? formatVerificationTs(row.eligibilityAttestedAt)
+              : "Belum ada"
+          }
+        />
+        <DetailRow
+          label="Anak"
+          value={
+            row.hasChildren === null ? "Belum diisi" : row.hasChildren ? "Ya" : "Belum / Tidak"
+          }
+        />
+        <DetailRow
+          label="Tahu dari"
+          value={getDiscoverySourceLabel(row.discoverySource ?? undefined)}
+        />
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
@@ -792,6 +815,10 @@ function VerificationProfileCard({
           value={row.missingRequiredFields.length > 0 ? row.missingRequiredFields.join(", ") : null}
         />
         <Note label="Alasan join" value={row.reasonToJoin} />
+        <Note
+          label="Review flags"
+          value={row.communityFitFlags.length > 0 ? row.communityFitFlags.join(", ") : null}
+        />
         <Note
           label="Catatan status"
           value={row.reasonLabel || row.needsReviewReason || row.rejectedReason || row.bannedReason}

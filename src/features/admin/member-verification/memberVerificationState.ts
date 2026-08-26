@@ -29,6 +29,11 @@ export type VerificationProfile = {
   referralName: string | null;
   reasonToJoin: string | null;
   cultureConsent: boolean;
+  maritalStatus: string | null;
+  eligibilityAttestedAt: number | null;
+  hasChildren: boolean | null;
+  discoverySource: string | null;
+  communityFitFlags: string[];
   memberStatus: VerificationStatus;
   currentMemberStatus: Exclude<VerificationStatus, "needs_update"> | null;
   moderationStatus: string | null;
@@ -424,6 +429,13 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
     referralName: stringOrNull(input.referralName),
     reasonToJoin: stringOrNull(input.reasonToJoin),
     cultureConsent: input.cultureConsent === true,
+    maritalStatus: stringOrNull(input.maritalStatus),
+    eligibilityAttestedAt: numberOrNull(input.eligibilityAttestedAt),
+    hasChildren: typeof input.hasChildren === "boolean" ? input.hasChildren : null,
+    discoverySource: stringOrNull(input.discoverySource),
+    communityFitFlags: Array.isArray(input.communityFitFlags)
+      ? input.communityFitFlags.map(stringValue).filter(Boolean)
+      : [],
     memberStatus: normalizeStatus(input.memberStatus),
     currentMemberStatus: normalizeCurrentMemberStatus(input.currentMemberStatus),
     moderationStatus: stringOrNull(input.moderationStatus),
