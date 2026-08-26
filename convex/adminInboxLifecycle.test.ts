@@ -62,6 +62,8 @@ function onboardingArgs(displayName: string, clerkUserId: string) {
     reasonToJoin: "Mau main bareng komunitas.",
     cultureConsent: true,
     registrationMode: "solo",
+    maritalStatus: "married",
+    eligibilityAttested: true,
   };
 }
 

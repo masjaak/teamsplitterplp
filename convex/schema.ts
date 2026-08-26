@@ -731,6 +731,19 @@ export default defineSchema({
     referralName: v.optional(v.string()),
     reasonToJoin: v.optional(v.string()),
     cultureConsent: v.optional(v.boolean()),
+    // New applications self-attest community eligibility. Optional for legacy
+    // profiles so existing members remain readable and valid.
+    maritalStatus: v.optional(
+      v.union(
+        v.literal("married"),
+        v.literal("divorced"),
+        v.literal("widowed"),
+        v.literal("never_married"),
+      ),
+    ),
+    eligibilityAttestedAt: v.optional(v.number()),
+    hasChildren: v.optional(v.boolean()),
+    discoverySource: v.optional(v.string()),
     // Canonical registration/member approval gate.
     memberStatus: v.optional(
       v.union(

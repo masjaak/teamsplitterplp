@@ -13,6 +13,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { getCommunityFitFlags, type MaritalStatus } from "../src/lib/onboarding-eligibility";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
@@ -29,6 +30,7 @@ import {
   assertDistinctRoles,
   validateMemberStatus,
   validateCreateProfileInput,
+  validateNewApplicantEligibility,
   validateProfilePatch,
   type MemberStatus,
 } from "./profileValidation";
@@ -90,6 +92,10 @@ type ProfileDoc = {
   referralName?: string;
   reasonToJoin?: string;
   cultureConsent?: boolean;
+  maritalStatus?: MaritalStatus;
+  eligibilityAttestedAt?: number;
+  hasChildren?: boolean;
+  discoverySource?: string;
   memberStatus?: MemberStatus;
   needsReviewReason?: string;
   rejectedReason?: string;
@@ -196,6 +202,11 @@ export type MemberVerificationAdminProfile = {
   referralName: string | null;
   reasonToJoin: string | null;
   cultureConsent: boolean;
+  maritalStatus: MaritalStatus | null;
+  eligibilityAttestedAt: number | null;
+  hasChildren: boolean | null;
+  discoverySource: string | null;
+  communityFitFlags: string[];
   memberStatus: AdminVerificationStatus;
   currentMemberStatus: MemberStatus | null;
   moderationStatus: string | null;
@@ -547,6 +558,10 @@ function publicSafeAdminProfile(row: ProfileDoc) {
     reasonToJoin: row.reasonToJoin ?? null,
     alreadyJoinedCommunityGroup: row.alreadyJoinedCommunityGroup ?? null,
     cultureConsent: row.cultureConsent === true,
+    maritalStatus: row.maritalStatus ?? null,
+    eligibilityAttestedAt: row.eligibilityAttestedAt ?? null,
+    hasChildren: row.hasChildren ?? null,
+    discoverySource: row.discoverySource ?? null,
     memberStatus: storedMemberStatus(row) ?? "needs_update",
     needsReviewReason: row.needsReviewReason ?? null,
     rejectedReason: row.rejectedReason ?? null,
@@ -665,6 +680,11 @@ function publicSafeMemberVerificationProfile(
     referralName: row.referralName ?? null,
     reasonToJoin: row.reasonToJoin ?? null,
     cultureConsent: row.cultureConsent === true,
+    maritalStatus: row.maritalStatus ?? null,
+    eligibilityAttestedAt: row.eligibilityAttestedAt ?? null,
+    hasChildren: row.hasChildren ?? null,
+    discoverySource: row.discoverySource ?? null,
+    communityFitFlags: getCommunityFitFlags(row.reasonToJoin),
     memberStatus: classification.bucket,
     currentMemberStatus: classification.currentMemberStatus,
     moderationStatus: row.moderationStatus ?? null,
@@ -705,6 +725,10 @@ const REVIEWABLE_PROFILE_UPDATE_FIELDS = [
   "referralName",
   "reasonToJoin",
   "cultureConsent",
+  "maritalStatus",
+  "eligibilityAttestedAt",
+  "hasChildren",
+  "discoverySource",
   "registrationMode",
   "allowNotifications",
   "avatar",
@@ -1555,6 +1579,10 @@ export const createProfile = mutation({
     registrationMode: v.string(),
     allowNotifications: v.optional(v.boolean()),
     avatar: v.optional(v.string()),
+    maritalStatus: v.optional(v.string()),
+    eligibilityAttested: v.optional(v.boolean()),
+    hasChildren: v.optional(v.boolean()),
+    discoverySource: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
@@ -1568,6 +1596,7 @@ export const createProfile = mutation({
       throw new ConvexError("Profil sudah ada. Pakai update aja.");
     }
 
+    const maritalStatus = validateNewApplicantEligibility(args);
     const profileInput = validateCreateProfileInput(args);
 
     // Nickname dedupe.
@@ -1605,6 +1634,10 @@ export const createProfile = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      maritalStatus,
+      eligibilityAttestedAt: now,
+      hasChildren: profileInput.hasChildren,
+      discoverySource: profileInput.discoverySource,
       memberStatus: "pending_review",
       submittedAt: now,
       participationStatus: "active",
@@ -1657,6 +1690,10 @@ export const submitOnboarding = mutation({
     registrationMode: v.string(),
     allowNotifications: v.optional(v.boolean()),
     avatar: v.optional(v.string()),
+    maritalStatus: v.optional(v.string()),
+    eligibilityAttested: v.optional(v.boolean()),
+    hasChildren: v.optional(v.boolean()),
+    discoverySource: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
@@ -1665,8 +1702,14 @@ export const submitOnboarding = mutation({
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique()) as ProfileDoc | null;
 
+    const newApplicantFieldsSupplied =
+      args.maritalStatus !== undefined || args.eligibilityAttested !== undefined;
+    const maritalStatus = newApplicantFieldsSupplied
+      ? validateNewApplicantEligibility(args)
+      : undefined;
     const profileInput = validateCreateProfileInput(args);
     if (!row) {
+      if (!maritalStatus) throw new ConvexError("Status pernikahan wajib dipilih.");
       const now = Date.now();
       const id = await ctx.db.insert("profiles", {
         clerkUserId,
@@ -1693,6 +1736,10 @@ export const submitOnboarding = mutation({
         referralName: profileInput.referralName,
         reasonToJoin: profileInput.reasonToJoin,
         cultureConsent: profileInput.cultureConsent,
+        maritalStatus,
+        eligibilityAttestedAt: now,
+        hasChildren: profileInput.hasChildren,
+        discoverySource: profileInput.discoverySource,
         memberStatus: "pending_review",
         submittedAt: now,
         participationStatus: "active",
@@ -1763,6 +1810,11 @@ export const submitOnboarding = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      ...(maritalStatus ? { maritalStatus, eligibilityAttestedAt: now } : {}),
+      ...(profileInput.hasChildren !== undefined ? { hasChildren: profileInput.hasChildren } : {}),
+      ...(profileInput.discoverySource !== undefined
+        ? { discoverySource: profileInput.discoverySource }
+        : {}),
       registrationMode: profileInput.registrationMode,
       allowNotifications: args.allowNotifications ?? row.allowNotifications ?? true,
       avatar: profileInput.avatar ?? row.avatar,
@@ -1794,6 +1846,11 @@ export const submitOnboarding = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      ...(maritalStatus ? { maritalStatus, eligibilityAttestedAt: now } : {}),
+      ...(profileInput.hasChildren !== undefined ? { hasChildren: profileInput.hasChildren } : {}),
+      ...(profileInput.discoverySource !== undefined
+        ? { discoverySource: profileInput.discoverySource }
+        : {}),
       memberStatus: nextStatus,
       submittedAt: now,
       needsReviewReason: undefined,

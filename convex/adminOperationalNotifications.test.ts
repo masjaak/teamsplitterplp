@@ -84,6 +84,8 @@ const onboardingArgs = (clerkUserId: string) => ({
   reasonToJoin: "Mau main bareng komunitas.",
   cultureConsent: true,
   registrationMode: "solo",
+  maritalStatus: "married",
+  eligibilityAttested: true,
 });
 
 async function seedClaimableInvite(t: ReturnType<typeof createTest>) {

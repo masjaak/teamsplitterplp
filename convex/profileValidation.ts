@@ -1,4 +1,11 @@
 import { ConvexError } from "convex/values";
+import {
+  isDiscoverySource,
+  isEligibleMaritalStatus,
+  isMaritalStatus,
+  type DiscoverySource,
+  type MaritalStatus,
+} from "../src/lib/onboarding-eligibility";
 import { validateWhatsappNumber } from "../src/lib/whatsapp-number";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "./lib/securityText";
 
@@ -45,6 +52,8 @@ type RegistrationMode = (typeof PROFILE_REGISTRATION_MODES)[number];
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 type CommunityGroupOption = (typeof COMMUNITY_GROUP_OPTIONS)[number];
 
+export type { DiscoverySource, MaritalStatus } from "../src/lib/onboarding-eligibility";
+
 export type CreateProfileInput = {
   displayName: string;
   plpUsername?: string;
@@ -67,6 +76,10 @@ export type CreateProfileInput = {
   cultureConsent: boolean;
   registrationMode: string;
   avatar?: string;
+  maritalStatus?: string;
+  eligibilityAttested?: boolean;
+  hasChildren?: boolean;
+  discoverySource?: string;
 };
 
 export type ValidatedCreateProfileInput = {
@@ -95,6 +108,8 @@ export type ValidatedCreateProfileInput = {
   cultureConsent: true;
   registrationMode: RegistrationMode;
   avatar?: string;
+  hasChildren?: boolean;
+  discoverySource?: DiscoverySource;
 };
 
 export type ProfilePatchInput = {
@@ -316,6 +331,31 @@ function validateCommunityGroupOption(value: string): CommunityGroupOption {
   return option;
 }
 
+export function validateNewApplicantEligibility(input: {
+  maritalStatus?: string;
+  eligibilityAttested?: boolean;
+}): MaritalStatus {
+  const status = input.maritalStatus?.trim();
+  if (!status) throw new ConvexError("Status pernikahan wajib dipilih.");
+  if (!isMaritalStatus(status)) throw new ConvexError("Status pernikahan tidak valid.");
+  if (!isEligibleMaritalStatus(status)) {
+    throw new ConvexError(
+      "Pak Login Pak saat ini dikhususkan untuk bapak-bapak yang sudah menikah atau berstatus duda.",
+    );
+  }
+  if (input.eligibilityAttested !== true) {
+    throw new ConvexError("Pernyataan kelayakan wajib dicentang.");
+  }
+  return status;
+}
+
+function validateOptionalDiscoverySource(value: string | undefined): DiscoverySource | undefined {
+  const source = value?.trim();
+  if (!source) return undefined;
+  if (!isDiscoverySource(source)) throw new ConvexError("Sumber kenal PLP tidak valid.");
+  return source;
+}
+
 export function validateMemberStatus(value: string): MemberStatus {
   const status = value.trim();
   if (!isOneOf(status, MEMBER_STATUSES)) {
@@ -385,6 +425,8 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
     cultureConsent: true,
     registrationMode: validateRegistrationMode(input.registrationMode),
     avatar: cleanOptionalText(input.avatar, "Avatar", AVATAR_MAX),
+    hasChildren: input.hasChildren,
+    discoverySource: validateOptionalDiscoverySource(input.discoverySource),
   };
 }
 
