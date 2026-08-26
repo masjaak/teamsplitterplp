@@ -19,6 +19,7 @@ export type VerificationProfile = {
   mlbbNickname: string | null;
   mlbbIdMasked: string;
   mlbbServer: string | null;
+  mlbbServerId: string | null;
   mainRole: string | null;
   currentRank: string | null;
   usualPlayTime: string | null;
@@ -29,6 +30,8 @@ export type VerificationProfile = {
   referralName: string | null;
   reasonToJoin: string | null;
   cultureConsent: boolean;
+  communityRulesAcceptedAt: number | null;
+  notificationConsentAt: number | null;
   maritalStatus: string | null;
   eligibilityAttestedAt: number | null;
   hasChildren: boolean | null;
@@ -417,8 +420,9 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
     discordUsername: stringOrNull(input.discordUsername),
     whatsappDisplayName: stringOrNull(input.whatsappDisplayName),
     mlbbNickname: stringOrNull(input.mlbbNickname),
-    mlbbIdMasked: stringValue(input.mlbbIdMasked) || "-",
-    mlbbServer: stringOrNull(input.mlbbServer),
+    mlbbIdMasked: stringValue(input.mlbbIdMasked ?? input.mlbbId) || "-",
+    mlbbServer: stringOrNull(input.mlbbServerId ?? input.mlbbServer),
+    mlbbServerId: stringOrNull(input.mlbbServerId ?? input.mlbbServer),
     mainRole: stringOrNull(input.mainRole),
     currentRank: stringOrNull(input.currentRank),
     usualPlayTime: stringOrNull(input.usualPlayTime),
@@ -429,6 +433,8 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
     referralName: stringOrNull(input.referralName),
     reasonToJoin: stringOrNull(input.reasonToJoin),
     cultureConsent: input.cultureConsent === true,
+    communityRulesAcceptedAt: numberOrNull(input.communityRulesAcceptedAt),
+    notificationConsentAt: numberOrNull(input.notificationConsentAt),
     maritalStatus: stringOrNull(input.maritalStatus),
     eligibilityAttestedAt: numberOrNull(input.eligibilityAttestedAt),
     hasChildren: typeof input.hasChildren === "boolean" ? input.hasChildren : null,

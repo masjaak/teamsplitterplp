@@ -13,6 +13,7 @@ export type HermesFeatureKey =
   | "daily_summary"
   | "weekly_summary"
   | "admin_bridge"
+  | "chat_learning"
   | "tournament_reminder"
   | "tournament_write";
 
@@ -71,6 +72,14 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     description: "Mengirim event operasional PLP ke grup admin.",
     available: false,
     defaultEnabled: false,
+  },
+  {
+    featureKey: "chat_learning",
+    category: "Operations",
+    label: "Supervised Chat Learning",
+    description: "Mengumpulkan pola bahasa kandidat tanpa mengubah aturan PLP.",
+    available: true,
+    defaultEnabled: true,
   },
   {
     featureKey: "tournament_reminder",

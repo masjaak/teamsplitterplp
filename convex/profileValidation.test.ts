@@ -12,8 +12,10 @@ const validCreateInput = {
   discordUsername: "reza.plp",
   whatsappName: "081234567890",
   ingameNickname: "DaddyMissWar",
-  mobileLegendId: "28844695 (1234)",
+  mobileLegendId: "28844695",
+  mlbbId: "28844695",
   mlbbServer: "1234",
+  mlbbServerId: "1234",
   mainRole: "Gold",
   secondaryRole: "Roam",
   currentRank: "Mythical Glory",
@@ -43,8 +45,10 @@ describe("profile backend validation", () => {
       plpUsername: "reza.plp",
       ingameNicknameDisplay: "DaddyMissWar",
       ingameNickname: "daddymisswar",
-      mobileLegendId: "28844695 (1234)",
+      mobileLegendId: "28844695",
+      mlbbId: "28844695",
       mlbbServer: "1234",
+      mlbbServerId: "1234",
       mainRole: "Gold",
       secondaryRole: "Roam",
       currentRank: "Mythical Glory",
@@ -63,7 +67,9 @@ describe("profile backend validation", () => {
       ...validCreateInput,
       whatsappName: "  +62 812-3456-7890  ",
       ingameNickname: "  DaddyMissWar  ",
-      mobileLegendId: "  28844695 (Server 1234)  ",
+      mobileLegendId: "  28844695  ",
+      mlbbId: "  28844695  ",
+      mlbbServerId: "  1234  ",
       secondaryRole: "  Roam  ",
       avatar: "  https://img.clerk.com/avatar.png  ",
     });
@@ -72,7 +78,9 @@ describe("profile backend validation", () => {
     expect(typeof result.whatsappName).toBe("string");
     expect(result.ingameNicknameDisplay).toBe("DaddyMissWar");
     expect(result.ingameNickname).toBe("daddymisswar");
-    expect(result.mobileLegendId).toBe("28844695 (Server 1234)");
+    expect(result.mobileLegendId).toBe("28844695");
+    expect(result.mlbbId).toBe("28844695");
+    expect(result.mlbbServerId).toBe("1234");
     expect(result.secondaryRole).toBe("Roam");
     expect(result.avatar).toBe("https://img.clerk.com/avatar.png");
   });
@@ -87,7 +95,12 @@ describe("profile backend validation", () => {
       "Nickname in-game wajib diisi.",
     );
     expectInvalid(
-      () => validateCreateProfileInput({ ...validCreateInput, mobileLegendId: "   " }),
+      () =>
+        validateCreateProfileInput({
+          ...validCreateInput,
+          mobileLegendId: "   ",
+          mlbbId: "   ",
+        }),
       "Mobile Legends ID wajib diisi.",
     );
     expectInvalid(
@@ -109,6 +122,7 @@ describe("profile backend validation", () => {
       ...validCreateInput,
       plpUsername: undefined,
       mlbbServer: undefined,
+      mlbbServerId: undefined,
     });
 
     expect(result.plpUsername).toBeUndefined();
@@ -241,12 +255,10 @@ describe("profile backend validation", () => {
 
   it("accepts current MLBB ID formats and rejects invalid values", () => {
     expect(validateMlbbId("28844695")).toBe("28844695");
-    expect(validateMlbbId("28844695 (1234)")).toBe("28844695 (1234)");
-    expect(validateMlbbId("28844695(Server 1234)")).toBe("28844695(Server 1234)");
-    expect(validateMlbbId("28844695 - 1234")).toBe("28844695 - 1234");
 
     expectInvalid(() => validateMlbbId("player-abc"), "Mobile Legends ID tidak valid.");
     expectInvalid(() => validateMlbbId("123 abc 456"), "Mobile Legends ID tidak valid.");
+    expectInvalid(() => validateMlbbId("28844695 (1234)"), "Mobile Legends ID tidak valid.");
   });
 
   it("rejects control characters in submitted text", () => {

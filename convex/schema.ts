@@ -602,6 +602,20 @@ export default defineSchema({
     lastActivityAt: v.optional(v.number()),
     lastActivityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    opsHealth: v.optional(
+      v.object({
+        mainGroupReachable: v.optional(v.boolean()),
+        guardianGroupReachable: v.optional(v.boolean()),
+        convexReachable: v.optional(v.boolean()),
+        lastCommunitySummaryAt: v.optional(v.number()),
+        lastOnboardingCronAt: v.optional(v.number()),
+        lastOpsDigestAt: v.optional(v.number()),
+        lastDailyOpsAt: v.optional(v.number()),
+        lastJoinRequestAt: v.optional(v.number()),
+        lastWebsiteSyncAt: v.optional(v.number()),
+        pendingHumanHandoff: v.optional(v.number()),
+      }),
+    ),
     tournamentOps: v.optional(
       v.object({
         enabled: v.boolean(),
@@ -635,14 +649,20 @@ export default defineSchema({
     eventType: v.string(),
     category: v.string(),
     status: v.string(),
+    // Optional idempotency key for automation events. Existing Hermes
+    // activity rows remain valid; onboarding uses this to survive retries.
+    dedupeKey: v.optional(v.string()),
     targetType: v.optional(v.string()),
     targetReference: v.optional(v.string()),
     message: v.optional(v.string()),
+    metadata: v.optional(v.string()),
     createdAt: v.number(),
     processedAt: v.optional(v.number()),
     errorCode: v.optional(v.string()),
     errorSummary: v.optional(v.string()),
-  }).index("by_agentId_createdAt", ["agentId", "createdAt"]),
+  })
+    .index("by_agentId_createdAt", ["agentId", "createdAt"])
+    .index("by_agentId_dedupeKey", ["agentId", "dedupeKey"]),
 
   hermesOutboundEvents: defineTable({
     agentId: v.string(),
@@ -683,6 +703,55 @@ export default defineSchema({
     .index("by_agentId_status_availableAt", ["agentId", "status", "availableAt"])
     .index("by_agentId_status_leaseExpiresAt", ["agentId", "status", "leaseExpiresAt"]),
 
+  // One row per handled DM interaction. Store only a normalized question
+  // pattern and a one-way contact key; raw WhatsApp history stays out.
+  hermesChatInteractions: defineTable({
+    agentId: v.string(),
+    interactionId: v.string(),
+    contactKey: v.string(),
+    memberId: v.optional(v.string()),
+    phoneMasked: v.optional(v.string()),
+    intent: v.string(),
+    confidence: v.number(),
+    normalizedPattern: v.string(),
+    responseStrategy: v.string(),
+    resolved: v.optional(v.boolean()),
+    repeatedQuestion: v.boolean(),
+    humanHandoff: v.boolean(),
+    confusedFollowup: v.boolean(),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+    outcomeSource: v.optional(v.string()),
+  })
+    .index("by_agentId_interactionId", ["agentId", "interactionId"])
+    .index("by_agentId_contactKey_createdAt", ["agentId", "contactKey", "createdAt"])
+    .index("by_agentId_createdAt", ["agentId", "createdAt"]),
+
+  // Admin-approved language patterns. State is data, never executable code.
+  hermesLearningPatterns: defineTable({
+    agentId: v.string(),
+    patternKey: v.string(),
+    normalizedPattern: v.string(),
+    suggestedIntent: v.string(),
+    occurrenceCount: v.number(),
+    representativeExamples: v.array(v.string()),
+    confidence: v.number(),
+    state: v.union(
+      v.literal("CANDIDATE"),
+      v.literal("APPROVED"),
+      v.literal("REJECTED"),
+      v.literal("ACTIVE"),
+    ),
+    firstSeenAt: v.number(),
+    lastSeenAt: v.number(),
+    approvedAt: v.optional(v.number()),
+    rejectedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+    updatedByAdminId: v.optional(v.id("admins")),
+  })
+    .index("by_agentId_patternKey", ["agentId", "patternKey"])
+    .index("by_agentId_state_updatedAt", ["agentId", "state", "updatedAt"]),
+
   // ---------------------------------------------------------------------------
   // Phase 2 — Player Profile System (staging branch only — staging Convex
   // doesn't share data with prod). Each Clerk user owns exactly one
@@ -697,7 +766,7 @@ export default defineSchema({
     displayName: v.optional(v.string()),
     plpUsername: v.optional(v.string()),
     discordUsername: v.optional(v.string()),
-    // Display name in the WhatsApp group, what other admins see
+    // WhatsApp number used for joining the PLP group
     whatsappName: v.string(),
     // Mobile Legends in-game nickname — stored LOWERCASED; used as the
     // unique match/dedup key (by_ingameNickname index).
@@ -709,6 +778,10 @@ export default defineSchema({
     // ML ID (numeric, e.g. "12345678") — string for leading zeros + length
     mobileLegendId: v.string(),
     mlbbServer: v.optional(v.string()),
+    // Canonical MLBB identity fields. Keep the legacy aliases above for old
+    // rows and clients while new onboarding writes these separately.
+    mlbbId: v.optional(v.string()),
+    mlbbServerId: v.optional(v.string()),
     // Role enum — "EXP" | "Mid" | "Jungle" | "Gold" | "Roam"
     mainRole: v.string(),
     // Optional secondary role; same enum
@@ -731,6 +804,8 @@ export default defineSchema({
     referralName: v.optional(v.string()),
     reasonToJoin: v.optional(v.string()),
     cultureConsent: v.optional(v.boolean()),
+    communityRulesAcceptedAt: v.optional(v.number()),
+    notificationConsentAt: v.optional(v.number()),
     // New applications self-attest community eligibility. Optional for legacy
     // profiles so existing members remain readable and valid.
     maritalStatus: v.optional(

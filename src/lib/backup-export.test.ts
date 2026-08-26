@@ -175,6 +175,17 @@ describe("shapeProfileBackupRow", () => {
     expect(shaped.clerkUserId).toBe("user_1");
     expect(shaped.ingameNickname).toBe("BudiGG");
   });
+
+  it("exports canonical MLBB fields and falls back for legacy rows", () => {
+    const shaped = shapeProfileBackupRow({
+      _id: "prof2",
+      mobileLegendId: "579604835",
+      mlbbServer: "8310",
+    });
+
+    expect(shaped.mlbbId).toBe("579604835");
+    expect(shaped.mlbbServerId).toBe("8310");
+  });
 });
 
 describe("shapeRoomBackupRow — counts passed in, no storage ids", () => {

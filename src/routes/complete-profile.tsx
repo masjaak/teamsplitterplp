@@ -1,4 +1,4 @@
-// /complete-profile — onboarding.
+// /complete-profile: onboarding.
 //
 // Phase 2: before showing the blank profile form, we check whether the
 // logged-in Clerk user matches an imported member record (Database
@@ -34,7 +34,7 @@ import { MARITAL_STATUS_OPTIONS, type MaritalStatus } from "@/lib/onboarding-eli
 
 export const Route = createFileRoute("/complete-profile")({
   head: () => ({
-    meta: [{ title: "Lengkapi Profil — Pak Login Pak" }],
+    meta: [{ title: "Lengkapi Profil: Pak Login Pak" }],
   }),
   component: CompleteProfile,
 });
@@ -104,6 +104,8 @@ function CompleteProfile() {
         ingameNicknameDisplay?: string | null;
         mobileLegendId?: string;
         mlbbServer?: string;
+        mlbbId?: string;
+        mlbbServerId?: string;
         mainRole?: string;
         secondaryRole?: string | null;
         currentRank?: string;
@@ -118,6 +120,7 @@ function CompleteProfile() {
         cultureConsent?: boolean;
         registrationMode?: string;
         allowNotifications?: boolean;
+        notificationConsentAt?: number;
       }
     | null
     | undefined;
@@ -169,7 +172,7 @@ function CompleteProfile() {
 
   const mode = getCompleteProfileMode(existingProfile);
 
-  // Profile-table query still loading — don't show the form (or submit)
+  // Profile-table query still loading. Do not show the form or submit
   // until we know create vs update.
   if (mode === "loading") {
     return (
@@ -187,7 +190,7 @@ function CompleteProfile() {
       existingProfile.ingameNicknameDisplay?.trim() || existingProfile.ingameNickname || "";
     return (
       <main className="page-shell calm">
-        <div className="page-frame mx-auto max-w-xl py-10">
+        <div className="mx-auto max-w-xl py-10">
           <header className="mb-8 text-center">
             <p className="eyebrow">Pak Login Pak</p>
             <h1 className="hero-display-md mt-1">Profil Lu Udah Ada</h1>
@@ -197,13 +200,15 @@ function CompleteProfile() {
           </header>
           <ProfileForm
             initial={{
-              displayName: existingProfile.displayName ?? existingProfile.whatsappName ?? "",
+              displayName: existingProfile.displayName ?? "",
               plpUsername: existingProfile.plpUsername ?? "",
               discordUsername: existingProfile.discordUsername ?? "",
               whatsappName: existingProfile.whatsappName ?? "",
               ingameNickname: nickDisplay,
               mobileLegendId: existingProfile.mobileLegendId ?? "",
               mlbbServer: existingProfile.mlbbServer ?? "",
+              mlbbId: existingProfile.mlbbId ?? "",
+              mlbbServerId: existingProfile.mlbbServerId ?? "",
               mainRole: existingProfile.mainRole ?? "",
               secondaryRole: existingProfile.secondaryRole ?? "",
               currentRank: existingProfile.currentRank ?? "",
@@ -231,6 +236,8 @@ function CompleteProfile() {
                 ingameNickname: values.ingameNickname,
                 mobileLegendId: values.mobileLegendId,
                 mlbbServer: values.mlbbServer || undefined,
+                mlbbId: values.mlbbId,
+                mlbbServerId: values.mlbbServerId || undefined,
                 mainRole: values.mainRole,
                 secondaryRole: values.secondaryRole || undefined,
                 currentRank: values.currentRank,
@@ -243,6 +250,7 @@ function CompleteProfile() {
                 referralName: values.referralName || undefined,
                 reasonToJoin: values.reasonToJoin,
                 cultureConsent: values.cultureConsent,
+                notificationConsent: values.notificationConsent,
                 registrationMode: values.registrationMode,
                 allowNotifications: values.allowNotifications,
               })) as { profileUpdateStatus?: "pending" | null };
@@ -259,10 +267,10 @@ function CompleteProfile() {
     );
   }
 
-  // mode === "create" — no profile yet → member-link onboarding flow.
+  // mode === "create": no profile yet, use member-link onboarding flow.
   return (
     <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-xl py-10">
+      <div className="mx-auto max-w-xl py-10">
         <header className="mb-8 text-center">
           <p className="eyebrow">Pak Login Pak</p>
           <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
@@ -297,6 +305,8 @@ function CompleteProfile() {
               ingameNickname: values.ingameNickname,
               mobileLegendId: values.mobileLegendId,
               mlbbServer: values.mlbbServer || undefined,
+              mlbbId: values.mlbbId,
+              mlbbServerId: values.mlbbServerId || undefined,
               mainRole: values.mainRole,
               secondaryRole: values.secondaryRole || undefined,
               currentRank: values.currentRank,
@@ -309,6 +319,7 @@ function CompleteProfile() {
               referralName: values.referralName || undefined,
               reasonToJoin: values.reasonToJoin,
               cultureConsent: values.cultureConsent,
+              notificationConsent: values.notificationConsent,
               registrationMode: values.registrationMode,
               allowNotifications: values.allowNotifications,
               avatar: user.imageUrl || undefined,
@@ -489,7 +500,7 @@ function OnboardingFlow({
 
   if (forceManual) return manualForm;
 
-  // State 5 — already linked (rare on onboarding; user has no profile yet).
+  // State 5: already linked (rare on onboarding; user has no profile yet).
   if (status.state === "already_linked") {
     return (
       <>
@@ -503,7 +514,7 @@ function OnboardingFlow({
     );
   }
 
-  // State 1 — auto-link available.
+  // State 1: auto-link available.
   if (status.state === "auto_link_available") {
     const r = status.autoLinkRow;
     return (
@@ -538,7 +549,7 @@ function OnboardingFlow({
     );
   }
 
-  // State 2 — claim candidates.
+  // State 2: claim candidates.
   if (status.state === "claim_candidates" && !claimSent) {
     return (
       <section className="space-y-4">
@@ -571,7 +582,7 @@ function OnboardingFlow({
     );
   }
 
-  // State 3 — pending claim (or just-sent claim).
+  // State 3: pending claim (or just-sent claim).
   if (status.state === "pending_claim" || claimSent) {
     return (
       <>
@@ -585,7 +596,7 @@ function OnboardingFlow({
     );
   }
 
-  // State 4 — claim rejected.
+  // State 4: claim rejected.
   if (status.state === "claim_rejected") {
     return (
       <>
@@ -599,7 +610,7 @@ function OnboardingFlow({
     );
   }
 
-  // Default — no match: manual profile.
+  // Default: no match, manual profile.
   return (
     <>
       <InfoCard title="Belum ketemu data lama." body="Lengkapi profil mabar dulu pak." />
@@ -629,13 +640,13 @@ function EligibilityStep({
   return (
     <section className="soft-card space-y-5 p-6 sm:p-7" aria-labelledby="eligibility-heading">
       <div>
-        <p className="eyebrow">Step 1 — Cek Kelayakan</p>
+        <p className="eyebrow">Step 1: Cek Kelayakan</p>
         <h2 id="eligibility-heading" className="mt-1 text-lg font-bold text-[var(--ink)]">
           Sebelum lanjut, cek dulu ya pak
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
           Pak Login Pak memang dibuat khusus untuk bapak-bapak yang sudah menikah atau berstatus
-          duda. Ini cukup berdasarkan pernyataan Bapak sendiri—tidak perlu kirim dokumen.
+          duda. Cukup berdasarkan pernyataan Bapak sendiri. Tidak perlu kirim dokumen.
         </p>
       </div>
 
@@ -724,13 +735,13 @@ function EligibilityStep({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="onboarding-actions grid grid-cols-2 gap-2">
         <button type="button" onClick={onExit} className="soft-button-secondary">
           Keluar
         </button>
         <button
           type="button"
-          disabled={!maritalStatus || ineligible}
+          disabled={!maritalStatus || ineligible || !eligibilityAttested}
           onClick={() => {
             if (!eligibilityAttested) {
               setError("Pernyataan kelayakan wajib dicentang.");
@@ -738,7 +749,7 @@ function EligibilityStep({
             }
             onContinue();
           }}
-          className="soft-button-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+          className="soft-button-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           Lanjut
         </button>
@@ -798,7 +809,7 @@ function OnboardingSuccess({
             })}
           </div>
           <p className="mt-3 text-xs text-[var(--ink-muted)]">
-            Opsional—tidak memengaruhi hasil review membership.
+            Opsional. Tidak memengaruhi hasil review membership.
           </p>
         </div>
       ) : null}

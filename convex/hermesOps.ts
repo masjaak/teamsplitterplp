@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { action, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin, requireAdminCapability } from "./admin_auth";
@@ -28,6 +28,38 @@ const OUTBOUND_BATCH_LABELS: Record<string, string> = {
   profile_update_pending: "Profile Update",
 };
 const TOURNAMENT_EVENT_PREFIX = "tournament_";
+const INTERACTION_REPEAT_WINDOW_MS = 30 * 60 * 1000;
+const MAX_OBSERVABILITY_ROWS = 5_000;
+const MAX_PATTERN_EXAMPLES = 5;
+const SUPPORTED_INTENTS = [
+  "JOIN_PLP",
+  "HOW_TO_JOIN",
+  "ALREADY_REGISTERED",
+  "CHECK_REGISTRATION_STATUS",
+  "DID_NOT_RECEIVE_INVITE",
+  "JOIN_REQUEST_PENDING",
+  "GENERAL_PLP_FAQ",
+  "UNKNOWN",
+] as const;
+
+const opsHealthValidator = v.object({
+  mainGroupReachable: v.optional(v.boolean()),
+  guardianGroupReachable: v.optional(v.boolean()),
+  convexReachable: v.optional(v.boolean()),
+  lastCommunitySummaryAt: v.optional(v.number()),
+  lastOnboardingCronAt: v.optional(v.number()),
+  lastOpsDigestAt: v.optional(v.number()),
+  lastDailyOpsAt: v.optional(v.number()),
+  lastJoinRequestAt: v.optional(v.number()),
+  lastWebsiteSyncAt: v.optional(v.number()),
+  pendingHumanHandoff: v.optional(v.number()),
+});
+
+const reportTypeValidator = v.union(
+  v.literal("midday"),
+  v.literal("daily"),
+  v.literal("weekly"),
+);
 
 export type HermesOperationalEventType =
   | "member_pending_review"
@@ -82,6 +114,7 @@ async function writeEvent(
     targetReference?: string;
     message?: string;
     createdAt: number;
+    processedAt?: number;
   },
 ) {
   await ctx.db.insert("hermesEventLog", {
@@ -92,6 +125,361 @@ async function writeEvent(
 
 function newestByUpdatedAt<T extends { updatedAt?: number }>(rows: T[]): T | undefined {
   return rows.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
+}
+
+function percentage(value: number, total: number): number {
+  return total > 0 ? Math.round((value / total) * 1000) / 10 : 0;
+}
+
+function startOfJakartaDay(timestamp: number): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(timestamp);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return Date.UTC(get("year"), get("month") - 1, get("day")) - 7 * 60 * 60 * 1000;
+}
+
+function reportPeriod(now: number, reportType: "midday" | "daily" | "weekly") {
+  const today = startOfJakartaDay(now);
+  if (reportType === "midday") return { start: today, end: today + 12 * 60 * 60 * 1000 };
+  if (reportType === "daily") return { start: today - 24 * 60 * 60 * 1000, end: today };
+  return { start: today - 7 * 24 * 60 * 60 * 1000, end: today };
+}
+
+function emptyIntentMetric(intent: string) {
+  return {
+    intent,
+    count: 0,
+    share: 0,
+    resolutionRate: 0,
+    humanHandoffCount: 0,
+    repeatedQuestionCount: 0,
+  };
+}
+
+function interactionMetrics(rows: Array<{
+  createdAt: number;
+  contactKey: string;
+  intent: string;
+  resolved?: boolean;
+  humanHandoff: boolean;
+  repeatedQuestion: boolean;
+  confusedFollowup: boolean;
+}>) {
+  const intents = new Map(SUPPORTED_INTENTS.map((intent) => [intent, emptyIntentMetric(intent)]));
+  for (const row of rows) {
+    const intent = intents.get(row.intent as (typeof SUPPORTED_INTENTS)[number]) ?? intents.get("UNKNOWN")!;
+    intent.count += 1;
+    if (row.resolved === true) intent.resolutionRate += 1;
+    if (row.humanHandoff) intent.humanHandoffCount += 1;
+    if (row.repeatedQuestion) intent.repeatedQuestionCount += 1;
+  }
+  const total = rows.length;
+  const resolved = rows.filter((row) => row.resolved === true).length;
+  const humanHandoffs = rows.filter((row) => row.humanHandoff).length;
+  const repeatedQuestions = rows.filter((row) => row.repeatedQuestion).length;
+  const confusedFollowups = rows.filter((row) => row.confusedFollowup).length;
+  const intentMetrics = [...intents.values()].map((metric) => ({
+    ...metric,
+    share: percentage(metric.count, total),
+    resolutionRate: percentage(metric.resolutionRate, metric.count),
+  }));
+  return {
+    totalConversations: total,
+    uniqueMembers: new Set(rows.map((row) => row.contactKey)).size,
+    automaticallyResolved: resolved,
+    adminDeflectionRate: percentage(resolved, total),
+    resolutionRate: percentage(resolved, total),
+    humanHandoffs,
+    unresolvedHumanHandoffs: rows.filter((row) => row.humanHandoff && row.resolved !== true).length,
+    humanHandoffRate: percentage(humanHandoffs, total),
+    unknownIntents: intentMetrics.find((metric) => metric.intent === "UNKNOWN")?.count ?? 0,
+    repeatedQuestions,
+    repeatedQuestionRate: percentage(repeatedQuestions, total),
+    confusedFollowups,
+    intentMetrics,
+  };
+}
+
+function eventMetrics(rows: Array<{
+  eventType: string;
+  status: string;
+  message?: string;
+  metadata?: string;
+  targetReference?: string;
+  createdAt: number;
+}>) {
+  const count = (predicate: (row: (typeof rows)[number]) => boolean) => rows.filter(predicate).length;
+  const inviteEvents = rows.filter((row) => row.eventType.startsWith("member.invite_"));
+  const holdEvents = rows.filter((row) =>
+    row.eventType === "member.join_held" ||
+    row.eventType === "member.eligibility_manual_review" ||
+    row.eventType === "member.invite_manual_review",
+  );
+  const holdReasonEvents = rows.filter((row) =>
+    holdEvents.includes(row) ||
+    row.eventType === "member.join_failed" ||
+    row.eventType === "member.invite_failed",
+  );
+  const parseMetadata = (row: (typeof rows)[number]) => {
+    try {
+      const value = JSON.parse(row.metadata || "{}");
+      return value && typeof value === "object" ? value as Record<string, unknown> : {};
+    } catch {
+      return {};
+    }
+  };
+  const metadataDetails = (row: (typeof rows)[number]) => {
+    const value = parseMetadata(row);
+    if (typeof value.details !== "string") return value;
+    try {
+      const details = JSON.parse(value.details);
+      return details && typeof details === "object"
+        ? { ...value, ...(details as Record<string, unknown>) }
+        : value;
+    } catch {
+      return value;
+    }
+  };
+  const holdReason = (row: (typeof rows)[number]) => {
+    const metadata = metadataDetails(row);
+    const decision = String(metadata.decision || "").toLowerCase();
+    const text = `${decision} ${row.message || ""}`.toLowerCase();
+    if (text.includes("unknown") || text.includes("tidak ditemukan") || text.includes("dinormalisasi")) return "unknown number";
+    if (text.includes("mismatch") || text.includes("berbeda") || text.includes("tidak cocok")) return "phone mismatch";
+    if (text.includes("duplicate") || text.includes("lebih dari satu")) return "duplicate";
+    if (text.includes("eligibility") || text.includes("berkeluarga") || text.includes("ambigu")) return "ambiguous eligibility";
+    if (text.includes("rejected") || text.includes("banned") || text.includes("suspended")) return "rejected/banned";
+    if (text.includes("sync")) return "synchronization issue";
+    if (text.includes("website") || text.includes("verification")) return "website unavailable";
+    return "other";
+  };
+  const holdReasons = new Map<string, number>();
+  for (const row of holdReasonEvents) holdReasons.set(holdReason(row), (holdReasons.get(holdReason(row)) ?? 0) + 1);
+  const firstInvites = inviteEvents.filter((row) => String(metadataDetails(row).kind || "") === "initial").length;
+  const reminderInvites = inviteEvents.filter((row) => String(metadataDetails(row).kind || "").includes("reminder")).length;
+  const candidateEvents = rows.filter((row) => row.eventType === "member.candidate_found");
+  const candidateCount = candidateEvents.reduce((total, row) => {
+    const value = Number(metadataDetails(row).count);
+    return total + (Number.isFinite(value) && value >= 0 ? value : 1);
+  }, 0);
+  const onboarding = {
+    candidatesFound: candidateCount,
+    invitationsSent: count((row) => row.eventType === "member.invite_sent"),
+    firstInvitations: firstInvites,
+    reminderInvitations: reminderInvites,
+    waitingEligibility: count((row) => row.eventType === "member.eligibility_manual_review"),
+    // ponytail: event log has no per-member snapshot; subtract confirmed joins until a state projection exists.
+    waitingToJoin: Math.max(
+      0,
+      count((row) => row.eventType === "member.invite_sent") -
+        count((row) => row.eventType === "member.join_confirmed"),
+    ),
+    skippedCooldown: count(
+      (row) =>
+        row.eventType === "member.invite_skipped" &&
+        String(metadataDetails(row).reason || "") === "cooldown",
+    ),
+    joined: count((row) => row.eventType === "member.join_confirmed"),
+    expired: count((row) => row.eventType === "member.invite_expired"),
+    invitationFailures: count((row) => row.eventType === "member.invite_failed"),
+    manualReview: holdEvents.length,
+    failed: count((row) => row.eventType === "member.invite_failed" || row.eventType === "member.join_failed"),
+  };
+  return {
+    onboarding,
+    joinRequests: {
+      received: count((row) => row.eventType === "member.join_request_received"),
+      autoApproved: count((row) => row.eventType === "member.join_auto_approved"),
+      held: count((row) => row.eventType === "member.join_held"),
+      failed: count((row) => row.eventType === "member.join_failed"),
+      pendingSynchronization: count(
+        (row) =>
+          row.eventType === "member.join_failed" &&
+          /sync|synchron|website/i.test(`${metadataDetails(row).decision || ""} ${row.message || ""}`),
+      ),
+    },
+    holdReasons: [...holdReasons.entries()].map(([reason, count]) => ({ reason, count })),
+    totalEvents: rows.length,
+  };
+}
+
+function inWindow<T extends { createdAt: number }>(rows: T[], start: number, end: number): T[] {
+  return rows.filter((row) => row.createdAt >= start && row.createdAt < end);
+}
+
+async function readOpsAnalytics(ctx: any, agentId: string, now: number) {
+  const todayStart = startOfJakartaDay(now);
+  const thirtyDayStart = todayStart - 30 * 24 * 60 * 60 * 1000;
+  const [interactions, events, candidates] = await Promise.all([
+    ctx.db
+      .query("hermesChatInteractions")
+      .withIndex("by_agentId_createdAt", (q: any) =>
+        q.eq("agentId", agentId).gte("createdAt", thirtyDayStart),
+      )
+      .order("asc")
+      .take(MAX_OBSERVABILITY_ROWS),
+    ctx.db
+      .query("hermesEventLog")
+      .withIndex("by_agentId_createdAt", (q: any) =>
+        q.eq("agentId", agentId).gte("createdAt", thirtyDayStart),
+      )
+      .order("asc")
+      .take(MAX_OBSERVABILITY_ROWS),
+    ctx.db
+      .query("hermesLearningPatterns")
+      .withIndex("by_agentId_state_updatedAt", (q: any) =>
+        q.eq("agentId", agentId).eq("state", "CANDIDATE"),
+      )
+      .order("desc")
+      .take(100),
+  ]);
+  const windows = {
+    today: { start: todayStart, end: now },
+    days7: { start: todayStart - 7 * 24 * 60 * 60 * 1000, end: now },
+    days30: { start: thirtyDayStart, end: now },
+  };
+  const period = (window: { start: number; end: number }) => ({
+    assistant: interactionMetrics(inWindow(interactions as Parameters<typeof interactionMetrics>[0], window.start, window.end)),
+    operations: eventMetrics(inWindow(events as Parameters<typeof eventMetrics>[0], window.start, window.end)),
+  });
+  const periods = {
+    today: period(windows.today),
+    days7: period(windows.days7),
+    days30: period(windows.days30),
+  };
+  const attentionEvents = events
+    .filter((event: any) =>
+      event.status === "warning" &&
+      /invite_failed|join_held|join_failed|eligibility_manual_review|sync|handoff/i.test(event.eventType),
+    )
+    .slice(-30)
+    .reverse()
+    .map((event: any) => ({
+      identity: event.targetReference ?? null,
+      reason: event.message ?? event.eventType,
+      timestamp: event.createdAt,
+      status: event.status,
+      eventType: event.eventType,
+    }));
+  const openHandoffs = interactions
+    .filter((row: any) => row.humanHandoff && row.resolved !== true)
+    .slice(-30)
+    .reverse()
+    .map((row: any) => ({
+      identity: row.memberId ?? row.phoneMasked ?? null,
+      reason: row.responseStrategy || "Human handoff",
+      timestamp: row.createdAt,
+      status: "open",
+      eventType: "human_handoff",
+    }));
+  const needsAttention = [...openHandoffs, ...attentionEvents].slice(0, 30);
+  const topIntents = periods.days7.assistant.intentMetrics
+    .filter((metric) => metric.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const populated = periods.days30.assistant.intentMetrics.filter((metric) => metric.count > 0);
+  const highestResolutionIntent = [...populated].sort((a, b) => b.resolutionRate - a.resolutionRate)[0] ?? null;
+  const lowestResolutionIntent = [...populated].sort((a, b) => a.resolutionRate - b.resolutionRate)[0] ?? null;
+  return {
+    periods,
+    topIntents,
+    needsAttention,
+    learningSuggestions: candidates.map((candidate: any) => ({
+      patternId: candidate._id,
+      suggestedIntent: candidate.suggestedIntent,
+      occurrenceCount: candidate.occurrenceCount,
+      representativeExamples: candidate.representativeExamples,
+      confidence: candidate.confidence,
+      state: candidate.state,
+      updatedAt: candidate.updatedAt,
+    })),
+    responseQuality: {
+      resolutionRate: periods.days30.assistant.resolutionRate,
+      highestResolutionIntent: highestResolutionIntent
+        ? { intent: highestResolutionIntent.intent, resolutionRate: highestResolutionIntent.resolutionRate }
+        : null,
+      lowestResolutionIntent: lowestResolutionIntent
+        ? { intent: lowestResolutionIntent.intent, resolutionRate: lowestResolutionIntent.resolutionRate }
+        : null,
+      repeatedQuestions: periods.days30.assistant.repeatedQuestions,
+      confusedFollowups: periods.days30.assistant.confusedFollowups,
+      humanHandoffRate: periods.days30.assistant.humanHandoffRate,
+    },
+    reportWindow: (start: number, end: number) => ({
+      assistant: interactionMetrics(inWindow(interactions as Parameters<typeof interactionMetrics>[0], start, end)),
+      operations: eventMetrics(inWindow(events as Parameters<typeof eventMetrics>[0], start, end)),
+    }),
+  };
+}
+
+function reportPeriodLabel(reportType: "midday" | "daily" | "weekly") {
+  return reportType === "midday" ? "12:10 WIB" : reportType === "daily" ? "00:10 WIB" : "Weekly";
+}
+
+function formatOpsReport(
+  reportType: "midday" | "daily" | "weekly",
+  period: { start: number; end: number },
+  report: { assistant: ReturnType<typeof interactionMetrics>; operations: ReturnType<typeof eventMetrics> },
+) {
+  const assistant = report.assistant;
+  const operations = report.operations;
+  const onboarding = operations.onboarding;
+  const joins = operations.joinRequests;
+  const lines = [
+    `📋 PAKLOGINPAKINTERN OPS • ${reportPeriodLabel(reportType)}`,
+    `_Periode: ${new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(period.start)}–${new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(period.end - 1)}_`,
+    "",
+    "Member Onboarding",
+    `- Candidates found: ${onboarding.candidatesFound}`,
+    `- Invitations sent: ${onboarding.invitationsSent}`,
+    `- Waiting eligibility: ${onboarding.waitingEligibility}`,
+    `- Skipped by cooldown: ${onboarding.skippedCooldown}`,
+    `- Invitation failures: ${onboarding.invitationFailures}`,
+    "",
+    "WhatsApp Assistant",
+    `- Conversations handled: ${assistant.totalConversations}`,
+    `- Join inquiries: ${assistant.intentMetrics.find((item) => item.intent === "JOIN_PLP")?.count ?? 0}`,
+    `- Registration-status checks: ${assistant.intentMetrics.find((item) => item.intent === "CHECK_REGISTRATION_STATUS")?.count ?? 0}`,
+    `- Missing-invite inquiries: ${assistant.intentMetrics.find((item) => item.intent === "DID_NOT_RECEIVE_INVITE")?.count ?? 0}`,
+    `- Join-request-status inquiries: ${assistant.intentMetrics.find((item) => item.intent === "JOIN_REQUEST_PENDING")?.count ?? 0}`,
+    `- FAQ handled: ${assistant.intentMetrics.find((item) => item.intent === "GENERAL_PLP_FAQ")?.count ?? 0}`,
+    `- Unknown intent: ${assistant.unknownIntents}`,
+    "",
+    "Join Requests",
+    `- Requests received: ${joins.received}`,
+    `- Auto-approved: ${joins.autoApproved}`,
+    `- Held: ${joins.held}`,
+    `- Failed: ${joins.failed}`,
+    "",
+    `Human Handoff: ${assistant.humanHandoffs}`,
+    "",
+    "Pending",
+    `- Waiting to join: ${onboarding.waitingToJoin}`,
+    `- Manual review: ${onboarding.manualReview}`,
+    `- Failed invitation: ${onboarding.invitationFailures}`,
+      `- Pending synchronization: ${joins.pendingSynchronization}`,
+  ];
+  if (reportType !== "midday") {
+    lines.push(
+      "",
+      "Response Quality",
+      `- Resolved automatically: ${assistant.automaticallyResolved}`,
+      `- Admin Deflection Rate: ${assistant.adminDeflectionRate}%`,
+      `- Resolution rate: ${assistant.resolutionRate}%`,
+      `- Repeated question: ${assistant.repeatedQuestions}`,
+      `- Confused follow-up: ${assistant.confusedFollowups}`,
+      "",
+      "Hold Reasons",
+      ...operations.holdReasons.map((item: { reason: string; count: number }) => `- ${item.reason}: ${item.count}`),
+      "",
+      "Admin Action Required",
+      `- Unresolved actionable cases: ${assistant.unresolvedHumanHandoffs + operations.joinRequests.held + operations.joinRequests.failed + operations.onboarding.invitationFailures}`,
+    );
+  }
+  return lines.join("\n");
 }
 
 export async function enqueueHermesOperationalEvent(
@@ -162,6 +550,7 @@ export const _recordHeartbeat = internalMutation({
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    opsHealth: v.optional(opsHealthValidator),
     tournamentOps: v.optional(
       v.object({
         enabled: v.boolean(),
@@ -213,6 +602,9 @@ export const _recordHeartbeat = internalMutation({
         args.runtimeStartedAt !== undefined && Number.isFinite(args.runtimeStartedAt)
           ? Math.min(Math.max(args.runtimeStartedAt, 0), now)
           : current?.runtimeStartedAt,
+      opsHealth: args.opsHealth
+        ? { ...(current?.opsHealth ?? {}), ...args.opsHealth }
+        : current?.opsHealth,
       tournamentOps: args.tournamentOps ?? current?.tournamentOps,
       createdAt: current?.createdAt ?? now,
       updatedAt: now,
@@ -259,6 +651,7 @@ export const heartbeat = action({
     queueDepth: v.optional(v.number()),
     activityType: v.optional(v.string()),
     runtimeStartedAt: v.optional(v.number()),
+    opsHealth: v.optional(opsHealthValidator),
     tournamentOps: v.optional(
       v.object({
         enabled: v.boolean(),
@@ -290,6 +683,7 @@ export const heartbeat = action({
       queueDepth: args.queueDepth,
       activityType: args.activityType,
       runtimeStartedAt: args.runtimeStartedAt,
+      opsHealth: args.opsHealth,
       tournamentOps: args.tournamentOps,
     });
   },
@@ -543,6 +937,7 @@ export const getOps = query({
       .withIndex("by_agentId_createdAt", (q) => q.eq("agentId", agentId))
       .order("desc")
       .take(20);
+    const observability = await readOpsAnalytics(ctx, agentId, now);
     const lastHeartbeatAt = agent?.lastHeartbeatAt;
 
     return {
@@ -559,6 +954,7 @@ export const getOps = query({
             lastActivityAt: agent.lastActivityAt ?? null,
             lastActivityType: agent.lastActivityType ?? null,
             runtimeStartedAt: agent.runtimeStartedAt ?? null,
+            opsHealth: agent.opsHealth ?? null,
             tournamentOps: agent.tournamentOps ?? null,
           }
         : null,
@@ -585,7 +981,386 @@ export const getOps = query({
         errorCode: event.errorCode ?? null,
         errorSummary: event.errorSummary ?? null,
       })),
+      observability: {
+        periods: observability.periods,
+        topIntents: observability.topIntents,
+        needsAttention: observability.needsAttention,
+        learningSuggestions: observability.learningSuggestions,
+        responseQuality: observability.responseQuality,
+      },
     };
+  },
+});
+
+function normalizedPattern(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, "[url]")
+    .replace(/\b(?:\+?62|0)\d{8,13}\b/g, "[number]")
+    .replace(/[^\p{L}\p{N}\[\] ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+}
+
+function suggestedIntentForPattern(pattern: string): { intent: string; confidence: number } {
+  if (/(request|pending|nunggu|menunggu|acc|approve|diacc|disetujui)/u.test(pattern)) {
+    return { intent: "JOIN_REQUEST_PENDING", confidence: 0.86 };
+  }
+  if (/(link|undangan|invite|dapat|dapet|terima)/u.test(pattern)) {
+    return { intent: "DID_NOT_RECEIVE_INVITE", confidence: 0.82 };
+  }
+  if (/(status|terdaftar|registrasi|pendaftaran|cek|check)/u.test(pattern)) {
+    return { intent: "CHECK_REGISTRATION_STATUS", confidence: 0.8 };
+  }
+  if (/(cara|gimana|bagaimana|daftar|gabung|join|masuk)/u.test(pattern)) {
+    return { intent: "HOW_TO_JOIN", confidence: 0.78 };
+  }
+  if (/(plp|komunitas|pak login pak)/u.test(pattern)) {
+    return { intent: "GENERAL_PLP_FAQ", confidence: 0.72 };
+  }
+  return { intent: "UNKNOWN", confidence: 0.35 };
+}
+
+const recordInteractionArgs = {
+  interactionId: v.string(),
+  contactKey: v.string(),
+  memberId: v.optional(v.string()),
+  phoneMasked: v.optional(v.string()),
+  intent: v.string(),
+  confidence: v.number(),
+  normalizedPattern: v.string(),
+  responseStrategy: v.string(),
+  resolved: v.optional(v.boolean()),
+  humanHandoff: v.boolean(),
+  outcomeSignal: v.optional(v.union(v.literal("positive"), v.literal("confusion"))),
+  recordCurrent: v.optional(v.boolean()),
+};
+
+export const _recordInteraction = internalMutation({
+  args: recordInteractionArgs,
+  handler: async (ctx, args) => {
+    const interactionId = requiredShortValue(args.interactionId, "interactionId");
+    const contactKey = requiredShortValue(args.contactKey, "contactKey");
+    const rawIntent = requiredShortValue(args.intent, "intent");
+    const intent = SUPPORTED_INTENTS.includes(rawIntent as (typeof SUPPORTED_INTENTS)[number])
+      ? rawIntent
+      : "UNKNOWN";
+    const pattern = normalizedPattern(args.normalizedPattern);
+    if (!pattern) throw new ConvexError("Pola interaksi Hermes wajib diisi.");
+    if (!Number.isFinite(args.confidence) || args.confidence < 0 || args.confidence > 1) {
+      throw new ConvexError("Confidence Hermes tidak valid.");
+    }
+    const now = Date.now();
+    const recent = await ctx.db
+      .query("hermesChatInteractions")
+      .withIndex("by_agentId_contactKey_createdAt", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("contactKey", contactKey).gte("createdAt", now - INTERACTION_REPEAT_WINDOW_MS),
+      )
+      .order("desc")
+      .take(10);
+    const previous = recent.find((row) => row.interactionId !== interactionId);
+    if (previous && args.outcomeSignal === "positive" && previous.resolved !== true) {
+      await ctx.db.patch(previous._id, {
+        resolved: true,
+        resolvedAt: now,
+        outcomeSource: "member_acknowledgement",
+      });
+    }
+    if (previous && args.outcomeSignal === "confusion") {
+      await ctx.db.patch(previous._id, {
+        resolved: false,
+        repeatedQuestion: true,
+        confusedFollowup: true,
+        outcomeSource: "member_confusion",
+      });
+    }
+
+    const existing = await ctx.db
+      .query("hermesChatInteractions")
+      .withIndex("by_agentId_interactionId", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("interactionId", interactionId),
+      )
+      .first();
+    if (existing) return { created: false as const, interactionId, candidate: false };
+    if (args.recordCurrent === false) {
+      return { created: false as const, interactionId, candidate: false, outcomeUpdated: Boolean(previous) };
+    }
+
+    const repeatedQuestion = Boolean(
+      previous &&
+      previous.intent === intent &&
+      previous.resolved !== true &&
+      intent !== "UNKNOWN",
+    );
+    if (repeatedQuestion) {
+      await ctx.db.patch(previous!._id, {
+        resolved: false,
+        repeatedQuestion: true,
+        confusedFollowup: previous!.confusedFollowup || false,
+        outcomeSource: "repeated_intent",
+      });
+    }
+    const resolved = args.outcomeSignal === "positive" ? true : args.resolved;
+    const eventId = await ctx.db.insert("hermesChatInteractions", {
+      agentId: HERMES_AGENT_ID,
+      interactionId,
+      contactKey,
+      memberId: args.memberId ? shortValue(args.memberId, "memberId") : undefined,
+      phoneMasked: args.phoneMasked ? shortValue(args.phoneMasked, "phoneMasked") : undefined,
+      intent,
+      confidence: args.confidence,
+      normalizedPattern: pattern,
+      responseStrategy: requiredShortValue(args.responseStrategy, "responseStrategy"),
+      resolved,
+      repeatedQuestion,
+      humanHandoff: args.humanHandoff,
+      confusedFollowup: args.outcomeSignal === "confusion",
+      createdAt: now,
+      resolvedAt: resolved === true ? now : undefined,
+      outcomeSource: args.outcomeSignal === "positive" ? "member_acknowledgement" : undefined,
+    });
+
+    let candidate = false;
+    const learningFlag = await ctx.db
+      .query("hermesFeatureFlags")
+      .withIndex("by_agentId_featureKey", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "chat_learning"),
+      )
+      .order("desc")
+      .first();
+    if (learningFlag?.enabled !== false && (intent === "UNKNOWN" || args.confidence < 0.75)) {
+      const suggestion = suggestedIntentForPattern(pattern);
+      // One candidate per suggested intent keeps related slang/typos together;
+      // representativeExamples preserve the few phrases an admin needs to review.
+      const patternKey = suggestion.intent;
+      const patternRows = await ctx.db
+        .query("hermesLearningPatterns")
+        .withIndex("by_agentId_patternKey", (q) =>
+          q.eq("agentId", HERMES_AGENT_ID).eq("patternKey", patternKey),
+        )
+        .take(10);
+      const current = patternRows[0];
+      const examples = [...new Set([...(current?.representativeExamples ?? []), pattern])].slice(-MAX_PATTERN_EXAMPLES);
+      if (current) {
+        await ctx.db.patch(current._id, {
+          occurrenceCount: current.occurrenceCount + 1,
+          representativeExamples: examples,
+          lastSeenAt: now,
+          updatedAt: now,
+        });
+        candidate = current.state === "CANDIDATE";
+      } else {
+        await ctx.db.insert("hermesLearningPatterns", {
+          agentId: HERMES_AGENT_ID,
+          patternKey,
+          normalizedPattern: pattern,
+          suggestedIntent: suggestion.intent,
+          occurrenceCount: 1,
+          representativeExamples: examples,
+          confidence: suggestion.confidence,
+          state: "CANDIDATE",
+          firstSeenAt: now,
+          lastSeenAt: now,
+          updatedAt: now,
+        });
+        candidate = true;
+      }
+    }
+    return { created: true as const, interactionId, eventId, candidate, repeatedQuestion };
+  },
+});
+
+export const recordInteraction = action({
+  args: {
+    secret: v.string(),
+    ...recordInteractionArgs,
+  },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._recordInteraction, {
+      interactionId: args.interactionId,
+      contactKey: args.contactKey,
+      memberId: args.memberId,
+      phoneMasked: args.phoneMasked,
+      intent: args.intent,
+      confidence: args.confidence,
+      normalizedPattern: args.normalizedPattern,
+      responseStrategy: args.responseStrategy,
+      resolved: args.resolved,
+      humanHandoff: args.humanHandoff,
+      outcomeSignal: args.outcomeSignal,
+      recordCurrent: args.recordCurrent,
+    });
+  },
+});
+
+export const _listActivePatterns = internalQuery({
+  args: {},
+  handler: async (ctx) =>
+    await ctx.db
+      .query("hermesLearningPatterns")
+      .withIndex("by_agentId_state_updatedAt", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("state", "ACTIVE"),
+      )
+      .order("desc")
+      .take(100),
+});
+
+export const listActivePatterns = action({
+  args: { secret: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    const rows = await ctx.runQuery(internal.hermesOps._listActivePatterns, {});
+    return rows
+      .filter((row) =>
+        SUPPORTED_INTENTS.includes(row.suggestedIntent as (typeof SUPPORTED_INTENTS)[number]) &&
+        row.suggestedIntent !== "UNKNOWN",
+      )
+      .map((row) => ({
+        suggestedIntent: row.suggestedIntent,
+        normalizedPattern: row.normalizedPattern,
+        representativeExamples: row.representativeExamples,
+        confidence: row.confidence,
+      }));
+  },
+});
+
+export const approveLearningPattern = mutation({
+  args: { adminToken: v.string(), patternId: v.id("hermesLearningPatterns") },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminCapability(ctx, args.adminToken, "hermes_ops");
+    const row = await ctx.db.get(args.patternId);
+    if (!row || row.agentId !== HERMES_AGENT_ID) throw new ConvexError("Pattern Hermes tidak ditemukan.");
+    if (row.state === "REJECTED") throw new ConvexError("Pattern yang ditolak tidak dapat diaktifkan.");
+    if (
+      !SUPPORTED_INTENTS.includes(row.suggestedIntent as (typeof SUPPORTED_INTENTS)[number]) ||
+      row.suggestedIntent === "UNKNOWN"
+    ) {
+      throw new ConvexError("Pattern Hermes tidak memiliki intent aman untuk diaktifkan.");
+    }
+    const now = Date.now();
+    await ctx.db.patch(row._id, {
+      state: "ACTIVE",
+      approvedAt: row.approvedAt ?? now,
+      updatedAt: now,
+      updatedByAdminId: admin.adminId,
+    });
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: "learning_pattern_approved",
+      category: "learning",
+      status: "success",
+      targetType: "learning_pattern",
+      targetReference: row.patternKey,
+      message: "Pattern bahasa disetujui dan diaktifkan.",
+      createdAt: now,
+    });
+    return { ok: true, state: "ACTIVE" as const };
+  },
+});
+
+export const rejectLearningPattern = mutation({
+  args: { adminToken: v.string(), patternId: v.id("hermesLearningPatterns") },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminCapability(ctx, args.adminToken, "hermes_ops");
+    const row = await ctx.db.get(args.patternId);
+    if (!row || row.agentId !== HERMES_AGENT_ID) throw new ConvexError("Pattern Hermes tidak ditemukan.");
+    const now = Date.now();
+    await ctx.db.patch(row._id, {
+      state: "REJECTED",
+      rejectedAt: now,
+      updatedAt: now,
+      updatedByAdminId: admin.adminId,
+    });
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: "learning_pattern_rejected",
+      category: "learning",
+      status: "success",
+      targetType: "learning_pattern",
+      targetReference: row.patternKey,
+      message: "Pattern bahasa ditolak dan tetap nonaktif.",
+      createdAt: now,
+    });
+    return { ok: true, state: "REJECTED" as const };
+  },
+});
+
+export const _getOpsReport = internalQuery({
+  args: { reportType: reportTypeValidator },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const period = reportPeriod(now, args.reportType);
+    const analytics = await readOpsAnalytics(ctx, HERMES_AGENT_ID, now);
+    const report = analytics.reportWindow(period.start, period.end);
+    return {
+      reportType: args.reportType,
+      period,
+      message: formatOpsReport(args.reportType, period, report),
+      metrics: report,
+    };
+  },
+});
+
+export const getOpsReport = action({
+  args: { secret: v.string(), reportType: reportTypeValidator },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runQuery(internal.hermesOps._getOpsReport, { reportType: args.reportType });
+  },
+});
+
+export const _recordReportDelivery = internalMutation({
+  args: { reportType: reportTypeValidator, deliveredAt: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("hermesAgents")
+      .withIndex("by_agentId", (q) => q.eq("agentId", HERMES_AGENT_ID))
+      .take(20);
+    const current = newestByUpdatedAt(rows);
+    const deliveredAt = args.deliveredAt ?? Date.now();
+    if (current) {
+      const opsHealth = { ...(current.opsHealth ?? {}), convexReachable: true };
+      if (args.reportType === "midday") opsHealth.lastOpsDigestAt = deliveredAt;
+      if (args.reportType === "daily") opsHealth.lastDailyOpsAt = deliveredAt;
+      await ctx.db.patch(current._id, { opsHealth, updatedAt: deliveredAt });
+    }
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: `${args.reportType}_ops_report_delivered`,
+      category: "reporting",
+      status: "success",
+      targetType: "admin_group",
+      message: "PakLoginPakIntern Ops report delivered.",
+      createdAt: deliveredAt,
+      processedAt: deliveredAt,
+    });
+    return { ok: true, deliveredAt };
+  },
+});
+
+export const recordReportDelivery = action({
+  args: { secret: v.string(), reportType: reportTypeValidator, deliveredAt: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._recordReportDelivery, {
+      reportType: args.reportType,
+      deliveredAt: args.deliveredAt,
+    });
   },
 });
 

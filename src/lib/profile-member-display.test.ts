@@ -51,7 +51,7 @@ describe("buildProfileMemberDisplay", () => {
     });
 
     expect(display.nickname).toBe("Old Reza");
-    expect(display.mlbbId).toBe("—");
+    expect(display.mlbbId).toBe("-");
     expect(display.role).toBe("Jungler");
     expect(display.rank).toBe("Legend");
     expect(display.linkedBadge).toBe("Tersambung Database Member");

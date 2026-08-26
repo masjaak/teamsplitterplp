@@ -94,6 +94,8 @@ export const PROFILE_COLUMNS = [
   "clerkUserId",
   "whatsappName",
   "ingameNickname",
+  "mlbbId",
+  "mlbbServerId",
   "mobileLegendId",
   "mainRole",
   "secondaryRole",
@@ -184,6 +186,8 @@ export const VERIFIED_MEMBER_COLUMNS = [
   "displayName",
   "ingameNickname",
   "ingameNicknameDisplay",
+  "mlbbId",
+  "mlbbServerId",
   "mobileLegendId",
   "mainRole",
   "secondaryRole",
@@ -373,7 +377,15 @@ export function shapeSignedUserBackupRow(row: AnyRow): AnyRow {
 }
 
 export function shapeProfileBackupRow(row: AnyRow): AnyRow {
-  return pickColumns({ ...row, profileId: row._id }, PROFILE_COLUMNS);
+  return pickColumns(
+    {
+      ...row,
+      profileId: row._id,
+      mlbbId: row.mlbbId ?? row.mobileLegendId,
+      mlbbServerId: row.mlbbServerId ?? row.mlbbServer,
+    },
+    PROFILE_COLUMNS,
+  );
 }
 
 export function shapeRoomBackupRow(
@@ -508,6 +520,8 @@ export function buildVerifiedMemberBackupRows(
         {
           ...profile,
           profileId: id,
+          mlbbId: profile.mlbbId ?? profile.mobileLegendId,
+          mlbbServerId: profile.mlbbServerId ?? profile.mlbbServer,
           isVerified: true,
           verifiedAt: profile.verifiedAt ?? profile.approvedAt ?? profile.updatedAt,
           linkedDatabaseMemberId: e.linkedDatabaseMemberId,
@@ -597,7 +611,7 @@ export function shapeMemberLocationReviewRow(
   return pickColumns(
     {
       profileId: id,
-      displayName: profile.displayName ?? profile.whatsappName ?? profile.ingameNickname,
+      displayName: profile.displayName ?? profile.ingameNicknameDisplay ?? profile.ingameNickname,
       memberStatus: profile.memberStatus,
       province: profile.province,
       provinceNormalized: profile.provinceNormalized,

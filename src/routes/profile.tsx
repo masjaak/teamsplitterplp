@@ -1,4 +1,4 @@
-// /profile — member's profile page (view + edit).
+// /profile: member's profile page (view + edit).
 //
 // Layout: centered avatar with "edit" pencil overlay at the bottom-right
 // of the frame. Tapping the avatar opens Clerk's account modal (manage
@@ -49,9 +49,10 @@ import {
 } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
+import { formatMlbbIdentity, resolveMlbbIdentity } from "@/lib/mlbb-identity";
 
 export const Route = createFileRoute("/profile")({
-  head: () => ({ meta: [{ title: "Profil — Pak Login Pak" }] }),
+  head: () => ({ meta: [{ title: "Profil: Pak Login Pak" }] }),
   component: ProfilePage,
 });
 
@@ -66,6 +67,8 @@ type ProfileRow = {
   ingameNicknameDisplay?: string | null;
   mobileLegendId: string;
   mlbbServer?: string;
+  mlbbId?: string;
+  mlbbServerId?: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
@@ -107,9 +110,9 @@ function ProfilePage() {
   const submitReview = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
   const [profileUpdateNotice, setProfileUpdateNotice] = useState(false);
-  // Phase: logout — disabled-state for the "Keluar dari Akun" button.
+  // Phase: logout, disabled state for the "Keluar dari Akun" button.
   // Once signOut() resolves we hard-reload to /sign-up so the auth
-  // gate in __root.tsx re-evaluates from scratch — no risk of stale
+  // gate in __root.tsx re-evaluates from scratch, avoiding stale
   // signed-in render. Errors flip the flag back so the button
   // doesn't lock up forever.
   const [signingOut, setSigningOut] = useState(false);
@@ -118,7 +121,7 @@ function ProfilePage() {
     setSigningOut(true);
     try {
       await clerk.signOut();
-      // Hard redirect — TanStack Router state caching could otherwise
+      // Hard redirect. TanStack Router state caching could otherwise
       // briefly show signed-in content. window.location is the
       // simplest guarantee for a clean transition.
       if (typeof window !== "undefined") {
@@ -195,7 +198,7 @@ function ProfilePage() {
         month: "long",
         year: "numeric",
       })
-    : "—";
+    : "-";
   const accountLabel = user.primaryEmailAddress?.emailAddress ?? "Akun login aktif";
   // Display nickname with original casing; falls back to the legacy
   // lowercased value for rows created before ingameNicknameDisplay.
@@ -210,6 +213,7 @@ function ProfilePage() {
     profile: { ...profile, ingameNicknameDisplay: nickDisplay },
     linkedRow: null,
   });
+  const mlbbIdentity = resolveMlbbIdentity(profile);
 
   return (
     <main className="page-shell calm">
@@ -220,7 +224,7 @@ function ProfilePage() {
             Layout maths:
               avatar = 128px (h-32 w-32), 50% above card top edge
               card has pt-20 so name has room below avatar
-              pencil = 40px (h-10 w-10), 31% of avatar — visible but proportional */}
+              pencil = 40px (h-10 w-10), 31% of avatar, visible but proportional */}
         <section className="relative mt-16 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-20 pb-6 shadow-sm sm:px-7 sm:pt-22 sm:pb-7">
           <button
             type="button"
@@ -248,7 +252,7 @@ function ProfilePage() {
                   </AvatarFallback>
                 </Avatar>
               </div>
-              {/* Pencil edit badge — sized to be visible but not overpowering. */}
+              {/* Pencil edit badge, sized to be visible but not overpowering. */}
               <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
                 <Pencil className="h-4 w-4" />
               </span>
@@ -258,26 +262,24 @@ function ProfilePage() {
           <header className="text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
             <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
-              {profile.whatsappName ?? ""}
+              Nomor WhatsApp Grup: {profile.whatsappName ?? "-"}
             </p>
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              {accountLabel}
-            </p>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{accountLabel}</p>
           </header>
 
-          {/* Stat row inside the card — compact pills */}
+          {/* Stat row inside the card, compact pills */}
           <div className="mt-5 grid grid-cols-3 gap-2">
-            <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "—"} tone="amber" />
-            <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "—"} tone="emerald" />
+            <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "-"} tone="amber" />
+            <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "-"} tone="emerald" />
             <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
           </div>
         </section>
 
-        {/* ===== Phase 9 — Badge showcase (member's collection) =====
+        {/* ===== Phase 9: Badge showcase (member's collection) =====
             Wrapped in a silent boundary: these add-on sections query
             newer backend functions. If staging/backend is behind and a
             query throws, the section renders nothing instead of taking
-            down the whole profile page — core profile stays usable. */}
+            down the whole profile page. Core profile stays usable. */}
         {loadInsights && (
           <RouteErrorBoundary fallback={null}>
             <ProfileBadgesSection clerkUserId={user.id} />
@@ -290,13 +292,15 @@ function ProfilePage() {
             <div className="space-y-3">
               <ProfileForm
                 initial={{
-                  displayName: profile.displayName ?? profile.whatsappName ?? "",
+                  displayName: profile.displayName ?? "",
                   plpUsername: profile.plpUsername ?? "",
                   discordUsername: profile.discordUsername ?? "",
                   whatsappName: profile.whatsappName ?? "",
                   ingameNickname: nickDisplay ?? "",
                   mobileLegendId: profile.mobileLegendId ?? "",
                   mlbbServer: profile.mlbbServer ?? "",
+                  mlbbId: profile.mlbbId ?? "",
+                  mlbbServerId: profile.mlbbServerId ?? "",
                   mainRole: profile.mainRole ?? "",
                   secondaryRole: profile.secondaryRole ?? "",
                   currentRank: profile.currentRank ?? "",
@@ -326,6 +330,8 @@ function ProfilePage() {
                               ingameNickname: values.ingameNickname,
                               mobileLegendId: values.mobileLegendId,
                               mlbbServer: values.mlbbServer || undefined,
+                              mlbbId: values.mlbbId,
+                              mlbbServerId: values.mlbbServerId || undefined,
                               mainRole: values.mainRole,
                               secondaryRole: values.secondaryRole,
                               currentRank: values.currentRank,
@@ -351,6 +357,8 @@ function ProfilePage() {
                             ingameNickname: values.ingameNickname,
                             mobileLegendId: values.mobileLegendId,
                             mlbbServer: values.mlbbServer || undefined,
+                            mlbbId: values.mlbbId,
+                            mlbbServerId: values.mlbbServerId || undefined,
                             mainRole: values.mainRole,
                             secondaryRole: values.secondaryRole || undefined,
                             currentRank: values.currentRank,
@@ -363,6 +371,7 @@ function ProfilePage() {
                             referralName: values.referralName || undefined,
                             reasonToJoin: values.reasonToJoin,
                             cultureConsent: values.cultureConsent,
+                            notificationConsent: values.notificationConsent,
                             registrationMode: values.registrationMode,
                             allowNotifications: values.allowNotifications,
                             avatar: user.imageUrl || undefined,
@@ -449,24 +458,27 @@ function ProfilePage() {
                   </div>
                 ) : null}
               </div>
-              <Row label="Nama (WhatsApp grup)" value={display.whatsappName} />
-              <Row label="Nama panggilan" value={profile.displayName ?? display.whatsappName} />
+              <Row label="Nomor WhatsApp Grup" value={display.whatsappName} />
+              <Row label="Nama panggilan" value={profile.displayName ?? "-"} />
               {profile.plpUsername ? (
                 <Row label="Legacy username" value={profile.plpUsername} />
               ) : null}
-              <Row label="Discord" value={profile.discordUsername ?? "—"} />
+              <Row label="Discord" value={profile.discordUsername ?? "-"} />
               <Row label="Nickname MLBB" value={display.nickname} />
               <Row
                 label="ID MLBB"
-                value={`${display.mlbbId}${profile.mlbbServer ? ` (${profile.mlbbServer})` : ""}`}
+                value={formatMlbbIdentity(
+                  mlbbIdentity.mlbbId ?? display.mlbbId,
+                  mlbbIdentity.mlbbServerId,
+                )}
               />
               <Row label="Role" value={display.role} />
               <Row label="Rank" value={display.rank} />
               <Row
                 label="Domisili"
-                value={`${profile.cityOrRegency ?? "—"}, ${profile.province ?? "—"}`}
+                value={`${profile.cityOrRegency ?? "-"}, ${profile.province ?? "-"}`}
               />
-              <Row label="Jam main biasa" value={profile.usualPlayTime ?? "—"} />
+              <Row label="Jam main biasa" value={profile.usualPlayTime ?? "-"} />
               <Row label="Status verifikasi" value={formatProfileStatus(memberStatus)} />
               <Row
                 label="Mode registrasi"
@@ -525,8 +537,8 @@ function ProfilePage() {
 
         {/* ===== Akun (logout) =====
             Separated from the edit-profile card so it's reachable
-            without mode-switching, but visually subdued — secondary
-            tone, soft-card-empty background — so it doesn't compete
+            without mode-switching, but visually subdued, secondary
+            tone, soft-card-empty background, so it doesn't compete
             with primary CTAs. Hidden during the in-form Edit mode
             since logging out mid-edit would discard unsaved input. */}
         {!editing && (
@@ -904,7 +916,7 @@ function StatPill({
 }
 
 // ---------------------------------------------------------------------------
-// Phase 9 — Badge showcase (member's own collection)
+// Phase 9: Badge showcase (member's own collection)
 // ---------------------------------------------------------------------------
 
 function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
@@ -969,7 +981,7 @@ function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 4 — Database Member linked summary card. Reuses the Phase 2
+// Phase 4: Database Member linked summary card. Reuses the Phase 2
 // getMyMemberLinkStatus query (safe shape: no phone/email/rawRow) to show
 // linked / not-linked / pending / rejected states. Never overwrites the
 // profile; links out to the onboarding link/claim flow.

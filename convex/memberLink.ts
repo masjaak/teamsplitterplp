@@ -131,7 +131,7 @@ function safeProfile(profile: ProfileDoc | null) {
   }
   return {
     displayName:
-      profile.whatsappName?.trim() ||
+      profile.displayName?.trim() ||
       profile.ingameNicknameDisplay?.trim() ||
       profile.ingameNickname?.trim() ||
       "Akun terhubung",
@@ -173,6 +173,7 @@ async function getProfileForClaimedRow(ctx: any, row: MemberRowDoc): Promise<Pro
 type ProfileDoc = {
   _id: Id<"profiles">;
   clerkUserId: string;
+  displayName?: string;
   whatsappName?: string;
   ingameNickname?: string;
   ingameNicknameDisplay?: string;

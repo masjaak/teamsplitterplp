@@ -14,6 +14,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getCommunityFitFlags, type MaritalStatus } from "../src/lib/onboarding-eligibility";
+import { resolveMlbbIdentity } from "../src/lib/mlbb-identity";
 import { requireCurrentClerkUserId } from "./authz";
 import { requireAdmin } from "./admin_auth";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
@@ -77,6 +78,8 @@ type ProfileDoc = {
   ingameNicknameDisplay?: string;
   mobileLegendId: string;
   mlbbServer?: string;
+  mlbbId?: string;
+  mlbbServerId?: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
@@ -92,6 +95,8 @@ type ProfileDoc = {
   referralName?: string;
   reasonToJoin?: string;
   cultureConsent?: boolean;
+  communityRulesAcceptedAt?: number;
+  notificationConsentAt?: number;
   maritalStatus?: MaritalStatus;
   eligibilityAttestedAt?: number;
   hasChildren?: boolean;
@@ -192,6 +197,7 @@ export type MemberVerificationAdminProfile = {
   mlbbNickname: string | null;
   mlbbIdMasked: string;
   mlbbServer: string | null;
+  mlbbServerId: string | null;
   mainRole: string | null;
   currentRank: string | null;
   usualPlayTime: string | null;
@@ -202,6 +208,8 @@ export type MemberVerificationAdminProfile = {
   referralName: string | null;
   reasonToJoin: string | null;
   cultureConsent: boolean;
+  communityRulesAcceptedAt: number | null;
+  notificationConsentAt: number | null;
   maritalStatus: MaritalStatus | null;
   eligibilityAttestedAt: number | null;
   hasChildren: boolean | null;
@@ -302,7 +310,7 @@ function hasText(value: string | null | undefined): boolean {
 
 const REQUIRED_VERIFICATION_FIELDS = [
   { key: "displayName", label: "Display name" },
-  { key: "whatsappName", label: "Nama WhatsApp" },
+  { key: "whatsappName", label: "Nomor WhatsApp Grup" },
   { key: "ingameNickname", label: "Nickname MLBB" },
   { key: "mobileLegendId", label: "ID MLBB" },
   { key: "mainRole", label: "Role" },
@@ -320,6 +328,7 @@ type VerificationRowShape = {
   ingameNickname?: string | null;
   ingameNicknameDisplay?: string | null;
   mobileLegendId?: string | null;
+  mlbbId?: string | null;
   mainRole?: string | null;
   currentRank?: string | null;
   province?: string | null;
@@ -340,6 +349,9 @@ export function getMissingVerificationFields(row: VerificationRowShape): string[
     if (key === "ingameNickname") {
       return !hasText(row.ingameNicknameDisplay) && !hasText(row.ingameNickname);
     }
+    if (key === "mobileLegendId") {
+      return !hasText(row.mlbbId) && !hasText(row.mobileLegendId);
+    }
     return !hasText(row[key as VerificationFieldKey] as string | null | undefined);
   }).map(({ label }) => label);
 
@@ -357,6 +369,7 @@ export function hasCompleteVerificationSubmission(row: {
   ingameNickname?: string | null;
   ingameNicknameDisplay?: string | null;
   mobileLegendId?: string | null;
+  mlbbId?: string | null;
   mainRole?: string | null;
   currentRank?: string | null;
   province?: string | null;
@@ -538,15 +551,17 @@ export function getExistingUserImpact(rows: ProfileDoc[]) {
 }
 
 function publicSafeAdminProfile(row: ProfileDoc) {
+  const mlbb = resolveMlbbIdentity(row);
   return {
     _id: row._id,
-    displayName: row.displayName ?? row.whatsappName ?? null,
+    displayName: row.displayName ?? row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
     plpUsername: row.plpUsername ?? null,
     discordUsername: row.discordUsername ?? null,
     whatsappName: row.whatsappName ?? null,
     mlbbNickname: row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
-    mlbbId: row.mobileLegendId ?? null,
-    mlbbServer: row.mlbbServer ?? null,
+    mlbbId: mlbb.mlbbId,
+    mlbbServer: mlbb.mlbbServerId,
+    mlbbServerId: mlbb.mlbbServerId,
     mainRole: row.mainRole ?? null,
     secondaryRole: row.secondaryRole ?? null,
     currentRank: row.currentRank ?? null,
@@ -558,6 +573,8 @@ function publicSafeAdminProfile(row: ProfileDoc) {
     reasonToJoin: row.reasonToJoin ?? null,
     alreadyJoinedCommunityGroup: row.alreadyJoinedCommunityGroup ?? null,
     cultureConsent: row.cultureConsent === true,
+    communityRulesAcceptedAt: row.communityRulesAcceptedAt ?? null,
+    notificationConsentAt: row.notificationConsentAt ?? null,
     maritalStatus: row.maritalStatus ?? null,
     eligibilityAttestedAt: row.eligibilityAttestedAt ?? null,
     hasChildren: row.hasChildren ?? null,
@@ -660,16 +677,18 @@ function publicSafeMemberVerificationProfile(
   row: ProfileDoc,
   classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
+  const mlbb = resolveMlbbIdentity(row);
   return {
     profileId: row._id,
     bucket: classification.bucket,
-    displayName: row.displayName ?? row.whatsappName ?? null,
+    displayName: row.displayName ?? row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
     plpUsername: row.plpUsername ?? null,
     discordUsername: row.discordUsername ?? null,
     whatsappDisplayName: row.whatsappName ?? null,
     mlbbNickname: row.ingameNicknameDisplay ?? row.ingameNickname ?? null,
-    mlbbIdMasked: row.mobileLegendId || "-",
-    mlbbServer: row.mlbbServer ?? null,
+    mlbbIdMasked: mlbb.mlbbId ?? "-",
+    mlbbServer: mlbb.mlbbServerId,
+    mlbbServerId: mlbb.mlbbServerId,
     mainRole: row.mainRole ?? null,
     currentRank: row.currentRank ?? null,
     usualPlayTime: row.usualPlayTime ?? null,
@@ -680,6 +699,8 @@ function publicSafeMemberVerificationProfile(
     referralName: row.referralName ?? null,
     reasonToJoin: row.reasonToJoin ?? null,
     cultureConsent: row.cultureConsent === true,
+    communityRulesAcceptedAt: row.communityRulesAcceptedAt ?? null,
+    notificationConsentAt: row.notificationConsentAt ?? null,
     maritalStatus: row.maritalStatus ?? null,
     eligibilityAttestedAt: row.eligibilityAttestedAt ?? null,
     hasChildren: row.hasChildren ?? null,
@@ -710,6 +731,9 @@ const REVIEWABLE_PROFILE_UPDATE_FIELDS = [
   "ingameNickname",
   "ingameNicknameDisplay",
   "mobileLegendId",
+  "mlbbId",
+  "mlbbServer",
+  "mlbbServerId",
   "mainRole",
   "secondaryRole",
   "currentRank",
@@ -1482,7 +1506,7 @@ export const listMemberDetailExportRows = query({
     const rows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
     return {
       rows: rows.map((row) => ({
-        displayName: row.displayName ?? row.whatsappName ?? "",
+        displayName: row.displayName ?? row.ingameNicknameDisplay ?? row.ingameNickname ?? "",
         plpUsername: row.plpUsername ?? "",
         mlbbNickname: row.ingameNicknameDisplay ?? row.ingameNickname ?? "",
         mainRole: row.mainRole ?? "",
@@ -1562,8 +1586,10 @@ export const createProfile = mutation({
     discordUsername: v.optional(v.string()),
     whatsappName: v.string(),
     ingameNickname: v.string(),
-    mobileLegendId: v.string(),
+    mobileLegendId: v.optional(v.string()),
+    mlbbId: v.optional(v.string()),
     mlbbServer: v.optional(v.string()),
+    mlbbServerId: v.optional(v.string()),
     mainRole: v.string(),
     secondaryRole: v.optional(v.string()),
     currentRank: v.string(),
@@ -1576,6 +1602,7 @@ export const createProfile = mutation({
     referralName: v.optional(v.string()),
     reasonToJoin: v.string(),
     cultureConsent: v.boolean(),
+    notificationConsent: v.optional(v.boolean()),
     registrationMode: v.string(),
     allowNotifications: v.optional(v.boolean()),
     avatar: v.optional(v.string()),
@@ -1586,6 +1613,10 @@ export const createProfile = mutation({
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+
+    if (args.notificationConsent !== true) {
+      throw new ConvexError("Consent notifikasi wajib dicentang.");
+    }
 
     // Dedupe — one profile per Clerk user.
     const existing = await ctx.db
@@ -1598,6 +1629,9 @@ export const createProfile = mutation({
 
     const maritalStatus = validateNewApplicantEligibility(args);
     const profileInput = validateCreateProfileInput(args);
+    if (!profileInput.mlbbServerId) {
+      throw new ConvexError("Server ID MLBB wajib diisi.");
+    }
 
     // Nickname dedupe.
     const nickClash = await ctx.db
@@ -1618,7 +1652,9 @@ export const createProfile = mutation({
       ingameNickname: profileInput.ingameNickname,
       ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
       mobileLegendId: profileInput.mobileLegendId,
+      mlbbId: profileInput.mlbbId,
       mlbbServer: profileInput.mlbbServer,
+      mlbbServerId: profileInput.mlbbServerId,
       mainRole: profileInput.mainRole,
       secondaryRole: profileInput.secondaryRole,
       currentRank: profileInput.currentRank,
@@ -1634,6 +1670,8 @@ export const createProfile = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      communityRulesAcceptedAt: now,
+      notificationConsentAt: now,
       maritalStatus,
       eligibilityAttestedAt: now,
       hasChildren: profileInput.hasChildren,
@@ -1673,8 +1711,10 @@ export const submitOnboarding = mutation({
     discordUsername: v.optional(v.string()),
     whatsappName: v.string(),
     ingameNickname: v.string(),
-    mobileLegendId: v.string(),
+    mobileLegendId: v.optional(v.string()),
+    mlbbId: v.optional(v.string()),
     mlbbServer: v.optional(v.string()),
+    mlbbServerId: v.optional(v.string()),
     mainRole: v.string(),
     secondaryRole: v.optional(v.string()),
     currentRank: v.string(),
@@ -1687,6 +1727,7 @@ export const submitOnboarding = mutation({
     referralName: v.optional(v.string()),
     reasonToJoin: v.string(),
     cultureConsent: v.boolean(),
+    notificationConsent: v.optional(v.boolean()),
     registrationMode: v.string(),
     allowNotifications: v.optional(v.boolean()),
     avatar: v.optional(v.string()),
@@ -1702,14 +1743,23 @@ export const submitOnboarding = mutation({
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
       .unique()) as ProfileDoc | null;
 
+    if (args.notificationConsent !== true) {
+      throw new ConvexError("Consent notifikasi wajib dicentang.");
+    }
     const newApplicantFieldsSupplied =
       args.maritalStatus !== undefined || args.eligibilityAttested !== undefined;
+    if ((!row || newApplicantFieldsSupplied) && !args.mlbbId?.trim()) {
+      throw new ConvexError("ID MLBB wajib diisi.");
+    }
     const maritalStatus = newApplicantFieldsSupplied
       ? validateNewApplicantEligibility(args)
       : undefined;
     const profileInput = validateCreateProfileInput(args);
     if (!row) {
       if (!maritalStatus) throw new ConvexError("Status pernikahan wajib dipilih.");
+      if (!profileInput.mlbbServerId) {
+        throw new ConvexError("Server ID MLBB wajib diisi.");
+      }
       const now = Date.now();
       const id = await ctx.db.insert("profiles", {
         clerkUserId,
@@ -1721,6 +1771,8 @@ export const submitOnboarding = mutation({
         ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
         mobileLegendId: profileInput.mobileLegendId,
         mlbbServer: profileInput.mlbbServer,
+        mlbbId: profileInput.mlbbId,
+        mlbbServerId: profileInput.mlbbServerId,
         mainRole: profileInput.mainRole,
         secondaryRole: profileInput.secondaryRole,
         currentRank: profileInput.currentRank,
@@ -1736,6 +1788,8 @@ export const submitOnboarding = mutation({
         referralName: profileInput.referralName,
         reasonToJoin: profileInput.reasonToJoin,
         cultureConsent: profileInput.cultureConsent,
+        communityRulesAcceptedAt: now,
+        notificationConsentAt: now,
         maritalStatus,
         eligibilityAttestedAt: now,
         hasChildren: profileInput.hasChildren,
@@ -1795,6 +1849,9 @@ export const submitOnboarding = mutation({
       ingameNickname: profileInput.ingameNickname,
       ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
       mobileLegendId: profileInput.mobileLegendId,
+      mlbbId: profileInput.mlbbId,
+      mlbbServer: profileInput.mlbbServer,
+      mlbbServerId: profileInput.mlbbServerId,
       mainRole: profileInput.mainRole,
       secondaryRole: profileInput.secondaryRole,
       currentRank: profileInput.currentRank,
@@ -1810,6 +1867,8 @@ export const submitOnboarding = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      communityRulesAcceptedAt: now,
+      notificationConsentAt: now,
       ...(maritalStatus ? { maritalStatus, eligibilityAttestedAt: now } : {}),
       ...(profileInput.hasChildren !== undefined ? { hasChildren: profileInput.hasChildren } : {}),
       ...(profileInput.discoverySource !== undefined
@@ -1831,6 +1890,9 @@ export const submitOnboarding = mutation({
       ingameNickname: profileInput.ingameNickname,
       ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
       mobileLegendId: profileInput.mobileLegendId,
+      mlbbId: profileInput.mlbbId,
+      mlbbServer: profileInput.mlbbServer,
+      mlbbServerId: profileInput.mlbbServerId,
       mainRole: profileInput.mainRole,
       secondaryRole: profileInput.secondaryRole,
       currentRank: profileInput.currentRank,
@@ -1846,6 +1908,8 @@ export const submitOnboarding = mutation({
       referralName: profileInput.referralName,
       reasonToJoin: profileInput.reasonToJoin,
       cultureConsent: profileInput.cultureConsent,
+      communityRulesAcceptedAt: now,
+      notificationConsentAt: now,
       ...(maritalStatus ? { maritalStatus, eligibilityAttestedAt: now } : {}),
       ...(profileInput.hasChildren !== undefined ? { hasChildren: profileInput.hasChildren } : {}),
       ...(profileInput.discoverySource !== undefined
@@ -1864,7 +1928,6 @@ export const submitOnboarding = mutation({
       updatedAt: now,
     };
     if (profileInput.plpUsername !== undefined) patch.plpUsername = profileInput.plpUsername;
-    if (profileInput.mlbbServer !== undefined) patch.mlbbServer = profileInput.mlbbServer;
     await ctx.db.patch(row._id as never, patch);
 
     if (currentStatus !== "pending_review") {
@@ -1903,7 +1966,9 @@ export const updateProfile = mutation({
       whatsappName: v.optional(v.string()),
       ingameNickname: v.optional(v.string()),
       mobileLegendId: v.optional(v.string()),
+      mlbbId: v.optional(v.string()),
       mlbbServer: v.optional(v.string()),
+      mlbbServerId: v.optional(v.string()),
       mainRole: v.optional(v.string()),
       secondaryRole: v.optional(v.string()),
       currentRank: v.optional(v.string()),
@@ -1988,11 +2053,13 @@ export const updateProfile = mutation({
       // lowercased rows with the user's intended casing.
       updates.ingameNicknameDisplay = display;
     }
-    if (patch.mobileLegendId !== undefined) {
-      updates.mobileLegendId = cleanPatch.mobileLegendId;
+    if (patch.mobileLegendId !== undefined || patch.mlbbId !== undefined) {
+      updates.mobileLegendId = cleanPatch.mobileLegendId ?? cleanPatch.mlbbId;
+      updates.mlbbId = cleanPatch.mlbbId ?? cleanPatch.mobileLegendId;
     }
-    if (patch.mlbbServer !== undefined) {
-      updates.mlbbServer = cleanPatch.mlbbServer;
+    if (patch.mlbbServer !== undefined || patch.mlbbServerId !== undefined) {
+      updates.mlbbServer = cleanPatch.mlbbServer ?? cleanPatch.mlbbServerId;
+      updates.mlbbServerId = cleanPatch.mlbbServerId ?? cleanPatch.mlbbServer;
     }
     if (patch.mainRole !== undefined) {
       updates.mainRole = cleanPatch.mainRole;

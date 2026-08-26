@@ -23,6 +23,8 @@ export type MemberStatusProfile = {
   ingameNickname?: string | null;
   ingameNicknameDisplay?: string | null;
   mobileLegendId?: string | null;
+  mlbbId?: string | null;
+  mlbbServerId?: string | null;
   mainRole?: string | null;
   currentRank?: string | null;
   participationStatus?: string | null;
@@ -154,7 +156,7 @@ export function getMissingMemberVerificationFields(
   if (!profile) {
     return [
       "Display name",
-      "Nama WhatsApp",
+      "Nomor WhatsApp Grup",
       "Nickname MLBB",
       "ID MLBB",
       "Role",
@@ -168,11 +170,11 @@ export function getMissingMemberVerificationFields(
 
   const missing: string[] = [];
   if (!profile.displayName?.trim()) missing.push("Display name");
-  if (!profile.whatsappName?.trim()) missing.push("Nama WhatsApp");
+  if (!profile.whatsappName?.trim()) missing.push("Nomor WhatsApp Grup");
   if (!profile.ingameNicknameDisplay?.trim() && !profile.ingameNickname?.trim()) {
     missing.push("Nickname MLBB");
   }
-  if (!profile.mobileLegendId?.trim()) missing.push("ID MLBB");
+  if (!profile.mobileLegendId?.trim() && !profile.mlbbId?.trim()) missing.push("ID MLBB");
   if (!profile.mainRole?.trim()) missing.push("Role");
   if (!profile.currentRank?.trim()) missing.push("Rank");
   if (!profile.province?.trim()) missing.push("Provinsi");

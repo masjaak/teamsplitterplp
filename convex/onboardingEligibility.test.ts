@@ -23,6 +23,8 @@ function onboardingArgs(clerkUserId: string, overrides: Record<string, unknown> 
     whatsappName: "081234567890",
     ingameNickname: `eligibility-${clerkUserId}`,
     mobileLegendId: "123456789",
+    mlbbId: "123456789",
+    mlbbServerId: "8310",
     mainRole: "Mid",
     secondaryRole: "Roam",
     currentRank: "Mythic",
@@ -31,6 +33,7 @@ function onboardingArgs(clerkUserId: string, overrides: Record<string, unknown> 
     alreadyJoinedCommunityGroup: "no",
     reasonToJoin: "Saya ingin mabar santai bersama komunitas bapak-bapak.",
     cultureConsent: true,
+    notificationConsent: true,
     registrationMode: "solo",
     ...overrides,
   };
@@ -125,6 +128,50 @@ describe("server onboarding eligibility", () => {
     });
     expect(profile?.eligibilityAttestedAt).toBeGreaterThanOrEqual(before);
     expect(profile?.eligibilityAttestedAt).toBeLessThanOrEqual(after);
+    expect(profile).toMatchObject({
+      mlbbId: "123456789",
+      mlbbServerId: "8310",
+      communityRulesAcceptedAt: expect.any(Number),
+      notificationConsentAt: expect.any(Number),
+    });
+  });
+
+  it.each([
+    ["community", { cultureConsent: false }, "Consent kultur PLP wajib dicentang."],
+    ["notification", { notificationConsent: false }, "Consent notifikasi wajib dicentang."],
+    [
+      "notification missing",
+      { notificationConsent: undefined },
+      "Consent notifikasi wajib dicentang.",
+    ],
+  ])("rejects missing %s consent on the server", async (_label, overrides, message) => {
+    const t = createTest();
+    const clerkUserId = `miss-${String(_label).replaceAll(" ", "-")}`;
+    await expect(
+      asMember(t, clerkUserId).mutation(
+        anyApi.profiles.submitOnboarding,
+        onboardingArgs(clerkUserId, {
+          maritalStatus: "married",
+          eligibilityAttested: true,
+          ...overrides,
+        }),
+      ),
+    ).rejects.toThrow(message);
+  });
+
+  it("requires separate canonical MLBB server ID for a new guarded applicant", async () => {
+    const t = createTest();
+    await expect(
+      asMember(t, "missing-server").mutation(
+        anyApi.profiles.submitOnboarding,
+        onboardingArgs("missing-server", {
+          maritalStatus: "married",
+          eligibilityAttested: true,
+          mlbbServerId: undefined,
+          mlbbServer: undefined,
+        }),
+      ),
+    ).rejects.toThrow("Server ID MLBB wajib diisi.");
   });
 
   it.each([
@@ -228,6 +275,8 @@ describe("server onboarding eligibility", () => {
       discoverySource: "friend",
       communityFitFlags: [],
       reasonToJoin: "Mau kenal bapak-bapak dan mabar santai.",
+      communityRulesAcceptedAt: expect.any(Number),
+      notificationConsentAt: expect.any(Number),
     });
   });
 });

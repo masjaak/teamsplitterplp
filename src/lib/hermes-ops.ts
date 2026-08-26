@@ -29,6 +29,18 @@ export type HermesOpsSnapshot = {
     lastActivityAt: number | null;
     lastActivityType: string | null;
     runtimeStartedAt: number | null;
+    opsHealth: {
+      mainGroupReachable?: boolean;
+      guardianGroupReachable?: boolean;
+      convexReachable?: boolean;
+      lastCommunitySummaryAt?: number;
+      lastOnboardingCronAt?: number;
+      lastOpsDigestAt?: number;
+      lastDailyOpsAt?: number;
+      lastJoinRequestAt?: number;
+      lastWebsiteSyncAt?: number;
+      pendingHumanHandoff?: number;
+    } | null;
     tournamentOps: {
       enabled: boolean;
       todayScheduled: number;
@@ -55,6 +67,94 @@ export type HermesOpsSnapshot = {
     errorCode: string | null;
     errorSummary: string | null;
   }>;
+  observability: {
+    periods: Record<"today" | "days7" | "days30", HermesOpsPeriod>;
+    topIntents: HermesOpsIntentMetric[];
+    needsAttention: HermesOpsAttention[];
+    learningSuggestions: HermesLearningSuggestion[];
+    responseQuality: HermesResponseQuality;
+  };
+};
+
+export type HermesOpsIntentMetric = {
+  intent: string;
+  count: number;
+  share: number;
+  resolutionRate: number;
+  humanHandoffCount: number;
+  repeatedQuestionCount: number;
+};
+
+export type HermesOpsAssistantMetrics = {
+  totalConversations: number;
+  uniqueMembers: number;
+  automaticallyResolved: number;
+  adminDeflectionRate: number;
+  resolutionRate: number;
+  humanHandoffs: number;
+  unresolvedHumanHandoffs: number;
+  humanHandoffRate: number;
+  unknownIntents: number;
+  repeatedQuestions: number;
+  repeatedQuestionRate: number;
+  confusedFollowups: number;
+  intentMetrics: HermesOpsIntentMetric[];
+};
+
+export type HermesOpsPeriod = {
+  assistant: HermesOpsAssistantMetrics;
+  operations: {
+    onboarding: {
+      candidatesFound: number;
+      invitationsSent: number;
+      firstInvitations: number;
+      reminderInvitations: number;
+      waitingEligibility: number;
+      waitingToJoin: number;
+      skippedCooldown: number;
+      joined: number;
+      expired: number;
+      invitationFailures: number;
+      manualReview: number;
+      failed: number;
+    };
+    joinRequests: {
+      received: number;
+      autoApproved: number;
+      held: number;
+      failed: number;
+      pendingSynchronization: number;
+    };
+    holdReasons: Array<{ reason: string; count: number }>;
+    totalEvents: number;
+  };
+};
+
+export type HermesOpsAttention = {
+  identity: string | null;
+  reason: string;
+  timestamp: number;
+  status: string;
+  eventType: string;
+};
+
+export type HermesLearningSuggestion = {
+  patternId: string;
+  suggestedIntent: string;
+  occurrenceCount: number;
+  representativeExamples: string[];
+  confidence: number;
+  state: "CANDIDATE" | "APPROVED" | "REJECTED" | "ACTIVE";
+  updatedAt: number;
+};
+
+export type HermesResponseQuality = {
+  resolutionRate: number;
+  highestResolutionIntent: { intent: string; resolutionRate: number } | null;
+  lowestResolutionIntent: { intent: string; resolutionRate: number } | null;
+  repeatedQuestions: number;
+  confusedFollowups: number;
+  humanHandoffRate: number;
 };
 
 export function hermesRuntimeLabel(status: HermesRuntimeHealth): string {

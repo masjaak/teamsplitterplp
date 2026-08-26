@@ -7,6 +7,7 @@ import {
   type MaritalStatus,
 } from "../src/lib/onboarding-eligibility";
 import { validateWhatsappNumber } from "../src/lib/whatsapp-number";
+import { parseLegacyMlbbIdentity } from "../src/lib/mlbb-identity";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "./lib/securityText";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
@@ -42,7 +43,7 @@ const USERNAME_MAX = 24;
 const SHORT_TEXT_MAX = 80;
 const REASON_MAX = 500;
 const AVATAR_MAX = 2048;
-const MLBB_ID_PATTERN = /^\d{4,16}(?:\s*(?:\(\s*(?:server\s*)?\d{1,6}\s*\)|-\s*\d{1,6}))?$/i;
+const MLBB_ID_PATTERN = /^\d{4,16}$/;
 const MLBB_SERVER_PATTERN = /^\d{1,6}$/;
 
 type ProfileRole = (typeof PROFILE_ROLES)[number];
@@ -60,8 +61,10 @@ export type CreateProfileInput = {
   discordUsername?: string;
   whatsappName: string;
   ingameNickname: string;
-  mobileLegendId: string;
+  mobileLegendId?: string;
+  mlbbId?: string;
   mlbbServer?: string;
+  mlbbServerId?: string;
   mainRole: string;
   secondaryRole?: string;
   currentRank: string;
@@ -90,7 +93,9 @@ export type ValidatedCreateProfileInput = {
   ingameNickname: string;
   ingameNicknameDisplay: string;
   mobileLegendId: string;
+  mlbbId: string;
   mlbbServer?: string;
+  mlbbServerId?: string;
   mainRole: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank: ProfileRank;
@@ -119,7 +124,9 @@ export type ProfilePatchInput = {
   whatsappName?: string;
   ingameNickname?: string;
   mobileLegendId?: string;
+  mlbbId?: string;
   mlbbServer?: string;
+  mlbbServerId?: string;
   mainRole?: string;
   secondaryRole?: string;
   currentRank?: string;
@@ -145,7 +152,9 @@ export type ValidatedProfilePatch = {
   ingameNickname?: string;
   ingameNicknameDisplay?: string;
   mobileLegendId?: string;
+  mlbbId?: string;
   mlbbServer?: string;
+  mlbbServerId?: string;
   mainRole?: ProfileRole;
   secondaryRole?: ProfileRole;
   currentRank?: ProfileRank;
@@ -270,9 +279,9 @@ function cleanWhatsappNumber(input: string): string {
 }
 
 export function validateMlbbServer(input: string): string {
-  const value = cleanRequiredText(input, "Server MLBB", SERVER_MAX);
+  const value = cleanRequiredText(input, "Server ID MLBB", SERVER_MAX);
   if (!MLBB_SERVER_PATTERN.test(value)) {
-    throw new ConvexError("Server MLBB tidak valid.");
+    throw new ConvexError("Server ID MLBB tidak valid.");
   }
   return value;
 }
@@ -281,6 +290,47 @@ function validateOptionalMlbbServer(input: string | undefined): string | undefin
   if (input === undefined) return undefined;
   if (!input.trim()) return undefined;
   return validateMlbbServer(input);
+}
+
+function validateMlbbInput(input: {
+  mlbbId?: string;
+  mlbbServerId?: string;
+  mobileLegendId?: string;
+  mlbbServer?: string;
+}) {
+  if (input.mlbbId !== undefined) {
+    const mlbbId = validateMlbbId(input.mlbbId);
+    const mlbbServerId = validateOptionalMlbbServer(
+      input.mlbbServerId !== undefined ? input.mlbbServerId : input.mlbbServer,
+    );
+    return { mlbbId, mlbbServerId };
+  }
+
+  const legacyValue = input.mobileLegendId;
+  if (legacyValue !== undefined) {
+    const legacy = parseLegacyMlbbIdentity(legacyValue);
+    if (legacy) {
+      const suppliedServer = validateOptionalMlbbServer(
+        input.mlbbServerId !== undefined ? input.mlbbServerId : input.mlbbServer,
+      );
+      if (suppliedServer && suppliedServer !== legacy.mlbbServerId) {
+        throw new ConvexError("ID MLBB dan Server ID tidak cocok.");
+      }
+      return {
+        mlbbId: legacy.mlbbId!,
+        mlbbServerId: suppliedServer ?? legacy.mlbbServerId ?? undefined,
+      };
+    }
+
+    return {
+      mlbbId: validateMlbbId(legacyValue),
+      mlbbServerId: validateOptionalMlbbServer(
+        input.mlbbServerId !== undefined ? input.mlbbServerId : input.mlbbServer,
+      ),
+    };
+  }
+
+  return { mlbbId: validateMlbbId(""), mlbbServerId: undefined };
 }
 
 function validateRole(value: string, fieldLabel: "Main role" | "Secondary role"): ProfileRole {
@@ -406,8 +456,15 @@ export function validateCreateProfileInput(input: CreateProfileInput): Validated
     whatsappName: cleanWhatsappNumber(input.whatsappName),
     ingameNickname: ingameNicknameDisplay.toLowerCase(),
     ingameNicknameDisplay,
-    mobileLegendId: validateMlbbId(input.mobileLegendId),
-    mlbbServer: validateOptionalMlbbServer(input.mlbbServer),
+    ...(() => {
+      const mlbb = validateMlbbInput(input);
+      return {
+        mobileLegendId: mlbb.mlbbId,
+        mlbbId: mlbb.mlbbId,
+        mlbbServer: mlbb.mlbbServerId,
+        mlbbServerId: mlbb.mlbbServerId,
+      };
+    })(),
     mainRole,
     secondaryRole: validatedSecondaryRole,
     currentRank,
@@ -454,11 +511,26 @@ export function validateProfilePatch(input: ProfilePatchInput): ValidatedProfile
     patch.ingameNickname = display.toLowerCase();
     patch.ingameNicknameDisplay = display;
   }
-  if (input.mobileLegendId !== undefined) {
-    patch.mobileLegendId = validateMlbbId(input.mobileLegendId);
-  }
-  if (input.mlbbServer !== undefined) {
-    patch.mlbbServer = validateOptionalMlbbServer(input.mlbbServer);
+  if (
+    input.mobileLegendId !== undefined ||
+    input.mlbbId !== undefined ||
+    input.mlbbServer !== undefined ||
+    input.mlbbServerId !== undefined
+  ) {
+    const hasId = input.mobileLegendId !== undefined || input.mlbbId !== undefined;
+    if (hasId) {
+      const mlbb = validateMlbbInput(input);
+      patch.mobileLegendId = mlbb.mlbbId;
+      patch.mlbbId = mlbb.mlbbId;
+      patch.mlbbServer = mlbb.mlbbServerId;
+      patch.mlbbServerId = mlbb.mlbbServerId;
+    } else {
+      const server = validateOptionalMlbbServer(
+        input.mlbbServerId !== undefined ? input.mlbbServerId : input.mlbbServer,
+      );
+      patch.mlbbServer = server;
+      patch.mlbbServerId = server;
+    }
   }
   if (input.mainRole !== undefined) {
     patch.mainRole = validateRole(input.mainRole, "Main role");

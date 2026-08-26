@@ -634,6 +634,13 @@ select.dialog-input option {
   cursor: not-allowed;
 }
 
+/* Onboarding navigation uses a balanced two-column action row. */
+.onboarding-actions .soft-button-primary,
+.onboarding-actions .soft-button-secondary {
+  min-height: 48px;
+  border-radius: 14px;
+}
+
 .pending-review-cta {
   width: 100%;
   min-height: 48px;

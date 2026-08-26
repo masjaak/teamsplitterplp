@@ -649,8 +649,8 @@ function ProfileUpdateRequestCard({
             </span>
           </div>
           <p className="mt-1 text-xs text-amber-900">
-            WA {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
-            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked}
+            {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
+            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked} / Server {row.mlbbServerId || "-"}
           </p>
           {row.plpUsername ? (
             <p className="mt-1 text-[11px] text-amber-800">Legacy username: {row.plpUsername}</p>
@@ -731,8 +731,8 @@ function VerificationProfileCard({
             />
           </div>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            WA {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
-            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked}
+            {row.whatsappDisplayName || "-"} / {row.discordUsername || "Discord -"} /{" "}
+            {row.mlbbNickname || "MLBB -"} / {row.mlbbIdMasked} / Server {row.mlbbServerId || "-"}
           </p>
           <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
             Bucket {formatBucketLabel(row.bucket)} / memberStatus {formatCurrentMemberStatus(row)}
@@ -760,11 +760,12 @@ function VerificationProfileCard({
         <DetailRow label="Approvable" value={row.approvable ? "Ya" : "Tidak"} />
         <DetailRow label="Kenapa di bucket ini" value={describeBucketReason(row)} />
         <DetailRow label="Tindakan berikutnya" value={describeNextAction(row)} />
-        <DetailRow label="WhatsApp" value={row.whatsappDisplayName ?? "-"} />
+        <DetailRow label="Nomor WhatsApp Grup" value={row.whatsappDisplayName ?? "-"} />
         <DetailRow label="Display name" value={row.displayName ?? "-"} />
         <DetailRow label="Discord" value={row.discordUsername ?? "-"} />
         <DetailRow label="MLBB nickname" value={row.mlbbNickname ?? "-"} />
         <DetailRow label="MLBB ID" value={row.mlbbIdMasked} />
+        <DetailRow label="Server ID" value={row.mlbbServerId ?? "-"} />
         <DetailRow
           label="Role / Rank"
           value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`}
@@ -802,6 +803,12 @@ function VerificationProfileCard({
         <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
         <DetailRow label="Referral" value={row.referralName ?? "-"} />
         <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
+        <DetailRow
+          label="Consent notifikasi"
+          value={
+            row.notificationConsentAt ? formatVerificationTs(row.notificationConsentAt) : "Belum"
+          }
+        />
         <DetailRow label="Submitted" value={formatVerificationTs(row.submittedAt)} />
         <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
         <DetailRow label="Member status" value={formatCurrentMemberStatus(row)} />

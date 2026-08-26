@@ -13,6 +13,8 @@ describe("/profile route UI", () => {
 
   it("keeps the core profile fields and edit action visible", () => {
     expect(profileSrc).toContain('label="ID MLBB"');
+    expect(profileSrc).toContain('label="Nomor WhatsApp Grup"');
+    expect(profileSrc).toContain("formatMlbbIdentity");
     expect(profileSrc).toContain("Edit profil");
   });
 

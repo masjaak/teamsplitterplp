@@ -21,7 +21,12 @@ describe("MemberVerificationAdminSection", () => {
 
   it("renders the server-projected MLBB ID without a client-side mask", () => {
     expect(src).toContain("row.mlbbIdMasked");
+    expect(src).toContain('label="Server ID"');
     expect(src).not.toContain("maskMlbbId");
+  });
+
+  it("uses the canonical WhatsApp group number label", () => {
+    expect(src).toContain('label="Nomor WhatsApp Grup"');
   });
 
   it("does not render a separate Needs Completion tab or stat card", () => {

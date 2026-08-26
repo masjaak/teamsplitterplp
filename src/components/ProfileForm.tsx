@@ -1,5 +1,5 @@
 // Shared profile form for both onboarding (/complete-profile) and
-// edit (/profile). Native <select> replaced with brand SoftSelect so
+// edit (/profile). Dropdowns use the brand SoftSelect so
 // dropdowns don't render OS-default UI.
 //
 // Layout reuses tokens from styles.css: soft-card, soft-input, eyebrow,
@@ -12,9 +12,15 @@ import {
   DISCOVERY_SOURCE_OPTIONS,
   getDiscoverySourceLabel,
   getMaritalStatusLabel,
+  isEligibleMaritalStatus,
 } from "@/lib/onboarding-eligibility";
+import {
+  getMissingOnboardingConsentMessages,
+  hasRequiredOnboardingConsents,
+} from "@/lib/onboarding-consent";
 import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 import { validateWhatsappNumber } from "@/lib/whatsapp-number";
+import { resolveMlbbIdentity } from "@/lib/mlbb-identity";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
 export const PROFILE_RANKS = [
@@ -29,7 +35,7 @@ export const PROFILE_RANKS = [
   "Mythical Glory",
   "Mythical Immortal",
 ] as const;
-// Sentinel value for "no selection" inside Radix Select — empty string
+// Sentinel value for "no selection" inside Radix Select. Empty string
 // is reserved by Radix for "show placeholder" so we substitute this and
 // strip it back to "" when storing in component state.
 const NONE_VALUE = "__none__";
@@ -42,6 +48,8 @@ export type ProfileFormValues = {
   ingameNickname: string;
   mobileLegendId: string;
   mlbbServer: string;
+  mlbbId: string;
+  mlbbServerId: string;
   mainRole: string;
   secondaryRole: string;
   currentRank: string;
@@ -54,6 +62,7 @@ export type ProfileFormValues = {
   referralName: string;
   reasonToJoin: string;
   cultureConsent: boolean;
+  notificationConsent: boolean;
   registrationMode: "solo" | "team";
   allowNotifications: boolean;
   maritalStatus?: string;
@@ -85,7 +94,9 @@ export function ProfileForm({
   const [discordUsername, setDiscordUsername] = useState(initial?.discordUsername ?? "");
   const [whatsappName, setWhatsappName] = useState(initial?.whatsappName ?? "");
   const [ingameNickname, setIngameNickname] = useState(initial?.ingameNickname ?? "");
-  const [mobileLegendId, setMobileLegendId] = useState(initial?.mobileLegendId ?? "");
+  const initialMlbb = resolveMlbbIdentity(initial ?? {});
+  const [mlbbId, setMlbbId] = useState(initialMlbb.mlbbId ?? "");
+  const [mlbbServerId, setMlbbServerId] = useState(initialMlbb.mlbbServerId ?? "");
   const [mainRole, setMainRole] = useState(initial?.mainRole ?? "");
   const [secondaryRole, setSecondaryRole] = useState(initial?.secondaryRole ?? "");
   const [currentRank, setCurrentRank] = useState(initial?.currentRank ?? "");
@@ -105,21 +116,66 @@ export function ProfileForm({
   const [referralName, setReferralName] = useState(initial?.referralName ?? "");
   const [reasonToJoin, setReasonToJoin] = useState(initial?.reasonToJoin ?? "");
   const [cultureConsent, setCultureConsent] = useState(initial?.cultureConsent ?? false);
+  const [notificationConsent, setNotificationConsent] = useState(
+    initial?.notificationConsent ?? (!staged ? true : false),
+  );
   const [allowNotifications, setAllowNotifications] = useState(initial?.allowNotifications ?? true);
   const [hasChildren, setHasChildren] = useState<boolean | undefined>(initial?.hasChildren);
   const [discoverySource, setDiscoverySource] = useState(initial?.discoverySource ?? "");
   const [step, setStep] = useState<2 | 3 | 4>(2);
   const [submitting, setSubmitting] = useState(false);
+  const [consentErrors, setConsentErrors] = useState<string[]>([]);
   const submitInFlight = useRef(false);
+
+  const whatsappResult = validateWhatsappNumber(whatsappName);
+  const aboutFieldsReady = Boolean(
+    displayName.trim() &&
+    ingameNickname.trim() &&
+    whatsappResult.ok &&
+    /^\d+$/.test(mlbbId.trim()) &&
+    (!staged || /^\d+$/.test(mlbbServerId.trim())) &&
+    mainRole &&
+    currentRank &&
+    cleanRankStarsValue(currentRankStars, currentRank) !== null &&
+    province.trim() &&
+    cityOrRegency.trim(),
+  );
+  const communityFieldsReady = Boolean(
+    reasonToJoin.trim() &&
+    (!staged || hasRequiredOnboardingConsents(cultureConsent, notificationConsent)),
+  );
+  const eligibilityReady =
+    !staged ||
+    (isEligibleMaritalStatus(initial?.maritalStatus) && initial?.eligibilityAttested === true);
+  const actionDisabled =
+    submitting ||
+    (staged && step === 2 && !aboutFieldsReady) ||
+    (staged && step === 3 && (!aboutFieldsReady || !communityFieldsReady)) ||
+    (staged && step === 4 && (!aboutFieldsReady || !communityFieldsReady || !eligibilityReady));
 
   function validateAboutFields() {
     if (!displayName.trim()) {
       toast.error("Nama panggilan wajib diisi.");
       return false;
     }
-    const whatsappResult = validateWhatsappNumber(whatsappName);
+    if (!ingameNickname.trim()) {
+      toast.error("Nickname MLBB wajib diisi.");
+      return false;
+    }
     if (!whatsappResult.ok) {
       toast.error(whatsappResult.error);
+      return false;
+    }
+    if (!/^\d+$/.test(mlbbId.trim())) {
+      toast.error("ID MLBB harus berupa angka.");
+      return false;
+    }
+    if (staged && !/^\d+$/.test(mlbbServerId.trim())) {
+      toast.error("Server ID MLBB harus berupa angka.");
+      return false;
+    }
+    if (mlbbServerId.trim() && !/^\d+$/.test(mlbbServerId.trim())) {
+      toast.error("Server ID MLBB harus berupa angka.");
       return false;
     }
     if (!mainRole) {
@@ -146,17 +202,27 @@ export function ProfileForm({
       toast.error("Alasan join wajib diisi.");
       return false;
     }
-    if (!cultureConsent) {
-      toast.error("Consent kultur PLP wajib dicentang.");
+    const missingConsentMessages = getMissingOnboardingConsentMessages(
+      cultureConsent,
+      notificationConsent,
+    );
+    if (staged && missingConsentMessages.length > 0) {
+      setConsentErrors(missingConsentMessages);
+      missingConsentMessages.forEach((message) => toast.error(message));
       return false;
     }
+    if (!staged && !cultureConsent) {
+      setConsentErrors(["Centang persetujuan kultur PLP terlebih dahulu."]);
+      toast.error("Centang persetujuan kultur PLP terlebih dahulu.");
+      return false;
+    }
+    setConsentErrors([]);
     return true;
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (submitInFlight.current) return;
-    const whatsappResult = validateWhatsappNumber(whatsappName);
     const aboutValid = validateAboutFields();
     if (staged && step === 2) {
       if (aboutValid) setStep(3);
@@ -180,8 +246,10 @@ export function ProfileForm({
         discordUsername: discordUsername.trim(),
         whatsappName: whatsappResult.value,
         ingameNickname: ingameNickname.trim(),
-        mobileLegendId: mobileLegendId.trim(),
-        mlbbServer: initial?.mlbbServer?.trim() ?? "",
+        mobileLegendId: mlbbId.trim(),
+        mlbbServer: mlbbServerId.trim(),
+        mlbbId: mlbbId.trim(),
+        mlbbServerId: mlbbServerId.trim(),
         mainRole,
         secondaryRole,
         currentRank,
@@ -194,6 +262,7 @@ export function ProfileForm({
         referralName: referralName.trim(),
         reasonToJoin: reasonToJoin.trim(),
         cultureConsent,
+        notificationConsent,
         registrationMode,
         allowNotifications,
         maritalStatus: initial?.maritalStatus,
@@ -208,7 +277,7 @@ export function ProfileForm({
   }
 
   return (
-    <form onSubmit={submit} className="soft-card space-y-5 p-6 sm:p-7">
+    <form onSubmit={submit} className="soft-card space-y-6 p-6 sm:p-7">
       {staged ? (
         <div aria-label="Progress onboarding" className="border-b border-[var(--line)] pb-4">
           <ol className="grid grid-cols-4 gap-1">
@@ -248,13 +317,16 @@ export function ProfileForm({
         <>
           {staged ? (
             <div>
-              <p className="eyebrow">Step 2 — Tentang Bapak</p>
+              <p className="eyebrow">Step 2: Tentang Bapak</p>
               <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data dasar mabar</h2>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Isi yang perlu saja supaya Admin gampang kenal dan verifikasi.
               </p>
             </div>
           ) : null}
+          <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+            Identitas
+          </h3>
           <Field label="Nama panggilan" required>
             <input
               className="soft-input"
@@ -277,7 +349,7 @@ export function ProfileForm({
               />
             </Field>
 
-            <Field label="Nomor WhatsApp" required>
+            <Field label="Nomor WhatsApp Grup" required>
               <input
                 className="soft-input"
                 type="tel"
@@ -305,21 +377,44 @@ export function ProfileForm({
               required
             />
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Harus unik antar member — yang udah dipake gak bisa diklaim.
+              Harus unik antar member. Nickname yang sudah dipakai tidak bisa diklaim.
             </p>
           </Field>
 
-          <Field label="ID MLBB" required>
-            <input
-              className="soft-input"
-              placeholder="Contoh: 12345678"
-              value={mobileLegendId}
-              onChange={(e) => setMobileLegendId(e.target.value)}
-              maxLength={32}
-              required
-            />
-          </Field>
+          <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+            Mobile Legends
+          </h3>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="ID MLBB" required>
+              <input
+                className="soft-input"
+                placeholder="Contoh: 579604835"
+                value={mlbbId}
+                onChange={(e) => setMlbbId(e.target.value)}
+                inputMode="numeric"
+                pattern="[0-9]+"
+                maxLength={32}
+                required
+              />
+            </Field>
 
+            <Field label="Server ID" required={staged}>
+              <input
+                className="soft-input"
+                placeholder="Contoh: 8310"
+                value={mlbbServerId}
+                onChange={(e) => setMlbbServerId(e.target.value)}
+                inputMode="numeric"
+                pattern="[0-9]+"
+                maxLength={8}
+                required={staged}
+              />
+            </Field>
+          </div>
+
+          <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+            Domisili
+          </h3>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Provinsi" required>
               <input
@@ -359,7 +454,7 @@ export function ProfileForm({
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Main role" required>
-              <SoftSelect value={mainRole} onValueChange={setMainRole} placeholder="— Pilih —">
+              <SoftSelect value={mainRole} onValueChange={setMainRole} placeholder="Pilih">
                 {PROFILE_ROLES.map((r) => (
                   <SoftSelectItem key={r} value={r}>
                     {r}
@@ -372,9 +467,9 @@ export function ProfileForm({
               <SoftSelect
                 value={secondaryRole || NONE_VALUE}
                 onValueChange={(v) => setSecondaryRole(v === NONE_VALUE ? "" : v)}
-                placeholder="— Tidak ada —"
+                placeholder="Tidak ada"
               >
-                <SoftSelectItem value={NONE_VALUE}>— Tidak ada —</SoftSelectItem>
+                <SoftSelectItem value={NONE_VALUE}>Tidak ada</SoftSelectItem>
                 {PROFILE_ROLES.filter((r) => r !== mainRole).map((r) => (
                   <SoftSelectItem key={r} value={r}>
                     {r}
@@ -391,7 +486,7 @@ export function ProfileForm({
                 setCurrentRank(value);
                 if (!isMythicRank(value)) setCurrentRankStars("");
               }}
-              placeholder="— Pilih —"
+              placeholder="Pilih"
             >
               {PROFILE_RANKS.map((r) => (
                 <SoftSelectItem key={r} value={r}>
@@ -436,7 +531,7 @@ export function ProfileForm({
         <>
           {staged ? (
             <div>
-              <p className="eyebrow">Step 3 — Kenalan dengan PLP</p>
+              <p className="eyebrow">Step 3: Kenalan dengan PLP</p>
               <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Biar Admin lebih kenal</h2>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Jawaban ini membantu review komunitas, bukan tes atau penilaian otomatis.
@@ -516,19 +611,18 @@ export function ProfileForm({
               </fieldset>
 
               <Field label="Tahu Pak Login Pak dari mana? (opsional)">
-                <select
-                  className="soft-input"
-                  aria-label="Tahu Pak Login Pak dari mana?"
-                  value={discoverySource}
-                  onChange={(e) => setDiscoverySource(e.target.value)}
+                <SoftSelect
+                  value={discoverySource || NONE_VALUE}
+                  onValueChange={(value) => setDiscoverySource(value === NONE_VALUE ? "" : value)}
+                  placeholder="Pilih"
                 >
-                  <option value="">— Pilih —</option>
+                  <SoftSelectItem value={NONE_VALUE}>Pilih</SoftSelectItem>
                   {DISCOVERY_SOURCE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
+                    <SoftSelectItem key={option.value} value={option.value}>
                       {option.label}
-                    </option>
+                    </SoftSelectItem>
                   ))}
-                </select>
+                </SoftSelect>
               </Field>
             </>
           ) : null}
@@ -550,38 +644,91 @@ export function ProfileForm({
             </div>
           </Field>
 
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={cultureConsent}
-              onChange={(e) => setCultureConsent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)]"
-              required
-            />
-            <span className="text-sm text-[var(--ink-secondary)]">
-              Saya siap mengikuti kultur PLP: dewasa, santai, anti toxic, dan menghargai waktu
-              keluarga/member lain.
-            </span>
-          </label>
+          {staged ? (
+            <fieldset className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+              <legend className="px-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
+                Sebelum lanjut <span className="ml-1 font-semibold normal-case">Wajib</span>
+              </legend>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                Kedua persetujuan ini wajib dicentang untuk melanjutkan.
+              </p>
+              <div className="mt-3 space-y-2">
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-2 py-2 text-sm leading-relaxed text-[var(--ink-secondary)] hover:bg-[var(--surface)]">
+                  <input
+                    type="checkbox"
+                    checked={cultureConsent}
+                    onChange={(e) => {
+                      setCultureConsent(e.target.checked);
+                      setConsentErrors([]);
+                    }}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--line-strong)]"
+                    required
+                  />
+                  <span>
+                    Saya siap mengikuti kultur PLP: dewasa, santai, anti toxic, dan menghargai waktu
+                    keluarga/member lain.
+                  </span>
+                </label>
 
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={allowNotifications}
-              onChange={(e) => setAllowNotifications(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)]"
-            />
-            <span className="text-sm text-[var(--ink-secondary)]">
-              Kirim push notification kalau ada tournament baru atau reminder match. Bisa diubah
-              nanti di settings.
-            </span>
-          </label>
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-2 py-2 text-sm leading-relaxed text-[var(--ink-secondary)] hover:bg-[var(--surface)]">
+                  <input
+                    type="checkbox"
+                    checked={notificationConsent}
+                    onChange={(e) => {
+                      setNotificationConsent(e.target.checked);
+                      setConsentErrors([]);
+                    }}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--line-strong)]"
+                    required
+                  />
+                  <span>
+                    Saya setuju menerima notifikasi penting dari Pak Login Pak, seperti info
+                    turnamen, pengumuman, dan reminder match.
+                  </span>
+                </label>
+              </div>
+              {consentErrors.length > 0 ? (
+                <div className="mt-2 space-y-1 text-sm text-destructive" role="alert">
+                  {consentErrors.map((message) => (
+                    <p key={message}>{message}</p>
+                  ))}
+                </div>
+              ) : null}
+            </fieldset>
+          ) : (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-2 py-2">
+                <input
+                  type="checkbox"
+                  checked={cultureConsent}
+                  onChange={(e) => setCultureConsent(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--line-strong)]"
+                  required
+                />
+                <span className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Saya siap mengikuti kultur PLP: dewasa, santai, anti toxic, dan menghargai waktu
+                  keluarga/member lain.
+                </span>
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-2 py-2">
+                <input
+                  type="checkbox"
+                  checked={allowNotifications}
+                  onChange={(e) => setAllowNotifications(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--line-strong)]"
+                />
+                <span className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Izinkan notifikasi turnamen dan reminder match di perangkat ini.
+                </span>
+              </label>
+            </>
+          )}
         </>
       ) : null}
 
       {staged && step === 4 ? (
         <div>
-          <p className="eyebrow">Step 4 — Review & Submit</p>
+          <p className="eyebrow">Step 4: Review & Submit</p>
           <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Cek sekali lagi, pak</h2>
           <dl className="mt-4 divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 text-sm">
             <ReviewRow
@@ -608,15 +755,19 @@ export function ProfileForm({
       ) : null}
 
       {staged ? (
-        <div className="flex flex-wrap gap-2">
+        <div
+          className={`onboarding-actions grid gap-2 ${
+            step === 4 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"
+          }`}
+        >
           <button
             type="button"
             onClick={() => (step === 2 ? onBack?.() : setStep(step === 4 ? 3 : 2))}
-            className="soft-button-secondary"
+            className="soft-button-secondary w-full"
           >
             {step === 2 ? "Kembali" : "Sebelumnya"}
           </button>
-          <button type="submit" disabled={submitting} className="soft-button-primary flex-1">
+          <button type="submit" disabled={actionDisabled} className="soft-button-primary w-full">
             {submitting ? submittingLabel : step === 4 ? submitLabel : "Lanjut"}
           </button>
         </div>

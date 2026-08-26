@@ -118,6 +118,15 @@ describe("database member admin flow wiring", () => {
     expect(source).not.toContain("rawRow");
   });
 
+  it("never uses the WhatsApp number as a member display name fallback", () => {
+    const start = memberLink.indexOf("function safeProfile");
+    const end = memberLink.indexOf("// ---------------------------------------------------------------------------", start + 1);
+    const source = memberLink.slice(start, end);
+
+    expect(source).toContain("profile.ingameNicknameDisplay?.trim()");
+    expect(source).not.toContain("profile.whatsappName?.trim()");
+  });
+
   it("new imports and CSV exports write database-member audit events", () => {
     expect(memberDatabase).toContain('action: "csv_imported"');
     expect(memberDatabaseAdmin).toContain('action: "csv_exported"');

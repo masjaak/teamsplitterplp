@@ -1,7 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Activity, AlertTriangle, Clock3, Database, RadioTower, RefreshCw, Trophy, Wifi } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Database,
+  Lightbulb,
+  MessageCircle,
+  RadioTower,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  Trophy,
+  UserRound,
+  Wifi,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -15,6 +31,7 @@ import {
   hermesRuntimeDescription,
   hermesRuntimeLabel,
   type HermesOpsFeature,
+  type HermesOpsPeriod,
   type HermesOpsSnapshot,
 } from "@/lib/hermes-ops";
 import { formatRelativeTime } from "@/lib/relative-time";
@@ -48,10 +65,338 @@ function AdminHermesRoute() {
   );
 }
 
+function emptyOpsPeriod(): HermesOpsPeriod {
+  return {
+    assistant: {
+      totalConversations: 0,
+      uniqueMembers: 0,
+      automaticallyResolved: 0,
+      adminDeflectionRate: 0,
+      resolutionRate: 0,
+      humanHandoffs: 0,
+      unresolvedHumanHandoffs: 0,
+      humanHandoffRate: 0,
+      unknownIntents: 0,
+      repeatedQuestions: 0,
+      repeatedQuestionRate: 0,
+      confusedFollowups: 0,
+      intentMetrics: [],
+    },
+    operations: {
+      onboarding: {
+        candidatesFound: 0,
+        invitationsSent: 0,
+        firstInvitations: 0,
+        reminderInvitations: 0,
+        waitingEligibility: 0,
+        waitingToJoin: 0,
+        skippedCooldown: 0,
+        joined: 0,
+        expired: 0,
+        invitationFailures: 0,
+        manualReview: 0,
+        failed: 0,
+      },
+      joinRequests: { received: 0, autoApproved: 0, held: 0, failed: 0, pendingSynchronization: 0 },
+      holdReasons: [],
+      totalEvents: 0,
+    },
+  };
+}
+
+function emptyOpsObservability(): HermesOpsSnapshot["observability"] {
+  const period = emptyOpsPeriod();
+  return {
+    periods: { today: period, days7: period, days30: period },
+    topIntents: [],
+    needsAttention: [],
+    learningSuggestions: [],
+    responseQuality: {
+      resolutionRate: 0,
+      highestResolutionIntent: null,
+      lowestResolutionIntent: null,
+      repeatedQuestions: 0,
+      confusedFollowups: 0,
+      humanHandoffRate: 0,
+    },
+  };
+}
+
+function OpsOverview({ period }: { period: HermesOpsPeriod }) {
+  const cards = [
+    { icon: MessageCircle, label: "Conversations Today", value: String(period.assistant.totalConversations) },
+    { icon: CheckCircle2, label: "Auto Resolved", value: String(period.assistant.automaticallyResolved) },
+    { icon: UserRound, label: "Human Handoff", value: String(period.assistant.humanHandoffs) },
+    { icon: Send, label: "Invitations Sent", value: String(period.operations.onboarding.invitationsSent) },
+    { icon: UserRound, label: "Join Requests", value: String(period.operations.joinRequests.received) },
+    { icon: ShieldAlert, label: "Auto Approved", value: String(period.operations.joinRequests.autoApproved) },
+    { icon: Clock3, label: "Pending Review", value: String(period.operations.joinRequests.held + period.operations.onboarding.manualReview) },
+  ];
+  return (
+    <section>
+      <p className="eyebrow">Operational Overview</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map((card) => <OverviewItem key={card.label} {...card} />)}
+      </div>
+    </section>
+  );
+}
+
+function AssistantPerformance({
+  periods,
+  periodKey,
+  onPeriodChange,
+}: {
+  periods: Record<"today" | "days7" | "days30", HermesOpsPeriod>;
+  periodKey: "today" | "days7" | "days30";
+  onPeriodChange: (key: "today" | "days7" | "days30") => void;
+}) {
+  const metrics = periods[periodKey].assistant;
+  const labels = { today: "Today", days7: "7 Days", days30: "30 Days" } as const;
+  return (
+    <section className="soft-card p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">Assistant Performance</p>
+          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Jawaban yang membantu member</h2>
+        </div>
+        <div className="flex rounded-lg border border-[var(--line)] p-1" role="group" aria-label="Periode analytics">
+          {(Object.keys(labels) as Array<keyof typeof labels>).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${periodKey === key ? "bg-[var(--ink)] text-white" : "text-[var(--ink-muted)]"}`}
+              onClick={() => onPeriodChange(key)}
+            >
+              {labels[key]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <MetricTile label="Conversations" value={metrics.totalConversations} />
+        <MetricTile label="Admin Deflection Rate" value={`${metrics.adminDeflectionRate}%`} />
+        <MetricTile label="Resolution Rate" value={`${metrics.resolutionRate}%`} />
+        <MetricTile label="Human Handoff Rate" value={`${metrics.humanHandoffRate}%`} />
+        <MetricTile label="Repeated Questions" value={metrics.repeatedQuestions} />
+        <MetricTile label="Unknown Intent" value={metrics.unknownIntents} />
+      </div>
+    </section>
+  );
+}
+
+function MetricTile({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+      <p className="text-xs text-[var(--ink-muted)]">{label}</p>
+      <p className="mt-2 text-lg font-bold text-[var(--ink)]">{value}</p>
+    </div>
+  );
+}
+
+function TopMemberIntents({ intents }: { intents: HermesOpsSnapshot["observability"]["topIntents"] }) {
+  return (
+    <section className="soft-card p-5">
+      <p className="eyebrow">Top Member Intents</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Pertanyaan yang paling sering masuk</h2>
+      {intents.length ? (
+        <div className="mt-4 divide-y divide-[var(--line)]">
+          {intents.slice(0, 8).map((intent) => (
+            <div key={intent.intent} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="font-semibold text-[var(--ink)]">{intent.intent}</span>
+              <span className="text-sm text-[var(--ink-muted)]">
+                {intent.count} conversations · {intent.share}% · {intent.resolutionRate}% resolved
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyOps text="Belum ada telemetry percakapan." />}
+    </section>
+  );
+}
+
+function OnboardingOperations({ period }: { period: HermesOpsPeriod }) {
+  const onboarding = period.operations.onboarding;
+  const values = [
+    ["Candidate", onboarding.candidatesFound],
+    ["Invitation sent", onboarding.invitationsSent],
+    ["Waiting eligibility", onboarding.waitingEligibility],
+    ["Waiting to join", onboarding.waitingToJoin],
+    ["Skipped cooldown", onboarding.skippedCooldown],
+    ["Pending sync", period.operations.joinRequests.pendingSynchronization],
+    ["Joined", onboarding.joined],
+    ["Failed", onboarding.failed],
+    ["Manual review", onboarding.manualReview],
+  ] as const;
+  return (
+    <section className="soft-card p-5">
+      <p className="eyebrow">Onboarding Operations</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Alur member</h2>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {values.map(([label, value]) => <MetricTile key={label} label={label} value={value} />)}
+      </div>
+    </section>
+  );
+}
+
+function NeedsAttention({ items }: { items: HermesOpsSnapshot["observability"]["needsAttention"] }) {
+  return (
+    <section className="soft-card p-5">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden />
+        <div>
+          <p className="eyebrow">Needs Attention</p>
+          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Kasus yang perlu admin</h2>
+        </div>
+      </div>
+      {items.length ? (
+        <div className="mt-4 divide-y divide-[var(--line)]">
+          {items.slice(0, 12).map((item, index) => (
+            <div key={`${item.timestamp}-${item.eventType}-${index}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--ink)]">{item.identity || "Member tidak teridentifikasi"}</p>
+                <p className="text-xs text-[var(--ink-muted)]">{item.reason}</p>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-[var(--ink-muted)]">
+                <span>{formatRelativeTime(item.timestamp)}</span>
+                <a href="/admin/member-verification" className="font-semibold text-[var(--ink-secondary)]">Tinjau →</a>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyOps text="Tidak ada kasus actionable." />}
+    </section>
+  );
+}
+
+function LearningSuggestions({
+  suggestions,
+  pendingPattern,
+  onUpdate,
+}: {
+  suggestions: HermesOpsSnapshot["observability"]["learningSuggestions"];
+  pendingPattern: string | null;
+  onUpdate: (patternId: string, action: "approve" | "reject") => void;
+}) {
+  return (
+    <section className="soft-card p-5">
+      <div className="flex items-center gap-2">
+        <Lightbulb className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+        <div>
+          <p className="eyebrow">Learning Suggestions</p>
+          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Pattern bahasa kandidat</h2>
+        </div>
+      </div>
+      {suggestions.length ? (
+        <div className="mt-4 space-y-3">
+          {suggestions.map((suggestion) => (
+            <div key={suggestion.patternId} className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+              {/** UNKNOWN suggestions can be rejected, never activated. */}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-[var(--ink)]">{suggestion.suggestedIntent}</p>
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                    {suggestion.occurrenceCount} occurrences · {Math.round(suggestion.confidence * 100)}% confidence · {suggestion.state}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" className="soft-button-secondary !px-3 !py-1.5 text-xs" disabled={pendingPattern === suggestion.patternId} onClick={() => onUpdate(suggestion.patternId, "reject")}>
+                    Reject
+                  </button>
+                  <button type="button" className="soft-button-primary !px-3 !py-1.5 text-xs" disabled={pendingPattern === suggestion.patternId || suggestion.suggestedIntent === "UNKNOWN"} onClick={() => onUpdate(suggestion.patternId, "approve")}>
+                    Approve
+                  </button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {suggestion.representativeExamples.map((example) => <span key={example} className="rounded-md bg-[var(--ink)]/6 px-2 py-1 text-xs text-[var(--ink-secondary)]">“{example}”</span>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyOps text="Belum ada pattern baru untuk direview." />}
+    </section>
+  );
+}
+
+function ResponseQuality({ quality }: { quality: HermesOpsSnapshot["observability"]["responseQuality"] }) {
+  return (
+    <section className="soft-card p-5">
+      <p className="eyebrow">Response Quality</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Sinyal kualitas jawaban</h2>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricTile label="Overall resolution" value={`${quality.resolutionRate}%`} />
+        <MetricTile label="Repeated questions" value={quality.repeatedQuestions} />
+        <MetricTile label="Confused follow-ups" value={quality.confusedFollowups} />
+        <MetricTile label="Human handoff rate" value={`${quality.humanHandoffRate}%`} />
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <QualityIntent label="Highest resolution" value={quality.highestResolutionIntent} />
+        <QualityIntent label="Lowest resolution" value={quality.lowestResolutionIntent} weak />
+      </div>
+    </section>
+  );
+}
+
+function QualityIntent({ label, value, weak = false }: { label: string; value: { intent: string; resolutionRate: number } | null; weak?: boolean }) {
+  return (
+    <div className={`rounded-xl border p-3 ${weak && value ? "border-amber-300 bg-amber-500/5" : "border-[var(--line)] bg-[var(--surface-frame)]"}`}>
+      <p className="text-xs text-[var(--ink-muted)]">{label}</p>
+      <p className="mt-1 font-semibold text-[var(--ink)]">{value ? `${value.intent} · ${value.resolutionRate}% resolved` : "—"}</p>
+    </div>
+  );
+}
+
+function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
+  const health = snapshot.agent?.opsHealth;
+  const observability = snapshot.observability ?? emptyOpsObservability();
+  const pendingHumanHandoff = (health?.pendingHumanHandoff ?? 0)
+    + observability.needsAttention.filter((item) => item.eventType === "human_handoff").length;
+  const checks = [
+    ["WhatsApp connected", snapshot.agent?.whatsappConnected],
+    ["Main group reachable", health?.mainGroupReachable],
+    ["Guardian group reachable", health?.guardianGroupReachable],
+    ["Convex reachable", health?.convexReachable],
+  ] as const;
+  const timestamps = [
+    ["Community summary", health?.lastCommunitySummaryAt],
+    ["Onboarding cron", health?.lastOnboardingCronAt],
+    ["Ops digest", health?.lastOpsDigestAt],
+    ["Daily Ops closing", health?.lastDailyOpsAt],
+    ["Join request", health?.lastJoinRequestAt],
+    ["Website sync", health?.lastWebsiteSyncAt],
+  ] as const;
+  return (
+    <section className="soft-card p-5">
+      <p className="eyebrow">Hermes Ops Health</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Runtime dan dependensi</h2>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {checks.map(([label, value]) => <HealthRow key={label} label={label} value={value} />)}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Unknown"} />)}
+      </div>
+      <p className="mt-4 text-xs text-[var(--ink-muted)]">Pending human handoff: {pendingHumanHandoff}</p>
+    </section>
+  );
+}
+
+function HealthRow({ label, value }: { label: string; value: boolean | null | undefined }) {
+  const text = value === true ? "Connected" : value === false ? "Unavailable" : "Unknown";
+  const Icon = value === true ? CheckCircle2 : value === false ? XCircle : Clock3;
+  return <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm"><span className="text-[var(--ink-muted)]">{label}</span><span className="flex items-center gap-1.5 font-semibold text-[var(--ink-secondary)]"><Icon className="h-3.5 w-3.5" aria-hidden />{text}</span></div>;
+}
+
+function EmptyOps({ text }: { text: string }) {
+  return <p className="mt-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-muted)]">{text}</p>;
+}
+
 function HermesOpsContent() {
   const adminToken = typeof window === "undefined" ? null : getAdminToken();
   const [refreshKey, setRefreshKey] = useState(0);
   const [pendingFeature, setPendingFeature] = useState<string | null>(null);
+  const [pendingPattern, setPendingPattern] = useState<string | null>(null);
+  const [periodKey, setPeriodKey] = useState<"today" | "days7" | "days30">("today");
 
   useEffect(() => {
     const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
@@ -63,6 +408,8 @@ function HermesOpsContent() {
     adminToken ? { adminToken, refreshKey } : "skip",
   ) as HermesOpsSnapshot | undefined;
   const setFeatureEnabled = useAdminMutation(anyApi.hermesOps.setFeatureEnabled);
+  const approveLearningPattern = useAdminMutation(anyApi.hermesOps.approveLearningPattern);
+  const rejectLearningPattern = useAdminMutation(anyApi.hermesOps.rejectLearningPattern);
 
   async function updateFeature(feature: HermesOpsFeature, enabled: boolean) {
     if (!feature.available || pendingFeature) return;
@@ -81,6 +428,20 @@ function HermesOpsContent() {
     }
   }
 
+  async function updatePattern(patternId: string, action: "approve" | "reject") {
+    if (pendingPattern) return;
+    setPendingPattern(patternId);
+    try {
+      if (action === "approve") await approveLearningPattern({ patternId });
+      else await rejectLearningPattern({ patternId });
+      toast.success(action === "approve" ? "Pattern diaktifkan." : "Pattern ditolak.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah pattern."));
+    } finally {
+      setPendingPattern(null);
+    }
+  }
+
   if (!snapshot) {
     return (
       <section className="soft-card flex items-center gap-3 p-5 text-sm text-[var(--ink-muted)]">
@@ -92,6 +453,8 @@ function HermesOpsContent() {
 
   const runtime = snapshot.runtimeHealth;
   const whatsapp = snapshot.agent?.whatsappConnected;
+  const observability = snapshot.observability ?? emptyOpsObservability();
+  const period = observability.periods[periodKey] ?? emptyOpsPeriod();
 
   return (
     <div className="space-y-6">
@@ -164,6 +527,23 @@ function HermesOpsContent() {
           </p>
         ) : null}
       </section>
+
+      <OpsOverview period={period} />
+      <AssistantPerformance
+        periods={observability.periods}
+        periodKey={periodKey}
+        onPeriodChange={setPeriodKey}
+      />
+      <TopMemberIntents intents={observability.topIntents} />
+      <OnboardingOperations period={period} />
+      <NeedsAttention items={observability.needsAttention} />
+      <LearningSuggestions
+        suggestions={observability.learningSuggestions}
+        pendingPattern={pendingPattern}
+        onUpdate={updatePattern}
+      />
+      <ResponseQuality quality={observability.responseQuality} />
+      <HermesHealth snapshot={snapshot} />
 
       <TournamentOpsSection snapshot={snapshot} />
 

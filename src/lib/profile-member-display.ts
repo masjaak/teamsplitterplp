@@ -46,13 +46,13 @@ export function buildProfileMemberDisplay({
   const linkedMlbbId = firstText(linkedRow?.mlbbId);
 
   return {
-    whatsappName: firstText(profile.whatsappName) ?? "—",
+    whatsappName: firstText(profile.whatsappName) ?? "-",
     nickname:
       firstText(profile.ingameNicknameDisplay, profile.ingameNickname, linkedRow?.mlbbNickname) ??
-      "—",
-    mlbbId: linkedMlbbId ?? firstText(profile.mobileLegendId) ?? "—",
-    role: roleFromProfile ?? firstText(linkedRow?.role) ?? "—",
-    rank: firstText(profile.currentRank, linkedRow?.rank) ?? "—",
+      "-",
+    mlbbId: linkedMlbbId ?? firstText(profile.mobileLegendId) ?? "-",
+    role: roleFromProfile ?? firstText(linkedRow?.role) ?? "-",
+    rank: firstText(profile.currentRank, linkedRow?.rank) ?? "-",
     linkedBadge: linkedRow
       ? linkedMlbbId
         ? "Tersambung via ID MLBB"

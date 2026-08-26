@@ -62,6 +62,7 @@ describe("Hermes feature registry", () => {
       "daily_summary",
       "weekly_summary",
       "admin_bridge",
+      "chat_learning",
       "tournament_reminder",
       "tournament_write",
     ]);
@@ -70,7 +71,10 @@ describe("Hermes feature registry", () => {
     );
     expect(HERMES_FEATURE_REGISTRY.slice(4)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ available: false, defaultEnabled: false }),
+        expect.objectContaining({ featureKey: "admin_bridge", available: false, defaultEnabled: false }),
+        expect.objectContaining({ featureKey: "chat_learning", available: true, defaultEnabled: true }),
+        expect.objectContaining({ featureKey: "tournament_reminder", available: false, defaultEnabled: false }),
+        expect.objectContaining({ featureKey: "tournament_write", available: false, defaultEnabled: false }),
       ]),
     );
   });
