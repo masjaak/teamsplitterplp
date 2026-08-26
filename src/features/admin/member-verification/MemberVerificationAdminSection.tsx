@@ -220,7 +220,7 @@ export function MemberVerificationAdminSection({
   const bodyIsLoading = lifecycle.rows === "loading_rows" || lifecycle.rows === "loading_search";
   const bodyHasError = lifecycle.rows === "rows_error" || lifecycle.rows === "search_error";
   const rowsAreRenderable =
-    lifecycle.rows === "ready" ||
+    lifecycle.rows === "rows_ready" ||
     lifecycle.rows === "search_results" ||
     lifecycle.rows === "loading_more";
 
@@ -529,7 +529,7 @@ export function MemberVerificationAdminSection({
       !bodyHasError &&
       result &&
       section !== "diagnostics" &&
-      lifecycle.rows === "ready" &&
+      lifecycle.rows === "rows_empty" &&
       activeRows.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Belum ada member pada kategori ini.</p>
       ) : null}
@@ -552,11 +552,7 @@ export function MemberVerificationAdminSection({
         </div>
       ) : null}
 
-      {!bodyIsLoading &&
-      !bodyHasError &&
-      rowsAreRenderable &&
-      result &&
-      section === "needs" ? (
+      {!bodyIsLoading && !bodyHasError && rowsAreRenderable && result && section === "needs" ? (
         <CommunityInviteNeedsReviewTools
           adminToken={adminToken!}
           rows={activeRows as VerificationProfile[]}
@@ -611,7 +607,7 @@ export function MemberVerificationAdminSection({
       activeRows.length > 0 &&
       pageResult?.hasMore === true &&
       nextCursor !== null &&
-      (lifecycle.rows === "ready" || lifecycle.rows === "search_results") ? (
+      (lifecycle.rows === "rows_ready" || lifecycle.rows === "search_results") ? (
         <button
           type="button"
           className="soft-button-secondary mt-4 text-xs"

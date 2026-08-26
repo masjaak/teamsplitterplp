@@ -145,7 +145,8 @@ export type MemberVerificationLifecycle = {
   counts: "loading_counts" | "ready" | "counts_error";
   rows:
     | "loading_rows"
-    | "ready"
+    | "rows_ready"
+    | "rows_empty"
     | "debouncing_search"
     | "loading_search"
     | "search_results"
@@ -186,7 +187,9 @@ export function resolveMemberVerificationLifecycle({
     return { counts, rows: rowCount > 0 ? "search_results" : "no_results" };
   }
   if (rowsStatus === "pending") return { counts, rows: "loading_rows" };
-  return { counts, rows: "ready" };
+  // Counts and rows are independent reactive snapshots; only the rows query
+  // decides whether this section is renderable or empty.
+  return { counts, rows: rowCount > 0 ? "rows_ready" : "rows_empty" };
 }
 
 export function mergeMemberVerificationRows(current: unknown[], incoming: unknown[]): unknown[] {

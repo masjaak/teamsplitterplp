@@ -42,7 +42,7 @@ describe("member verification admin view state", () => {
       loadingMore: false,
     },
     {
-      expected: { counts: "counts_error", rows: "ready" },
+      expected: { counts: "counts_error", rows: "rows_ready" },
       countsStatus: "error",
       rowsStatus: "success",
       search: "",
@@ -105,7 +105,7 @@ describe("member verification admin view state", () => {
       loadingMore: false,
     },
     {
-      expected: { counts: "ready", rows: "ready" },
+      expected: { counts: "ready", rows: "rows_empty" },
       countsStatus: "success",
       rowsStatus: "success",
       search: "",
@@ -123,7 +123,7 @@ describe("member verification admin view state", () => {
       loadingMore: true,
     },
     {
-      expected: { counts: "ready", rows: "ready" },
+      expected: { counts: "ready", rows: "rows_empty" },
       countsStatus: "success",
       rowsStatus: "success",
       search: "",
@@ -139,19 +139,65 @@ describe("member verification admin view state", () => {
     }
   });
 
-  // State machine: successful page {rows: []} is an empty queue even while
-  // the separate count query still reports the pre-mutation value.
-  it("keeps the last-item transition renderable while counts catch up", () => {
-    expect(
-      resolveMemberVerificationLifecycle({
-        countsStatus: "success",
-        rowsStatus: "success",
-        search: "",
-        debouncedSearch: "",
-        rowCount: 0,
-        loadingMore: false,
-      }),
-    ).toEqual({ counts: "ready", rows: "ready" });
+  function resolveSnapshot(snapshot: { count: number; rows: number }) {
+    return resolveMemberVerificationLifecycle({
+      countsStatus: "success",
+      rowsStatus: "success",
+      search: "",
+      debouncedSearch: "",
+      rowCount: snapshot.rows,
+      loadingMore: false,
+    });
+  }
+
+  // State machine: the rows query is authoritative for list rendering;
+  // count/row cardinality is allowed to lag in either direction.
+  it("keeps the exact 10-to-9 transition renderable while counts catch up", () => {
+    expect(resolveSnapshot({ count: 10, rows: 10 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+    expect(resolveSnapshot({ count: 10, rows: 9 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+    expect(resolveSnapshot({ count: 9, rows: 9 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+  });
+
+  it("keeps the reverse count-first transition renderable", () => {
+    expect(resolveSnapshot({ count: 9, rows: 10 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+  });
+
+  it("keeps both last-item update orders renderable", () => {
+    expect(resolveSnapshot({ count: 1, rows: 0 })).toEqual({
+      counts: "ready",
+      rows: "rows_empty",
+    });
+    expect(resolveSnapshot({ count: 0, rows: 1 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+    expect(resolveSnapshot({ count: 0, rows: 0 })).toEqual({
+      counts: "ready",
+      rows: "rows_empty",
+    });
+  });
+
+  it("keeps large count/row lag renderable", () => {
+    expect(resolveSnapshot({ count: 10, rows: 7 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
+    expect(resolveSnapshot({ count: 7, rows: 10 })).toEqual({
+      counts: "ready",
+      rows: "rows_ready",
+    });
   });
 
   it("deduplicates stale or repeated load-more rows by stable row identity", () => {

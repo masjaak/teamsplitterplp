@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const src = readFileSync(resolve(__dirname, "MemberVerificationAdminSection.tsx"), "utf-8");
+const stateSrc = readFileSync(resolve(__dirname, "memberVerificationState.ts"), "utf-8");
 const inviteSrc = readFileSync(resolve(__dirname, "CommunityInviteNeedsReviewTools.tsx"), "utf-8");
 
 describe("MemberVerificationAdminSection", () => {
@@ -43,6 +44,18 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).not.toContain("anyApi");
   });
 
+  it("never treats independent count/row cardinality as a fatal condition", () => {
+    expect(src).not.toMatch(/getSectionCount|bucketCount|selectedBucketCount/);
+    expect(stateSrc).not.toMatch(/bucketCount|selectedBucketCount/);
+    expect(stateSrc).toContain('"rows_ready"');
+    expect(stateSrc).toContain('"rows_empty"');
+  });
+
+  it("preserves successful action feedback and finally cleanup", () => {
+    expect(src).toContain("Member dipindah ke needs review.");
+    expect(src).toMatch(/finally \{\s*setBusyId\(null\);\s*\}/);
+  });
+
   it("renders the legacy production dashboard when the paginated response is unavailable", () => {
     expect(src).toContain("if (!pageResult) return normalizeVerificationDashboard(queryResult);");
   });
@@ -74,7 +87,7 @@ describe("MemberVerificationAdminSection", () => {
     expect(src).toContain("activeRows.length > 0");
     expect(src).toContain("mergeMemberVerificationRows");
     expect(src).not.toContain('searchState !== "no_results"');
-    expect(src).toContain('lifecycle.rows === "ready" || lifecycle.rows === "search_results"');
+    expect(src).toContain('lifecycle.rows === "rows_ready" || lifecycle.rows === "search_results"');
   });
 
   it("discards stale pages and never silently returns a blank section", () => {
