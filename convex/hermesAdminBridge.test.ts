@@ -133,6 +133,26 @@ describe("Hermes Admin Bridge outbox", () => {
     expect(row?.lastErrorSummary).toBe("temporary bridge failure");
   });
 
+  it("honors the outbound claim limit after filtering", async () => {
+    const t = createTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("hermesFeatureFlags", {
+        agentId: AGENT_ID,
+        featureKey: "admin_bridge",
+        enabled: true,
+        updatedAt: Date.now(),
+      });
+      await enqueueHermesOperationalEvent(ctx, { ...event, dedupeKey: "limit-1" });
+      await enqueueHermesOperationalEvent(ctx, { ...event, dedupeKey: "limit-2" });
+    });
+    const claimed = await t.mutation(internal.hermesOps._claimOutbound, {
+      agentId: AGENT_ID,
+      leaseToken: "limit-lease",
+      limit: 1,
+    });
+    expect(claimed).toHaveLength(1);
+  });
+
   it("marks every batch event delivered while writing one activity row", async () => {
     const t = createTest();
     await t.run(async (ctx) => {

@@ -56,6 +56,15 @@ describe("Hermes observability and supervised learning", () => {
     await t.mutation(internal.hermesOps._recordInteraction, interaction("interaction-6", {
       normalizedPattern: "request join belum diapprove pak",
     }));
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("interaction-7", {
+      normalizedPattern: "nunggu acc grup pak",
+    }));
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("interaction-8", {
+      normalizedPattern: "request join masih pending",
+    }));
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("interaction-9", {
+      normalizedPattern: "belum diacc grup pak",
+    }));
 
     expect(repeated).toMatchObject({ created: true, repeatedQuestion: true });
     const state = await t.run(async (ctx) => ({
@@ -68,18 +77,22 @@ describe("Hermes observability and supervised learning", () => {
       repeatedQuestion: true,
     });
     const pending = state.patterns.find((row) => row.suggestedIntent === "JOIN_REQUEST_PENDING");
-    expect(pending).toMatchObject({ state: "CANDIDATE", occurrenceCount: 2 });
-    expect(pending?.representativeExamples).toHaveLength(2);
+    expect(pending).toMatchObject({ state: "CANDIDATE", occurrenceCount: 5 });
+    expect(pending?.representativeExamples).toHaveLength(5);
   });
 
   it("requires admin approval and never activates an unsafe candidate", async () => {
     const t = createTest();
-    await t.mutation(internal.hermesOps._recordInteraction, interaction("candidate-1", {
-      normalizedPattern: "nunggu acc grup nih",
-    }));
-    await t.mutation(internal.hermesOps._recordInteraction, interaction("candidate-2", {
-      normalizedPattern: "salam pak apa kabar",
-    }));
+    for (let index = 1; index <= 5; index += 1) {
+      await t.mutation(internal.hermesOps._recordInteraction, interaction(`candidate-${index}`, {
+        normalizedPattern: "nunggu acc grup nih",
+      }));
+    }
+    for (let index = 1; index <= 5; index += 1) {
+      await t.mutation(internal.hermesOps._recordInteraction, interaction(`unknown-${index}`, {
+        normalizedPattern: "salam pak apa kabar",
+      }));
+    }
     await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
 
     const candidates = await t.run((ctx) => ctx.db.query("hermesLearningPatterns").collect());
@@ -164,13 +177,13 @@ describe("Hermes observability and supervised learning", () => {
       });
     });
     const report = await populated.query(internal.hermesOps._getOpsReport, { reportType: "midday" });
-    expect(report.metrics.assistant.totalConversations).toBe(1);
-    expect(report.metrics.assistant.adminDeflectionRate).toBe(100);
     expect(report.message).toContain("PAKLOGINPAKINTERN OPS");
     const snapshot = await populated.query(api.hermesOps.getOps, {
       adminToken: ADMIN_TOKEN,
       refreshKey: 0,
     });
+    expect(snapshot.observability.periods.days30.assistant.totalConversations).toBe(1);
+    expect(snapshot.observability.periods.days30.assistant.adminDeflectionRate).toBe(100);
     expect(snapshot.observability.periods.days30.operations).toMatchObject({
       onboarding: { candidatesFound: 2, invitationsSent: 1 },
       joinRequests: { received: 1, autoApproved: 1, held: 1 },
@@ -178,6 +191,61 @@ describe("Hermes observability and supervised learning", () => {
     expect(snapshot.observability.periods.days30.operations.holdReasons).toContainEqual({
       reason: "phone mismatch",
       count: 1,
+    });
+  });
+
+  it("keeps human takeovers out of bot resolution metrics and reconciles them", async () => {
+    const t = createTest();
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("human-1", {
+      contactKey: "human-contact",
+      intent: "JOIN_PLP",
+      confidence: 0.95,
+      resolved: true,
+      handledBy: "HUMAN",
+      botReplySuppressed: true,
+    }));
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("bot-1", {
+      contactKey: "bot-contact",
+      intent: "JOIN_PLP",
+      confidence: 0.95,
+      resolved: true,
+      handledBy: "BOT",
+    }));
+
+    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
+    const snapshot = await t.query(api.hermesOps.getOps, {
+      adminToken: ADMIN_TOKEN,
+      refreshKey: 0,
+    });
+    expect(snapshot.observability.periods.days30.assistant).toMatchObject({
+      totalConversations: 2,
+      botHandled: 1,
+      humanHandled: 1,
+      automaticallyResolved: 1,
+      resolutionRate: 50,
+    });
+    expect(snapshot.observability.periods.days30.assistant.intentMetrics.find((metric) => metric.intent === "JOIN_PLP"))
+      .toMatchObject({ botHandledCount: 1, humanHandledCount: 1, resolutionRate: 100 });
+
+    await t.mutation(internal.hermesOps._recordInteraction, interaction("reconcile-1", {
+      contactKey: "reconcile-contact",
+      intent: "JOIN_PLP",
+      confidence: 0.95,
+      resolved: false,
+      handledBy: "BOT",
+    }));
+    const reconciled = await t.mutation(internal.hermesOps._reconcileHumanReply, {
+      contactKey: "reconcile-contact",
+      handledAt: Date.now() + 1,
+    });
+    expect(reconciled).toMatchObject({ updated: true, interactionId: "reconcile-1" });
+    const row = await t.run(async (ctx) =>
+      (await ctx.db.query("hermesChatInteractions").collect()).find((item) => item.interactionId === "reconcile-1"),
+    );
+    expect(row).toMatchObject({
+      handledBy: "HUMAN",
+      botReplySuppressed: true,
+      outcomeSource: "human_reply",
     });
   });
 });

@@ -71,15 +71,22 @@ function emptyOpsPeriod(): HermesOpsPeriod {
       totalConversations: 0,
       uniqueMembers: 0,
       automaticallyResolved: 0,
+      botHandled: 0,
+      humanHandled: 0,
       adminDeflectionRate: 0,
       resolutionRate: 0,
       humanHandoffs: 0,
+      unresolved: 0,
       unresolvedHumanHandoffs: 0,
       humanHandoffRate: 0,
       unknownIntents: 0,
       repeatedQuestions: 0,
       repeatedQuestionRate: 0,
       confusedFollowups: 0,
+      zeroAiConversations: 0,
+      aiFallbackCalls: 0,
+      aiFallbackRate: 0,
+      learnedPatternMatches: 0,
       intentMetrics: [],
     },
     operations: {
@@ -126,7 +133,10 @@ function OpsOverview({ period }: { period: HermesOpsPeriod }) {
   const cards = [
     { icon: MessageCircle, label: "Conversations Today", value: String(period.assistant.totalConversations) },
     { icon: CheckCircle2, label: "Auto Resolved", value: String(period.assistant.automaticallyResolved) },
+    { icon: CheckCircle2, label: "Bot Handled", value: String(period.assistant.botHandled) },
+    { icon: UserRound, label: "Human Handled", value: String(period.assistant.humanHandled) },
     { icon: UserRound, label: "Human Handoff", value: String(period.assistant.humanHandoffs) },
+    { icon: AlertTriangle, label: "Unresolved", value: String(period.assistant.unresolved) },
     { icon: Send, label: "Invitations Sent", value: String(period.operations.onboarding.invitationsSent) },
     { icon: UserRound, label: "Join Requests", value: String(period.operations.joinRequests.received) },
     { icon: ShieldAlert, label: "Auto Approved", value: String(period.operations.joinRequests.autoApproved) },
@@ -175,11 +185,18 @@ function AssistantPerformance({
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricTile label="Conversations" value={metrics.totalConversations} />
+        <MetricTile label="Bot Handled" value={metrics.botHandled} />
+        <MetricTile label="Human Handled" value={metrics.humanHandled} />
+        <MetricTile label="Unresolved" value={metrics.unresolved} />
         <MetricTile label="Admin Deflection Rate" value={`${metrics.adminDeflectionRate}%`} />
         <MetricTile label="Resolution Rate" value={`${metrics.resolutionRate}%`} />
         <MetricTile label="Human Handoff Rate" value={`${metrics.humanHandoffRate}%`} />
         <MetricTile label="Repeated Questions" value={metrics.repeatedQuestions} />
         <MetricTile label="Unknown Intent" value={metrics.unknownIntents} />
+        <MetricTile label="Zero-AI Conversations" value={metrics.zeroAiConversations} />
+        <MetricTile label="AI Fallback Calls" value={metrics.aiFallbackCalls} />
+        <MetricTile label="AI Fallback Rate" value={`${metrics.aiFallbackRate}%`} />
+        <MetricTile label="Learned Pattern Matches" value={metrics.learnedPatternMatches} />
       </div>
     </section>
   );
@@ -350,6 +367,15 @@ function QualityIntent({ label, value, weak = false }: { label: string; value: {
 function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
   const health = snapshot.agent?.opsHealth;
   const observability = snapshot.observability ?? emptyOpsObservability();
+  const reconciliation = health?.reconciliation;
+  const reconciliationNeedsAttention = reconciliation
+    ? (reconciliation.unknownJoinRequest ?? 0)
+      + (reconciliation.phoneMismatch ?? 0)
+      + (reconciliation.duplicateBlock ?? 0)
+      + (reconciliation.invalidAccount ?? 0)
+      + (reconciliation.manualReview ?? 0)
+      + (reconciliation.errors ?? 0)
+    : 0;
   const pendingHumanHandoff = (health?.pendingHumanHandoff ?? 0)
     + observability.needsAttention.filter((item) => item.eventType === "human_handoff").length;
   const checks = [
@@ -366,6 +392,15 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
     ["Join request", health?.lastJoinRequestAt],
     ["Website sync", health?.lastWebsiteSyncAt],
   ] as const;
+  const dmTimestamps = [
+    ["Last inbound DM", health?.lastInboundDmAt],
+    ["Last routed DM", health?.lastRoutedDmAt],
+    ["Last classified DM", health?.lastClassifiedDmAt],
+    ["Last telemetry write", health?.lastTelemetryWriteAt],
+    ["Last bot response", health?.lastBotResponseAt],
+    ["Last human-handled DM", health?.lastHumanHandledDmAt],
+    ["Last human handoff", health?.lastHumanHandoffAt],
+  ] as const;
   return (
     <section className="soft-card p-5">
       <p className="eyebrow">Hermes Ops Health</p>
@@ -373,16 +408,77 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {checks.map(([label, value]) => <HealthRow key={label} label={label} value={value} />)}
       </div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <MetaItem label="Connected WhatsApp Account" value={health?.connectedWhatsAppAccount ?? "Unknown"} />
+        <HealthRow label="Main group admin" value={health?.mainGroupAdmin} trueText="Yes" falseText="No" />
+        <HealthRow label="WhatsApp identity match" value={health?.whatsappIdentityMatch} trueText="Yes" falseText="No" />
+        <MetaItem label="Private DM pipeline" value={health?.dmPipelineStatus ?? "Unknown"} />
+      </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Unknown"} />)}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {dmTimestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Unknown"} />)}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <MetaItem label="Chatbot Reply" value={health?.replyEnabled ? "Enabled" : "Disabled"} />
+        <MetaItem label="AI Fallback" value={health?.aiFallbackEnabled ? "Enabled" : "Disabled"} />
+        <MetaItem label="Invitation Automation" value={health?.invitationAutomationEnabled ? "Enabled" : "Disabled"} />
+        <MetaItem label="Join Approval" value={health?.autoJoinApprovalEnabled ? "Enabled" : "Disabled"} />
+        <MetaItem label="Reconciliation Write" value={health?.reconciliationWriteEnabled ? "Enabled" : "Disabled"} />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetaItem label="Classification Cache Hits" value={String(health?.classificationCacheHits ?? 0)} />
+        <MetaItem label="Learned Pattern Matches" value={String(health?.learnedPatternMatches ?? 0)} />
+      </div>
+      <p className="mt-4 text-xs text-[var(--ink-muted)]">
+        Private DM pipeline: {health?.dmPipelineStatus ?? "Unknown"}
+      </p>
+      <div className="mt-5 border-t border-[var(--line)] pt-5">
+        <p className="eyebrow">Reconciliation</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricTile label="Website Pending" value={reconciliation?.websitePending ?? 0} />
+          <MetricTile label="WhatsApp Pending Requests" value={reconciliation?.whatsappPendingRequests ?? 0} />
+          <MetricTile label="Safe Matches" value={reconciliation?.safeJoinMatch ?? 0} />
+          <MetricTile label="Waiting For Member" value={reconciliation?.waitingForMember ?? 0} />
+          <MetricTile label="Waiting Eligibility" value={reconciliation?.waitingEligibility ?? 0} />
+          <MetricTile label="Web Sync Candidates" value={reconciliation?.alreadyJoinedWebStale ?? 0} />
+          <MetricTile label="Needs Attention" value={reconciliationNeedsAttention} />
+          <MetricTile label="Eligible Backlog" value={reconciliation?.eligibleBacklog ?? 0} />
+          <MetricTile label="Processed This Run" value={reconciliation?.processedThisRun ?? 0} />
+          <MetricTile label="Remaining" value={reconciliation?.remaining ?? 0} />
+          <MetricTile label="Would Update" value={reconciliation?.wouldUpdate ?? 0} />
+          <MetricTile label="Updated" value={reconciliation?.updated ?? 0} />
+          <MetricTile label="Held" value={reconciliation?.held ?? 0} />
+          <MetricTile label="Errors" value={reconciliation?.errors ?? 0} />
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetaItem label="Last Scan" value={reconciliation?.lastScanAt ? formatRelativeTime(reconciliation.lastScanAt) : "Unknown"} />
+          <MetaItem label="Mode" value={reconciliation?.dryRun === false ? "Live" : "Dry Run"} />
+          <MetaItem label="Evaluated" value={String(reconciliation?.evaluated ?? 0)} />
+          <MetaItem label="Batch Limit" value={String(health?.batchLimit ?? 10)} />
+        </div>
+        <a className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] underline" href="/admin/member-verification">
+          Buka Member Verification untuk kasus yang perlu admin
+        </a>
       </div>
       <p className="mt-4 text-xs text-[var(--ink-muted)]">Pending human handoff: {pendingHumanHandoff}</p>
     </section>
   );
 }
 
-function HealthRow({ label, value }: { label: string; value: boolean | null | undefined }) {
-  const text = value === true ? "Connected" : value === false ? "Unavailable" : "Unknown";
+function HealthRow({
+  label,
+  value,
+  trueText = "Connected",
+  falseText = "Unavailable",
+}: {
+  label: string;
+  value: boolean | null | undefined;
+  trueText?: string;
+  falseText?: string;
+}) {
+  const text = value === true ? trueText : value === false ? falseText : "Unknown";
   const Icon = value === true ? CheckCircle2 : value === false ? XCircle : Clock3;
   return <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm"><span className="text-[var(--ink-muted)]">{label}</span><span className="flex items-center gap-1.5 font-semibold text-[var(--ink-secondary)]"><Icon className="h-3.5 w-3.5" aria-hidden />{text}</span></div>;
 }

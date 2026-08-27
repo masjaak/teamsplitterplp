@@ -44,8 +44,11 @@ const SUPPORTED_INTENTS = [
 
 const opsHealthValidator = v.object({
   mainGroupReachable: v.optional(v.boolean()),
+  mainGroupAdmin: v.optional(v.boolean()),
   guardianGroupReachable: v.optional(v.boolean()),
   convexReachable: v.optional(v.boolean()),
+  connectedWhatsAppAccount: v.optional(v.string()),
+  whatsappIdentityMatch: v.optional(v.boolean()),
   lastCommunitySummaryAt: v.optional(v.number()),
   lastOnboardingCronAt: v.optional(v.number()),
   lastOpsDigestAt: v.optional(v.number()),
@@ -53,6 +56,51 @@ const opsHealthValidator = v.object({
   lastJoinRequestAt: v.optional(v.number()),
   lastWebsiteSyncAt: v.optional(v.number()),
   pendingHumanHandoff: v.optional(v.number()),
+  lastInboundDmAt: v.optional(v.number()),
+  lastRoutedDmAt: v.optional(v.number()),
+  lastClassifiedDmAt: v.optional(v.number()),
+  lastTelemetryWriteAt: v.optional(v.number()),
+  lastBotResponseAt: v.optional(v.number()),
+  lastHumanHandledDmAt: v.optional(v.number()),
+  lastHumanHandoffAt: v.optional(v.number()),
+  replyEnabled: v.optional(v.boolean()),
+  aiFallbackEnabled: v.optional(v.boolean()),
+  invitationAutomationEnabled: v.optional(v.boolean()),
+  autoJoinApprovalEnabled: v.optional(v.boolean()),
+  reconciliationWriteEnabled: v.optional(v.boolean()),
+  batchLimit: v.optional(v.number()),
+  classificationCacheHits: v.optional(v.number()),
+  learnedPatternMatches: v.optional(v.number()),
+  reconciliation: v.optional(v.object({
+    lastScanAt: v.optional(v.number()),
+    dryRun: v.optional(v.boolean()),
+    websitePending: v.optional(v.number()),
+    whatsappPendingRequests: v.optional(v.number()),
+    readyForOnboarding: v.optional(v.number()),
+    waitingForMember: v.optional(v.number()),
+    waitingEligibility: v.optional(v.number()),
+    safeJoinMatch: v.optional(v.number()),
+    alreadyJoinedWebStale: v.optional(v.number()),
+    unknownJoinRequest: v.optional(v.number()),
+    phoneMismatch: v.optional(v.number()),
+    duplicateBlock: v.optional(v.number()),
+    invalidAccount: v.optional(v.number()),
+    manualReview: v.optional(v.number()),
+    evaluated: v.optional(v.number()),
+    wouldUpdate: v.optional(v.number()),
+    updated: v.optional(v.number()),
+    held: v.optional(v.number()),
+    errors: v.optional(v.number()),
+    eligibleBacklog: v.optional(v.number()),
+    processedThisRun: v.optional(v.number()),
+    remaining: v.optional(v.number()),
+  })),
+  dmPipelineStatus: v.optional(v.union(
+    v.literal("Healthy"),
+    v.literal("Idle"),
+    v.literal("Degraded"),
+    v.literal("Error"),
+  )),
 });
 
 const reportTypeValidator = v.union(
@@ -157,7 +205,21 @@ function emptyIntentMetric(intent: string) {
     resolutionRate: 0,
     humanHandoffCount: 0,
     repeatedQuestionCount: 0,
+    botHandledCount: 0,
+    humanHandledCount: 0,
+    unresolvedCount: 0,
   };
+}
+
+function interactionDisposition(row: {
+  handledBy?: string;
+  botReplySuppressed?: boolean;
+  humanHandoff: boolean;
+  resolved?: boolean;
+}): "BOT" | "HUMAN" | "HANDOFF" | "UNRESOLVED" {
+  if (row.handledBy === "HUMAN" || row.botReplySuppressed) return "HUMAN";
+  if (row.handledBy === "HANDOFF" || row.humanHandoff) return "HANDOFF";
+  return row.resolved === true ? "BOT" : "UNRESOLVED";
 }
 
 function interactionMetrics(rows: Array<{
@@ -168,38 +230,63 @@ function interactionMetrics(rows: Array<{
   humanHandoff: boolean;
   repeatedQuestion: boolean;
   confusedFollowup: boolean;
+  handledBy?: string;
+  botReplySuppressed?: boolean;
+  aiFallbackUsed?: boolean;
+  learnedPatternMatch?: boolean;
 }>) {
   const intents = new Map(SUPPORTED_INTENTS.map((intent) => [intent, emptyIntentMetric(intent)]));
   for (const row of rows) {
     const intent = intents.get(row.intent as (typeof SUPPORTED_INTENTS)[number]) ?? intents.get("UNKNOWN")!;
+    const disposition = interactionDisposition(row);
     intent.count += 1;
-    if (row.resolved === true) intent.resolutionRate += 1;
-    if (row.humanHandoff) intent.humanHandoffCount += 1;
+    if (disposition === "BOT") {
+      intent.resolutionRate += 1;
+      intent.botHandledCount += 1;
+    } else if (disposition === "HUMAN") {
+      intent.humanHandledCount += 1;
+    } else if (disposition === "HANDOFF") {
+      intent.humanHandoffCount += 1;
+    } else {
+      intent.unresolvedCount += 1;
+    }
     if (row.repeatedQuestion) intent.repeatedQuestionCount += 1;
   }
   const total = rows.length;
-  const resolved = rows.filter((row) => row.resolved === true).length;
-  const humanHandoffs = rows.filter((row) => row.humanHandoff).length;
+  const dispositions = rows.map(interactionDisposition);
+  const botHandled = dispositions.filter((value) => value === "BOT").length;
+  const humanHandled = dispositions.filter((value) => value === "HUMAN").length;
+  const humanHandoffs = dispositions.filter((value) => value === "HANDOFF").length;
+  const unresolved = dispositions.filter((value) => value === "UNRESOLVED").length;
   const repeatedQuestions = rows.filter((row) => row.repeatedQuestion).length;
   const confusedFollowups = rows.filter((row) => row.confusedFollowup).length;
+  const aiFallbackCalls = rows.filter((row) => row.aiFallbackUsed === true).length;
+  const learnedPatternMatches = rows.filter((row) => row.learnedPatternMatch === true).length;
   const intentMetrics = [...intents.values()].map((metric) => ({
     ...metric,
     share: percentage(metric.count, total),
-    resolutionRate: percentage(metric.resolutionRate, metric.count),
+    resolutionRate: percentage(metric.resolutionRate, metric.botHandledCount + metric.unresolvedCount),
   }));
   return {
     totalConversations: total,
     uniqueMembers: new Set(rows.map((row) => row.contactKey)).size,
-    automaticallyResolved: resolved,
-    adminDeflectionRate: percentage(resolved, total),
-    resolutionRate: percentage(resolved, total),
+    automaticallyResolved: botHandled,
+    botHandled,
+    humanHandled,
     humanHandoffs,
-    unresolvedHumanHandoffs: rows.filter((row) => row.humanHandoff && row.resolved !== true).length,
+    unresolved,
+    unresolvedHumanHandoffs: rows.filter((row) => interactionDisposition(row) === "HANDOFF" && row.resolved !== true).length,
     humanHandoffRate: percentage(humanHandoffs, total),
+    adminDeflectionRate: percentage(botHandled, total),
+    resolutionRate: percentage(botHandled, total),
     unknownIntents: intentMetrics.find((metric) => metric.intent === "UNKNOWN")?.count ?? 0,
     repeatedQuestions,
     repeatedQuestionRate: percentage(repeatedQuestions, total),
     confusedFollowups,
+    zeroAiConversations: total - aiFallbackCalls,
+    aiFallbackCalls,
+    aiFallbackRate: percentage(aiFallbackCalls, total),
+    learnedPatternMatches,
     intentMetrics,
   };
 }
@@ -366,7 +453,7 @@ async function readOpsAnalytics(ctx: any, agentId: string, now: number) {
       eventType: event.eventType,
     }));
   const openHandoffs = interactions
-    .filter((row: any) => row.humanHandoff && row.resolved !== true)
+    .filter((row: any) => interactionDisposition(row) === "HANDOFF" && row.resolved !== true)
     .slice(-30)
     .reverse()
     .map((row: any) => ({
@@ -447,6 +534,14 @@ function formatOpsReport(
     `- Join-request-status inquiries: ${assistant.intentMetrics.find((item) => item.intent === "JOIN_REQUEST_PENDING")?.count ?? 0}`,
     `- FAQ handled: ${assistant.intentMetrics.find((item) => item.intent === "GENERAL_PLP_FAQ")?.count ?? 0}`,
     `- Unknown intent: ${assistant.unknownIntents}`,
+    `- Bot handled: ${assistant.botHandled}`,
+    `- Human handled: ${assistant.humanHandled}`,
+    `- Human handoff: ${assistant.humanHandoffs}`,
+    `- Unresolved: ${assistant.unresolved}`,
+    `- Zero-AI conversations: ${assistant.zeroAiConversations}`,
+    `- AI fallback calls: ${assistant.aiFallbackCalls}`,
+    `- AI fallback rate: ${assistant.aiFallbackRate}%`,
+    `- Learned pattern matches: ${assistant.learnedPatternMatches}`,
     "",
     "Join Requests",
     `- Requests received: ${joins.received}`,
@@ -1034,6 +1129,16 @@ const recordInteractionArgs = {
   responseStrategy: v.string(),
   resolved: v.optional(v.boolean()),
   humanHandoff: v.boolean(),
+  handledBy: v.optional(v.union(
+    v.literal("BOT"),
+    v.literal("HUMAN"),
+    v.literal("HANDOFF"),
+  )),
+  botReplySuppressed: v.optional(v.boolean()),
+  humanHandledAt: v.optional(v.number()),
+  botResponseAt: v.optional(v.number()),
+  aiFallbackUsed: v.optional(v.boolean()),
+  learnedPatternMatch: v.optional(v.boolean()),
   outcomeSignal: v.optional(v.union(v.literal("positive"), v.literal("confusion"))),
   recordCurrent: v.optional(v.boolean()),
 };
@@ -1052,6 +1157,9 @@ export const _recordInteraction = internalMutation({
     if (!Number.isFinite(args.confidence) || args.confidence < 0 || args.confidence > 1) {
       throw new ConvexError("Confidence Hermes tidak valid.");
     }
+    const handledBy = args.botReplySuppressed === true
+      ? "HUMAN"
+      : args.handledBy ?? (args.humanHandoff ? "HANDOFF" : "BOT");
     const now = Date.now();
     const recent = await ctx.db
       .query("hermesChatInteractions")
@@ -1117,6 +1225,12 @@ export const _recordInteraction = internalMutation({
       repeatedQuestion,
       humanHandoff: args.humanHandoff,
       confusedFollowup: args.outcomeSignal === "confusion",
+      handledBy,
+      botReplySuppressed: args.botReplySuppressed === true ? true : undefined,
+      humanHandledAt: handledBy === "HUMAN" ? args.humanHandledAt ?? now : undefined,
+      botResponseAt: handledBy === "BOT" ? args.botResponseAt : undefined,
+      aiFallbackUsed: args.aiFallbackUsed === true ? true : undefined,
+      learnedPatternMatch: args.learnedPatternMatch === true ? true : undefined,
       createdAt: now,
       resolvedAt: resolved === true ? now : undefined,
       outcomeSource: args.outcomeSignal === "positive" ? "member_acknowledgement" : undefined,
@@ -1142,30 +1256,35 @@ export const _recordInteraction = internalMutation({
         )
         .take(10);
       const current = patternRows[0];
+      const occurrenceCount = (current?.occurrenceCount ?? 0) + 1;
+      const nextState = occurrenceCount >= 5 || current?.state === "CANDIDATE"
+        ? "CANDIDATE"
+        : current?.state ?? "OBSERVED";
       const examples = [...new Set([...(current?.representativeExamples ?? []), pattern])].slice(-MAX_PATTERN_EXAMPLES);
       if (current) {
         await ctx.db.patch(current._id, {
-          occurrenceCount: current.occurrenceCount + 1,
+          occurrenceCount,
           representativeExamples: examples,
+          state: nextState,
           lastSeenAt: now,
           updatedAt: now,
         });
-        candidate = current.state === "CANDIDATE";
+        candidate = nextState === "CANDIDATE";
       } else {
         await ctx.db.insert("hermesLearningPatterns", {
           agentId: HERMES_AGENT_ID,
           patternKey,
           normalizedPattern: pattern,
           suggestedIntent: suggestion.intent,
-          occurrenceCount: 1,
+          occurrenceCount,
           representativeExamples: examples,
           confidence: suggestion.confidence,
-          state: "CANDIDATE",
+          state: nextState,
           firstSeenAt: now,
           lastSeenAt: now,
           updatedAt: now,
         });
-        candidate = true;
+        candidate = nextState === "CANDIDATE";
       }
     }
     return { created: true as const, interactionId, eventId, candidate, repeatedQuestion };
@@ -1193,8 +1312,69 @@ export const recordInteraction = action({
       responseStrategy: args.responseStrategy,
       resolved: args.resolved,
       humanHandoff: args.humanHandoff,
+      handledBy: args.handledBy,
+      botReplySuppressed: args.botReplySuppressed,
+      humanHandledAt: args.humanHandledAt,
+      botResponseAt: args.botResponseAt,
+      aiFallbackUsed: args.aiFallbackUsed,
+      learnedPatternMatch: args.learnedPatternMatch,
       outcomeSignal: args.outcomeSignal,
       recordCurrent: args.recordCurrent,
+    });
+  },
+});
+
+export const _reconcileHumanReply = internalMutation({
+  args: {
+    contactKey: v.string(),
+    handledAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("hermesChatInteractions")
+      .withIndex("by_agentId_contactKey_createdAt", (q) =>
+        q.eq("agentId", HERMES_AGENT_ID).eq("contactKey", args.contactKey).lte("createdAt", args.handledAt),
+      )
+      .order("desc")
+      .first();
+    if (!row) return { updated: false as const };
+    if (row.handledBy === "HUMAN" && row.botReplySuppressed === true) {
+      return { updated: false as const, interactionId: row.interactionId };
+    }
+    await ctx.db.patch(row._id, {
+      handledBy: "HUMAN",
+      botReplySuppressed: true,
+      humanHandledAt: args.handledAt,
+      outcomeSource: "human_reply",
+    });
+    await writeEvent(ctx, {
+      agentId: HERMES_AGENT_ID,
+      eventType: "dm_human_reply_reconciled",
+      category: "onboarding",
+      status: "success",
+      targetType: "whatsapp_dm",
+      targetReference: row.phoneMasked ?? row.interactionId,
+      message: "Manual human reply reconciled; automated reply suppressed.",
+      createdAt: args.handledAt,
+    });
+    return { updated: true as const, interactionId: row.interactionId };
+  },
+});
+
+export const reconcileHumanReply = action({
+  args: {
+    secret: v.string(),
+    contactKey: v.string(),
+    handledAt: v.number(),
+  },
+  handler: async (ctx, args): Promise<unknown> => {
+    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
+      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+    }
+    return await ctx.runMutation(internal.hermesOps._reconcileHumanReply, {
+      contactKey: args.contactKey,
+      handledAt: args.handledAt,
     });
   },
 });
@@ -1568,11 +1748,11 @@ export const _claimOutbound = internalMutation({
       }
       candidates.push(row);
     }
-    candidates
+    const selected = candidates
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(0, limit);
     const leaseExpiresAt = now + OUTBOUND_LEASE_MS;
-    for (const row of candidates) {
+    for (const row of selected) {
       await ctx.db.patch(row._id, {
         status: "processing",
         leasedAt: now,
@@ -1582,7 +1762,7 @@ export const _claimOutbound = internalMutation({
         lastAttemptAt: now,
       });
     }
-    return candidates.map((row) =>
+    return selected.map((row) =>
       outboundProjection({
         ...row,
         status: "processing",

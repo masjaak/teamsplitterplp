@@ -31,8 +31,11 @@ export type HermesOpsSnapshot = {
     runtimeStartedAt: number | null;
     opsHealth: {
       mainGroupReachable?: boolean;
+      mainGroupAdmin?: boolean;
       guardianGroupReachable?: boolean;
       convexReachable?: boolean;
+      connectedWhatsAppAccount?: string;
+      whatsappIdentityMatch?: boolean;
       lastCommunitySummaryAt?: number;
       lastOnboardingCronAt?: number;
       lastOpsDigestAt?: number;
@@ -40,6 +43,46 @@ export type HermesOpsSnapshot = {
       lastJoinRequestAt?: number;
       lastWebsiteSyncAt?: number;
       pendingHumanHandoff?: number;
+      lastInboundDmAt?: number;
+      lastRoutedDmAt?: number;
+      lastClassifiedDmAt?: number;
+      lastTelemetryWriteAt?: number;
+      lastBotResponseAt?: number;
+      lastHumanHandledDmAt?: number;
+      lastHumanHandoffAt?: number;
+      replyEnabled?: boolean;
+      aiFallbackEnabled?: boolean;
+      invitationAutomationEnabled?: boolean;
+      autoJoinApprovalEnabled?: boolean;
+      reconciliationWriteEnabled?: boolean;
+      batchLimit?: number;
+      classificationCacheHits?: number;
+      learnedPatternMatches?: number;
+      reconciliation?: {
+        lastScanAt?: number;
+        dryRun?: boolean;
+        websitePending?: number;
+        whatsappPendingRequests?: number;
+        readyForOnboarding?: number;
+        waitingForMember?: number;
+        waitingEligibility?: number;
+        safeJoinMatch?: number;
+        alreadyJoinedWebStale?: number;
+        unknownJoinRequest?: number;
+        phoneMismatch?: number;
+        duplicateBlock?: number;
+        invalidAccount?: number;
+        manualReview?: number;
+        evaluated?: number;
+        wouldUpdate?: number;
+        updated?: number;
+        held?: number;
+        errors?: number;
+        eligibleBacklog?: number;
+        processedThisRun?: number;
+        remaining?: number;
+      } | null;
+      dmPipelineStatus?: "Healthy" | "Idle" | "Degraded" | "Error";
     } | null;
     tournamentOps: {
       enabled: boolean;
@@ -83,21 +126,31 @@ export type HermesOpsIntentMetric = {
   resolutionRate: number;
   humanHandoffCount: number;
   repeatedQuestionCount: number;
+  botHandledCount: number;
+  humanHandledCount: number;
+  unresolvedCount: number;
 };
 
 export type HermesOpsAssistantMetrics = {
   totalConversations: number;
   uniqueMembers: number;
   automaticallyResolved: number;
+  botHandled: number;
+  humanHandled: number;
   adminDeflectionRate: number;
   resolutionRate: number;
   humanHandoffs: number;
+  unresolved: number;
   unresolvedHumanHandoffs: number;
   humanHandoffRate: number;
   unknownIntents: number;
   repeatedQuestions: number;
   repeatedQuestionRate: number;
   confusedFollowups: number;
+  zeroAiConversations: number;
+  aiFallbackCalls: number;
+  aiFallbackRate: number;
+  learnedPatternMatches: number;
   intentMetrics: HermesOpsIntentMetric[];
 };
 
@@ -144,7 +197,7 @@ export type HermesLearningSuggestion = {
   occurrenceCount: number;
   representativeExamples: string[];
   confidence: number;
-  state: "CANDIDATE" | "APPROVED" | "REJECTED" | "ACTIVE";
+  state: "OBSERVED" | "CANDIDATE" | "APPROVED" | "REJECTED" | "ACTIVE";
   updatedAt: number;
 };
 
