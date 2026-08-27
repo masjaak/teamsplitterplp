@@ -84,11 +84,10 @@ function accountDecision(row: {
   if (row.moderationStatus === "security_review") return "manual_review";
   const eligibility = eligibilityFor(row);
   if (eligibility === "not_eligible") return eligibility;
-  if (row.memberStatus === "needs_review") return "manual_review";
-  if (!hasCompleteVerificationSubmission(row)) return "manual_review";
-  if (row.memberStatus !== "pending_review" && row.memberStatus !== "verified_member") {
+  if (row.memberStatus !== "pending_review" && row.memberStatus !== "needs_review" && row.memberStatus !== "verified_member") {
     return "manual_review";
   }
+  if (!hasCompleteVerificationSubmission(row)) return "manual_review";
   return eligibility;
 }
 
@@ -174,7 +173,7 @@ export const _listInvitationCandidates = internalQuery({
       .filter(
         (member) =>
           member.alreadyJoined === false &&
-          (member.memberStatus === "pending_review" || member.memberStatus === "verified_member"),
+          (member.memberStatus === "pending_review" || member.memberStatus === "needs_review" || member.memberStatus === "verified_member"),
       );
   },
 });
@@ -295,7 +294,15 @@ async function validateSyncMember(ctx: any, phoneNormalized: string) {
   if (rows.length !== 1) return { result: rows.length === 0 ? "unknown_phone" : "duplicate_block" };
   const row = rows[0] as any;
   const result = memberProjection(row, phoneNormalized);
-  if (result.accountDecision !== "eligible") return { result: result.accountDecision, row, member: result };
+  if (result.accountDecision !== "eligible") {
+    // A verified profile may have no current eligibility attestation. It is
+    // still safe to record confirmed group presence, but never enough for a
+    // new join approval.
+    if (result.memberStatus === "verified_member" && result.complete && result.accountDecision === "unknown") {
+      return { result: "verified_member", row, member: result };
+    }
+    return { result: result.accountDecision, row, member: result };
+  }
   if (result.alreadyJoined) return { result: "already_joined", row, member: result };
   return { result: "approve", row, member: result };
 }
@@ -320,7 +327,7 @@ export const _syncApproved = internalMutation({
       };
     }
     const row = checked.row as any;
-    if (row.memberStatus === "pending_review") {
+    if (row.memberStatus === "pending_review" || row.memberStatus === "needs_review") {
       await applyMemberVerificationAction(ctx, { profileId: row._id }, "verified_member", {
         label: "PakLoginPakIntern",
       });
@@ -368,11 +375,15 @@ export const _syncJoined = internalMutation({
     if (checked.result === "unknown_phone" || checked.result === "duplicate_block") {
       return { ok: false, decision: checked.result };
     }
-    if (checked.result !== "approve" && checked.result !== "already_joined") {
+    const confirmedPresenceWithUnknownEligibility =
+      checked.result === "unknown" &&
+      checked.member?.complete === true &&
+      ["pending_review", "needs_review"].includes(checked.row?.memberStatus);
+    if (!["approve", "already_joined", "verified_member"].includes(checked.result) && !confirmedPresenceWithUnknownEligibility) {
       return { ok: false, decision: checked.result };
     }
     const row = checked.row as any;
-    if (checked.result === "approve" && row.memberStatus === "pending_review") {
+    if ((checked.result === "approve" || confirmedPresenceWithUnknownEligibility) && (row.memberStatus === "pending_review" || row.memberStatus === "needs_review")) {
       await applyMemberVerificationAction(ctx, { profileId: row._id }, "verified_member", {
         label: "PakLoginPakIntern",
       });
@@ -405,6 +416,53 @@ export const syncJoined = action({
     const phoneNormalized = normalizePlpPhone(args.phone);
     if (!phoneNormalized) return { ok: false, decision: "unknown_phone" };
     return await ctx.runMutation(internal.hermesOnboarding._syncJoined, {
+      phoneNormalized,
+      groupId: args.groupId,
+      idempotencyKey: short(args.idempotencyKey, "idempotencyKey"),
+    });
+  },
+});
+
+export const _syncNeedsReview = internalMutation({
+  args: {
+    phoneNormalized: v.string(),
+    groupId: v.string(),
+    idempotencyKey: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const rows = await findMembers(ctx, args.phoneNormalized);
+    if (rows.length === 0) return { ok: false, decision: "unknown_phone" };
+    if (rows.length !== 1) return { ok: false, decision: "duplicate_block" };
+    const row = rows[0] as any;
+    if (row.memberStatus === "rejected" || row.memberStatus === "banned" || row.moderationStatus === "blocked") {
+      return { ok: false, decision: "manual_review" };
+    }
+    if (row.memberStatus !== "pending_review") {
+      return { ok: true, alreadyNeedsReview: row.memberStatus === "needs_review", profileId: String(row._id), memberStatus: row.memberStatus };
+    }
+    await applyMemberVerificationAction(ctx, { profileId: row._id }, "needs_review", {
+      label: "PakLoginPakIntern reconciliation",
+    });
+    await writeAudit(ctx, {
+      dedupeKey: args.idempotencyKey,
+      eventType: "member.reconciliation_needs_review",
+      memberId: String(row._id),
+      phoneMasked: maskPhone(args.phoneNormalized),
+      decision: "needs_review",
+      reason: "Member belum terdeteksi berada di grup WhatsApp.",
+      metadata: { groupId: short(args.groupId, "groupId") },
+    });
+    return { ok: true, profileId: String(row._id), memberStatus: "needs_review" };
+  },
+});
+
+export const syncNeedsReview = action({
+  args: { secret: v.string(), phone: v.string(), groupId: v.string(), idempotencyKey: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    assertSecret(args.secret);
+    const phoneNormalized = normalizePlpPhone(args.phone);
+    if (!phoneNormalized) return { ok: false, decision: "unknown_phone" };
+    return await ctx.runMutation(internal.hermesOnboarding._syncNeedsReview, {
       phoneNormalized,
       groupId: args.groupId,
       idempotencyKey: short(args.idempotencyKey, "idempotencyKey"),

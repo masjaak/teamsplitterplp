@@ -106,4 +106,93 @@ describe("Hermes onboarding contract", () => {
       else process.env.HERMES_HEARTBEAT_SECRET = previous;
     }
   });
+
+  it("moves a safe pending profile to needs_review without touching rejected or banned records", async () => {
+    const t = createTest();
+    const profileId = await seedProfile(t, "08123456789", "NeedsReview");
+    const rejectedId = await seedProfile(t, "08123456780", "Rejected");
+    const bannedId = await seedProfile(t, "08123456781", "Banned");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(rejectedId, { memberStatus: "rejected" });
+      await ctx.db.patch(bannedId, { memberStatus: "banned" });
+    });
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.syncNeedsReview, {
+        secret: SECRET,
+        phone: "08123456789",
+        groupId: "120363404273588697@g.us",
+        idempotencyKey: "reconcile-needs-review-1",
+      })).resolves.toMatchObject({ ok: true, memberStatus: "needs_review" });
+      const row = await t.run((ctx) => ctx.db.get(profileId));
+      expect(row?.memberStatus).toBe("needs_review");
+
+      await expect(t.action(anyApi.hermesOnboarding.syncNeedsReview, {
+        secret: SECRET,
+        phone: "08123456780",
+        groupId: "120363404273588697@g.us",
+        idempotencyKey: "reconcile-needs-review-rejected",
+      })).resolves.toMatchObject({ ok: false, decision: "manual_review" });
+      await expect(t.action(anyApi.hermesOnboarding.syncNeedsReview, {
+        secret: SECRET,
+        phone: "08123456781",
+        groupId: "120363404273588697@g.us",
+        idempotencyKey: "reconcile-needs-review-banned",
+      })).resolves.toMatchObject({ ok: false, decision: "manual_review" });
+      const held = await t.run((ctx) => Promise.all([ctx.db.get(rejectedId), ctx.db.get(bannedId)]));
+      expect(held.map((row) => row?.memberStatus)).toEqual(["rejected", "banned"]);
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
+
+  it("records group presence for a verified profile without reopening eligibility", async () => {
+    const t = createTest();
+    const profileId = await seedProfile(t, "08123456789", "VerifiedPresence");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, { memberStatus: "verified_member", eligibilityAttestedAt: undefined });
+    });
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.syncJoined, {
+        secret: SECRET,
+        phone: "08123456789",
+        groupId: "120363404273588697@g.us",
+        idempotencyKey: "join-confirmed:verified-presence",
+      })).resolves.toMatchObject({ ok: true });
+      const row = await t.run((ctx) => ctx.db.get(profileId));
+      expect(row?.memberStatus).toBe("verified_member");
+      expect(row?.alreadyJoinedCommunityGroup).toBe("yes");
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
+
+  it("syncs confirmed group presence for a complete profile with unknown eligibility", async () => {
+    const t = createTest();
+    const profileId = await seedProfile(t, "08123456789", "PendingPresence");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, { eligibilityAttestedAt: undefined });
+    });
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.syncJoined, {
+        secret: SECRET,
+        phone: "08123456789",
+        groupId: "120363404273588697@g.us",
+        idempotencyKey: "join-confirmed:pending-presence",
+      })).resolves.toMatchObject({ ok: true });
+      const row = await t.run((ctx) => ctx.db.get(profileId));
+      expect(row?.memberStatus).toBe("verified_member");
+      expect(row?.alreadyJoinedCommunityGroup).toBe("yes");
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
 });

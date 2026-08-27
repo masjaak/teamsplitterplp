@@ -400,6 +400,7 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
     ["Last bot response", health?.lastBotResponseAt],
     ["Last human-handled DM", health?.lastHumanHandledDmAt],
     ["Last human handoff", health?.lastHumanHandoffAt],
+    ["Last processed DM", health?.lastProcessedDmAt],
   ] as const;
   return (
     <section className="soft-card p-5">
@@ -415,10 +416,16 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
         <MetaItem label="Private DM pipeline" value={health?.dmPipelineStatus ?? "Unknown"} />
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Unknown"} />)}
+        {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Never"} />)}
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {dmTimestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Unknown"} />)}
+        {dmTimestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Never"} />)}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricTile label="Pending DM" value={health?.pendingDmCount ?? 0} />
+        <MetricTile label="Processing DM" value={health?.processingDmCount ?? 0} />
+        <MetricTile label="Failed DM" value={health?.failedDmCount ?? 0} />
+        <MetricTile label="Last processed DM" value={health?.lastProcessedDmAt ? formatRelativeTime(health.lastProcessedDmAt) : "Never"} />
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <MetaItem label="Chatbot Reply" value={health?.replyEnabled ? "Enabled" : "Disabled"} />
@@ -453,7 +460,7 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
           <MetricTile label="Errors" value={reconciliation?.errors ?? 0} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetaItem label="Last Scan" value={reconciliation?.lastScanAt ? formatRelativeTime(reconciliation.lastScanAt) : "Unknown"} />
+          <MetaItem label="Last Scan" value={reconciliation?.lastScanAt ? formatRelativeTime(reconciliation.lastScanAt) : "Never"} />
           <MetaItem label="Mode" value={reconciliation?.dryRun === false ? "Live" : "Dry Run"} />
           <MetaItem label="Evaluated" value={String(reconciliation?.evaluated ?? 0)} />
           <MetaItem label="Batch Limit" value={String(health?.batchLimit ?? 10)} />

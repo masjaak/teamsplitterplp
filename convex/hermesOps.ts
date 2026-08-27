@@ -39,6 +39,7 @@ const SUPPORTED_INTENTS = [
   "DID_NOT_RECEIVE_INVITE",
   "JOIN_REQUEST_PENDING",
   "GENERAL_PLP_FAQ",
+  "ACKNOWLEDGEMENT",
   "UNKNOWN",
 ] as const;
 
@@ -63,12 +64,18 @@ const opsHealthValidator = v.object({
   lastBotResponseAt: v.optional(v.number()),
   lastHumanHandledDmAt: v.optional(v.number()),
   lastHumanHandoffAt: v.optional(v.number()),
+  lastProcessedDmAt: v.optional(v.number()),
+  pendingDmCount: v.optional(v.number()),
+  processingDmCount: v.optional(v.number()),
+  failedDmCount: v.optional(v.number()),
   replyEnabled: v.optional(v.boolean()),
   aiFallbackEnabled: v.optional(v.boolean()),
   invitationAutomationEnabled: v.optional(v.boolean()),
   autoJoinApprovalEnabled: v.optional(v.boolean()),
   reconciliationWriteEnabled: v.optional(v.boolean()),
   batchLimit: v.optional(v.number()),
+  reconciliationBatchLimit: v.optional(v.number()),
+  invitationIntervalMs: v.optional(v.number()),
   classificationCacheHits: v.optional(v.number()),
   learnedPatternMatches: v.optional(v.number()),
   reconciliation: v.optional(v.object({

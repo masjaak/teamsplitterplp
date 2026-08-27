@@ -50,12 +50,18 @@ export type HermesOpsSnapshot = {
       lastBotResponseAt?: number;
       lastHumanHandledDmAt?: number;
       lastHumanHandoffAt?: number;
+      lastProcessedDmAt?: number;
+      pendingDmCount?: number;
+      processingDmCount?: number;
+      failedDmCount?: number;
       replyEnabled?: boolean;
       aiFallbackEnabled?: boolean;
       invitationAutomationEnabled?: boolean;
       autoJoinApprovalEnabled?: boolean;
       reconciliationWriteEnabled?: boolean;
       batchLimit?: number;
+      reconciliationBatchLimit?: number;
+      invitationIntervalMs?: number;
       classificationCacheHits?: number;
       learnedPatternMatches?: number;
       reconciliation?: {
