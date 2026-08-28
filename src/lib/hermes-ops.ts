@@ -36,6 +36,30 @@ export type HermesOpsSnapshot = {
       convexReachable?: boolean;
       connectedWhatsAppAccount?: string;
       whatsappIdentityMatch?: boolean;
+      welcomeGuard?: {
+        status: "Active" | "Disabled" | "Error";
+        listenerRegistered: boolean;
+        groupId?: string;
+        pendingParticipants?: number;
+        lastEventAt?: number;
+        lastWelcomeSentAt?: number;
+        lastError?: string;
+      } | null;
+      communitySummary?: {
+        registered: boolean;
+        enabled: boolean;
+        status: "Active" | "Disabled" | "Error";
+        schedule?: string;
+        timezone?: string;
+        sourceGroupId?: string;
+        deliveryTarget?: string;
+        lastScheduledRunAt?: number;
+        lastGeneratedAt?: number;
+        lastDeliveredAt?: number;
+        lastDeliveryError?: string;
+        nextRunAt?: number;
+        error?: string;
+      } | null;
       lastCommunitySummaryAt?: number;
       lastOnboardingCronAt?: number;
       lastOpsDigestAt?: number;
@@ -87,6 +111,13 @@ export type HermesOpsSnapshot = {
         eligibleBacklog?: number;
         processedThisRun?: number;
         remaining?: number;
+        ordinaryParticipantsChecked?: number;
+        websiteMatched?: number;
+        unauthorizedOrdinaryParticipants?: number;
+        wouldRemove?: number;
+        removed?: number;
+        privilegedExcluded?: number;
+        ambiguousHeld?: number;
       } | null;
       dmPipelineStatus?: "Healthy" | "Idle" | "Degraded" | "Error";
     } | null;

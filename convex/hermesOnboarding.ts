@@ -97,6 +97,8 @@ function memberProjection(row: any, phoneNormalized: string) {
     profileId: String(row._id),
     displayName: clean(row.displayName || row.whatsappName, "Member").slice(0, 100),
     phoneNormalized,
+    mlbbId: row.mlbbId ?? row.mobileLegendId ?? null,
+    mlbbServer: row.mlbbServerId ?? row.mlbbServer ?? null,
     memberStatus: row.memberStatus ?? null,
     bucket: classification.bucket,
     moderationStatus: row.moderationStatus ?? null,
@@ -172,8 +174,9 @@ export const _listInvitationCandidates = internalQuery({
       })
       .filter(
         (member) =>
-          member.alreadyJoined === false &&
-          (member.memberStatus === "pending_review" || member.memberStatus === "needs_review" || member.memberStatus === "verified_member"),
+          member.memberStatus === "pending_review" ||
+          member.memberStatus === "needs_review" ||
+          (member.memberStatus === "verified_member" && member.alreadyJoined === false),
       );
   },
 });
@@ -314,39 +317,9 @@ export const _syncApproved = internalMutation({
     idempotencyKey: v.string(),
   },
   handler: async (ctx, args) => {
-    const checked = await validateSyncMember(ctx, args.phoneNormalized);
-    if (checked.result !== "approve" && checked.result !== "already_joined") {
-      return { ok: false, decision: checked.result };
-    }
-    if (checked.result === "already_joined") {
-      return {
-        ok: true,
-        alreadyJoined: true,
-        profileId: String(checked.row?._id),
-        displayName: checked.member?.displayName,
-      };
-    }
-    const row = checked.row as any;
-    if (row.memberStatus === "pending_review" || row.memberStatus === "needs_review") {
-      await applyMemberVerificationAction(ctx, { profileId: row._id }, "verified_member", {
-        label: "PakLoginPakIntern",
-      });
-    }
-    await writeAudit(ctx, {
-      dedupeKey: args.idempotencyKey,
-      eventType: "member.join_auto_approved",
-      memberId: String(row._id),
-      phoneMasked: maskPhone(args.phoneNormalized),
-      decision: "approved",
-      reason: "WhatsApp membership request telah disetujui dan website disinkronkan.",
-      metadata: { groupId: short(args.groupId, "groupId") },
-    });
-    return {
-      ok: true,
-      profileId: String(row._id),
-      displayName: clean(row.displayName || row.whatsappName, "Member").slice(0, 100),
-      memberStatus: "verified_member",
-    };
+    // Website state cannot prove that WhatsApp admission succeeded. The
+    // bridge must call syncJoined only after it observes actual membership.
+    return { ok: false, decision: "awaiting_group_membership" };
   },
 });
 
@@ -405,6 +378,8 @@ export const _syncJoined = internalMutation({
       alreadyJoined: checked.result === "already_joined",
       profileId: String(row._id),
       displayName: clean(row.displayName || row.whatsappName, "Member").slice(0, 100),
+      mlbbId: row.mlbbId ?? row.mobileLegendId ?? null,
+      mlbbServer: row.mlbbServerId ?? row.mlbbServer ?? null,
     };
   },
 });
@@ -434,7 +409,12 @@ export const _syncNeedsReview = internalMutation({
     if (rows.length === 0) return { ok: false, decision: "unknown_phone" };
     if (rows.length !== 1) return { ok: false, decision: "duplicate_block" };
     const row = rows[0] as any;
-    if (row.memberStatus === "rejected" || row.memberStatus === "banned" || row.moderationStatus === "blocked") {
+    if (
+      row.memberStatus === "rejected" ||
+      row.memberStatus === "banned" ||
+      row.moderationStatus === "blocked" ||
+      row.moderationStatus === "security_review"
+    ) {
       return { ok: false, decision: "manual_review" };
     }
     if (row.memberStatus !== "pending_review") {

@@ -73,9 +73,9 @@ describe("Hermes onboarding contract", () => {
         groupId: "120363404273588697@g.us",
         idempotencyKey: "join-approved:test-1",
       });
-      expect(synced).toMatchObject({ ok: true, memberStatus: "verified_member" });
+      expect(synced).toMatchObject({ ok: false, decision: "awaiting_group_membership" });
       const afterApproval = await clean.run((ctx) => ctx.db.get(profileId));
-      expect(afterApproval?.memberStatus).toBe("verified_member");
+      expect(afterApproval?.memberStatus).toBe("pending_review");
       expect(afterApproval?.alreadyJoinedCommunityGroup).toBe("no");
 
       const joined = await clean.action(anyApi.hermesOnboarding.syncJoined, {

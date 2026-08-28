@@ -368,6 +368,8 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
   const health = snapshot.agent?.opsHealth;
   const observability = snapshot.observability ?? emptyOpsObservability();
   const reconciliation = health?.reconciliation;
+  const welcomeGuard = health?.welcomeGuard;
+  const communitySummary = health?.communitySummary;
   const reconciliationNeedsAttention = reconciliation
     ? (reconciliation.unknownJoinRequest ?? 0)
       + (reconciliation.phoneMismatch ?? 0)
@@ -415,6 +417,20 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
         <HealthRow label="WhatsApp identity match" value={health?.whatsappIdentityMatch} trueText="Yes" falseText="No" />
         <MetaItem label="Private DM pipeline" value={health?.dmPipelineStatus ?? "Unknown"} />
       </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetaItem label="Welcome Guard" value={welcomeGuard?.status ?? "Unknown"} />
+        <HealthRow label="Welcome listener" value={welcomeGuard?.listenerRegistered} trueText="Registered" falseText="Disabled" />
+        <MetaItem label="Last welcome event" value={welcomeGuard?.lastEventAt ? formatRelativeTime(welcomeGuard.lastEventAt) : "Never"} />
+        <MetaItem label="Last welcome sent" value={welcomeGuard?.lastWelcomeSentAt ? formatRelativeTime(welcomeGuard.lastWelcomeSentAt) : "Never"} />
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetaItem label="Community Summary Worker" value={communitySummary?.status ?? "Unknown"} />
+        <MetaItem label="Summary timezone" value={communitySummary?.timezone ?? "Unknown"} />
+        <MetaItem label="Last summary generated" value={communitySummary?.lastGeneratedAt ? formatRelativeTime(communitySummary.lastGeneratedAt) : "Never"} />
+        <MetaItem label="Last summary delivered" value={communitySummary?.lastDeliveredAt ? formatRelativeTime(communitySummary.lastDeliveredAt) : "Never"} />
+        <MetaItem label="Next summary run" value={communitySummary?.nextRunAt ? formatRelativeTime(communitySummary.nextRunAt) : "Unknown"} />
+        <MetaItem label="Summary delivery error" value={communitySummary?.lastDeliveryError ?? "None"} />
+      </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Never"} />)}
       </div>
@@ -456,6 +472,8 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
           <MetricTile label="Remaining" value={reconciliation?.remaining ?? 0} />
           <MetricTile label="Would Update" value={reconciliation?.wouldUpdate ?? 0} />
           <MetricTile label="Updated" value={reconciliation?.updated ?? 0} />
+          <MetricTile label="Unauthorized Removed" value={reconciliation?.removed ?? 0} />
+          <MetricTile label="Privileged Excluded" value={reconciliation?.privilegedExcluded ?? 0} />
           <MetricTile label="Held" value={reconciliation?.held ?? 0} />
           <MetricTile label="Errors" value={reconciliation?.errors ?? 0} />
         </div>
