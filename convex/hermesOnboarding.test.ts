@@ -86,7 +86,12 @@ describe("Hermes onboarding contract", () => {
       });
       expect(joined).toMatchObject({ ok: true });
       const afterJoin = await clean.run((ctx) => ctx.db.get(profileId));
-      expect(afterJoin?.alreadyJoinedCommunityGroup).toBe("yes");
+      expect(afterJoin).toMatchObject({
+        alreadyJoinedCommunityGroup: "yes",
+        whatsappReconciliationState: "VERIFIED",
+        whatsappMembershipProofAt: expect.any(Number),
+        whatsappMembershipProofSource: "hermes_group_presence",
+      });
 
       const auditArgs = {
         secret: SECRET,
@@ -126,7 +131,11 @@ describe("Hermes onboarding contract", () => {
         idempotencyKey: "reconcile-needs-review-1",
       })).resolves.toMatchObject({ ok: true, memberStatus: "needs_review" });
       const row = await t.run((ctx) => ctx.db.get(profileId));
-      expect(row?.memberStatus).toBe("needs_review");
+      expect(row).toMatchObject({
+        memberStatus: "needs_review",
+        whatsappReconciliationState: "ABSENT",
+        whatsappReconciliationLastCheckedAt: expect.any(Number),
+      });
 
       await expect(t.action(anyApi.hermesOnboarding.syncNeedsReview, {
         secret: SECRET,
@@ -166,6 +175,36 @@ describe("Hermes onboarding contract", () => {
       const row = await t.run((ctx) => ctx.db.get(profileId));
       expect(row?.memberStatus).toBe("verified_member");
       expect(row?.alreadyJoinedCommunityGroup).toBe("yes");
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
+
+  it("exposes verified profile updates waiting for WhatsApp reconciliation", async () => {
+    const t = createTest();
+    const profileId = await seedProfile(t, "08123456789", "ProfileUpdate");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(profileId, {
+        memberStatus: "verified_member",
+        alreadyJoinedCommunityGroup: "yes",
+        whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+      });
+    });
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(
+        t.action(anyApi.hermesOnboarding.listInvitationCandidates, { secret: SECRET }),
+      ).resolves.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            profileId: String(profileId),
+            memberStatus: "verified_member",
+            reconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+          }),
+        ]),
+      );
     } finally {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;

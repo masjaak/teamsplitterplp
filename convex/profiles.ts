@@ -11,7 +11,7 @@
 //   - Convex derives the current Clerk user from ctx.auth.getUserIdentity().
 
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getCommunityFitFlags, type MaritalStatus } from "../src/lib/onboarding-eligibility";
 import { resolveMlbbIdentity } from "../src/lib/mlbb-identity";
@@ -102,6 +102,15 @@ type ProfileDoc = {
   hasChildren?: boolean;
   discoverySource?: string;
   memberStatus?: MemberStatus;
+  whatsappReconciliationState?:
+    | "WAITING_WHATSAPP_RECONCILIATION"
+    | "VERIFIED"
+    | "ABSENT";
+  whatsappReconciliationRequestedAt?: number;
+  whatsappReconciliationLastCheckedAt?: number;
+  whatsappReconciliationReason?: string;
+  whatsappMembershipProofAt?: number;
+  whatsappMembershipProofSource?: "hermes_group_presence";
   needsReviewReason?: string;
   rejectedReason?: string;
   bannedReason?: string;
@@ -151,12 +160,55 @@ async function notifyAdminPendingReview(
   return result;
 }
 
-async function hasConfirmedCommunityInviteJoinClaim(ctx: MutationCtx, profileId: Id<"profiles">) {
-  const claims = await ctx.db
-    .query("communityInviteJoinClaims")
-    .withIndex("by_profile_updatedAt", (q) => q.eq("profileId", profileId))
+const WAITING_WHATSAPP_RECONCILIATION = "WAITING_WHATSAPP_RECONCILIATION" as const;
+
+function waitingReconciliationPatch(now: number, reason: string) {
+  return {
+    whatsappReconciliationState: WAITING_WHATSAPP_RECONCILIATION,
+    whatsappReconciliationRequestedAt: now,
+    whatsappReconciliationLastCheckedAt: undefined,
+    whatsappReconciliationReason: reason,
+    whatsappMembershipProofAt: undefined,
+    whatsappMembershipProofSource: undefined,
+  };
+}
+
+export async function enqueueWhatsAppReconciliation(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+  reason: string,
+  now = Date.now(),
+) {
+  await ctx.db.patch(profileId, waitingReconciliationPatch(now, reason));
+}
+
+function hasVerifiedMembershipProof(profile: ProfileDoc) {
+  return (
+    profile.whatsappReconciliationState === "VERIFIED" &&
+    typeof profile.whatsappMembershipProofAt === "number" &&
+    profile.whatsappMembershipProofSource === "hermes_group_presence"
+  );
+}
+
+export async function isPrivilegedClerkUser(
+  ctx: MutationCtx | QueryCtx,
+  clerkUserId: string,
+) {
+  const cleanId = clerkUserId.trim();
+  if (!cleanId) return false;
+  const rows = await ctx.db
+    .query("adminAccess")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", cleanId))
     .collect();
-  return claims.some((claim) => claim.status === "confirmed");
+  return rows.some(
+    (row) => row.status === "active" && (row.role === "admin" || row.role === "superadmin"),
+  );
+}
+
+async function assertMemberAutomationTarget(ctx: MutationCtx, profile: ProfileDoc) {
+  if (await isPrivilegedClerkUser(ctx, profile.clerkUserId)) {
+    throw new ConvexError("Akun admin tidak diproses sebagai member.");
+  }
 }
 
 type SignedUserDoc = {
@@ -1613,6 +1665,9 @@ export const createProfile = mutation({
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    if (await isPrivilegedClerkUser(ctx, clerkUserId)) {
+      throw new ConvexError("Akun admin tidak diproses sebagai member.");
+    }
 
     if (args.notificationConsent !== true) {
       throw new ConvexError("Consent notifikasi wajib dicentang.");
@@ -1677,6 +1732,7 @@ export const createProfile = mutation({
       hasChildren: profileInput.hasChildren,
       discoverySource: profileInput.discoverySource,
       memberStatus: "pending_review",
+      ...waitingReconciliationPatch(now, "profile_completed"),
       submittedAt: now,
       participationStatus: "active",
       allowNotifications: args.allowNotifications ?? true,
@@ -1738,6 +1794,9 @@ export const submitOnboarding = mutation({
   },
   handler: async (ctx, args) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    if (await isPrivilegedClerkUser(ctx, clerkUserId)) {
+      throw new ConvexError("Akun admin tidak diproses sebagai member.");
+    }
     const row = (await ctx.db
       .query("profiles")
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
@@ -1795,6 +1854,7 @@ export const submitOnboarding = mutation({
         hasChildren: profileInput.hasChildren,
         discoverySource: profileInput.discoverySource,
         memberStatus: "pending_review",
+        ...waitingReconciliationPatch(now, "profile_completed"),
         submittedAt: now,
         participationStatus: "active",
         allowNotifications: args.allowNotifications ?? true,
@@ -1815,13 +1875,7 @@ export const submitOnboarding = mutation({
       return { ok: true, memberStatus: "pending_review", profileId: id };
     }
 
-    const groupMembershipConfirmed = await hasConfirmedCommunityInviteJoinClaim(
-      ctx,
-      row._id as Id<"profiles">,
-    );
-    const alreadyJoinedCommunityGroup = groupMembershipConfirmed
-      ? "yes"
-      : profileInput.alreadyJoinedCommunityGroup;
+    const alreadyJoinedCommunityGroup = profileInput.alreadyJoinedCommunityGroup;
 
     if (profileInput.ingameNickname !== row.ingameNickname) {
       const clash = await ctx.db
@@ -1916,6 +1970,7 @@ export const submitOnboarding = mutation({
         ? { discoverySource: profileInput.discoverySource }
         : {}),
       memberStatus: nextStatus,
+      ...waitingReconciliationPatch(now, "profile_updated"),
       submittedAt: now,
       needsReviewReason: undefined,
       rejectedReason: undefined,
@@ -1990,6 +2045,9 @@ export const updateProfile = mutation({
   },
   handler: async (ctx, { patch }) => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    if (await isPrivilegedClerkUser(ctx, clerkUserId)) {
+      throw new ConvexError("Akun admin tidak diproses sebagai member.");
+    }
 
     const row = await ctx.db
       .query("profiles")
@@ -2011,12 +2069,7 @@ export const updateProfile = mutation({
       currentRank:
         patch.currentRank ?? (patch.currentRankStars !== undefined ? row.currentRank : undefined),
     });
-    const groupMembershipConfirmed =
-      patch.alreadyJoinedCommunityGroup !== undefined &&
-      (await hasConfirmedCommunityInviteJoinClaim(ctx, row._id as Id<"profiles">));
-    const alreadyJoinedCommunityGroup = groupMembershipConfirmed
-      ? "yes"
-      : cleanPatch.alreadyJoinedCommunityGroup;
+    const alreadyJoinedCommunityGroup = cleanPatch.alreadyJoinedCommunityGroup;
     assertDistinctRoles(
       cleanPatch.mainRole ?? row.mainRole,
       patch.secondaryRole !== undefined ? cleanPatch.secondaryRole : row.secondaryRole,
@@ -2132,6 +2185,7 @@ export const updateProfile = mutation({
     };
     if (hasCompleteVerificationSubmission(mergedRow)) {
       updates.memberStatus = "pending_review";
+      Object.assign(updates, waitingReconciliationPatch(now, "profile_updated"));
       updates.submittedAt = now;
       updates.needsReviewReason = undefined;
       updates.rejectedReason = undefined;
@@ -2209,10 +2263,10 @@ export const approveProfileUpdateRequest = mutation({
 
     const now = Date.now();
     const approvalPatch = buildProfileUpdateApprovalPatch({ request, now });
-    if (await hasConfirmedCommunityInviteJoinClaim(ctx, profile._id as Id<"profiles">)) {
-      approvalPatch.alreadyJoinedCommunityGroup = "yes";
-    }
-    await ctx.db.patch(profile._id as never, approvalPatch);
+    await ctx.db.patch(profile._id as never, {
+      ...approvalPatch,
+      ...waitingReconciliationPatch(now, "profile_update_approved"),
+    });
     await ctx.db.patch(args.requestId, {
       status: "approved",
       reviewedAt: now,
@@ -2287,6 +2341,7 @@ export const updateMemberVerificationStatus = mutation({
     const admin = await requireAdmin(ctx, args.adminToken);
     const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
     if (!row) throw new ConvexError("Profil tidak ditemukan.");
+    await assertMemberAutomationTarget(ctx, row);
     const nextStatus = validateMemberStatus(args.status);
     const beforeStatus = classifyMemberVerificationRow(row).bucket;
     const currentStatus = storedMemberStatus(row);
@@ -2313,6 +2368,9 @@ export const updateMemberVerificationStatus = mutation({
       updatedAt: now,
     };
     if (nextStatus === "verified_member") {
+      if (!hasVerifiedMembershipProof(row)) {
+        throw new ConvexError("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+      }
       patch.approvedAt = now;
       patch.approvedBy = admin.label ?? "Admin PLP";
       patch.needsReviewReason = undefined;
@@ -2417,6 +2475,7 @@ export async function applyMemberVerificationAction(
 ) {
   const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
   if (!row) throw new ConvexError("Profil tidak ditemukan.");
+  await assertMemberAutomationTarget(ctx, row);
   const beforeStatus = classifyMemberVerificationRow(row).bucket;
   const currentStatus = storedMemberStatus(row);
   if (beforeStatus === nextStatus) {
@@ -2440,6 +2499,9 @@ export async function applyMemberVerificationAction(
   }
   if (nextStatus === "verified_member" && !hasCompleteVerificationSubmission(row)) {
     throw new ConvexError("Profil belum lengkap. Lengkapi data verifikasi dulu sebelum approve.");
+  }
+  if (nextStatus === "verified_member" && !hasVerifiedMembershipProof(row)) {
+    throw new ConvexError("Keanggotaan WhatsApp belum dibuktikan Hermes.");
   }
 
   const now = Date.now();
@@ -2554,12 +2616,15 @@ export const bulkVerifyExistingProfiles = mutation({
     let skippedBlockedCount = 0;
     let skippedIncompleteCount = 0;
     let skippedAlreadyStatusedCount = 0;
+    let skippedPrivilegedCount = 0;
 
     for (const row of rows) {
       if (row.memberStatus) {
         skippedAlreadyStatusedCount += 1;
       } else if (row.moderationStatus === "blocked") {
         skippedBlockedCount += 1;
+      } else if (await isPrivilegedClerkUser(ctx, row.clerkUserId)) {
+        skippedPrivilegedCount += 1;
       } else if (isTrustedExistingMemberProfile(row)) {
         eligible.push(row);
       } else {
@@ -2600,6 +2665,7 @@ export const bulkVerifyExistingProfiles = mutation({
       skippedBlockedCount,
       skippedIncompleteCount,
       skippedAlreadyStatusedCount,
+      skippedPrivilegedCount,
       affectedProfileIds,
       eligible: eligible.length,
       processed: selected.length,

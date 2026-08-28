@@ -13,7 +13,12 @@ import {
   notificationIsExpired,
   resolveAdminOperationalNotifications,
 } from "./notifications";
-import { applyMemberVerificationAction, hasCompleteVerificationSubmission } from "./profiles";
+import {
+  applyMemberVerificationAction,
+  enqueueWhatsAppReconciliation,
+  hasCompleteVerificationSubmission,
+  isPrivilegedClerkUser,
+} from "./profiles";
 
 export const JOIN_CLAIM_STATUSES = ["pending", "confirmed", "rejected"] as const;
 export type JoinClaimStatus = (typeof JOIN_CLAIM_STATUSES)[number];
@@ -152,6 +157,7 @@ async function currentClaimContext(
   ) {
     return null;
   }
+  if (await isPrivilegedClerkUser(ctx, profile.clerkUserId)) return null;
   const recipient = await ctx.db
     .query("notificationCampaignRecipients")
     .withIndex("by_notificationId", (q) => q.eq("notificationId", notificationId))
@@ -281,6 +287,9 @@ export const submitMyJoinClaim = mutation({
     const existing = await getClaimForRecipient(ctx, current.recipient._id);
     if (existing) {
       if (statusOf(existing) === "pending" || statusOf(existing) === "confirmed") {
+        if (current.profile.memberStatus !== "verified_member") {
+          await enqueueWhatsAppReconciliation(ctx, current.profile._id, "join_claim_submitted");
+        }
         return claimProjection(existing);
       }
       const now = Date.now();
@@ -301,6 +310,7 @@ export const submitMyJoinClaim = mutation({
         updatedAt: now,
       };
       await ctx.db.patch(existing._id, next);
+      await enqueueWhatsAppReconciliation(ctx, current.profile._id, "join_claim_submitted", now);
       const updated = (await ctx.db.get(existing._id))!;
       await appendClaimAudit(ctx, updated, "resubmitted", "member", "Member");
       await notifyAdminNewJoinClaim(ctx, updated, current.profile);
@@ -321,6 +331,7 @@ export const submitMyJoinClaim = mutation({
       updatedAt: now,
     });
     const claim = (await ctx.db.get(claimId))!;
+    await enqueueWhatsAppReconciliation(ctx, current.profile._id, "join_claim_submitted", now);
     await appendClaimAudit(ctx, claim, "submitted", "member", "Member");
     await notifyAdminNewJoinClaim(ctx, claim, current.profile);
     return claimProjection(claim);
@@ -586,6 +597,9 @@ export const confirmJoinClaim = mutation({
       if (profile.alreadyJoinedCommunityGroup !== "yes") {
         await ctx.db.patch(profile._id, { alreadyJoinedCommunityGroup: "yes", updatedAt: Date.now() });
       }
+      if (profile.memberStatus !== "verified_member") {
+        await enqueueWhatsAppReconciliation(ctx, profile._id, "join_claim_confirmed");
+      }
       return claimProjection(claim);
     }
     if (statusOf(claim) !== "pending" || !joinClaimCanTransition("pending", "confirmed")) {
@@ -601,6 +615,7 @@ export const confirmJoinClaim = mutation({
       updatedAt: now,
     });
     await ctx.db.patch(profile._id, { alreadyJoinedCommunityGroup: "yes", updatedAt: now });
+    await enqueueWhatsAppReconciliation(ctx, profile._id, "join_claim_confirmed", now);
     const updated = (await ctx.db.get(claim._id))!;
     await appendClaimAudit(ctx, updated, "confirmed", "admin", admin.label);
     await resolveAdminOperationalNotifications(ctx, {

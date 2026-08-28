@@ -139,6 +139,15 @@ describe("Hermes Ops Convex contract", () => {
 
     expect(snapshot.agent).toBeNull();
     expect(snapshot.runtimeHealth).toBe("unknown");
+    expect(snapshot.webSystem).toMatchObject({
+      status: "Operational",
+      needsReviewCount: 0,
+      eligibleForWebInvitation: 0,
+      invitedToday: 0,
+      waitingForWhatsAppVerification: 0,
+      joinClaims: 0,
+      invitationJob: { batchLimit: 10 },
+    });
     expect(snapshot.features).toHaveLength(HERMES_FEATURE_REGISTRY.length);
     expect(
       snapshot.features.find((feature) => feature.featureKey === "tournament_write"),

@@ -919,6 +919,20 @@ export default defineSchema({
         v.literal("banned"),
       ),
     ),
+    // Internal queue/proof state. It never replaces the public memberStatus:
+    // profiles wait here until Hermes can provide current group evidence.
+    whatsappReconciliationState: v.optional(
+      v.union(
+        v.literal("WAITING_WHATSAPP_RECONCILIATION"),
+        v.literal("VERIFIED"),
+        v.literal("ABSENT"),
+      ),
+    ),
+    whatsappReconciliationRequestedAt: v.optional(v.number()),
+    whatsappReconciliationLastCheckedAt: v.optional(v.number()),
+    whatsappReconciliationReason: v.optional(v.string()),
+    whatsappMembershipProofAt: v.optional(v.number()),
+    whatsappMembershipProofSource: v.optional(v.literal("hermes_group_presence")),
     needsReviewReason: v.optional(v.string()),
     rejectedReason: v.optional(v.string()),
     bannedReason: v.optional(v.string()),
@@ -1577,6 +1591,9 @@ export default defineSchema({
       v.union(v.literal("controlled_allowlist"), v.literal("admin_selected")),
     ),
     maxRecipients: v.optional(v.number()),
+    lastWebAutomationRunAt: v.optional(v.number()),
+    lastWebAutomationCampaignId: v.optional(v.id("notificationCampaigns")),
+    lastWebAutomationResult: v.optional(v.string()),
     updatedBy: v.string(),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),

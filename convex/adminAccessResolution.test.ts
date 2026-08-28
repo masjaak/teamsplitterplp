@@ -91,4 +91,33 @@ describe("canonical admin access resolution", () => {
       }),
     ).rejects.toThrow("Akses admin ditolak.");
   });
+
+  it("does not resolve a session for a disabled Superadmin access row", async () => {
+    const t = createTest();
+    const { adminId } = await seedAdmin(t, SESSION_TOKEN);
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId,
+        role: "superadmin",
+        status: "active",
+        permissions: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      const access = await ctx.db
+        .query("adminAccess")
+        .withIndex("by_adminId", (q) => q.eq("adminId", adminId))
+        .unique();
+      await ctx.db.patch(access!._id, { status: "disabled" });
+    });
+
+    await expect(
+      t.query(anyApi.auth.getCurrentAdmin, { adminToken: SESSION_TOKEN }),
+    ).resolves.toBeNull();
+    await expect(
+      t.query(anyApi.auth.getCurrentAdminAccess, { adminToken: SESSION_TOKEN }),
+    ).resolves.toBeNull();
+  });
 });

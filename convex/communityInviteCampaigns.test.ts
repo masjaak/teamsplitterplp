@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { createTestSuperadmin } from "./test_admin_helpers";
 import { convexModules } from "./test.setup";
+import { resolveWebInvitationBatchLimit } from "./communityInviteCampaigns";
 
 const ADMIN_TOKEN = "community-invite-admin-token";
 const INVITE_URL = "https://chat.whatsapp.com/AbCdEf123456";
@@ -115,6 +116,13 @@ async function createReadyCampaign(
 }
 
 describe("community invite campaigns", () => {
+  it("keeps the web invitation batch bounded at ten", () => {
+    expect(resolveWebInvitationBatchLimit()).toBe(10);
+    expect(resolveWebInvitationBatchLimit("2")).toBe(2);
+    expect(resolveWebInvitationBatchLimit("500")).toBe(10);
+    expect(resolveWebInvitationBatchLimit("0")).toBe(10);
+  });
+
   it("uses admin-selected and a maximum of 500 when settings are absent", async () => {
     const t = createTest();
     await seedAdmin(t);
@@ -184,6 +192,114 @@ describe("community invite campaigns", () => {
         maxRecipients: 201,
       }),
     ).resolves.toMatchObject({ maxRecipients: 201 });
+  });
+
+  it("runs the noon web invitation flow while WhatsApp is unavailable and is idempotent", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const eligibleIds = await seedNeedsReviewProfiles(t, [
+      "noon-eligible-1",
+      "noon-eligible-2",
+      "noon-eligible-3",
+    ]);
+    const verifiedId = await seedNeedsReviewProfile(t, "noon-verified", "verified_member");
+    const rejectedId = await seedNeedsReviewProfile(t, "noon-rejected", "rejected");
+    const bannedId = await seedNeedsReviewProfile(t, "noon-banned", "banned");
+    const duplicateIds = await seedNeedsReviewProfiles(t, ["noon-duplicate-1", "noon-duplicate-2"]);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(verifiedId, { alreadyJoinedCommunityGroup: "no" });
+      await ctx.db.patch(duplicateIds[0], { whatsappName: "08123456789" });
+      await ctx.db.patch(duplicateIds[1], { whatsappName: "+628123456789" });
+      await ctx.db.insert("hermesAgents", {
+        agentId: "plp-hermes",
+        name: "Paused worker",
+        environment: "test",
+        whatsappConnected: false,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+    await createReadyCampaign(t, String(eligibleIds[0]), "manual-invite-template");
+
+    const previous = process.env.PLP_ONBOARDING_BATCH_LIMIT;
+    process.env.PLP_ONBOARDING_BATCH_LIMIT = "2";
+    try {
+      const first = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      expect(first).toMatchObject({ created: true, queued: true, batchLimit: 2 });
+      const repeated = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      expect(repeated).toMatchObject({ created: false, campaignId: first.campaignId });
+
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+        campaignId: first.campaignId,
+        batchToken: 1,
+      });
+      const state = await t.run(async (ctx) => ({
+        campaign: await ctx.db.get(first.campaignId),
+        recipients: await ctx.db
+          .query("notificationCampaignRecipients")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", first.campaignId))
+          .collect(),
+        notifications: await ctx.db.query("userNotifications").collect(),
+        profiles: await Promise.all([
+          ...eligibleIds.map((id) => ctx.db.get(id)),
+          ctx.db.get(verifiedId),
+          ctx.db.get(rejectedId),
+          ctx.db.get(bannedId),
+          ...duplicateIds.map((id) => ctx.db.get(id)),
+        ]),
+        campaigns: await ctx.db.query("notificationCampaigns").collect(),
+      }));
+      expect(state.campaign).toMatchObject({ status: "completed", inboxCreatedCount: 2 });
+      expect(state.recipients.filter((row) => row.processingState === "inbox_created")).toHaveLength(2);
+      expect(state.notifications.filter((row) => row.type === "community_invite")).toHaveLength(2);
+      expect(state.profiles.map((profile) => profile?.memberStatus)).toEqual([
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "verified_member",
+        "rejected",
+        "banned",
+        "needs_review",
+        "needs_review",
+      ]);
+      expect(state.campaigns.filter((campaign) => campaign.idempotencyKey.startsWith("web-community-invite:"))).toHaveLength(1);
+    } finally {
+      if (previous === undefined) delete process.env.PLP_ONBOARDING_BATCH_LIMIT;
+      else process.env.PLP_ONBOARDING_BATCH_LIMIT = previous;
+    }
+  });
+
+  it("keeps manual and noon invitations on the same Inbox campaign lifecycle", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const manualProfileId = await seedNeedsReviewProfile(t, "parity-manual");
+    await seedNeedsReviewProfile(t, "parity-scheduled");
+    const manual = await createReadyCampaign(t, String(manualProfileId), "manual-parity");
+
+    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+      adminToken: ADMIN_TOKEN,
+      campaignId: manual.campaignId,
+    });
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: manual.campaignId,
+      batchToken: 1,
+    });
+    const scheduled = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+      campaignId: scheduled.campaignId,
+      batchToken: 1,
+    });
+
+    const state = await t.run(async (ctx) => ({
+      manual: await ctx.db.get(manual.campaignId),
+      scheduled: scheduled.campaignId ? await ctx.db.get(scheduled.campaignId) : null,
+      invites: (await ctx.db.query("userNotifications").collect()).filter(
+        (row) => row.type === "community_invite",
+      ),
+    }));
+    expect(state.manual).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
+    expect(state.scheduled).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
+    expect(state.invites).toHaveLength(2);
   });
 
   it("normalizes a legacy zero maximum so an admin-selected Inbox campaign can proceed", async () => {

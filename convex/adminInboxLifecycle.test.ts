@@ -79,6 +79,13 @@ async function submitMember(
     anyApi.profiles.submitOnboarding,
     onboardingArgs(displayName, clerkUserId),
   );
+  await t.run((ctx) =>
+    ctx.db.patch(result.profileId, {
+      whatsappReconciliationState: "VERIFIED",
+      whatsappMembershipProofAt: Date.now(),
+      whatsappMembershipProofSource: "hermes_group_presence",
+    }),
+  );
   return result.profileId;
 }
 
@@ -106,6 +113,24 @@ async function adminRows(
 }
 
 describe("Admin Inbox lifecycle", () => {
+  it("queues profile completion without treating it as WhatsApp proof", async () => {
+    const t = createTest();
+    await seedAdmin(t, ADMIN_TOKEN, "review-admin");
+
+    const { profileId } = await asMember(t, "offline-member").mutation(
+      anyApi.profiles.submitOnboarding,
+      onboardingArgs("Offline Member", "offline-member"),
+    );
+
+    expect(await t.run((ctx) => ctx.db.get(profileId))).toMatchObject({
+      memberStatus: "pending_review",
+      whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+    });
+    expect(
+      (await t.run((ctx) => ctx.db.get(profileId)))?.whatsappMembershipProofAt,
+    ).toBeUndefined();
+  });
+
   // State machine:
   //   unread + unresolved -> read + unresolved (admin opens it)
   //   unread + unresolved -> unread + resolved (workflow completes first)

@@ -111,7 +111,10 @@ describe("Inbox Stage 3 join claim contract", () => {
 
     expect(first).toMatchObject({ status: "pending", attemptCount: 1 });
     expect(repeated).toEqual(first);
-    expect((await t.run((ctx) => ctx.db.get(invite.profileId)))?.memberStatus).toBe("needs_review");
+    expect(await t.run((ctx) => ctx.db.get(invite.profileId))).toMatchObject({
+      memberStatus: "needs_review",
+      whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+    });
     const outbox = await t.run((ctx) => ctx.db.query("hermesOutboundEvents").collect());
     expect(outbox).toHaveLength(1);
     expect(outbox[0]).toMatchObject({ eventType: "join_claim_pending", status: "pending" });
@@ -185,7 +188,7 @@ describe("Inbox Stage 3 join claim contract", () => {
     ).toMatchObject({ type: "verification", actionType: "open_inbox" });
   });
 
-  it("keeps group membership joined on repeated confirmation without changing profile verification", async () => {
+  it("keeps the claim confirmed on repeated confirmation without changing profile verification", async () => {
     const t = createTest();
     const invite = await seedClaimableInvite(t);
     await asUser(t, "join-claim-owner").mutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim, {
@@ -212,8 +215,8 @@ describe("Inbox Stage 3 join claim contract", () => {
       notifications: await ctx.db.query("userNotifications").collect(),
     }));
     expect(state.profile).toMatchObject({
-      alreadyJoinedCommunityGroup: "yes",
       memberStatus: "needs_review",
+      whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
     });
     expect(state.claimAudit.map((row) => row.action)).toEqual(["submitted", "confirmed"]);
     expect(state.notifications).toHaveLength(3);
@@ -229,7 +232,7 @@ describe("Inbox Stage 3 join claim contract", () => {
     ).rejects.toThrow("Undangan sudah tidak aktif.");
   });
 
-  it("does not let member profile writes undo confirmed group membership", async () => {
+  it("does not turn a confirmed claim into membership proof", async () => {
     const t = createTest();
     const invite = await seedClaimableInvite(t);
     await asUser(t, "join-claim-owner").mutation(anyApi.communityInviteJoinClaims.submitMyJoinClaim, {
@@ -249,7 +252,11 @@ describe("Inbox Stage 3 join claim contract", () => {
       clerkUserId: "join-claim-owner",
       patch: { alreadyJoinedCommunityGroup: "no" },
     });
-    expect((await t.run((ctx) => ctx.db.get(invite.profileId)))?.alreadyJoinedCommunityGroup).toBe("yes");
+    expect(await t.run((ctx) => ctx.db.get(invite.profileId))).toMatchObject({
+      memberStatus: "pending_review",
+      alreadyJoinedCommunityGroup: "no",
+      whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+    });
   });
 
   it("requires a safe rejection note and retains the claim after its source notification is purged", async () => {

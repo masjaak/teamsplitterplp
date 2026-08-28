@@ -134,6 +134,21 @@ export type HermesOpsSnapshot = {
   } | null;
   runtimeHealth: HermesRuntimeHealth;
   heartbeatAgeMs: number | null;
+  webSystem: {
+    status: "Operational";
+    needsReviewCount: number;
+    eligibleForWebInvitation: number;
+    invitedToday: number;
+    waitingForWhatsAppVerification: number;
+    joinClaims: number;
+    invitationJob: {
+      lastRunAt: number | null;
+      nextRunAt: number;
+      lastResult: string | null;
+      campaignStatus: string | null;
+      batchLimit: number;
+    };
+  };
   features: HermesOpsFeature[];
   events: Array<{
     eventType: string;

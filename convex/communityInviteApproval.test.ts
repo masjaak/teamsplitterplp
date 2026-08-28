@@ -102,10 +102,38 @@ async function confirmClaim(t: ReturnType<typeof createTest>, invite: Awaited<Re
     adminToken: ADMIN_TOKEN,
     claimId: claim!._id,
   });
+  await t.run((ctx) =>
+    ctx.db.patch(invite.profileId, {
+      whatsappReconciliationState: "VERIFIED",
+      whatsappMembershipProofAt: Date.now(),
+      whatsappMembershipProofSource: "hermes_group_presence",
+    }),
+  );
   return claim!._id;
 }
 
 describe("Inbox Stage 4 approval handoff", () => {
+  it("does not approve a confirmed claim without actual WhatsApp evidence", async () => {
+    const t = createTest();
+    const invite = await seedInvite(t);
+    const claimId = await confirmClaim(t, invite);
+    await t.run((ctx) =>
+      ctx.db.patch(invite.profileId, {
+        whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION",
+        whatsappMembershipProofAt: undefined,
+        whatsappMembershipProofSource: undefined,
+      }),
+    );
+
+    await expect(
+      t.mutation(anyApi.communityInviteJoinClaims.approveMemberFromJoinClaim, {
+        adminToken: ADMIN_TOKEN,
+        claimId,
+      }),
+    ).rejects.toThrow("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+    expect((await t.run((ctx) => ctx.db.get(invite.profileId)))?.memberStatus).toBe("needs_review");
+  });
+
   it("requires explicit admin approval after confirmation and projects canonical user approval", async () => {
     const t = createTest();
     const invite = await seedInvite(t);

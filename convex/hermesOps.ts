@@ -1,5 +1,13 @@
 import { ConvexError, v } from "convex/values";
-import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin, requireAdminCapability } from "./admin_auth";
@@ -10,6 +18,7 @@ import {
   getHermesRuntimeHealth,
   resolveHermesFeatureState,
 } from "./hermesOpsModel";
+import { evaluateCommunityInviteRecipient } from "./communityInvites";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -1046,6 +1055,114 @@ export const enqueueControlledTest = action({
   },
 });
 
+function normalizeOpsPhone(value: unknown): string | null {
+  let digits = String(value ?? "").trim().replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  return /^62\d{8,13}$/.test(digits) ? digits : null;
+}
+
+async function hasActiveWebInvite(ctx: QueryCtx, profileId: Id<"profiles">) {
+  const recipients = await ctx.db
+    .query("notificationCampaignRecipients")
+    .withIndex("by_profile_createdAt", (q) => q.eq("profileId", profileId))
+    .order("desc")
+    .take(25);
+  const campaigns = await Promise.all(recipients.map((recipient) => ctx.db.get(recipient.campaignId)));
+  return campaigns.some(
+    (campaign) =>
+      campaign &&
+      campaign.type === "community_invite" &&
+      ["queued", "sending", "completed"].includes(campaign.status) &&
+      (campaign.expiresAt === undefined || campaign.expiresAt > Date.now()),
+  );
+}
+
+async function readWebSystem(ctx: QueryCtx, now: number) {
+  const todayStart = startOfJakartaDay(now);
+  const [needsReview, allProfiles, privilegedAccess, settings, todayCampaigns, pendingClaims] =
+    await Promise.all([
+      ctx.db
+        .query("profiles")
+        .withIndex("by_memberStatus", (q) => q.eq("memberStatus", "needs_review"))
+        .take(5_001),
+      ctx.db.query("profiles").take(5_001),
+      ctx.db
+        .query("adminAccess")
+        .withIndex("by_status", (q) => q.eq("status", "active"))
+        .collect(),
+      ctx.db
+        .query("communityInviteSettings")
+        .withIndex("by_key", (q) => q.eq("key", "community_invite"))
+        .unique(),
+      ctx.db
+        .query("notificationCampaigns")
+        .withIndex("by_createdAt", (q) => q.gte("createdAt", todayStart))
+        .order("desc")
+        .take(100),
+      ctx.db
+        .query("communityInviteJoinClaims")
+        .withIndex("by_status_claimedAt", (q) => q.eq("status", "pending"))
+        .take(5_001),
+    ]);
+  const privilegedIds = new Set(
+    privilegedAccess
+      .filter((row) => row.role === "admin" || row.role === "superadmin")
+      .map((row) => row.clerkUserId)
+      .filter(Boolean),
+  );
+  const ordinaryNeedsReview = needsReview.filter((profile) => !privilegedIds.has(profile.clerkUserId));
+  const phoneCounts = new Map<string, number>();
+  for (const profile of allProfiles) {
+    const phone = normalizeOpsPhone(profile.whatsappName);
+    if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) ?? 0) + 1);
+  }
+  let eligibleForWebInvitation = 0;
+  for (const profile of needsReview) {
+    if (privilegedIds.has(profile.clerkUserId)) continue;
+    const phone = normalizeOpsPhone(profile.whatsappName);
+    if (phone && (phoneCounts.get(phone) ?? 0) > 1) continue;
+    if (evaluateCommunityInviteRecipient(profile).status !== "eligible") continue;
+    if (!(await hasActiveWebInvite(ctx, profile._id))) eligibleForWebInvitation += 1;
+  }
+  let invitedToday = 0;
+  for (const campaign of todayCampaigns) {
+    if (campaign.type !== "community_invite") continue;
+    const recipients = await ctx.db
+      .query("notificationCampaignRecipients")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", campaign._id))
+      .take(5_001);
+    invitedToday += recipients.filter(
+      (recipient) => recipient.inboxCreatedAt !== undefined && recipient.inboxIdempotent !== true,
+    ).length;
+  }
+  const dailyCampaign = todayCampaigns.find((campaign) =>
+    campaign.idempotencyKey.startsWith("web-community-invite:"),
+  );
+  const lastRunAt = settings?.lastWebAutomationRunAt ?? dailyCampaign?.createdAt ?? null;
+  const nextRunBase = todayStart + 12 * 60 * 60 * 1000;
+  const nextRunAt = now < nextRunBase ? nextRunBase : nextRunBase + 24 * 60 * 60 * 1000;
+  return {
+    status: "Operational" as const,
+    needsReviewCount: ordinaryNeedsReview.length,
+    eligibleForWebInvitation,
+    invitedToday,
+    waitingForWhatsAppVerification: allProfiles.filter(
+      (profile) =>
+        !privilegedIds.has(profile.clerkUserId) &&
+        profile.whatsappReconciliationState === "WAITING_WHATSAPP_RECONCILIATION",
+    ).length,
+    joinClaims: pendingClaims.length,
+    invitationJob: {
+      lastRunAt,
+      nextRunAt,
+      lastResult: settings?.lastWebAutomationResult ?? dailyCampaign?.status ?? null,
+      campaignStatus: dailyCampaign?.status ?? null,
+      batchLimit: 10,
+    },
+  };
+}
+
 export const getOps = query({
   args: {
     adminToken: v.string(),
@@ -1121,6 +1238,7 @@ export const getOps = query({
         learningSuggestions: observability.learningSuggestions,
         responseQuality: observability.responseQuality,
       },
+      webSystem: await readWebSystem(ctx, now),
     };
   },
 });

@@ -6,6 +6,7 @@ import {
   applyMemberVerificationAction,
   classifyMemberVerificationRow,
   hasCompleteVerificationSubmission,
+  isPrivilegedClerkUser,
 } from "./profiles";
 import { isEligibleMaritalStatus } from "../src/lib/onboarding-eligibility";
 
@@ -108,6 +109,7 @@ function memberProjection(row: any, phoneNormalized: string) {
     accountDecision: accountDecision(row),
     complete: hasCompleteVerificationSubmission(row),
     alreadyJoined: row.alreadyJoinedCommunityGroup === "yes",
+    reconciliationState: row.whatsappReconciliationState ?? "WAITING_WHATSAPP_RECONCILIATION",
   };
 }
 
@@ -155,7 +157,19 @@ export const _listInvitationCandidates = internalQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("profiles").take(MAX_SCAN);
+    const privilegedClerkUserIds = new Set(
+      (
+        await ctx.db
+          .query("adminAccess")
+          .withIndex("by_status", (q) => q.eq("status", "active"))
+          .collect()
+      )
+        .filter((row) => row.role === "admin" || row.role === "superadmin")
+        .map((row) => row.clerkUserId)
+        .filter(Boolean),
+    );
     const entries = rows
+      .filter((row: any) => !privilegedClerkUserIds.has(row.clerkUserId))
       .map((row: any) => {
         const phoneNormalized = normalizePlpPhone(row.whatsappName);
         return phoneNormalized ? { row, phoneNormalized } : null;
@@ -168,16 +182,23 @@ export const _listInvitationCandidates = internalQuery({
     return entries
       .map(({ row, phoneNormalized }) => {
         const member = memberProjection(row, phoneNormalized);
-        return phoneCounts.get(phoneNormalized)! > 1
-          ? { ...member, accountDecision: "duplicate_block" as const }
-          : member;
+        return {
+          member:
+            phoneCounts.get(phoneNormalized)! > 1
+              ? { ...member, accountDecision: "duplicate_block" as const }
+              : member,
+          reconciliationState: row.whatsappReconciliationState,
+        };
       })
       .filter(
-        (member) =>
+        ({ member, reconciliationState }) =>
           member.memberStatus === "pending_review" ||
           member.memberStatus === "needs_review" ||
-          (member.memberStatus === "verified_member" && member.alreadyJoined === false),
-      );
+          (member.memberStatus === "verified_member" &&
+            (member.alreadyJoined === false ||
+              reconciliationState === "WAITING_WHATSAPP_RECONCILIATION")),
+      )
+      .map(({ member }) => member);
   },
 });
 
@@ -296,6 +317,9 @@ async function validateSyncMember(ctx: any, phoneNormalized: string) {
   const rows = await findMembers(ctx, phoneNormalized);
   if (rows.length !== 1) return { result: rows.length === 0 ? "unknown_phone" : "duplicate_block" };
   const row = rows[0] as any;
+  if (await isPrivilegedClerkUser(ctx, row.clerkUserId)) {
+    return { result: "privileged_excluded" };
+  }
   const result = memberProjection(row, phoneNormalized);
   if (result.accountDecision !== "eligible") {
     // A verified profile may have no current eligibility attestation. It is
@@ -356,7 +380,15 @@ export const _syncJoined = internalMutation({
       return { ok: false, decision: checked.result };
     }
     const row = checked.row as any;
-    if ((checked.result === "approve" || confirmedPresenceWithUnknownEligibility) && (row.memberStatus === "pending_review" || row.memberStatus === "needs_review")) {
+    const now = Date.now();
+    await ctx.db.patch(row._id, {
+      whatsappReconciliationState: "VERIFIED",
+      whatsappReconciliationLastCheckedAt: now,
+      whatsappReconciliationReason: "Actual participant membership observed by Hermes.",
+      whatsappMembershipProofAt: now,
+      whatsappMembershipProofSource: "hermes_group_presence",
+    });
+    if (row.memberStatus === "pending_review" || row.memberStatus === "needs_review") {
       await applyMemberVerificationAction(ctx, { profileId: row._id }, "verified_member", {
         label: "PakLoginPakIntern",
       });
@@ -409,19 +441,38 @@ export const _syncNeedsReview = internalMutation({
     if (rows.length === 0) return { ok: false, decision: "unknown_phone" };
     if (rows.length !== 1) return { ok: false, decision: "duplicate_block" };
     const row = rows[0] as any;
+    if (await isPrivilegedClerkUser(ctx, row.clerkUserId)) {
+      return { ok: false, decision: "privileged_excluded" };
+    }
+    const now = Date.now();
     if (
       row.memberStatus === "rejected" ||
       row.memberStatus === "banned" ||
       row.moderationStatus === "blocked" ||
       row.moderationStatus === "security_review"
     ) {
+      await ctx.db.patch(row._id, {
+        whatsappReconciliationState: "ABSENT",
+        whatsappReconciliationLastCheckedAt: now,
+        whatsappReconciliationReason: "Hermes membuktikan member tidak berada di grup WhatsApp.",
+      });
       return { ok: false, decision: "manual_review" };
     }
     if (row.memberStatus !== "pending_review") {
+      await ctx.db.patch(row._id, {
+        whatsappReconciliationState: "ABSENT",
+        whatsappReconciliationLastCheckedAt: now,
+        whatsappReconciliationReason: "Hermes membuktikan member tidak berada di grup WhatsApp.",
+      });
       return { ok: true, alreadyNeedsReview: row.memberStatus === "needs_review", profileId: String(row._id), memberStatus: row.memberStatus };
     }
     await applyMemberVerificationAction(ctx, { profileId: row._id }, "needs_review", {
       label: "PakLoginPakIntern reconciliation",
+    });
+    await ctx.db.patch(row._id, {
+      whatsappReconciliationState: "ABSENT",
+      whatsappReconciliationLastCheckedAt: now,
+      whatsappReconciliationReason: "Hermes membuktikan member tidak berada di grup WhatsApp.",
     });
     await writeAudit(ctx, {
       dedupeKey: args.idempotencyKey,

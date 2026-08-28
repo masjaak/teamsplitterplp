@@ -256,6 +256,45 @@ function OnboardingOperations({ period }: { period: HermesOpsPeriod }) {
   );
 }
 
+function WebSystemStatus({ snapshot }: { snapshot: HermesOpsSnapshot }) {
+  const web = snapshot.webSystem;
+  if (!web) return null;
+  const job = web.invitationJob;
+  const schedule = (value: number | null, empty: string) =>
+    value
+      ? new Date(value).toLocaleString("id-ID", {
+          timeZone: "Asia/Jakarta",
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : empty;
+  return (
+    <section className="soft-card p-5">
+      <p className="eyebrow">Website System</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Convex tetap operasional</h2>
+      <p className="mt-1 text-sm text-[var(--ink-muted)]">
+        Registration, reconciliation queue, Inbox invitation, dan audit berjalan terpisah dari transport WhatsApp.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricTile label="Needs Review" value={web.needsReviewCount} />
+        <MetricTile label="Eligible Web Invitation" value={web.eligibleForWebInvitation} />
+        <MetricTile label="Invited Today" value={web.invitedToday} />
+        <MetricTile label="Waiting WhatsApp Verification" value={web.waitingForWhatsAppVerification} />
+        <MetricTile label="Join Claims" value={web.joinClaims} />
+        <MetricTile label="Batch Limit" value={job.batchLimit} />
+        <MetaItem label="Invitation Job Last Run" value={schedule(job.lastRunAt, "Belum pernah")} />
+        <MetaItem label="Invitation Job Next Run" value={schedule(job.nextRunAt, "Unknown")} />
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <MetaItem label="Invitation Job Result" value={job.lastResult ?? "Belum ada hasil"} />
+        <MetaItem label="Campaign State" value={job.campaignStatus ?? "Belum ada campaign"} />
+      </div>
+    </section>
+  );
+}
+
 function NeedsAttention({ items }: { items: HermesOpsSnapshot["observability"]["needsAttention"] }) {
   return (
     <section className="soft-card p-5">
@@ -409,7 +448,14 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
       <p className="eyebrow">Hermes Ops Health</p>
       <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Runtime dan dependensi</h2>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {checks.map(([label, value]) => <HealthRow key={label} label={label} value={value} />)}
+        {checks.map(([label, value]) => (
+          <HealthRow
+            key={label}
+            label={label}
+            value={value}
+            falseText={label === "WhatsApp connected" ? "Paused / Disconnected" : "Unavailable"}
+          />
+        ))}
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <MetaItem label="Connected WhatsApp Account" value={health?.connectedWhatsAppAccount ?? "Unknown"} />
@@ -650,6 +696,7 @@ function HermesOpsContent() {
       </section>
 
       <OpsOverview period={period} />
+      <WebSystemStatus snapshot={snapshot} />
       <AssistantPerformance
         periods={observability.periods}
         periodKey={periodKey}

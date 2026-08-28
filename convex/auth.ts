@@ -655,6 +655,17 @@ export const getCurrentAdmin = query({
     if (!session.adminId) return null;
     const admin = await ctx.db.get(session.adminId);
     if (!admin) return null;
+    const accessRows = await ctx.db
+      .query("adminAccess")
+      .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
+      .collect();
+    if (
+      accessRows.length !== 1 ||
+      accessRows[0].status !== "active" ||
+      (accessRows[0].role !== "admin" && accessRows[0].role !== "superadmin")
+    ) {
+      return null;
+    }
     return {
       _id: admin._id,
       username: admin.username,
@@ -750,7 +761,13 @@ export const getCurrentAdminAccess = query({
       .query("adminAccess")
       .withIndex("by_adminId", (q) => q.eq("adminId", session.adminId!))
       .collect();
-    if (accessRows.length !== 1) return null;
+    if (
+      accessRows.length !== 1 ||
+      accessRows[0].status !== "active" ||
+      (accessRows[0].role !== "admin" && accessRows[0].role !== "superadmin")
+    ) {
+      return null;
+    }
     const access = accessRows[0];
     return {
       role: access.role,

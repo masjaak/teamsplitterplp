@@ -29,4 +29,11 @@ crons.interval(
   internal.rooms.autoCloseRegistrations,
 );
 
+// Asia/Jakarta is UTC+7 year-round: 12:00 WIB = 05:00 UTC.
+crons.daily(
+  "plp-web-community-invitation-noon-wib",
+  { hourUTC: 5, minuteUTC: 0 },
+  internal.communityInviteCampaigns.runNoonInvitationJob,
+);
+
 export default crons;
