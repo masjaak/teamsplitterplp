@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { isAdminSessionValid } from "./admin_auth";
+import {
+  ADMIN_AUTHORIZATION_ERROR,
+  ADMIN_SESSION_EXPIRED_CODE,
+  ADMIN_SESSION_INVALID_CODE,
+  adminSessionError,
+  isAdminSessionValid,
+} from "./admin_auth";
 
 // ---------------------------------------------------------------------------
 // Pure helper: admin session validity check
@@ -70,5 +76,18 @@ describe("isAdminSessionValid", () => {
       nowMs: NaN,
     });
     expect(out.valid).toBe(false);
+  });
+});
+
+describe("adminSessionError", () => {
+  it("keeps the public message stable while exposing a safe machine code", () => {
+    expect(adminSessionError(ADMIN_SESSION_EXPIRED_CODE).data).toEqual({
+      code: ADMIN_SESSION_EXPIRED_CODE,
+      message: ADMIN_AUTHORIZATION_ERROR,
+    });
+    expect(adminSessionError(ADMIN_SESSION_INVALID_CODE).data).toEqual({
+      code: ADMIN_SESSION_INVALID_CODE,
+      message: ADMIN_AUTHORIZATION_ERROR,
+    });
   });
 });

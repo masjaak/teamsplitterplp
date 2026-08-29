@@ -7,6 +7,20 @@ export { ADMIN_CAPABILITIES };
 // A single externally-visible rejection intentionally avoids telling callers
 // whether a token was missing, malformed, revoked, or expired.
 export const ADMIN_AUTHORIZATION_ERROR = "Akses admin ditolak.";
+export const ADMIN_SESSION_EXPIRED_CODE = "ADMIN_SESSION_EXPIRED" as const;
+export const ADMIN_SESSION_INVALID_CODE = "ADMIN_SESSION_INVALID" as const;
+export const ADMIN_RBAC_FORBIDDEN_CODE = "ADMIN_RBAC_FORBIDDEN" as const;
+
+export type AdminSessionErrorCode =
+  | typeof ADMIN_SESSION_EXPIRED_CODE
+  | typeof ADMIN_SESSION_INVALID_CODE;
+
+export function adminSessionError(code: AdminSessionErrorCode): ConvexError<{
+  code: AdminSessionErrorCode;
+  message: string;
+}> {
+  return new ConvexError({ code, message: ADMIN_AUTHORIZATION_ERROR });
+}
 
 // ---------------------------------------------------------------------------
 // Admin auth helpers — server-side gate for every admin mutation.
@@ -79,7 +93,7 @@ export async function requireAdmin(
   adminId?: Id<"admins">;
 }> {
   if (!adminToken || typeof adminToken !== "string" || adminToken.length < 16) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
   const session = await ctx.db
     .query("adminSessions")
@@ -92,11 +106,11 @@ export async function requireAdmin(
     nowMs: Date.now(),
   });
   if (!verdict.valid) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(
+      verdict.reason === "expired" ? ADMIN_SESSION_EXPIRED_CODE : ADMIN_SESSION_INVALID_CODE,
+    );
   }
-  if (!session?.adminId) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
-  }
+  if (!session?.adminId) throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   const accessRows = await ctx.db
     .query("adminAccess")
     .withIndex("by_adminId", (q: { eq: (k: string, v: Id<"admins">) => unknown }) =>
@@ -104,7 +118,7 @@ export async function requireAdmin(
     )
     .collect();
   if (accessRows.length !== 1 || accessRows[0].status !== "active") {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
   return session as {
     _id: Id<"adminSessions">;
@@ -199,7 +213,7 @@ export async function requireAdminCapability(
 }> {
   const session = await requireAdmin(ctx, adminToken);
   if (!session.adminId) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
   const adminId = session.adminId;
   const accessRows = await ctx.db
@@ -218,7 +232,7 @@ export async function requireAdminCapability(
       }
     | undefined;
   if (accessRows.length !== 1 || !access) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
   const verdict = resolveAdminAccess({
     role: access.role,
@@ -246,7 +260,7 @@ export async function requireSuperadmin(
 }> {
   const session = await requireAdmin(ctx, adminToken);
   if (!session.adminId) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
   const adminId = session.adminId;
   const accessRows = await ctx.db
@@ -264,7 +278,10 @@ export async function requireSuperadmin(
     access.role !== "superadmin" ||
     access.status !== "active"
   ) {
-    throw new ConvexError(ADMIN_AUTHORIZATION_ERROR);
+    throw new ConvexError({
+      code: ADMIN_RBAC_FORBIDDEN_CODE,
+      message: ADMIN_AUTHORIZATION_ERROR,
+    });
   }
   return access;
 }

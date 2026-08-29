@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
@@ -7,7 +7,8 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Button } from "@/components/ui/button";
-import { getAdminToken } from "@/lib/admin-auth";
+import { ADMIN_ACCESS_CHANGED_EVENT } from "@/lib/admin-auth";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
   ArrowRight,
   CalendarDays,
@@ -30,16 +31,16 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminDashboardRoute() {
-  const [adminToken, setAdminToken] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : getAdminToken(),
-  );
-  useEffect(() => {
-    const sync = () => setAdminToken(getAdminToken());
-    window.addEventListener("focus", sync);
-    return () => window.removeEventListener("focus", sync);
-  }, []);
+  const { token: adminToken } = useAdminSessionLifecycle();
   if (!adminToken) {
-    return <AdminLoginGate pageTitle="Dashboard" onUnlock={() => setAdminToken(getAdminToken())} />;
+    return (
+      <AdminLoginGate
+        pageTitle="Dashboard"
+        onUnlock={() => {
+          window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+        }}
+      />
+    );
   }
   return <DashboardContent adminToken={adminToken} />;
 }

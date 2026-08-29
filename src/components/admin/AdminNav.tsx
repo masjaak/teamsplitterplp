@@ -28,7 +28,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { AdminSessionExpiredCard, RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
 import {
   effectiveAdminRoleLabel,
@@ -53,6 +53,7 @@ import {
   resolveAdminNavHref,
   type AdminNavItem,
 } from "@/lib/admin-nav";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
@@ -162,11 +163,39 @@ export function AdminShell({
   subtitle,
   children,
 }: AdminShellProps) {
+  const { revision } = useAdminSessionLifecycle();
+  return (
+    <AdminShellFrame
+      key={revision}
+      currentPath={currentPath}
+      selectedRoomCode={selectedRoomCode}
+      adminName={adminName}
+      onLogout={onLogout}
+      title={title}
+      subtitle={subtitle}
+    >
+      {children}
+    </AdminShellFrame>
+  );
+}
+
+function AdminShellFrame({
+  currentPath,
+  selectedRoomCode,
+  adminName,
+  onLogout,
+  title,
+  subtitle,
+  children,
+}: AdminShellProps) {
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
-  const notifications = useAdminNotificationCounts(currentPath);
+  const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
+      <RouteErrorBoundary fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
+        <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
+      </RouteErrorBoundary>
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
@@ -179,7 +208,7 @@ export function AdminShell({
         </aside>
 
         <section className="min-w-0">
-          <AdminHeader
+          <AdminHeaderBoundary
             currentPath={currentPath}
             selectedRoomCode={selectedRoomCode}
             adminName={adminName}
@@ -189,7 +218,11 @@ export function AdminShell({
             notifications={notifications}
           />
           <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
-            {children}
+            {notifications.adminSessionState === "expired" ? (
+              <AdminSessionExpiredCard onRetry={() => setNotifications({})} />
+            ) : (
+              children
+            )}
           </div>
         </section>
       </div>
@@ -206,9 +239,29 @@ export function AdminNav({
   selectedRoomCode?: string;
   adminName?: string;
 }) {
+  const { revision } = useAdminSessionLifecycle();
+  return (
+    <AdminNavWithNotifications
+      key={revision}
+      currentPath={currentPath}
+      adminName={adminName}
+      selectedRoomCode={selectedRoomCode}
+    />
+  );
+}
+
+function AdminNavWithNotifications({
+  currentPath,
+  selectedRoomCode,
+  adminName,
+}: {
+  currentPath: string;
+  selectedRoomCode?: string;
+  adminName?: string;
+}) {
   const notifications = useAdminNotificationCounts(currentPath);
   return (
-    <AdminHeader
+    <AdminHeaderBoundary
       currentPath={currentPath}
       selectedRoomCode={selectedRoomCode}
       adminName={adminName}
@@ -220,19 +273,11 @@ export function AdminNav({
 }
 
 function useHydratedAdminToken() {
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    const sync = () => setAdminToken(getAdminToken());
-    sync();
-    window.addEventListener("focus", sync);
-    return () => window.removeEventListener("focus", sync);
-  }, []);
-
-  return adminToken;
+  return useAdminSessionLifecycle().token;
 }
 
 type AdminNotificationCounts = {
+  adminSessionState?: "checking" | "valid" | "expired";
   pendingReviewCount?: number;
   landingHealth?: { emptyRequiredSlots: number; emptySlots: number };
   adminInboxUnread?: number;
@@ -245,6 +290,13 @@ function useAdminNotificationCounts(currentPath: string): AdminNotificationCount
     anyApi.auth.getCurrentAdminAccess,
     adminToken ? { adminToken } : "skip",
   ) as AdminAccessSnapshot | null | undefined;
+  const adminSessionState = !adminToken
+    ? "checking"
+    : access === undefined
+      ? "checking"
+      : access === null
+        ? "expired"
+        : "valid";
   const activeAdminToken = access?.status === "active" ? adminToken : null;
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
@@ -258,12 +310,70 @@ function useAdminNotificationCounts(currentPath: string): AdminNotificationCount
     anyApi.notifications.adminUnreadSummary,
     activeAdminToken ? { adminToken: activeAdminToken } : "skip",
   ) as { count: number } | undefined;
-  return {
-    pendingReviewCount,
-    landingHealth,
-    adminInboxUnread: adminInboxUnread?.count,
-    adminInboxToken: activeAdminToken ?? undefined,
-  };
+  return useMemo(
+    () => ({
+      adminSessionState,
+      pendingReviewCount,
+      landingHealth,
+      adminInboxUnread: adminInboxUnread?.count,
+      adminInboxToken: activeAdminToken ?? undefined,
+    }),
+    [
+      activeAdminToken,
+      adminInboxUnread?.count,
+      adminSessionState,
+      landingHealth,
+      pendingReviewCount,
+    ],
+  );
+}
+
+function AdminNotificationDataBridge({
+  currentPath,
+  onChange,
+}: {
+  currentPath: string;
+  onChange: (notifications: AdminNotificationCounts) => void;
+}) {
+  const notifications = useAdminNotificationCounts(currentPath);
+  useEffect(() => {
+    onChange(notifications);
+  }, [
+    onChange,
+    notifications.adminSessionState,
+    notifications.adminInboxToken,
+    notifications.adminInboxUnread,
+    notifications.landingHealth,
+    notifications.pendingReviewCount,
+  ]);
+  return null;
+}
+
+function AdminNotificationUnavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="border-b border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs text-[var(--ink-secondary)]">
+      <span role="status">Notifikasi Admin sementara tidak tersedia.</span>{" "}
+      <button type="button" onClick={onRetry} className="font-bold underline">
+        Coba Lagi
+      </button>
+    </div>
+  );
+}
+
+function AdminHeaderBoundary(props: {
+  currentPath: string;
+  selectedRoomCode?: string;
+  adminName?: string;
+  title: string;
+  subtitle: string;
+  onLogout?: () => void;
+  notifications: AdminNotificationCounts;
+}) {
+  return (
+    <RouteErrorBoundary label="Header Admin">
+      <AdminHeader {...props} />
+    </RouteErrorBoundary>
+  );
 }
 
 function AdminHeader({
@@ -350,12 +460,16 @@ function AdminHeader({
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
-            <AdminSearch
-              selectedRoomCode={selectedRoomCode}
-              enabled={currentAdminAccess?.status === "active"}
-              myCapabilities={navCapabilities}
-            />
-            <NotificationButtons {...notifications} />
+            <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
+              <AdminSearch
+                selectedRoomCode={selectedRoomCode}
+                enabled={currentAdminAccess?.status === "active"}
+                myCapabilities={navCapabilities}
+              />
+            </RouteErrorBoundary>
+            <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
+              <NotificationButtons {...notifications} />
+            </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
@@ -366,13 +480,17 @@ function AdminHeader({
         </div>
 
         <div className="grid gap-2 md:hidden">
-          <AdminSearch
-            selectedRoomCode={selectedRoomCode}
-            enabled={currentAdminAccess?.status === "active"}
-            myCapabilities={navCapabilities}
-          />
+          <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
+            <AdminSearch
+              selectedRoomCode={selectedRoomCode}
+              enabled={currentAdminAccess?.status === "active"}
+              myCapabilities={navCapabilities}
+            />
+          </RouteErrorBoundary>
           <div className="flex items-center justify-between gap-2">
-            <NotificationButtons {...notifications} />
+            <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
+              <NotificationButtons {...notifications} />
+            </RouteErrorBoundary>
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
@@ -674,6 +792,23 @@ function NotificationButtons({
         />
       ) : null}
     </div>
+  );
+}
+
+function AdminNotificationButtonsFallback() {
+  return (
+    <div className="flex items-center gap-2" role="status">
+      <HeaderIconLink to="/admin/inbox" label="Admin Inbox" icon={Bell} />
+      <HeaderIconLink to="/admin/inbox" label="Buka Admin Inbox" icon={Inbox} />
+    </div>
+  );
+}
+
+function AdminSearchUnavailable() {
+  return (
+    <span className="text-xs text-[var(--ink-muted)]" role="status">
+      Pencarian sementara tidak tersedia.
+    </span>
   );
 }
 

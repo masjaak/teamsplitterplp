@@ -4,6 +4,7 @@ import {
   MEMBER_VERIFICATION_ERROR_MESSAGE,
   getSectionRows,
   mergeMemberVerificationRows,
+  memberVerificationPageSignature,
   normalizeVerificationDashboard,
   resolveMemberVerificationLifecycle,
   resolveVerificationDashboardView,
@@ -207,6 +208,23 @@ describe("member verification admin view state", () => {
         [{ profileId: "profile_2" }, { profileId: "profile_3" }],
       ),
     ).toEqual([{ profileId: "profile_1" }, { profileId: "profile_2" }, { profileId: "profile_3" }]);
+  });
+
+  it("changes the page identity when a loaded result set removes its last row", () => {
+    const page = {
+      rows: [{ profileId: "profile_1" }],
+      nextCursor: null,
+      hasMore: false,
+      totalMatched: 1,
+      scannedCount: 1,
+      isDone: true,
+      capped: false,
+    };
+    const emptyPage = { ...page, rows: [], totalMatched: 0, scannedCount: 0 };
+
+    expect(memberVerificationPageSignature(page)).not.toBe(
+      memberVerificationPageSignature(emptyPage),
+    );
   });
 
   it("treats an undefined query result as loading, not as an error", () => {

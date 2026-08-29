@@ -1,6 +1,8 @@
+import { getDomainErrorCode } from "./errors";
+
 // Detect an admin-session auth rejection thrown by `requireAdmin`
-// (convex/admin_auth.ts): "Sesi admin tidak valid atau sudah kadaluarsa."
-// or "Akses admin diperlukan." Pure + framework-free.
+// (convex/admin_auth.ts): stable ADMIN_SESSION_EXPIRED / ADMIN_SESSION_INVALID
+// codes, plus legacy safe messages. Pure + framework-free.
 //
 // When an admin's session token is missing/expired/invalid server-side
 // (e.g. minted against a different deployment, or the session row is
@@ -30,7 +32,14 @@ function extractMessage(error: unknown): string {
 }
 
 export function isAdminSessionError(error: unknown): boolean {
+  const code = getDomainErrorCode(error);
+  if (code === "ADMIN_SESSION_EXPIRED" || code === "ADMIN_SESSION_INVALID") return true;
+  if (code) return false;
   const msg = extractMessage(error).toLowerCase();
   if (!msg) return false;
-  return msg.includes("sesi admin") || msg.includes("akses admin");
+  return (
+    msg.includes("sesi admin") ||
+    msg.includes("akses admin ditolak") ||
+    msg.includes("akses admin diperlukan")
+  );
 }

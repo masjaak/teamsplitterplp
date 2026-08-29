@@ -20,6 +20,19 @@ describe("isAdminSessionError", () => {
     expect(isAdminSessionError({ data: { message: "Sesi admin tidak valid." } })).toBe(true);
   });
 
+  it("detects the stable server auth error codes", () => {
+    expect(isAdminSessionError({ data: { code: "ADMIN_SESSION_EXPIRED" } })).toBe(true);
+    expect(isAdminSessionError({ data: { code: "ADMIN_SESSION_INVALID" } })).toBe(true);
+  });
+
+  it("does not turn a structured RBAC denial into an expired session", () => {
+    expect(
+      isAdminSessionError({
+        data: { code: "ADMIN_RBAC_FORBIDDEN", message: "Akses admin ditolak." },
+      }),
+    ).toBe(false);
+  });
+
   it("reads a ConvexError string payload in .data (browser shape)", () => {
     // new ConvexError("Sesi admin…") surfaces with the text in .data as a string
     // and a generic .message ("Server Error").

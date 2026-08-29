@@ -149,6 +149,9 @@ export async function loginAdminWithPassword(
   // next login resyncs again.
   if (res.label) setAdminLabel(res.label);
   clearLegacyKey();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+  }
   return res;
 }
 

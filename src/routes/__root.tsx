@@ -46,6 +46,11 @@ import {
 } from "../lib/auth-view";
 import { plpClerkLocalization } from "../lib/clerk-localization";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
+import {
+  buildRouteErrorDiagnostics,
+  getAdminSessionState,
+  getLastAdminActionContext,
+} from "../lib/admin-runtime";
 import { ClerkIdentifierInputPatch } from "../components/auth/ClerkIdentifierInputPatch";
 import { PasswordRecovery } from "../components/auth/PasswordRecovery";
 import { GlobalPortalGate } from "../components/PortalGate";
@@ -101,7 +106,16 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+  const session = getAdminSessionState();
+  console.error(
+    "[TanStackRootError] route failed",
+    buildRouteErrorDiagnostics({
+      error,
+      adminSessionPresent: session.present,
+      adminSessionValid: session.valid,
+      actionContext: getLastAdminActionContext(),
+    }),
+  );
   const router = useRouter();
 
   return (
@@ -225,7 +239,17 @@ class ClerkBootErrorBoundary extends Component<{ children: ReactNode }, { failed
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("Clerk initialization failed", error, info);
+    const session = getAdminSessionState();
+    console.error(
+      "[ClerkBootErrorBoundary] initialization failed",
+      buildRouteErrorDiagnostics({
+        error,
+        componentStack: info.componentStack ?? undefined,
+        adminSessionPresent: session.present,
+        adminSessionValid: session.valid,
+        actionContext: getLastAdminActionContext(),
+      }),
+    );
   }
 
   render() {
@@ -428,15 +452,14 @@ function RootComponent() {
           />
         )}
       {hydrationPhase !== "public" && bootState === "clerk_error" && <ClerkBootErrorScreen />}
-      {hydrationPhase === "public" && (
-        showPublicRoomShell ? (
+      {hydrationPhase === "public" &&
+        (showPublicRoomShell ? (
           <SignedInWithProfileGate />
         ) : isAdminRoute ? (
           <PushSubscriptionLifecycle>{publicRouteOutlet}</PushSubscriptionLifecycle>
         ) : (
           publicRouteOutlet
-        )
-      )}
+        ))}
       {hydrationPhase === "auth-ready" && bootState === "auth_ready" && (
         <ClerkLoaded>
           {isAuthPath(pathname) && !isAuthCallbackRoute ? (
@@ -663,10 +686,7 @@ function PendingSessionGate({ children }: { children: ReactNode }) {
               appearance={AUTH_CARD_APPEARANCE}
             />
           ) : state.task === "setup-mfa" ? (
-            <TaskSetupMFA
-              redirectUrlComplete="/auth-callback"
-              appearance={AUTH_CARD_APPEARANCE}
-            />
+            <TaskSetupMFA redirectUrlComplete="/auth-callback" appearance={AUTH_CARD_APPEARANCE} />
           ) : (
             <TaskChooseOrganization
               redirectUrlComplete="/auth-callback"
@@ -873,7 +893,12 @@ function SignedInWithProfileGate() {
     onCompleteProfilePath || pathname === "/profile" || pathname.startsWith("/profile/");
   const isPendingReview =
     profile?.memberStatus === "pending_review" || profile?.memberStatus === "needs_review";
-  if (profile !== null && !isPendingReview && !canAccessMemberFeature(profile) && !allowedForUnverified) {
+  if (
+    profile !== null &&
+    !isPendingReview &&
+    !canAccessMemberFeature(profile) &&
+    !allowedForUnverified
+  ) {
     return (
       <MemberVerificationStateScreen status={getCanonicalMemberStatus(profile)} profile={profile} />
     );
@@ -939,30 +964,30 @@ function MemberVerificationStateScreen({
           href: "/profile",
         }
       : status === "pending_review"
-      ? {
-          title: "Pending Review",
-          body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-          cta: "Lihat / edit data",
-          href: "/profile",
-        }
-      : status === "needs_review"
         ? {
-            title: "Perlu Dicek Lagi",
-            body:
-              profile.needsReviewReason ||
-              "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu.",
-            cta: "Lengkapi data",
-            href: "/complete-profile",
-          }
-        : {
-            title: status === "banned" ? "Akses Diblokir" : "Belum Bisa Diapprove",
-            body:
-              profile.bannedReason ||
-              profile.rejectedReason ||
-              "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.",
-            cta: "Buka profil",
+            title: "Pending Review",
+            body: "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+            cta: "Lihat / edit data",
             href: "/profile",
-          };
+          }
+        : status === "needs_review"
+          ? {
+              title: "Perlu Dicek Lagi",
+              body:
+                profile.needsReviewReason ||
+                "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu.",
+              cta: "Lengkapi data",
+              href: "/complete-profile",
+            }
+          : {
+              title: status === "banned" ? "Akses Diblokir" : "Belum Bisa Diapprove",
+              body:
+                profile.bannedReason ||
+                profile.rejectedReason ||
+                "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.",
+              cta: "Buka profil",
+              href: "/profile",
+            };
 
   return (
     <main className="page-shell calm flex min-h-screen items-center justify-center px-4">

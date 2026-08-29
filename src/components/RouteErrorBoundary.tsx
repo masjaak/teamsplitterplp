@@ -10,9 +10,16 @@
 // errors). Pure-ish: state is a single boolean; reset clears it so the
 // user can retry without a full reload.
 
-import { Component, Fragment, type ReactNode } from "react";
+import { Component, Fragment, type ErrorInfo, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import {
+  buildRouteErrorDiagnostics,
+  classifyAdminError,
+  clearStoredAdminSession,
+  getAdminSessionState,
+  getLastAdminActionContext,
+} from "@/lib/admin-runtime";
 
 type Props = {
   children: ReactNode;
@@ -27,19 +34,28 @@ type Props = {
   fallback?: ReactNode | ((retry: () => void) => ReactNode);
 };
 
-type State = { hasError: boolean; retryKey: number };
+type State = { hasError: boolean; retryKey: number; error?: unknown };
 
 export class RouteErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false, retryKey: 0 };
 
-  static getDerivedStateFromError(): Pick<State, "hasError"> {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): Pick<State, "hasError" | "error"> {
+    return { hasError: true, error };
   }
 
-  componentDidCatch() {
-    // Keep diagnostics generic; raw backend errors and IDs stay private.
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    const session = getAdminSessionState();
     // eslint-disable-next-line no-console
-    console.error("[RouteErrorBoundary] render failed");
+    console.error(
+      "[RouteErrorBoundary] render failed",
+      buildRouteErrorDiagnostics({
+        error,
+        componentStack: info.componentStack ?? undefined,
+        adminSessionPresent: session.present,
+        adminSessionValid: session.valid,
+        actionContext: getLastAdminActionContext(),
+      }),
+    );
   }
 
   private handleRetry = () => {
@@ -55,6 +71,19 @@ export class RouteErrorBoundary extends Component<Props, State> {
     // Custom fallback (incl. `null` for silent sections) takes priority.
     if (typeof this.props.fallback === "function") return this.props.fallback(this.handleRetry);
     if (this.props.fallback !== undefined) return this.props.fallback;
+
+    const errorKind = classifyAdminError(
+      this.state.error,
+      typeof navigator === "undefined" ? true : navigator.onLine,
+    );
+    const isAdminRoute =
+      typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+    if (isAdminRoute && this.state.error !== undefined && errorKind === "session_expired") {
+      return <AdminSessionExpiredCard onRetry={this.handleRetry} />;
+    }
+    if (isAdminRoute && this.state.error !== undefined && errorKind === "transient") {
+      return <AdminTransientErrorCard onRetry={this.handleRetry} />;
+    }
 
     return (
       <main className="page-shell calm">
@@ -89,4 +118,37 @@ export class RouteErrorBoundary extends Component<Props, State> {
       </main>
     );
   }
+}
+
+export function AdminSessionExpiredCard({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="soft-card mx-auto my-8 max-w-xl p-6 text-sm text-[var(--ink-secondary)]">
+      <p className="font-semibold text-[var(--ink)]">Sesi Admin berakhir. Silakan login kembali.</p>
+      <p className="mt-1">Sesi ini sudah tidak dapat digunakan untuk memuat data Admin.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          to="/admin"
+          onClick={clearStoredAdminSession}
+          className="soft-button-primary inline-flex items-center"
+        >
+          Login Admin
+        </Link>
+        <button type="button" onClick={onRetry} className="soft-button-secondary">
+          Coba Lagi
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function AdminTransientErrorCard({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="soft-card mx-auto my-8 max-w-xl p-6 text-sm text-[var(--ink-secondary)]">
+      <p className="font-semibold text-[var(--ink)]">Koneksi Admin sedang disambungkan kembali.</p>
+      <p className="mt-1">Data akan pulih otomatis setelah koneksi kembali.</p>
+      <button type="button" onClick={onRetry} className="soft-button-secondary mt-4">
+        Coba Lagi
+      </button>
+    </section>
+  );
 }

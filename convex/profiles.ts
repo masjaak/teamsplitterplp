@@ -16,7 +16,7 @@ import type { Id } from "./_generated/dataModel";
 import { getCommunityFitFlags, type MaritalStatus } from "../src/lib/onboarding-eligibility";
 import { resolveMlbbIdentity } from "../src/lib/mlbb-identity";
 import { requireCurrentClerkUserId } from "./authz";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
 import {
   createAdminOperationalNotifications,
@@ -522,7 +522,7 @@ export function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificati
       bucket: "needs_review",
       currentMemberStatus,
       missingRequiredFields,
-      approvable: false,
+      approvable: complete,
       hasVerificationActivity,
     };
   }
@@ -706,7 +706,8 @@ function getVerificationReasonLabel(
   return "Akses diblokir admin atau moderation";
 }
 
-function getVerificationNextAction(bucket: AdminVerificationStatus): string {
+function getVerificationNextAction(classification: MemberVerificationClassification): string {
+  const { bucket } = classification;
   if (bucket === "needs_update") {
     return "Minta member buka /profile lalu update data member terbaru.";
   }
@@ -714,6 +715,10 @@ function getVerificationNextAction(bucket: AdminVerificationStatus): string {
     return "Admin review lalu Approve, Needs Review, Reject, atau Ban.";
   }
   if (bucket === "needs_review") {
+    if (classification.approvable) return "Admin dapat langsung approve setelah review.";
+    if (classification.missingRequiredFields.length > 0) {
+      return `Lengkapi ${classification.missingRequiredFields.join(", ")} lalu restore ke Pending Review bila sudah aman.`;
+    }
     return "Follow up data tambahan lalu restore ke Pending Review bila sudah aman.";
   }
   if (bucket === "verified_member") {
@@ -764,7 +769,7 @@ function publicSafeMemberVerificationProfile(
     missingRequiredFields: classification.missingRequiredFields,
     approvable: classification.approvable,
     reasonLabel: getVerificationReasonLabel(row, classification),
-    nextAction: getVerificationNextAction(classification.bucket),
+    nextAction: getVerificationNextAction(classification),
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
     approvedAt: row.approvedAt ?? null,
@@ -2338,7 +2343,7 @@ export const updateMemberVerificationStatus = mutation({
     reason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
     if (!row) throw new ConvexError("Profil tidak ditemukan.");
     await assertMemberAutomationTarget(ctx, row);
@@ -2554,7 +2559,7 @@ export const approveMemberVerificationProfile = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "verified_member", admin);
   },
 });
@@ -2565,7 +2570,7 @@ export const markMemberVerificationNeedsReview = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "needs_review", admin);
   },
 });
@@ -2576,7 +2581,7 @@ export const rejectMemberVerificationProfile = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "rejected", admin);
   },
 });
@@ -2587,7 +2592,7 @@ export const banMemberVerificationProfile = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "banned", admin);
   },
 });
@@ -2598,7 +2603,7 @@ export const restoreMemberVerificationPending = mutation({
     profileId: v.id("profiles"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "pending_review", admin);
   },
 });

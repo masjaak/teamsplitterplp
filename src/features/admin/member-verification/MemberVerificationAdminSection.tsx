@@ -3,7 +3,14 @@ import { useConvex, useQuery_experimental } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { getAdminToken } from "@/lib/admin-auth";
+import { ADMIN_ACCESS_CHANGED_EVENT, getAdminToken } from "@/lib/admin-auth";
+import {
+  buildRouteErrorDiagnostics,
+  classifyAdminError,
+  clearStoredAdminSession,
+  getAdminSessionState,
+  recordAdminActionContext,
+} from "@/lib/admin-runtime";
 import { extractErrorMessage } from "@/lib/errors";
 import { getDiscoverySourceLabel, getMaritalStatusLabel } from "@/lib/onboarding-eligibility";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
@@ -13,6 +20,7 @@ import {
   getSectionRows,
   isMemberVerificationProfilesPage,
   mergeMemberVerificationRows,
+  memberVerificationPageSignature,
   normalizeVerificationDashboard,
   resolveMemberVerificationLifecycle,
   setLatestMemberVerificationDebugState,
@@ -99,6 +107,8 @@ export function MemberVerificationAdminSection({
   const convex = useConvex();
   const lastKnownCountsRef = useRef<VerificationDashboard["counts"] | null>(null);
   const currentQueryKeyRef = useRef("");
+  const currentPageSignatureRef = useRef<string | null>(null);
+  const lastPageSignatureRef = useRef<string | null>(null);
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
     api.profiles.approveMemberVerificationProfile,
   );
@@ -166,8 +176,10 @@ export function MemberVerificationAdminSection({
       ? "success"
       : profilesQuery.status;
   const pageResult = isMemberVerificationProfilesPage(queryResult) ? queryResult : null;
+  const pageSignature = pageResult ? memberVerificationPageSignature(pageResult) : null;
   const queryKey = `${section}\u0000${debouncedSearch}`;
   currentQueryKeyRef.current = queryKey;
+  currentPageSignatureRef.current = pageSignature;
   useEffect(() => {
     setExtraRows([]);
     setNextCursor(null);
@@ -183,6 +195,20 @@ export function MemberVerificationAdminSection({
   useEffect(() => {
     if (pageResult) setNextCursor(pageResult.hasMore ? pageResult.nextCursor : null);
   }, [pageResult]);
+  useEffect(() => {
+    if (pageSignature === null) return;
+    if (lastPageSignatureRef.current !== null && lastPageSignatureRef.current !== pageSignature) {
+      setExtraRows([]);
+      setLoadMoreError(null);
+    }
+    lastPageSignatureRef.current = pageSignature;
+  }, [pageSignature]);
+  const reconciledExtraRows =
+    pageSignature !== null &&
+    lastPageSignatureRef.current !== null &&
+    lastPageSignatureRef.current !== pageSignature
+      ? []
+      : extraRows;
   const result = useMemo(() => {
     if (section === "diagnostics") return normalizeVerificationDashboard(queryResult);
     if (!pageResult) return normalizeVerificationDashboard(queryResult);
@@ -190,11 +216,11 @@ export function MemberVerificationAdminSection({
       counts: globalCounts ?? EMPTY_COUNTS,
       page: {
         ...pageResult,
-        rows: mergeMemberVerificationRows(pageResult.rows, extraRows),
+        rows: mergeMemberVerificationRows(pageResult.rows, reconciledExtraRows),
       },
       section,
     });
-  }, [extraRows, globalCounts, pageResult, queryResult, section]);
+  }, [globalCounts, pageResult, queryResult, reconciledExtraRows, section]);
   const activeRows = useMemo(() => getSectionRows(result, section), [result, section]);
   const countsStatus =
     countsRetryError || (countsQuery.status === "error" && manualCounts === null)
@@ -233,6 +259,7 @@ export function MemberVerificationAdminSection({
   async function retryRows() {
     if (!adminToken || retryingRows) return;
     const requestQueryKey = queryKey;
+    const requestPageSignature = currentPageSignatureRef.current;
     setRetryingRows(true);
     setLoadMoreError(null);
     try {
@@ -253,14 +280,21 @@ export function MemberVerificationAdminSection({
       } else if (!isMemberVerificationProfilesPage(next)) {
         throw new Error("Respons pencarian tidak valid.");
       }
-      if (currentQueryKeyRef.current !== requestQueryKey) return;
+      if (
+        currentQueryKeyRef.current !== requestQueryKey ||
+        currentPageSignatureRef.current !== requestPageSignature
+      )
+        return;
       setExtraRows([]);
       setManualQueryResult(next);
       setNextCursor(
         isMemberVerificationProfilesPage(next) && next.hasMore ? next.nextCursor : null,
       );
     } catch (error) {
-      if (currentQueryKeyRef.current === requestQueryKey) {
+      if (
+        currentQueryKeyRef.current === requestQueryKey &&
+        currentPageSignatureRef.current === requestPageSignature
+      ) {
         setLoadMoreError(error instanceof Error ? error : new Error("Pencarian gagal."));
       }
     } finally {
@@ -286,6 +320,7 @@ export function MemberVerificationAdminSection({
   async function loadMore() {
     if (!adminToken || !nextCursor || section === "diagnostics" || loadingMore) return;
     const requestQueryKey = queryKey;
+    const requestPageSignature = currentPageSignatureRef.current;
     setLoadingMore(true);
     setLoadMoreError(null);
     try {
@@ -298,11 +333,18 @@ export function MemberVerificationAdminSection({
       });
       if (!isMemberVerificationProfilesPage(next))
         throw new Error("Respons pencarian tidak valid.");
-      if (currentQueryKeyRef.current !== requestQueryKey) return;
+      if (
+        currentQueryKeyRef.current !== requestQueryKey ||
+        currentPageSignatureRef.current !== requestPageSignature
+      )
+        return;
       setExtraRows((rows) => mergeMemberVerificationRows(rows, next.rows));
       setNextCursor(next.hasMore ? next.nextCursor : null);
     } catch (error) {
-      if (currentQueryKeyRef.current === requestQueryKey) {
+      if (
+        currentQueryKeyRef.current === requestQueryKey &&
+        currentPageSignatureRef.current === requestPageSignature
+      ) {
         setLoadMoreError(error instanceof Error ? error : new Error("Pencarian gagal."));
       }
     } finally {
@@ -330,6 +372,7 @@ export function MemberVerificationAdminSection({
     profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
   ) {
+    recordAdminActionContext(action);
     setBusyId(profileId);
     try {
       const config = actionConfig(action);
@@ -338,17 +381,44 @@ export function MemberVerificationAdminSection({
         toast.success(config.success);
         return;
       }
-      console.error("[Member Verification] Unexpected mutation result", res);
+      console.error("[Member Verification] Unexpected mutation result", {
+        action,
+        ok: res?.ok === true,
+        memberStatus: res?.memberStatus,
+      });
       toast.error(config.error);
     } catch (error) {
-      console.error(`[Member Verification] ${action} failed`, error);
-      toast.error(actionConfig(action).error);
+      console.error(
+        `[Member Verification] ${action} failed`,
+        buildRouteErrorDiagnostics({
+          error,
+          adminSessionPresent: getAdminSessionState().present,
+          adminSessionValid: getAdminSessionState().valid,
+          actionContext: action,
+        }),
+      );
+      const errorKind = classifyAdminError(
+        error,
+        typeof navigator === "undefined" ? true : navigator.onLine,
+      );
+      if (errorKind === "session_expired") {
+        clearStoredAdminSession();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+        }
+        toast.error("Sesi Admin berakhir. Silakan login kembali.");
+      } else if (errorKind === "transient") {
+        toast.error("Koneksi Admin sedang disambungkan kembali. Coba lagi.");
+      } else {
+        toast.error(extractErrorMessage(error, actionConfig(action).error));
+      }
     } finally {
       setBusyId(null);
     }
   }
 
   async function runUpdateAction(requestId: string, action: "approve_update" | "reject_update") {
+    recordAdminActionContext(action);
     setBusyId(requestId);
     try {
       const reason =
@@ -370,7 +440,15 @@ export function MemberVerificationAdminSection({
       }
       toast.error("Gagal memproses update profile.");
     } catch (error) {
-      console.error(`[Member Verification] ${action} failed`, error);
+      console.error(
+        `[Member Verification] ${action} failed`,
+        buildRouteErrorDiagnostics({
+          error,
+          adminSessionPresent: getAdminSessionState().present,
+          adminSessionValid: getAdminSessionState().valid,
+          actionContext: action,
+        }),
+      );
       toast.error("Gagal memproses update profile.");
     } finally {
       setBusyId(null);
@@ -436,7 +514,15 @@ export function MemberVerificationAdminSection({
         );
       }
     } catch (error) {
-      console.error("[Member Verification] bulk verify failed", error);
+      console.error(
+        "[Member Verification] bulk verify failed",
+        buildRouteErrorDiagnostics({
+          error,
+          adminSessionPresent: getAdminSessionState().present,
+          adminSessionValid: getAdminSessionState().valid,
+          actionContext: "bulk_verify_existing",
+        }),
+      );
       toast.error(extractErrorMessage(error, "Gagal bulk verify profile existing."));
     } finally {
       setBusyId(null);
@@ -843,20 +929,33 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
     ];
   }
   if (section === "pending") {
-    return [
-      { label: "Approve", action: "approve" as const },
+    const actions: Array<{
+      label: string;
+      action: "approve" | "needs_review" | "reject" | "ban";
+    }> = [
       { label: "Needs Review", action: "needs_review" as const },
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
+    if (row.approvable) actions.unshift({ label: "Approve", action: "approve" as const });
+    return actions;
   }
   if (section === "needs") {
-    return [
-      { label: "Approve", action: "approve" as const },
-      { label: "Restore Pending", action: "restore_pending" as const },
+    const actions: Array<{
+      label: string;
+      action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending";
+    }> = [
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
+    if (row.approvable) actions.unshift({ label: "Approve", action: "approve" as const });
+    if (row.missingRequiredFields.length === 0) {
+      actions.splice(row.approvable ? 1 : 0, 0, {
+        label: "Restore Pending",
+        action: "restore_pending" as const,
+      });
+    }
+    return actions;
   }
   if (section === "verified") {
     return [
@@ -865,10 +964,14 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
     ];
   }
   if (section === "rejected") {
-    return [
-      { label: "Restore Pending", action: "restore_pending" as const },
-      { label: "Ban", action: "ban" as const },
-    ];
+    const actions: Array<{
+      label: string;
+      action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending";
+    }> = [{ label: "Ban", action: "ban" as const }];
+    if (row.missingRequiredFields.length === 0) {
+      actions.unshift({ label: "Restore Pending", action: "restore_pending" as const });
+    }
+    return actions;
   }
   if (section === "banned" && row.memberStatus === "banned") {
     return [{ label: "Restore Pending", action: "restore_pending" as const }];

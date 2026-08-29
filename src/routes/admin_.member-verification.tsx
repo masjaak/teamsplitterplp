@@ -1,14 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Component, useEffect, useState } from "react";
+import { Component } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminSessionExpiredCard, AdminTransientErrorCard } from "@/components/RouteErrorBoundary";
 import { MemberVerificationAdminSection } from "@/features/admin/member-verification/MemberVerificationAdminSection";
 import {
   getLatestMemberVerificationDebugState,
   MEMBER_VERIFICATION_ERROR_MESSAGE,
 } from "@/features/admin/member-verification/memberVerificationState";
 import type { SectionId } from "@/features/admin/member-verification/memberVerificationState";
-import { getAdminToken } from "@/lib/admin-auth";
+import { ADMIN_ACCESS_CHANGED_EVENT } from "@/lib/admin-auth";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
+import {
+  buildRouteErrorDiagnostics,
+  classifyAdminError,
+  getAdminSessionState,
+  getLastAdminActionContext,
+} from "@/lib/admin-runtime";
 
 export const Route = createFileRoute("/admin_/member-verification")({
   head: () => ({ meta: [{ title: "Verifikasi Member - Admin" }] }),
@@ -38,17 +46,14 @@ export const Route = createFileRoute("/admin_/member-verification")({
 
 function AdminMemberVerificationRoute() {
   const search = Route.useSearch();
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return getAdminToken() !== null;
-  });
-  useEffect(() => {
-    const recheck = () => setUnlocked(getAdminToken() !== null);
-    window.addEventListener("focus", recheck);
-    return () => window.removeEventListener("focus", recheck);
-  }, []);
-  if (!unlocked)
-    return <AdminLoginGate pageTitle="Verifikasi Member" onUnlock={() => setUnlocked(true)} />;
+  const { token: adminToken } = useAdminSessionLifecycle();
+  if (!adminToken)
+    return (
+      <AdminLoginGate
+        pageTitle="Verifikasi Member"
+        onUnlock={() => window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT))}
+      />
+    );
   return (
     <AdminShell currentPath="/admin/member-verification">
       <MemberVerificationErrorBoundary>
@@ -73,16 +78,34 @@ class MemberVerificationErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
-    console.error("[Member Verification] profiles.listMemberVerificationProfiles query/render failed", {
-      error,
-      stack: error instanceof Error ? error.stack : undefined,
-      componentStack: info.componentStack,
-      dataState: getLatestMemberVerificationDebugState(),
-    });
+    const session = getAdminSessionState();
+    console.error(
+      "[Member Verification] profiles.listMemberVerificationProfiles query/render failed",
+      {
+        ...buildRouteErrorDiagnostics({
+          error,
+          componentStack: info.componentStack ?? undefined,
+          adminSessionPresent: session.present,
+          adminSessionValid: session.valid,
+          actionContext: getLastAdminActionContext(),
+        }),
+        dataState: getLatestMemberVerificationDebugState(),
+      },
+    );
   }
 
   render() {
     if (this.state.error == null) return this.props.children;
+    const errorKind = classifyAdminError(
+      this.state.error,
+      typeof navigator === "undefined" ? true : navigator.onLine,
+    );
+    if (errorKind === "session_expired") {
+      return <AdminSessionExpiredCard onRetry={() => this.setState({ error: null })} />;
+    }
+    if (errorKind === "transient") {
+      return <AdminTransientErrorCard onRetry={() => this.setState({ error: null })} />;
+    }
     return (
       <section className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
         <p>{MEMBER_VERIFICATION_ERROR_MESSAGE}</p>

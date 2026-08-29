@@ -149,6 +149,14 @@ export type MemberVerificationProfilesPage = {
   capped: boolean;
 };
 
+export function memberVerificationPageSignature(page: MemberVerificationProfilesPage): string {
+  return [
+    page.nextCursor ?? "",
+    page.totalMatched,
+    page.rows.map(memberVerificationRowIdentity).join(","),
+  ].join("|");
+}
+
 export type MemberVerificationLifecycle = {
   counts: "loading_counts" | "ready" | "counts_error";
   rows:

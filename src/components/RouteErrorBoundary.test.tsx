@@ -1,10 +1,16 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { RouteErrorBoundary } from "./RouteErrorBoundary";
+import {
+  AdminSessionExpiredCard,
+  AdminTransientErrorCard,
+  RouteErrorBoundary,
+} from "./RouteErrorBoundary";
 
 const rootSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+
+afterEach(() => vi.unstubAllGlobals());
 
 function findElement(
   node: ReactNode,
@@ -66,6 +72,96 @@ describe("RouteErrorBoundary route recovery", () => {
       (element) => (element.props as { to?: string }).to === "/home",
     );
     expect(homeLink).not.toBeNull();
+  });
+
+  it("logs sanitized structured diagnostics for a caught render error", () => {
+    vi.stubGlobal("window", {
+      location: { pathname: "/admin/member-verification" },
+      sessionStorage: {
+        getItem: () =>
+          JSON.stringify({
+            token: "redacted-admin-session-token",
+            expiresAt: Date.now() + 60_000,
+          }),
+        removeItem: vi.fn(),
+      },
+    });
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    vi.stubGlobal("navigator", { onLine: true });
+
+    const error = new Error("Akses admin ditolak.");
+    Object.defineProperty(error, "cause", {
+      value: {
+        name: "ConvexError",
+        message: "backend detail",
+        adminToken: "must-not-be-logged",
+      },
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const boundary = new RouteErrorBoundary({ children: null });
+
+    (
+      boundary as unknown as {
+        componentDidCatch(caughtError: unknown, info: { componentStack: string }): void;
+      }
+    ).componentDidCatch(error, { componentStack: "in AdminShell" });
+
+    const diagnosticCall = consoleError.mock.calls.at(-1);
+    expect(diagnosticCall?.[0]).toBe("[RouteErrorBoundary] render failed");
+    expect(diagnosticCall?.[1]).toMatchObject({
+      error: {
+        name: "Error",
+        message: "Akses admin ditolak.",
+        stack: expect.any(String),
+        cause: { name: "ConvexError", message: "backend detail" },
+      },
+      route: { pathname: "/admin/member-verification" },
+      runtime: {
+        visibilityState: "visible",
+        online: true,
+        adminSessionPresent: true,
+        adminSessionValid: true,
+      },
+      componentStack: "in AdminShell",
+    });
+    expect(JSON.stringify(diagnosticCall)).not.toContain("redacted-admin-session-token");
+    expect(JSON.stringify(diagnosticCall)).not.toContain("must-not-be-logged");
+  });
+
+  it("classifies an expired Admin session as a controlled login state", () => {
+    vi.stubGlobal("window", { location: { pathname: "/admin" } });
+    vi.stubGlobal("navigator", { onLine: true });
+    const boundary = new RouteErrorBoundary({ children: null });
+    boundary.state = {
+      hasError: true,
+      retryKey: 0,
+      error: new Error("Akses admin ditolak."),
+    };
+
+    const rendered = boundary.render();
+    expect(isValidElement(rendered) && rendered.type).toBe(AdminSessionExpiredCard);
+    const copy = textContent(AdminSessionExpiredCard({ onRetry: vi.fn() }))
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(copy).toContain("Sesi Admin berakhir. Silakan login kembali.");
+    expect(copy).not.toContain("Halaman ini lagi ada kendala");
+  });
+
+  it("classifies an offline query failure as transient", () => {
+    vi.stubGlobal("window", { location: { pathname: "/admin" } });
+    vi.stubGlobal("navigator", { onLine: false });
+    const boundary = new RouteErrorBoundary({ children: null });
+    boundary.state = {
+      hasError: true,
+      retryKey: 0,
+      error: new Error("Failed to fetch"),
+    };
+
+    const rendered = boundary.render();
+    expect(isValidElement(rendered) && rendered.type).toBe(AdminTransientErrorCard);
+    expect(textContent(AdminTransientErrorCard({ onRetry: vi.fn() }))).toContain(
+      "Koneksi Admin sedang disambungkan kembali.",
+    );
   });
 
   it("retries the same route by clearing only the local error flag", () => {

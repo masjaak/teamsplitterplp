@@ -164,6 +164,17 @@ describe("Admin header notification contract", () => {
     expect(adminNavSource).not.toContain("fallback={null}>\n              <NotificationButtons");
   });
 
+  it("keeps shared Admin chrome outside page-failure blast radius", () => {
+    const shell = adminNavSource.slice(
+      adminNavSource.indexOf("export function AdminShell"),
+      adminNavSource.indexOf("export function AdminNav"),
+    );
+    expect(shell).not.toContain("useAdminNotificationCounts(currentPath)");
+    expect(adminNavSource).toContain("<AdminNotificationDataBridge");
+    expect(adminNavSource).toContain("<AdminHeaderBoundary");
+    expect(adminNavSource).toContain("<AdminNotificationButtonsFallback />");
+  });
+
   it("keeps the bounded Admin Inbox history route and lifecycle filters", () => {
     expect(adminInboxRouteSource).toContain('createFileRoute("/admin_/inbox")');
     expect(adminInboxRouteSource).toContain('"Semua"');

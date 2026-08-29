@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import { JOIN_CLAIM_RESUBMISSION_COOLDOWN_MS } from "./communityInviteJoinClaims";
+import { ADMIN_AUTHORIZATION_ERROR, ADMIN_SESSION_EXPIRED_CODE } from "./admin_auth";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
 
@@ -157,6 +158,44 @@ async function seedClaimableInvite(t: ReturnType<typeof createTest>) {
 }
 
 describe("admin operational notifications", () => {
+  it("exposes a stable session-expired error when the header query resumes stale", async () => {
+    const t = createTest();
+    const token = "admin-operational-expired-token-1";
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      const adminId = await ctx.db.insert("admins", {
+        username: "expired-ops-admin",
+        passwordHash: "test",
+        salt: "test",
+        iterations: 1,
+        label: "Expired Ops Admin",
+        createdAt: now,
+      });
+      await ctx.db.insert("adminSessions", {
+        token,
+        adminId,
+        expiresAt: now - 1,
+        createdAt: now - 60_000,
+      });
+      await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId,
+        role: "admin",
+        status: "active",
+        permissions: ["member_review"],
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    await expect(
+      t.query(anyApi.notifications.adminUnreadSummary, { adminToken: token }),
+    ).rejects.toMatchObject({
+      name: "ConvexError",
+      data: { code: ADMIN_SESSION_EXPIRED_CODE, message: ADMIN_AUTHORIZATION_ERROR },
+    });
+  });
+
   it("notifies every active admin once when a member enters Pending Review", async () => {
     const t = createTest();
     await seedAdmins(t);
