@@ -65,17 +65,45 @@ export function MobileShell({
   const pathname = router.state.location.pathname;
   const activeTab = resolveMemberTab(pathname);
 
+  const visibleTabs = pendingReview ? PENDING_REVIEW_TABS : TABS;
+
   return (
     <>
       {!pendingReview && <LiveAnnouncementPopup />}
 
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
-      <div className="min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-        <header className="sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-full max-w-2xl items-center justify-end px-4">
-            <RouteErrorBoundary fallback={null}>
-              <InboxBell />
-            </RouteErrorBoundary>
+      <div className="plp-app-content min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <header className="plp-app-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
+            <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
+              <img src="/plp-logo.png" alt="" />
+              <span>Pak Login Pak</span>
+            </Link>
+            <nav className="plp-desktop-nav" aria-label="Navigasi member">
+              {visibleTabs.map((tab) => {
+                const active = activeTab === tab.id;
+                const Icon = tab.icon;
+                return (
+                  <Link
+                    key={`desktop-${tab.to}`}
+                    to={tab.to as never}
+                    preload={false}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden />
+                    <span>{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="flex items-center gap-2">
+              <span className="plp-status-marker" aria-label="PLP online">
+                PLP / ONLINE
+              </span>
+              <RouteErrorBoundary fallback={null}>
+                <InboxBell />
+              </RouteErrorBoundary>
+            </div>
           </div>
         </header>
         {children}
@@ -84,10 +112,10 @@ export function MobileShell({
       <nav
         role="navigation"
         aria-label="Navigasi utama"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
+        className="plp-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
       >
         <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
-          {(pendingReview ? PENDING_REVIEW_TABS : TABS).map((tab) => {
+          {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.icon;
             return (

@@ -53,8 +53,8 @@ type LiveMapData = {
 export const Route = createFileRoute("/distribution-map")({
   head: () => ({
     meta: [
-      { title: "Member Distribution — Team Splitter" },
-      { name: "description", content: "Community intelligence across Indonesia." },
+      { title: "Sebaran Member - Pak Login Pak" },
+      { name: "description", content: "Sebaran member Pak Login Pak di seluruh Indonesia." },
     ],
   }),
   component: DashboardPage,
@@ -139,10 +139,11 @@ function DashboardPage() {
     <main className="page-shell">
       <div className="page-frame mx-auto max-w-7xl">
         <header>
-          <p className="eyebrow">Team Splitter</p>
-          <h1 className="hero-display-md mt-2">Member Distribution</h1>
+          <p className="eyebrow">01 / Sebaran Member</p>
+          <h1 className="hero-display-md mt-2">Sebaran Member</h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--ink-secondary)]">
-            Community intelligence — where members are, which regions lead, and how they grow.
+            Lihat kota dan provinsi tempat komunitas PLP tumbuh. Data tetap hidup, peta tetap jadi
+            rujukan.
           </p>
         </header>
 
@@ -197,7 +198,7 @@ function DashboardPage() {
             {/* Map with mode toggle */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-[var(--ink)]">Distribution Map</h2>
+                <h2 className="text-lg font-semibold text-[var(--ink)]">Peta Sebaran</h2>
                 <MapModeToggle mode={mode} onChange={setMode} />
               </div>
               <div className="h-[clamp(440px,66vh,750px)]">
