@@ -71,7 +71,7 @@ export const listApproved = query({
       .query("publicReviews")
       .withIndex("by_status", (q) => q.eq("status", "approved"))
       .order("desc")
-      .take(24);
+      .collect();
 
     const publicRows: Array<(typeof rows)[number] & { avatarUrl?: string }> = [];
     for (const row of rows) {
@@ -98,7 +98,6 @@ export const listApproved = query({
           (b.approvedAt ?? b.updatedAt ?? b.createdAt) -
           (a.approvedAt ?? a.updatedAt ?? a.createdAt),
       )
-      .slice(0, 12)
       .map(toPublicReviewPayload);
   },
 });

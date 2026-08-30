@@ -517,8 +517,8 @@ describe("Phase 4A analytics idempotency", () => {
   });
 });
 
-describe("Phase 4A bounded public feeds", () => {
-  it("bounds reviews and tournament cards", async () => {
+describe("Phase 4A public feeds", () => {
+  it("returns the complete review feed while bounding tournament cards", async () => {
     const t = createTest();
     await t.run(async (ctx) => {
       const now = Date.now();
@@ -563,7 +563,7 @@ describe("Phase 4A bounded public feeds", () => {
       }
     });
 
-    await expect(t.query(api.publicReviews.listApproved, {})).resolves.toHaveLength(12);
+    await expect(t.query(api.publicReviews.listApproved, {})).resolves.toHaveLength(25);
     await expect(t.query(api.publicContent.publicTournamentList, {})).resolves.toHaveLength(12);
   });
 });

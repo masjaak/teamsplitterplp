@@ -27,7 +27,15 @@ import {
   getAnalyticsSessionId,
 } from "@/lib/analytics-dedupe";
 import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
-import { detectSuspiciousUserText, getInitialsSafe } from "@/lib/securityText";
+import { getInitialsSafe } from "@/lib/securityText";
+import { buildHeroTeamPool } from "@/features/landing/heroTeamAssets";
+import {
+  buildLandingReviews,
+  transitionReviewMotion,
+  type PublicReview,
+  type ReviewMotionEvent,
+  type ReviewMotionState,
+} from "@/features/landing/landingReviewUtils";
 import type { CityData } from "@/services/locationAggregator";
 import type { MerchProduct } from "@/data/merch";
 import {
@@ -55,6 +63,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 
@@ -99,15 +108,6 @@ type LandingStats = {
   updatedAt?: number;
 };
 
-type PublicReview = {
-  displayName: string;
-  username?: string;
-  avatarUrl?: string;
-  roleLabel: string;
-  reviewText: string;
-  createdAt?: number;
-};
-
 type PublicStat = { label: string; value: string };
 
 const faqItems = [
@@ -137,11 +137,16 @@ const faqItems = [
   },
 ];
 
-const heroTeams = [
-  { name: "Rapat Dadakan", image: "/team-logos/Rapat Dadakan.png" },
-  { name: "Nonton Bola Gank", image: "/team-logos/Nonton Bola GAnk.png" },
-  { name: "KPR Maniac", image: "/team-logos/KPR Maniac.png" },
-  { name: "Bangun Pagi Winstreak", image: "/team-logos/Bangun Pagi Winstreak.png" },
+const heroTeams = buildHeroTeamPool();
+const heroTeamLanes = [
+  { top: "52%", left: "2%", rotation: "-3deg" },
+  { top: "58%", left: "12%", rotation: "2deg" },
+  { top: "64%", left: "4%", rotation: "-2deg" },
+  { top: "64%", left: "15%", rotation: "3deg" },
+  { top: "48%", left: "28%", rotation: "2deg" },
+  { top: "56%", left: "32%", rotation: "-3deg" },
+  { top: "62%", left: "27%", rotation: "1deg" },
+  { top: "64%", left: "38%", rotation: "-2deg" },
 ];
 
 export interface PublicLandingProps {
@@ -300,7 +305,7 @@ export function PublicLandingContent({
         <div className="plp-public-container">
           <SectionIntro
             eyebrow="Komunitas"
-            title="TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID."
+            title="Tempat mabar yang santai, rapi, dan solid."
             copy="Pak Login Pak adalah komunitas MLBB bapak-bapak yang mainnya santai, komunikasinya rapi, tapi tetap kompetitif."
           />
           <div className="plp-community-collage">
@@ -346,7 +351,7 @@ export function PublicLandingContent({
           <div className="plp-services-heading">
             <div>
               <p className="plp-public-eyebrow">Setelah login</p>
-              <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
+              <h2>Mabar, sparring, dan turnamen tertata.</h2>
             </div>
             <p>
               Fitur yang dipakai komunitas setiap minggu, dengan bentuk yang mengikuti kebutuhannya.
@@ -413,7 +418,7 @@ export function PublicLandingContent({
         <div className="plp-public-container plp-map-stage">
           <div className="plp-map-copy">
             <p className="plp-public-eyebrow">Map publik</p>
-            <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
+            <h2>Sebaran member, tanpa buka data pribadi.</h2>
             <p>
               Gambaran agregat untuk melihat kota dan provinsi yang mulai ramai. Data lokasi pribadi
               tetap berada di alur member.
@@ -462,7 +467,7 @@ export function PublicLandingContent({
         <div className="plp-public-container">
           <div className="plp-apps-heading">
             <p className="plp-public-eyebrow">PLP Apps</p>
-            <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
+            <h2>Sistem komunitas yang terasa rapi.</h2>
             <p>Empat pintu yang menyambungkan waktu main, orangnya, dan jejak season.</p>
           </div>
           <div className="plp-apps-matrix">
@@ -473,18 +478,22 @@ export function PublicLandingContent({
               body="Lihat room, slot, dan ritme main sebelum masuk."
               icon={<CalendarDays className="h-5 w-5" aria-hidden />}
             >
-              <div className="plp-app-mini-list" aria-hidden>
-                <span>
+              <div className="plp-app-mini-room" aria-hidden>
+                <div className="plp-app-mini-room-head">
+                  <span>Room aktif</span>
+                  <strong>{metric(stats?.activeRoomCount)}</strong>
+                </div>
+                <span className="plp-app-mini-room-status">
                   <i />
-                  Room malam
+                  {stats?.activeRoomLabel || "Jadwal komunitas"}
                 </span>
-                <span>
+                <span className="plp-app-mini-room-row">
                   <i />
-                  Slot terpantau
+                  Slot dan team split tersusun
                 </span>
-                <span>
+                <span className="plp-app-mini-room-row">
                   <i />
-                  Team split
+                  Pilih waktu, lalu masuk room
                 </span>
               </div>
             </AppCell>
@@ -495,9 +504,32 @@ export function PublicLandingContent({
               body="Map agregat menunjukkan kota-kota tempat PLP tumbuh."
               icon={<Users className="h-5 w-5" aria-hidden />}
             >
-              <div className="plp-app-mini-stat" aria-hidden>
-                <strong>{metric(mapPreview.totalCities)}</strong>
-                <span>kota terpantau</span>
+              <div className="plp-app-mini-member" aria-hidden>
+                <div className="plp-app-mini-member-head">
+                  <span>Kota terpantau</span>
+                  <strong>{metric(mapPreview.totalCities)}</strong>
+                </div>
+                <div className="plp-app-mini-city-list">
+                  {mapPreview.cities.slice(0, 3).map((city) => (
+                    <span key={`${city.province}-${city.city}`}>
+                      <b>{city.city}</b>
+                      <i>
+                        <em
+                          style={{
+                            width: `${Math.max(
+                              12,
+                              Math.round((city.count / (mapPreview.cities[0]?.count || 1)) * 100),
+                            )}%`,
+                          }}
+                        />
+                      </i>
+                      <small>{city.count}</small>
+                    </span>
+                  ))}
+                  {mapPreview.cities.length === 0 ? (
+                    <small>Data agregat kota mengikuti snapshot publik.</small>
+                  ) : null}
+                </div>
               </div>
             </AppCell>
             <AppCell
@@ -507,12 +539,18 @@ export function PublicLandingContent({
               body="Bracket, champion, dan cerita kompetitif tetap tersimpan."
               icon={<Trophy className="h-5 w-5" aria-hidden />}
             >
-              <div className="plp-app-mini-bracket" aria-hidden>
-                <span>ROUND 01</span>
-                <b />
-                <span>FINAL</span>
-                <b />
-                <span>CHAMPION</span>
+              <div className="plp-app-mini-tournament" aria-hidden>
+                <span>Season terbaru</span>
+                <strong>{tournaments?.[0]?.title || "Belum ada season dipublish"}</strong>
+                <div>
+                  <span>Status</span>
+                  <b>{tournaments?.[0]?.status || "Menunggu data"}</b>
+                </div>
+                <small>
+                  {tournaments?.[0]?.champion
+                    ? `Champion: ${tournaments[0].champion}`
+                    : "Bracket dan champion tersimpan di PLP Apps."}
+                </small>
               </div>
             </AppCell>
             <AppCell
@@ -526,8 +564,12 @@ export function PublicLandingContent({
                 <span className="plp-app-avatar">PLP</span>
                 <span>
                   <b>Member profile</b>
-                  <small>season archive</small>
+                  <small>MLBB ID &amp; role tetap aman</small>
                 </span>
+                <strong>
+                  {metric(stats?.seasonCount)}
+                  <small>season</small>
+                </strong>
               </div>
             </AppCell>
           </div>
@@ -544,7 +586,7 @@ export function PublicLandingContent({
           <div className="plp-merch-heading">
             <div>
               <p className="plp-public-eyebrow">Official community merch</p>
-              <h2>IDENTITAS YANG IKUT MASUK ROOM.</h2>
+              <h2>Identitas yang ikut masuk room.</h2>
             </div>
             <Link to="/merch" className="plp-public-text-link">
               Lihat koleksi <ArrowUpRight className="h-4 w-4" aria-hidden />
@@ -572,7 +614,7 @@ export function PublicLandingContent({
         <div className="plp-public-container plp-reviews-stage">
           <div className="plp-reviews-heading">
             <p className="plp-public-eyebrow">Suara komunitas</p>
-            <h2>SERIUS SAAT MATCH, HANGAT SETELAH GAME.</h2>
+            <h2>Serius saat match, hangat setelah game.</h2>
             <p>Review yang sudah disetujui tampil apa adanya, tanpa mengarang suara member.</p>
           </div>
           <ReviewRail reviews={landingReviews} loading={reviews === undefined} />
@@ -583,7 +625,7 @@ export function PublicLandingContent({
         <div className="plp-public-container plp-public-faq">
           <div>
             <p className="plp-public-eyebrow">FAQ</p>
-            <h2>YANG SERING DITANYA SEBELUM LOGIN.</h2>
+            <h2>Yang sering ditanya sebelum login.</h2>
           </div>
           <div className="plp-faq-list">
             {faqItems.map((item) => (
@@ -599,26 +641,7 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-cta-section">
-        <div className="plp-public-container plp-public-cta">
-          <div className="plp-cta-mark" aria-hidden>
-            PLP
-          </div>
-          <div>
-            <p className="plp-public-eyebrow">Pak Login Pak</p>
-            <h2>SIAP LOGIN BARENG PLP?</h2>
-            <p>Masuk saat punya waktu. Keluar dari game dengan cerita baru.</p>
-          </div>
-          <div className="plp-cta-actions">
-            <Link to="/sign-in" className="plp-public-button">
-              Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link to="/sign-up" className="plp-public-button plp-public-button-light">
-              Gabung komunitas
-            </Link>
-          </div>
-        </div>
-      </section>
+      <FinalCta asset={assetMap.community_visual} loading={assetsLoading} />
       <PublicFooter socialLinks={socialLinks} />
     </main>
   );
@@ -648,13 +671,13 @@ function Hero({
         <div className="plp-hero-copy">
           <p className="plp-public-eyebrow">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
-            MABAR RAPI,
+            Mabar rapi,
             <br />
-            TURNAMEN JALAN.
+            turnamen jalan.
             <br />
-            <em>BAPAK-BAPAK</em>
+            <em>Bapak-bapak</em>
             <br />
-            TETAP SOLID.
+            tetap solid.
           </h1>
           <p>
             Ruang mabar yang tertata untuk bapak-bapak yang baru punya waktu setelah semua urusan
@@ -669,10 +692,29 @@ function Hero({
             </Link>
           </div>
         </div>
-        <div className="plp-hero-team-field" aria-label="Tim komunitas PLP">
+        <div className="plp-hero-team-field" role="list" aria-label="Tim komunitas PLP">
           {heroTeams.map((team, index) => (
-            <article key={team.name} className={`plp-floating-team plp-floating-team-${index + 1}`}>
-              <img src={team.image} alt={`Logo tim ${team.name}`} />
+            <article
+              key={team.name}
+              className="plp-floating-team"
+              role="listitem"
+              data-team-index={index}
+              style={
+                {
+                  "--hero-team-top": heroTeamLanes[index % heroTeamLanes.length].top,
+                  "--hero-team-left": heroTeamLanes[index % heroTeamLanes.length].left,
+                  "--hero-team-rotation": heroTeamLanes[index % heroTeamLanes.length].rotation,
+                  "--hero-team-index": index,
+                } as CSSProperties
+              }
+            >
+              <img
+                src={team.image}
+                alt={`Logo tim ${team.name}`}
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
               <span>{team.name}</span>
             </article>
           ))}
@@ -689,6 +731,41 @@ function Hero({
               <span>{stat.label}</span>
             </div>
           ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FinalCta({ asset, loading }: { asset?: LandingImageAsset; loading: boolean }) {
+  const image = getLandingAssetImages(asset)[0];
+  return (
+    <section className="plp-public-section plp-cta-section" aria-labelledby="final-cta-title">
+      <div className="plp-public-container">
+        <div className="plp-public-cta">
+          <img
+            className="plp-cta-background"
+            src={image?.imageUrl ?? "/backgroundtimsplitterlandscape.webp"}
+            alt=""
+            loading={loading ? "lazy" : "eager"}
+          />
+          <div className="plp-cta-overlay" aria-hidden="true" />
+          <div className="plp-cta-content">
+            <div className="plp-cta-mark" aria-hidden="true">
+              PLP
+            </div>
+            <p className="plp-public-eyebrow">Pak Login Pak</p>
+            <h2 id="final-cta-title">Siap login bareng PLP?</h2>
+            <p>Masuk saat punya waktu. Keluar dari game dengan cerita baru.</p>
+          </div>
+          <div className="plp-cta-actions">
+            <Link to="/sign-in" className="plp-public-button">
+              Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link to="/sign-up" className="plp-public-button plp-public-button-light">
+              Gabung komunitas
+            </Link>
+          </div>
         </div>
       </div>
     </section>
@@ -801,7 +878,7 @@ function EventSection({
       <div className="plp-public-container plp-event-stage">
         <div className="plp-event-copy">
           <p className="plp-public-eyebrow">Next event / coming soon</p>
-          <h2>AGENDA KOMUNITAS YANG SUDAH PUNYA TEMPAT.</h2>
+          <h2>Agenda komunitas yang sudah punya tempat.</h2>
           <p>Banner, status, dan detail event di bawah ini mengikuti data yang dipasang admin.</p>
           {event ? (
             <div className="plp-event-meta">
@@ -854,9 +931,72 @@ function FeaturedMerchProduct({ product }: { product: MerchProduct }) {
 
 function ReviewRail({ reviews, loading }: { reviews: PublicReview[]; loading: boolean }) {
   const railRef = useRef<HTMLDivElement>(null);
-  const scroll = (direction: number) => {
-    railRef.current?.scrollBy({ left: direction * 360, behavior: "smooth" });
+  const groupRef = useRef<HTMLDivElement>(null);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [motionState, setMotionState] = useState<ReviewMotionState>("auto");
+  const dispatchMotion = useCallback((event: ReviewMotionEvent) => {
+    setMotionState((state) => transitionReviewMotion(state, event));
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      setMotionState((state) => (media.matches ? "reduced" : state === "reduced" ? "auto" : state));
+    };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const scroll = useCallback(
+    (direction: number) => {
+      const rail = railRef.current;
+      if (!rail) return;
+      const amount = Math.max(280, Math.min(520, rail.clientWidth * 0.72));
+      dispatchMotion("pause");
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      rail.scrollBy({
+        left: direction * amount,
+        behavior: motionState === "reduced" ? "auto" : "smooth",
+      });
+      resumeTimerRef.current = setTimeout(() => dispatchMotion("resume"), 900);
+    },
+    [dispatchMotion, motionState],
+  );
+
+  useEffect(() => {
+    if (motionState !== "auto" || reviews.length < 2) return;
+    let frame = 0;
+    let lastTime = 0;
+    const tick = (time: number) => {
+      const rail = railRef.current;
+      const group = groupRef.current;
+      const loopWidth = group ? group.offsetWidth + 15 : 0;
+      if (rail && loopWidth > 0 && time - lastTime > 32) {
+        const next = rail.scrollLeft + 1;
+        rail.scrollLeft = next >= loopWidth ? next - loopWidth : next;
+        lastTime = time;
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [motionState, reviews.length]);
+
+  const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    const relatedTarget = event.relatedTarget;
+    if (!relatedTarget || !event.currentTarget.contains(relatedTarget as Node)) {
+      dispatchMotion("resume");
+    }
   };
+
   return (
     <div className="plp-review-rail-wrap">
       <div className="plp-review-controls">
@@ -874,12 +1014,34 @@ function ReviewRail({ reviews, loading }: { reviews: PublicReview[]; loading: bo
         <div
           ref={railRef}
           className="plp-reviews-stage-rail"
+          role="region"
           tabIndex={0}
           aria-label="Review member PLP"
+          aria-roledescription="carousel"
+          onMouseEnter={() => dispatchMotion("pause")}
+          onMouseLeave={() => dispatchMotion("resume")}
+          onFocus={() => dispatchMotion("pause")}
+          onBlur={handleBlur}
+          onPointerDown={() => dispatchMotion("pause")}
+          onPointerUp={() => dispatchMotion("resume")}
+          onPointerCancel={() => dispatchMotion("resume")}
         >
-          {reviews.map((review, index) => (
-            <ReviewCard key={`${review.displayName}-${index}`} review={review} />
-          ))}
+          <div className="plp-review-loop">
+            <div ref={groupRef} className="plp-review-loop-group" role="group">
+              {reviews.map((review, index) => (
+                <ReviewCard
+                  key={`${review.displayName}-${index}`}
+                  review={review}
+                  priority={index < 3}
+                />
+              ))}
+            </div>
+            <div className="plp-review-loop-group" aria-hidden="true">
+              {reviews.map((review, index) => (
+                <ReviewCard key={`clone-${review.displayName}-${index}`} review={review} />
+              ))}
+            </div>
+          </div>
         </div>
       ) : (
         <div className="plp-reviews-empty">
@@ -892,29 +1054,40 @@ function ReviewRail({ reviews, loading }: { reviews: PublicReview[]; loading: bo
   );
 }
 
-function ReviewCard({ review }: { review: PublicReview }) {
+function ReviewCard({ review, priority = false }: { review: PublicReview; priority?: boolean }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const name = formatPublicReviewerName(review.username, review.displayName);
   const showImage = Boolean(review.avatarUrl && !avatarFailed);
   return (
-    <figure className="plp-review-card">
-      <div className="plp-review-card-top">
-        <div className="plp-review-avatar" aria-hidden>
-          {showImage ? (
-            <img
-              src={review.avatarUrl}
-              alt=""
-              loading="lazy"
-              onError={() => setAvatarFailed(true)}
-            />
-          ) : (
+    <figure className={`plp-review-card ${showImage ? "has-image" : "is-fallback"}`}>
+      <div className="plp-review-card-media">
+        {showImage ? (
+          <img
+            className="plp-review-card-image"
+            src={review.avatarUrl}
+            alt=""
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            onError={() => setAvatarFailed(true)}
+          />
+        ) : (
+          <div className="plp-review-fallback" aria-hidden="true">
+            <img src="/plp-logo.png" alt="" />
             <span>{getInitialsSafe(name)}</span>
-          )}
+          </div>
+        )}
+        <div className="plp-review-card-shade" aria-hidden="true" />
+        <div className="plp-review-card-top">
+          <span className="plp-review-role">{review.roleLabel}</span>
+          <span className="plp-review-quote-mark" aria-hidden="true">
+            “
+          </span>
         </div>
-        <span className="plp-object-label">{review.roleLabel}</span>
+        <figcaption>
+          <blockquote>“{review.reviewText}”</blockquote>
+          <span>{name}</span>
+        </figcaption>
       </div>
-      <blockquote>“{review.reviewText}”</blockquote>
-      <figcaption>{name}</figcaption>
     </figure>
   );
 }
@@ -1112,20 +1285,4 @@ function buildDistributionPreview(
     totalProvinces: dist && dist.totalProvinces > 0 ? dist.totalProvinces : null,
     cities: [],
   };
-}
-
-function buildLandingReviews(reviews: PublicReview[] | undefined, loading = false): PublicReview[] {
-  if (loading) return [];
-  return (reviews ?? [])
-    .filter(
-      (review) =>
-        review.reviewText &&
-        (review.username || review.displayName) &&
-        review.roleLabel &&
-        !detectSuspiciousUserText(review.reviewText).suspicious &&
-        !detectSuspiciousUserText(review.displayName).suspicious &&
-        !detectSuspiciousUserText(review.username ?? "").suspicious &&
-        !detectSuspiciousUserText(review.roleLabel).suspicious,
-    )
-    .slice(0, 20);
 }

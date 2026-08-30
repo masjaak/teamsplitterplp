@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const source = read("src/features/landing/LandingPage.tsx");
+const heroAssetSource = read("src/features/landing/heroTeamAssets.ts");
 const navSource = read("src/features/landing/publicNav.ts");
 const styles = read("src/styles.css");
 const homeRoute = read("src/routes/index.tsx");
@@ -14,10 +15,13 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain('data-landing-v3-structure="true"');
     expect(source).toContain("plp-hero-environment");
     expect(source).toContain("plp-floating-team");
-    expect(source).toContain("/team-logos/Rapat Dadakan.png");
-    expect(source).toContain("/team-logos/Nonton Bola GAnk.png");
-    expect(source).toContain("/team-logos/KPR Maniac.png");
-    expect(source).toContain("/team-logos/Bangun Pagi Winstreak.png");
+    expect(heroAssetSource).toContain("/team-logos/Rapat Dadakan.png");
+    expect(heroAssetSource).toContain("/team-logos/Nonton Bola GAnk.png");
+    expect(heroAssetSource).toContain("/team-logos/KPR Maniac.png");
+    expect(heroAssetSource).toContain("/team-logos/Bangun Pagi Winstreak.png");
+    expect(heroAssetSource).toContain("HERO_TEAM_ASSETS");
+    expect(source).toContain("buildHeroTeamPool");
+    expect(source).toContain("data-team-index");
     expect(source).not.toContain("landing-v2");
     expect(source).not.toContain("landing-hero-grid");
     expect(source).not.toContain("landing-stat-strip");
@@ -29,7 +33,7 @@ describe("PublicLanding V3 product contract", () => {
       "komunitas MLBB bapak-bapak",
       "Mabar",
       "Turnamen",
-      "SIAP LOGIN BARENG PLP?",
+      "Siap login bareng PLP?",
     ]) {
       expect(source).toContain(copy);
     }
@@ -122,5 +126,40 @@ describe("PublicLanding V3 product contract", () => {
     expect(styles).toContain("font-weight: 400;");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
     expect(styles).toContain(".plp-public");
+  });
+
+  it("keeps editorial display copy in normal casing", () => {
+    for (const copy of [
+      "Tempat mabar yang santai, rapi, dan solid.",
+      "Mabar, sparring, dan turnamen tertata.",
+      "Sebaran member, tanpa buka data pribadi.",
+      "Sistem komunitas yang terasa rapi.",
+      "Identitas yang ikut masuk room.",
+      "Agenda komunitas yang sudah punya tempat.",
+      "Serius saat match, hangat setelah game.",
+      "Yang sering ditanya sebelum login.",
+      "Siap login bareng PLP?",
+    ]) {
+      expect(source).toContain(copy);
+    }
+    expect(source).not.toContain("SISTEM KOMUNITAS YANG TERASA RAPI.");
+    expect(source).not.toContain("SIAP LOGIN BARENG PLP?");
+  });
+
+  it("uses a complete, accessible review loop with reduced-motion escape hatches", () => {
+    expect(source).toContain("plp-review-loop");
+    expect(source).toContain("requestAnimationFrame");
+    expect(source).toContain("prefers-reduced-motion");
+    expect(source).toContain('aria-hidden="true"');
+    expect(source).toContain("onPointerDown");
+    expect(source).not.toContain(".slice(0, 20)");
+    expect(source).not.toContain("landing-review-marquee");
+  });
+
+  it("keeps the closing CTA image-led and public-only", () => {
+    expect(source).toContain("plp-cta-background");
+    expect(source).toContain("plp-cta-overlay");
+    expect(styles).toContain(".plp-public .plp-public-button");
+    expect(styles).toContain(".plp-public-cta");
   });
 });
