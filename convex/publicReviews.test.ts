@@ -294,6 +294,12 @@ describe("public review eligibility", () => {
     expect(isPublicReviewEligible(approvedReview)).toBe(true);
   });
 
+  it("keeps legacy approved rows public when optional visibility flags are absent", () => {
+    const { isVisible, ...legacyApprovedReview } = approvedReview;
+
+    expect(isPublicReviewEligible(legacyApprovedReview)).toBe(true);
+  });
+
   it("excludes rejected, blocked, hidden, inactive, and security flagged reviews", () => {
     expect(isPublicReviewEligible({ ...approvedReview, status: "pending" })).toBe(false);
     expect(isPublicReviewEligible({ ...approvedReview, status: "rejected" })).toBe(false);

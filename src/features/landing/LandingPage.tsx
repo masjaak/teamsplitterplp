@@ -138,16 +138,17 @@ const faqItems = [
 ];
 
 const heroTeams = buildHeroTeamPool();
-const heroTeamLanes = [
-  { top: "52%", left: "2%", rotation: "-3deg" },
-  { top: "58%", left: "12%", rotation: "2deg" },
-  { top: "64%", left: "4%", rotation: "-2deg" },
-  { top: "64%", left: "15%", rotation: "3deg" },
-  { top: "48%", left: "28%", rotation: "2deg" },
-  { top: "56%", left: "32%", rotation: "-3deg" },
-  { top: "62%", left: "27%", rotation: "1deg" },
-  { top: "64%", left: "38%", rotation: "-2deg" },
-];
+const heroTeamDepth = [
+  { size: "58px", y: "18px", rotation: "-2deg", scale: "0.92" },
+  { size: "70px", y: "10px", rotation: "1deg", scale: "0.96" },
+  { size: "84px", y: "1px", rotation: "-1deg", scale: "1" },
+  { size: "78px", y: "-7px", rotation: "2deg", scale: "0.98" },
+  { size: "92px", y: "-12px", rotation: "-1deg", scale: "1" },
+  { size: "80px", y: "-7px", rotation: "2deg", scale: "0.98" },
+  { size: "68px", y: "2px", rotation: "-2deg", scale: "0.96" },
+  { size: "56px", y: "12px", rotation: "1deg", scale: "0.9" },
+] as const;
+const heroTeamLoop = [heroTeams, heroTeams] as const;
 
 export interface PublicLandingProps {
   dist?: Distribution;
@@ -294,12 +295,7 @@ export function PublicLandingContent({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <PublicNav />
-      <Hero
-        asset={assetMap.hero_visual}
-        event={safeUpcomingEventSlides[0]}
-        stats={statsItems}
-        mapPreview={mapPreview}
-      />
+      <Hero asset={assetMap.hero_visual} stats={statsItems} />
 
       <section className="plp-public-section plp-community-section" id="community">
         <div className="plp-public-container">
@@ -401,14 +397,25 @@ export function PublicLandingContent({
               </div>
             </Link>
             <Link to="/sign-in" className="plp-service-community">
-              <div className="plp-service-community-mark" aria-hidden>
-                PLP
+              <div className="plp-service-community-media" aria-hidden="true">
+                <ImagePanel
+                  asset={assetMap.community_visual}
+                  loading={assetsLoading}
+                  fallbackSrc="/backgroundtimsplitterlandscape.webp"
+                  fallbackAlt="Member Pak Login Pak bermain bersama"
+                  label="Visual komunitas Pak Login Pak"
+                  icon={<Users className="h-5 w-5" aria-hidden />}
+                />
               </div>
-              <p className="plp-public-eyebrow">Komunitas</p>
-              <h3>Anti toxic, tetap punya ruang buat berkembang.</h3>
-              <span className="plp-service-community-link">
-                Masuk ke aplikasi <ArrowUpRight className="h-4 w-4" aria-hidden />
-              </span>
+              <div className="plp-service-community-overlay" aria-hidden="true" />
+              <div className="plp-service-community-content">
+                <img className="plp-service-community-logo" src="/plp-logo.png" alt="" />
+                <p className="plp-public-eyebrow">Komunitas</p>
+                <h3>Anti toxic, tetap punya ruang buat berkembang.</h3>
+                <span className="plp-service-community-link">
+                  Masuk ke aplikasi <ArrowUpRight className="h-4 w-4" aria-hidden />
+                </span>
+              </div>
             </Link>
           </div>
         </div>
@@ -473,7 +480,7 @@ export function PublicLandingContent({
           <div className="plp-apps-matrix">
             <AppCell
               to="/jadwal"
-              eyebrow="01 / Room"
+              eyebrow="ROOM"
               title="Mabar yang punya jadwal."
               body="Lihat room, slot, dan ritme main sebelum masuk."
               icon={<CalendarDays className="h-5 w-5" aria-hidden />}
@@ -499,7 +506,7 @@ export function PublicLandingContent({
             </AppCell>
             <AppCell
               to="/distribution-map"
-              eyebrow="02 / Member"
+              eyebrow="MEMBER"
               title="Orangnya tersebar, komunitasnya dekat."
               body="Map agregat menunjukkan kota-kota tempat PLP tumbuh."
               icon={<Users className="h-5 w-5" aria-hidden />}
@@ -534,12 +541,22 @@ export function PublicLandingContent({
             </AppCell>
             <AppCell
               to="/turnamen"
-              eyebrow="03 / Tournament"
+              eyebrow="TOURNAMENT"
               title="Season yang punya jejak."
               body="Bracket, champion, dan cerita kompetitif tetap tersimpan."
               icon={<Trophy className="h-5 w-5" aria-hidden />}
             >
               <div className="plp-app-mini-tournament" aria-hidden>
+                <img
+                  className="plp-app-mini-tournament-image"
+                  src={
+                    getLandingAssetImages(assetMap.tournament_visual)[0]?.imageUrl ??
+                    "/og-pakloginpakseason2.jpg"
+                  }
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
                 <span>Season terbaru</span>
                 <strong>{tournaments?.[0]?.title || "Belum ada season dipublish"}</strong>
                 <div>
@@ -555,21 +572,38 @@ export function PublicLandingContent({
             </AppCell>
             <AppCell
               to="/history"
-              eyebrow="04 / History + Profile"
+              eyebrow="HISTORY + PROFILE"
               title="Profil dan history tetap nyambung."
               body="Satu tempat untuk melihat perjalanan member dan komunitas."
               icon={<History className="h-5 w-5" aria-hidden />}
             >
               <div className="plp-app-mini-profile" aria-hidden>
-                <span className="plp-app-avatar">PLP</span>
-                <span>
-                  <b>Member profile</b>
-                  <small>MLBB ID &amp; role tetap aman</small>
-                </span>
-                <strong>
-                  {metric(stats?.seasonCount)}
-                  <small>season</small>
-                </strong>
+                <div className="plp-app-profile-head">
+                  <img className="plp-app-avatar" src="/plp-logo.png" alt="" />
+                  <span>
+                    <b>Member profile</b>
+                    <small>MLBB ID &amp; role tetap aman</small>
+                  </span>
+                  <strong>
+                    {metric(stats?.seasonCount)}
+                    <small>season</small>
+                  </strong>
+                </div>
+                <div className="plp-app-mini-history">
+                  {tournaments && tournaments.length > 0 ? (
+                    tournaments.slice(0, 2).map((tournament) => (
+                      <span key={tournament.id}>
+                        <b>{tournament.title}</b>
+                        <small>{tournament.status}</small>
+                      </span>
+                    ))
+                  ) : (
+                    <span>
+                      <b>History publik</b>
+                      <small>Belum ada season dipublish</small>
+                    </span>
+                  )}
+                </div>
               </div>
             </AppCell>
           </div>
@@ -641,23 +675,13 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <FinalCta asset={assetMap.community_visual} loading={assetsLoading} />
+      <FinalCta asset={assetMap.hero_visual} loading={assetsLoading} />
       <PublicFooter socialLinks={socialLinks} />
     </main>
   );
 }
 
-function Hero({
-  asset,
-  event,
-  stats,
-  mapPreview,
-}: {
-  asset?: LandingImageAsset;
-  event?: PublicUpcomingEventSlide;
-  stats: PublicStat[];
-  mapPreview: DistributionPreview;
-}) {
+function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[] }) {
   return (
     <section className="plp-hero" aria-labelledby="landing-title">
       <div className="plp-hero-environment">
@@ -690,38 +714,51 @@ function Hero({
             <Link to="/jadwal" className="plp-public-text-link plp-hero-secondary-link">
               Lihat jadwal <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
+            <Link to="/sign-up" className="plp-public-text-link plp-hero-secondary-link">
+              Gabung komunitas <ArrowUpRight className="h-4 w-4" aria-hidden />
+            </Link>
           </div>
         </div>
-        <div className="plp-hero-team-field" role="list" aria-label="Tim komunitas PLP">
-          {heroTeams.map((team, index) => (
-            <article
-              key={team.name}
-              className="plp-floating-team"
-              role="listitem"
-              data-team-index={index}
-              style={
-                {
-                  "--hero-team-top": heroTeamLanes[index % heroTeamLanes.length].top,
-                  "--hero-team-left": heroTeamLanes[index % heroTeamLanes.length].left,
-                  "--hero-team-rotation": heroTeamLanes[index % heroTeamLanes.length].rotation,
-                  "--hero-team-index": index,
-                } as CSSProperties
-              }
-            >
-              <img
-                src={team.image}
-                alt={`Logo tim ${team.name}`}
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-              <span>{team.name}</span>
-            </article>
-          ))}
-          <div className="plp-hero-live-object">
-            <span className="plp-live-dot" aria-hidden />
-            <span>{event?.label || "Room komunitas tetap berjalan"}</span>
-            <strong>{metric(mapPreview.totalCities)} kota terpantau</strong>
+        <div className="plp-hero-team-field">
+          <div className="plp-hero-team-viewport">
+            <div className="plp-hero-team-loop" data-team-pool-size={heroTeams.length}>
+              {heroTeamLoop.map((teamGroup, groupIndex) => (
+                <div
+                  key={`hero-team-group-${groupIndex}`}
+                  className="plp-hero-team-group"
+                  role={groupIndex === 0 ? "list" : undefined}
+                  aria-label={groupIndex === 0 ? "Tim komunitas PLP" : undefined}
+                  aria-hidden={groupIndex === 0 ? undefined : true}
+                >
+                  {teamGroup.map((team, index) => {
+                    const depth = heroTeamDepth[index % heroTeamDepth.length];
+                    return (
+                      <span
+                        key={`${groupIndex}-${team.name}`}
+                        className="plp-hero-team-object"
+                        role={groupIndex === 0 ? "listitem" : undefined}
+                        data-team-index={index}
+                        style={
+                          {
+                            "--hero-team-size": depth.size,
+                            "--hero-team-y": depth.y,
+                            "--hero-team-rotation": depth.rotation,
+                            "--hero-team-scale": depth.scale,
+                          } as CSSProperties
+                        }
+                      >
+                        <img
+                          src={team.image}
+                          alt={groupIndex === 0 ? `Logo tim ${team.name}` : ""}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </span>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
         <div className="plp-hero-bottom">
@@ -751,20 +788,15 @@ function FinalCta({ asset, loading }: { asset?: LandingImageAsset; loading: bool
           />
           <div className="plp-cta-overlay" aria-hidden="true" />
           <div className="plp-cta-content">
-            <div className="plp-cta-mark" aria-hidden="true">
-              PLP
-            </div>
+            <img className="plp-cta-mark" src="/plp-logo.png" alt="" />
             <p className="plp-public-eyebrow">Pak Login Pak</p>
             <h2 id="final-cta-title">Siap login bareng PLP?</h2>
             <p>Masuk saat punya waktu. Keluar dari game dengan cerita baru.</p>
-          </div>
-          <div className="plp-cta-actions">
-            <Link to="/sign-in" className="plp-public-button">
-              Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link to="/sign-up" className="plp-public-button plp-public-button-light">
-              Gabung komunitas
-            </Link>
+            <div className="plp-cta-actions">
+              <Link to="/sign-in" className="plp-public-button">
+                Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

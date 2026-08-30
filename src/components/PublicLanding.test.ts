@@ -14,7 +14,9 @@ describe("PublicLanding V3 product contract", () => {
   it("uses one composed hero environment with real PLP team objects", () => {
     expect(source).toContain('data-landing-v3-structure="true"');
     expect(source).toContain("plp-hero-environment");
-    expect(source).toContain("plp-floating-team");
+    expect(source).toContain("plp-hero-team-loop");
+    expect(source).toContain("plp-hero-team-object");
+    expect(source).toContain("heroTeamLoop");
     expect(heroAssetSource).toContain("/team-logos/Rapat Dadakan.png");
     expect(heroAssetSource).toContain("/team-logos/Nonton Bola GAnk.png");
     expect(heroAssetSource).toContain("/team-logos/KPR Maniac.png");
@@ -22,6 +24,7 @@ describe("PublicLanding V3 product contract", () => {
     expect(heroAssetSource).toContain("HERO_TEAM_ASSETS");
     expect(source).toContain("buildHeroTeamPool");
     expect(source).toContain("data-team-index");
+    expect(source).not.toContain("plp-floating-team");
     expect(source).not.toContain("landing-v2");
     expect(source).not.toContain("landing-hero-grid");
     expect(source).not.toContain("landing-stat-strip");
@@ -156,10 +159,49 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).not.toContain("landing-review-marquee");
   });
 
+  it("keeps public motion autonomous after vertical scroll and recoverable after input", () => {
+    expect(source).not.toContain("IntersectionObserver");
+    expect(source).toContain('setTimeout(() => dispatchMotion("resume"), 900)');
+    expect(styles).toContain("animation: plp-hero-team-loop 92s linear infinite;");
+    expect(styles).toContain("background: transparent;");
+  });
+
   it("keeps the closing CTA image-led and public-only", () => {
     expect(source).toContain("plp-cta-background");
     expect(source).toContain("plp-cta-overlay");
     expect(styles).toContain(".plp-public .plp-public-button");
     expect(styles).toContain(".plp-public-cta");
+  });
+
+  it("keeps brand placeholders as official logo assets in public product surfaces", () => {
+    expect(source).toContain('src="/plp-logo.png"');
+    expect(source).toContain("plp-service-community-media");
+    expect(source).toContain("plp-app-mini-history");
+    expect(source).not.toContain("plp-service-community-mark");
+    expect(source).not.toContain('<span className="plp-app-avatar">PLP</span>');
+    expect(source).not.toContain('<div className="plp-cta-mark" aria-hidden="true">');
+  });
+
+  it("uses one image-led CTA action and admin-controlled visual sources", () => {
+    expect(source).toContain("<FinalCta asset={assetMap.hero_visual}");
+    expect(source).toContain("plp-cta-background");
+    expect(source).toContain('to="/sign-in" className="plp-public-button"');
+    expect(source).not.toContain(
+      'to="/sign-up" className="plp-public-button plp-public-button-light"',
+    );
+    expect(styles).toContain("aspect-ratio: 2.65 / 1;");
+  });
+
+  it("keeps the feature matrix dense and uses restrained utility labels", () => {
+    for (const label of [
+      'eyebrow="ROOM"',
+      'eyebrow="MEMBER"',
+      'eyebrow="TOURNAMENT"',
+      'eyebrow="HISTORY + PROFILE"',
+    ]) {
+      expect(source).toContain(label);
+    }
+    expect(styles).toContain("min-height: 360px;");
+    expect(styles).toContain("plp-app-mini-tournament-image");
   });
 });

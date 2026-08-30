@@ -80,7 +80,8 @@ export function isPublicReviewEligible(
 ) {
   if (getStoredReviewStatus(row) !== "approved") return false;
   if (row.consentPublic !== true) return false;
-  if (row.isVisible !== true) return false;
+  // Legacy approved rows predate the visibility flag; only an explicit false hides them.
+  if (row.isVisible === false) return false;
   if (row.active === false || row.isActive === false) return false;
   if (row.securityFlagged === true) return false;
   if (row.reviewerModerationStatus === "blocked") return false;

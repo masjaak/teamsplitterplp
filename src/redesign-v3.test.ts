@@ -56,7 +56,7 @@ describe("PLP V3 compositional redesign contract", () => {
       expect(styles).toContain(token);
     }
     expect(styles).toContain(".plp-apps-matrix");
-    expect(styles).toContain(".plp-public-hero-team");
+    expect(styles).toContain(".plp-hero-team-loop");
     expect(styles).toContain("@media (max-width: 767px)");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
   });

@@ -561,6 +561,19 @@ describe("Phase 4A public feeds", () => {
           updatedAt: now + index,
         });
       }
+      for (const [index, status] of (["pending", "rejected"] as const).entries()) {
+        await ctx.db.insert("publicReviews", {
+          clerkUserId: `non-public-reviewer-${index}`,
+          displayName: `Non-public reviewer ${index}`,
+          roleLabel: "Member PLP",
+          reviewText: `Review moderasi ${index}`,
+          consentPublic: true,
+          status,
+          isVisible: true,
+          createdAt: now + 100 + index,
+          updatedAt: now + 100 + index,
+        });
+      }
     });
 
     await expect(t.query(api.publicReviews.listApproved, {})).resolves.toHaveLength(25);
