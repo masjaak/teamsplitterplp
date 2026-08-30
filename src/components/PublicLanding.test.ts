@@ -5,6 +5,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 const source = read("src/features/landing/LandingPage.tsx");
 const heroAssetSource = read("src/features/landing/heroTeamAssets.ts");
 const navSource = read("src/features/landing/publicNav.ts");
+const chromeSource = read("src/features/landing/PublicChrome.tsx");
 const styles = read("src/styles.css");
 const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
@@ -162,8 +163,44 @@ describe("PublicLanding V3 product contract", () => {
   it("keeps public motion autonomous after vertical scroll and recoverable after input", () => {
     expect(source).not.toContain("IntersectionObserver");
     expect(source).toContain('setTimeout(() => dispatchMotion("resume"), 900)');
-    expect(styles).toContain("animation: plp-hero-team-loop 92s linear infinite;");
+    expect(styles).toContain("@keyframes plp-hero-team-orbit");
+    expect(styles).toContain("rotateY");
+    expect(styles).toContain("animation-delay: calc(var(--hero-team-index) * -2.3s);");
+    expect(styles).not.toContain("rotate(360deg)");
     expect(styles).toContain("background: transparent;");
+  });
+
+  it("keeps the full logo pool raw and leaves a static reduced-motion arc", () => {
+    expect(source).toContain("data-team-pool-size={heroTeams.length}");
+    expect(source).toContain('loading="eager"');
+    expect(source).toContain("event.currentTarget.hidden = true");
+    expect(source).not.toContain("plp-hero-team-group");
+    expect(styles).toContain(".plp-public .plp-hero-team-object:nth-child(-n + 7)");
+    expect(styles).toContain("animation: none !important;");
+  });
+
+  it("keeps the hero frame centered and the photograph subdued", () => {
+    expect(styles).toContain(".plp-public .plp-hero-environment {\n  margin-inline: auto;");
+    expect(styles).toContain("object-position: 50% 50%;");
+    expect(styles).toContain("opacity: 0.62;");
+    expect(styles).toContain("plp-hero-environment::before");
+  });
+
+  it("uses one public acquisition CTA while leaving hero login access intact", () => {
+    expect(chromeSource).toContain(
+      'to="/sign-up" className="plp-public-button plp-public-button-small"',
+    );
+    expect(chromeSource).not.toContain('className="plp-public-nav-login"');
+    expect(chromeSource).not.toContain('<Link to="/sign-in">Masuk</Link>');
+    expect(source).toContain('to="/sign-in" className="plp-public-button plp-public-button-light"');
+  });
+
+  it("keeps stats as one liquid-glass strip with readable dynamic values", () => {
+    expect(source).toContain("stats.map((stat)");
+    expect(source).toContain('{ label: "Member App", value: metric(stats?.signedInMembersCount) }');
+    expect(styles).toContain("backdrop-filter: blur(18px) saturate(125%);");
+    expect(styles).toContain("-webkit-backdrop-filter: blur(18px) saturate(125%);");
+    expect(styles).toContain(".plp-public .plp-hero-bottom::before");
   });
 
   it("keeps the closing CTA image-led and public-only", () => {

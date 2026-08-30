@@ -12162,16 +12162,20 @@ body::before,
 }
 
 /* Aeline alignment: raw team marks on one shallow, autonomous rail. */
+.plp-public .plp-hero-environment {
+  margin-inline: auto;
+}
+
 .plp-public .plp-hero-background {
-  object-position: 52% 50%;
-  opacity: 0.92;
-  filter: saturate(1.08) contrast(1.06) brightness(0.94);
+  object-position: 50% 50%;
+  opacity: 0.62;
+  filter: saturate(0.92) contrast(1.03) brightness(0.86);
 }
 
 .plp-public .plp-hero-environment::before {
   background:
-    linear-gradient(90deg, rgba(16, 32, 51, 0.58), rgba(16, 32, 51, 0.18) 54%, rgba(16, 32, 51, 0.28)),
-    linear-gradient(180deg, rgba(16, 32, 51, 0.12), rgba(16, 32, 51, 0.12) 48%, rgba(16, 32, 51, 0.68));
+    linear-gradient(90deg, rgba(16, 32, 51, 0.67), rgba(16, 32, 51, 0.31) 52%, rgba(16, 32, 51, 0.42)),
+    linear-gradient(180deg, rgba(16, 32, 51, 0.2), rgba(16, 32, 51, 0.3) 55%, rgba(16, 32, 51, 0.82));
 }
 
 .plp-public .plp-hero-team-field {
@@ -12186,34 +12190,31 @@ body::before,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  perspective: 900px;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 
 .plp-public .plp-hero-team-loop {
-  display: flex;
-  width: max-content;
+  position: relative;
+  width: 100%;
   height: 100%;
-  animation: plp-hero-team-loop 92s linear infinite;
-  will-change: transform;
-}
-
-.plp-public .plp-hero-team-group {
-  display: flex;
-  height: 100%;
-  align-items: center;
-  gap: clamp(18px, 2.1vw, 32px);
-  flex: 0 0 auto;
-  padding-right: clamp(18px, 2.1vw, 32px);
+  transform-style: preserve-3d;
 }
 
 .plp-public .plp-hero-team-object {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   display: block;
-  width: var(--hero-team-size);
-  height: var(--hero-team-size);
-  flex: 0 0 auto;
-  transform: translateY(calc(var(--hero-team-y) + 32px)) rotate(var(--hero-team-rotation))
-    scale(var(--hero-team-scale));
+  width: clamp(58px, 6.4vw, 88px);
+  height: clamp(58px, 6.4vw, 88px);
+  opacity: 0;
+  transform-origin: center;
+  transform-style: preserve-3d;
+  animation: plp-hero-team-orbit 92s linear infinite;
+  animation-delay: calc(var(--hero-team-index) * -2.3s);
+  will-change: transform, opacity;
 }
 
 .plp-public .plp-hero-team-object img {
@@ -12227,14 +12228,96 @@ body::before,
   object-fit: contain;
 }
 
-@keyframes plp-hero-team-loop {
-  from {
-    transform: translate3d(0, 0, 0);
+@keyframes plp-hero-team-orbit {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw)), calc(-50% + 34px), -110px) rotateY(-30deg)
+      rotateZ(-3deg) scale(0.76);
   }
 
-  to {
-    transform: translate3d(-50%, 0, 0);
+  10% {
+    opacity: 0.92;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * 0.72), calc(-50% + 24px), -78px)
+      rotateY(-23deg) rotateZ(-2deg) scale(0.82);
   }
+
+  22% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * 0.48), calc(-50% + 14px), -50px)
+      rotateY(-16deg) rotateZ(-1deg) scale(0.88);
+  }
+
+  36% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * 0.22), calc(-50% + 5px), -22px)
+      rotateY(-8deg) rotateZ(-0.5deg) scale(0.95);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate3d(-50%, calc(-50% - 4px), 0) rotateY(0) rotateZ(0) scale(1);
+  }
+
+  64% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * -0.22), calc(-50% + 5px), -22px)
+      rotateY(8deg) rotateZ(0.5deg) scale(0.95);
+  }
+
+  78% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * -0.48), calc(-50% + 14px), -50px)
+      rotateY(16deg) rotateZ(1deg) scale(0.88);
+  }
+
+  90% {
+    opacity: 0.92;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * -0.72), calc(-50% + 24px), -78px)
+      rotateY(23deg) rotateZ(2deg) scale(0.82);
+  }
+
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--hero-orbit-span, 220vw) * -1), calc(-50% + 34px), -110px)
+      rotateY(30deg) rotateZ(3deg) scale(0.76);
+  }
+}
+
+.plp-public .plp-hero-bottom {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 0;
+  background: rgba(16, 32, 51, 0.44);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.plp-public .plp-hero-bottom::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background:
+    linear-gradient(105deg, rgba(255, 255, 255, 0.1), transparent 27%, transparent 72%, rgba(255, 255, 255, 0.04)),
+    radial-gradient(circle at 18% -80%, rgba(255, 255, 255, 0.16), transparent 48%);
+  content: "";
+  pointer-events: none;
+}
+
+.plp-public .plp-hero-bottom > div {
+  position: relative;
+  z-index: 1;
+  border-right-color: rgba(255, 255, 255, 0.14);
+}
+
+.plp-public .plp-hero-bottom strong {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.plp-public .plp-hero-bottom span {
+  color: rgba(255, 255, 255, 0.68);
 }
 
 /* Real media and mark keep the compact community object from reading as a placeholder. */
@@ -12479,7 +12562,7 @@ body::before,
 
 @media (max-width: 767px) {
   .plp-public .plp-hero-background {
-    object-position: 55% 42%;
+    object-position: 50% 43%;
   }
 
   .plp-public .plp-hero-team-field {
@@ -12488,17 +12571,14 @@ body::before,
   }
 
   .plp-public .plp-hero-team-loop {
-    animation-duration: 78s;
-  }
-
-  .plp-public .plp-hero-team-group {
-    gap: 18px;
-    padding-right: 18px;
+    --hero-orbit-span: 410vw;
   }
 
   .plp-public .plp-hero-team-object {
-    width: min(var(--hero-team-size), 16vw);
-    height: min(var(--hero-team-size), 16vw);
+    width: 58px;
+    height: 58px;
+    animation-duration: 78s;
+    animation-delay: calc(var(--hero-team-index) * -1.95s);
   }
 
   .plp-public .plp-service-community-content {
@@ -12575,15 +12655,56 @@ body::before,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plp-public .plp-hero-team-loop {
+  .plp-public .plp-hero-team-object {
+    opacity: 0;
     animation: none !important;
-  }
-
-  .plp-public .plp-hero-team-group[aria-hidden="true"] {
     display: none;
   }
 
-  .plp-public .plp-hero-team-group:first-child .plp-hero-team-object:nth-child(n + 11) {
-    display: none;
+  .plp-public .plp-hero-team-object:nth-child(-n + 7) {
+    display: block;
+    opacity: 1;
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(1) {
+    z-index: 1;
+    transform: translate3d(calc(-50% - 31vw), calc(-50% + 18px), -72px) rotateY(-20deg) rotateZ(-2deg) scale(0.84);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(2) {
+    z-index: 2;
+    transform: translate3d(calc(-50% - 20vw), calc(-50% + 9px), -46px) rotateY(-13deg) rotateZ(-1deg) scale(0.9);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(3) {
+    z-index: 3;
+    transform: translate3d(calc(-50% - 10vw), calc(-50% + 2px), -20px) rotateY(-6deg) scale(0.96);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(4) {
+    z-index: 4;
+    transform: translate3d(-50%, calc(-50% - 4px), 0) scale(1);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(5) {
+    z-index: 3;
+    transform: translate3d(calc(-50% + 10vw), calc(-50% + 2px), -20px) rotateY(6deg) scale(0.96);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(6) {
+    z-index: 2;
+    transform: translate3d(calc(-50% + 20vw), calc(-50% + 9px), -46px) rotateY(13deg) rotateZ(1deg) scale(0.9);
+  }
+
+  .plp-public .plp-hero-team-object:nth-child(7) {
+    z-index: 1;
+    transform: translate3d(calc(-50% + 31vw), calc(-50% + 18px), -72px) rotateY(20deg) rotateZ(2deg) scale(0.84);
+  }
+}
+
+@media (min-width: 1024px) {
+  .plp-public .plp-hero-team-field {
+    top: 75%;
+    bottom: 8%;
   }
 }

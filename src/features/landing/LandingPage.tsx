@@ -138,17 +138,7 @@ const faqItems = [
 ];
 
 const heroTeams = buildHeroTeamPool();
-const heroTeamDepth = [
-  { size: "58px", y: "18px", rotation: "-2deg", scale: "0.92" },
-  { size: "70px", y: "10px", rotation: "1deg", scale: "0.96" },
-  { size: "84px", y: "1px", rotation: "-1deg", scale: "1" },
-  { size: "78px", y: "-7px", rotation: "2deg", scale: "0.98" },
-  { size: "92px", y: "-12px", rotation: "-1deg", scale: "1" },
-  { size: "80px", y: "-7px", rotation: "2deg", scale: "0.98" },
-  { size: "68px", y: "2px", rotation: "-2deg", scale: "0.96" },
-  { size: "56px", y: "12px", rotation: "1deg", scale: "0.9" },
-] as const;
-const heroTeamLoop = [heroTeams, heroTeams] as const;
+const heroTeamLoop = heroTeams;
 
 export interface PublicLandingProps {
   dist?: Distribution;
@@ -721,42 +711,30 @@ function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[]
         </div>
         <div className="plp-hero-team-field">
           <div className="plp-hero-team-viewport">
-            <div className="plp-hero-team-loop" data-team-pool-size={heroTeams.length}>
-              {heroTeamLoop.map((teamGroup, groupIndex) => (
-                <div
-                  key={`hero-team-group-${groupIndex}`}
-                  className="plp-hero-team-group"
-                  role={groupIndex === 0 ? "list" : undefined}
-                  aria-label={groupIndex === 0 ? "Tim komunitas PLP" : undefined}
-                  aria-hidden={groupIndex === 0 ? undefined : true}
+            <div
+              className="plp-hero-team-loop"
+              data-team-pool-size={heroTeams.length}
+              role="list"
+              aria-label="Tim komunitas PLP"
+            >
+              {heroTeamLoop.map((team, index) => (
+                <span
+                  key={team.name}
+                  className="plp-hero-team-object"
+                  role="listitem"
+                  data-team-index={index}
+                  style={{ "--hero-team-index": index } as CSSProperties}
                 >
-                  {teamGroup.map((team, index) => {
-                    const depth = heroTeamDepth[index % heroTeamDepth.length];
-                    return (
-                      <span
-                        key={`${groupIndex}-${team.name}`}
-                        className="plp-hero-team-object"
-                        role={groupIndex === 0 ? "listitem" : undefined}
-                        data-team-index={index}
-                        style={
-                          {
-                            "--hero-team-size": depth.size,
-                            "--hero-team-y": depth.y,
-                            "--hero-team-rotation": depth.rotation,
-                            "--hero-team-scale": depth.scale,
-                          } as CSSProperties
-                        }
-                      >
-                        <img
-                          src={team.image}
-                          alt={groupIndex === 0 ? `Logo tim ${team.name}` : ""}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
+                  <img
+                    src={team.image}
+                    alt={`Logo tim ${team.name}`}
+                    loading="eager"
+                    decoding="async"
+                    onError={(event) => {
+                      event.currentTarget.hidden = true;
+                    }}
+                  />
+                </span>
               ))}
             </div>
           </div>

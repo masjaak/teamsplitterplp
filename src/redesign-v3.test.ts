@@ -19,8 +19,9 @@ describe("PLP V3 compositional redesign contract", () => {
   it("shares public chrome without redesigning Admin", () => {
     expect(chrome).toContain("PublicNav");
     expect(chrome).toContain("PublicFooter");
-    expect(chrome).toContain("/sign-in");
     expect(chrome).toContain("/sign-up");
+    expect(chrome).not.toContain("/sign-in");
+    expect(landing).toContain('to="/sign-in"');
     expect(chrome).toContain("aria-current");
   });
 

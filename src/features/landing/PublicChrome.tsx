@@ -29,9 +29,6 @@ export function PublicNav({ active = "Home" }: PublicNavProps) {
         ))}
       </nav>
       <div className="plp-public-nav-actions">
-        <Link to="/sign-in" className="plp-public-nav-login">
-          Masuk
-        </Link>
         <Link to="/sign-up" className="plp-public-button plp-public-button-small">
           Gabung
         </Link>
@@ -48,7 +45,6 @@ export function PublicNav({ active = "Home" }: PublicNavProps) {
               {item.label}
             </Link>
           ))}
-          <Link to="/sign-in">Masuk</Link>
           <Link to="/sign-up">Gabung komunitas</Link>
         </nav>
       </details>
