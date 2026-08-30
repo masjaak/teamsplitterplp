@@ -1,0 +1,63 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(path, "utf8");
+const landing = read("src/features/landing/LandingPage.tsx");
+const about = read("src/routes/about.tsx");
+const chrome = read("src/features/landing/PublicChrome.tsx");
+const styles = read("src/styles.css");
+
+describe("PLP V3 compositional redesign contract", () => {
+  it("removes the prior V2 public silhouette", () => {
+    expect(landing).not.toContain("landing-v2");
+    expect(landing).not.toContain("landing-hero-grid");
+    expect(landing).not.toContain("SectionMarker");
+    expect(landing).not.toContain("landing-review-marquee");
+    expect(landing).not.toContain("A / Hero");
+  });
+
+  it("shares public chrome without redesigning Admin", () => {
+    expect(chrome).toContain("PublicNav");
+    expect(chrome).toContain("PublicFooter");
+    expect(chrome).toContain("/sign-in");
+    expect(chrome).toContain("/sign-up");
+    expect(chrome).toContain("aria-current");
+  });
+
+  it("rebuilds About as an editorial narrative with real data and assets", () => {
+    for (const marker of [
+      "plp-about-opening",
+      "plp-about-essay",
+      "plp-about-journey",
+      "plp-about-facts",
+      "plp-about-principles",
+    ]) {
+      expect(about).toContain(marker);
+    }
+    expect(about).toContain("useQuery");
+    expect(about).toContain("landingAssets.listPublic");
+    expect(about).toContain("PublicNav");
+    expect(about).toContain("PublicFooter");
+    expect(about).not.toContain("soft-card");
+    expect(about).not.toMatch(/Mission|Vision|Values/);
+  });
+
+  it("defines the shared visual language with scoped public tokens", () => {
+    for (const token of [
+      "--plp-public-canvas",
+      "--plp-public-surface",
+      "--plp-public-ink",
+      "--plp-public-muted",
+      "--plp-public-navy",
+      "--plp-public-accent",
+      "--plp-public-container",
+      "--plp-public-section-space",
+    ]) {
+      expect(styles).toContain(token);
+    }
+    expect(styles).toContain(".plp-apps-matrix");
+    expect(styles).toContain(".plp-public-hero-team");
+    expect(styles).toContain("@media (max-width: 767px)");
+    expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+});
