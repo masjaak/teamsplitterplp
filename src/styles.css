@@ -9103,7 +9103,34 @@ body::before,
 
 /* Hero: one contained environment, with the team logos functioning as objects. */
 .plp-hero {
-  padding-bottom: 18px;
+  position: relative;
+  display: block;
+  min-height: 0;
+  padding: 0 0 18px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.plp-hero::before {
+  content: none;
+}
+
+.plp-hero-copy {
+  max-width: none;
+}
+
+.plp-hero-copy h1 {
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  text-transform: none;
+}
+
+.plp-hero-copy h1 em {
+  font-weight: 400;
 }
 
 .plp-hero-environment {
