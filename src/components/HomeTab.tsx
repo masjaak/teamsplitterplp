@@ -267,57 +267,74 @@ function getChampionShowcaseOverlayCopy(slide: HomeChampionShowcaseSlide): {
 
 export function HomeTab() {
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-2xl space-y-5 py-6">
+    <main className="page-shell calm member-v2">
+      <div className="page-frame member-v2-frame mx-auto max-w-[1240px] space-y-5 py-6">
         <InstallAppPrompt />
-        <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
-          <HomeHeroSection />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Upcoming Event belum berhasil dimuat.">
-          <HomeUpcomingEventSection />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Home member belum berhasil dimuat.">
-          <HomeCoreGreeting />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Statistik komunitas belum berhasil dimuat.">
-          <HomeCommunityStatsSection />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Room terbaru belum berhasil dimuat.">
-          <HomeRoomSummarySection />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
-          <PushOptInBanner />
-        </HomeSectionBoundary>
-        <HomeSectionBoundary title="Pengumuman belum berhasil dimuat.">
-          <HomeAnnouncementsSection />
-        </HomeSectionBoundary>
-
-        {/* ===== E. Schedule shortcut ===== */}
-        <section className="soft-card p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)]/8 text-[var(--ink)]">
-              <Calendar className="h-5 w-5" aria-hidden />
+        <section className="member-v2-command">
+          <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
+            <HomeHeroSection />
+          </HomeSectionBoundary>
+          <div className="member-v2-command-copy">
+            <div className="member-v2-inline-event">
+              <HomeSectionBoundary title="Upcoming Event belum berhasil dimuat.">
+                <HomeUpcomingEventSection />
+              </HomeSectionBoundary>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="eyebrow">Jadwal mabar</p>
-              <h2 className="mt-0.5 text-base font-bold text-[var(--ink)]">Cek jadwal dan room</h2>
-              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                Lihat match, reminder turney, dan room yang lagi jalan.
-              </p>
+            <HomeSectionBoundary title="Home member belum berhasil dimuat.">
+              <HomeCoreGreeting />
+            </HomeSectionBoundary>
+            <div className="member-v2-command-links" aria-label="Akses cepat PLP">
+              <Link to="/jadwal">
+                Jadwal mabar <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link to="/map">
+                Lihat sebaran <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
             </div>
           </div>
-          <Link
-            to="/jadwal"
-            className="soft-button-secondary mt-4 inline-flex w-full items-center justify-between"
-          >
-            <span>Buka Jadwal</span>
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+        </section>
+
+        <section className="member-v2-pulse" aria-label="Community pulse">
+          <HomeSectionBoundary title="Statistik komunitas belum berhasil dimuat.">
+            <HomeCommunityStatsSection />
+          </HomeSectionBoundary>
+          <HomeSectionBoundary title="Room terbaru belum berhasil dimuat.">
+            <HomeRoomSummarySection />
+          </HomeSectionBoundary>
+        </section>
+
+        <section className="member-v2-feature-rail" aria-label="Fitur PLP">
+          <div>
+            <p className="eyebrow">What happens after login</p>
+            <h2>Semua yang dibutuhkan untuk tetap nyambung.</h2>
+          </div>
+          <div className="member-v2-feature-links">
+            <Link to="/history">
+              <span>History turnamen</span>
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link to="/profile">
+              <span>Profil member</span>
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link to="/merch">
+              <span>Official merch</span>
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
         </section>
 
         <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
-          <HomeSupportingSections />
+          <PushOptInBanner />
         </HomeSectionBoundary>
+        <section className="member-v2-community-stage">
+          <HomeSectionBoundary title="Pengumuman belum berhasil dimuat.">
+            <HomeAnnouncementsSection />
+          </HomeSectionBoundary>
+          <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
+            <HomeSupportingSections />
+          </HomeSectionBoundary>
+        </section>
 
         <footer className="pt-2 text-center text-xs text-[var(--ink-muted)]">
           Pak Login Pak — komunitas mabar Mobile Legends.
@@ -359,7 +376,7 @@ function HomeHeroSection() {
   }
   const heroUrl = settings?.heroImageUrl ?? null;
   return (
-    <section className="overflow-hidden rounded-2xl border border-[var(--line)]">
+    <section className="member-v2-hero-media overflow-hidden rounded-2xl border border-[var(--line)]">
       {heroUrl ? (
         <div className="relative aspect-[16/9] w-full">
           <img
@@ -459,7 +476,7 @@ function HomeCommunityStatsSection() {
   const stats = useQuery(anyApi.communityStats.getLiveCommunityStats, {}) as LiveStats | undefined;
   const loading = settings === undefined || stats === undefined;
   return (
-    <section className="soft-card p-5 sm:p-6">
+    <section className="soft-card member-v2-pulse-card p-5 sm:p-6">
       <p className="eyebrow">Tentang</p>
       <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Apa itu Pak Login Pak?</h2>
       <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -468,7 +485,7 @@ function HomeCommunityStatsSection() {
       {loading && (
         <p className="mt-4 text-xs text-[var(--ink-muted)]">Memuat statistik komunitas…</p>
       )}
-      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+      <div className="member-v2-stat-list mt-4 grid grid-cols-3 gap-2 text-center">
         <HomeStat label="Member" value={stats?.totalMembers ? String(stats.totalMembers) : "—"} />
         <HomeStat
           label="Provinsi"
@@ -488,7 +505,7 @@ function HomeRoomSummarySection() {
   if (!stats.latestActiveRoom) return null;
   const room = stats.latestActiveRoom;
   return (
-    <section className="soft-card overflow-hidden p-0">
+    <section className="soft-card member-v2-room-card overflow-hidden p-0">
       <div className="px-5 py-4 sm:px-6 sm:py-5">
         <div className="flex items-start gap-3">
           <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">

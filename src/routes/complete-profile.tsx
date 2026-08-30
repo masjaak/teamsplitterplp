@@ -189,79 +189,88 @@ function CompleteProfile() {
     const nickDisplay =
       existingProfile.ingameNicknameDisplay?.trim() || existingProfile.ingameNickname || "";
     return (
-      <main className="page-shell calm">
-        <div className="mx-auto max-w-xl py-10">
-          <header className="mb-8 text-center">
-            <p className="eyebrow">Pak Login Pak</p>
-            <h1 className="hero-display-md mt-1">Profil Lu Udah Ada</h1>
-            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-              Cek lagi datanya, update kalau perlu, terus masuk dashboard pak.
-            </p>
-          </header>
-          <ProfileForm
-            initial={{
-              displayName: existingProfile.displayName ?? "",
-              plpUsername: existingProfile.plpUsername ?? "",
-              discordUsername: existingProfile.discordUsername ?? "",
-              whatsappName: existingProfile.whatsappName ?? "",
-              ingameNickname: nickDisplay,
-              mobileLegendId: existingProfile.mobileLegendId ?? "",
-              mlbbServer: existingProfile.mlbbServer ?? "",
-              mlbbId: existingProfile.mlbbId ?? "",
-              mlbbServerId: existingProfile.mlbbServerId ?? "",
-              mainRole: existingProfile.mainRole ?? "",
-              secondaryRole: existingProfile.secondaryRole ?? "",
-              currentRank: existingProfile.currentRank ?? "",
-              currentRankStars: existingProfile.currentRankStars ?? undefined,
-              usualPlayTime: existingProfile.usualPlayTime ?? "",
-              province: existingProfile.province ?? "",
-              cityOrRegency: existingProfile.cityOrRegency ?? "",
-              district: existingProfile.district ?? "",
-              alreadyJoinedCommunityGroup: existingProfile.alreadyJoinedCommunityGroup ?? "no",
-              referralName: existingProfile.referralName ?? "",
-              reasonToJoin: existingProfile.reasonToJoin ?? "",
-              cultureConsent: existingProfile.cultureConsent ?? false,
-              registrationMode: (existingProfile.registrationMode as "solo" | "team") ?? "solo",
-              allowNotifications: existingProfile.allowNotifications ?? true,
-            }}
-            submitLabel="Simpan perubahan, masuk dashboard"
-            submittingLabel="Menyimpan..."
-            onSubmit={async (values) => {
-              const result = (await submitOnboarding({
-                clerkUserId: user.id,
-                displayName: values.displayName,
-                plpUsername: values.plpUsername || undefined,
-                discordUsername: values.discordUsername || undefined,
-                whatsappName: values.whatsappName,
-                ingameNickname: values.ingameNickname,
-                mobileLegendId: values.mobileLegendId,
-                mlbbServer: values.mlbbServer || undefined,
-                mlbbId: values.mlbbId,
-                mlbbServerId: values.mlbbServerId || undefined,
-                mainRole: values.mainRole,
-                secondaryRole: values.secondaryRole || undefined,
-                currentRank: values.currentRank,
-                currentRankStars: values.currentRankStars,
-                usualPlayTime: values.usualPlayTime,
-                province: values.province,
-                cityOrRegency: values.cityOrRegency,
-                district: values.district || undefined,
-                alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                referralName: values.referralName || undefined,
-                reasonToJoin: values.reasonToJoin,
-                cultureConsent: values.cultureConsent,
-                notificationConsent: values.notificationConsent,
-                registrationMode: values.registrationMode,
-                allowNotifications: values.allowNotifications,
-              })) as { profileUpdateStatus?: "pending" | null };
-              toast.success(
-                result.profileUpdateStatus === "pending"
-                  ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
-                  : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-              );
-              await navigateAfterOnboarding(redirectTo);
-            }}
-          />
+      <main className="page-shell calm onboarding-v2-flow">
+        <div className="onboarding-v2-layout mx-auto max-w-[1160px] py-10">
+          <aside className="onboarding-v2-context">
+            <p className="eyebrow">PLP / member setup</p>
+            <h2>Rapikan data, lalu kembali ke room.</h2>
+            <p>Alur ini tetap memakai data profil dan verifikasi yang sama.</p>
+          </aside>
+          <div className="onboarding-v2-form">
+            <header className="mb-8 text-center">
+              <p className="eyebrow">Pak Login Pak</p>
+              <h1 className="hero-display-md mt-1">Profil Lu Udah Ada</h1>
+              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                Cek lagi datanya, update kalau perlu, terus masuk dashboard pak.
+              </p>
+            </header>
+            <div className="onboarding-v2-form-surface">
+              <ProfileForm
+                initial={{
+                  displayName: existingProfile.displayName ?? "",
+                  plpUsername: existingProfile.plpUsername ?? "",
+                  discordUsername: existingProfile.discordUsername ?? "",
+                  whatsappName: existingProfile.whatsappName ?? "",
+                  ingameNickname: nickDisplay,
+                  mobileLegendId: existingProfile.mobileLegendId ?? "",
+                  mlbbServer: existingProfile.mlbbServer ?? "",
+                  mlbbId: existingProfile.mlbbId ?? "",
+                  mlbbServerId: existingProfile.mlbbServerId ?? "",
+                  mainRole: existingProfile.mainRole ?? "",
+                  secondaryRole: existingProfile.secondaryRole ?? "",
+                  currentRank: existingProfile.currentRank ?? "",
+                  currentRankStars: existingProfile.currentRankStars ?? undefined,
+                  usualPlayTime: existingProfile.usualPlayTime ?? "",
+                  province: existingProfile.province ?? "",
+                  cityOrRegency: existingProfile.cityOrRegency ?? "",
+                  district: existingProfile.district ?? "",
+                  alreadyJoinedCommunityGroup: existingProfile.alreadyJoinedCommunityGroup ?? "no",
+                  referralName: existingProfile.referralName ?? "",
+                  reasonToJoin: existingProfile.reasonToJoin ?? "",
+                  cultureConsent: existingProfile.cultureConsent ?? false,
+                  registrationMode: (existingProfile.registrationMode as "solo" | "team") ?? "solo",
+                  allowNotifications: existingProfile.allowNotifications ?? true,
+                }}
+                submitLabel="Simpan perubahan, masuk dashboard"
+                submittingLabel="Menyimpan..."
+                onSubmit={async (values) => {
+                  const result = (await submitOnboarding({
+                    clerkUserId: user.id,
+                    displayName: values.displayName,
+                    plpUsername: values.plpUsername || undefined,
+                    discordUsername: values.discordUsername || undefined,
+                    whatsappName: values.whatsappName,
+                    ingameNickname: values.ingameNickname,
+                    mobileLegendId: values.mobileLegendId,
+                    mlbbServer: values.mlbbServer || undefined,
+                    mlbbId: values.mlbbId,
+                    mlbbServerId: values.mlbbServerId || undefined,
+                    mainRole: values.mainRole,
+                    secondaryRole: values.secondaryRole || undefined,
+                    currentRank: values.currentRank,
+                    currentRankStars: values.currentRankStars,
+                    usualPlayTime: values.usualPlayTime,
+                    province: values.province,
+                    cityOrRegency: values.cityOrRegency,
+                    district: values.district || undefined,
+                    alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                    referralName: values.referralName || undefined,
+                    reasonToJoin: values.reasonToJoin,
+                    cultureConsent: values.cultureConsent,
+                    notificationConsent: values.notificationConsent,
+                    registrationMode: values.registrationMode,
+                    allowNotifications: values.allowNotifications,
+                  })) as { profileUpdateStatus?: "pending" | null };
+                  toast.success(
+                    result.profileUpdateStatus === "pending"
+                      ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
+                      : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+                  );
+                  await navigateAfterOnboarding(redirectTo);
+                }}
+              />
+            </div>
+          </div>
         </div>
       </main>
     );
@@ -269,70 +278,79 @@ function CompleteProfile() {
 
   // mode === "create": no profile yet, use member-link onboarding flow.
   return (
-    <main className="page-shell calm">
-      <div className="mx-auto max-w-xl py-10">
-        <header className="mb-8 text-center">
-          <p className="eyebrow">Pak Login Pak</p>
-          <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
-            <span className="font-semibold text-[var(--ink)]">{accountLabel}</span>.
-          </p>
-          <button
-            type="button"
-            onClick={() => signOut({ redirectUrl: "/sign-in" })}
-            className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-secondary)] shadow-sm transition-colors hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:border-[var(--ink-secondary)] active:bg-[var(--surface-body)] focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] focus-visible:outline-none"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>Bukan akun kamu?</span>
-            <span className="font-semibold text-[var(--ink)]">Ganti akun</span>
-          </button>
-        </header>
+    <main className="page-shell calm onboarding-v2-flow">
+      <div className="onboarding-v2-layout mx-auto max-w-[1160px] py-10">
+        <aside className="onboarding-v2-context">
+          <p className="eyebrow">PLP / member setup</p>
+          <h2>Satu profil untuk seluruh malam main.</h2>
+          <p>Isi seperlunya. Admin tetap menjadi pemilik proses verifikasi.</p>
+        </aside>
+        <div className="onboarding-v2-form">
+          <header className="mb-8 text-center">
+            <p className="eyebrow">Pak Login Pak</p>
+            <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
+            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+              Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
+              <span className="font-semibold text-[var(--ink)]">{accountLabel}</span>.
+            </p>
+            <button
+              type="button"
+              onClick={() => signOut({ redirectUrl: "/sign-in" })}
+              className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-secondary)] shadow-sm transition-colors hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:border-[var(--ink-secondary)] active:bg-[var(--surface-body)] focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] focus-visible:outline-none"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Bukan akun kamu?</span>
+              <span className="font-semibold text-[var(--ink)]">Ganti akun</span>
+            </button>
+          </header>
 
-        <OnboardingFlow
-          clerkUserId={user.id}
-          email={user.primaryEmailAddress?.emailAddress ?? undefined}
-          username={user.username ?? undefined}
-          fullName={user.fullName ?? user.firstName ?? undefined}
-          avatar={user.imageUrl || undefined}
-          onCreateProfile={async (values) => {
-            await submitOnboarding({
-              clerkUserId: user.id,
-              displayName: values.displayName,
-              plpUsername: values.plpUsername || undefined,
-              discordUsername: values.discordUsername || undefined,
-              whatsappName: values.whatsappName,
-              ingameNickname: values.ingameNickname,
-              mobileLegendId: values.mobileLegendId,
-              mlbbServer: values.mlbbServer || undefined,
-              mlbbId: values.mlbbId,
-              mlbbServerId: values.mlbbServerId || undefined,
-              mainRole: values.mainRole,
-              secondaryRole: values.secondaryRole || undefined,
-              currentRank: values.currentRank,
-              currentRankStars: values.currentRankStars,
-              usualPlayTime: values.usualPlayTime,
-              province: values.province,
-              cityOrRegency: values.cityOrRegency,
-              district: values.district || undefined,
-              alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-              referralName: values.referralName || undefined,
-              reasonToJoin: values.reasonToJoin,
-              cultureConsent: values.cultureConsent,
-              notificationConsent: values.notificationConsent,
-              registrationMode: values.registrationMode,
-              allowNotifications: values.allowNotifications,
-              avatar: user.imageUrl || undefined,
-              maritalStatus: values.maritalStatus,
-              eligibilityAttested: values.eligibilityAttested,
-              hasChildren: values.hasChildren,
-              discoverySource: values.discoverySource,
-            });
-          }}
-          redirectTo={redirectTo}
-          navigateAfterOnboarding={navigateAfterOnboarding}
-          onExit={() => void signOut({ redirectUrl: "/sign-in" })}
-        />
+          <div className="onboarding-v2-form-surface">
+            <OnboardingFlow
+              clerkUserId={user.id}
+              email={user.primaryEmailAddress?.emailAddress ?? undefined}
+              username={user.username ?? undefined}
+              fullName={user.fullName ?? user.firstName ?? undefined}
+              avatar={user.imageUrl || undefined}
+              onCreateProfile={async (values) => {
+                await submitOnboarding({
+                  clerkUserId: user.id,
+                  displayName: values.displayName,
+                  plpUsername: values.plpUsername || undefined,
+                  discordUsername: values.discordUsername || undefined,
+                  whatsappName: values.whatsappName,
+                  ingameNickname: values.ingameNickname,
+                  mobileLegendId: values.mobileLegendId,
+                  mlbbServer: values.mlbbServer || undefined,
+                  mlbbId: values.mlbbId,
+                  mlbbServerId: values.mlbbServerId || undefined,
+                  mainRole: values.mainRole,
+                  secondaryRole: values.secondaryRole || undefined,
+                  currentRank: values.currentRank,
+                  currentRankStars: values.currentRankStars,
+                  usualPlayTime: values.usualPlayTime,
+                  province: values.province,
+                  cityOrRegency: values.cityOrRegency,
+                  district: values.district || undefined,
+                  alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                  referralName: values.referralName || undefined,
+                  reasonToJoin: values.reasonToJoin,
+                  cultureConsent: values.cultureConsent,
+                  notificationConsent: values.notificationConsent,
+                  registrationMode: values.registrationMode,
+                  allowNotifications: values.allowNotifications,
+                  avatar: user.imageUrl || undefined,
+                  maritalStatus: values.maritalStatus,
+                  eligibilityAttested: values.eligibilityAttested,
+                  hasChildren: values.hasChildren,
+                  discoverySource: values.discoverySource,
+                });
+              }}
+              redirectTo={redirectTo}
+              navigateAfterOnboarding={navigateAfterOnboarding}
+              onExit={() => void signOut({ redirectUrl: "/sign-in" })}
+            />
+          </div>
+        </div>
       </div>
     </main>
   );

@@ -27,11 +27,7 @@ import {
   setPlpAppBadge,
 } from "@/lib/in-app-notifications";
 import { resolveMemberTab, type MemberTab } from "@/lib/member-shell";
-import {
-  formatUnreadBadge,
-  unreadInboxLabel,
-  type UnreadSummary,
-} from "@/lib/notification-center";
+import { formatUnreadBadge, unreadInboxLabel, type UnreadSummary } from "@/lib/notification-center";
 
 type TabSpec = {
   id: MemberTab;
@@ -73,13 +69,13 @@ export function MobileShell({
 
       {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
       <div className="plp-app-content min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-        <header className="plp-app-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
+        <header className="plp-app-header plp-v2-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
           <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
             <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
               <img src="/plp-logo.png" alt="" />
               <span>Pak Login Pak</span>
             </Link>
-            <nav className="plp-desktop-nav" aria-label="Navigasi member">
+            <nav className="plp-desktop-nav plp-v2-desktop-nav" aria-label="Navigasi member">
               {visibleTabs.map((tab) => {
                 const active = activeTab === tab.id;
                 const Icon = tab.icon;
@@ -112,7 +108,7 @@ export function MobileShell({
       <nav
         role="navigation"
         aria-label="Navigasi utama"
-        className="plp-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
+        className="plp-mobile-nav plp-v2-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
       >
         <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
           {visibleTabs.map((tab) => {
@@ -125,7 +121,7 @@ export function MobileShell({
                   preload={false}
                   aria-current={active ? "page" : undefined}
                   className={
-                    "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
+                    "plp-v2-mobile-nav-link flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
                     (active
                       ? "bg-[var(--surface-frame)] text-[var(--ink)]"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")

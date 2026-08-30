@@ -60,19 +60,27 @@ function JadwalPage() {
   const tabAutoPicked = useRef(false);
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-2xl py-6">
-        <header className="mb-5">
-          <p className="eyebrow">Tournament</p>
-          <h1 className="hero-display-md mt-1">Jadwal Turney</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+    <main className="page-shell calm schedule-v2">
+      <div className="page-frame schedule-v2-frame mx-auto max-w-[1240px] py-6">
+        <header className="schedule-v2-intro mb-8">
+          <div>
+            <p className="eyebrow">Tournament / live board</p>
+            <h1 className="hero-display-md mt-1">Jadwal Turney</h1>
+          </div>
+          <p className="max-w-xl text-sm text-[var(--ink-secondary)]">
             Pilih room mabar di bawah. Tiap mabar punya room sendiri biar data peserta gak bercampur
             antar sesi.
           </p>
         </header>
 
-        <section>
-          <h2 className="text-base font-semibold text-[var(--ink)]">Room Mabar</h2>
+        <section className="schedule-v2-board">
+          <div className="schedule-v2-board-heading">
+            <div>
+              <p className="eyebrow">Ruang bermain</p>
+              <h2 className="text-xl font-semibold text-[var(--ink)]">Room Mabar</h2>
+            </div>
+            <span className="schedule-v2-board-note">Pilih satu room untuk melihat detail</span>
+          </div>
           <div
             role="tablist"
             aria-label="Filter room"
@@ -179,7 +187,11 @@ function RoomListQuery({
 
   return (
     <>
-      {visible && <p className="mt-3 text-xs text-[var(--ink-muted)]">{visible.length} room</p>}
+      {visible && (
+        <p className="schedule-v2-count mt-3 text-xs text-[var(--ink-muted)]">
+          {visible.length} room
+        </p>
+      )}
       {loading && (
         <p className="mt-5 text-sm text-[var(--ink-muted)]">
           {slowLoading ? "Masih memuat daftar Room…" : "Memuat..."}
@@ -215,23 +227,33 @@ function RoomListQuery({
         </div>
       )}
       {visible && visible.length > 0 && (
-        <ul className="soft-card-flat mt-5 divide-y divide-[var(--line)]">
-          {visible.map((card) => (
-            <li key={card.room.id}>
-              <RoomRow card={card} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <article className="schedule-v2-featured-room mt-5">
+            <div className="schedule-v2-featured-label">Featured room</div>
+            <RoomRow card={visible[0]} featured />
+          </article>
+          {visible.length > 1 && (
+            <ul className="schedule-v2-room-list mt-6 divide-y divide-[var(--line)]">
+              {visible.slice(1).map((card) => (
+                <li key={card.room.id}>
+                  <RoomRow card={card} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </>
   );
 }
 
-function RoomRow({ card }: { card: RoomCardData }) {
+function RoomRow({ card, featured = false }: { card: RoomCardData; featured?: boolean }) {
   const { room, count, status } = card;
   const slot = `${count}/${room.maxPlayers}`;
   return (
-    <div className="flex items-center gap-2 px-4 py-4 transition-colors hover:bg-[var(--surface-frame)]">
+    <div
+      className={`schedule-v2-room-row flex items-center gap-2 px-4 py-4 transition-colors hover:bg-[var(--surface-frame)] ${featured ? "schedule-v2-room-row-featured" : ""}`}
+    >
       <Link
         to="/room/$roomCode"
         params={{ roomCode: room.roomCode }}

@@ -3,7 +3,11 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { useFeaturedMerchProduct, useLandingShowcase, type LandingShowcaseProduct } from "@/lib/use-merch";
+import {
+  useFeaturedMerchProduct,
+  useLandingShowcase,
+  type LandingShowcaseProduct,
+} from "@/lib/use-merch";
 import { MerchQuickViewModal } from "@/features/merch/MerchQuickViewModal";
 import {
   buildLandingAssetMap,
@@ -294,7 +298,10 @@ function PublicLandingWithQueries() {
   const featuredProduct = useFeaturedMerchProduct();
   const { products: showcaseProducts, settings: showcaseSettingsRaw } = useLandingShowcase();
   const showcaseSettings = showcaseSettingsRaw
-    ? { autoplayEnabled: showcaseSettingsRaw.landingAutoplayEnabled, autoplayIntervalMs: showcaseSettingsRaw.landingAutoplayIntervalMs }
+    ? {
+        autoplayEnabled: showcaseSettingsRaw.landingAutoplayEnabled,
+        autoplayIntervalMs: showcaseSettingsRaw.landingAutoplayIntervalMs,
+      }
     : undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
@@ -417,79 +424,267 @@ export function PublicLandingContent({
   };
 
   return (
-    <main className="landing-shell">
+    <main className="landing-shell landing-v2" data-landing-v2-structure="true">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Hero stats={proofStats} asset={assetMap.hero_visual} />
+      <Hero
+        stats={proofStats}
+        asset={assetMap.hero_visual}
+        event={safeUpcomingEventSlides[0]}
+        mapPreview={mapPreview}
+      />
 
       {upcomingEventsLoading || safeUpcomingEventSlides.length > 0 ? (
         <SectionShell
           marker="B / Upcoming Event"
-          className="landing-section-dark"
+          className="landing-section-light landing-v2-event-stage"
           id="upcoming-event"
         >
-          <div className="landing-split-heading">
+          <div className="landing-v2-section-intro">
             <div>
-              <p className="landing-kicker">Coming Soon</p>
-              <h2>EVENT SPESIAL BERIKUTNYA.</h2>
+              <p className="landing-kicker">Coming soon</p>
+              <h2>AGENDA YANG SUDAH PUNYA TEMPAT.</h2>
+            </div>
+            <p>Event yang dipasang admin tetap jadi sumber utama, dari banner sampai detailnya.</p>
+          </div>
+          <div className="landing-v2-event-layout">
+            <div className="landing-v2-event-index" aria-label="Ringkasan upcoming event">
+              <span className="landing-v2-module-index">01</span>
+              <strong>{safeUpcomingEventSlides[0]?.label || "Upcoming Event"}</strong>
+              <span>{safeUpcomingEventSlides.length} agenda publik</span>
+            </div>
+            <div className="landing-v2-event-carousel">
+              <UpcomingEventCarousel
+                slides={safeUpcomingEventSlides}
+                loading={upcomingEventsLoading}
+              />
             </div>
           </div>
-          <UpcomingEventCarousel slides={safeUpcomingEventSlides} loading={upcomingEventsLoading} />
         </SectionShell>
       ) : null}
 
-      {/* Merch Teaser / Homepage Showcase */}
-      <SectionShell marker="C / Merch" className="landing-section-light">
+      <SectionShell marker="C / Community" className="landing-section-light landing-v2-pulse-stage">
+        <div className="landing-v2-section-intro">
+          <div>
+            <p className="landing-kicker">Community pulse</p>
+            <h2>YANG TERLIHAT CUMA RITMENYA.</h2>
+          </div>
+          <p>Angka agregat memberi konteks, sementara data pribadi tetap berada di alur member.</p>
+        </div>
+        <div className="landing-v2-pulse-grid">
+          <article className="landing-v2-pulse-lead">
+            <span className="landing-v2-module-index">01 / LIVE</span>
+            <strong>{stats ? formatNumber(stats.signedInMembersCount) : "..."}</strong>
+            <h3>Member sudah masuk PLP Apps</h3>
+            <p>Komunitas tumbuh dari orang yang benar-benar login, ikut room, dan menjaga ritme.</p>
+          </article>
+          <div className="landing-v2-pulse-stack">
+            <div>
+              <span>Kota terpantau</span>
+              <strong>{stats ? formatNumber(stats.uniqueCitiesCount) : "..."}</strong>
+            </div>
+            <div>
+              <span>Room aktif</span>
+              <strong>{stats ? formatNumber(stats.activeRoomCount) : "..."}</strong>
+            </div>
+          </div>
+          <div className="landing-v2-pulse-note">
+            <span className="landing-v2-status-dot" aria-hidden />
+            <div>
+              <strong>{stats?.activeRoomLabel || "Data room mengikuti status terbaru"}</strong>
+              <span>status komunitas real-time</span>
+            </div>
+          </div>
+        </div>
+      </SectionShell>
+
+      <SectionShell
+        marker="D / Mabar & Turnamen"
+        className="landing-section-dark landing-v2-feature-atlas"
+      >
+        <div className="landing-v2-section-intro landing-v2-section-intro-dark">
+          <div>
+            <p className="landing-kicker">What happens after login</p>
+            <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
+            <p className="landing-v2-feature-subtitle">SISTEM KOMUNITAS YANG TERASA RAPI.</p>
+          </div>
+          <Link to="/jadwal" className="landing-inline-link">
+            Lihat jadwal <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="landing-v2-feature-atlas-grid">
+          <Link to="/jadwal" className="landing-v2-feature-module landing-v2-feature-module-large">
+            <span className="landing-v2-module-index">01</span>
+            <div className="landing-v2-feature-module-graphic" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+            <div>
+              <p>Mabar Terjadwal</p>
+              <h3>Room, slot, dan match dalam satu ritme.</h3>
+            </div>
+            <ArrowUpRight className="h-5 w-5" aria-hidden />
+          </Link>
+          <Link to="/jadwal" className="landing-v2-feature-module landing-v2-feature-module-gold">
+            <span className="landing-v2-module-index">02</span>
+            <div>
+              <p>Turnamen Internal</p>
+              <h3>Bracket dan jadwal yang bisa diikuti.</h3>
+            </div>
+            <span className="landing-v2-feature-status">{tournaments?.length ?? "..."} season</span>
+          </Link>
+          <Link
+            to="/distribution-map"
+            className="landing-v2-feature-module landing-v2-feature-module-map"
+          >
+            <span className="landing-v2-module-index">03</span>
+            <div className="landing-v2-mini-map" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+            <div>
+              <p>Distribution Map</p>
+              <h3>
+                {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "..."}{" "}
+                provinsi terpantau.
+              </h3>
+            </div>
+          </Link>
+          <Link
+            to="/history"
+            className="landing-v2-feature-module landing-v2-feature-module-outline"
+          >
+            <span className="landing-v2-module-index">04</span>
+            <div>
+              <p>Community History</p>
+              <h3>Jejak season dan champion tetap tersimpan.</h3>
+            </div>
+            <History className="h-5 w-5" aria-hidden />
+          </Link>
+        </div>
+      </SectionShell>
+
+      <SectionShell
+        marker="E / Sebaran Member"
+        className="landing-section-map landing-v2-map-stage"
+      >
+        <div className="landing-v2-map-heading">
+          <div>
+            <p className="landing-kicker">Distribution map</p>
+            <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
+          </div>
+          <div className="landing-v2-map-metrics" aria-label="Ringkasan sebaran member">
+            <span>
+              <strong>
+                {mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "..."}
+              </strong>{" "}
+              kota
+            </span>
+            <span>
+              <strong>
+                {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "..."}
+              </strong>{" "}
+              member
+            </span>
+          </div>
+        </div>
+        <div className="landing-v2-map-layout">
+          <div className="landing-v2-map-copy">
+            <p>
+              Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
+              provinsi yang mulai ramai, tetap aman untuk member.
+            </p>
+            <Link to="/distribution-map" className="landing-button landing-button-dark">
+              Buka map lengkap <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
+            <div className="landing-map-board-head">
+              <span>Public snapshot</span>
+              <b>{activeSnapshot ? "Live aggregate" : "Waiting dataset"}</b>
+            </div>
+            <div className="landing-map-visual-frame">
+              {mapPreview.cities.length > 0 ? (
+                <Suspense fallback={<div className="landing-map-loading">Loading map...</div>}>
+                  <LandingDistributionMap
+                    data={mapPreview.cities}
+                    mode="markers"
+                    onSelectCity={() => {}}
+                  />
+                </Suspense>
+              ) : mapLoading ? (
+                <div className="landing-map-loading">Loading map...</div>
+              ) : (
+                <div className="landing-map-empty">
+                  <strong>Dataset publik belum tersedia.</strong>
+                  <span>Begitu admin publish snapshot, preview agregat tampil di sini.</span>
+                </div>
+              )}
+            </div>
+            <div className="landing-map-stats">
+              <div className="landing-map-stat">
+                <strong>
+                  {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "ID"}
+                </strong>
+                <span>Provinsi Terpantau</span>
+              </div>
+              <div className="landing-map-stat">
+                <strong>
+                  {mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "Kota"}
+                </strong>
+                <span>Kota Terpantau</span>
+              </div>
+              <div className="landing-map-stat">
+                <strong>
+                  {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
+                </strong>
+                <span>Member Terdata</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </SectionShell>
+
+      <SectionShell marker="F / Merch" className="landing-section-light landing-v2-merch-stage">
+        <div className="landing-v2-section-intro">
+          <div>
+            <p className="landing-kicker">Official community merch</p>
+            <h2>IDENTITAS YANG IKUT MASUK ROOM.</h2>
+          </div>
+          <Link to="/merch" className="landing-inline-link landing-inline-link-dark">
+            Lihat koleksi <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
         {showcaseProducts !== null && showcaseProducts !== undefined ? (
-          /* Managed Showcase */
           <LandingMerchShowcase
             products={showcaseProducts}
             autoplayEnabled={showcaseSettings?.autoplayEnabled ?? true}
             autoplayIntervalMs={showcaseSettings?.autoplayIntervalMs ?? 6000}
           />
         ) : (
-          /* Static Fallback */
-          <div className="landing-merch-teaser">
-            <div className="landing-merch-teaser-content">
-              <p className="landing-kicker">OFFICIAL COMMUNITY MERCH</p>
-              <h2 className="landing-merch-title">
-                {featuredProduct ? featuredProduct.name : "Merch Pak Login Pak"}
-              </h2>
-              <p className="landing-merch-copy">
-                {featuredProduct
-                  ? featuredProduct.shortDescription
-                  : "Merchandise resmi untuk member yang tetap login meski sudah dipanggil anak, istri, dan bos."}
+          <div className="landing-v2-merch-layout">
+            <div className="landing-v2-merch-copy">
+              <span className="landing-v2-module-index">FEATURED / 01</span>
+              <h3>{featuredProduct ? featuredProduct.name : "Merch Pak Login Pak"}</h3>
+              <p>
+                {featuredProduct?.shortDescription ||
+                  "Merchandise resmi untuk member yang tetap hadir di luar game."}
               </p>
-              <div className="flex flex-wrap gap-3">
-                <Link to="/merch" className="landing-button landing-button-lime">
-                  {featuredProduct ? "Lihat Detail" : "Lihat Merch"}
-                  <ChevronRight className="h-4 w-4" />
-                </Link>
-                {featuredProduct && (
-                  <Link to="/merch" className="landing-button landing-button-outline">
-                    Lihat Semua Koleksi
-                    <ChevronRight className="h-4 w-4" />
-                  </Link>
-                )}
-              </div>
+              <Link to="/merch" className="landing-button landing-button-dark">
+                Lihat detail <ChevronRight className="h-4 w-4" />
+              </Link>
             </div>
-            <div className="landing-merch-visual" aria-label="Preview merchandise Pak Login Pak">
-              {featuredProduct && featuredProduct.images[0] ? (
-                <div className="landing-merch-frame">
-                  <img
-                    src={featuredProduct.images[0].src}
-                    alt={featuredProduct.images[0].alt}
-                    className="landing-merch-frame-img"
-                  />
-                  <span className="landing-merch-frame-label">{featuredProduct.name}</span>
-                </div>
+            <div className="landing-v2-merch-object" aria-label="Preview merchandise Pak Login Pak">
+              {featuredProduct?.images[0] ? (
+                <img src={featuredProduct.images[0].src} alt={featuredProduct.images[0].alt} />
               ) : (
-                <div className="landing-merch-frame landing-merch-frame--placeholder">
-                  <span className="landing-merch-frame-category">Official Community Merch</span>
-                  <span className="landing-merch-frame-heading">Merch Pak Login Pak</span>
-                  <span className="landing-merch-frame-hint">Desain dalam pengembangan</span>
+                <div className="landing-v2-merch-placeholder">
+                  <span>PLP</span>
+                  <strong>Official community merch</strong>
                 </div>
               )}
             </div>
@@ -497,8 +692,11 @@ export function PublicLandingContent({
         )}
       </SectionShell>
 
-      <SectionShell marker="D / Community" className="landing-section-light">
-        <div className="landing-community-grid">
+      <SectionShell
+        marker="G / Community"
+        className="landing-section-light landing-v2-community-stage"
+      >
+        <div className="landing-v2-community-layout">
           <div>
             <p className="landing-kicker">Komunitas bapak-bapak yang tetap niat</p>
             <h2>TEMPAT MABAR YANG SANTAI, RAPI, DAN SOLID.</h2>
@@ -507,6 +705,9 @@ export function PublicLandingContent({
               rapi, tapi tetap kompetitif. Mabar jalan, turnamen hidup, dan data komunitas tetap
               tertata.
             </p>
+            <Link to="/sign-in" className="landing-inline-link landing-inline-link-dark">
+              Masuk ke PLP Apps <ArrowUpRight className="h-4 w-4" />
+            </Link>
           </div>
           <ImageSlot
             className="landing-editorial-poster"
@@ -517,149 +718,55 @@ export function PublicLandingContent({
             fallbackTitle="Community Visual"
             recommendedRatio="4:3"
           />
-          <div className="landing-community-cards">
-            {communityCards.map((card) => (
-              <FeatureCard key={card.title} {...card} />
-            ))}
-          </div>
         </div>
-      </SectionShell>
-
-      <SectionShell marker="E / Mabar & Turnamen" className="landing-section-dark">
-        <div className="landing-split-heading">
-          <div>
-            <p className="landing-kicker">Aktivitas komunitas</p>
-            <h2>MABAR, SPARRING, DAN TURNAMEN TERTATA.</h2>
-          </div>
-          <Link to="/jadwal" className="landing-inline-link">
-            Lihat Jadwal <ArrowUpRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <ImageSlot
-          className="landing-activity-image-slot"
-          icon={<Trophy className="h-5 w-5" />}
-          label="IMAGE SLOT: TURNAMEN MOMENT"
-          asset={assetMap.tournament_visual ?? assetMap.mabar_moment_visual}
-          loading={assetsLoading}
-          fallbackTitle="Tournament Visual"
-          recommendedRatio="16:10"
-        />
-        <div className="landing-activity-list">
-          {activityCards.map((card, index) => (
-            <ActivityCard key={card.title} index={index + 1} {...card} />
+        <div className="landing-v2-community-rail">
+          {communityCards.map((card, index) => (
+            <article key={card.title}>
+              <span className="landing-v2-module-index">0{index + 1}</span>
+              <div>
+                <h3>{card.title}</h3>
+                <p>{card.body}</p>
+              </div>
+            </article>
           ))}
         </div>
       </SectionShell>
 
-      <SectionShell marker="F / Fitur Apps" className="landing-section-light landing-app-section">
-        <div className="landing-app-copy">
-          <p className="landing-kicker">PLP Apps</p>
-          <h2>SISTEM KOMUNITAS YANG TERASA RAPI.</h2>
-          <p>
-            PLP Apps bukan dashboard kosong. Ini tempat member masuk room, lihat jadwal, cek map,
-            baca announcement, dan mengikuti history turnamen komunitas.
-          </p>
+      <SectionShell marker="H / History" className="landing-section-dark landing-v2-archive-stage">
+        <div className="landing-v2-section-intro landing-v2-section-intro-dark">
+          <div>
+            <p className="landing-kicker">Community archive</p>
+            <h2>SETIAP SEASON PUNYA JEJAK.</h2>
+          </div>
+          <Link to="/history" className="landing-inline-link">
+            Buka history <ArrowUpRight className="h-4 w-4" />
+          </Link>
         </div>
-        <div className="landing-app-layout">
-          <div className="landing-phone-card" aria-label="Preview PLP Apps" role="img">
-            <div className="landing-phone-top">
-              <span>PLP Apps</span>
-              <RadioTower className="h-4 w-4" />
-            </div>
-            <strong>Room malam ini siap jalan.</strong>
-            <div className="landing-phone-row">
-              <span>Roster</span>
-              <b>10/10</b>
-            </div>
-            <div className="landing-phone-row">
-              <span>Backup</span>
-              <b>Standby</b>
-            </div>
-            <div className="landing-phone-bracket">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-          <ImageSlot
-            className="landing-app-image-slot"
-            icon={<ImageIcon className="h-5 w-5" />}
-            label="IMAGE SLOT: APP PREVIEW"
-            asset={assetMap.app_preview_visual}
-            loading={assetsLoading}
-            fallbackTitle="App Preview Visual"
-            recommendedRatio="4:3"
-          />
-          <div className="landing-feature-grid">
-            {appFeatures.map((feature) => (
-              <FeatureCard key={feature.title} {...feature} />
-            ))}
-          </div>
+        <div className="landing-v2-archive-list">
+          {tournaments === undefined ? (
+            <div className="landing-v2-archive-empty">Memuat history turnamen...</div>
+          ) : tournaments.length === 0 ? (
+            <div className="landing-v2-archive-empty">Belum ada season yang dipublikasikan.</div>
+          ) : (
+            tournaments.slice(0, 4).map((tournament, index) => (
+              <Link to="/history" key={tournament.id} className="landing-v2-archive-entry">
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{tournament.title}</strong>
+                <small>
+                  {tournament.status}
+                  {tournament.champion ? ` · ${tournament.champion}` : ""}
+                </small>
+                <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </Link>
+            ))
+          )}
         </div>
       </SectionShell>
 
-      <SectionShell marker="G / Sebaran Member" className="landing-section-map">
-        <div className="landing-map-copy">
-          <p className="landing-kicker">Distribution map</p>
-          <h2>SEBARAN MEMBER, TANPA BUKA DATA PRIBADI.</h2>
-          <p>
-            Map publik menampilkan gambaran komunitas secara agregat. Cukup untuk melihat kota dan
-            provinsi yang mulai ramai, tetap aman untuk member.
-          </p>
-          <div className="landing-map-actions">
-            <Link to="/distribution-map" className="landing-button landing-button-dark">
-              Lihat Distribution Map
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-        <div className="landing-map-board" aria-label="Preview peta sebaran member PLP">
-          <div className="landing-map-board-head">
-            <span>Public snapshot</span>
-            <b>{activeSnapshot ? "Live aggregate" : "Waiting dataset"}</b>
-          </div>
-          <div className="landing-map-visual-frame">
-            {mapPreview.cities.length > 0 ? (
-              <Suspense fallback={<div className="landing-map-loading">Loading map...</div>}>
-                <LandingDistributionMap
-                  data={mapPreview.cities}
-                  mode="markers"
-                  onSelectCity={() => {}}
-                />
-              </Suspense>
-            ) : mapLoading ? (
-              <div className="landing-map-loading">Loading map...</div>
-            ) : (
-              <div className="landing-map-empty">
-                <strong>Dataset publik belum tersedia.</strong>
-                <span>Begitu admin publish snapshot, preview agregat tampil di sini.</span>
-              </div>
-            )}
-          </div>
-          <div className="landing-map-stats">
-            <div className="landing-map-stat">
-              <strong>
-                {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "ID"}
-              </strong>
-              <span>Provinsi Terpantau</span>
-            </div>
-            <div className="landing-map-stat">
-              <strong>
-                {mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "Kota"}
-              </strong>
-              <span>Kota Terpantau</span>
-            </div>
-            <div className="landing-map-stat">
-              <strong>
-                {mapPreview.totalMembers ? formatNumber(mapPreview.totalMembers) : "PLP"}
-              </strong>
-              <span>Member Terdata</span>
-            </div>
-          </div>
-        </div>
-      </SectionShell>
-
-      <SectionShell marker="H / Community Voice" className="landing-section-light">
+      <SectionShell
+        marker="I / Community Voice"
+        className="landing-section-light landing-v2-voice-stage"
+      >
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">Suara komunitas</p>
@@ -680,7 +787,7 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="I / FAQ" className="landing-section-light landing-faq-section">
+      <SectionShell marker="J / FAQ" className="landing-section-light landing-faq-section">
         <div className="landing-split-heading">
           <div>
             <p className="landing-kicker">FAQ</p>
@@ -700,7 +807,10 @@ export function PublicLandingContent({
         </div>
       </SectionShell>
 
-      <SectionShell marker="J / Contact / CTA" className="landing-final-section">
+      <SectionShell
+        marker="K / Contact / CTA"
+        className="landing-final-section landing-v2-final-stage"
+      >
         <div className="landing-final-grid">
           <div>
             <p className="landing-kicker">Pak Login Pak</p>
@@ -725,12 +835,19 @@ export function PublicLandingContent({
 function Hero({
   stats,
   asset,
+  event,
+  mapPreview,
 }: {
   stats: Array<{ label: string; value: string }>;
   asset?: LandingImageAsset;
+  event?: PublicUpcomingEventSlide;
+  mapPreview: DistributionPreview;
 }) {
   return (
-    <section className="landing-hero landing-dotted" aria-labelledby="landing-title">
+    <section
+      className="landing-hero landing-dotted landing-v2-command-field"
+      aria-labelledby="landing-title"
+    >
       <img
         src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
         alt=""
@@ -738,7 +855,7 @@ function Hero({
         loading="eager"
         fetchPriority="high"
       />
-      <header className="landing-nav" aria-label="Navigasi public">
+      <header className="landing-nav landing-v2-nav" aria-label="Navigasi public">
         <Link to="/" className="landing-brand" aria-label="Pak Login Pak">
           <img src="/plp-logo.png" alt="" />
           <span>Pak Login Pak</span>
@@ -752,10 +869,10 @@ function Hero({
         </nav>
       </header>
 
-      <div className="landing-hero-grid">
+      <div className="landing-hero-grid landing-v2-hero-grid">
         <div className="landing-hero-copy">
           <SectionMarker label="A / Hero" />
-          <p className="landing-kicker">Komunitas MLBB bapak-bapak</p>
+          <p className="landing-kicker">PLP / AFTER LOGIN</p>
           <h1 id="landing-title">
             <span>MABAR RAPI,</span>
             <span>TURNAMEN JALAN.</span>
@@ -763,8 +880,8 @@ function Hero({
             <span>TETAP SOLID.</span>
           </h1>
           <p>
-            PLP menggabungkan kultur mabar yang matang dengan room, team split, turnamen,
-            distribution map, history, dan announcement yang tertata.
+            Ruang mabar yang tertata untuk bapak-bapak yang baru punya waktu setelah semua urusan
+            selesai.
           </p>
           <div className="landing-hero-actions">
             <Link to="/sign-in" className="landing-button landing-button-lime">
@@ -776,28 +893,56 @@ function Hero({
             </Link>
           </div>
         </div>
-        <aside className="landing-hero-panel" aria-label="PLP match night preview">
-          <div className="landing-hero-panel-top">
-            <img src="/plp-logo.png" alt="" />
-            <span>Match night</span>
+        <div className="landing-v2-hero-stage" aria-label="Ringkasan live PLP">
+          <span className="landing-v2-hero-orbit landing-v2-hero-orbit-one" aria-hidden />
+          <span className="landing-v2-hero-orbit landing-v2-hero-orbit-two" aria-hidden />
+          <aside
+            className="landing-hero-panel landing-v2-hero-object"
+            aria-label="PLP next event preview"
+          >
+            <div className="landing-hero-panel-top">
+              <img src="/plp-logo.png" alt="" />
+              <span>{event ? "Next event" : "PLP / live"}</span>
+            </div>
+            <strong>
+              {event?.label || "Room dibuka, team dibagi, bapak-bapak tinggal login."}
+            </strong>
+            <div className="landing-v2-hero-event-media">
+              {event?.imageUrl ? (
+                <img src={event.imageUrl} alt={event.altText} />
+              ) : (
+                <img src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"} alt="" />
+              )}
+            </div>
+            <div className="landing-hero-mini-grid">
+              <span>
+                <Users className="h-4 w-4" aria-hidden />
+                Member
+              </span>
+              <b>{stats[0]?.value}</b>
+              <span>
+                <Swords className="h-4 w-4" aria-hidden />
+                Kota
+              </span>
+              <b>{mapPreview.totalCities ? formatNumber(mapPreview.totalCities) : "..."}</b>
+            </div>
+          </aside>
+          <div className="landing-v2-float-card landing-v2-float-card-map">
+            <Map className="h-4 w-4" aria-hidden />
+            <span>Map</span>
+            <strong>
+              {mapPreview.totalProvinces ? formatNumber(mapPreview.totalProvinces) : "..."}
+            </strong>
           </div>
-          <strong>Room dibuka, team dibagi, bapak-bapak tinggal login.</strong>
-          <div className="landing-hero-mini-grid">
-            <span>
-              <Users className="h-4 w-4" aria-hidden />
-              Member
-            </span>
-            <b>Solid</b>
-            <span>
-              <Swords className="h-4 w-4" aria-hidden />
-              Match
-            </span>
-            <b>Ready</b>
+          <div className="landing-v2-float-card landing-v2-float-card-room">
+            <RadioTower className="h-4 w-4" aria-hidden />
+            <span>Room aktif</span>
+            <strong>{stats[2]?.value}</strong>
           </div>
-        </aside>
+        </div>
       </div>
 
-      <div className="landing-stat-strip" aria-label="Ringkasan PLP">
+      <div className="landing-stat-strip landing-v2-status-rail" aria-label="Ringkasan PLP">
         {stats.map((stat) => (
           <div key={stat.label}>
             <strong>{stat.value}</strong>
@@ -1160,9 +1305,12 @@ function LandingMerchShowcase({
   const hasMultiple = slideCount > 1;
   const shouldAutoplay = autoplayEnabled && hasMultiple && !prefersReducedMotion.current;
 
-  const goTo = useCallback((index: number) => {
-    setCurrentSlide(Math.max(0, Math.min(index, slideCount - 1)));
-  }, [slideCount]);
+  const goTo = useCallback(
+    (index: number) => {
+      setCurrentSlide(Math.max(0, Math.min(index, slideCount - 1)));
+    },
+    [slideCount],
+  );
 
   const goNext = useCallback(() => {
     goTo(currentSlide + 1 >= slideCount ? 0 : currentSlide + 1);
@@ -1212,15 +1360,18 @@ function LandingMerchShowcase({
     }
   }, [goPrev, shouldAutoplay, isPaused, autoplayIntervalMs, goNext]);
 
-  const handleIndicatorClick = useCallback((index: number) => {
-    goTo(index);
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      if (shouldAutoplay && !isPaused) {
-        timerRef.current = setInterval(goNext, autoplayIntervalMs);
+  const handleIndicatorClick = useCallback(
+    (index: number) => {
+      goTo(index);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        if (shouldAutoplay && !isPaused) {
+          timerRef.current = setInterval(goNext, autoplayIntervalMs);
+        }
       }
-    }
-  }, [goTo, shouldAutoplay, isPaused, autoplayIntervalMs, goNext]);
+    },
+    [goTo, shouldAutoplay, isPaused, autoplayIntervalMs, goNext],
+  );
 
   // Keyboard navigation
   useEffect(() => {
@@ -1259,12 +1410,8 @@ function LandingMerchShowcase({
       <div className="landing-merch-teaser">
         <div className="landing-merch-teaser-content">
           <p className="landing-kicker">{product.categoryLabel}</p>
-          <h2 className="landing-merch-title">
-            {product.name}
-          </h2>
-          <p className="landing-merch-copy">
-            {product.shortDescription}
-          </p>
+          <h2 className="landing-merch-title">{product.name}</h2>
+          <p className="landing-merch-copy">{product.shortDescription}</p>
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
@@ -1316,7 +1463,9 @@ function LandingMerchShowcase({
       <MerchQuickViewModal
         product={quickViewProduct as MerchProduct | null}
         open={quickViewProduct !== null}
-        onOpenChange={(open) => { if (!open) setQuickViewProduct(null); }}
+        onOpenChange={(open) => {
+          if (!open) setQuickViewProduct(null);
+        }}
       />
 
       {/* Controls */}

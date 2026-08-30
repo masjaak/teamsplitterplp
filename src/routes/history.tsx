@@ -40,9 +40,9 @@ function HistoryPage() {
   const [activeTab, setActiveTab] = useState<"tournaments" | "matches">("tournaments");
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-2xl py-8">
-        <header className="mb-6">
+    <main className="page-shell calm history-v2-archive">
+      <div className="page-frame history-v2-shell mx-auto max-w-4xl py-8">
+        <header className="history-v2-intro mb-8">
           <p className="eyebrow">Riwayat</p>
           <h1 className="hero-display-md mt-1">History Match</h1>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
@@ -58,7 +58,9 @@ function HistoryPage() {
             />
           )}
         >
-          <HistoryQuery activeTab={activeTab} setActiveTab={setActiveTab} />
+          <div className="history-v2-content">
+            <HistoryQuery activeTab={activeTab} setActiveTab={setActiveTab} />
+          </div>
         </RouteErrorBoundary>
       </div>
     </main>
@@ -228,10 +230,16 @@ function HistoryReady({
   const matchHistory = page.items.flatMap((item) => (item.type === "match" ? [item.data] : []));
 
   return (
-    <div className="space-y-6">
+    <div className="history-v2-list space-y-6">
       {/* Tabs */}
-      <div className="flex border-b border-[var(--line)]">
+      <div
+        className="history-v2-tabs flex border-b border-[var(--line)]"
+        role="tablist"
+        aria-label="Filter history"
+      >
         <button
+          role="tab"
+          aria-selected={activeTab === "tournaments"}
           onClick={() => setActiveTab("tournaments")}
           className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
             activeTab === "tournaments"
@@ -242,6 +250,8 @@ function HistoryReady({
           Turnamen ({tournamentHistory.length})
         </button>
         <button
+          role="tab"
+          aria-selected={activeTab === "matches"}
           onClick={() => setActiveTab("matches")}
           className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
             activeTab === "matches"
@@ -264,7 +274,7 @@ function HistoryReady({
             return (
               <div
                 key={item._id}
-                className={`soft-card p-6 border transition-all ${
+                className={`history-v2-entry soft-card p-6 border transition-all ${
                   isChampion
                     ? "border-amber-500/30 bg-amber-500/[0.02]"
                     : isRunnerUp
@@ -386,7 +396,7 @@ function HistoryReady({
             return (
               <div
                 key={match._id}
-                className="soft-card p-4 flex items-center justify-between gap-4 border"
+                className="history-v2-match soft-card p-4 flex items-center justify-between gap-4 border"
               >
                 <div className="flex items-center gap-3">
                   {/* Win/Loss Indicator dot */}

@@ -470,7 +470,7 @@ function RoomFormInner() {
 
   return (
     <PlayerBadgesProvider>
-      <main className="page-shell flex items-start justify-center sm:items-center">
+      <main className="page-shell room-v2-stage flex items-start justify-center sm:items-center">
         {/* Outer container: mobile-narrow card, scales up on tablet
          *  and desktop so the bracket + roster sections have real
          *  breathing room (vs the previous 480px lock that made every
@@ -478,7 +478,7 @@ function RoomFormInner() {
          *  - Form / submitted card stay capped to ~520px below (more
          *    readable line-length for inputs).
          *  - Header / bracket / roster span the wider container. */}
-        <div className="page-frame w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
+        <div className="page-frame room-v2-shell w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
           {loading ? (
             slowLoading ? (
               <div
@@ -506,210 +506,220 @@ function RoomFormInner() {
             <div className="soft-card p-6 text-sm sm:p-7">Room mabar tidak ditemukan.</div>
           ) : (
             <>
-              {/* Back link to the room list. Lets users browse multiple
-               * mabar sessions without typing URLs. */}
-              <Link
-                to="/jadwal"
-                className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-              >
-                ← Kembali ke daftar room
-              </Link>
-              {room.ogImageUrl && (
-                <div className="relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
-                  <img
-                    src={room.ogImageUrl}
-                    alt={`Banner ${room.title}`}
-                    loading="eager"
-                    className="block aspect-[1200/630] w-full object-cover"
-                  />
-                  {state && (
-                    <span
-                      className={
-                        "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
-                        statusBadgeClasses(deriveCardStatus(state, room.status === "Archived").kind)
-                      }
-                    >
-                      {deriveCardStatus(state, room.status === "Archived").kind}
-                    </span>
-                  )}
-                </div>
-              )}
-              <header className="mb-6">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]">
-                    ROOM {room.roomCode.toUpperCase()}
-                  </p>
-                  {state && !room.ogImageUrl && (
-                    <span
-                      className={
-                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
-                        statusBadgeClasses(deriveCardStatus(state, room.status === "Archived").kind)
-                      }
-                    >
-                      {deriveCardStatus(state, room.status === "Archived").kind}
-                    </span>
-                  )}
-                </div>
-                <h1 className="hero-display-md mt-3">{room.title}</h1>
-                <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                  Jadwal mabar:{" "}
-                  <span className="font-medium" style={{ color: "var(--ink)" }}>
-                    {room.matchAt
-                      ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
-                      : `${room.matchTime} WIB`}
-                  </span>
-                  .
-                  {/* Secondary: viewer-local time when their TZ differs
-                   *  from the organizer's. Skipped silently for legacy
-                   *  rooms that only have the text matchTime field
-                   *  (no absolute datetime to convert). */}
-                  {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                    <>
-                      <br />
-                      <span className="text-xs text-[var(--ink-muted)]">
-                        Waktu kamu:{" "}
-                        <span className="font-medium text-[var(--ink-secondary)]">
-                          {formatTimeInTz(room.matchAt, viewerTz)}
-                        </span>
+              <div className="room-v2-overview">
+                {/* Back link to the room list. Lets users browse multiple
+                 * mabar sessions without typing URLs. */}
+                <Link
+                  to="/jadwal"
+                  className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                >
+                  ← Kembali ke daftar room
+                </Link>
+                {room.ogImageUrl && (
+                  <div className="room-v2-cover relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
+                    <img
+                      src={room.ogImageUrl}
+                      alt={`Banner ${room.title}`}
+                      loading="eager"
+                      className="block aspect-[1200/630] w-full object-cover"
+                    />
+                    {state && (
+                      <span
+                        className={
+                          "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
+                          statusBadgeClasses(
+                            deriveCardStatus(state, room.status === "Archived").kind,
+                          )
+                        }
+                      >
+                        {deriveCardStatus(state, room.status === "Archived").kind}
                       </span>
-                    </>
-                  )}
-                  <br />
-                  Form tutup:{" "}
-                  <span className="font-medium" style={{ color: "var(--ink)" }}>
-                    {room.registrationDeadlineAt
-                      ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
-                      : `${room.registrationDeadline} WIB`}
-                  </span>
-                  .
-                  {viewerTz &&
-                    room.registrationDeadlineAt &&
-                    viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                    )}
+                  </div>
+                )}
+                <header className="room-v2-room-header mb-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]">
+                      ROOM {room.roomCode.toUpperCase()}
+                    </p>
+                    {state && !room.ogImageUrl && (
+                      <span
+                        className={
+                          "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
+                          statusBadgeClasses(
+                            deriveCardStatus(state, room.status === "Archived").kind,
+                          )
+                        }
+                      >
+                        {deriveCardStatus(state, room.status === "Archived").kind}
+                      </span>
+                    )}
+                  </div>
+                  <h1 className="hero-display-md mt-3">{room.title}</h1>
+                  <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                    Jadwal mabar:{" "}
+                    <span className="font-medium" style={{ color: "var(--ink)" }}>
+                      {room.matchAt
+                        ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+                        : `${room.matchTime} WIB`}
+                    </span>
+                    .
+                    {/* Secondary: viewer-local time when their TZ differs
+                     *  from the organizer's. Skipped silently for legacy
+                     *  rooms that only have the text matchTime field
+                     *  (no absolute datetime to convert). */}
+                    {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
                       <>
                         <br />
                         <span className="text-xs text-[var(--ink-muted)]">
                           Waktu kamu:{" "}
                           <span className="font-medium text-[var(--ink-secondary)]">
-                            {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}
+                            {formatTimeInTz(room.matchAt, viewerTz)}
                           </span>
                         </span>
                       </>
                     )}
-                </p>
-                {!loading && (
-                  <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                    Slot terisi: {playerCount} / {room.maxPlayers}
-                    {bracket?.matches.length
-                      ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
-                      : ""}
+                    <br />
+                    Form tutup:{" "}
+                    <span className="font-medium" style={{ color: "var(--ink)" }}>
+                      {room.registrationDeadlineAt
+                        ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+                        : `${room.registrationDeadline} WIB`}
+                    </span>
+                    .
+                    {viewerTz &&
+                      room.registrationDeadlineAt &&
+                      viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                        <>
+                          <br />
+                          <span className="text-xs text-[var(--ink-muted)]">
+                            Waktu kamu:{" "}
+                            <span className="font-medium text-[var(--ink-secondary)]">
+                              {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}
+                            </span>
+                          </span>
+                        </>
+                      )}
                   </p>
-                )}
-              </header>
+                  {!loading && (
+                    <p className="mt-3 text-xs text-[var(--ink-muted)]">
+                      Slot terisi: {playerCount} / {room.maxPlayers}
+                      {bracket?.matches.length
+                        ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
+                        : ""}
+                    </p>
+                  )}
+                </header>
+              </div>
 
               {/* Form / submitted-card / closed-state column — capped
                *  to ~520px even on desktop so input lines stay
                *  readable (long form rows look weird at 1120px). The
                *  bracket + roster sections below span the wider
                *  outer container for real screen-real-estate use. */}
-              {submittedLockForGuest ? (
-                <div className="mx-auto w-full max-w-[520px]">
-                  <SubmittedConfirmationCard
-                    lock={submittedLockForGuest}
-                    players={players}
-                    bracketReady={!!bracket?.bracket && bracket.matches.length > 0}
-                    matches={bracket?.matches ?? []}
-                    roomCode={roomCode}
-                    roomTitle={room.title}
-                  />
-                </div>
-              ) : !formOpen ? (
-                // Full-width banner-style notice on desktop. Avoids a
-                // tiny "floating card" centered on a wide page-frame
-                // when the room is closed/full — admin's main message
-                // is informational, not a form.
-                <div className="soft-card p-6 text-sm sm:p-7">
-                  <p style={{ color: "var(--ink-secondary)" }}>{state?.message}</p>
-                  {bracket?.matches.length ? (
-                    <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
-                      Cek Jadwal Match dan Daftar Player di bawah.
-                    </p>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="mx-auto w-full max-w-[520px] space-y-4">
-                  {/* Phase 8 — attendance check-in. Hidden when member
+              <section className="room-v2-registration" aria-label="Pendaftaran room">
+                {submittedLockForGuest ? (
+                  <div className="mx-auto w-full max-w-[520px]">
+                    <SubmittedConfirmationCard
+                      lock={submittedLockForGuest}
+                      players={players}
+                      bracketReady={!!bracket?.bracket && bracket.matches.length > 0}
+                      matches={bracket?.matches ?? []}
+                      roomCode={roomCode}
+                      roomTitle={room.title}
+                    />
+                  </div>
+                ) : !formOpen ? (
+                  // Full-width banner-style notice on desktop. Avoids a
+                  // tiny "floating card" centered on a wide page-frame
+                  // when the room is closed/full — admin's main message
+                  // is informational, not a form.
+                  <div className="soft-card p-6 text-sm sm:p-7">
+                    <p style={{ color: "var(--ink-secondary)" }}>{state?.message}</p>
+                    {bracket?.matches.length ? (
+                      <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+                        Cek Jadwal Match dan Daftar Player di bawah.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="mx-auto w-full max-w-[520px] space-y-4">
+                    {/* Phase 8 — attendance check-in. Hidden when member
                     not eligible (no RSVP). Shows expected/missing/
                     present/late/absent/no_show variants. */}
-                  <AttendanceCheckInCard
-                    roomId={room.id}
-                    matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
-                  />
+                    <AttendanceCheckInCard
+                      roomId={room.id}
+                      matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
+                    />
 
-                  {/* Add to Calendar — pre-fills Google Calendar or
+                    {/* Add to Calendar — pre-fills Google Calendar or
                     downloads .ics. Hidden silently when room has no
                     matchAt timestamp (legacy rooms). */}
-                  {room.matchAt && (
-                    <div className="flex justify-end">
-                      <RoomAddToCalendarButton
-                        roomId={room.id}
-                        event={{
-                          title: `PLP — ${room.title}`,
-                          startAt: new Date(room.matchAt).getTime(),
-                          description: `Tournament Pak Login Pak. Form pendaftaran: ${typeof window !== "undefined" ? window.location.href : ""}`,
-                          location: "Discord PLP",
-                        }}
-                      />
-                    </div>
-                  )}
+                    {room.matchAt && (
+                      <div className="flex justify-end">
+                        <RoomAddToCalendarButton
+                          roomId={room.id}
+                          event={{
+                            title: `PLP — ${room.title}`,
+                            startAt: new Date(room.matchAt).getTime(),
+                            description: `Tournament Pak Login Pak. Form pendaftaran: ${typeof window !== "undefined" ? window.location.href : ""}`,
+                            location: "Discord PLP",
+                          }}
+                        />
+                      </div>
+                    )}
 
-                  <TournamentParticipationCard
-                    room={room}
-                    roomCode={roomCode}
-                    matches={bracket?.matches ?? EMPTY_MATCHES}
-                  />
-                </div>
-              )}
+                    <TournamentParticipationCard
+                      room={room}
+                      roomCode={roomCode}
+                      matches={bracket?.matches ?? EMPTY_MATCHES}
+                    />
+                  </div>
+                )}
+              </section>
 
               {/* Public sections — visible to everyone (browse mode), per
                * the Google-Form-style spec. Schedule first (most urgent),
                * then the participant list (compact + collapsible so it
                * doesn't dominate mobile). */}
-              {tournamentBracketRaw === undefined && (
-                <p className="mt-6 text-sm text-[var(--ink-muted)]">Memuat bracket…</p>
-              )}
-              {tournamentBracketRaw?.state === "published" && (
-                <TournamentMemberBracketSection data={tournamentBracketRaw} />
-              )}
-              {tournamentBracketRaw?.state === "unpublished" && (
-                <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-                  <h2 className="text-lg font-semibold">Bracket Tournament</h2>
-                  <p className="mt-2 text-sm text-[var(--ink-muted)]">
-                    Bracket belum dipublikasikan oleh admin.
-                  </p>
-                </section>
-              )}
-              {tournamentBracketRaw?.state !== "published" && bracket && players && (
-                <PublicBracketSection
-                  bracket={bracket.bracket}
-                  matches={bracket.matches}
-                  standings={bracket.standings ?? []}
-                  players={players}
-                  roomTitle={room.title}
-                  roomCode={roomCode}
-                  winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
-                  winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
-                  roomMatchAt={room.matchAt}
-                  roomTz={room.timezoneLabel}
-                />
-              )}
-              {players && (
-                <PublicParticipantList
-                  players={players}
-                  roomTitle={room.title}
-                  roomCode={roomCode}
-                  matches={bracket?.matches ?? EMPTY_MATCHES}
-                />
-              )}
+              <section className="room-v2-evidence" aria-label="Informasi pertandingan">
+                {tournamentBracketRaw === undefined && (
+                  <p className="mt-6 text-sm text-[var(--ink-muted)]">Memuat bracket…</p>
+                )}
+                {tournamentBracketRaw?.state === "published" && (
+                  <TournamentMemberBracketSection data={tournamentBracketRaw} />
+                )}
+                {tournamentBracketRaw?.state === "unpublished" && (
+                  <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+                    <h2 className="text-lg font-semibold">Bracket Tournament</h2>
+                    <p className="mt-2 text-sm text-[var(--ink-muted)]">
+                      Bracket belum dipublikasikan oleh admin.
+                    </p>
+                  </section>
+                )}
+                {tournamentBracketRaw?.state !== "published" && bracket && players && (
+                  <PublicBracketSection
+                    bracket={bracket.bracket}
+                    matches={bracket.matches}
+                    standings={bracket.standings ?? []}
+                    players={players}
+                    roomTitle={room.title}
+                    roomCode={roomCode}
+                    winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
+                    winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
+                    roomMatchAt={room.matchAt}
+                    roomTz={room.timezoneLabel}
+                  />
+                )}
+                {players && (
+                  <PublicParticipantList
+                    players={players}
+                    roomTitle={room.title}
+                    roomCode={roomCode}
+                    matches={bracket?.matches ?? EMPTY_MATCHES}
+                  />
+                )}
+              </section>
 
               <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
                 Pak Login Pak — komunitas mabar Mobile Legends.

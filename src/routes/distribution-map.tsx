@@ -136,9 +136,9 @@ function DashboardPage() {
   const hasData = !!live && cities.length > 0;
 
   return (
-    <main className="page-shell">
-      <div className="page-frame mx-auto max-w-7xl">
-        <header>
+    <main className="page-shell map-v2-stage">
+      <div className="page-frame map-v2-shell mx-auto max-w-7xl">
+        <header className="map-v2-header">
           <p className="eyebrow">01 / Sebaran Member</p>
           <h1 className="hero-display-md mt-2">Sebaran Member</h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--ink-secondary)]">
@@ -173,14 +173,15 @@ function DashboardPage() {
               <MapPinned className="h-9 w-9 text-[var(--ink-muted)]" />
             </div>
             <h2 className="mt-7 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-               No live member data yet
+              No live member data yet
             </h2>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--ink-secondary)]">
-               The community distribution map will appear here once a verified member has a canonical location.
+              The community distribution map will appear here once a verified member has a canonical
+              location.
             </p>
           </div>
         ) : (
-          <div className="mt-8 space-y-8">
+          <div className="map-v2-content mt-8 space-y-8">
             <DatasetInfoCard
               name="Live member data"
               uploadedBy="Live"
@@ -191,12 +192,27 @@ function DashboardPage() {
               totalMembers={live.totalMembers}
             />
 
+            <div className="map-v2-data-strip" aria-label="Ringkasan data peta">
+              <div>
+                <span>Member terverifikasi</span>
+                <strong>{live.verifiedMemberCount}</strong>
+              </div>
+              <div>
+                <span>Kota terpantau</span>
+                <strong>{live.totalCities}</strong>
+              </div>
+              <div>
+                <span>Provinsi terpantau</span>
+                <strong>{live.totalProvinces}</strong>
+              </div>
+            </div>
+
             <ExecutiveSummary metrics={metrics} growth={growth} healthScore={health.score} />
 
             <CoverageAnalytics metrics={metrics} />
 
             {/* Map with mode toggle */}
-            <section className="space-y-3">
+            <section className="map-v2-map-stage space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-[var(--ink)]">Peta Sebaran</h2>
                 <MapModeToggle mode={mode} onChange={setMode} />
@@ -229,7 +245,10 @@ function DashboardPage() {
                     { color: "#ef4444", label: "50+" },
                   ].map((i) => (
                     <span key={i.label} className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i.color }} />
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: i.color }}
+                      />
                       {i.label} members
                     </span>
                   ))}
@@ -238,7 +257,10 @@ function DashboardPage() {
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
                   {[...CHOROPLETH_SCALE].reverse().map((t) => (
                     <span key={t.label} className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: t.color }} />
+                      <span
+                        className="h-2.5 w-2.5 rounded-[3px]"
+                        style={{ backgroundColor: t.color }}
+                      />
                       {t.label} members
                     </span>
                   ))}
