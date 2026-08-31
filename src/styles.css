@@ -12711,8 +12711,9 @@ body::before,
 
 /* Opening composition final pass: one frame, then one intentional team rail. */
 .plp-public .plp-opening-frame {
-  width: min(var(--plp-public-container), calc(100% - (var(--plp-public-gutter) * 2)));
-  margin: clamp(16px, 2.2vw, 28px) auto 0;
+  position: relative;
+  width: min(1280px, calc(100% - (var(--plp-public-gutter) * 2)));
+  margin: clamp(14px, 1.8vw, 22px) auto 0;
   overflow: hidden;
   border: 1px solid rgba(16, 32, 51, 0.16);
   border-radius: 25px;
@@ -12721,12 +12722,16 @@ body::before,
 }
 
 .plp-public .plp-opening-frame .plp-public-nav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
   width: 100%;
-  min-height: 78px;
+  min-height: 84px;
   margin-inline: 0;
   padding-inline: clamp(20px, 3vw, 34px);
   color: #ffffff;
-  background: var(--plp-public-navy);
+  background: linear-gradient(180deg, rgba(16, 32, 51, 0.82), rgba(16, 32, 51, 0));
 }
 
 .plp-public .plp-opening-frame .plp-public-brand {
@@ -12770,13 +12775,13 @@ body::before,
 
 .plp-public .plp-opening-frame .plp-hero-environment {
   width: 100%;
-  min-height: clamp(590px, 46vw, 650px);
+  min-height: clamp(660px, 52vw, 740px);
   border-radius: 0;
 }
 
 .plp-public .plp-opening-frame .plp-hero-copy {
   width: min(1120px, calc(100% - 48px));
-  padding-top: clamp(62px, 6vw, 82px);
+  padding-top: clamp(132px, 11vw, 160px);
 }
 
 .plp-public .plp-opening-frame .plp-hero-copy h1 {
@@ -12817,23 +12822,23 @@ body::before,
 }
 
 .plp-public .plp-team-strip {
-  width: min(var(--plp-public-container), calc(100% - (var(--plp-public-gutter) * 2)));
+  width: min(1280px, calc(100% - (var(--plp-public-gutter) * 2)));
   margin: clamp(18px, 2.5vw, 30px) auto clamp(20px, 3vw, 36px);
   overflow: hidden;
-  border-block: 1px solid var(--plp-public-line);
-  background: var(--plp-public-surface);
+  border: 0;
+  background: transparent;
 }
 
 .plp-public .plp-team-strip .plp-hero-team-field {
   position: relative;
   inset: auto;
   width: 100%;
-  height: clamp(92px, 8vw, 112px);
+  height: clamp(104px, 8.5vw, 124px);
   overflow: hidden;
 }
 
 .plp-public .plp-team-strip .plp-hero-team-loop {
-  --hero-orbit-span: 150vw;
+  --hero-orbit-span: 180vw;
 }
 
 .plp-public .plp-team-strip .plp-hero-team-object {
@@ -12843,6 +12848,16 @@ body::before,
 
 .plp-public .plp-team-strip + .plp-community-section {
   padding-top: clamp(64px, 8vw, 112px);
+}
+
+.plp-public .plp-community-quote {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.64);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  box-shadow:
+    0 20px 50px rgba(16, 32, 51, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 @media (max-width: 767px) {
@@ -12858,16 +12873,16 @@ body::before,
   }
 
   .plp-public .plp-opening-frame .plp-hero-environment {
-    min-height: 610px;
+    min-height: 680px;
   }
 
   .plp-public .plp-opening-frame .plp-hero-copy {
     width: calc(100% - 32px);
-    padding-top: 48px;
+    padding-top: 108px;
   }
 
   .plp-public .plp-opening-frame .plp-hero-copy h1 {
-    font-size: clamp(1.6rem, 7.2vw, 2.6rem);
+    font-size: clamp(1.4rem, 7.2vw, 2.6rem);
     letter-spacing: -0.07em;
   }
 

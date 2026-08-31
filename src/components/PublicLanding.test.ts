@@ -11,6 +11,7 @@ const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
 const publicUpcomingSource = read("src/features/upcoming-events/UpcomingEventCarousel.tsx");
 const heroSource = source.slice(source.indexOf("function Hero"), source.indexOf("function FinalCta"));
+const openingStyles = styles.slice(styles.lastIndexOf("/* Opening composition final pass"));
 
 describe("PublicLanding V3 product contract", () => {
   it("uses one composed hero environment with real PLP team objects", () => {
@@ -56,7 +57,7 @@ describe("PublicLanding V3 product contract", () => {
 
   it("aligns the outer frame and logo rail to the public content width", () => {
     expect(styles).toContain(".plp-opening-frame");
-    expect(styles).toContain("margin: clamp(16px, 2.2vw, 28px) auto 0;");
+    expect(styles).toContain("margin: clamp(14px, 1.8vw, 22px) auto 0;");
     expect(styles).toContain(".plp-team-strip");
     expect(styles).toContain(".plp-team-strip .plp-hero-team-field");
   });
@@ -214,6 +215,19 @@ describe("PublicLanding V3 product contract", () => {
     expect(styles).toContain("object-position: 50% 50%;");
     expect(styles).toContain("opacity: 0.62;");
     expect(styles).toContain("plp-hero-environment::before");
+  });
+
+  it("finishes the opening pass as one frame with a glass quote and open logo rail", () => {
+    expect(openingStyles).toContain("min(1280px, calc(100% - (var(--plp-public-gutter) * 2)))");
+    expect(openingStyles).toContain("margin: clamp(14px, 1.8vw, 22px) auto 0;");
+    expect(openingStyles).toContain("min-height: clamp(660px, 52vw, 740px);");
+    expect(openingStyles).toContain("position: absolute;");
+    expect(openingStyles).toContain("background: linear-gradient(180deg, rgba(16, 32, 51, 0.82)");
+    expect(openingStyles).toContain("background: rgba(255, 255, 255, 0.64);");
+    expect(openingStyles).toContain("-webkit-backdrop-filter: blur(18px) saturate(125%);");
+    expect(openingStyles).toContain("backdrop-filter: blur(18px) saturate(125%);");
+    expect(openingStyles).toContain("border: 0;");
+    expect(openingStyles).toContain("--hero-orbit-span: 180vw;");
   });
 
   it("uses one public acquisition CTA while keeping login access in the closing CTA", () => {
