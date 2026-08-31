@@ -284,8 +284,11 @@ export function PublicLandingContent({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PublicNav />
-      <Hero asset={assetMap.hero_visual} stats={statsItems} />
+      <div className="plp-opening-frame">
+        <PublicNav />
+        <Hero asset={assetMap.hero_visual} stats={statsItems} />
+      </div>
+      <TeamLogoStrip />
 
       <section className="plp-public-section plp-community-section" id="community">
         <div className="plp-public-container">
@@ -685,58 +688,20 @@ function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[]
         <div className="plp-hero-copy">
           <p className="plp-public-eyebrow">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
-            Mabar rapi,
-            <br />
-            turnamen jalan.
-            <br />
-            <em>Bapak-bapak</em>
-            <br />
-            tetap solid.
+            <span className="plp-hero-line">Mabar rapi, turnamen jalan.</span>
+            <span className="plp-hero-line"><em>Bapak-bapak</em> tetap solid.</span>
           </h1>
           <p>
             Ruang mabar yang tertata untuk bapak-bapak yang baru punya waktu setelah semua urusan
             selesai.
           </p>
           <div className="plp-hero-actions">
-            <Link to="/sign-in" className="plp-public-button plp-public-button-light">
-              Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link to="/jadwal" className="plp-public-text-link plp-hero-secondary-link">
+            <Link to="/jadwal" className="plp-public-button plp-hero-action-button">
               Lihat jadwal <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
-            <Link to="/sign-up" className="plp-public-text-link plp-hero-secondary-link">
+            <Link to="/sign-up" className="plp-public-button plp-hero-action-button">
               Gabung komunitas <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
-          </div>
-        </div>
-        <div className="plp-hero-team-field">
-          <div className="plp-hero-team-viewport">
-            <div
-              className="plp-hero-team-loop"
-              data-team-pool-size={heroTeams.length}
-              role="list"
-              aria-label="Tim komunitas PLP"
-            >
-              {heroTeamLoop.map((team, index) => (
-                <span
-                  key={team.name}
-                  className="plp-hero-team-object"
-                  role="listitem"
-                  data-team-index={index}
-                  style={{ "--hero-team-index": index } as CSSProperties}
-                >
-                  <img
-                    src={team.image}
-                    alt={`Logo tim ${team.name}`}
-                    loading="eager"
-                    decoding="async"
-                    onError={(event) => {
-                      event.currentTarget.hidden = true;
-                    }}
-                  />
-                </span>
-              ))}
-            </div>
           </div>
         </div>
         <div className="plp-hero-bottom">
@@ -746,6 +711,43 @@ function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[]
               <span>{stat.label}</span>
             </div>
           ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TeamLogoStrip() {
+  return (
+    <section className="plp-team-strip" aria-label="Logo tim komunitas PLP">
+      <div className="plp-hero-team-field">
+        <div className="plp-hero-team-viewport">
+          <div
+            className="plp-hero-team-loop"
+            data-team-pool-size={heroTeams.length}
+            role="list"
+            aria-label="Tim komunitas PLP"
+          >
+            {heroTeamLoop.map((team, index) => (
+              <span
+                key={team.name}
+                className="plp-hero-team-object"
+                role="listitem"
+                data-team-index={index}
+                style={{ "--hero-team-index": index } as CSSProperties}
+              >
+                <img
+                  src={team.image}
+                  alt={`Logo tim ${team.name}`}
+                  loading="eager"
+                  decoding="async"
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }}
+                />
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </section>

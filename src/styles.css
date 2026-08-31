@@ -12708,3 +12708,215 @@ body::before,
     bottom: 8%;
   }
 }
+
+/* Opening composition final pass: one frame, then one intentional team rail. */
+.plp-public .plp-opening-frame {
+  width: min(var(--plp-public-container), calc(100% - (var(--plp-public-gutter) * 2)));
+  margin: clamp(16px, 2.2vw, 28px) auto 0;
+  overflow: hidden;
+  border: 1px solid rgba(16, 32, 51, 0.16);
+  border-radius: 25px;
+  background: var(--plp-public-navy);
+  box-shadow: 0 18px 50px rgba(16, 32, 51, 0.12);
+}
+
+.plp-public .plp-opening-frame .plp-public-nav {
+  width: 100%;
+  min-height: 78px;
+  margin-inline: 0;
+  padding-inline: clamp(20px, 3vw, 34px);
+  color: #ffffff;
+  background: var(--plp-public-navy);
+}
+
+.plp-public .plp-opening-frame .plp-public-brand {
+  color: #ffffff;
+}
+
+.plp-public .plp-opening-frame .plp-public-nav-links a {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.plp-public .plp-opening-frame .plp-public-nav-links a::after {
+  background: #ffffff;
+}
+
+.plp-public .plp-opening-frame .plp-public-nav-links a:hover,
+.plp-public .plp-opening-frame .plp-public-nav-links a.is-active {
+  color: #ffffff;
+}
+
+.plp-public .plp-opening-frame .plp-public-nav-actions .plp-public-button-small {
+  border-color: rgba(255, 255, 255, 0.65);
+  background: transparent;
+  color: #ffffff;
+}
+
+.plp-public .plp-opening-frame .plp-public-nav-actions .plp-public-button-small:hover,
+.plp-public .plp-opening-frame .plp-public-nav-actions .plp-public-button-small:focus-visible {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: var(--plp-public-navy);
+}
+
+.plp-public .plp-opening-frame .plp-public-mobile-menu summary {
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+}
+
+.plp-public .plp-opening-frame .plp-hero {
+  padding-bottom: 0;
+}
+
+.plp-public .plp-opening-frame .plp-hero-environment {
+  width: 100%;
+  min-height: clamp(590px, 46vw, 650px);
+  border-radius: 0;
+}
+
+.plp-public .plp-opening-frame .plp-hero-copy {
+  width: min(1120px, calc(100% - 48px));
+  padding-top: clamp(62px, 6vw, 82px);
+}
+
+.plp-public .plp-opening-frame .plp-hero-copy h1 {
+  max-width: none;
+  font-size: clamp(3.15rem, 6vw, 4.5rem);
+  line-height: 0.96;
+}
+
+.plp-public .plp-opening-frame .plp-hero-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.plp-public .plp-opening-frame .plp-hero-actions {
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.plp-public .plp-opening-frame .plp-hero-action-button {
+  min-width: 148px;
+  border-color: rgba(255, 255, 255, 0.72);
+  background: rgba(16, 32, 51, 0.28);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.plp-public .plp-opening-frame .plp-hero-action-button:hover,
+.plp-public .plp-opening-frame .plp-hero-action-button:focus-visible {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: var(--plp-public-navy);
+}
+
+.plp-public .plp-opening-frame .plp-hero-bottom {
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.plp-public .plp-team-strip {
+  width: min(var(--plp-public-container), calc(100% - (var(--plp-public-gutter) * 2)));
+  margin: clamp(18px, 2.5vw, 30px) auto clamp(20px, 3vw, 36px);
+  overflow: hidden;
+  border-block: 1px solid var(--plp-public-line);
+  background: var(--plp-public-surface);
+}
+
+.plp-public .plp-team-strip .plp-hero-team-field {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: clamp(92px, 8vw, 112px);
+  overflow: hidden;
+}
+
+.plp-public .plp-team-strip .plp-hero-team-loop {
+  --hero-orbit-span: 150vw;
+}
+
+.plp-public .plp-team-strip .plp-hero-team-object {
+  width: clamp(56px, 5.8vw, 82px);
+  height: clamp(56px, 5.8vw, 82px);
+}
+
+.plp-public .plp-team-strip + .plp-community-section {
+  padding-top: clamp(64px, 8vw, 112px);
+}
+
+@media (max-width: 767px) {
+  .plp-public .plp-opening-frame {
+    width: calc(100% - 28px);
+    margin-top: 14px;
+    border-radius: 21px;
+  }
+
+  .plp-public .plp-opening-frame .plp-public-nav {
+    min-height: 70px;
+    padding-inline: 16px;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-environment {
+    min-height: 610px;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-copy {
+    width: calc(100% - 32px);
+    padding-top: 48px;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-copy h1 {
+    font-size: clamp(1.6rem, 7.2vw, 2.6rem);
+    letter-spacing: -0.07em;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-copy > p:not(.plp-public-eyebrow) {
+    width: min(300px, 100%);
+    margin-top: 22px;
+    font-size: 0.84rem;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-actions {
+    width: min(100%, 342px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-action-button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 0.68rem;
+    gap: 5px;
+  }
+
+  .plp-public .plp-opening-frame .plp-hero-action-button svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .plp-public .plp-team-strip {
+    width: calc(100% - 28px);
+    margin-block: 18px 24px;
+  }
+
+  .plp-public .plp-team-strip .plp-hero-team-field {
+    height: 88px;
+  }
+
+  .plp-public .plp-team-strip .plp-hero-team-loop {
+    --hero-orbit-span: 410vw;
+  }
+
+  .plp-public .plp-team-strip .plp-hero-team-object {
+    width: 56px;
+    height: 56px;
+  }
+
+  .plp-public .plp-team-strip + .plp-community-section {
+    padding-top: 72px;
+  }
+}
