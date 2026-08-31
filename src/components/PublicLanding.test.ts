@@ -10,7 +10,10 @@ const styles = read("src/styles.css");
 const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
 const publicUpcomingSource = read("src/features/upcoming-events/UpcomingEventCarousel.tsx");
-const heroSource = source.slice(source.indexOf("function Hero"), source.indexOf("function FinalCta"));
+const heroSource = source.slice(
+  source.indexOf("function Hero"),
+  source.indexOf("function FinalCta"),
+);
 const openingStyles = styles.slice(styles.lastIndexOf("/* Opening composition final pass"));
 
 describe("PublicLanding V3 product contract", () => {
@@ -37,20 +40,22 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toMatch(
       /<div className="plp-opening-frame">\s*<PublicNav \/>\s*<Hero asset=\{assetMap\.hero_visual\} stats=\{statsItems\} \/>\s*<\/div>\s*<TeamLogoStrip \/>/,
     );
-    expect(source).toContain('<section className="plp-team-strip"');
-    expect(source).toContain('<section className="plp-public-section plp-community-section"');
+    expect(source).toContain('className="plp-team-strip"');
+    expect(source).toContain('className="plp-public-section plp-community-section"');
   });
 
   it("art-directs the hero into two lines and two framed actions", () => {
     expect(heroSource).toContain(
       '<span className="plp-hero-line">Mabar rapi, turnamen jalan.</span>',
     );
-    expect(heroSource).toContain(
-      '<span className="plp-hero-line"><em>Bapak-bapak</em> tetap solid.</span>',
+    expect(heroSource).toMatch(
+      /<span className="plp-hero-line">\s*<em>Bapak-bapak<\/em> tetap solid\.\s*<\/span>/,
     );
     expect(heroSource).not.toContain("<br />");
     expect(heroSource).not.toContain("Masuk PLP Apps");
-    expect(heroSource.match(/className="plp-public-button plp-hero-action-button"/g)).toHaveLength(2);
+    expect(heroSource.match(/className="plp-public-button plp-hero-action-button"/g)).toHaveLength(
+      2,
+    );
     expect(heroSource).toContain('to="/jadwal"');
     expect(heroSource).toContain('to="/sign-up"');
   });
@@ -192,7 +197,9 @@ describe("PublicLanding V3 product contract", () => {
   });
 
   it("keeps public motion autonomous after vertical scroll and recoverable after input", () => {
-    expect(source).not.toContain("IntersectionObserver");
+    expect(source).toContain("IntersectionObserver");
+    expect(source).toContain('data-plp-reveal="waiting"');
+    expect(source).toContain("transitionPublicReveal");
     expect(source).toContain('setTimeout(() => dispatchMotion("resume"), 900)');
     expect(styles).toContain("@keyframes plp-hero-team-orbit");
     expect(styles).toContain("rotateY");

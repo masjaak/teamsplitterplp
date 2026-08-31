@@ -30,6 +30,11 @@ import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import { getInitialsSafe } from "@/lib/securityText";
 import { buildHeroTeamPool } from "@/features/landing/heroTeamAssets";
 import {
+  transitionPublicReveal,
+  type PublicRevealEvent,
+  type PublicRevealState,
+} from "@/features/landing/landingMotion";
+import {
   buildLandingReviews,
   transitionReviewMotion,
   type PublicReview,
@@ -60,6 +65,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -139,6 +145,54 @@ const faqItems = [
 
 const heroTeams = buildHeroTeamPool();
 const heroTeamLoop = heroTeams;
+const usePublicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function usePublicReveal() {
+  const rootRef = useRef<HTMLElement>(null);
+
+  usePublicLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-plp-reveal="waiting"]'));
+    if (targets.length === 0) return;
+
+    root.dataset.motionReady = "true";
+    const reveal = (target: HTMLElement, event: PublicRevealEvent) => {
+      const state = (target.dataset.plpRevealState as PublicRevealState | undefined) ?? "waiting";
+      target.dataset.plpReveal = transitionPublicReveal(state, event);
+    };
+
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !("IntersectionObserver" in window)
+    ) {
+      targets.forEach((target) => reveal(target, "reduced"));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const target = entry.target as HTMLElement;
+          reveal(target, "intersect");
+          observer.unobserve(target);
+        });
+      },
+      { rootMargin: "120px 0px -8%", threshold: 0.08 },
+    );
+
+    targets.forEach((target) => {
+      target.dataset.plpRevealState = "waiting";
+      observer.observe(target);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
+  return rootRef;
+}
 
 export interface PublicLandingProps {
   dist?: Distribution;
@@ -240,6 +294,7 @@ export function PublicLandingContent({
   showcaseProducts,
   showcaseSettings,
 }: PublicLandingProps = {}) {
+  const motionRootRef = usePublicReveal();
   const socialLinks = buildPublicSocialLinks(settings?.sosmedLinks ?? []);
   const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
@@ -279,7 +334,7 @@ export function PublicLandingContent({
   };
 
   return (
-    <main className="plp-public plp-home" data-landing-v3-structure="true">
+    <main ref={motionRootRef} className="plp-public plp-home" data-landing-v3-structure="true">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -290,7 +345,11 @@ export function PublicLandingContent({
       </div>
       <TeamLogoStrip />
 
-      <section className="plp-public-section plp-community-section" id="community">
+      <section
+        className="plp-public-section plp-community-section"
+        id="community"
+        data-plp-reveal="waiting"
+      >
         <div className="plp-public-container">
           <SectionIntro
             eyebrow="Komunitas"
@@ -335,7 +394,11 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-services-section" id="mabar">
+      <section
+        className="plp-public-section plp-services-section"
+        id="mabar"
+        data-plp-reveal="waiting"
+      >
         <div className="plp-public-container">
           <div className="plp-services-heading">
             <div>
@@ -414,7 +477,7 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-map-section" id="map">
+      <section className="plp-public-section plp-map-section" id="map" data-plp-reveal="waiting">
         <div className="plp-public-container plp-map-stage">
           <div className="plp-map-copy">
             <p className="plp-public-eyebrow">Map publik</p>
@@ -463,7 +526,7 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-apps-section" id="apps">
+      <section className="plp-public-section plp-apps-section" id="apps" data-plp-reveal="waiting">
         <div className="plp-public-container">
           <div className="plp-apps-heading">
             <p className="plp-public-eyebrow">PLP Apps</p>
@@ -608,7 +671,11 @@ export function PublicLandingContent({
         loading={upcomingEventSlides === undefined}
       />
 
-      <section className="plp-public-section plp-merch-section" id="merch">
+      <section
+        className="plp-public-section plp-merch-section"
+        id="merch"
+        data-plp-reveal="waiting"
+      >
         <div className="plp-public-container plp-merch-stage">
           <div className="plp-merch-heading">
             <div>
@@ -637,7 +704,11 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-reviews-section" id="reviews">
+      <section
+        className="plp-public-section plp-reviews-section"
+        id="reviews"
+        data-plp-reveal="waiting"
+      >
         <div className="plp-public-container plp-reviews-stage">
           <div className="plp-reviews-heading">
             <p className="plp-public-eyebrow">Suara komunitas</p>
@@ -648,7 +719,7 @@ export function PublicLandingContent({
         </div>
       </section>
 
-      <section className="plp-public-section plp-faq-section" id="faq">
+      <section className="plp-public-section plp-faq-section" id="faq" data-plp-reveal="waiting">
         <div className="plp-public-container plp-public-faq">
           <div>
             <p className="plp-public-eyebrow">FAQ</p>
@@ -676,7 +747,7 @@ export function PublicLandingContent({
 
 function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[] }) {
   return (
-    <section className="plp-hero" aria-labelledby="landing-title">
+    <section className="plp-hero" aria-labelledby="landing-title" data-plp-reveal="waiting">
       <div className="plp-hero-environment">
         <img
           className="plp-hero-background"
@@ -689,7 +760,9 @@ function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[]
           <p className="plp-public-eyebrow">Komunitas MLBB bapak-bapak</p>
           <h1 id="landing-title">
             <span className="plp-hero-line">Mabar rapi, turnamen jalan.</span>
-            <span className="plp-hero-line"><em>Bapak-bapak</em> tetap solid.</span>
+            <span className="plp-hero-line">
+              <em>Bapak-bapak</em> tetap solid.
+            </span>
           </h1>
           <p>
             Ruang mabar yang tertata untuk bapak-bapak yang baru punya waktu setelah semua urusan
@@ -719,7 +792,11 @@ function Hero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[]
 
 function TeamLogoStrip() {
   return (
-    <section className="plp-team-strip" aria-label="Logo tim komunitas PLP">
+    <section
+      className="plp-team-strip"
+      aria-label="Logo tim komunitas PLP"
+      data-plp-reveal="waiting"
+    >
       <div className="plp-hero-team-field">
         <div className="plp-hero-team-viewport">
           <div
@@ -757,7 +834,11 @@ function TeamLogoStrip() {
 function FinalCta({ asset, loading }: { asset?: LandingImageAsset; loading: boolean }) {
   const image = getLandingAssetImages(asset)[0];
   return (
-    <section className="plp-public-section plp-cta-section" aria-labelledby="final-cta-title">
+    <section
+      className="plp-public-section plp-cta-section"
+      aria-labelledby="final-cta-title"
+      data-plp-reveal="waiting"
+    >
       <div className="plp-public-container">
         <div className="plp-public-cta">
           <img
