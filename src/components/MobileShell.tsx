@@ -67,81 +67,83 @@ export function MobileShell({
     <>
       {!pendingReview && <LiveAnnouncementPopup />}
 
-      {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
-      <div className="plp-app-content min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-        <header className="plp-app-header plp-v2-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
-          <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
-            <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
-              <img src="/plp-logo.png" alt="" />
-              <span>Pak Login Pak</span>
-            </Link>
-            <nav className="plp-desktop-nav plp-v2-desktop-nav" aria-label="Navigasi member">
-              {visibleTabs.map((tab) => {
-                const active = activeTab === tab.id;
-                const Icon = tab.icon;
-                return (
+      <div className="plp-app-shell">
+        {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
+        <div className="plp-app-content min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+          <header className="plp-app-header plp-v2-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
+            <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
+              <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
+                <img src="/plp-logo.png" alt="" />
+                <span>Pak Login Pak</span>
+              </Link>
+              <nav className="plp-desktop-nav plp-v2-desktop-nav" aria-label="Navigasi member">
+                {visibleTabs.map((tab) => {
+                  const active = activeTab === tab.id;
+                  const Icon = tab.icon;
+                  return (
+                    <Link
+                      key={`desktop-${tab.to}`}
+                      to={tab.to as never}
+                      preload={false}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <Icon className="h-[18px] w-[18px]" aria-hidden />
+                      <span>{tab.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="plp-app-header-actions flex items-center gap-2">
+                <span className="plp-status-marker" aria-label="PLP online">
+                  PLP / ONLINE
+                </span>
+                <RouteErrorBoundary fallback={null}>
+                  <InboxBell />
+                </RouteErrorBoundary>
+              </div>
+            </div>
+          </header>
+          {children}
+        </div>
+
+        <nav
+          role="navigation"
+          aria-label="Navigasi utama"
+          className="plp-mobile-nav plp-v2-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
+        >
+          <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
+            {visibleTabs.map((tab) => {
+              const active = activeTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <li key={tab.to} className="flex-1">
                   <Link
-                    key={`desktop-${tab.to}`}
                     to={tab.to as never}
                     preload={false}
                     aria-current={active ? "page" : undefined}
-                  >
-                    <Icon className="h-[18px] w-[18px]" aria-hidden />
-                    <span>{tab.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="flex items-center gap-2">
-              <span className="plp-status-marker" aria-label="PLP online">
-                PLP / ONLINE
-              </span>
-              <RouteErrorBoundary fallback={null}>
-                <InboxBell />
-              </RouteErrorBoundary>
-            </div>
-          </div>
-        </header>
-        {children}
-      </div>
-
-      <nav
-        role="navigation"
-        aria-label="Navigasi utama"
-        className="plp-mobile-nav plp-v2-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
-      >
-        <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
-          {visibleTabs.map((tab) => {
-            const active = activeTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <li key={tab.to} className="flex-1">
-                <Link
-                  to={tab.to as never}
-                  preload={false}
-                  aria-current={active ? "page" : undefined}
-                  className={
-                    "plp-v2-mobile-nav-link flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
-                    (active
-                      ? "bg-[var(--surface-frame)] text-[var(--ink)]"
-                      : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
-                  }
-                >
-                  <Icon className={"h-5 w-5 " + (active ? "" : "opacity-80")} aria-hidden />
-                  <span
                     className={
-                      "text-[10px] font-semibold leading-none tracking-wide " +
-                      (active ? "" : "opacity-80")
+                      "plp-v2-mobile-nav-link flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
+                      (active
+                        ? "bg-[var(--surface-frame)] text-[var(--ink)]"
+                        : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
                     }
                   >
-                    {tab.label}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+                    <Icon className={"h-5 w-5 " + (active ? "" : "opacity-80")} aria-hidden />
+                    <span
+                      className={
+                        "text-[10px] font-semibold leading-none tracking-wide " +
+                        (active ? "" : "opacity-80")
+                      }
+                    >
+                      {tab.label}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </div>
     </>
   );
 }

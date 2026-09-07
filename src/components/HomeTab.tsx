@@ -267,8 +267,8 @@ function getChampionShowcaseOverlayCopy(slide: HomeChampionShowcaseSlide): {
 
 export function HomeTab() {
   return (
-    <main className="page-shell calm member-v2">
-      <div className="page-frame member-v2-frame mx-auto max-w-[1240px] space-y-5 py-6">
+    <main className="page-shell calm member-v2 plp-home-page">
+      <div className="page-frame plp-home-frame member-v2-frame mx-auto max-w-[1240px] space-y-6 py-6">
         <InstallAppPrompt />
         <section className="member-v2-command">
           <HomeSectionBoundary title="Bagian ini belum berhasil dimuat.">
@@ -376,7 +376,7 @@ function HomeHeroSection() {
   }
   const heroUrl = settings?.heroImageUrl ?? null;
   return (
-    <section className="member-v2-hero-media overflow-hidden rounded-2xl border border-[var(--line)]">
+    <section className="plp-home-hero member-v2-hero-media overflow-hidden rounded-2xl border border-[var(--line)]">
       {heroUrl ? (
         <div className="relative aspect-[16/9] w-full">
           <img
@@ -419,7 +419,7 @@ function HomeUpcomingEventSection() {
   }
   if (upcomingEvents.length === 0) return null;
   return (
-    <section className="space-y-3" data-home-upcoming-section="true">
+    <section className="plp-home-upcoming space-y-3" data-home-upcoming-section="true">
       <div className="px-1">
         <p className="eyebrow">Upcoming Event</p>
         <h2 className="text-base font-bold text-[var(--ink)]">Agenda yang lagi disiapin</h2>
@@ -456,7 +456,7 @@ function HomeCoreGreeting() {
       : undefined,
   });
   return (
-    <section className="px-1 pt-1">
+    <section className="plp-home-greeting px-1 pt-1">
       <p className="eyebrow">Home PLP</p>
       <h1 className="mt-1 text-2xl leading-tight font-extrabold text-[var(--ink)] sm:text-3xl">
         Halo, {displayName}
@@ -709,7 +709,7 @@ function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
 
   return (
     <article
-      className="overflow-hidden rounded-[24px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_8px_20px_rgba(15,23,42,0.08)] sm:rounded-[26px]"
+      className="plp-home-upcoming-card overflow-hidden rounded-[24px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_8px_20px_rgba(15,23,42,0.08)] sm:rounded-[26px]"
       data-home-upcoming-card="memberHome"
     >
       <div
