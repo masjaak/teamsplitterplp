@@ -23,7 +23,17 @@ describe("Hermes Ops UI contract", () => {
   it("registers the detail page in admin navigation", () => {
     expect(navSource).toContain('href: "/admin/hermes"');
     expect(hermesRouteSource).toContain('createFileRoute("/admin_/hermes")');
-    expect(hermesRouteSource).toContain("Belum terhubung");
+    expect(hermesRouteSource).toContain("Tidak tersedia");
     expect(hermesModelSource).toContain('featureKey: "tournament_write"');
+  });
+
+  it("puts feature controls before passive analytics and names the Guardian bridge", () => {
+    expect(hermesRouteSource.indexOf("<FeatureControls")).toBeLessThan(
+      hermesRouteSource.indexOf("<OpsOverview"),
+    );
+    expect(hermesRouteSource).toContain("Website System");
+    expect(hermesRouteSource).toContain("Convex tetap operasional");
+    expect(hermesModelSource).toContain("Pakloginpakintern");
+    expect(hermesModelSource).toContain("Guardian");
   });
 });

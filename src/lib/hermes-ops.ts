@@ -9,11 +9,81 @@ export type HermesOpsFeature = {
   category: HermesFeatureCategory;
   label: string;
   description: string;
+  availabilityReason: string;
   available: boolean;
   defaultEnabled: boolean;
   configuredEnabled: boolean;
   enabled: boolean;
   updatedAt: number | null;
+};
+
+export type HermesOpsHealth = {
+  mainGroupReachable?: boolean;
+  mainGroupAdmin?: boolean;
+  guardianGroupReachable?: boolean;
+  convexReachable?: boolean;
+  connectedWhatsAppAccount?: string;
+  whatsappIdentityMatch?: boolean;
+  welcomeGuard?: {
+    status: "Active" | "Disabled" | "Error";
+    listenerRegistered: boolean;
+    lastEventAt?: number;
+    lastWelcomeSentAt?: number;
+    lastError?: string;
+  };
+  communitySummary?: {
+    registered: boolean;
+    enabled: boolean;
+    status: "Active" | "Disabled" | "Error";
+    lastScheduledRunAt?: number;
+    lastGeneratedAt?: number;
+    lastDeliveredAt?: number;
+    lastDeliveryError?: string;
+    nextRunAt?: number;
+    error?: string;
+  };
+  lastCommunitySummaryAt?: number;
+  lastOnboardingCronAt?: number;
+  lastOpsDigestAt?: number;
+  lastDailyOpsAt?: number;
+  lastJoinRequestAt?: number;
+  lastWebsiteSyncAt?: number;
+  pendingHumanHandoff?: number;
+  lastInboundDmAt?: number;
+  lastRoutedDmAt?: number;
+  lastClassifiedDmAt?: number;
+  lastTelemetryWriteAt?: number;
+  lastBotResponseAt?: number;
+  lastHumanHandledDmAt?: number;
+  lastHumanHandoffAt?: number;
+  lastProcessedDmAt?: number;
+  pendingDmCount?: number;
+  processingDmCount?: number;
+  failedDmCount?: number;
+  replyEnabled?: boolean;
+  aiFallbackEnabled?: boolean;
+  invitationAutomationEnabled?: boolean;
+  autoJoinApprovalEnabled?: boolean;
+  reconciliationWriteEnabled?: boolean;
+  batchLimit?: number;
+  reconciliationBatchLimit?: number;
+  classificationCacheHits?: number;
+  learnedPatternMatches?: number;
+  reconciliation?: {
+    websitePending?: number;
+    whatsappPendingRequests?: number;
+    waitingEligibility?: number;
+    waitingForMember?: number;
+    readyForOnboarding?: number;
+    eligibleBacklog?: number;
+    processedThisRun?: number;
+    remaining?: number;
+    manualReview?: number;
+    errors?: number;
+    lastScanAt?: number;
+    dryRun?: boolean;
+  };
+  dmPipelineStatus?: "Healthy" | "Idle" | "Degraded" | "Error";
 };
 
 export type HermesOpsSnapshot = {
@@ -29,98 +99,7 @@ export type HermesOpsSnapshot = {
     lastActivityAt: number | null;
     lastActivityType: string | null;
     runtimeStartedAt: number | null;
-    opsHealth: {
-      mainGroupReachable?: boolean;
-      mainGroupAdmin?: boolean;
-      guardianGroupReachable?: boolean;
-      convexReachable?: boolean;
-      connectedWhatsAppAccount?: string;
-      whatsappIdentityMatch?: boolean;
-      welcomeGuard?: {
-        status: "Active" | "Disabled" | "Error";
-        listenerRegistered: boolean;
-        groupId?: string;
-        pendingParticipants?: number;
-        lastEventAt?: number;
-        lastWelcomeSentAt?: number;
-        lastError?: string;
-      } | null;
-      communitySummary?: {
-        registered: boolean;
-        enabled: boolean;
-        status: "Active" | "Disabled" | "Error";
-        schedule?: string;
-        timezone?: string;
-        sourceGroupId?: string;
-        deliveryTarget?: string;
-        lastScheduledRunAt?: number;
-        lastGeneratedAt?: number;
-        lastDeliveredAt?: number;
-        lastDeliveryError?: string;
-        nextRunAt?: number;
-        error?: string;
-      } | null;
-      lastCommunitySummaryAt?: number;
-      lastOnboardingCronAt?: number;
-      lastOpsDigestAt?: number;
-      lastDailyOpsAt?: number;
-      lastJoinRequestAt?: number;
-      lastWebsiteSyncAt?: number;
-      pendingHumanHandoff?: number;
-      lastInboundDmAt?: number;
-      lastRoutedDmAt?: number;
-      lastClassifiedDmAt?: number;
-      lastTelemetryWriteAt?: number;
-      lastBotResponseAt?: number;
-      lastHumanHandledDmAt?: number;
-      lastHumanHandoffAt?: number;
-      lastProcessedDmAt?: number;
-      pendingDmCount?: number;
-      processingDmCount?: number;
-      failedDmCount?: number;
-      replyEnabled?: boolean;
-      aiFallbackEnabled?: boolean;
-      invitationAutomationEnabled?: boolean;
-      autoJoinApprovalEnabled?: boolean;
-      reconciliationWriteEnabled?: boolean;
-      batchLimit?: number;
-      reconciliationBatchLimit?: number;
-      invitationIntervalMs?: number;
-      classificationCacheHits?: number;
-      learnedPatternMatches?: number;
-      reconciliation?: {
-        lastScanAt?: number;
-        dryRun?: boolean;
-        websitePending?: number;
-        whatsappPendingRequests?: number;
-        readyForOnboarding?: number;
-        waitingForMember?: number;
-        waitingEligibility?: number;
-        safeJoinMatch?: number;
-        alreadyJoinedWebStale?: number;
-        unknownJoinRequest?: number;
-        phoneMismatch?: number;
-        duplicateBlock?: number;
-        invalidAccount?: number;
-        manualReview?: number;
-        evaluated?: number;
-        wouldUpdate?: number;
-        updated?: number;
-        held?: number;
-        errors?: number;
-        eligibleBacklog?: number;
-        processedThisRun?: number;
-        remaining?: number;
-        ordinaryParticipantsChecked?: number;
-        websiteMatched?: number;
-        unauthorizedOrdinaryParticipants?: number;
-        wouldRemove?: number;
-        removed?: number;
-        privilegedExcluded?: number;
-        ambiguousHeld?: number;
-      } | null;
-      dmPipelineStatus?: "Healthy" | "Idle" | "Degraded" | "Error";
-    } | null;
+    opsHealth: HermesOpsHealth | null;
     tournamentOps: {
       enabled: boolean;
       todayScheduled: number;
@@ -134,21 +113,6 @@ export type HermesOpsSnapshot = {
   } | null;
   runtimeHealth: HermesRuntimeHealth;
   heartbeatAgeMs: number | null;
-  webSystem: {
-    status: "Operational";
-    needsReviewCount: number;
-    eligibleForWebInvitation: number;
-    invitedToday: number;
-    waitingForWhatsAppVerification: number;
-    joinClaims: number;
-    invitationJob: {
-      lastRunAt: number | null;
-      nextRunAt: number;
-      lastResult: string | null;
-      campaignStatus: string | null;
-      batchLimit: number;
-    };
-  };
   features: HermesOpsFeature[];
   events: Array<{
     eventType: string;
@@ -178,31 +142,21 @@ export type HermesOpsIntentMetric = {
   resolutionRate: number;
   humanHandoffCount: number;
   repeatedQuestionCount: number;
-  botHandledCount: number;
-  humanHandledCount: number;
-  unresolvedCount: number;
 };
 
 export type HermesOpsAssistantMetrics = {
   totalConversations: number;
   uniqueMembers: number;
   automaticallyResolved: number;
-  botHandled: number;
-  humanHandled: number;
   adminDeflectionRate: number;
   resolutionRate: number;
   humanHandoffs: number;
-  unresolved: number;
   unresolvedHumanHandoffs: number;
   humanHandoffRate: number;
   unknownIntents: number;
   repeatedQuestions: number;
   repeatedQuestionRate: number;
   confusedFollowups: number;
-  zeroAiConversations: number;
-  aiFallbackCalls: number;
-  aiFallbackRate: number;
-  learnedPatternMatches: number;
   intentMetrics: HermesOpsIntentMetric[];
 };
 
@@ -249,7 +203,7 @@ export type HermesLearningSuggestion = {
   occurrenceCount: number;
   representativeExamples: string[];
   confidence: number;
-  state: "OBSERVED" | "CANDIDATE" | "APPROVED" | "REJECTED" | "ACTIVE";
+  state: "CANDIDATE" | "APPROVED" | "REJECTED" | "ACTIVE";
   updatedAt: number;
 };
 
@@ -270,7 +224,6 @@ export function hermesRuntimeLabel(status: HermesRuntimeHealth): string {
     unknown: "Unknown",
   }[status];
 }
-
 export function hermesRuntimeDescription(status: HermesRuntimeHealth): string {
   return {
     online: "Heartbeat berjalan normal.",
@@ -292,6 +245,33 @@ export function formatHermesHeartbeatAge(ageMs: number | null): string {
 
 export function hermesFeatureStatus(feature: HermesOpsFeature | undefined): string {
   if (!feature) return "Unknown";
-  if (!feature.available) return "Belum terhubung";
-  return feature.enabled ? "Enabled" : "Disabled";
+  if (!feature.available) return "Tidak tersedia";
+  return feature.enabled ? "Aktif" : "Nonaktif";
+}
+
+export type HermesFeatureControlState = "on" | "off" | "unavailable" | "saving";
+
+export function getHermesFeatureControlState(
+  feature: HermesOpsFeature,
+  saving: boolean,
+): HermesFeatureControlState {
+  if (saving) return "saving";
+  if (!feature.available) return "unavailable";
+  return feature.enabled ? "on" : "off";
+}
+
+export function getHermesFeatureControlText(
+  feature: HermesOpsFeature,
+  saving: boolean,
+): { label: string; interactive: boolean; reason: string | null } {
+  const state = getHermesFeatureControlState(feature, saving);
+  if (state === "saving") return { label: "Menyimpan…", interactive: false, reason: null };
+  if (state === "unavailable") {
+    return {
+      label: "Tidak tersedia",
+      interactive: false,
+      reason: feature.availabilityReason || "Worker belum terhubung.",
+    };
+  }
+  return { label: state === "on" ? "Aktif" : "Nonaktif", interactive: true, reason: null };
 }

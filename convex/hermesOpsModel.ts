@@ -22,6 +22,7 @@ export type HermesFeatureDefinition = {
   category: HermesFeatureCategory;
   label: string;
   description: string;
+  availabilityReason: string;
   available: boolean;
   defaultEnabled: boolean;
 };
@@ -38,6 +39,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Community",
     label: "Chat Collector",
     description: "Mengumpulkan aktivitas grup Ngobrol Apa Aja Dah Pak.",
+    availabilityReason: "",
     available: true,
     defaultEnabled: true,
   },
@@ -46,6 +48,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Community",
     label: "Welcomer",
     description: "Menyambut member baru di grup Ngobrol Apa Aja Dah Pak.",
+    availabilityReason: "",
     available: true,
     defaultEnabled: true,
   },
@@ -54,6 +57,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Community",
     label: "Daily Report",
     description: "Mengirim ringkasan pukul 12.00 dan 00.00 WIB.",
+    availabilityReason: "",
     available: true,
     defaultEnabled: true,
   },
@@ -62,6 +66,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Community",
     label: "Weekly Report",
     description: "Menyiapkan ringkasan aktivitas mingguan grup.",
+    availabilityReason: "",
     available: true,
     defaultEnabled: true,
   },
@@ -69,7 +74,8 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     featureKey: "admin_bridge",
     category: "Operations",
     label: "Admin Bridge",
-    description: "Mengirim event operasional PLP ke grup admin.",
+    description: "Mengirim event operasional Pakloginpakintern ke grup admin (Guardian).",
+    availabilityReason: "Worker belum melaporkan capability Admin Bridge.",
     available: false,
     defaultEnabled: false,
   },
@@ -78,6 +84,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Operations",
     label: "Supervised Chat Learning",
     description: "Mengumpulkan pola bahasa kandidat tanpa mengubah aturan PLP.",
+    availabilityReason: "",
     available: true,
     defaultEnabled: true,
   },
@@ -86,6 +93,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Tournament",
     label: "Match Reminder",
     description: "Mengirim reminder jadwal pertandingan.",
+    availabilityReason: "Worker belum melaporkan capability Match Reminder.",
     available: false,
     defaultEnabled: false,
   },
@@ -94,6 +102,7 @@ export const HERMES_FEATURE_REGISTRY: readonly HermesFeatureDefinition[] = [
     category: "Tournament",
     label: "Score Command",
     description: "Mengizinkan update hasil pertandingan melalui command admin.",
+    availabilityReason: "Worker capability Score Command belum tersedia.",
     available: false,
     defaultEnabled: false,
   },
@@ -149,7 +158,8 @@ export function resolveHermesFeatureState(
     const configuredEnabled = latest?.enabled ?? definition.defaultEnabled;
     const workerAvailable =
       (definition.featureKey === "admin_bridge" && capabilities.includes("admin_bridge")) ||
-      (definition.featureKey === "tournament_reminder" && capabilities.includes("tournament_reminder"));
+      (definition.featureKey === "tournament_reminder" &&
+        capabilities.includes("tournament_reminder"));
     const available = definition.available || workerAvailable;
     return {
       ...definition,

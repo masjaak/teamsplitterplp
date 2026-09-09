@@ -18,7 +18,7 @@ import {
   Wifi,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
@@ -28,6 +28,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import {
   formatHermesHeartbeatAge,
+  getHermesFeatureControlText,
   hermesRuntimeDescription,
   hermesRuntimeLabel,
   type HermesOpsFeature,
@@ -64,29 +65,21 @@ function AdminHermesRoute() {
     </AdminShell>
   );
 }
-
 function emptyOpsPeriod(): HermesOpsPeriod {
   return {
     assistant: {
       totalConversations: 0,
       uniqueMembers: 0,
       automaticallyResolved: 0,
-      botHandled: 0,
-      humanHandled: 0,
       adminDeflectionRate: 0,
       resolutionRate: 0,
       humanHandoffs: 0,
-      unresolved: 0,
       unresolvedHumanHandoffs: 0,
       humanHandoffRate: 0,
       unknownIntents: 0,
       repeatedQuestions: 0,
       repeatedQuestionRate: 0,
       confusedFollowups: 0,
-      zeroAiConversations: 0,
-      aiFallbackCalls: 0,
-      aiFallbackRate: 0,
-      learnedPatternMatches: 0,
       intentMetrics: [],
     },
     operations: {
@@ -131,22 +124,118 @@ function emptyOpsObservability(): HermesOpsSnapshot["observability"] {
 
 function OpsOverview({ period }: { period: HermesOpsPeriod }) {
   const cards = [
-    { icon: MessageCircle, label: "Conversations Today", value: String(period.assistant.totalConversations) },
-    { icon: CheckCircle2, label: "Auto Resolved", value: String(period.assistant.automaticallyResolved) },
-    { icon: CheckCircle2, label: "Bot Handled", value: String(period.assistant.botHandled) },
-    { icon: UserRound, label: "Human Handled", value: String(period.assistant.humanHandled) },
+    {
+      icon: MessageCircle,
+      label: "Conversations Today",
+      value: String(period.assistant.totalConversations),
+    },
+    {
+      icon: CheckCircle2,
+      label: "Auto Resolved",
+      value: String(period.assistant.automaticallyResolved),
+    },
     { icon: UserRound, label: "Human Handoff", value: String(period.assistant.humanHandoffs) },
-    { icon: AlertTriangle, label: "Unresolved", value: String(period.assistant.unresolved) },
-    { icon: Send, label: "Invitations Sent", value: String(period.operations.onboarding.invitationsSent) },
-    { icon: UserRound, label: "Join Requests", value: String(period.operations.joinRequests.received) },
-    { icon: ShieldAlert, label: "Auto Approved", value: String(period.operations.joinRequests.autoApproved) },
-    { icon: Clock3, label: "Pending Review", value: String(period.operations.joinRequests.held + period.operations.onboarding.manualReview) },
+    { icon: XCircle, label: "Unresolved", value: String(period.assistant.unresolvedHumanHandoffs) },
+    {
+      icon: Send,
+      label: "Invitations Sent",
+      value: String(period.operations.onboarding.invitationsSent),
+    },
+    {
+      icon: UserRound,
+      label: "Join Requests",
+      value: String(period.operations.joinRequests.received),
+    },
+    {
+      icon: ShieldAlert,
+      label: "Auto Approved",
+      value: String(period.operations.joinRequests.autoApproved),
+    },
+    {
+      icon: Clock3,
+      label: "Pending Review",
+      value: String(
+        period.operations.joinRequests.held + period.operations.onboarding.manualReview,
+      ),
+    },
   ];
   return (
     <section>
-      <p className="eyebrow">Operational Overview</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => <OverviewItem key={card.label} {...card} />)}
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Operational Overview</p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Aktivitas operasional</h2>
+        </div>
+        <span className="text-xs text-[var(--ink-muted)]">Hari ini</span>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card) => (
+          <OverviewItem key={card.label} {...card} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function WebsiteSystem({
+  period,
+  snapshot,
+}: {
+  period: HermesOpsPeriod;
+  snapshot: HermesOpsSnapshot;
+}) {
+  const health = snapshot.agent?.opsHealth;
+  const reconciliation = health?.reconciliation;
+  const counters = [
+    ["Needs Review", reconciliation?.manualReview ?? period.operations.onboarding.manualReview],
+    [
+      "Eligible Web Invitation",
+      reconciliation?.readyForOnboarding ?? reconciliation?.eligibleBacklog,
+    ],
+    ["Invited Today", period.operations.onboarding.invitationsSent],
+    ["Waiting WhatsApp Verification", reconciliation?.whatsappPendingRequests],
+    ["Join Claims", period.operations.joinRequests.received],
+    ["Batch Limit", health?.batchLimit ?? health?.reconciliationBatchLimit],
+  ] as const;
+  const campaignState = reconciliation ? (reconciliation.dryRun ? "Dry run" : "Live") : undefined;
+  return (
+    <section className="soft-card p-4 sm:p-5">
+      <p className="eyebrow">Website System</p>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Convex tetap operasional</h2>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {counters.map(([label, value]) => (
+          <MetricTile key={label} label={label} value={value ?? "Unknown"} />
+        ))}
+      </div>
+      <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <HealthGroup title="Job / Process State">
+          <HealthRow label="Invitation automation" value={health?.invitationAutomationEnabled} />
+          <HealthRow label="Auto join approval" value={health?.autoJoinApprovalEnabled} />
+          <HealthRow label="Reconciliation writes" value={health?.reconciliationWriteEnabled} />
+          <HealthRow label="Campaign state" value={campaignState} />
+        </HealthGroup>
+        <HealthGroup title="Recent Sync">
+          <MetaItem
+            label="Invitation job last run"
+            value={
+              health?.lastOnboardingCronAt
+                ? formatRelativeTime(health.lastOnboardingCronAt)
+                : "Unknown"
+            }
+          />
+          <MetaItem
+            label="Reconciliation last scan"
+            value={
+              reconciliation?.lastScanAt ? formatRelativeTime(reconciliation.lastScanAt) : "Unknown"
+            }
+          />
+          <MetaItem
+            label="Website sync last run"
+            value={
+              health?.lastWebsiteSyncAt ? formatRelativeTime(health.lastWebsiteSyncAt) : "Unknown"
+            }
+          />
+        </HealthGroup>
       </div>
     </section>
   );
@@ -164,13 +253,17 @@ function AssistantPerformance({
   const metrics = periods[periodKey].assistant;
   const labels = { today: "Today", days7: "7 Days", days30: "30 Days" } as const;
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="eyebrow">Assistant Performance</p>
           <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Jawaban yang membantu member</h2>
         </div>
-        <div className="flex rounded-lg border border-[var(--line)] p-1" role="group" aria-label="Periode analytics">
+        <div
+          className="flex rounded-lg border border-[var(--line)] p-1"
+          role="group"
+          aria-label="Periode analytics"
+        >
           {(Object.keys(labels) as Array<keyof typeof labels>).map((key) => (
             <button
               key={key}
@@ -183,20 +276,13 @@ function AssistantPerformance({
           ))}
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <MetricTile label="Conversations" value={metrics.totalConversations} />
-        <MetricTile label="Bot Handled" value={metrics.botHandled} />
-        <MetricTile label="Human Handled" value={metrics.humanHandled} />
-        <MetricTile label="Unresolved" value={metrics.unresolved} />
         <MetricTile label="Admin Deflection Rate" value={`${metrics.adminDeflectionRate}%`} />
         <MetricTile label="Resolution Rate" value={`${metrics.resolutionRate}%`} />
         <MetricTile label="Human Handoff Rate" value={`${metrics.humanHandoffRate}%`} />
         <MetricTile label="Repeated Questions" value={metrics.repeatedQuestions} />
         <MetricTile label="Unknown Intent" value={metrics.unknownIntents} />
-        <MetricTile label="Zero-AI Conversations" value={metrics.zeroAiConversations} />
-        <MetricTile label="AI Fallback Calls" value={metrics.aiFallbackCalls} />
-        <MetricTile label="AI Fallback Rate" value={`${metrics.aiFallbackRate}%`} />
-        <MetricTile label="Learned Pattern Matches" value={metrics.learnedPatternMatches} />
       </div>
     </section>
   );
@@ -204,22 +290,31 @@ function AssistantPerformance({
 
 function MetricTile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2.5">
       <p className="text-xs text-[var(--ink-muted)]">{label}</p>
-      <p className="mt-2 text-lg font-bold text-[var(--ink)]">{value}</p>
+      <p className="mt-1 text-lg font-bold text-[var(--ink)]">{value}</p>
     </div>
   );
 }
 
-function TopMemberIntents({ intents }: { intents: HermesOpsSnapshot["observability"]["topIntents"] }) {
+function TopMemberIntents({
+  intents,
+}: {
+  intents: HermesOpsSnapshot["observability"]["topIntents"];
+}) {
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <p className="eyebrow">Top Member Intents</p>
-      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Pertanyaan yang paling sering masuk</h2>
+      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">
+        Pertanyaan yang paling sering masuk
+      </h2>
       {intents.length ? (
-        <div className="mt-4 divide-y divide-[var(--line)]">
+        <div className="mt-3 divide-y divide-[var(--line)]">
           {intents.slice(0, 8).map((intent) => (
-            <div key={intent.intent} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div
+              key={intent.intent}
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
               <span className="font-semibold text-[var(--ink)]">{intent.intent}</span>
               <span className="text-sm text-[var(--ink-muted)]">
                 {intent.count} conversations · {intent.share}% · {intent.resolutionRate}% resolved
@@ -227,77 +322,65 @@ function TopMemberIntents({ intents }: { intents: HermesOpsSnapshot["observabili
             </div>
           ))}
         </div>
-      ) : <EmptyOps text="Belum ada telemetry percakapan." />}
+      ) : (
+        <EmptyOps text="Belum ada telemetry percakapan." />
+      )}
     </section>
   );
 }
 
 function OnboardingOperations({ period }: { period: HermesOpsPeriod }) {
   const onboarding = period.operations.onboarding;
-  const values = [
+  const pipeline = [
     ["Candidate", onboarding.candidatesFound],
     ["Invitation sent", onboarding.invitationsSent],
     ["Waiting eligibility", onboarding.waitingEligibility],
     ["Waiting to join", onboarding.waitingToJoin],
+    ["Joined", onboarding.joined],
+  ] as const;
+  const exceptions = [
     ["Skipped cooldown", onboarding.skippedCooldown],
     ["Pending sync", period.operations.joinRequests.pendingSynchronization],
-    ["Joined", onboarding.joined],
     ["Failed", onboarding.failed],
     ["Manual review", onboarding.manualReview],
   ] as const;
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <p className="eyebrow">Onboarding Operations</p>
       <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Alur member</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {values.map(([label, value]) => <MetricTile key={label} label={label} value={value} />)}
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+            Pipeline
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {pipeline.map(([label, value]) => (
+              <MetricTile key={label} label={label} value={value} />
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+            Exceptions
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {exceptions.map(([label, value]) => (
+              <MetricTile key={label} label={label} value={value} />
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-function WebSystemStatus({ snapshot }: { snapshot: HermesOpsSnapshot }) {
-  const web = snapshot.webSystem;
-  if (!web) return null;
-  const job = web.invitationJob;
-  const schedule = (value: number | null, empty: string) =>
-    value
-      ? new Date(value).toLocaleString("id-ID", {
-          timeZone: "Asia/Jakarta",
-          day: "2-digit",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : empty;
+function NeedsAttention({
+  items,
+}: {
+  items: HermesOpsSnapshot["observability"]["needsAttention"];
+}) {
   return (
-    <section className="soft-card p-5">
-      <p className="eyebrow">Website System</p>
-      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Convex tetap operasional</h2>
-      <p className="mt-1 text-sm text-[var(--ink-muted)]">
-        Registration, reconciliation queue, Inbox invitation, dan audit berjalan terpisah dari transport WhatsApp.
-      </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricTile label="Needs Review" value={web.needsReviewCount} />
-        <MetricTile label="Eligible Web Invitation" value={web.eligibleForWebInvitation} />
-        <MetricTile label="Invited Today" value={web.invitedToday} />
-        <MetricTile label="Waiting WhatsApp Verification" value={web.waitingForWhatsAppVerification} />
-        <MetricTile label="Join Claims" value={web.joinClaims} />
-        <MetricTile label="Batch Limit" value={job.batchLimit} />
-        <MetaItem label="Invitation Job Last Run" value={schedule(job.lastRunAt, "Belum pernah")} />
-        <MetaItem label="Invitation Job Next Run" value={schedule(job.nextRunAt, "Unknown")} />
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <MetaItem label="Invitation Job Result" value={job.lastResult ?? "Belum ada hasil"} />
-        <MetaItem label="Campaign State" value={job.campaignStatus ?? "Belum ada campaign"} />
-      </div>
-    </section>
-  );
-}
-
-function NeedsAttention({ items }: { items: HermesOpsSnapshot["observability"]["needsAttention"] }) {
-  return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden />
         <div>
@@ -306,21 +389,33 @@ function NeedsAttention({ items }: { items: HermesOpsSnapshot["observability"]["
         </div>
       </div>
       {items.length ? (
-        <div className="mt-4 divide-y divide-[var(--line)]">
+        <div className="mt-3 divide-y divide-[var(--line)]">
           {items.slice(0, 12).map((item, index) => (
-            <div key={`${item.timestamp}-${item.eventType}-${index}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div
+              key={`${item.timestamp}-${item.eventType}-${index}`}
+              className="flex flex-wrap items-center justify-between gap-3 py-3"
+            >
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--ink)]">{item.identity || "Member tidak teridentifikasi"}</p>
+                <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                  {item.identity || "Member tidak teridentifikasi"}
+                </p>
                 <p className="text-xs text-[var(--ink-muted)]">{item.reason}</p>
               </div>
               <div className="flex items-center gap-3 text-xs text-[var(--ink-muted)]">
                 <span>{formatRelativeTime(item.timestamp)}</span>
-                <a href="/admin/member-verification" className="font-semibold text-[var(--ink-secondary)]">Tinjau →</a>
+                <a
+                  href="/admin/member-verification"
+                  className="font-semibold text-[var(--ink-secondary)]"
+                >
+                  Tinjau →
+                </a>
               </div>
             </div>
           ))}
         </div>
-      ) : <EmptyOps text="Tidak ada kasus actionable." />}
+      ) : (
+        <EmptyOps text="Tidak ada kasus actionable." />
+      )}
     </section>
   );
 }
@@ -335,7 +430,7 @@ function LearningSuggestions({
   onUpdate: (patternId: string, action: "approve" | "reject") => void;
 }) {
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
         <div>
@@ -344,49 +439,79 @@ function LearningSuggestions({
         </div>
       </div>
       {suggestions.length ? (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-2">
           {suggestions.map((suggestion) => (
-            <div key={suggestion.patternId} className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+            <div
+              key={suggestion.patternId}
+              className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3"
+            >
               {/** UNKNOWN suggestions can be rejected, never activated. */}
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-[var(--ink)]">{suggestion.suggestedIntent}</p>
                   <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                    {suggestion.occurrenceCount} occurrences · {Math.round(suggestion.confidence * 100)}% confidence · {suggestion.state}
+                    {suggestion.occurrenceCount} occurrences ·{" "}
+                    {Math.round(suggestion.confidence * 100)}% confidence · {suggestion.state}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" className="soft-button-secondary !px-3 !py-1.5 text-xs" disabled={pendingPattern === suggestion.patternId} onClick={() => onUpdate(suggestion.patternId, "reject")}>
+                  <button
+                    type="button"
+                    className="soft-button-secondary !px-3 !py-1.5 text-xs"
+                    disabled={pendingPattern === suggestion.patternId}
+                    onClick={() => onUpdate(suggestion.patternId, "reject")}
+                  >
                     Reject
                   </button>
-                  <button type="button" className="soft-button-primary !px-3 !py-1.5 text-xs" disabled={pendingPattern === suggestion.patternId || suggestion.suggestedIntent === "UNKNOWN"} onClick={() => onUpdate(suggestion.patternId, "approve")}>
+                  <button
+                    type="button"
+                    className="soft-button-primary !px-3 !py-1.5 text-xs"
+                    disabled={
+                      pendingPattern === suggestion.patternId ||
+                      suggestion.suggestedIntent === "UNKNOWN"
+                    }
+                    onClick={() => onUpdate(suggestion.patternId, "approve")}
+                  >
                     Approve
                   </button>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {suggestion.representativeExamples.map((example) => <span key={example} className="rounded-md bg-[var(--ink)]/6 px-2 py-1 text-xs text-[var(--ink-secondary)]">“{example}”</span>)}
+                {suggestion.representativeExamples.map((example) => (
+                  <span
+                    key={example}
+                    className="rounded-md bg-[var(--ink)]/6 px-2 py-1 text-xs text-[var(--ink-secondary)]"
+                  >
+                    “{example}”
+                  </span>
+                ))}
               </div>
             </div>
           ))}
         </div>
-      ) : <EmptyOps text="Belum ada pattern baru untuk direview." />}
+      ) : (
+        <EmptyOps text="Belum ada pattern baru untuk direview." />
+      )}
     </section>
   );
 }
 
-function ResponseQuality({ quality }: { quality: HermesOpsSnapshot["observability"]["responseQuality"] }) {
+function ResponseQuality({
+  quality,
+}: {
+  quality: HermesOpsSnapshot["observability"]["responseQuality"];
+}) {
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <p className="eyebrow">Response Quality</p>
       <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Sinyal kualitas jawaban</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile label="Overall resolution" value={`${quality.resolutionRate}%`} />
         <MetricTile label="Repeated questions" value={quality.repeatedQuestions} />
         <MetricTile label="Confused follow-ups" value={quality.confusedFollowups} />
         <MetricTile label="Human handoff rate" value={`${quality.humanHandoffRate}%`} />
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <QualityIntent label="Highest resolution" value={quality.highestResolutionIntent} />
         <QualityIntent label="Lowest resolution" value={quality.lowestResolutionIntent} weak />
       </div>
@@ -394,11 +519,23 @@ function ResponseQuality({ quality }: { quality: HermesOpsSnapshot["observabilit
   );
 }
 
-function QualityIntent({ label, value, weak = false }: { label: string; value: { intent: string; resolutionRate: number } | null; weak?: boolean }) {
+function QualityIntent({
+  label,
+  value,
+  weak = false,
+}: {
+  label: string;
+  value: { intent: string; resolutionRate: number } | null;
+  weak?: boolean;
+}) {
   return (
-    <div className={`rounded-xl border p-3 ${weak && value ? "border-amber-300 bg-amber-500/5" : "border-[var(--line)] bg-[var(--surface-frame)]"}`}>
+    <div
+      className={`rounded-xl border p-3 ${weak && value ? "border-amber-300 bg-amber-500/5" : "border-[var(--line)] bg-[var(--surface-frame)]"}`}
+    >
       <p className="text-xs text-[var(--ink-muted)]">{label}</p>
-      <p className="mt-1 font-semibold text-[var(--ink)]">{value ? `${value.intent} · ${value.resolutionRate}% resolved` : "—"}</p>
+      <p className="mt-1 font-semibold text-[var(--ink)]">
+        {value ? `${value.intent} · ${value.resolutionRate}% resolved` : "—"}
+      </p>
     </div>
   );
 }
@@ -406,24 +543,25 @@ function QualityIntent({ label, value, weak = false }: { label: string; value: {
 function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
   const health = snapshot.agent?.opsHealth;
   const observability = snapshot.observability ?? emptyOpsObservability();
-  const reconciliation = health?.reconciliation;
-  const welcomeGuard = health?.welcomeGuard;
-  const communitySummary = health?.communitySummary;
-  const reconciliationNeedsAttention = reconciliation
-    ? (reconciliation.unknownJoinRequest ?? 0)
-      + (reconciliation.phoneMismatch ?? 0)
-      + (reconciliation.duplicateBlock ?? 0)
-      + (reconciliation.invalidAccount ?? 0)
-      + (reconciliation.manualReview ?? 0)
-      + (reconciliation.errors ?? 0)
-    : 0;
-  const pendingHumanHandoff = (health?.pendingHumanHandoff ?? 0)
-    + observability.needsAttention.filter((item) => item.eventType === "human_handoff").length;
-  const checks = [
+  const pendingHumanHandoff =
+    (health?.pendingHumanHandoff ?? 0) +
+    observability.needsAttention.filter((item) => item.eventType === "human_handoff").length;
+  const connections = [
     ["WhatsApp connected", snapshot.agent?.whatsappConnected],
     ["Main group reachable", health?.mainGroupReachable],
     ["Guardian group reachable", health?.guardianGroupReachable],
     ["Convex reachable", health?.convexReachable],
+  ] as const;
+  const identity = [
+    ["Connected WhatsApp account", health?.connectedWhatsAppAccount ?? "Unknown"],
+    ["Main group admin", health?.mainGroupAdmin],
+    ["WhatsApp identity match", health?.whatsappIdentityMatch],
+  ] as const;
+  const workers = [
+    ["Welcome Guard", health?.welcomeGuard?.status ?? "Unknown"],
+    ["Welcome listener", health?.welcomeGuard?.listenerRegistered],
+    ["Community Summary Worker", health?.communitySummary?.status ?? "Unknown"],
+    ["Private DM pipeline", health?.dmPipelineStatus ?? "Unknown"],
   ] as const;
   const timestamps = [
     ["Community summary", health?.lastCommunitySummaryAt],
@@ -433,129 +571,128 @@ function HermesHealth({ snapshot }: { snapshot: HermesOpsSnapshot }) {
     ["Join request", health?.lastJoinRequestAt],
     ["Website sync", health?.lastWebsiteSyncAt],
   ] as const;
-  const dmTimestamps = [
-    ["Last inbound DM", health?.lastInboundDmAt],
-    ["Last routed DM", health?.lastRoutedDmAt],
-    ["Last classified DM", health?.lastClassifiedDmAt],
-    ["Last telemetry write", health?.lastTelemetryWriteAt],
-    ["Last bot response", health?.lastBotResponseAt],
-    ["Last human-handled DM", health?.lastHumanHandledDmAt],
-    ["Last human handoff", health?.lastHumanHandoffAt],
-    ["Last processed DM", health?.lastProcessedDmAt],
+  const dmTelemetry = [
+    ["Inbound", health?.lastInboundDmAt],
+    ["Routed", health?.lastRoutedDmAt],
+    ["Classified", health?.lastClassifiedDmAt],
+    ["Telemetry", health?.lastTelemetryWriteAt],
+    ["Bot response", health?.lastBotResponseAt],
+    ["Human handoff", health?.lastHumanHandoffAt],
+    ["Processed", health?.lastProcessedDmAt],
+    ["Failed", health?.failedDmCount === undefined ? null : `${health.failedDmCount} failed`],
   ] as const;
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <p className="eyebrow">Hermes Ops Health</p>
       <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Runtime dan dependensi</h2>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {checks.map(([label, value]) => (
-          <HealthRow
-            key={label}
-            label={label}
-            value={value}
-            falseText={label === "WhatsApp connected" ? "Paused / Disconnected" : "Unavailable"}
-          />
-        ))}
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <HealthGroup title="Connections">
+          {connections.map(([label, value]) => (
+            <HealthRow key={label} label={label} value={value} />
+          ))}
+        </HealthGroup>
+        <HealthGroup title="Identity & Permissions">
+          {identity.map(([label, value]) => (
+            <HealthRow key={label} label={label} value={value} />
+          ))}
+        </HealthGroup>
+        <HealthGroup title="Workers">
+          {workers.map(([label, value]) => (
+            <HealthRow key={label} label={label} value={value} />
+          ))}
+        </HealthGroup>
+        <HealthGroup title="DM Pipeline">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {dmTelemetry.map(([label, value]) => (
+              <MetaItem key={label} label={label} value={formatHealthValue(value)} />
+            ))}
+          </div>
+        </HealthGroup>
       </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <MetaItem label="Connected WhatsApp Account" value={health?.connectedWhatsAppAccount ?? "Unknown"} />
-        <HealthRow label="Main group admin" value={health?.mainGroupAdmin} trueText="Yes" falseText="No" />
-        <HealthRow label="WhatsApp identity match" value={health?.whatsappIdentityMatch} trueText="Yes" falseText="No" />
-        <MetaItem label="Private DM pipeline" value={health?.dmPipelineStatus ?? "Unknown"} />
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetaItem label="Welcome Guard" value={welcomeGuard?.status ?? "Unknown"} />
-        <HealthRow label="Welcome listener" value={welcomeGuard?.listenerRegistered} trueText="Registered" falseText="Disabled" />
-        <MetaItem label="Last welcome event" value={welcomeGuard?.lastEventAt ? formatRelativeTime(welcomeGuard.lastEventAt) : "Never"} />
-        <MetaItem label="Last welcome sent" value={welcomeGuard?.lastWelcomeSentAt ? formatRelativeTime(welcomeGuard.lastWelcomeSentAt) : "Never"} />
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetaItem label="Community Summary Worker" value={communitySummary?.status ?? "Unknown"} />
-        <MetaItem label="Summary timezone" value={communitySummary?.timezone ?? "Unknown"} />
-        <MetaItem label="Last summary generated" value={communitySummary?.lastGeneratedAt ? formatRelativeTime(communitySummary.lastGeneratedAt) : "Never"} />
-        <MetaItem label="Last summary delivered" value={communitySummary?.lastDeliveredAt ? formatRelativeTime(communitySummary.lastDeliveredAt) : "Never"} />
-        <MetaItem label="Next summary run" value={communitySummary?.nextRunAt ? formatRelativeTime(communitySummary.nextRunAt) : "Unknown"} />
-        <MetaItem label="Summary delivery error" value={communitySummary?.lastDeliveryError ?? "None"} />
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {timestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Never"} />)}
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {dmTimestamps.map(([label, value]) => <MetaItem key={label} label={label} value={value ? formatRelativeTime(value) : "Never"} />)}
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricTile label="Pending DM" value={health?.pendingDmCount ?? 0} />
-        <MetricTile label="Processing DM" value={health?.processingDmCount ?? 0} />
-        <MetricTile label="Failed DM" value={health?.failedDmCount ?? 0} />
-        <MetricTile label="Last processed DM" value={health?.lastProcessedDmAt ? formatRelativeTime(health.lastProcessedDmAt) : "Never"} />
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <MetaItem label="Chatbot Reply" value={health?.replyEnabled ? "Enabled" : "Disabled"} />
-        <MetaItem label="AI Fallback" value={health?.aiFallbackEnabled ? "Enabled" : "Disabled"} />
-        <MetaItem label="Invitation Automation" value={health?.invitationAutomationEnabled ? "Enabled" : "Disabled"} />
-        <MetaItem label="Join Approval" value={health?.autoJoinApprovalEnabled ? "Enabled" : "Disabled"} />
-        <MetaItem label="Reconciliation Write" value={health?.reconciliationWriteEnabled ? "Enabled" : "Disabled"} />
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetaItem label="Classification Cache Hits" value={String(health?.classificationCacheHits ?? 0)} />
-        <MetaItem label="Learned Pattern Matches" value={String(health?.learnedPatternMatches ?? 0)} />
+      <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+        <p className="mb-2 text-xs font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+          Recent Jobs
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {timestamps.map(([label, value]) => (
+            <MetaItem
+              key={label}
+              label={label}
+              value={value ? formatRelativeTime(value) : "Unknown"}
+            />
+          ))}
+        </div>
       </div>
       <p className="mt-4 text-xs text-[var(--ink-muted)]">
-        Private DM pipeline: {health?.dmPipelineStatus ?? "Unknown"}
+        Pending human handoff: {pendingHumanHandoff}
       </p>
-      <div className="mt-5 border-t border-[var(--line)] pt-5">
-        <p className="eyebrow">Reconciliation</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricTile label="Website Pending" value={reconciliation?.websitePending ?? 0} />
-          <MetricTile label="WhatsApp Pending Requests" value={reconciliation?.whatsappPendingRequests ?? 0} />
-          <MetricTile label="Safe Matches" value={reconciliation?.safeJoinMatch ?? 0} />
-          <MetricTile label="Waiting For Member" value={reconciliation?.waitingForMember ?? 0} />
-          <MetricTile label="Waiting Eligibility" value={reconciliation?.waitingEligibility ?? 0} />
-          <MetricTile label="Web Sync Candidates" value={reconciliation?.alreadyJoinedWebStale ?? 0} />
-          <MetricTile label="Needs Attention" value={reconciliationNeedsAttention} />
-          <MetricTile label="Eligible Backlog" value={reconciliation?.eligibleBacklog ?? 0} />
-          <MetricTile label="Processed This Run" value={reconciliation?.processedThisRun ?? 0} />
-          <MetricTile label="Remaining" value={reconciliation?.remaining ?? 0} />
-          <MetricTile label="Would Update" value={reconciliation?.wouldUpdate ?? 0} />
-          <MetricTile label="Updated" value={reconciliation?.updated ?? 0} />
-          <MetricTile label="Unauthorized Removed" value={reconciliation?.removed ?? 0} />
-          <MetricTile label="Privileged Excluded" value={reconciliation?.privilegedExcluded ?? 0} />
-          <MetricTile label="Held" value={reconciliation?.held ?? 0} />
-          <MetricTile label="Errors" value={reconciliation?.errors ?? 0} />
-        </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetaItem label="Last Scan" value={reconciliation?.lastScanAt ? formatRelativeTime(reconciliation.lastScanAt) : "Never"} />
-          <MetaItem label="Mode" value={reconciliation?.dryRun === false ? "Live" : "Dry Run"} />
-          <MetaItem label="Evaluated" value={String(reconciliation?.evaluated ?? 0)} />
-          <MetaItem label="Batch Limit" value={String(health?.batchLimit ?? 10)} />
-        </div>
-        <a className="mt-3 inline-block text-sm font-semibold text-[var(--accent)] underline" href="/admin/member-verification">
-          Buka Member Verification untuk kasus yang perlu admin
-        </a>
-      </div>
-      <p className="mt-4 text-xs text-[var(--ink-muted)]">Pending human handoff: {pendingHumanHandoff}</p>
     </section>
+  );
+}
+
+function HealthGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
+      <p className="mb-2 text-xs font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+        {title}
+      </p>
+      <div className="space-y-2">{children}</div>
+    </div>
   );
 }
 
 function HealthRow({
   label,
   value,
-  trueText = "Connected",
-  falseText = "Unavailable",
 }: {
   label: string;
-  value: boolean | null | undefined;
-  trueText?: string;
-  falseText?: string;
+  value: boolean | string | null | undefined;
 }) {
-  const text = value === true ? trueText : value === false ? falseText : "Unknown";
-  const Icon = value === true ? CheckCircle2 : value === false ? XCircle : Clock3;
-  return <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm"><span className="text-[var(--ink-muted)]">{label}</span><span className="flex items-center gap-1.5 font-semibold text-[var(--ink-secondary)]"><Icon className="h-3.5 w-3.5" aria-hidden />{text}</span></div>;
+  const text =
+    value === true
+      ? "Connected"
+      : value === false
+        ? "Unavailable"
+        : typeof value === "string"
+          ? value
+          : "Unknown";
+  const healthy = value === true || ["Active", "Connected", "Registered", "Healthy"].includes(text);
+  const warning =
+    value === false || ["Disabled", "Degraded", "Error", "Unavailable"].includes(text);
+  const Icon = healthy
+    ? CheckCircle2
+    : warning
+      ? text === "Error" || text === "Unavailable"
+        ? XCircle
+        : AlertTriangle
+      : Clock3;
+  const tone = healthy
+    ? "text-emerald-700"
+    : warning
+      ? "text-amber-700"
+      : "text-[var(--ink-secondary)]";
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className="min-w-0 text-[var(--ink-muted)]">{label}</span>
+      <span className={`flex shrink-0 items-center gap-1.5 font-semibold ${tone}`}>
+        <Icon className="h-3.5 w-3.5" aria-hidden />
+        {text}
+      </span>
+    </div>
+  );
+}
+
+function formatHealthValue(value: number | string | null | undefined) {
+  if (typeof value === "number") return value > 0 ? formatRelativeTime(value) : "Unknown";
+  return value ?? "Unknown";
 }
 
 function EmptyOps({ text }: { text: string }) {
-  return <p className="mt-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-muted)]">{text}</p>;
+  return (
+    <p className="mt-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2.5 text-sm text-[var(--ink-muted)]">
+      {text}
+    </p>
+  );
 }
 
 function HermesOpsContent() {
@@ -624,8 +761,8 @@ function HermesOpsContent() {
   const period = observability.periods[periodKey] ?? emptyOpsPeriod();
 
   return (
-    <div className="space-y-6">
-      <section className="soft-card p-5 sm:p-6">
+    <div className="space-y-4 sm:space-y-5">
+      <section className="soft-card p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="eyebrow">Control Plane</p>
@@ -642,7 +779,7 @@ function HermesOpsContent() {
         </div>
 
         {snapshot.agent ? (
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <OverviewItem icon={RadioTower} label="Runtime" value={hermesRuntimeLabel(runtime)} />
             <OverviewItem
               icon={Clock3}
@@ -665,7 +802,7 @@ function HermesOpsContent() {
             />
           </div>
         ) : (
-          <div className="mt-6 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-4">
+          <div className="mt-5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-3">
             <p className="font-semibold text-[var(--ink)]">
               Hermes belum terhubung ke control plane.
             </p>
@@ -675,7 +812,7 @@ function HermesOpsContent() {
           </div>
         )}
 
-        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-3 border-t border-[var(--line)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <MetaItem label="Environment" value={snapshot.agent?.environment ?? "Unknown"} />
           <MetaItem label="Version" value={snapshot.agent?.version ?? "Unknown"} />
           <MetaItem
@@ -695,8 +832,16 @@ function HermesOpsContent() {
         ) : null}
       </section>
 
+      <HermesHealth snapshot={snapshot} />
+      <FeatureControls
+        features={snapshot.features}
+        runtime={runtime}
+        pendingFeature={pendingFeature}
+        onChange={(feature, enabled) => void updateFeature(feature, enabled)}
+      />
+      <NeedsAttention items={observability.needsAttention} />
       <OpsOverview period={period} />
-      <WebSystemStatus snapshot={snapshot} />
+      <WebsiteSystem period={period} snapshot={snapshot} />
       <AssistantPerformance
         periods={observability.periods}
         periodKey={periodKey}
@@ -704,43 +849,15 @@ function HermesOpsContent() {
       />
       <TopMemberIntents intents={observability.topIntents} />
       <OnboardingOperations period={period} />
-      <NeedsAttention items={observability.needsAttention} />
       <LearningSuggestions
         suggestions={observability.learningSuggestions}
         pendingPattern={pendingPattern}
         onUpdate={updatePattern}
       />
       <ResponseQuality quality={observability.responseQuality} />
-      <HermesHealth snapshot={snapshot} />
-
       <TournamentOpsSection snapshot={snapshot} />
 
-      <section className="space-y-4">
-        <div>
-          <p className="eyebrow">Feature Controls</p>
-          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Hermes capabilities</h2>
-        </div>
-        {(["Community", "Operations", "Tournament"] as const).map((category) => (
-          <div key={category} className="soft-card p-5">
-            <h3 className="text-sm font-bold tracking-wide text-[var(--ink)]">{category}</h3>
-            <div className="mt-3 divide-y divide-[var(--line)]">
-              {snapshot.features
-                .filter((feature) => feature.category === category)
-                .map((feature) => (
-                  <FeatureRow
-                    key={feature.featureKey}
-                    feature={feature}
-                    runtime={runtime}
-                    pending={pendingFeature === feature.featureKey}
-                    onChange={(enabled) => void updateFeature(feature, enabled)}
-                  />
-                ))}
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <section className="soft-card p-5">
+      <section className="soft-card p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
           <div>
@@ -749,7 +866,13 @@ function HermesOpsContent() {
           </div>
         </div>
         {snapshot.events.length > 0 ? (
-          <div className="mt-4 divide-y divide-[var(--line)]">
+          <div className="mt-3 divide-y divide-[var(--line)]">
+            <div className="hidden grid-cols-[1.4fr_0.8fr_1.2fr_auto] gap-2 border-b border-[var(--line)] pb-2 text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase sm:grid">
+              <span>Event</span>
+              <span>Status</span>
+              <span>Source</span>
+              <span>Time</span>
+            </div>
             {snapshot.events.map((event, index) => (
               <div
                 key={`${event.createdAt}-${event.eventType}-${index}`}
@@ -774,7 +897,7 @@ function HermesOpsContent() {
             ))}
           </div>
         ) : (
-          <p className="mt-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm text-[var(--ink-muted)]">
+          <p className="mt-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-frame)] px-3 py-2.5 text-sm text-[var(--ink-muted)]">
             Belum ada operational event.
           </p>
         )}
@@ -783,12 +906,75 @@ function HermesOpsContent() {
   );
 }
 
+function FeatureControls({
+  features,
+  runtime,
+  pendingFeature,
+  onChange,
+}: {
+  features: HermesOpsFeature[];
+  runtime: HermesOpsSnapshot["runtimeHealth"];
+  pendingFeature: string | null;
+  onChange: (feature: HermesOpsFeature, enabled: boolean) => void;
+}) {
+  return (
+    <section
+      id="hermes-feature-controls"
+      className="space-y-3"
+      aria-labelledby="hermes-feature-controls-title"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="eyebrow">Feature Controls</p>
+          <h2
+            id="hermes-feature-controls-title"
+            className="mt-1 text-xl font-bold text-[var(--ink)]"
+          >
+            Hermes capabilities
+          </h2>
+        </div>
+        <p className="text-xs text-[var(--ink-muted)]">Perubahan tersimpan ke control plane.</p>
+      </div>
+      <div className="soft-card overflow-hidden p-3 sm:p-4">
+        {(["Community", "Operations", "Tournament"] as const).map((category, index) => {
+          const categoryFeatures = features.filter((feature) => feature.category === category);
+          if (categoryFeatures.length === 0) return null;
+          return (
+            <div key={category} className={index > 0 ? "border-t border-[var(--line)] pt-3" : ""}>
+              <div className="flex items-center justify-between gap-3 px-1 pb-1">
+                <h3 className="text-xs font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+                  {category}
+                </h3>
+                <span className="text-xs text-[var(--ink-muted)]">
+                  {categoryFeatures.length} controls
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--line)]">
+                {categoryFeatures.map((feature) => (
+                  <FeatureRow
+                    key={feature.featureKey}
+                    feature={feature}
+                    runtime={runtime}
+                    pending={pendingFeature !== null}
+                    saving={pendingFeature === feature.featureKey}
+                    onChange={(enabled) => onChange(feature, enabled)}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function TournamentOpsSection({ snapshot }: { snapshot: HermesOpsSnapshot }) {
   const feature = snapshot.features.find((item) => item.featureKey === "tournament_reminder");
   const summary = snapshot.agent?.tournamentOps;
-  const status = !feature?.available ? "Belum terhubung" : feature.enabled ? "ON" : "OFF";
+  const status = !feature?.available ? "Tidak tersedia" : feature.enabled ? "Aktif" : "Nonaktif";
   return (
-    <section className="soft-card p-5">
+    <section className="soft-card p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <Trophy className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
         <div>
@@ -796,14 +982,22 @@ function TournamentOpsSection({ snapshot }: { snapshot: HermesOpsSnapshot }) {
           <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Match Reminder</h2>
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <OverviewItem icon={Trophy} label="Status" value={status} />
         <OverviewItem
           icon={Clock3}
           label="Hari ini"
-          value={summary ? `${summary.todayScheduled} terjadwal · ${summary.todayCompleted} selesai` : "Menunggu poll"}
+          value={
+            summary
+              ? `${summary.todayScheduled} terjadwal · ${summary.todayCompleted} selesai`
+              : "Menunggu poll"
+          }
         />
-        <OverviewItem icon={RadioTower} label="Upcoming" value={summary ? String(summary.upcoming) : "—"} />
+        <OverviewItem
+          icon={RadioTower}
+          label="Upcoming"
+          value={summary ? String(summary.upcoming) : "—"}
+        />
         <OverviewItem
           icon={AlertTriangle}
           label="Needs Attention"
@@ -811,19 +1005,26 @@ function TournamentOpsSection({ snapshot }: { snapshot: HermesOpsSnapshot }) {
         />
       </div>
       <p className="mt-4 text-sm text-[var(--ink-muted)]">
-        Next Reminder: {summary?.nextReminderAt ? `${formatWib(summary.nextReminderAt)} · ${summary.nextReminderLabel ?? "Match"}` : "—"}
+        Next Reminder:{" "}
+        {summary?.nextReminderAt
+          ? `${formatWib(summary.nextReminderAt)} · ${summary.nextReminderLabel ?? "Match"}`
+          : "—"}
       </p>
     </section>
   );
 }
 
 function formatWib(timestamp: number) {
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(timestamp).replace(":", ".") + " WIB";
+  return (
+    new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })
+      .format(timestamp)
+      .replace(":", ".") + " WIB"
+  );
 }
 
 function RuntimeBadge({ status }: { status: HermesOpsSnapshot["runtimeHealth"] }) {
@@ -873,30 +1074,53 @@ function FeatureRow({
   feature,
   runtime,
   pending,
+  saving,
   onChange,
 }: {
   feature: HermesOpsFeature;
   runtime: HermesOpsSnapshot["runtimeHealth"];
   pending: boolean;
+  saving: boolean;
   onChange: (enabled: boolean) => void;
 }) {
-  const state = !feature.available
-    ? "Belum terhubung"
-    : `${feature.enabled ? "Enabled" : "Disabled"} · Hermes ${hermesRuntimeLabel(runtime)}`;
+  const status = getHermesFeatureControlText(feature, saving);
+  const descriptionId = `hermes-feature-description-${feature.featureKey}`;
+  const stateTone = saving
+    ? "text-[var(--ink-muted)]"
+    : !feature.available
+      ? "text-amber-700"
+      : feature.enabled
+        ? "text-emerald-700"
+        : "text-[var(--ink-secondary)]";
+  const context =
+    status.reason ?? (status.interactive ? `Hermes ${hermesRuntimeLabel(runtime)}` : null);
 
   return (
-    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
+    <div className="flex min-h-[72px] flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:py-3.5">
+      <div className="min-w-0 flex-1">
         <p className="font-semibold text-[var(--ink)]">{feature.label}</p>
-        <p className="mt-1 text-sm text-[var(--ink-muted)]">{feature.description}</p>
-        <p className="mt-1 text-xs font-semibold text-[var(--ink-secondary)]">{state}</p>
+        <p id={descriptionId} className="mt-1 text-sm leading-snug text-[var(--ink-muted)]">
+          {feature.description}
+        </p>
+        <p
+          className={`mt-1 text-xs font-semibold ${stateTone}`}
+          aria-live={saving ? "polite" : undefined}
+        >
+          {status.label}
+          {context ? ` · ${context}` : ""}
+        </p>
       </div>
-      <Switch
-        checked={feature.enabled}
-        disabled={!feature.available || pending}
-        onCheckedChange={onChange}
-        aria-label={`Toggle ${feature.label}`}
-      />
+      <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+        <span className={`text-xs font-bold ${stateTone}`}>{status.label}</span>
+        <Switch
+          checked={feature.enabled}
+          disabled={!status.interactive || pending}
+          onCheckedChange={onChange}
+          aria-label={`${feature.label}: ${status.label}`}
+          aria-describedby={descriptionId}
+          className="h-6 w-11 data-[state=checked]:bg-emerald-600 data-[state=unchecked]:bg-[var(--line-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+        />
+      </div>
     </div>
   );
 }
