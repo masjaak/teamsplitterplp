@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
+
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.fn();
 const useAdminMutationMock = vi.fn((_fn?: unknown) => vi.fn(async () => ({ ok: true })));
@@ -69,16 +72,18 @@ vi.mock("@/components/admin/AdminNav", () => ({
     React.createElement("div", null, children),
 }));
 
-import { CommunityForm, CommunitySettingsAccessGate } from "./admin_.community";
+import {
+  ChampionShowcaseSlideEditor,
+  CommunityForm,
+  CommunitySettingsAccessGate,
+} from "./admin_.community";
 
 beforeEach(() => {
   useQueryMock.mockReset();
   useAdminMutationMock.mockClear();
-  vi.stubGlobal("window", {
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  });
 });
+
+afterEach(() => cleanup());
 
 function renderCommunityForm(settings: unknown) {
   useQueryMock.mockReturnValue(settings);
@@ -164,5 +169,114 @@ describe("CommunityForm safety", () => {
     );
 
     expect(html).toContain("editor");
+  });
+});
+
+describe("new champion showcase image persistence", () => {
+  const slide = {
+    id: "new-showcase-1",
+    seasonLabel: "Season 3",
+    title: "",
+    subtitle: null,
+    championTeamName: "Belum diisi",
+    imageUrl: null,
+    mobileImageUrl: null,
+    ctaLabel: null,
+    ctaHref: null,
+    isActive: false,
+    sortOrder: 1,
+    hasImage: false,
+    willAppearOnHomepage: false,
+    warning: null,
+    updatedAt: 1,
+  };
+
+  function renderEditor(onSave = vi.fn(async () => ({ ok: true }))) {
+    const onUpload = vi.fn(async () => "storageId-A");
+    render(
+      <ChampionShowcaseSlideEditor
+        slide={slide}
+        isFirst
+        isLast
+        onSave={onSave}
+        onDelete={vi.fn(async () => ({ ok: true }))}
+        onUpload={onUpload}
+        onToggle={vi.fn(async () => ({ ok: true }))}
+        onMove={vi.fn(async () => ({ ok: true }))}
+      />,
+    );
+    return { onSave, onUpload };
+  }
+
+  it("retains the uploaded storage ID when another new-showcase field changes", async () => {
+    const onSave = vi.fn(async () => ({ ok: true }));
+    const { onUpload } = renderEditor(onSave);
+    const image = new File(["image-a"], "image-a.png", { type: "image/png" });
+
+    fireEvent.change(screen.getByLabelText("Banner"), { target: { files: [image] } });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(image, "desktop"));
+
+    fireEvent.change(screen.getByLabelText("Champion Team"), {
+      target: { value: "Season 3 Winner" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Showcase" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        championTeamName: "Season 3 Winner",
+        imageStorageId: "storageId-A",
+      }),
+    );
+  });
+
+  it("sends the replacement storage ID in the save payload", async () => {
+    const onSave = vi.fn(async () => ({ ok: true }));
+    const onUpload = vi
+      .fn()
+      .mockResolvedValueOnce("storageId-A")
+      .mockResolvedValueOnce("storageId-B");
+    render(
+      <ChampionShowcaseSlideEditor
+        slide={slide}
+        isFirst
+        isLast
+        onSave={onSave}
+        onDelete={vi.fn(async () => ({ ok: true }))}
+        onUpload={onUpload}
+        onToggle={vi.fn(async () => ({ ok: true }))}
+        onMove={vi.fn(async () => ({ ok: true }))}
+      />,
+    );
+    const imageA = new File(["image-a"], "image-a.png", { type: "image/png" });
+    const imageB = new File(["image-b"], "image-b.png", { type: "image/png" });
+    const banner = screen.getByLabelText("Banner");
+
+    fireEvent.change(banner, { target: { files: [imageA] } });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageA, "desktop"));
+    fireEvent.change(banner, { target: { files: [imageB] } });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageB, "desktop"));
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Showcase" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ imageStorageId: "storageId-B" }));
+  });
+
+  it("renders the image from persisted readback data", () => {
+    render(
+      <ChampionShowcaseSlideEditor
+        slide={{ ...slide, imageUrl: "https://storage.example/image-a", hasImage: true }}
+        isFirst
+        isLast
+        onSave={vi.fn(async () => ({ ok: true }))}
+        onDelete={vi.fn(async () => ({ ok: true }))}
+        onUpload={vi.fn(async () => "storageId-A")}
+        onToggle={vi.fn(async () => ({ ok: true }))}
+        onMove={vi.fn(async () => ({ ok: true }))}
+      />,
+    );
+
+    expect(screen.getByRole("img").getAttribute("src")).toBe("https://storage.example/image-a");
+    expect(screen.queryByText("Image belum diisi")).toBeNull();
   });
 });

@@ -584,6 +584,7 @@ export function CommunityForm() {
                     );
                     throw error;
                   }
+                  return storageId;
                 }}
                 onToggle={async (isActive) => {
                   await toggleChampionShowcaseSlide({ id: slide.id, isActive });
@@ -1027,7 +1028,7 @@ function UpcomingEventSlideEditor({
   );
 }
 
-function ChampionShowcaseSlideEditor({
+export function ChampionShowcaseSlideEditor({
   slide,
   isFirst,
   isLast,
@@ -1048,9 +1049,11 @@ function ChampionShowcaseSlideEditor({
     ctaLabel: string | null;
     ctaHref: string | null;
     sortOrder: number;
+    imageStorageId?: string;
+    mobileImageStorageId?: string;
   }) => Promise<unknown>;
   onDelete: () => Promise<unknown>;
-  onUpload: (file: File, target: "desktop" | "mobile") => Promise<unknown>;
+  onUpload: (file: File, target: "desktop" | "mobile") => Promise<string>;
   onToggle: (isActive: boolean) => Promise<unknown>;
   onMove: (direction: "up" | "down") => Promise<unknown>;
 }) {
@@ -1063,6 +1066,10 @@ function ChampionShowcaseSlideEditor({
   const [sortOrder, setSortOrder] = useState(String(slide.sortOrder));
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingImageStorageId, setPendingImageStorageId] = useState<string | null>(null);
+  const [pendingMobileImageStorageId, setPendingMobileImageStorageId] = useState<string | null>(
+    null,
+  );
   const readbackBaseline = useRef(slide.updatedAt);
   const [readbackTarget, setReadbackTarget] = useState<"desktop" | "mobile" | null>(null);
 
@@ -1148,7 +1155,10 @@ function ChampionShowcaseSlideEditor({
                     setReadbackTarget("desktop");
                     void runAction(
                       "desktop-upload",
-                      () => onUpload(file, "desktop"),
+                      async () => {
+                        const storageId = await onUpload(file, "desktop");
+                        setPendingImageStorageId(storageId);
+                      },
                       "Image champion showcase diupdate.",
                       "Gagal upload image champion showcase.",
                     ).then((ok) => {
@@ -1182,7 +1192,10 @@ function ChampionShowcaseSlideEditor({
                     setReadbackTarget("mobile");
                     void runAction(
                       "mobile-upload",
-                      () => onUpload(file, "mobile"),
+                      async () => {
+                        const storageId = await onUpload(file, "mobile");
+                        setPendingMobileImageStorageId(storageId);
+                      },
                       "Mobile image champion showcase diupdate.",
                       "Gagal upload mobile image champion showcase.",
                     ).then((ok) => {
@@ -1385,7 +1398,20 @@ function ChampionShowcaseSlideEditor({
           <button
             type="button"
             disabled={busyAction !== null}
-            onClick={() =>
+            onClick={() => {
+              const imagePatch = {
+                ...(pendingImageStorageId ? { imageStorageId: pendingImageStorageId } : {}),
+                ...(pendingMobileImageStorageId
+                  ? { mobileImageStorageId: pendingMobileImageStorageId }
+                  : {}),
+              };
+              logCommunityImageUploadStep(
+                "save-payload",
+                "PASS",
+                Object.keys(imagePatch).length > 0
+                  ? "IMAGE_STORAGE_ID_INCLUDED"
+                  : "IMAGE_STORAGE_ID_NOT_CHANGED",
+              );
               void runAction(
                 "save",
                 () =>
@@ -1397,11 +1423,12 @@ function ChampionShowcaseSlideEditor({
                     ctaLabel: ctaLabel.trim() || null,
                     ctaHref: ctaHref.trim() || null,
                     sortOrder: Number.parseInt(sortOrder, 10) || 0,
+                    ...imagePatch,
                   }),
                 "Champion showcase disimpan.",
                 "Gagal simpan champion showcase.",
-              )
-            }
+              );
+            }}
             className="soft-button-primary w-full disabled:opacity-50 sm:w-auto"
           >
             {busyAction === "save" ? "Nyimpen..." : "Simpan Showcase"}

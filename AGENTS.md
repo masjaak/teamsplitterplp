@@ -121,3 +121,10 @@ These are not optional. They have all caught real bugs in this codebase.
 - Every admin upload feature requires persistence/readback regression coverage.
 - Production release checks must detect frontend references to unavailable Convex functions.
 - Broken production features are fixed forward in the canonical worktree.
+
+Community showcase upload rules:
+
+- New-record and existing-record flows must be tested independently when their persistence paths differ.
+- Image upload is only considered working after upload → save → refresh → readback passes.
+- Do not declare ACTIVE_WORKING from test coverage alone when the user still reproduces the production bug.
+- Fix production bugs at the first proven failing boundary and avoid touching unrelated green code.
