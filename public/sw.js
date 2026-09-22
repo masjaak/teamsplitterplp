@@ -19,7 +19,7 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v19";
+const CACHE_VERSION = "v20";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192-v3.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";

@@ -159,6 +159,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Pak Login Pak" },
       { name: "mobile-web-app-capable", content: "yes" },
+      { name: "plp-ui-baseline", content: "plp-public-v3-6cc" },
       { title: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       {
         name: "description",
@@ -370,12 +371,14 @@ function RootComponent() {
   // client hydration to diverge once the real admin UI mounts.
   const canRenderWithoutAuth =
     isAppLaunchRoute || isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
+  const renderPublicImmediately = pathname === "/";
   const usePublicConvexProvider =
     isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
   const hydrationPhase = getRootHydrationPhase({
     clientMounted,
     clerkLoaded,
     canRenderWithoutAuth,
+    renderPublicImmediately,
   });
   const bootState = getRootBootState({
     clientMounted,

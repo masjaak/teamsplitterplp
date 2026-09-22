@@ -7,9 +7,13 @@ describe("release gate", () => {
       "typecheck and Convex contract",
       "unit and component tests",
       "production build",
+      "built public artifact contract",
+      "desktop and mobile public visual contract",
+      "Hermes-only build isolation",
       "stable route structure",
       "browser route smoke",
       "git diff validation",
+      "production release guard",
     ]);
   });
 

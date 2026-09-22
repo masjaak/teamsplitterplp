@@ -28,6 +28,15 @@ export default defineConfig({
     router: {
       routeFileIgnorePattern: " 2\\.tsx$",
     },
+    pages: [
+      {
+        path: "/",
+        prerender: {
+          outputPath: "/index.html",
+          crawlLinks: false,
+        },
+      },
+    ],
     spa: {
       enabled: true,
       maskPath: "/spa-shell",

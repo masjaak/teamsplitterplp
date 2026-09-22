@@ -5,7 +5,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 const landing = read("src/features/landing/LandingPage.tsx");
 const about = read("src/routes/about.tsx");
 const chrome = read("src/features/landing/PublicChrome.tsx");
-const styles = read("src/styles.css");
+const styles = read("src/features/landing/publicLanding.css");
 
 describe("PLP V3 compositional redesign contract", () => {
   it("removes the prior V2 public silhouette", () => {

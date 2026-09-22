@@ -1,0 +1,52 @@
+{
+  "canonicalWorktree": "/Users/masjak/Developer/teamsplitterplp-hermes-release",
+  "canonicalBranch": "production/plp-canonical",
+  "remote": "https://github.com/masjaak/teamsplitterplp.git",
+  "vercel": {
+    "orgId": "team_E99dpe08xO9ya2nG299DLdit",
+    "projectId": "prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ",
+    "projectName": "teamsplitterplp",
+    "productionAlias": "pakloginpak.web.id"
+  },
+  "public": {
+    "route": "src/routes/index.tsx",
+    "component": "src/features/landing/LandingPage.tsx",
+    "stylesheet": "src/features/landing/publicLanding.css",
+    "requiredMarkers": [
+      "data-landing-v3-structure=\"true\"",
+      "plp-opening-frame",
+      "plp-team-strip",
+      "plp-community-section",
+      "plp-map-stage",
+      "plp-public-cta",
+      "Tempat mabar yang santai, rapi, dan solid.",
+      "Sebaran member, tanpa buka data pribadi.",
+      "Yang sering ditanya sebelum login.",
+      "Siap login bareng PLP?"
+    ],
+    "artifactMarkers": [
+      "data-landing-v3-structure",
+      "plp-public",
+      "Mabar rapi, turnamen jalan."
+    ],
+    "forbiddenLegacyTokens": [
+      "landing-shell",
+      "landing-hero-grid",
+      "landing-stat-strip",
+      "SISTEM KOMUNITAS YANG TERASA RAPI.",
+      "SIAP LOGIN BARENG PLP?"
+    ],
+    "forbiddenPaths": [
+      "src/routes/index 2.tsx",
+      "src/features/landing/LandingPage 2.tsx",
+      "src/features/landing/landingAssetUtils 2.ts"
+    ]
+  },
+  "visual": {
+    "desktop": "tests/visual-baseline/public-home-desktop.png",
+    "mobile": "tests/visual-baseline/public-home-mobile.png",
+    "desktopViewport": { "width": 1440, "height": 1000 },
+    "mobileViewport": { "width": 390, "height": 844 },
+    "maxChangedPixelRatio": 0.005
+  }
+}

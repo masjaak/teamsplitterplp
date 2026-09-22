@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:production": "VITE_CONVEX_URL=https://mellow-ermine-742.convex.cloud VITE_CONVEX_SITE_URL=https://mellow-ermine-742.convex.site npm run build",
     "postbuild": "node scripts/trim-modulepreloads.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
@@ -18,8 +19,13 @@
     "check:env-safety": "node scripts/check-env-safety.mjs",
     "check:routes": "node scripts/check-stable-routes.mjs",
     "check:route-smoke": "node scripts/check-route-smoke.mjs",
+    "check:public-artifact": "node scripts/check-public-artifact.mjs",
+    "check:public-visual": "node scripts/check-public-visual.mjs",
+    "check:hermes-isolation": "node scripts/check-hermes-isolation.mjs",
     "check:diff": "git diff --check",
-    "release:check": "node scripts/release-check.mjs"
+    "release:guard": "node scripts/release-guard.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "deploy:prod": "npm run release:guard && vercel --prod"
   },
   "dependencies": {
     "@clerk/tanstack-react-start": "^1.3.3",

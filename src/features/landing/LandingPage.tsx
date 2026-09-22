@@ -144,7 +144,7 @@ const faqItems = [
 ];
 
 const heroTeams = buildHeroTeamPool();
-const heroTeamLoop = heroTeams;
+const heroTeamLoop = [heroTeams, heroTeams];
 const usePublicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function usePublicReveal() {
@@ -802,28 +802,38 @@ function TeamLogoStrip() {
           <div
             className="plp-hero-team-loop"
             data-team-pool-size={heroTeams.length}
+            data-team-rendered-count={heroTeams.length}
             role="list"
             aria-label="Tim komunitas PLP"
           >
-            {heroTeamLoop.map((team, index) => (
-              <span
-                key={team.name}
-                className="plp-hero-team-object"
-                role="listitem"
-                data-team-index={index}
-                style={{ "--hero-team-index": index } as CSSProperties}
-              >
-                <img
-                  src={team.image}
-                  alt={`Logo tim ${team.name}`}
-                  loading="eager"
-                  decoding="async"
-                  onError={(event) => {
-                    event.currentTarget.hidden = true;
-                  }}
-                />
-              </span>
-            ))}
+            {heroTeamLoop.map((teamPool, groupIndex) => {
+              const isDuplicate = groupIndex > 0;
+              return (
+                <div
+                  key={isDuplicate ? "duplicate" : "canonical"}
+                  className="plp-hero-team-group"
+                  data-team-group={isDuplicate ? "duplicate" : "canonical"}
+                  aria-hidden={isDuplicate ? "true" : undefined}
+                >
+                  {teamPool.map((team, index) => (
+                    <span
+                      key={`${team.name}-${groupIndex}`}
+                      className="plp-hero-team-object"
+                      role="listitem"
+                      data-team-index={index}
+                      data-team-canonical={isDuplicate ? "false" : "true"}
+                    >
+                      <img
+                        src={team.image}
+                        alt={isDuplicate ? "" : `Logo tim ${team.name}`}
+                        loading="eager"
+                        decoding="async"
+                      />
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

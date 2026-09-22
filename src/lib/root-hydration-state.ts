@@ -10,11 +10,14 @@ export function getRootHydrationPhase({
   clientMounted,
   clerkLoaded,
   canRenderWithoutAuth,
+  renderPublicImmediately = false,
 }: {
   clientMounted: boolean;
   clerkLoaded: boolean;
   canRenderWithoutAuth: boolean;
+  renderPublicImmediately?: boolean;
 }): RootHydrationPhase {
+  if (renderPublicImmediately && canRenderWithoutAuth) return "public";
   if (!clientMounted) return "neutral";
   if (canRenderWithoutAuth) return "public";
   if (!clerkLoaded) return "neutral";

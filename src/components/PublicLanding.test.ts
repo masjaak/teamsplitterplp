@@ -6,7 +6,8 @@ const source = read("src/features/landing/LandingPage.tsx");
 const heroAssetSource = read("src/features/landing/heroTeamAssets.ts");
 const navSource = read("src/features/landing/publicNav.ts");
 const chromeSource = read("src/features/landing/PublicChrome.tsx");
-const styles = read("src/styles.css");
+const styles = read("src/features/landing/publicLanding.css");
+const appStyles = read("src/styles.css");
 const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
 const publicUpcomingSource = read("src/features/upcoming-events/UpcomingEventCarousel.tsx");
@@ -93,6 +94,13 @@ describe("PublicLanding V3 product contract", () => {
     expect(navSource).toContain('to: "/history"');
     expect(navSource).not.toContain('to: "/upcoming-event"');
     expect(source).not.toContain('to="/admin"');
+  });
+
+  it("keeps the root route on the approved public composition", () => {
+    expect(homeRoute).toContain('import { PublicLanding } from "@/components/PublicLanding"');
+    expect(homeRoute).toContain("return <PublicLanding />");
+    expect(source).not.toContain("landing-shell");
+    expect(source).not.toContain("LANDING_SECTION_ORDER");
   });
 
   it("keeps Admin-owned public data connected to the redesigned sections", () => {
@@ -201,20 +209,32 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain('data-plp-reveal="waiting"');
     expect(source).toContain("transitionPublicReveal");
     expect(source).toContain('setTimeout(() => dispatchMotion("resume"), 900)');
-    expect(styles).toContain("@keyframes plp-hero-team-orbit");
-    expect(styles).toContain("rotateY");
-    expect(styles).toContain("animation-delay: calc(var(--hero-team-index) * -2.3s);");
-    expect(styles).not.toContain("rotate(360deg)");
-    expect(styles).toContain("background: transparent;");
+    expect(appStyles).toContain("@keyframes plp-hero-team-marquee");
+    expect(appStyles).toContain("transform: translate3d(-50%, 0, 0);");
+    expect(appStyles).not.toContain("rotate(360deg)");
   });
 
-  it("keeps the full logo pool raw and leaves a static reduced-motion arc", () => {
+  it("renders the full canonical crest track plus one animation duplicate", () => {
     expect(source).toContain("data-team-pool-size={heroTeams.length}");
+    expect(source).toContain("data-team-rendered-count={heroTeams.length}");
+    expect(source).toContain('data-team-group={isDuplicate ? "duplicate" : "canonical"}');
+    expect(source).toContain('data-team-canonical={isDuplicate ? "false" : "true"}');
+    expect(source).toContain("key={`${team.name}-${groupIndex}`}");
     expect(source).toContain('loading="eager"');
-    expect(source).toContain("event.currentTarget.hidden = true");
-    expect(source).not.toContain("plp-hero-team-group");
-    expect(styles).toContain(".plp-public .plp-hero-team-object:nth-child(-n + 7)");
-    expect(styles).toContain("animation: none !important;");
+    expect(source).not.toContain("event.currentTarget.hidden = true");
+    expect(appStyles).toContain(".plp-public .plp-team-strip .plp-hero-team-object:nth-child(n)");
+    expect(appStyles).toContain('data-team-group="duplicate"');
+  });
+
+  it("guards the unified hero composition and full-width stats", () => {
+    expect(heroSource).toContain('className="plp-hero-background"');
+    expect(heroSource).toContain('src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}');
+    expect(heroSource).toContain('className="plp-hero-bottom"');
+    expect(appStyles).toContain(".plp-public .plp-opening-frame .plp-hero {");
+    expect(appStyles).toContain("display: block;");
+    expect(appStyles).toContain("grid-template-columns: none;");
+    expect(appStyles).toContain(".plp-public .plp-opening-frame .plp-hero::before");
+    expect(appStyles).toContain("content: none;");
   });
 
   it("keeps the hero frame centered and the photograph subdued", () => {
@@ -234,7 +254,7 @@ describe("PublicLanding V3 product contract", () => {
     expect(openingStyles).toContain("-webkit-backdrop-filter: blur(18px) saturate(125%);");
     expect(openingStyles).toContain("backdrop-filter: blur(18px) saturate(125%);");
     expect(openingStyles).toContain("border: 0;");
-    expect(openingStyles).toContain("--hero-orbit-span: 180vw;");
+    expect(appStyles).toContain("animation: plp-hero-team-marquee 88s linear infinite;");
   });
 
   it("uses one public acquisition CTA while keeping login access in the closing CTA", () => {
