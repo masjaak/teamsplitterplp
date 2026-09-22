@@ -1594,6 +1594,9 @@ export default defineSchema({
     lastWebAutomationRunAt: v.optional(v.number()),
     lastWebAutomationCampaignId: v.optional(v.id("notificationCampaigns")),
     lastWebAutomationResult: v.optional(v.string()),
+    // Compatibility field for telemetry already present in production. The
+    // current PLP runtime does not read or write this historical payload.
+    lastWebAutomationTelemetry: v.optional(v.any()),
     updatedBy: v.string(),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
