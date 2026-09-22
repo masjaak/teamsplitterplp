@@ -16,10 +16,10 @@ describe("production SPA fallback", () => {
   it("uses TanStack's client-only shell for every Vercel fallback rewrite", () => {
     expect(viteConfig).toContain("spa: {\n      enabled: true");
     expect(viteConfig).toContain('maskPath: "/spa-shell"');
-    expect(viteConfig).not.toContain('outputPath: "/index"');
+    expect(viteConfig).toContain('outputPath: "/index.html"');
     expect(existsSync(shellRoutePath)).toBe(true);
-    expect(vercelConfig.rewrites).toHaveLength(1);
-    expect(vercelConfig.rewrites[0]).toEqual({ source: "/(.*)", destination: "/_shell.html" });
+    expect(vercelConfig.rewrites).toContainEqual({ source: "/", destination: "/index.html" });
+    expect(vercelConfig.rewrites).toContainEqual({ source: "/(.*)", destination: "/_shell.html" });
   });
 
   it("keeps TanStack's standard SPA hydration for the masked shell", () => {

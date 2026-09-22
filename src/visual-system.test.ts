@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const styles = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+const publicStyles = readFileSync(new URL("./features/landing/publicLanding.css", import.meta.url), "utf8");
 const mobileShell = readFileSync(new URL("./components/MobileShell.tsx", import.meta.url), "utf8");
 
 describe("PLP / AFTER HOURS visual contract", () => {
@@ -17,10 +18,10 @@ describe("PLP / AFTER HOURS visual contract", () => {
   });
 
   it("keeps display type restrained across landing and app surfaces", () => {
-    expect(styles).toContain("--landing-hero-title: clamp(2.125rem, 5vw, 3rem);");
-    expect(styles).toContain("--landing-section-title: clamp(1.625rem, 3.2vw, 2.5rem);");
-    expect(styles).not.toContain("clamp(4rem, 7vw, 6rem)");
-    expect(styles).not.toContain("clamp(2.625rem, 5vw, 4.5rem)");
+    expect(publicStyles).toContain("--plp-public-display:");
+    expect(publicStyles).toContain(".plp-hero-line");
+    expect(publicStyles).not.toContain("clamp(4rem, 7vw, 6rem)");
+    expect(publicStyles).not.toContain("clamp(2.625rem, 5vw, 4.5rem)");
   });
 
   it("keeps surfaces quiet and the app shell responsive", () => {
