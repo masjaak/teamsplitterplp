@@ -1,4 +1,4 @@
-export const RELEASE_SCOPES = new Set(["HERMES_ONLY", "PUBLIC_UI_CHANGE"]);
+export const RELEASE_SCOPES = new Set(["HERMES_ONLY", "ADMIN_FEATURE_FIX", "PUBLIC_UI_CHANGE"]);
 
 export const PUBLIC_VISUAL_FILES = [
   "src/routes/index.tsx",
@@ -22,12 +22,15 @@ export function isPublicVisualFile(file) {
 
 export function assertReleaseScope(scope, changedFiles = []) {
   if (!RELEASE_SCOPES.has(scope)) {
-    fail(`RELEASE_SCOPE must be HERMES_ONLY or PUBLIC_UI_CHANGE; received ${scope || "(missing)"}`);
+    fail(
+      `RELEASE_SCOPE must be HERMES_ONLY, ADMIN_FEATURE_FIX, or PUBLIC_UI_CHANGE; received ${scope || "(missing)"}`,
+    );
   }
 
   const publicChanges = changedFiles.filter(isPublicVisualFile);
-  if (scope === "HERMES_ONLY" && publicChanges.length > 0) {
-    fail(`ERROR: Hermes-only release modifies public homepage surface: ${publicChanges.join(", ")}`);
+  if (scope !== "PUBLIC_UI_CHANGE" && publicChanges.length > 0) {
+    const label = scope === "HERMES_ONLY" ? "Hermes-only" : "non-public-UI";
+    fail(`ERROR: ${label} release modifies public homepage surface: ${publicChanges.join(", ")}`);
   }
   return publicChanges;
 }
@@ -42,12 +45,20 @@ export function assertDeploymentIdentity({ cwd, contract, remote, branch, projec
   if (branch !== contract.canonicalBranch) {
     fail(`FAIL CLOSED: unexpected release branch: ${branch}`);
   }
-  if (project?.projectId !== contract.vercel.projectId || project?.orgId !== contract.vercel.orgId) {
+  if (
+    project?.projectId !== contract.vercel.projectId ||
+    project?.orgId !== contract.vercel.orgId
+  ) {
     fail("FAIL CLOSED: wrong Vercel production project or team");
   }
 }
 
-export function assertPublicSourceContract({ routeSource, componentSource, stylesheet, legacyPaths }) {
+export function assertPublicSourceContract({
+  routeSource,
+  componentSource,
+  stylesheet,
+  legacyPaths,
+}) {
   if (!routeSource.includes('import { PublicLanding } from "@/components/PublicLanding"')) {
     fail("FAIL CLOSED: / does not import the canonical PublicLanding route component");
   }
@@ -69,7 +80,8 @@ export function assertPublicSourceContract({ routeSource, componentSource, style
     if (!componentSource.includes(marker)) fail(`FAIL CLOSED: missing public marker ${marker}`);
   }
   for (const marker of [".plp-public", ".plp-team-strip", "@keyframes plp-hero-team-orbit"]) {
-    if (!stylesheet.includes(marker)) fail(`FAIL CLOSED: missing public stylesheet marker ${marker}`);
+    if (!stylesheet.includes(marker))
+      fail(`FAIL CLOSED: missing public stylesheet marker ${marker}`);
   }
   if (legacyPaths.length > 0) {
     fail(`FAIL CLOSED: legacy public homepage path is present: ${legacyPaths.join(", ")}`);
@@ -78,10 +90,14 @@ export function assertPublicSourceContract({ routeSource, componentSource, style
 
 export function assertSingleRootRoute({ routeTreeSource, routeFiles, legacyPaths }) {
   const rootImports = routeTreeSource.match(/from ['"]\.\/routes\/index['"]/g) ?? [];
-  if (rootImports.length !== 1 || routeFiles.filter((file) => file === "src/routes/index.tsx").length !== 1) {
+  if (
+    rootImports.length !== 1 ||
+    routeFiles.filter((file) => file === "src/routes/index.tsx").length !== 1
+  ) {
     fail("FAIL CLOSED: public root route has more than one generated implementation");
   }
-  if (legacyPaths.length > 0) fail(`FAIL CLOSED: legacy root route is reachable or present: ${legacyPaths.join(", ")}`);
+  if (legacyPaths.length > 0)
+    fail(`FAIL CLOSED: legacy root route is reachable or present: ${legacyPaths.join(", ")}`);
 }
 
 export function assertArtifactContract({ indexHtml, artifactText, contract }) {
@@ -92,10 +108,83 @@ export function assertArtifactContract({ indexHtml, artifactText, contract }) {
     if (!artifactText.includes(marker)) fail(`FAIL CLOSED: built artifact is missing ${marker}`);
   }
   for (const token of contract.public.forbiddenLegacyTokens) {
-    if (artifactText.includes(token)) fail(`FAIL CLOSED: legacy homepage token reached the build: ${token}`);
+    if (artifactText.includes(token))
+      fail(`FAIL CLOSED: legacy homepage token reached the build: ${token}`);
   }
 }
 
 export function assertCleanWorktree(status) {
   if (status.trim()) fail(`FAIL CLOSED: production worktree is not clean:\n${status}`);
+}
+
+export function assertFeatureDependencyContract({ registry, read, exists }) {
+  if (!registry || registry.version !== 1 || !Array.isArray(registry.features)) {
+    fail("FAIL CLOSED: feature dependency registry is invalid");
+  }
+  for (const path of registry.deadPaths ?? []) {
+    if (exists(path)) fail(`FAIL CLOSED: proven-dead path is present: ${path}`);
+  }
+  for (const feature of registry.features) {
+    if (feature.routeFile) {
+      if (!exists(feature.routeFile)) {
+        fail(`FAIL CLOSED: feature ${feature.id} route file is missing: ${feature.routeFile}`);
+      }
+      const routeSource = read(feature.routeFile);
+      for (const marker of ["CommunitySettingsAccessGate", "CommunityForm"]) {
+        if (!routeSource.includes(marker)) {
+          fail(
+            `FAIL CLOSED: feature ${feature.id} route is not wired to the canonical implementation: ${marker}`,
+          );
+        }
+      }
+    }
+    for (const entry of [feature.frontendEntry, feature.handler]) {
+      const [path, symbol] = entry.split("#");
+      if (!exists(path)) fail(`FAIL CLOSED: feature ${feature.id} source is missing: ${path}`);
+      if (symbol && !read(path).includes(symbol)) {
+        fail(`FAIL CLOSED: feature ${feature.id} source symbol is missing: ${entry}`);
+      }
+    }
+
+    const frontendSource = read(feature.frontendEntry.split("#")[0]);
+    for (const call of feature.frontendCalls ?? []) {
+      if (!frontendSource.includes(call)) {
+        fail(`FAIL CLOSED: feature ${feature.id} frontend/backend call is missing: ${call}`);
+      }
+    }
+
+    const generatedApi = read("convex/_generated/api.d.ts");
+    const schemaSource = read("convex/schema.ts");
+    for (const reference of feature.backendFunctions ?? []) {
+      const [moduleName, functionName] = reference.split(":");
+      const backendPath = `convex/${moduleName}.ts`;
+      if (!exists(backendPath)) {
+        fail(`FAIL CLOSED: feature ${feature.id} backend module is missing: ${backendPath}`);
+      }
+      if (!new RegExp(`export\\s+const\\s+${functionName}\\s*=`).test(read(backendPath))) {
+        fail(`FAIL CLOSED: feature ${feature.id} backend function is missing: ${reference}`);
+      }
+      if (!generatedApi.includes(`import type * as ${moduleName} from "../${moduleName}.js"`)) {
+        fail(`FAIL CLOSED: feature ${feature.id} generated API module is missing: ${moduleName}`);
+      }
+    }
+
+    if (feature.schema) {
+      for (const field of feature.schema.split(/[.[\]]+/).filter(Boolean)) {
+        if (!schemaSource.includes(field)) {
+          fail(`FAIL CLOSED: feature ${feature.id} schema field is missing: ${feature.schema}`);
+        }
+      }
+    }
+    if (feature.storage === "Convex _storage") {
+      const storageSource = read("convex/community.ts");
+      for (const marker of ["ctx.storage.generateUploadUrl", "ctx.storage.getUrl"]) {
+        if (!storageSource.includes(marker)) {
+          fail(
+            `FAIL CLOSED: feature ${feature.id} has no active storage implementation: ${marker}`,
+          );
+        }
+      }
+    }
+  }
 }

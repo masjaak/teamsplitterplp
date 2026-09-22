@@ -3,6 +3,7 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import {
   AdminSessionCheckingState,
+  CommunitySettingsAccessGate,
   CommunityForm,
   useAdminRouteUnlockState,
 } from "./admin_.community";
@@ -25,7 +26,9 @@ function AdminCommunitySettingsRoute() {
 
   return (
     <AdminShell currentPath="/admin/community-settings">
-      <CommunityForm />
+      <CommunitySettingsAccessGate>
+        <CommunityForm />
+      </CommunitySettingsAccessGate>
     </AdminShell>
   );
 }

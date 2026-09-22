@@ -105,9 +105,19 @@ These are not optional. They have all caught real bugs in this codebase.
 
 - Production PLP releases must originate only from `/Users/masjak/Developer/teamsplitterplp-hermes-release` on `production/plp-canonical`.
 - The only production Vercel target is project `prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ` in team `team_E99dpe08xO9ya2nG299DLdit`, serving `pakloginpak.web.id`.
-- Hermes-only releases must not modify public-site visual files or output. Set `RELEASE_SCOPE=HERMES_ONLY`; public visual changes require explicit `RELEASE_SCOPE=PUBLIC_UI_CHANGE`.
+- Hermes-only releases must not modify public-site visual files or output. Set `RELEASE_SCOPE=HERMES_ONLY` for Hermes changes, `RELEASE_SCOPE=ADMIN_FEATURE_FIX` for non-visual admin fixes, and use `RELEASE_SCOPE=PUBLIC_UI_CHANGE` only for explicit public visual changes.
 - Never use a stale release checkout for Vercel production deployment, and never repair a public visual regression by rolling back the repository or promoting an old deployment.
 - Use a forward-port from the newest approved public visual source.
 - Noncanonical checkouts must not retain production Vercel linkage.
 - Every production deployment must pass `RELEASE_SCOPE=... npm run release:check`, including public desktop/mobile visual regression and the built-artifact contract.
 - Legacy public implementations proven unreachable must be deleted rather than preserved as deployable alternatives.
+
+## 8. Canonical feature integrity
+
+- Canonical production features must be audited end-to-end from UI handler through backend persistence before being declared working.
+- Forward-porting a feature requires its complete dependency graph, not only visible UI code.
+- Do not preserve duplicate legacy implementations when the canonical replacement is proven and tested.
+- Do not delete UNKNOWN code solely because static imports are absent; account for dynamic routes, Convex jobs, scripts, and runtime callers.
+- Every admin upload feature requires persistence/readback regression coverage.
+- Production release checks must detect frontend references to unavailable Convex functions.
+- Broken production features are fixed forward in the canonical worktree.

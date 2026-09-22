@@ -69,6 +69,14 @@ export function resolveEffectiveAdminCapabilities(
   return resolveEffectiveAdminAccess(access).capabilities;
 }
 
+export function hasAdminCapability(
+  access: AdminAccessSnapshot | null | undefined,
+  capability: string,
+): boolean {
+  const capabilities = resolveEffectiveAdminCapabilities(access);
+  return capabilities === "all" || (capabilities?.includes(capability) ?? false);
+}
+
 export function effectiveAdminRoleLabel(access: AdminAccessSnapshot | null | undefined): string {
   const state = resolveEffectiveAdminAccess(access).state;
   if (state === "loading") return "Memuat…";

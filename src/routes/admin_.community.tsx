@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
+import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
+import { uploadCommunityImage } from "@/lib/community-image-upload";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
@@ -125,9 +127,7 @@ function normalizeUpcomingSlides(input: unknown): AdminUpcomingEventSlide[] {
     const slide = entry as Partial<AdminUpcomingEventSlide>;
     return [
       {
-        id:
-          getOptionalString(slide.id) ??
-          `legacy-upcoming-${index + 1}`,
+        id: getOptionalString(slide.id) ?? `legacy-upcoming-${index + 1}`,
         title: getOptionalString(slide.title) ?? "",
         subtitle: getOptionalString(slide.subtitle),
         imageUrl: getOptionalString(slide.imageUrl),
@@ -155,9 +155,7 @@ function normalizeChampionSlides(input: unknown): AdminChampionShowcaseSlide[] {
     const slide = entry as Partial<AdminChampionShowcaseSlide>;
     return [
       {
-        id:
-          getOptionalString(slide.id) ??
-          `legacy-champion-${index + 1}`,
+        id: getOptionalString(slide.id) ?? `legacy-champion-${index + 1}`,
         seasonLabel: getOptionalString(slide.seasonLabel) ?? "",
         title: getOptionalString(slide.title) ?? "",
         subtitle: getOptionalString(slide.subtitle),
@@ -232,33 +230,57 @@ function AdminCommunityRoute() {
 
   return (
     <AdminShell currentPath="/admin/community-settings">
-      <CommunityForm />
+      <CommunitySettingsAccessGate>
+        <CommunityForm />
+      </CommunitySettingsAccessGate>
     </AdminShell>
   );
+}
+
+export function CommunitySettingsAccessGate({ children }: { children: ReactNode }) {
+  const adminToken = typeof window === "undefined" ? null : getAdminToken();
+  const access = useQuery(api.auth.getCurrentAdminAccess, adminToken ? { adminToken } : "skip") as
+    | AdminAccessSnapshot
+    | null
+    | undefined;
+
+  if (access === undefined) return <AdminSessionCheckingState pageTitle="Community Settings" />;
+  if (!hasAdminCapability(access, "community_settings")) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6">
+        <div className="soft-card p-5 sm:p-6" role="alert">
+          <p className="eyebrow">Admin</p>
+          <h1 className="hero-display-sm mt-1">Akses Community Settings diperlukan</h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            Akun ini belum memiliki izin untuk mengubah konten komunitas.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return children;
 }
 
 export function CommunityForm() {
   const adminToken = typeof window === "undefined" ? null : getAdminToken();
   const rawSettings = useQuery(
-    anyApi.community.getAdminCommunitySettings,
+    api.community.getAdminCommunitySettings,
     adminToken ? { adminToken } : "skip",
   ) as PartialSettingsResponse;
   const settings = normalizeSettingsResponse(rawSettings);
   const slowLoading = useSlowLoading(rawSettings === undefined);
 
-  const upsertSettings = useAdminMutation(anyApi.community.upsertCommunitySettings);
-  const generateUploadUrl = useAdminMutation(anyApi.community.generateCommunityImageUploadUrl);
-  const setHeroImage = useAdminMutation(anyApi.community.setHeroImage);
-  const clearHeroImage = useAdminMutation(anyApi.community.clearHeroImage);
-  const createChampionShowcaseSlide = useAdminMutation(anyApi.community.createChampionShowcaseSlide);
-  const updateChampionShowcaseSlide = useAdminMutation(anyApi.community.updateChampionShowcaseSlide);
-  const deleteChampionShowcaseSlide = useAdminMutation(anyApi.community.deleteChampionShowcaseSlide);
+  const upsertSettings = useAdminMutation(api.community.upsertCommunitySettings);
+  const generateUploadUrl = useAdminMutation(api.community.generateCommunityImageUploadUrl);
+  const setHeroImage = useAdminMutation(api.community.setHeroImage);
+  const clearHeroImage = useAdminMutation(api.community.clearHeroImage);
+  const createChampionShowcaseSlide = useAdminMutation(api.community.createChampionShowcaseSlide);
+  const updateChampionShowcaseSlide = useAdminMutation(api.community.updateChampionShowcaseSlide);
+  const deleteChampionShowcaseSlide = useAdminMutation(api.community.deleteChampionShowcaseSlide);
   const reorderChampionShowcaseSlides = useAdminMutation(
-    anyApi.community.reorderChampionShowcaseSlides,
+    api.community.reorderChampionShowcaseSlides,
   );
-  const toggleChampionShowcaseSlide = useAdminMutation(
-    anyApi.community.toggleChampionShowcaseSlide,
-  );
+  const toggleChampionShowcaseSlide = useAdminMutation(api.community.toggleChampionShowcaseSlide);
 
   const [introText, setIntroText] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -290,25 +312,13 @@ export function CommunityForm() {
   }, [hydrated, settings]);
 
   const handleSosmedChange = (platform: string, field: "username" | "url", value: string) => {
-    setSosmed((prev) => prev.map((entry) => (entry.platform === platform ? { ...entry, [field]: value } : entry)));
+    setSosmed((prev) =>
+      prev.map((entry) => (entry.platform === platform ? { ...entry, [field]: value } : entry)),
+    );
   };
 
   const uploadImage = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      throw new Error("File harus berupa gambar.");
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error("Ukuran gambar maksimal 5MB.");
-    }
-    const uploadUrl = (await generateUploadUrl({})) as string;
-    const res = await fetch(uploadUrl, {
-      method: "POST",
-      headers: { "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    });
-    if (!res.ok) throw new Error("Upload gambar gagal.");
-    const { storageId } = (await res.json()) as { storageId: string };
-    return storageId;
+    return uploadCommunityImage(file, () => generateUploadUrl({}));
   };
 
   const handleSave = async () => {
@@ -508,7 +518,8 @@ export function CommunityForm() {
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">Champion Showcase Slider</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya image yang tampil.
+              Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya
+              image yang tampil.
             </p>
           </div>
           <button
@@ -540,8 +551,8 @@ export function CommunityForm() {
                   await updateChampionShowcaseSlide({
                     id: slide.id,
                     ...(target === "desktop"
-                      ? { imageStorageId: storageId as never }
-                      : { mobileImageStorageId: storageId as never }),
+                      ? { imageStorageId: storageId }
+                      : { mobileImageStorageId: storageId }),
                   });
                 }}
                 onToggle={async (isActive) => {
@@ -578,15 +589,7 @@ export function CommunityForm() {
   );
 }
 
-function EmptySliderState({
-  icon,
-  title,
-  body,
-}: {
-  icon: ReactNode;
-  title: string;
-  body: string;
-}) {
+function EmptySliderState({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
     <div className="mt-4 rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] px-4 py-5 text-sm text-[var(--ink-secondary)]">
       <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-muted)]">
@@ -630,19 +633,15 @@ function SlidePreview({
           </span>
         )}
         <p className="text-sm font-bold leading-tight text-[var(--ink)]">{title}</p>
-        {subtitle && <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">{subtitle}</p>}
+        {subtitle && (
+          <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">{subtitle}</p>
+        )}
       </div>
     </div>
   );
 }
 
-function StatusPill({
-  active,
-  visible,
-}: {
-  active: boolean;
-  visible: boolean;
-}) {
+function StatusPill({ active, visible }: { active: boolean; visible: boolean }) {
   const className = active
     ? visible
       ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700"
@@ -710,7 +709,12 @@ function UpcomingEventSlideEditor({
     setEndsAt(formatDateTimeLocalInput(slide.endsAt));
   }, [slide]);
 
-  const runAction = async (action: string, fn: () => Promise<unknown>, success: string, failure: string) => {
+  const runAction = async (
+    action: string,
+    fn: () => Promise<unknown>,
+    success: string,
+    failure: string,
+  ) => {
     setBusyAction(action);
     try {
       await fn();
@@ -822,7 +826,11 @@ function UpcomingEventSlideEditor({
                   : "bg-[var(--surface-frame)] text-[var(--ink-secondary)] ring-1 ring-[var(--line)]")
               }
             >
-              {slide.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {slide.isActive ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )}
               {slide.isActive ? "Aktif" : "Nonaktif"}
             </button>
 
@@ -830,7 +838,12 @@ function UpcomingEventSlideEditor({
               type="button"
               disabled={isFirst || busyAction !== null}
               onClick={() =>
-                void runAction("move-up", () => onMove("up"), "Urutan slide diupdate.", "Gagal ubah urutan slide.")
+                void runAction(
+                  "move-up",
+                  () => onMove("up"),
+                  "Urutan slide diupdate.",
+                  "Gagal ubah urutan slide.",
+                )
               }
               className="soft-button-secondary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
             >
@@ -1030,7 +1043,12 @@ function ChampionShowcaseSlideEditor({
     setSortOrder(String(slide.sortOrder));
   }, [slide]);
 
-  const runAction = async (action: string, fn: () => Promise<unknown>, success: string, failure: string) => {
+  const runAction = async (
+    action: string,
+    fn: () => Promise<unknown>,
+    success: string,
+    failure: string,
+  ) => {
     setBusyAction(action);
     try {
       await fn();
@@ -1142,7 +1160,11 @@ function ChampionShowcaseSlideEditor({
                   : "bg-[var(--surface-frame)] text-[var(--ink-secondary)] ring-1 ring-[var(--line)]")
               }
             >
-              {slide.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {slide.isActive ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )}
               {slide.isActive ? "Aktif" : "Nonaktif"}
             </button>
 

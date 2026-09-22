@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertArtifactContract,
   assertDeploymentIdentity,
+  assertFeatureDependencyContract,
   assertPublicSourceContract,
   assertReleaseScope,
   assertSingleRootRoute,
@@ -46,12 +47,21 @@ describe("PLP release guard", () => {
     );
   });
 
+  it("allows a non-visual admin feature fix while preserving the public boundary", () => {
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["src/routes/admin_.community.tsx"]),
+    ).not.toThrow();
+    expect(() => assertReleaseScope("ADMIN_FEATURE_FIX", ["src/styles.css"])).toThrow(
+      "non-public-UI release modifies public homepage surface",
+    );
+  });
+
   it("D: accepts an unchanged canonical artifact after a Hermes-only change", () => {
     expect(() => assertReleaseScope("HERMES_ONLY", ["convex/hermesOps.ts"])).not.toThrow();
     expect(() =>
       assertArtifactContract({
         indexHtml: '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan.</main>',
-        artifactText: 'data-landing-v3-structure plp-public Mabar rapi, turnamen jalan.',
+        artifactText: "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan.",
         contract,
       }),
     ).not.toThrow();
@@ -82,16 +92,18 @@ describe("PLP release guard", () => {
   });
 
   it("G: rejects a dirty public file in Hermes-only scope", () => {
-    expect(() => assertReleaseScope("HERMES_ONLY", ["src/features/landing/LandingPage.tsx"])).toThrow(
-      "Hermes-only release modifies public homepage surface",
-    );
+    expect(() =>
+      assertReleaseScope("HERMES_ONLY", ["src/features/landing/LandingPage.tsx"]),
+    ).toThrow("Hermes-only release modifies public homepage surface");
   });
 
   it("H: rejects an old homepage reintroduced into the build artifact", () => {
     expect(() =>
       assertArtifactContract({
-        indexHtml: '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
-        artifactText: 'data-landing-v3-structure plp-public Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.',
+        indexHtml:
+          '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
+        artifactText:
+          "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.",
         contract,
       }),
     ).toThrow("legacy homepage token");
@@ -106,5 +118,93 @@ describe("PLP release guard", () => {
         legacyPaths: [],
       }),
     ).toThrow("canonical PublicLanding");
+  });
+
+  it("accepts a complete frontend, backend, schema, and generated API feature chain", () => {
+    const files = {
+      "src/routes/feature.tsx":
+        "CommunityForm api.community.getAdminCommunitySettings api.community.generateCommunityImageUploadUrl api.community.updateChampionShowcaseSlide",
+      "src/lib/community-image-upload.ts": "uploadCommunityImage",
+      "src/routes/community-settings.tsx": "CommunitySettingsAccessGate CommunityForm",
+      "convex/community.ts":
+        "export const getAdminCommunitySettings = export const generateCommunityImageUploadUrl = export const updateChampionShowcaseSlide = ctx.storage.generateUploadUrl ctx.storage.getUrl",
+      "convex/schema.ts": "communitySettings championShowcases imageStorageId",
+      "convex/_generated/api.d.ts": 'import type * as community from "../community.js"',
+    };
+    const registry = {
+      version: 1,
+      features: [
+        {
+          id: "community-season-image",
+          routeFile: "src/routes/community-settings.tsx",
+          frontendEntry: "src/routes/feature.tsx#CommunityForm",
+          handler: "src/lib/community-image-upload.ts#uploadCommunityImage",
+          backendFunctions: [
+            "community:getAdminCommunitySettings",
+            "community:generateCommunityImageUploadUrl",
+            "community:updateChampionShowcaseSlide",
+          ],
+          frontendCalls: [
+            "api.community.getAdminCommunitySettings",
+            "api.community.generateCommunityImageUploadUrl",
+            "api.community.updateChampionShowcaseSlide",
+          ],
+          schema: "communitySettings.championShowcases[].imageStorageId",
+          storage: "Convex _storage",
+        },
+      ],
+    };
+    expect(() =>
+      assertFeatureDependencyContract({
+        registry,
+        read: (path: string) => files[path as keyof typeof files] ?? "",
+        exists: (path: string) => path in files,
+      }),
+    ).not.toThrow();
+  });
+
+  it("fails closed when a forward-port omits the backend function", () => {
+    expect(() =>
+      assertFeatureDependencyContract({
+        registry: {
+          version: 1,
+          features: [
+            {
+              id: "community-season-image",
+              routeFile: "src/routes/community-settings.tsx",
+              frontendEntry: "src/routes/feature.tsx#CommunityForm",
+              handler: "src/lib/community-image-upload.ts#uploadCommunityImage",
+              backendFunctions: ["community:updateChampionShowcaseSlide"],
+              frontendCalls: ["api.community.updateChampionShowcaseSlide"],
+              schema: "communitySettings.championShowcases[].imageStorageId",
+              storage: "Convex _storage",
+            },
+          ],
+        },
+        read: (path: string) =>
+          path === "src/routes/feature.tsx"
+            ? "CommunityForm api.community.updateChampionShowcaseSlide"
+            : path === "src/routes/community-settings.tsx"
+              ? "CommunitySettingsAccessGate CommunityForm"
+              : path === "src/lib/community-image-upload.ts"
+                ? "uploadCommunityImage"
+                : path === "convex/community.ts"
+                  ? "ctx.storage"
+                  : path === "convex/schema.ts"
+                    ? "communitySettings championShowcases imageStorageId"
+                    : 'import type * as community from "../community.js"',
+        exists: () => true,
+      }),
+    ).toThrow("backend function is missing");
+  });
+
+  it("fails closed when a proven-dead duplicate returns", () => {
+    expect(() =>
+      assertFeatureDependencyContract({
+        registry: { version: 1, deadPaths: ["src/lib/legacy.ts"], features: [] },
+        read: () => "",
+        exists: (path: string) => path === "src/lib/legacy.ts",
+      }),
+    ).toThrow("proven-dead path is present");
   });
 });

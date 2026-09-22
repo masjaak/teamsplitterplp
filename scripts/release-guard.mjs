@@ -6,6 +6,7 @@ import { inspectPublicArtifact } from "./check-public-artifact.mjs";
 import {
   assertCleanWorktree,
   assertDeploymentIdentity,
+  assertFeatureDependencyContract,
   assertPublicSourceContract,
   assertReleaseScope,
   assertSingleRootRoute,
@@ -42,7 +43,9 @@ try {
   const routeSource = read(contract.public.route);
   const componentSource = read(contract.public.component);
   const stylesheet = read(contract.public.stylesheet);
-  const legacyPaths = contract.public.forbiddenPaths.filter((path) => existsSync(resolve(cwd, path)));
+  const legacyPaths = contract.public.forbiddenPaths.filter((path) =>
+    existsSync(resolve(cwd, path)),
+  );
   assertPublicSourceContract({ routeSource, componentSource, stylesheet, legacyPaths });
   assertSingleRootRoute({
     routeTreeSource: read("src/routeTree.gen.ts"),
@@ -50,9 +53,17 @@ try {
     legacyPaths,
   });
 
+  assertFeatureDependencyContract({
+    registry: JSON.parse(read("docs/feature-dependency-registry.json")),
+    read: (path) => read(path),
+    exists: (path) => existsSync(resolve(cwd, path)),
+  });
+
   inspectPublicArtifact();
   console.log(`✅ release:guard passed (${scope}; ${git("rev-parse", "HEAD")})`);
 } catch (error) {
-  console.error(`❌ release:guard failed: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(
+    `❌ release:guard failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
   process.exit(1);
 }

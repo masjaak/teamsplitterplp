@@ -14,7 +14,11 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("convex/server", () => ({
+  componentsGeneric: () => ({}),
   anyApi: {
+    auth: {
+      getCurrentAdminAccess: "auth:getCurrentAdminAccess",
+    },
     community: {
       getAdminCommunitySettings: "community:getAdminCommunitySettings",
       upsertCommunitySettings: "community:upsertCommunitySettings",
@@ -65,7 +69,7 @@ vi.mock("@/components/admin/AdminNav", () => ({
     React.createElement("div", null, children),
 }));
 
-import { CommunityForm } from "./admin_.community";
+import { CommunityForm, CommunitySettingsAccessGate } from "./admin_.community";
 
 beforeEach(() => {
   useQueryMock.mockReset();
@@ -113,9 +117,7 @@ describe("CommunityForm safety", () => {
     });
 
     expect(html).not.toContain("Upcoming Event Slider");
-    expect(useAdminMutationMock).not.toHaveBeenCalledWith(
-      "community:createUpcomingEventSlide",
-    );
+    expect(useAdminMutationMock).not.toHaveBeenCalledWith("community:createUpcomingEventSlide");
   });
 
   it("renders safely when championShowcases is undefined", () => {
@@ -135,5 +137,32 @@ describe("CommunityForm safety", () => {
 
     expect(html).toContain("Champion Showcase Slider");
     expect(html).toContain("Belum ada champion showcase slide.");
+  });
+
+  it("does not expose the editor to an active admin without community_settings", () => {
+    useQueryMock.mockReturnValue({ role: "admin", status: "active", permissions: [] });
+    const html = renderToStaticMarkup(
+      React.createElement(CommunitySettingsAccessGate, {
+        children: React.createElement("p", null, "editor"),
+      }),
+    );
+
+    expect(html).toContain("Akses Community Settings diperlukan");
+    expect(html).not.toContain("editor");
+  });
+
+  it("keeps the canonical editor reachable for the community capability", () => {
+    useQueryMock.mockReturnValue({
+      role: "admin",
+      status: "active",
+      permissions: ["community_settings"],
+    });
+    const html = renderToStaticMarkup(
+      React.createElement(CommunitySettingsAccessGate, {
+        children: React.createElement("p", null, "editor"),
+      }),
+    );
+
+    expect(html).toContain("editor");
   });
 });

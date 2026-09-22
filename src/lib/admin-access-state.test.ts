@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   effectiveAdminRoleLabel,
+  hasAdminCapability,
   resolveEffectiveAdminAccess,
   resolveEffectiveAdminCapabilities,
   resolveAdminAccessPageState,
@@ -77,6 +78,25 @@ describe("canonical effective access state machine", () => {
     expect(resolveEffectiveAdminCapabilities(superadmin)).toBe("all");
     expect(effectiveAdminRoleLabel(superadmin)).toBe("Superadmin");
     expect(resolveAdminAccessPageState({ loaded: true, access: superadmin })).toBe("superadmin");
+  });
+
+  it("checks capability access without authorizing loading or inactive access", () => {
+    expect(hasAdminCapability(undefined, "community_settings")).toBe(false);
+    expect(
+      hasAdminCapability(access({ role: "admin", status: "active" }), "community_settings"),
+    ).toBe(false);
+    expect(
+      hasAdminCapability(
+        access({ role: "admin", status: "active", permissions: ["community_settings"] }),
+        "community_settings",
+      ),
+    ).toBe(true);
+    expect(
+      hasAdminCapability(access({ role: "admin", status: "disabled" }), "community_settings"),
+    ).toBe(false);
+    expect(
+      hasAdminCapability(access({ role: "superadmin", status: "active" }), "community_settings"),
+    ).toBe(true);
   });
 });
 
