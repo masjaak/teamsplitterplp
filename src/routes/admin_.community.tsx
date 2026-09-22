@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ import {
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
 import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
-import { uploadCommunityImage } from "@/lib/community-image-upload";
+import { logCommunityImageUploadStep, uploadCommunityImage } from "@/lib/community-image-upload";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
@@ -243,6 +243,21 @@ export function CommunitySettingsAccessGate({ children }: { children: ReactNode 
     | AdminAccessSnapshot
     | null
     | undefined;
+
+  useEffect(() => {
+    if (access === undefined) return;
+    const allowed = hasAdminCapability(access, "community_settings");
+    logCommunityImageUploadStep(
+      "capability",
+      allowed ? "PASS" : "FAIL",
+      allowed
+        ? access?.role === "superadmin"
+          ? "SUPERADMIN_COMMUNITY_SETTINGS_ALLOWED"
+          : "COMMUNITY_SETTINGS_PERMISSION_PRESENT"
+        : "COMMUNITY_SETTINGS_PERMISSION_MISSING",
+      allowed ? undefined : "Community Settings permission is not available.",
+    );
+  }, [access]);
 
   if (access === undefined) return <AdminSessionCheckingState pageTitle="Community Settings" />;
   if (!hasAdminCapability(access, "community_settings")) {
@@ -548,12 +563,27 @@ export function CommunityForm() {
                 }}
                 onUpload={async (file, target) => {
                   const storageId = await uploadImage(file);
-                  await updateChampionShowcaseSlide({
-                    id: slide.id,
-                    ...(target === "desktop"
-                      ? { imageStorageId: storageId }
-                      : { mobileImageStorageId: storageId }),
-                  });
+                  try {
+                    await updateChampionShowcaseSlide({
+                      id: slide.id,
+                      ...(target === "desktop"
+                        ? { imageStorageId: storageId }
+                        : { mobileImageStorageId: storageId }),
+                    });
+                    logCommunityImageUploadStep(
+                      "update-mutation",
+                      "PASS",
+                      "CHAMPION_SHOWCASE_UPDATE_SUCCEEDED",
+                    );
+                  } catch (error) {
+                    logCommunityImageUploadStep(
+                      "update-mutation",
+                      "FAIL",
+                      "CHAMPION_SHOWCASE_UPDATE_FAILED",
+                      extractErrorMessage(error, "Penyimpanan data gambar gagal."),
+                    );
+                    throw error;
+                  }
                 }}
                 onToggle={async (isActive) => {
                   await toggleChampionShowcaseSlide({ id: slide.id, isActive });
@@ -1032,6 +1062,9 @@ function ChampionShowcaseSlideEditor({
   const [ctaHref, setCtaHref] = useState(slide.ctaHref ?? "");
   const [sortOrder, setSortOrder] = useState(String(slide.sortOrder));
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const readbackBaseline = useRef(slide.updatedAt);
+  const [readbackTarget, setReadbackTarget] = useState<"desktop" | "mobile" | null>(null);
 
   useEffect(() => {
     setSeasonLabel(slide.seasonLabel);
@@ -1043,18 +1076,45 @@ function ChampionShowcaseSlideEditor({
     setSortOrder(String(slide.sortOrder));
   }, [slide]);
 
+  useEffect(() => {
+    if (!readbackTarget || slide.updatedAt === readbackBaseline.current) return;
+    const imageUrl = readbackTarget === "desktop" ? slide.imageUrl : slide.mobileImageUrl;
+    if (!imageUrl) return;
+    logCommunityImageUploadStep("readback", "PASS", "CHAMPION_IMAGE_READBACK_CONFIRMED");
+    setReadbackTarget(null);
+  }, [readbackTarget, slide.imageUrl, slide.mobileImageUrl, slide.updatedAt]);
+
+  useEffect(() => {
+    if (!readbackTarget) return;
+    const timeout = window.setTimeout(() => {
+      logCommunityImageUploadStep(
+        "readback",
+        "FAIL",
+        "CHAMPION_IMAGE_READBACK_TIMEOUT",
+        "Gambar belum terbaca kembali dari Community Settings.",
+      );
+      setReadbackTarget(null);
+    }, 10000);
+    return () => window.clearTimeout(timeout);
+  }, [readbackTarget]);
+
   const runAction = async (
     action: string,
     fn: () => Promise<unknown>,
     success: string,
     failure: string,
-  ) => {
+  ): Promise<boolean> => {
     setBusyAction(action);
+    setActionError(null);
     try {
       await fn();
       toast.success(success);
+      return true;
     } catch (error) {
-      toast.error(extractErrorMessage(error, failure));
+      const message = extractErrorMessage(error, failure);
+      setActionError(message);
+      toast.error(message);
+      return false;
     } finally {
       setBusyAction(null);
     }
@@ -1083,11 +1143,23 @@ function ChampionShowcaseSlideEditor({
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) {
+                    logCommunityImageUploadStep("file-input", "PASS", "IMAGE_FILE_SELECTED");
+                    readbackBaseline.current = slide.updatedAt;
+                    setReadbackTarget("desktop");
                     void runAction(
                       "desktop-upload",
                       () => onUpload(file, "desktop"),
                       "Image champion showcase diupdate.",
                       "Gagal upload image champion showcase.",
+                    ).then((ok) => {
+                      if (!ok) setReadbackTarget(null);
+                    });
+                  } else {
+                    logCommunityImageUploadStep(
+                      "file-input",
+                      "FAIL",
+                      "IMAGE_FILE_NOT_SELECTED",
+                      "Tidak ada file gambar yang dipilih.",
                     );
                   }
                   event.target.value = "";
@@ -1105,11 +1177,23 @@ function ChampionShowcaseSlideEditor({
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) {
+                    logCommunityImageUploadStep("file-input", "PASS", "IMAGE_FILE_SELECTED");
+                    readbackBaseline.current = slide.updatedAt;
+                    setReadbackTarget("mobile");
                     void runAction(
                       "mobile-upload",
                       () => onUpload(file, "mobile"),
                       "Mobile image champion showcase diupdate.",
                       "Gagal upload mobile image champion showcase.",
+                    ).then((ok) => {
+                      if (!ok) setReadbackTarget(null);
+                    });
+                  } else {
+                    logCommunityImageUploadStep(
+                      "file-input",
+                      "FAIL",
+                      "IMAGE_FILE_NOT_SELECTED",
+                      "Tidak ada file gambar yang dipilih.",
                     );
                   }
                   event.target.value = "";
@@ -1117,6 +1201,14 @@ function ChampionShowcaseSlideEditor({
               />
             </label>
           </div>
+          {actionError && (
+            <p
+              className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-700"
+              role="alert"
+            >
+              {actionError}
+            </p>
+          )}
 
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
