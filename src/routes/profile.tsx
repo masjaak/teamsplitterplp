@@ -225,7 +225,7 @@ function ProfilePage() {
               avatar = 128px (h-32 w-32), 50% above card top edge
               card has pt-20 so name has room below avatar
               pencil = 40px (h-10 w-10), 31% of avatar, visible but proportional */}
-        <section className="profile-v2-identity relative mt-16 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-20 pb-6 shadow-sm sm:px-7 sm:pt-22 sm:pb-7">
+        <section className="profile-v2-identity min-w-0 relative mt-16 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-20 pb-6 shadow-sm sm:px-7 sm:pt-22 sm:pb-7">
           <button
             type="button"
             onClick={() => clerk.openUserProfile()}
@@ -259,12 +259,14 @@ function ProfilePage() {
             </div>
           </button>
 
-          <header className="text-center">
+          <header className="min-w-0 text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
-            <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
+            <p className="mt-1 min-w-0 break-words text-xs text-[var(--ink-muted)] sm:text-sm">
               Nomor WhatsApp Grup: {profile.whatsappName ?? "-"}
             </p>
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{accountLabel}</p>
+            <p className="mt-1 min-w-0 break-words text-[11px] text-[var(--ink-muted)]">
+              {accountLabel}
+            </p>
           </header>
 
           {/* Stat row inside the card, compact pills */}
@@ -318,39 +320,11 @@ function ProfilePage() {
                     allowNotifications: profile.allowNotifications ?? true,
                   }}
                   onSubmit={async (values) => {
-                    try {
-                      const result =
-                        memberStatus === "verified_member"
-                          ? ((await updateProfile({
-                              clerkUserId: user.id,
-                              patch: {
-                                displayName: values.displayName,
-                                plpUsername: values.plpUsername || undefined,
-                                discordUsername: values.discordUsername || undefined,
-                                whatsappName: values.whatsappName,
-                                ingameNickname: values.ingameNickname,
-                                mobileLegendId: values.mobileLegendId,
-                                mlbbServer: values.mlbbServer || undefined,
-                                mlbbId: values.mlbbId,
-                                mlbbServerId: values.mlbbServerId || undefined,
-                                mainRole: values.mainRole,
-                                secondaryRole: values.secondaryRole,
-                                currentRank: values.currentRank,
-                                currentRankStars: values.currentRankStars,
-                                usualPlayTime: values.usualPlayTime,
-                                province: values.province,
-                                cityOrRegency: values.cityOrRegency,
-                                district: values.district || undefined,
-                                alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                                referralName: values.referralName || undefined,
-                                reasonToJoin: values.reasonToJoin,
-                                cultureConsent: values.cultureConsent,
-                                registrationMode: values.registrationMode,
-                                allowNotifications: values.allowNotifications,
-                              },
-                            })) as { profileUpdateStatus?: "pending" | null })
-                          : ((await submitOnboarding({
-                              clerkUserId: user.id,
+                    const result =
+                      memberStatus === "verified_member"
+                        ? ((await updateProfile({
+                            clerkUserId: user.id,
+                            patch: {
                               displayName: values.displayName,
                               plpUsername: values.plpUsername || undefined,
                               discordUsername: values.discordUsername || undefined,
@@ -372,35 +346,59 @@ function ProfilePage() {
                               referralName: values.referralName || undefined,
                               reasonToJoin: values.reasonToJoin,
                               cultureConsent: values.cultureConsent,
-                              notificationConsent: values.notificationConsent,
                               registrationMode: values.registrationMode,
                               allowNotifications: values.allowNotifications,
-                              avatar: user.imageUrl || undefined,
-                            })) as { memberStatus?: "pending_review" | null });
-                      if (
-                        memberStatus === "verified_member" &&
-                        "profileUpdateStatus" in result &&
-                        result.profileUpdateStatus === "pending"
-                      ) {
-                        setProfileUpdateNotice(true);
-                        toast.success(
-                          "Perubahan profile lu sudah dikirim dan menunggu review admin.",
-                        );
-                      } else if (memberStatus === "verified_member") {
-                        toast.success("Tidak ada perubahan profile baru.");
-                      } else {
-                        toast.success(
-                          "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-                        );
-                      }
-                      setEditing(false);
-                    } catch (err) {
-                      toast.error(extractErrorMessage(err, "Gagal update profil."));
-                      throw err;
+                            },
+                          })) as { profileUpdateStatus?: "pending" | null })
+                        : ((await submitOnboarding({
+                            clerkUserId: user.id,
+                            displayName: values.displayName,
+                            plpUsername: values.plpUsername || undefined,
+                            discordUsername: values.discordUsername || undefined,
+                            whatsappName: values.whatsappName,
+                            ingameNickname: values.ingameNickname,
+                            mobileLegendId: values.mobileLegendId,
+                            mlbbServer: values.mlbbServer || undefined,
+                            mlbbId: values.mlbbId,
+                            mlbbServerId: values.mlbbServerId || undefined,
+                            mainRole: values.mainRole,
+                            secondaryRole: values.secondaryRole || undefined,
+                            currentRank: values.currentRank,
+                            currentRankStars: values.currentRankStars,
+                            usualPlayTime: values.usualPlayTime,
+                            province: values.province,
+                            cityOrRegency: values.cityOrRegency,
+                            district: values.district || undefined,
+                            alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                            referralName: values.referralName || undefined,
+                            reasonToJoin: values.reasonToJoin,
+                            cultureConsent: values.cultureConsent,
+                            notificationConsent: values.notificationConsent,
+                            registrationMode: values.registrationMode,
+                            allowNotifications: values.allowNotifications,
+                            avatar: user.imageUrl || undefined,
+                          })) as { memberStatus?: "pending_review" | null });
+                    if (
+                      memberStatus === "verified_member" &&
+                      "profileUpdateStatus" in result &&
+                      result.profileUpdateStatus === "pending"
+                    ) {
+                      setProfileUpdateNotice(true);
+                      toast.success(
+                        "Perubahan profile lu sudah dikirim dan menunggu review admin.",
+                      );
+                    } else if (memberStatus === "verified_member") {
+                      toast.success("Tidak ada perubahan profile baru.");
+                    } else {
+                      toast.success(
+                        "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+                      );
                     }
+                    setEditing(false);
                   }}
                   submitLabel="Simpan perubahan"
                   submittingLabel="Menyimpan..."
+                  submitErrorFallback="Gagal update profil. Coba lagi."
                 />
                 <button
                   type="button"
@@ -817,11 +815,13 @@ function formatProfileStatus(status: string): string {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+    <div className="min-w-0 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
       <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
         {label}
       </span>
-      <span className="text-sm font-semibold text-[var(--ink)] sm:text-right">{value}</span>
+      <span className="min-w-0 break-words text-sm font-semibold text-[var(--ink)] sm:text-right">
+        {value}
+      </span>
     </div>
   );
 }
@@ -902,7 +902,7 @@ function StatPill({
     ink: { bg: "bg-[var(--ink)]/8", color: "text-[var(--ink)]" },
   }[tone];
   return (
-    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-2.5 text-center">
+    <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-2.5 text-center">
       <div
         className={
           "mx-auto mb-1 inline-flex h-7 w-7 items-center justify-center rounded-lg " +
@@ -913,7 +913,7 @@ function StatPill({
       >
         <Icon className="h-3.5 w-3.5" aria-hidden />
       </div>
-      <p className="truncate text-xs font-bold text-[var(--ink)]" title={value}>
+      <p className="min-w-0 truncate text-xs font-bold text-[var(--ink)]" title={value}>
         {value}
       </p>
       <p className="mt-0.5 text-[9px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">

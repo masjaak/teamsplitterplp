@@ -42,4 +42,21 @@ describe("ProfileForm simplified member identity fields", () => {
     expect(source).toContain("disabled={actionDisabled}");
     expect(source).toContain("getMissingOnboardingConsentMessages");
   });
+
+  it("keeps canonical role values separate from stable display labels", () => {
+    expect(source).toContain('EXP: "EXP Lane"');
+    expect(source).toContain('Mid: "Mid Lane"');
+    expect(source).toContain('Jungle: "Jungle"');
+    expect(source).toContain('Gold: "Gold Lane"');
+    expect(source).toContain('Roam: "Roam"');
+    expect(source).toContain("value={r}");
+    expect(source).toContain("PROFILE_ROLE_LABELS[r]");
+    expect(source).toContain('translate="no"');
+  });
+
+  it("renders rejected submits as local form errors", () => {
+    expect(source).toContain("extractErrorMessage");
+    expect(source).toContain('role="alert"');
+    expect(source).toContain("Pendaftaran gagal disimpan.");
+  });
 });

@@ -21,8 +21,16 @@ import {
 import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 import { validateWhatsappNumber } from "@/lib/whatsapp-number";
 import { resolveMlbbIdentity } from "@/lib/mlbb-identity";
+import { extractErrorMessage } from "@/lib/errors";
 
 export const PROFILE_ROLES = ["EXP", "Mid", "Jungle", "Gold", "Roam"] as const;
+export const PROFILE_ROLE_LABELS = {
+  EXP: "EXP Lane",
+  Mid: "Mid Lane",
+  Jungle: "Jungle",
+  Gold: "Gold Lane",
+  Roam: "Roam",
+} as const;
 export const PROFILE_RANKS = [
   "Warrior",
   "Elite",
@@ -74,10 +82,11 @@ export type ProfileFormValues = {
 export type ProfileFormProps = {
   initial?: Partial<ProfileFormValues>;
   /** Called when the user submits valid data. Parent decides if this
-   *  hits createProfile or updateProfile. Throw to surface as toast. */
+   *  hits createProfile or updateProfile. Rejected submits stay in this form. */
   onSubmit: (values: ProfileFormValues) => Promise<void>;
   submitLabel?: string;
   submittingLabel?: string;
+  submitErrorFallback?: string;
   staged?: boolean;
   onBack?: () => void;
 };
@@ -87,6 +96,7 @@ export function ProfileForm({
   onSubmit,
   submitLabel = "Selesai, masuk dashboard",
   submittingLabel = "Saving...",
+  submitErrorFallback = "Pendaftaran gagal disimpan.",
   staged = false,
   onBack,
 }: ProfileFormProps) {
@@ -124,6 +134,7 @@ export function ProfileForm({
   const [discoverySource, setDiscoverySource] = useState(initial?.discoverySource ?? "");
   const [step, setStep] = useState<2 | 3 | 4>(2);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [consentErrors, setConsentErrors] = useState<string[]>([]);
   const submitInFlight = useRef(false);
 
@@ -239,6 +250,7 @@ export function ProfileForm({
     if (parsedRankStars === null) return;
     submitInFlight.current = true;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await onSubmit({
         displayName: displayName.trim(),
@@ -270,6 +282,8 @@ export function ProfileForm({
         hasChildren,
         discoverySource: discoverySource || undefined,
       });
+    } catch (err) {
+      setSubmitError(extractErrorMessage(err, submitErrorFallback));
     } finally {
       submitInFlight.current = false;
       setSubmitting(false);
@@ -278,6 +292,14 @@ export function ProfileForm({
 
   return (
     <form onSubmit={submit} className="soft-card space-y-6 p-6 sm:p-7">
+      {submitError ? (
+        <p
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800"
+          role="alert"
+        >
+          {submitError}
+        </p>
+      ) : null}
       {staged ? (
         <div aria-label="Progress onboarding" className="border-b border-[var(--line)] pb-4">
           <ol className="grid grid-cols-4 gap-1">
@@ -457,7 +479,9 @@ export function ProfileForm({
               <SoftSelect value={mainRole} onValueChange={setMainRole} placeholder="Pilih">
                 {PROFILE_ROLES.map((r) => (
                   <SoftSelectItem key={r} value={r}>
-                    {r}
+                    <span translate="no" className="notranslate">
+                      {PROFILE_ROLE_LABELS[r]}
+                    </span>
                   </SoftSelectItem>
                 ))}
               </SoftSelect>
@@ -472,7 +496,9 @@ export function ProfileForm({
                 <SoftSelectItem value={NONE_VALUE}>Tidak ada</SoftSelectItem>
                 {PROFILE_ROLES.filter((r) => r !== mainRole).map((r) => (
                   <SoftSelectItem key={r} value={r}>
-                    {r}
+                    <span translate="no" className="notranslate">
+                      {PROFILE_ROLE_LABELS[r]}
+                    </span>
                   </SoftSelectItem>
                 ))}
               </SoftSelect>

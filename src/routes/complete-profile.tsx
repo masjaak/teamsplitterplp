@@ -501,16 +501,11 @@ function OnboardingFlow({
       staged
       onBack={() => setEligibilityConfirmed(false)}
       onSubmit={async (values) => {
-        try {
-          await onCreateProfile(values);
-          setSubmitted(true);
-          toast.success(
-            "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-          );
-        } catch (err) {
-          toast.error(extractErrorMessage(err, "Gagal save profil."));
-          throw err;
-        }
+        await onCreateProfile(values);
+        setSubmitted(true);
+        toast.success(
+          "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+        );
       }}
       submitLabel="Selesai, masuk dashboard"
     />

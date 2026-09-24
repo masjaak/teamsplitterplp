@@ -128,3 +128,11 @@ Community showcase upload rules:
 - Image upload is only considered working after upload → save → refresh → readback passes.
 - Do not declare ACTIVE_WORKING from test coverage alone when the user still reproduces the production bug.
 - Fix production bugs at the first proven failing boundary and avoid touching unrelated green code.
+
+## 9. Registration and profile invariants
+
+- Registration is healthy only after submit → persistence → destination render passes end-to-end.
+- Expected registration/profile errors stay local to the form; they must not fall through to the global route error boundary.
+- Responsive profile fixes preserve desktop behavior and profile business logic.
+- Canonical enum values and human-facing labels are separate concerns; presentation fixes must not silently mutate stored enums.
+- Bug-fix tasks modify only the first proven failing boundary and directly required dependencies.
