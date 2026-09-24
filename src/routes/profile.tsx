@@ -218,49 +218,48 @@ function ProfilePage() {
   return (
     <main className="page-shell calm profile-v2-dossier">
       <div className="page-frame profile-v2-shell mx-auto max-w-5xl py-6">
-        {/* ===== Profile card with avatar overlapping top border =====
-            Click opens Clerk's account modal for account/photo management.
-
-            Layout maths:
-              avatar = 128px (h-32 w-32), 50% above card top edge
-              card has pt-20 so name has room below avatar
-              pencil = 40px (h-10 w-10), 31% of avatar, visible but proportional */}
-        <section className="profile-v2-identity min-w-0 relative mt-16 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 pt-20 pb-6 shadow-sm sm:px-7 sm:pt-22 sm:pb-7">
-          <button
-            type="button"
-            onClick={() => clerk.openUserProfile()}
-            className="group absolute -top-16 left-1/2 -translate-x-1/2 rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/20"
-            aria-label="Edit foto profil & akun"
-          >
-            <div className="relative">
-              {/* White ring around avatar so it pops above the card */}
-              <div className="rounded-full bg-[var(--surface)] p-1.5 shadow-md ring-1 ring-[var(--line)]">
-                <Avatar className="h-32 w-32">
-                  {user.imageUrl && (
-                    <AvatarImage
-                      src={user.imageUrl}
-                      alt={user.fullName ?? nickDisplay}
-                      className="object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  <AvatarFallback
-                    aria-label={user.fullName ?? nickDisplay}
-                    className="bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]"
-                  >
-                    {getInitialsSafe(nickDisplay || user.fullName || "PLP")}
-                  </AvatarFallback>
-                </Avatar>
+        {/* ===== Profile card with a centered avatar =====
+            Click opens Clerk's account modal for account/photo management. */}
+        <section className="profile-v2-identity min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+          <div className="profile-v2-avatar">
+            <button
+              type="button"
+              onClick={() => clerk.openUserProfile()}
+              className="group rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/20"
+              aria-label="Edit foto profil & akun"
+            >
+              <div className="relative">
+                {/* White ring around avatar so it pops above the card */}
+                <div className="rounded-full bg-[var(--surface)] p-1.5 shadow-md ring-1 ring-[var(--line)]">
+                  <Avatar className="h-24 w-24" data-profile-avatar="true">
+                    {user.imageUrl && (
+                      <AvatarImage
+                        src={user.imageUrl}
+                        alt={user.fullName ?? nickDisplay}
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <AvatarFallback
+                      aria-label={user.fullName ?? nickDisplay}
+                      className="bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]"
+                    >
+                      {getInitialsSafe(nickDisplay || user.fullName || "PLP")}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+                {/* Pencil edit badge remains attached to the avatar. */}
+                <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
+                  <Pencil className="h-4 w-4" />
+                </span>
               </div>
-              {/* Pencil edit badge, sized to be visible but not overpowering. */}
-              <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
-                <Pencil className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
+            </button>
+          </div>
 
           <header className="profile-v2-identity-copy min-w-0 text-center">
-            <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
+            <h1 className="min-w-0 max-w-full break-words text-xl font-bold text-[var(--ink)] sm:text-2xl">
+              {nickDisplay}
+            </h1>
             <p className="mt-1 min-w-0 break-words text-xs text-[var(--ink-muted)] sm:text-sm">
               Nomor WhatsApp Grup: {profile.whatsappName ?? "-"}
             </p>
@@ -281,8 +280,8 @@ function ProfilePage() {
             </div>
           ) : null}
 
-          {/* Stat row inside the card, compact pills */}
-          <div className="profile-v2-stats mt-5 grid grid-cols-3 gap-2">
+          {/* Stat row inside the card */}
+          <div className="profile-v2-stats grid grid-cols-3">
             <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "-"} tone="amber" />
             <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "-"} tone="emerald" />
             <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
@@ -421,7 +420,7 @@ function ProfilePage() {
                 </button>
               </div>
             ) : (
-              <div className="profile-v2-data-card soft-card space-y-4 p-6 sm:p-7">
+              <div className="profile-v2-data-card soft-card space-y-4 p-6">
                 <div>
                   <p className="eyebrow">Akun / Profil Mabar</p>
                   <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Update profil</h2>
@@ -900,23 +899,14 @@ function StatPill({
   value: string;
   tone: "amber" | "emerald" | "ink";
 }) {
-  const styles = {
-    amber: { bg: "bg-amber-500/10", color: "text-amber-700" },
-    emerald: { bg: "bg-emerald-500/10", color: "text-emerald-700" },
-    ink: { bg: "bg-[var(--ink)]/8", color: "text-[var(--ink)]" },
+  const color = {
+    amber: "text-amber-700",
+    emerald: "text-emerald-700",
+    ink: "text-[var(--ink)]",
   }[tone];
   return (
-    <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-2.5 text-center">
-      <div
-        className={
-          "mx-auto mb-1 inline-flex h-7 w-7 items-center justify-center rounded-lg " +
-          styles.bg +
-          " " +
-          styles.color
-        }
-      >
-        <Icon className="h-3.5 w-3.5" aria-hidden />
-      </div>
+    <div className="profile-v2-stat min-w-0 text-center" data-profile-stat="true">
+      <Icon className={"mx-auto mb-2 h-5 w-5 " + color} aria-hidden />
       <p className="min-w-0 truncate text-xs font-bold text-[var(--ink)]" title={value}>
         {value}
       </p>
