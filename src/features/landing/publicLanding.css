@@ -4121,7 +4121,7 @@
   }
 
   .plp-home .plp-opening-frame .plp-hero-copy h1 {
-    font-size: clamp(1.75rem, 7.8vw, 2.1rem);
+    font-size: clamp(1.625rem, 7.25vw, 2rem);
     letter-spacing: -0.055em;
   }
 
@@ -4177,7 +4177,7 @@
   }
 
   .plp-home .plp-team-strip + .plp-community-section {
-    padding-top: 66px;
+    padding-top: clamp(40px, 12vw, 52px);
   }
 
   .plp-home .plp-section-intro {
@@ -4383,22 +4383,13 @@
   }
 
   .plp-home .plp-map-stats-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 25px;
   }
 
   .plp-home .plp-map-stat {
     min-height: 72px;
     padding-block: 9px;
-  }
-
-  .plp-home .plp-map-stat:nth-child(2) {
-    border-right: 0;
-  }
-
-  .plp-home .plp-map-stat:last-child {
-    grid-column: 1 / -1;
-    border-top: 1px solid var(--plp-public-line);
   }
 
   .plp-home .plp-map-stat strong {

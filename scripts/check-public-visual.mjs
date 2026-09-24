@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from "node:net";
+import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -130,6 +131,114 @@ async function capture(page, viewport, outputPath) {
   await page.screenshot({ path: outputPath, animations: "disabled", caret: "hide" });
 }
 
+async function checkResponsiveLayout(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/", { waitUntil: "networkidle", timeout: 30000 });
+  await page.locator('[data-landing-v3-structure="true"]').waitFor({ timeout: 30000 });
+  await page.evaluate(() => document.fonts?.ready);
+
+  const layout = await page.evaluate(() => {
+    const main = document.querySelector(".plp-home");
+    const headline = main?.querySelector(".plp-hero-copy h1");
+    const headlineStyle = headline ? getComputedStyle(headline) : null;
+    const headlineLineHeight = headlineStyle ? Number.parseFloat(headlineStyle.lineHeight) : 0;
+    const headlineLines =
+      headline && headlineLineHeight
+        ? Math.round(headline.getBoundingClientRect().height / headlineLineHeight)
+        : 0;
+    const hero = main?.querySelector(".plp-hero-environment");
+    const heroRect = hero?.getBoundingClientRect();
+    const heroActions = Array.from(
+      main?.querySelectorAll(".plp-hero-actions .plp-hero-action-button") ?? [],
+    ).map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        width: rect.width,
+        height: rect.height,
+        insideHero: Boolean(
+          heroRect && rect.left >= heroRect.left && rect.right <= heroRect.right,
+        ),
+      };
+    });
+    const teamStrip = main?.querySelector(".plp-team-strip");
+    const communityIntro = main?.querySelector(".plp-community-section .plp-public-eyebrow");
+    const logoToIntroGap =
+      teamStrip && communityIntro
+        ? communityIntro.getBoundingClientRect().top - teamStrip.getBoundingClientRect().bottom
+        : Number.POSITIVE_INFINITY;
+    const mapStats = Array.from(main?.querySelectorAll(".plp-map-stat") ?? []).map((element) => {
+      const rect = element.getBoundingClientRect();
+      const label = element.querySelector("span");
+      return {
+        width: rect.width,
+        labelWidth: label?.clientWidth ?? 0,
+        labelScrollWidth: label?.scrollWidth ?? Number.POSITIVE_INFINITY,
+      };
+    });
+    const sectionOverflows = Array.from(main?.querySelectorAll("section") ?? [])
+      .filter((section) => section.scrollWidth > section.clientWidth + 1)
+      .map((section) => section.className);
+    const faqTapTargets = Array.from(
+      main?.querySelectorAll(".plp-faq-row summary") ?? [],
+    ).map((element) => element.getBoundingClientRect().height);
+    const ctaButton = main?.querySelector(".plp-cta-actions .plp-public-button");
+    const ctaActions = main?.querySelector(".plp-cta-actions");
+
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      headlineLines,
+      heroActions,
+      logoToIntroGap,
+      mapStats,
+      sectionOverflows,
+      faqTapTargets,
+      ctaButtonWidth: ctaButton?.getBoundingClientRect().width ?? 0,
+      ctaActionsWidth: ctaActions?.getBoundingClientRect().width ?? 0,
+      footerWidth: main?.querySelector(".plp-public-footer")?.getBoundingClientRect().width ?? 0,
+    };
+  });
+
+  assert.equal(
+    layout.documentWidth,
+    width,
+    `${width}px homepage has horizontal page overflow (${layout.documentWidth}px)`,
+  );
+  assert.deepEqual(
+    layout.sectionOverflows,
+    [],
+    `${width}px homepage sections overflow their layout containers`,
+  );
+
+  if (width <= 767) {
+    assert.ok(layout.headlineLines <= 2, `${width}px hero headline wraps to ${layout.headlineLines} lines`);
+    assert.equal(layout.heroActions.length, 2, `${width}px hero CTA count changed`);
+    assert.ok(
+      layout.heroActions.every((action) => action.height >= 40 && action.width > 0 && action.insideHero),
+      `${width}px hero CTA is too small or outside the hero frame`,
+    );
+    assert.ok(layout.logoToIntroGap <= 72, `${width}px gap after the team strip is excessive`);
+    assert.equal(layout.mapStats.length, 3, `${width}px map stats count changed`);
+    const statWidths = layout.mapStats.map((stat) => stat.width);
+    assert.ok(
+      Math.max(...statWidths) - Math.min(...statWidths) <= 2,
+      `${width}px map stats are not three equal columns`,
+    );
+    assert.ok(
+      layout.mapStats.every((stat) => stat.labelScrollWidth <= stat.labelWidth + 1),
+      `${width}px map stat label overflows its column`,
+    );
+    assert.ok(
+      layout.faqTapTargets.length > 0 && Math.min(...layout.faqTapTargets) >= 56,
+      `${width}px FAQ tap targets are too short`,
+    );
+    assert.ok(layout.ctaButtonWidth > 0 && layout.ctaButtonWidth <= layout.ctaActionsWidth + 1);
+    assert.ok(layout.footerWidth > 0 && layout.footerWidth <= width);
+  }
+
+  console.log(`✅ homepage layout ${width}px`);
+}
+
 async function main() {
   mkdirSync(baselineRoot, { recursive: true });
   let preview;
@@ -167,6 +276,10 @@ async function main() {
         throw new Error(`${name} visual diff ${((ratio || 0) * 100).toFixed(3)}% exceeds ${(contract.visual.maxChangedPixelRatio * 100).toFixed(3)}%`);
       }
       console.log(`✅ ${name} visual diff ${((ratio || 0) * 100).toFixed(3)}%`);
+    }
+
+    for (const width of [360, 390, 430, 768, 1280, 1440]) {
+      await checkResponsiveLayout(page, width);
     }
   } finally {
     await browser.close();

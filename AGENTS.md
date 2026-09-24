@@ -139,3 +139,8 @@ Community showcase upload rules:
 - Mobile avatar centering is validated against the actual containing block, not inferred from text alignment.
 - Desktop profile layout changes use structural grid/container rules rather than one-off positional patches.
 - Authenticated responsive UI is validated on mobile and desktop before being declared complete.
+
+## 10. Public homepage responsive rules
+
+- Homepage mobile fixes preserve the approved desktop visual baseline.
+- Responsive homepage fixes use structural layout rules instead of negative-offset patches.
