@@ -4,13 +4,28 @@ const MAX_COMMUNITY_IMAGE_BYTES = 5 * 1024 * 1024;
 
 type UploadFetcher = (url: string, init: RequestInit) => Promise<Response>;
 
+export type CommunityImageUploadProgressStage =
+  | "UPLOAD_URL_REQUESTED"
+  | "UPLOAD_URL_RECEIVED"
+  | "UPLOAD_URL_FAILED"
+  | "STORAGE_UPLOAD_STARTED"
+  | "STORAGE_UPLOAD_SUCCESS"
+  | "STORAGE_UPLOAD_FAILED"
+  | "STORAGE_ID_RECEIVED";
+type UploadProgress = (stage: CommunityImageUploadProgressStage, error?: unknown) => void;
+
 export function logCommunityImageUploadStep(
   step: string,
   result: "PASS" | "FAIL",
   code: string,
   message?: string,
 ): void {
-  const suffix = message ? ` message=${message}` : "";
+  const safeMessage = message
+    ?.replace(/https?:\/\/\S+/gi, "[URL redacted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/(adminToken|token|secret|key)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[token redacted]");
+  const suffix = safeMessage ? ` message=${safeMessage}` : "";
   const log = result === "FAIL" ? console.error : console.info;
   log(`[community-image] ${step} ${result} code=${code}${suffix}`);
 }
@@ -19,6 +34,7 @@ export async function uploadCommunityImage(
   file: File,
   requestUploadUrl: () => Promise<unknown>,
   fetcher: UploadFetcher = (url, init) => fetch(url, init),
+  onProgress?: UploadProgress,
 ): Promise<string> {
   if (!file.type.startsWith("image/")) {
     logCommunityImageUploadStep(
@@ -41,9 +57,11 @@ export async function uploadCommunityImage(
   logCommunityImageUploadStep("validation", "PASS", "IMAGE_FILE_VALID");
 
   let uploadUrl: unknown;
+  onProgress?.("UPLOAD_URL_REQUESTED");
   try {
     uploadUrl = await requestUploadUrl();
   } catch (error) {
+    onProgress?.("UPLOAD_URL_FAILED", error);
     logCommunityImageUploadStep(
       "signed-upload-request",
       "FAIL",
@@ -53,6 +71,7 @@ export async function uploadCommunityImage(
     throw error;
   }
   if (typeof uploadUrl !== "string" || uploadUrl.length === 0) {
+    onProgress?.("UPLOAD_URL_FAILED");
     logCommunityImageUploadStep(
       "signed-upload-request",
       "FAIL",
@@ -61,9 +80,11 @@ export async function uploadCommunityImage(
     );
     throw new Error("Upload URL gambar tidak tersedia.");
   }
+  onProgress?.("UPLOAD_URL_RECEIVED");
   logCommunityImageUploadStep("signed-upload-request", "PASS", "SIGNED_UPLOAD_URL_RECEIVED");
 
   let response: Response;
+  onProgress?.("STORAGE_UPLOAD_STARTED");
   try {
     response = await fetcher(uploadUrl, {
       method: "POST",
@@ -71,6 +92,7 @@ export async function uploadCommunityImage(
       body: file,
     });
   } catch (error) {
+    onProgress?.("STORAGE_UPLOAD_FAILED", error);
     logCommunityImageUploadStep(
       "storage-upload",
       "FAIL",
@@ -80,6 +102,7 @@ export async function uploadCommunityImage(
     throw error;
   }
   if (!response.ok) {
+    onProgress?.("STORAGE_UPLOAD_FAILED");
     logCommunityImageUploadStep(
       "storage-upload",
       "FAIL",
@@ -88,12 +111,14 @@ export async function uploadCommunityImage(
     );
     throw new Error("Upload gambar gagal.");
   }
+  onProgress?.("STORAGE_UPLOAD_SUCCESS");
   logCommunityImageUploadStep("storage-upload", "PASS", "STORAGE_UPLOAD_HTTP_2XX");
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
+    onProgress?.("STORAGE_UPLOAD_FAILED");
     logCommunityImageUploadStep(
       "storage-response",
       "FAIL",
@@ -109,6 +134,7 @@ export async function uploadCommunityImage(
     typeof payload.storageId !== "string" ||
     payload.storageId.length === 0
   ) {
+    onProgress?.("STORAGE_UPLOAD_FAILED");
     logCommunityImageUploadStep(
       "storage-response",
       "FAIL",
@@ -117,6 +143,7 @@ export async function uploadCommunityImage(
     );
     throw new Error("Storage ID upload tidak tersedia.");
   }
+  onProgress?.("STORAGE_ID_RECEIVED");
   logCommunityImageUploadStep("storage-response", "PASS", "STORAGE_ID_RECEIVED");
   return payload.storageId;
 }

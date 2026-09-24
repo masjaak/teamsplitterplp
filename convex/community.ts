@@ -58,6 +58,7 @@ type AdminUpcomingEventSlide = UpcomingEventSlideResolved & {
 
 type AdminChampionShowcaseSlide = ChampionShowcaseSlideResolved & {
   warning: string | null;
+  hasImageStorageId: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -414,7 +415,7 @@ async function resolveChampionShowcaseSlides(
           : !built.isActive
             ? "Showcase nonaktif."
             : null;
-      return { ...built, warning };
+      return { ...built, hasImageStorageId: Boolean(slide.imageStorageId), warning };
     }),
   );
   return sortSlidesByOrder(resolved);

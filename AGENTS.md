@@ -126,6 +126,10 @@ Community showcase upload rules:
 
 - New-record and existing-record flows must be tested independently when their persistence paths differ.
 - Image upload is only considered working after upload → save → refresh → readback passes.
+- Authenticated production state is authoritative when debugging admin-only features.
+- When local upload tests pass but production fails, instrument the real boundary instead of repeating static audits.
+- Champion Showcase entries support one desktop image and one optional mobile image unless the product model is explicitly expanded.
+- Remove temporary diagnostics after the production failure is proven and fixed.
 - Do not declare ACTIVE_WORKING from test coverage alone when the user still reproduces the production bug.
 - Fix production bugs at the first proven failing boundary and avoid touching unrelated green code.
 

@@ -47,13 +47,16 @@ describe("Community Settings image lifecycle", () => {
       imageUrl: expect.any(String),
       isActive: true,
       hasImage: true,
+      hasImageStorageId: true,
       willAppearOnHomepage: true,
     });
-    await expect(t.query(api.community.getCommunitySettings, {})).resolves.toMatchObject({
+    const publicSettings = await t.query(api.community.getCommunitySettings, {});
+    expect(publicSettings).toMatchObject({
       championShowcases: [
         expect.objectContaining({ id: created.id, imageUrl: expect.any(String) }),
       ],
     });
+    expect(publicSettings.championShowcases[0]).not.toHaveProperty("hasImageStorageId");
     await expect(
       t.run(async (ctx) => {
         const row = await ctx.db.query("communitySettings").first();
@@ -81,6 +84,47 @@ describe("Community Settings image lifecycle", () => {
     await expect(t.run((ctx) => ctx.storage.getUrl(imageA))).resolves.toBeNull();
   });
 
+  it("updates only the Season 3 stable ID when its desktop banner is uploaded", async () => {
+    const t = createTest();
+    const adminToken = await t.run((ctx) =>
+      createTestAdmin(ctx, "community-image-wrong-row", ["community_settings"]),
+    );
+    const season1 = await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+      adminToken,
+      seasonLabel: "Season 1",
+      championTeamName: "Season 1 Winner",
+    });
+    const season2 = await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+      adminToken,
+      seasonLabel: "Season 2",
+      championTeamName: "Season 2 Winner",
+    });
+    const season3 = await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+      adminToken,
+      seasonLabel: "Season 3",
+      championTeamName: "Season 3 Winner",
+    });
+    const image = await storeImage(t, "season-3-banner");
+
+    await t.mutation(anyApi.community.updateChampionShowcaseSlide, {
+      adminToken,
+      id: season3.id,
+      imageStorageId: image,
+    });
+
+    const readback = await t.query(anyApi.community.getAdminCommunitySettings, { adminToken });
+    expect(readback.championShowcases.find((slide) => slide.id === season3.id)).toMatchObject({
+      hasImageStorageId: true,
+      imageUrl: expect.any(String),
+    });
+    expect(
+      readback.championShowcases.find((slide) => slide.id === season1.id)?.hasImageStorageId,
+    ).toBe(false);
+    expect(
+      readback.championShowcases.find((slide) => slide.id === season2.id)?.hasImageStorageId,
+    ).toBe(false);
+  });
+
   it("does not issue a storage upload URL to an admin without community_settings", async () => {
     const t = createTest();
     const adminToken = await t.run((ctx) => createTestAdmin(ctx, "community-no-access", []));
@@ -100,5 +144,22 @@ describe("Community Settings image lifecycle", () => {
     await expect(
       t.mutation(anyApi.community.generateCommunityImageUploadUrl, { adminToken }),
     ).resolves.toEqual(expect.any(String));
+    const slide = await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+      adminToken,
+      seasonLabel: "Season 3",
+      championTeamName: "Season 3 Winner",
+    });
+    const image = await storeImage(t, "superadmin-season-3-banner");
+    await expect(
+      t.mutation(anyApi.community.updateChampionShowcaseSlide, {
+        adminToken,
+        id: slide.id,
+        imageStorageId: image,
+      }),
+    ).resolves.toMatchObject({ ok: true });
+    const readback = await t.query(anyApi.community.getAdminCommunitySettings, { adminToken });
+    expect(readback.championShowcases.find((row) => row.id === slide.id)?.hasImageStorageId).toBe(
+      true,
+    );
   });
 });

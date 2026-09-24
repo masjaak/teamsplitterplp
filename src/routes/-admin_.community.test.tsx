@@ -13,6 +13,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("convex/react", () => ({
+  useConvex: () => ({ query: vi.fn() }),
   useQuery: (...args: unknown[]) => useQueryMock(...args),
 }));
 
@@ -80,14 +81,18 @@ import {
 
 beforeEach(() => {
   useQueryMock.mockReset();
-  useAdminMutationMock.mockClear();
+  useAdminMutationMock.mockReset();
+  useAdminMutationMock.mockImplementation(() => vi.fn(async () => ({ ok: true })));
 });
 
 afterEach(() => cleanup());
 
-function renderCommunityForm(settings: unknown) {
+function renderCommunityForm(
+  settings: unknown,
+  props: { diagnosticsEnabled?: boolean; adminRole?: string; canCommunitySettings?: boolean } = {},
+) {
   useQueryMock.mockReturnValue(settings);
-  return renderToStaticMarkup(React.createElement(CommunityForm));
+  return renderToStaticMarkup(React.createElement(CommunityForm, props));
 }
 
 describe("CommunityForm safety", () => {
@@ -144,6 +149,76 @@ describe("CommunityForm safety", () => {
     expect(html).toContain("Belum ada champion showcase slide.");
   });
 
+  it("shows Season 3 upload diagnostics only for Superadmin", () => {
+    const settings = {
+      heroImageUrl: null,
+      introText: null,
+      sosmedLinks: [],
+      adminWhatsappNumber: null,
+      championPhotoUrl: null,
+      championTeamName: null,
+      championCaption: null,
+      upcomingEvents: [],
+      championShowcases: [
+        {
+          id: "champion-season-3",
+          seasonLabel: "Season 3",
+          title: "",
+          subtitle: null,
+          championTeamName: "Season 3 Winner",
+          imageUrl: null,
+          mobileImageUrl: null,
+          ctaLabel: null,
+          ctaHref: null,
+          isActive: true,
+          sortOrder: 3,
+          hasImage: false,
+          hasImageStorageId: false,
+          willAppearOnHomepage: false,
+          warning: null,
+          updatedAt: 7,
+        },
+      ],
+    };
+
+    const superadminHtml = renderCommunityForm(settings, {
+      diagnosticsEnabled: true,
+      adminRole: "superadmin",
+      canCommunitySettings: true,
+    });
+    expect(superadminHtml).toContain("Season 3 Banner upload diagnostic");
+    expect(superadminHtml).toContain("champion-season-3");
+    expect(superadminHtml).toContain("imageStorageId exists: NO");
+
+    const adminHtml = renderCommunityForm(settings, {
+      diagnosticsEnabled: false,
+      adminRole: "admin",
+      canCommunitySettings: true,
+    });
+    expect(adminHtml).not.toContain("Season 3 Banner upload diagnostic");
+  });
+
+  it("creates one missing Season 3 record and captures its stable ID", async () => {
+    useQueryMock.mockReturnValue({ championShowcases: [] });
+    const create = vi.fn(async () => ({ id: "created-season-3", ok: true }));
+    useAdminMutationMock.mockImplementation((reference) =>
+      reference === "community:createChampionShowcaseSlide"
+        ? create
+        : vi.fn(async () => ({ ok: true })),
+    );
+    const props = {
+      diagnosticsEnabled: true,
+      adminRole: "superadmin",
+      canCommunitySettings: true,
+    };
+    const { rerender } = render(<CommunityForm {...props} />);
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText("Stable ID: created-season-3")).toBeTruthy());
+    rerender(<CommunityForm {...props} />);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  });
+
   it("does not expose the editor to an active admin without community_settings", () => {
     useQueryMock.mockReturnValue({ role: "admin", status: "active", permissions: [] });
     const html = renderToStaticMarkup(
@@ -186,6 +261,7 @@ describe("new champion showcase image persistence", () => {
     isActive: false,
     sortOrder: 1,
     hasImage: false,
+    hasImageStorageId: false,
     willAppearOnHomepage: false,
     warning: null,
     updatedAt: 1,
@@ -214,7 +290,7 @@ describe("new champion showcase image persistence", () => {
     const image = new File(["image-a"], "image-a.png", { type: "image/png" });
 
     fireEvent.change(screen.getByLabelText("Banner"), { target: { files: [image] } });
-    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(image, "desktop"));
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(image, "desktop", slide.updatedAt));
 
     fireEvent.change(screen.getByLabelText("Champion Team"), {
       target: { value: "Season 3 Winner" },
@@ -228,6 +304,28 @@ describe("new champion showcase image persistence", () => {
         imageStorageId: "storageId-A",
       }),
     );
+  });
+
+  it("reports the selected File and exact showcase stable ID from Banner onChange", () => {
+    const onFileSelected = vi.fn();
+    const file = new File(["image-a"], "image-a.png", { type: "image/png" });
+    render(
+      <ChampionShowcaseSlideEditor
+        slide={slide}
+        isFirst
+        isLast
+        onSave={vi.fn(async () => ({ ok: true }))}
+        onDelete={vi.fn(async () => ({ ok: true }))}
+        onUpload={vi.fn(async () => "storageId-A")}
+        onToggle={vi.fn(async () => ({ ok: true }))}
+        onMove={vi.fn(async () => ({ ok: true }))}
+        onFileSelected={onFileSelected}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Banner"), { target: { files: [file] } });
+
+    expect(onFileSelected).toHaveBeenCalledWith(file, slide.id, false, slide.updatedAt);
   });
 
   it("sends the replacement storage ID in the save payload", async () => {
@@ -253,9 +351,9 @@ describe("new champion showcase image persistence", () => {
     const banner = screen.getByLabelText("Banner");
 
     fireEvent.change(banner, { target: { files: [imageA] } });
-    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageA, "desktop"));
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageA, "desktop", slide.updatedAt));
     fireEvent.change(banner, { target: { files: [imageB] } });
-    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageB, "desktop"));
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(imageB, "desktop", slide.updatedAt));
     fireEvent.click(screen.getByRole("button", { name: "Simpan Showcase" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
