@@ -133,6 +133,9 @@ Community showcase upload rules:
 
 - Registration is healthy only after submit → persistence → destination render passes end-to-end.
 - Expected registration/profile errors stay local to the form; they must not fall through to the global route error boundary.
-- Responsive profile fixes preserve desktop behavior and profile business logic.
+- Responsive profile fixes preserve desktop behavior, profile business logic, and data contracts.
 - Canonical enum values and human-facing labels are separate concerns; presentation fixes must not silently mutate stored enums.
 - Bug-fix tasks modify only the first proven failing boundary and directly required dependencies.
+- Mobile avatar centering is validated against the actual containing block, not inferred from text alignment.
+- Desktop profile layout changes use structural grid/container rules rather than one-off positional patches.
+- Authenticated responsive UI is validated on mobile and desktop before being declared complete.

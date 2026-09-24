@@ -259,7 +259,7 @@ function ProfilePage() {
             </div>
           </button>
 
-          <header className="min-w-0 text-center">
+          <header className="profile-v2-identity-copy min-w-0 text-center">
             <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{nickDisplay}</h1>
             <p className="mt-1 min-w-0 break-words text-xs text-[var(--ink-muted)] sm:text-sm">
               Nomor WhatsApp Grup: {profile.whatsappName ?? "-"}
@@ -269,8 +269,20 @@ function ProfilePage() {
             </p>
           </header>
 
+          {!editing ? (
+            <div className="profile-v2-actions">
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="soft-button-secondary inline-flex w-full items-center justify-center gap-2"
+              >
+                <Pencil className="h-4 w-4" /> Edit profil
+              </button>
+            </div>
+          ) : null}
+
           {/* Stat row inside the card, compact pills */}
-          <div className="mt-5 grid grid-cols-3 gap-2">
+          <div className="profile-v2-stats mt-5 grid grid-cols-3 gap-2">
             <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "-"} tone="amber" />
             <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "-"} tone="emerald" />
             <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
@@ -502,14 +514,6 @@ function ProfilePage() {
                   }
                 />
                 <Row label="Notification" value={profile.allowNotifications ? "On" : "Off"} />
-
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="soft-button-secondary mt-2 inline-flex w-full items-center justify-center gap-2"
-                >
-                  <Pencil className="h-4 w-4" /> Edit profil
-                </button>
               </div>
             )}
           </div>
