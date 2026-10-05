@@ -186,3 +186,29 @@ production build PASS for `mellow-ermine-742`. Frontend asset hashes match the
 preceding structural build, preserving its browser route/public visual evidence
 for this backend-only correction. Production Convex has not been deployed as
 part of this checkpoint.
+
+## Announcements frontend checkpoint
+
+The 738-line route is now a 36-line auth/composition shell. The composer and
+audience/history subscriptions remain together in `AnnouncementsPanel` (422
+lines), keyed lazy delivery rows in `AnnouncementHistoryItem` (210 lines), and
+contracts in `types.ts` (67 lines). This preserves mounted state, separate
+test/broadcast idempotency refs, upload storage ID handling, stale request
+cancellation and local detail retries. Independent AST/body comparison confirms
+unchanged handlers and JSX; the frontend Convex reference multiset is unchanged.
+
+Pre-change baseline: 71 focused tests PASS. After extraction: 81 focused tests
+PASS, including the new route-size/domain-boundary gate. Full suite: **313 files
+/ 3,554 tests PASS**. Typecheck and all 180 frontend `anyApi` plus 18 Landing
+generated API references PASS; production build for `mellow-ermine-742` PASS;
+29 stable routes and public artifact contract (166 files) PASS. Browser route
+smoke reports clean public/admin hydration, with the same four localhost Clerk
+auth callback/app launch failures; it exits 1 and is not a full release pass.
+Public visual regression PASS with unchanged baselines: desktop 0.045%, mobile
+0.000% and six widths (360/390/430/768/1280/1440). The smoke is anonymous and
+cannot prove authenticated composer/upload behavior.
+
+General admin guards on private Announcements read/upload/history/delete
+endpoints remain recorded for a separate capability correction. Broadcast and
+self-test already enforce `announcements` via canonical internal notification
+creation. No production deployment or data mutation occurred.

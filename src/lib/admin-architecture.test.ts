@@ -26,6 +26,25 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("keeps Announcements composition thin and workflows within their own domain", () => {
+    const route = readFileSync("src/routes/admin_.announcements.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain("@/features/admin/announcements/AnnouncementsPanel");
+    for (const path of [
+      "src/features/admin/announcements/AnnouncementsPanel.tsx",
+      "src/features/admin/announcements/AnnouncementHistoryItem.tsx",
+      "src/features/admin/announcements/types.ts",
+    ]) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!announcements\/|shared\/)/,
+        );
+      }
+    }
+  });
+
   it("keeps the compatibility route shell thin and preserves its public imports", () => {
     const facade = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
     expect(facade.split("\n").length).toBeLessThanOrEqual(250);

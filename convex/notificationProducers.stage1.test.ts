@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 const pushActions = readFileSync("convex/pushActions.ts", "utf8");
 const notificationActions = readFileSync("convex/notificationActions.ts", "utf8");
 const attendanceActions = readFileSync("convex/attendanceActions.ts", "utf8");
-const adminAnnouncements = readFileSync("src/routes/admin_.announcements.tsx", "utf8");
+const adminAnnouncements = [
+  "src/features/admin/announcements/AnnouncementsPanel.tsx",
+  "src/features/admin/announcements/types.ts",
+].map((path) => readFileSync(path, "utf8")).join("\n");
 
 function exportedSection(source: string, name: string, nextMarker?: string) {
   const start = source.indexOf(`export const ${name}`);

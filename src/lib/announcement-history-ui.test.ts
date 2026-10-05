@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync("src/routes/admin_.announcements.tsx", "utf8");
+const source = [
+  "src/features/admin/announcements/AnnouncementsPanel.tsx",
+  "src/features/admin/announcements/AnnouncementHistoryItem.tsx",
+].map((path) => readFileSync(path, "utf8")).join("\n");
 
 describe("announcement history mobile and accessibility contract", () => {
   it("keeps history bounded, lazy, locally retryable, and mobile-safe", () => {
