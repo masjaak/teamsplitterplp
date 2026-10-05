@@ -11,6 +11,9 @@ canonical routes, active aliases, and nested paths before mounting page content;
 backend endpoint must enforce the same capability. Routes such as Admin Inbox can instead use
 an explicit ownership policy. Shared shell subscriptions must wait for resolved domain
 capability; the review pending count is private to `review_approval`.
+Review moderation rows, counts and filters derive from the reactive query. A mutation
+acknowledgment is validated before success feedback; it must not install a permanent
+local override that can mask later hide/reject/block readback.
 Convex public module/function paths are compatibility contracts: extract plain internal
 handlers, retain registrations, validators, auth and public names at original entrypoints.
 Internal logic must not import the public facade.

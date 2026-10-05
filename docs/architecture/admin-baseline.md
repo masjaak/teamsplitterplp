@@ -353,3 +353,33 @@ routes (29/29), and unchanged public visuals PASS: desktop 0.045%, mobile
 routes hydrate runtime-clean. Browser smoke still exits 1 for the same four
 Clerk localhost-origin auth callback/app launch cases. No authenticated
 moderation, production upload or deployment proof is inferred from this smoke.
+
+## Review Approval canonical state checkpoint
+
+Five red mounted-workflow/UI regressions proved permanent local status overrides
+masked Hide, external rejection/blocking, and later canonical row changes, and
+offered Approve on blocked rows. Counts and filters now use the reactive query
+directly; the unnecessary override state/helper/type is removed. The installed
+Convex client's successful mutation promise waits for its committed query
+timestamp (`request_manager.ts`), so no second synchronization mechanism is needed.
+Mutation acknowledgment validation, error handling and feedback remain intact.
+Blocked Approve now matches the existing backend rejection; other actions and
+all backend review transitions are unchanged.
+
+Nine regressions cover query-before-ack timing, Hide/Show, external rejection/
+block, subsequent canonical snapshots, invalid acknowledgment and four action
+states. The subsequent snapshot fixture checks frontend projection only; it
+does not establish a backend unblock-to-pending transition. Authorized integration
+tests also verify approval of a blocked reviewer is rejected with unchanged
+readback. Focused suite: **6 files / 67 tests PASS**. The former source assertion
+requiring `applyReviewStatusOverride` was replaced because it enforced the proven
+defect; review-ID and acknowledgment assertions remain. No schema/API/production
+changes. Pending-target semantics, unknown payload actions and patch-then-throw
+branches remain separate audit findings; no unproven business rule was introduced.
+Full validation: **317 files / 3,591 tests PASS**; typecheck and all Convex
+contracts PASS; production build (`mellow-ermine-742`), public artifact (166
+files) and stable routes (29/29) PASS. Public visuals retain desktop 0.045%,
+mobile 0.000% and six passing widths with unchanged baselines. Independent
+review found no blockers. All covered admin/public route boundaries hydrate
+cleanly; smoke exits 1 for the same four localhost Clerk callback/app-launch
+cases. This does not claim authenticated production moderation or a release pass.

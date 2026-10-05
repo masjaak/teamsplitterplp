@@ -35,19 +35,4 @@ export type ReviewMutationResult = {
   affectedReviewIds?: string[];
 };
 
-export type ReviewStatusOverride = Partial<
-  Pick<
-    PublicReviewAdminRow,
-    | "status"
-    | "adminStatus"
-    | "isVisible"
-    | "active"
-    | "securityFlagged"
-    | "securityReason"
-    | "rejectedReason"
-    | "blockedReason"
-    | "updatedAt"
-  >
->;
-
 export type ReviewStatusMutationTarget = "pending" | "approved" | "rejected" | "security_flagged";

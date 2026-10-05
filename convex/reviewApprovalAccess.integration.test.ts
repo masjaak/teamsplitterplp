@@ -65,6 +65,9 @@ describe("Review Approval capability parity", () => {
     expect(blocked.affectedReviewIds.sort()).toEqual([...reviewIds].sort());
     const rows = await t.query(api.publicReviews.listForAdmin, { adminToken });
     expect(rows.every((row) => row.adminStatus === "blocked")).toBe(true);
+    await expect(t.mutation(api.publicReviews.setStatus, { adminToken, reviewId, status: "approved" }))
+      .rejects.toThrow("User ini sedang diblokir.");
+    await expect(t.query(api.publicReviews.listForAdmin, { adminToken })).resolves.toEqual(rows);
     await expect(t.query(api.publicReviews.listApproved, {})).resolves.toEqual([]);
   });
 });

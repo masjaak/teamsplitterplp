@@ -455,6 +455,8 @@ describe("review block flow contracts", () => {
     expect(handler).not.toContain("clerkUserId");
     expect(handler).toContain("result.reviewId !== reviewId");
     expect(handler).toContain("result.adminStatus !== status");
-    expect(handler).toContain("applyReviewStatusOverride([reviewId], status)");
+    // Persistent overrides masked reactive hide/reject/block readback.
+    // Mounted workflow regressions own query-to-presentation parity.
+    expect(source).not.toContain("reviewOverrides");
   });
 });

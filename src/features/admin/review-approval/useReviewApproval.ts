@@ -12,7 +12,6 @@ import {
 import type {
   PublicReviewAdminRow,
   ReviewMutationResult,
-  ReviewStatusOverride,
   ReviewStatusMutationTarget,
 } from "./types";
 
@@ -26,69 +25,16 @@ export function useReviewApproval(adminToken: string | null, enabled: boolean) {
   const setReviewRoleLabel = useMutation(anyApi.publicReviews.setRoleLabel);
   const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
   const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminStatus | "all">("all");
-  const [reviewOverrides, setReviewOverrides] = useState<Record<string, ReviewStatusOverride>>({});
-
-  const effectiveReviews = useMemo(() => {
-    return (reviews ?? []).map((review) => {
-      const reviewId = review.reviewId ?? review.id ?? review._id;
-      const override = reviewOverrides[reviewId];
-      return override ? { ...review, ...override } : review;
-    });
-  }, [reviewOverrides, reviews]);
-
   const reviewCounts = useMemo(() => {
-    return countAdminReviews(effectiveReviews);
-  }, [effectiveReviews]);
+    return countAdminReviews(reviews ?? []);
+  }, [reviews]);
 
   const sortedReviews = useMemo(() => {
-    return filterAdminReviews(effectiveReviews, reviewFilter);
-  }, [effectiveReviews, reviewFilter]);
+    return filterAdminReviews(reviews ?? [], reviewFilter);
+  }, [reviews, reviewFilter]);
 
   function getReviewId(review: PublicReviewAdminRow) {
     return review.reviewId ?? review.id ?? review._id;
-  }
-
-  function applyReviewStatusOverride(
-    reviewIds: readonly string[],
-    adminStatus: PublicReviewAdminStatus,
-  ) {
-    const now = Date.now();
-    setReviewOverrides((current) => {
-      const next = { ...current };
-      for (const reviewId of reviewIds) {
-        next[reviewId] = {
-          ...next[reviewId],
-          adminStatus,
-          status: adminStatus,
-          updatedAt: now,
-          ...(adminStatus === "approved"
-            ? {
-                isVisible: true,
-                active: true,
-                securityFlagged: false,
-                securityReason: undefined,
-                rejectedReason: undefined,
-                blockedReason: undefined,
-              }
-            : {}),
-          ...(adminStatus === "rejected"
-            ? {
-                isVisible: false,
-                active: false,
-                rejectedReason: next[reviewId]?.rejectedReason ?? "Rejected by moderation.",
-              }
-            : {}),
-          ...(adminStatus === "blocked"
-            ? {
-                isVisible: false,
-                active: false,
-                blockedReason: next[reviewId]?.blockedReason ?? "Blocked by moderation.",
-              }
-            : {}),
-        };
-      }
-      return next;
-    });
   }
 
   function logReviewActionError(
@@ -137,7 +83,6 @@ export function useReviewApproval(adminToken: string | null, enabled: boolean) {
       if (result.ok !== true || result.reviewId !== reviewId || result.adminStatus !== status) {
         throw new Error("Mutation selesai tapi status review tidak berubah.");
       }
-      applyReviewStatusOverride([reviewId], status);
       toast.success(status === "approved" ? "Review di-approve." : "Status review diubah.");
     } catch (err) {
       logReviewActionError("publicReviews.setStatus", { reviewId, status }, err);
@@ -198,9 +143,6 @@ export function useReviewApproval(adminToken: string | null, enabled: boolean) {
           !result.affectedReviewIds?.includes(reviewId))
       ) {
         throw new Error("Mutation selesai tapi review belum masuk status blocked.");
-      }
-      if (moderationStatus === "blocked") {
-        applyReviewStatusOverride(result.affectedReviewIds ?? [reviewId], "blocked");
       }
       toast.success(
         moderationStatus === "blocked"
