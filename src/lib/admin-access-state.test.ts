@@ -10,7 +10,14 @@ import {
 } from "./admin-access-state";
 
 const adminRouteSource = readFileSync("src/routes/admin_.admins.tsx", "utf8");
-const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+const adminNavSource = [
+  "src/features/admin/shared/shell/AdminShell.tsx",
+  "src/features/admin/shared/shell/AdminHeader.tsx",
+  "src/features/admin/shared/shell/AdminSidebar.tsx",
+  "src/features/admin/shared/shell/AdminSearch.tsx",
+  "src/features/admin/shared/shell/AdminNotifications.tsx",
+  "src/components/admin/AdminNav.tsx",
+].map((path) => readFileSync(path, "utf8")).join("\n");
 
 const access = (overrides: Partial<AdminAccessSnapshot>): AdminAccessSnapshot => ({
   role: null,

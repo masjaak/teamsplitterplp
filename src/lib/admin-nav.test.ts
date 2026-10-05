@@ -7,7 +7,14 @@ import {
   resolveAdminNavHref,
 } from "./admin-nav";
 
-const adminNavSource = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+const adminNavSource = [
+  "src/features/admin/shared/shell/AdminShell.tsx",
+  "src/features/admin/shared/shell/AdminHeader.tsx",
+  "src/features/admin/shared/shell/AdminSidebar.tsx",
+  "src/features/admin/shared/shell/AdminSearch.tsx",
+  "src/features/admin/shared/shell/AdminNotifications.tsx",
+  "src/components/admin/AdminNav.tsx",
+].map((path) => readFileSync(path, "utf8")).join("\n");
 const adminInboxRouteSource = readFileSync("src/routes/admin_.inbox.tsx", "utf8");
 const reviewApprovalRouteSource = readFileSync("src/routes/admin_.review-approval.tsx", "utf8");
 
@@ -168,6 +175,10 @@ describe("Admin header notification contract", () => {
     const shell = adminNavSource.slice(
       adminNavSource.indexOf("export function AdminShell"),
       adminNavSource.indexOf("export function AdminNav"),
+    );
+    expect(adminNavSource.indexOf("export function AdminShell")).toBeGreaterThanOrEqual(0);
+    expect(adminNavSource.indexOf("export function AdminNav")).toBeGreaterThan(
+      adminNavSource.indexOf("export function AdminShell"),
     );
     expect(shell).not.toContain("useAdminNotificationCounts(currentPath)");
     expect(adminNavSource).toContain("<AdminNotificationDataBridge");

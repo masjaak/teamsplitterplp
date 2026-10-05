@@ -11,6 +11,11 @@ export const CRITICAL_CONVEX_MODULES = new Set([
 
 export const LANDING_ASSET_MIGRATED_FILES = [
   "src/components/admin/AdminNav.tsx",
+  "src/features/admin/shared/shell/AdminShell.tsx",
+  "src/features/admin/shared/shell/AdminHeader.tsx",
+  "src/features/admin/shared/shell/AdminSidebar.tsx",
+  "src/features/admin/shared/shell/AdminSearch.tsx",
+  "src/features/admin/shared/shell/AdminNotifications.tsx",
   "src/features/admin/landing/LandingContentAdminSection.tsx",
   "src/features/landing/LandingPage.tsx",
   "src/features/upcoming-events/UpcomingEventPage.tsx",
