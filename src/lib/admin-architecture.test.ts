@@ -129,4 +129,33 @@ describe("admin shell architecture", () => {
       }
     }
   });
+
+  it("keeps Landing Content routes thin and asset workflows bounded", () => {
+    for (const path of ["src/routes/admin_.landing-assets.tsx", "src/routes/admin_.review-approval.tsx"]) {
+      const route = readFileSync(path, "utf8");
+      expect(route.split("\n").length, path).toBeLessThanOrEqual(250);
+      expect(route).toContain("@/features/admin/landing/LandingContentRoutePanel");
+      expect(route).not.toContain('from "./admin_.');
+    }
+    const featureFiles = [
+      "src/features/admin/landing/LandingContentAdminSection.tsx",
+      "src/features/admin/landing/LandingContentRoutePanel.tsx",
+      "src/features/admin/landing/model.ts",
+      "src/features/admin/landing/components/AssetFields.tsx",
+      "src/features/admin/landing/components/LandingAssetEditor.tsx",
+      "src/features/admin/landing/components/LandingAssetsPanel.tsx",
+      "src/features/admin/landing/components/UpcomingEventAdminSection.tsx",
+      "src/features/admin/landing/components/UpcomingEventSlideEditor.tsx",
+    ];
+    for (const path of featureFiles) {
+      const source = readFileSync(path, "utf8");
+      const limit = path.endsWith("/LandingContentAdminSection.tsx") ? 700 : 500;
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!landing\/|shared\/)/,
+        );
+      }
+    }
+  });
 });

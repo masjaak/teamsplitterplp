@@ -145,3 +145,27 @@ Community image upload remains `ACTIVE_BROKEN`: this extraction does not prove
 the production file → storage → mutation → persistence → readback → refresh
 flow. The authenticated browser session was unavailable, so no production
 upload was attempted or claimed.
+
+## Landing Assets checkpoint
+
+`LandingContentAdminSection.tsx` was reduced from 1,586 to 606 lines by extracting
+asset grouping/upload parsing, image fields, static asset editing, upcoming slide
+editing/collection, and the asset panel. The largest extracted editor is 342 lines.
+The route's shared shell/error boundary now lives in `LandingContentRoutePanel`;
+Landing Assets and Review Approval route shells are 25 lines each. Review Approval's
+import moved with this shared dependency; its moderation behavior is still owned
+by the existing coordinator until its own checkpoint.
+
+Focused baseline: 57 tests PASS. After extraction: 66 focused tests PASS, including
+architecture bounds and upload response validation. Typecheck and Convex contracts
+PASS: all 180 frontend `anyApi` references and all 18 Landing Assets generated API
+references resolve.
+Full checkpoint validation: **312 files / 3,548 tests PASS**, production build
+PASS for `mellow-ermine-742`, 29 stable routes PASS, public artifact PASS (166
+files), and unchanged public visual baselines PASS (desktop 0.045%, mobile
+0.000%, six viewport widths). Browser smoke retains the four documented
+localhost Clerk origin failures on auth callback/app launch; no new source
+failure was reported. Independent AST comparison confirms all moved editors,
+helpers and shared route composition match their former implementations;
+frontend API references match the previous multiset. The cast/API contract
+scan covers every extracted module that belonged to the former coordinator.

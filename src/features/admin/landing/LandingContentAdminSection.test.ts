@@ -1,20 +1,30 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { groupLandingAssets, readUploadedStorageId, type LandingAssetRow } from "./model";
 
-const source = readFileSync(new URL("./LandingContentAdminSection.tsx", import.meta.url), "utf8");
+const source = [
+  "./LandingContentAdminSection.tsx",
+  "./model.ts",
+  "./components/LandingAssetsPanel.tsx",
+  "./components/LandingAssetEditor.tsx",
+  "./components/UpcomingEventAdminSection.tsx",
+  "./components/UpcomingEventSlideEditor.tsx",
+].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 
 describe("LandingContentAdminSection", () => {
   it("keeps Upcoming Event grouped between Hero and Community", () => {
-    const orderStart = source.indexOf("const LANDING_SECTION_ORDER");
-    expect(orderStart).toBeGreaterThan(-1);
+    const assets = ["Community", "Upcoming Event", "Hero"].map((section) => ({ section })) as LandingAssetRow[];
+    const groups = groupLandingAssets(assets);
+    expect(groups.map(({ section }) => section)).toEqual(["Hero", "Upcoming Event", "Community"]);
+    expect(groups[1].assets).toEqual([]);
+    expect(groupLandingAssets(undefined)).toEqual([]);
+  });
 
-    const heroIndex = source.indexOf('"Hero"', orderStart);
-    const upcomingIndex = source.indexOf('"Upcoming Event"', orderStart);
-    const communityIndex = source.indexOf('"Community"', orderStart);
-
-    expect(heroIndex).toBeGreaterThan(orderStart);
-    expect(upcomingIndex).toBeGreaterThan(heroIndex);
-    expect(communityIndex).toBeGreaterThan(upcomingIndex);
+  it("requires a nonempty storage ID from an upload response", () => {
+    expect(readUploadedStorageId({ storageId: "uploaded-image" })).toBe("uploaded-image");
+    for (const payload of [null, {}, { storageId: "" }, { storageId: 42 }]) {
+      expect(() => readUploadedStorageId(payload)).toThrow("Storage ID upload tidak tersedia.");
+    }
   });
 
   it("renders Upcoming Event as a dynamic collection with complete card actions", () => {

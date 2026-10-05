@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { getAdminToken } from "@/lib/admin-auth";
-import { LandingContentRoutePanel } from "./admin_.landing-assets";
+import { LandingContentRoutePanel } from "@/features/admin/landing/LandingContentRoutePanel";
 
 export const Route = createFileRoute("/admin_/review-approval")({
   head: () => ({ meta: [{ title: "Review Approval — Admin" }] }),

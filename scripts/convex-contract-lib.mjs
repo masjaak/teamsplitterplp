@@ -17,6 +17,12 @@ export const LANDING_ASSET_MIGRATED_FILES = [
   "src/features/admin/shared/shell/AdminSearch.tsx",
   "src/features/admin/shared/shell/AdminNotifications.tsx",
   "src/features/admin/landing/LandingContentAdminSection.tsx",
+  "src/features/admin/landing/model.ts",
+  "src/features/admin/landing/components/AssetFields.tsx",
+  "src/features/admin/landing/components/LandingAssetEditor.tsx",
+  "src/features/admin/landing/components/LandingAssetsPanel.tsx",
+  "src/features/admin/landing/components/UpcomingEventAdminSection.tsx",
+  "src/features/admin/landing/components/UpcomingEventSlideEditor.tsx",
   "src/features/landing/LandingPage.tsx",
   "src/features/upcoming-events/UpcomingEventPage.tsx",
 ];
