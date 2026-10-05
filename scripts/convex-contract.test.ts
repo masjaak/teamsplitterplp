@@ -4,12 +4,18 @@ import {
   collectLandingAssetGeneratedApiReferences,
   collectLandingAssetUnsafeCasts,
   collectCriticalAnyApiReferences,
+  collectAnyApiReferences,
   collectExportedFunctions,
   findMissingLandingAssetGeneratedReferences,
   findMissingReferences,
 } from "./convex-contract-lib.mjs";
 
 describe("critical Convex contract check", () => {
+  it("collects frontend Convex calls outside the curated critical-module list", () => {
+    expect(collectAnyApiReferences("anyApi.analytics.recordEvent; anyApi.auth.getCurrentAdmin"))
+      .toEqual(["analytics.recordEvent", "auth.getCurrentAdmin"]);
+  });
+
   it("reports a frontend function absent from its backend module", () => {
     const references = collectCriticalAnyApiReferences(
       "useQuery(anyApi.profiles.getMyProfile, {}); useMutation(anyApi.profiles.missingMutation);",

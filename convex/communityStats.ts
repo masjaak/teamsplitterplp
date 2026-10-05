@@ -10,7 +10,7 @@
 
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { buildLandingAssetStats } from "./landingAssetDefinitions";
 import { detectSuspiciousUserText } from "./lib/securityText";
 import { isActiveRoomStatus } from "./roomStatus";
@@ -150,7 +150,7 @@ export const getLiveCommunityStats = query({
 export const getAdminDashboardStats = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "dashboard");
 
     const signedUsers = await ctx.db
       .query("signedUsers")
@@ -326,7 +326,7 @@ export const getAdminDashboardStats = query({
 export const getAdminAnalyticsStats = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "dashboard");
     const now = Date.now();
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);

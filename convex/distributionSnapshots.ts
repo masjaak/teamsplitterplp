@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx, type MutationCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { toAdminDistributionSnapshot, toPublicDistributionSnapshot } from "./dataStrip";
 import {
   CENSUS_VERSION,
@@ -112,7 +112,7 @@ export const listAll = query({
 export const listAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "analytics");
     const [rows, census] = await Promise.all([
       ctx.db.query("distributionSnapshots").collect() as Promise<SnapshotRow[]>,
       getCanonicalCommunityCensus(ctx),
@@ -155,7 +155,7 @@ export const listAdmin = query({
 export const getLiveCensus = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "analytics");
     const census = await getCanonicalCommunityCensus(ctx);
     return censusSummary(census);
   },
@@ -340,7 +340,7 @@ export const generate = mutation({
     uploadedBy: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, name, uploadedBy }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "analytics");
     void uploadedBy; // actor is always server-derived from the admin session
     const now = Date.now();
     const census = await getCanonicalCommunityCensus(ctx, now);
@@ -421,7 +421,7 @@ export const generate = mutation({
 export const repairActiveSnapshotMembers = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "analytics");
     const active = await activeRows(ctx);
     if (active.length === 0) return { repaired: false, reason: "No active snapshot" };
 
@@ -454,7 +454,7 @@ export const repairActiveSnapshotMembers = mutation({
 export const publishGenerated = mutation({
   args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "analytics");
     const target = await ctx.db.get(id);
     if (!target) {
       throw new ConvexError("Snapshot draft tidak ditemukan.");
@@ -518,7 +518,7 @@ function parseSnapshotData(value: string | undefined): { cities: unknown[]; prov
 export const archive = mutation({
   args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "analytics");
     await ctx.db.patch(id, { status: "archived" });
     return null;
   },

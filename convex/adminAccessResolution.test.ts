@@ -92,6 +92,88 @@ describe("canonical admin access resolution", () => {
     ).rejects.toThrow("Akses admin ditolak.");
   });
 
+  it("requires the Dashboard capability for every dashboard data query", async () => {
+    const t = createTest();
+    const { adminId, now } = await seedAdmin(t, SESSION_TOKEN);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId,
+        role: "admin",
+        status: "active",
+        permissions: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    for (const reference of [
+      anyApi.tournaments.dashboardSummary,
+      anyApi.communityStats.getAdminDashboardStats,
+      anyApi.communityStats.getAdminAnalyticsStats,
+    ]) {
+      await expect(t.query(reference, { adminToken: SESSION_TOKEN })).rejects.toThrow("dashboard");
+    }
+  });
+
+  it("requires Analytics access for private snapshots and snapshot administration", async () => {
+    const t = createTest();
+    const { adminId, now } = await seedAdmin(t, SESSION_TOKEN);
+    const snapshotId = await t.run(async (ctx) => {
+      await ctx.db.insert("adminAccess", {
+        clerkUserId: "",
+        adminId,
+        role: "admin",
+        status: "active",
+        permissions: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      return await ctx.db.insert("distributionSnapshots", {
+        name: "Test draft",
+        status: "draft",
+        uploadedBy: "Test",
+        uploadedAt: now,
+        totalMembers: 0,
+        totalCities: 0,
+        totalProvinces: 0,
+        coverage: 0,
+        data: "{}",
+        createdAt: now,
+      });
+    });
+
+    await expect(
+      t.query(anyApi.distributionSnapshots.listAdmin, { adminToken: SESSION_TOKEN }),
+    ).rejects.toThrow("analytics");
+    await expect(
+      t.query(anyApi.distributionSnapshots.getLiveCensus, { adminToken: SESSION_TOKEN }),
+    ).rejects.toThrow("analytics");
+    await expect(
+      t.mutation(anyApi.distributionSnapshots.generate, {
+        adminToken: SESSION_TOKEN,
+        name: "Unauthorized draft",
+      }),
+    ).rejects.toThrow("analytics");
+    await expect(
+      t.mutation(anyApi.distributionSnapshots.repairActiveSnapshotMembers, {
+        adminToken: SESSION_TOKEN,
+      }),
+    ).rejects.toThrow("analytics");
+    await expect(
+      t.mutation(anyApi.distributionSnapshots.publishGenerated, {
+        adminToken: SESSION_TOKEN,
+        id: snapshotId,
+      }),
+    ).rejects.toThrow("analytics");
+    await expect(
+      t.mutation(anyApi.distributionSnapshots.archive, {
+        adminToken: SESSION_TOKEN,
+        id: snapshotId,
+      }),
+    ).rejects.toThrow("analytics");
+  });
+
   it("does not resolve a session for a disabled Superadmin access row", async () => {
     const t = createTest();
     const { adminId } = await seedAdmin(t, SESSION_TOKEN);

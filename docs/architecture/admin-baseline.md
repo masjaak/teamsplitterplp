@@ -62,11 +62,12 @@ The Profile visual script uses a CSS fixture, not the authenticated profile page
 
 ## Proven issues; keep separate from structural changes
 
-- Dashboard nav uses absent `dashboard` capability, while existing tests intentionally
-  hide it for regular admins. Route/backend accept any active admin. Resolve policy explicitly.
+- Dashboard nav's missing `dashboard` capability and route/backend mismatch were resolved
+  in the route/analytics capability checkpoint below. Regular admins need the explicit grant;
+  Superadmin bypass is preserved.
 - Backend already reexports the frontend capability registry; reuse it.
-- AdminShell checks session expiry, not section capabilities. Many backend section
-  endpoints use authentication without section authorization.
+- Shared AdminShell direct-route gates now follow canonical nav capabilities. Many backend
+  endpoints in other sections still use authentication without section guards.
 - Canonical route implementations live in reachable legacy route files.
 - Individual tournaments expose party settings from the room; registration guards do likewise.
 - Generated tournament roles are discarded; legacy player assignedRole is room scoped.
@@ -111,3 +112,17 @@ Serialized audit validation: 311 files / 3,526 tests PASS (baseline plus visible
 The former 376-line `/admin/distribution` route owned the Community Analytics UI, while `/admin/analytics` duplicated the same login and shell logic. Both route shells now delegate to `AnalyticsAdminPage`; `CommunityAnalytics` owns the data workflow and rendering. Route modules are 11 and 13 lines, and feature modules are 25 and 343 lines.
 
 Validation after the extraction: **312 files / 3,531 tests PASS**, typecheck and Convex contracts PASS, production build PASS, and public artifact PASS (143 files). All 32 route-smoke successes remain; auth callback/app launch continue to report the documented local Clerk origin restriction.
+
+## Route and Analytics capability checkpoint
+
+`ADMIN_NAV_GROUPS` now drives direct-route capability checks through the shared shell, including
+legacy aliases and nested tournament/bracket paths. Dashboard's three data queries and the six
+admin-only Analytics snapshot operations require the matching backend capability. Public
+distribution-map queries remain public. Integration checks cover denial for an active regular
+admin without the grants. Validation: **312 files / 3,544 tests PASS**, typecheck and all 180
+frontend `anyApi` references resolve, production build PASS for `mellow-ermine-742`, 29 stable
+routes present, public artifact PASS (143 files), public visual PASS (desktop 0.045%, mobile
+0.000%, six widths), Profile responsive PASS (360/390/430/1280/1440), and Hermes isolation PASS.
+Route smoke reports runtime-clean public/admin routes; four auth-callback/app-launch cases remain
+blocked by the production Clerk key's localhost-origin restriction. Release guard runs after the
+checkpoint commit.

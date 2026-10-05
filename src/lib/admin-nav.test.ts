@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_NAV_GROUPS,
   filterNavGroupsByCapabilities,
+  getAdminRouteCapability,
   isAdminNavItemActive,
   resolveAdminNavHref,
 } from "./admin-nav";
+import { ADMIN_CAPABILITIES } from "./admin-capabilities";
 
 const adminNavSource = [
   "src/features/admin/shared/shell/AdminShell.tsx",
@@ -58,6 +60,19 @@ describe("isAdminNavItemActive", () => {
   });
 });
 
+describe("getAdminRouteCapability", () => {
+  it.each([
+    ["/admin", "dashboard"],
+    ["/admin/community", "community_settings"],
+    ["/admin/distribution", "analytics"],
+    ["/admin/tournaments/abc123", "tournament_management"],
+    ["/admin/bracket/ROOM-1", "bracket_match"],
+    ["/admin/inbox", undefined],
+  ])("resolves %s to its canonical capability", (path, capability) => {
+    expect(getAdminRouteCapability(path)).toBe(capability);
+  });
+});
+
 // Bracket Match is a special case — it has a dynamic param (roomCode).
 // The href the nav button points to depends on the currently selected
 // admin room. When no room is selected it falls back to the in-shell
@@ -90,6 +105,14 @@ describe("resolveAdminNavHref", () => {
 // new admin route, you MUST register it in ADMIN_NAV_GROUPS, and this
 // test confirms the registry is non-empty + every group has items.
 describe("ADMIN_NAV_GROUPS catalog", () => {
+  it("requires every navigation capability to exist in the canonical registry", () => {
+    const registered = new Set<string>(ADMIN_CAPABILITIES.map(({ id }) => id));
+    const referenced = new Set(
+      ADMIN_NAV_GROUPS.flatMap((group) => group.items.flatMap((item) => item.capability ?? [])),
+    );
+    expect([...referenced].filter((capability) => !registered.has(capability)).sort()).toEqual([]);
+  });
+
   it("has at least one group", () => {
     expect(ADMIN_NAV_GROUPS.length).toBeGreaterThan(0);
   });

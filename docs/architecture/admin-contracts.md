@@ -6,6 +6,10 @@ Routes define URL, auth/access boundary and page composition. Domain UI belongs 
 `src/features/admin/<domain>/`. Share code only between two independent consumers.
 Frontend/backend capability vocabulary is owned by `src/lib/admin-capabilities.ts`;
 `convex/admin_auth.ts` reexports it. Aliases retain URLs and compose the same feature.
+`ADMIN_NAV_GROUPS` owns each section's route-to-capability mapping. The shared shell resolves
+canonical routes, active aliases, and nested paths before mounting page content; each private
+backend endpoint must enforce the same capability. Routes such as Admin Inbox can instead use
+an explicit ownership policy.
 Convex public module/function paths are compatibility contracts: extract plain internal
 handlers, retain registrations, validators, auth and public names at original entrypoints.
 Internal logic must not import the public facade.

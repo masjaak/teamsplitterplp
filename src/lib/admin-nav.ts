@@ -222,6 +222,12 @@ export function isAdminNavItemActiveWithAliases(item: AdminNavItem, currentPath:
   return (item.activeHrefs ?? []).some((href) => isAdminNavItemActive(href, currentPath));
 }
 
+export function getAdminRouteCapability(currentPath: string): string | undefined {
+  return ADMIN_NAV_GROUPS.flatMap((group) => group.items).find(
+    (item) => item.capability && isAdminNavItemActiveWithAliases(item, currentPath),
+  )?.capability;
+}
+
 /**
  * Resolve a nav item's actual href. Items with `:roomCode` in their
  * template require a selected room; without one we return `null` so

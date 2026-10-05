@@ -4,7 +4,7 @@ import { extname, join, relative, resolve } from "node:path";
 import {
   CRITICAL_CONVEX_MODULES,
   LANDING_ASSET_MIGRATED_FILES,
-  collectCriticalAnyApiReferences,
+  collectAnyApiReferences,
   collectExportedFunctions,
   collectLandingAssetAnyApiReferences,
   collectLandingAssetGeneratedApiReferences,
@@ -27,13 +27,14 @@ function walk(directory) {
 
 walk(join(ROOT, "src"));
 const references = sourceFiles.flatMap((file) =>
-  collectCriticalAnyApiReferences(readFileSync(file, "utf8")).map((reference) => ({
+  collectAnyApiReferences(readFileSync(file, "utf8")).map((reference) => ({
     reference,
     file: relative(ROOT, file),
   })),
 );
+const frontendModules = new Set(references.map(({ reference }) => reference.split(".")[0]));
 const exportsByModule = new Map();
-for (const moduleName of CRITICAL_CONVEX_MODULES) {
+for (const moduleName of new Set([...CRITICAL_CONVEX_MODULES, ...frontendModules])) {
   const file = join(ROOT, "convex", `${moduleName}.ts`);
   exportsByModule.set(
     moduleName,
@@ -45,7 +46,7 @@ const missing = findMissingReferences(
   exportsByModule,
 );
 const generatedApi = readFileSync(join(ROOT, "convex/_generated/api.d.ts"), "utf8");
-const missingGeneratedModules = [...CRITICAL_CONVEX_MODULES].filter(
+const missingGeneratedModules = [...new Set([...CRITICAL_CONVEX_MODULES, ...frontendModules])].filter(
   (moduleName) => !generatedApi.includes(`import type * as ${moduleName} from "../${moduleName}.js"`),
 );
 const landingAssetFiles = LANDING_ASSET_MIGRATED_FILES.map((file) => join(ROOT, file));
@@ -100,11 +101,8 @@ if (
 }
 
 console.log(
-  `✅ Convex contract check: ${new Set(references.map(({ reference }) => reference)).size} critical anyApi references resolve to generated modules and source exports.`,
+  `✅ Convex API contract check: ${new Set(references.map(({ reference }) => reference)).size} frontend anyApi references resolve to generated modules and source exports.`,
 );
 console.log(
   `✅ Landing Assets contract check: ${landingAssetGeneratedApi.length} generated api references; 0 anyApi references in migrated callers.`,
-);
-console.log(
-  `⚠️  Unrelated critical anyApi inventory: ${references.length} usages remain outside the Landing Assets migration scope.`,
 );

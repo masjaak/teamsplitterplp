@@ -22,12 +22,15 @@ export const LANDING_ASSET_MIGRATED_FILES = [
 ];
 
 export function collectCriticalAnyApiReferences(source) {
-  const references = [];
-  const pattern = /\banyApi\.([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/g;
-  for (const match of source.matchAll(pattern)) {
-    if (CRITICAL_CONVEX_MODULES.has(match[1])) references.push(`${match[1]}.${match[2]}`);
-  }
-  return references;
+  return collectAnyApiReferences(source).filter((reference) =>
+    CRITICAL_CONVEX_MODULES.has(reference.split(".")[0]),
+  );
+}
+
+export function collectAnyApiReferences(source) {
+  return [...source.matchAll(/\banyApi\.([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/g)].map(
+    (match) => `${match[1]}.${match[2]}`,
+  );
 }
 
 export function collectLandingAssetAnyApiReferences(source) {

@@ -848,7 +848,7 @@ export const list = query({
 export const dashboardSummary = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "dashboard");
     const rooms = await ctx.db.query("rooms").collect();
     const tournaments = await ctx.db.query("tournaments").collect();
     const participants = await ctx.db.query("tournamentParticipants").collect();

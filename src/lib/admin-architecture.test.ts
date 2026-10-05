@@ -1,0 +1,99 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ADMIN_CAPABILITIES } from "./admin-capabilities";
+import { ADMIN_NAV_GROUPS } from "./admin-nav";
+
+const shellFiles = [
+  "src/features/admin/shared/shell/AdminShell.tsx",
+  "src/features/admin/shared/shell/AdminHeader.tsx",
+  "src/features/admin/shared/shell/AdminSidebar.tsx",
+  "src/features/admin/shared/shell/AdminSearch.tsx",
+  "src/features/admin/shared/shell/AdminNotifications.tsx",
+  "src/features/admin/shared/shell/AdminCapabilityGate.tsx",
+];
+const adminShell = readFileSync("src/features/admin/shared/shell/AdminShell.tsx", "utf8");
+const capabilityGate = readFileSync("src/features/admin/shared/shell/AdminCapabilityGate.tsx", "utf8");
+const dashboardStatsBackend = readFileSync("convex/communityStats.ts", "utf8");
+const dashboardSummaryBackend = readFileSync("convex/tournaments.ts", "utf8");
+const adminAuthBackend = readFileSync("convex/admin_auth.ts", "utf8");
+
+function findSpacedCopies(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${directory}/${entry.name}`;
+    if (entry.isDirectory()) return findSpacedCopies(path);
+    return entry.name.includes(" 2.") ? [path] : [];
+  });
+}
+
+describe("admin shell architecture", () => {
+  it("keeps the compatibility route shell thin and preserves its public imports", () => {
+    const facade = readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+    expect(facade.split("\n").length).toBeLessThanOrEqual(250);
+    expect(facade).toContain("export { AdminShell, AdminNav }");
+  });
+
+  it("keeps shell responsibilities below the normal module size limit", () => {
+    for (const path of shellFiles) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it("does not reach into another admin feature from shared shell modules", () => {
+    for (const path of shellFiles) {
+      const source = readFileSync(path, "utf8");
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!shared\/shell\/)/,
+        );
+        expect(specifier, `${path} imports the compatibility facade`).not.toContain(
+          "@/components/admin/AdminNav",
+        );
+      }
+    }
+  });
+
+  it("keeps proven spaced duplicate copies out of application and Convex sources", () => {
+    expect([...findSpacedCopies("src"), ...findSpacedCopies("convex")]).toEqual([]);
+  });
+
+  it("keeps the Dashboard capability aligned across navigation, route, and backend", () => {
+    expect(ADMIN_CAPABILITIES.some(({ id }) => id === "dashboard")).toBe(true);
+    expect(
+      ADMIN_NAV_GROUPS.flatMap((group) => group.items).find((item) => item.href === "/admin"),
+    ).toMatchObject({ capability: "dashboard" });
+    expect(adminShell).toContain("getAdminRouteCapability(currentPath)");
+    expect(capabilityGate).toContain("hasAdminCapability(access, capability)");
+    expect(adminAuthBackend).toContain('import { ADMIN_CAPABILITIES } from "../src/lib/admin-capabilities"');
+    const summary = dashboardSummaryBackend.slice(
+      dashboardSummaryBackend.indexOf("export const dashboardSummary"),
+      dashboardSummaryBackend.indexOf("export const roomOptions"),
+    );
+    const stats = dashboardStatsBackend.slice(
+      dashboardStatsBackend.indexOf("export const getAdminDashboardStats"),
+      dashboardStatsBackend.indexOf("export const getAdminAnalyticsStats"),
+    );
+    expect(summary).toContain('requireAdminCapability(ctx, args.adminToken, "dashboard")');
+    expect(stats).toContain('requireAdminCapability(ctx, adminToken, "dashboard")');
+  });
+
+  it("keeps the Analytics route owner and backend on the registered capability", () => {
+    expect(ADMIN_CAPABILITIES.some(({ id }) => id === "analytics")).toBe(true);
+    const snapshotsBackend = readFileSync("convex/distributionSnapshots.ts", "utf8");
+    for (const functionName of [
+      "listAdmin",
+      "getLiveCensus",
+      "generate",
+      "repairActiveSnapshotMembers",
+      "publishGenerated",
+      "archive",
+    ]) {
+      const start = snapshotsBackend.indexOf(`export const ${functionName} =`);
+      expect(start, functionName).toBeGreaterThanOrEqual(0);
+      const next = snapshotsBackend.indexOf("export const ", start + 1);
+      expect(snapshotsBackend.slice(start, next === -1 ? undefined : next)).toContain(
+        '"analytics"',
+      );
+    }
+  });
+});

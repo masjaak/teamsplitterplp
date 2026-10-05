@@ -42,7 +42,11 @@ function AdminDashboardRoute() {
       />
     );
   }
-  return <DashboardContent adminToken={adminToken} />;
+  return (
+    <AdminShell currentPath="/admin">
+      <DashboardContent adminToken={adminToken} />
+    </AdminShell>
+  );
 }
 
 function DashboardContent({ adminToken }: { adminToken: string }) {
@@ -50,19 +54,17 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   const retry = () => setRetryKey((k) => k + 1);
 
   return (
-    <AdminShell currentPath="/admin">
-      <div className="space-y-6">
-        <RouteErrorBoundary
-          fallback={(rbRetry) => <TournamentManagementErrorCard onRetry={rbRetry} />}
-        >
-          <TournamentWidget key={retryKey} adminToken={adminToken} />
-        </RouteErrorBoundary>
+    <div className="space-y-6">
+      <RouteErrorBoundary
+        fallback={(rbRetry) => <TournamentManagementErrorCard onRetry={rbRetry} />}
+      >
+        <TournamentWidget key={retryKey} adminToken={adminToken} />
+      </RouteErrorBoundary>
 
-        <RouteErrorBoundary label="Ringkasan admin">
-          <AdminDashboardWidgets />
-        </RouteErrorBoundary>
-      </div>
-    </AdminShell>
+      <RouteErrorBoundary label="Ringkasan admin">
+        <AdminDashboardWidgets />
+      </RouteErrorBoundary>
+    </div>
   );
 }
 

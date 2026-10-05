@@ -4,6 +4,8 @@ import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { AdminNotificationDataBridge, AdminNotificationUnavailable, type AdminNotificationCounts, useAdminNotificationCounts } from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminHeaderBoundary } from "./AdminHeader";
+import { getAdminRouteCapability } from "@/lib/admin-nav";
+import { AdminCapabilityGate } from "./AdminCapabilityGate";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
@@ -121,6 +123,7 @@ function AdminShellFrame({
   children,
 }: AdminShellProps) {
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
+  const capability = getAdminRouteCapability(currentPath);
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
 
   return (
@@ -153,7 +156,11 @@ function AdminShellFrame({
             {notifications.adminSessionState === "expired" ? (
               <AdminSessionExpiredCard onRetry={() => setNotifications({})} />
             ) : (
-              children
+              capability ? (
+                <RouteErrorBoundary label="Verifikasi kapabilitas admin">
+                  <AdminCapabilityGate capability={capability}>{children}</AdminCapabilityGate>
+                </RouteErrorBoundary>
+              ) : children
             )}
           </div>
         </section>
