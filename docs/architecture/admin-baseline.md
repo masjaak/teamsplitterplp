@@ -169,3 +169,20 @@ failure was reported. Independent AST comparison confirms all moved editors,
 helpers and shared route composition match their former implementations;
 frontend API references match the previous multiset. The cast/API contract
 scan covers every extracted module that belonged to the former coordinator.
+
+## Landing Assets capability checkpoint
+
+Two older endpoints, `listUpcomingEventAdmin` and `createUpcomingEventSlide`,
+accepted a general active admin session. Failing integration tests proved a
+regular admin with only `review_approval` could read the collection and create a
+draft. Both now use the existing `landing_assets` capability guard. The shared
+route gate and all 14 private backend endpoints use the same capability.
+Regression checks preserve authorized regular-admin and Superadmin draft
+creation/readback, actor labels, and exclusion of inactive drafts from public
+results. Focused capability, architecture, CRUD and admin/public integration
+checks pass 28/28.
+Full suite PASS: 313 files / 3,553 tests. Typecheck and Convex contracts PASS;
+production build PASS for `mellow-ermine-742`. Frontend asset hashes match the
+preceding structural build, preserving its browser route/public visual evidence
+for this backend-only correction. Production Convex has not been deployed as
+part of this checkpoint.

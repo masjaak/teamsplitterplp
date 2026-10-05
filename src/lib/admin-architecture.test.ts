@@ -158,4 +158,18 @@ describe("admin shell architecture", () => {
       }
     }
   });
+
+  it("aligns every private Landing Assets endpoint with its registered capability", () => {
+    expect(ADMIN_CAPABILITIES.some(({ id }) => id === "landing_assets")).toBe(true);
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/landing-assets"))
+      .toMatchObject({ capability: "landing_assets" });
+    const backend = readFileSync("convex/landingAssets.ts", "utf8");
+    const privateFunctions = backend.split("export const ").slice(1)
+      .filter((source) => source.includes("adminToken: v.string()"));
+    expect(privateFunctions.length).toBeGreaterThan(0);
+    for (const source of privateFunctions) {
+      expect(source, source.split(" =")[0]).toContain("requireAdminCapability");
+      expect(source, source.split(" =")[0]).toContain('"landing_assets"');
+    }
+  });
 });

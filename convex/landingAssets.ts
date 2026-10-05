@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   LANDING_SLOT_KEYS,
   PUBLIC_SLOT_ALIASES,
@@ -486,7 +486,7 @@ export const initializeUpcomingEventSlides = mutation({
 export const listUpcomingEventAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "landing_assets");
     const rows = collectUpcomingEventRows(
       (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[],
     );
@@ -531,7 +531,7 @@ export const listUpcomingEventPublic = query({
 export const createUpcomingEventSlide = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "landing_assets");
     const rows = collectUpcomingEventRows(
       (await ctx.db.query("landingImageAssets").collect()) as LandingAssetRow[],
     );
