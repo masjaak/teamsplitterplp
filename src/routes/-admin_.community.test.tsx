@@ -73,11 +73,9 @@ vi.mock("@/components/admin/AdminNav", () => ({
     React.createElement("div", null, children),
 }));
 
-import {
-  ChampionShowcaseSlideEditor,
-  CommunityForm,
-  CommunitySettingsAccessGate,
-} from "./admin_.community";
+import { ChampionShowcaseSlideEditor } from "@/features/admin/community/components/ChampionShowcaseSlideEditor";
+import { CommunityForm } from "@/features/admin/community/CommunityForm";
+import { CommunitySettingsAccessGate } from "@/features/admin/community/CommunitySettingsAccessGate";
 
 beforeEach(() => {
   useQueryMock.mockReset();

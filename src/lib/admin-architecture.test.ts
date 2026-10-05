@@ -96,4 +96,37 @@ describe("admin shell architecture", () => {
       );
     }
   });
+
+  it("keeps Community aliases on one bounded feature owner", () => {
+    const routePaths = [
+      "src/routes/admin_.community.tsx",
+      "src/routes/admin_.community-settings.tsx",
+    ];
+    for (const path of routePaths) {
+      const route = readFileSync(path, "utf8");
+      expect(route.split("\n").length, path).toBeLessThanOrEqual(250);
+      expect(route).toContain("CommunitySettingsPage");
+    }
+
+    const featureFiles = [
+      "src/features/admin/community/CommunitySettingsPage.tsx",
+      "src/features/admin/community/CommunitySettingsAccessGate.tsx",
+      "src/features/admin/community/CommunityForm.tsx",
+      "src/features/admin/community/model.ts",
+      "src/features/admin/community/components/ChampionShowcaseSlideEditor.tsx",
+      "src/features/admin/community/components/CommunitySettingsFields.tsx",
+      "src/features/admin/community/components/SlidePreview.tsx",
+      "src/features/admin/community/components/UpcomingEventSlideEditor.tsx",
+    ];
+    for (const path of featureFiles) {
+      const source = readFileSync(path, "utf8");
+      const limit = path.endsWith("/CommunityForm.tsx") ? 700 : 500;
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!community\/|shared\/)/,
+        );
+      }
+    }
+  });
 });

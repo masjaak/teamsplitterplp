@@ -37,7 +37,7 @@ import {
 } from "@/lib/hermes-ops";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
-import { AdminSessionCheckingState, useAdminRouteUnlockState } from "./admin_.community";
+import { AdminSessionCheckingState, useAdminRouteUnlockState } from "@/features/admin/shared/AdminRouteAuth";
 import { HERMES_AGENT_ID } from "../../convex/hermesOpsModel";
 
 export const Route = createFileRoute("/admin_/hermes")({

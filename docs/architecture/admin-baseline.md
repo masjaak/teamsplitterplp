@@ -126,3 +126,22 @@ routes present, public artifact PASS (143 files), public visual PASS (desktop 0.
 Route smoke reports runtime-clean public/admin routes; four auth-callback/app-launch cases remain
 blocked by the production Clerk key's localhost-origin restriction. Release guard runs after the
 checkpoint commit.
+
+## Community Settings checkpoint
+
+The `/admin/community-settings` and legacy `/admin/community` shells now share
+`CommunitySettingsPage`. The route unlock hook is shared with Hermes Ops;
+Community form orchestration, normalization/diagnostics, base settings fields,
+and each slide editor have focused owners. `CommunityForm.tsx` is the largest
+Community module at 665 lines. Upload diagnostics and persistence behavior were
+preserved. Validation: 312 files / 3,545 tests PASS, including Community and
+architecture checks; typecheck plus all 180 frontend `anyApi` references PASS;
+production build PASS for `mellow-ermine-742`; 29 stable routes and the 148-file
+public artifact contract PASS. The Community route hydrated without browser
+runtime errors. Route smoke still exits on four auth callback/app launch cases
+because the production Clerk key rejects localhost origins.
+
+Community image upload remains `ACTIVE_BROKEN`: this extraction does not prove
+the production file → storage → mutation → persistence → readback → refresh
+flow. The authenticated browser session was unavailable, so no production
+upload was attempted or claimed.
