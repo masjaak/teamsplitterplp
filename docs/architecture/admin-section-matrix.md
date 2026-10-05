@@ -52,7 +52,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 ### Analytics
 
-`/admin/analytics` → `src/routes/admin_.distribution.tsx` → local frontend form/selection state + reactive projection → distributionSnapshots.listAdmin, distributionSnapshots.getLiveCensus → TOKEN; ADMIN backend / analytics → convex/distributionSnapshots.ts → distributionSnapshots,profiles,memberDatabaseRows.
+`/admin/analytics` (legacy alias `/admin/distribution`) → thin `src/routes/admin_.analytics.tsx` and `src/routes/admin_.distribution.tsx` → `src/features/admin/analytics/AnalyticsAdminPage.tsx` → `CommunityAnalytics.tsx` local form/selection state + reactive projection → distributionSnapshots.listAdmin, distributionSnapshots.getLiveCensus → TOKEN; ADMIN backend / analytics → convex/distributionSnapshots.ts → distributionSnapshots,profiles,memberDatabaseRows.
 
 Consumers: admin navigation/dashboard and domain consumers. Tests: snapshot/privacy/lifecycle. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 

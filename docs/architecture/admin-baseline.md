@@ -105,3 +105,9 @@ Serialized audit validation: 311 files / 3,526 tests PASS (baseline plus visible
 | Profile responsive visual | PASS: 360/390/430/1280/1440px; avatar center delta ≤1px, no overflow |
 | Route smoke | 32 routes hydrated; four auth callback/app launch cases fail because the production Clerk key rejects localhost origins |
 | Community upload | Still ACTIVE_BROKEN pending production upload/save/refresh/readback proof |
+
+## Analytics checkpoint
+
+The former 376-line `/admin/distribution` route owned the Community Analytics UI, while `/admin/analytics` duplicated the same login and shell logic. Both route shells now delegate to `AnalyticsAdminPage`; `CommunityAnalytics` owns the data workflow and rendering. Route modules are 11 and 13 lines, and feature modules are 25 and 343 lines.
+
+Validation after the extraction: **312 files / 3,531 tests PASS**, typecheck and Convex contracts PASS, production build PASS, and public artifact PASS (143 files). All 32 route-smoke successes remain; auth callback/app launch continue to report the documented local Clerk origin restriction.

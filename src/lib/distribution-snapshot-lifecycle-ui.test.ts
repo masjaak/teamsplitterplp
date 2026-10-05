@@ -1,7 +1,14 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const adminSource = readFileSync("src/routes/admin_.distribution.tsx", "utf8");
+const adminSource = existsSync("src/features/admin/analytics/CommunityAnalytics.tsx")
+  ? readFileSync("src/features/admin/analytics/CommunityAnalytics.tsx", "utf8")
+  : "";
+const analyticsPage = existsSync("src/features/admin/analytics/AnalyticsAdminPage.tsx")
+  ? readFileSync("src/features/admin/analytics/AnalyticsAdminPage.tsx", "utf8")
+  : "";
+const distributionRoute = readFileSync("src/routes/admin_.distribution.tsx", "utf8");
+const analyticsRoute = readFileSync("src/routes/admin_.analytics.tsx", "utf8");
 const publicSource = readFileSync("src/routes/distribution-map.tsx", "utf8");
 const freshnessCard = readFileSync(
   "src/components/distribution-map/DatasetInfoCard.tsx",
@@ -9,6 +16,22 @@ const freshnessCard = readFileSync(
 );
 
 describe("distribution snapshot lifecycle UI", () => {
+  it("keeps canonical and legacy analytics URLs on one feature page", () => {
+    expect(distributionRoute).toContain("AnalyticsAdminPage");
+    expect(analyticsRoute).toContain("AnalyticsAdminPage");
+    expect(analyticsPage).toContain('currentPath="/admin/analytics"');
+    expect(analyticsPage).toContain("<CommunityAnalytics />");
+  });
+
+  it("keeps both route shells thin and analytics feature modules under 500 lines", () => {
+    for (const route of [distributionRoute, analyticsRoute]) {
+      expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    }
+    for (const module of [analyticsPage, adminSource]) {
+      expect(module.split("\n").length).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("generates a canonical draft and publishes it with separate admin actions", () => {
     expect(adminSource).toContain("generateSnapshot(");
     expect(adminSource).toContain("publishGeneratedSnapshot(");
