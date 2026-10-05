@@ -1,0 +1,71 @@
+# Admin and tournament contracts
+
+## Ownership and boundaries
+
+Routes define URL, auth/access boundary and page composition. Domain UI belongs in
+`src/features/admin/<domain>/`. Share code only between two independent consumers.
+Frontend/backend capability vocabulary is owned by `src/lib/admin-capabilities.ts`;
+`convex/admin_auth.ts` reexports it. Aliases retain URLs and compose the same feature.
+Convex public module/function paths are compatibility contracts: extract plain internal
+handlers, retain registrations, validators, auth and public names at original entrypoints.
+Internal logic must not import the public facade.
+
+Handwritten route target is 250 lines, domain component/module 500, complex orchestration
+700. Warn at 800 and fail new files at 1,000. Generated/vendor/static datasets are excluded.
+Existing exceptions require a named responsibility and evidence; a renamed giant is not
+decomposition. Public green surfaces require explicit compatibility proof before extraction.
+
+## Tournament source of truth and snapshots
+
+Profile owns current identity and MLBB preferences. Player owns the room registration
+snapshot (nickname, main/secondary role, rank, Mythic stars). Tournament owns configuration
+and lifecycle; tournamentParticipants owns entrant/generated-team identity and roster.
+Team catalog supplies branded identity, snapshotted atomically as catalogIdentity, including
+logoSrc. Stages/matches own competitive topology/results/locks.
+
+Tournament assigned role must be tournament scoped. Legacy players.assignedRole belongs
+to room Split Team; it cannot represent multiple independent tournament assignments.
+Use generated output in an optional roster snapshot on tournamentParticipants if no stable
+authoritative tournament role exists. Keep old documents readable.
+
+Competitive inputs are captured at registration and may refresh through explicit edits
+while registration is open. Closing registration freezes those inputs for generation;
+profile role/rank edits do not silently rebalance a tournament. Nickname display uses the
+existing registration/participant snapshot unless an explicit identity repair refreshes it.
+Cosmetic avatar projection may remain live if privacy safe. No profile sync mutation is needed.
+
+Team party preference is allowed only for team tournaments with teamJoinEnabled. Individual
+mode has neither party preference nor team identity. Preferences are best effort; independent
+registration/eligibility, canonical uniqueness, team size and locks remain hard constraints.
+Soft priority: core-role coverage → primary role → secondary role → Flex fallback → rank/star
+balance → feasible party intent. Do not preserve preference by breaking role coverage.
+
+Profile projection uses profiles.by_clerkUserId, players.by_clerkUserId/by_profileId,
+tournaments.by_roomId and tournamentParticipants.by_tournamentId. Work scales with the
+member's own registrations and tournaments, not full-table scans. Return whitelisted public
+tournament/room labels and identifiers, own assignment role and safe team identity/readiness;
+never teammate private IDs, contact fields, Clerk IDs or internal profile IDs.
+
+Active participation excludes cancelled/invalid players and completed/archived tournaments.
+Sort deterministically by ongoing, ready, registration_closed, registration_open and actual
+participating draft, then stable ID. Draft CTA uses the room until public tournament visibility.
+Registration open/close currently changes room state without tournament status; compatibility
+must be tested explicitly before any lifecycle alignment.
+
+## Release and destructive actions
+
+Release only from clean canonical worktree/branch, correct Vercel project/team and
+production Convex mellow-ermine-742. Full release gate precedes deploy. Compatible backend
+functions/schema land and are verified before frontend consumers. No mid-refactor production
+deploy, blind rollback, global git add, speculative migration or deletion of UNKNOWN code.
+Deletion needs import, dynamic, route/API, script/runtime, test/release, build, fallback and
+asset proof; retain manual operational entrypoints if their use is unknown.
+
+## Execution discipline
+
+Coordinator owns all writes. Specialists are read-only and provide domain evidence.
+Acceptance invariants precede changes; observations and hypotheses stay distinct. Context
+packets list route → feature/state → API → auth → module/tables → consumers/tests.
+Durable rules live here and in AGENTS.md; deployment IDs, logs and one-off IDs belong only
+in dated audit evidence. Each domain checkpoint runs its harness, compares behavior/diff and
+commits. After two failures inspect missing context/capability before retrying.

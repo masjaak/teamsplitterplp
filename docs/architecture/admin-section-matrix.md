@@ -1,0 +1,262 @@
+# Admin section matrix
+
+Baseline 76aa9b9. Production status UNKNOWN unless authenticated evidence exists; Community Settings ACTIVE_BROKEN. Reachable legacy aliases are SHARED_ACTIVE, not dead implementations. Duplicate spaced copies are LEGACY_SUPERSEDED; see dead-code manifest. Existing public/member consumers and Hermes semantics are preservation boundaries.
+
+| Section | Canonical route | Aliases/supporting routes | Owner before refactor | Capability | Frontend/backend gate | API modules | Tables | Tests | Production status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dashboard | `/admin` | None | `src/routes/admin.tsx` | superadmin policy unresolved | TOKEN; ADMIN backend | tournaments,communityStats | rooms,tournaments,tournamentParticipants,profiles | widget/nav/query activation | UNKNOWN |
+| Hermes Ops | `/admin/hermes` | None | `src/routes/admin_.hermes.tsx` | hermes_ops | TOKEN; capability backend | hermesOps | Hermes operational tables,profiles | Hermes isolation/ops | UNKNOWN |
+| Analytics | `/admin/analytics` | /admin/distribution | `src/routes/admin_.distribution.tsx` | analytics | TOKEN; ADMIN backend | distributionSnapshots | distributionSnapshots,profiles,memberDatabaseRows | snapshot/privacy/lifecycle | UNKNOWN |
+| Database Member | `/admin/database-member` | None | `src/routes/admin_.database-member.tsx` | member_database | TOKEN; mixed capability/ADMIN backend | memberDatabase,memberDatabaseAdmin,memberLink | memberDatabaseRows,memberDatabaseImports,memberClaims,auditLogs | memberDatabaseAdminFlow/route/UI | UNKNOWN |
+| Verifikasi Member | `/admin/member-verification` | None | `src/features/admin/member-verification/MemberVerificationAdminSection.tsx` | member_review | TOKEN; mixed capability/ADMIN backend | profiles,communityInviteCampaigns,communityInvites | profiles,profileUpdateRequests,invitation/campaign/claim/audit tables | verification reactive/lifecycle/buckets/invitation | UNKNOWN |
+| Player Badges | `/admin/player-badges` | /admin/badges | `src/routes/admin_.badges.tsx` | player_badges | TOKEN; capability writes/public reads | player_badges | playerBadges,players,profiles,rooms | badge/auth | UNKNOWN |
+| Tournament Management | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | TOKEN; mixed capability/ADMIN backend | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
+| Team Management | `/admin/team-management` | /admin/teams | `src/routes/admin_.teams.tsx` | team_management | TOKEN; ADMIN writes/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
+| Bracket Match | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/routes/admin_.bracket-match.tsx` | bracket_match | TOKEN; mixed capability/ADMIN backend | tournaments,brackets,attendance,responses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | pairing/runtime/bracket/schedule | UNKNOWN |
+| Announcements | `/admin/announcements` | None | `src/routes/admin_.announcements.tsx` | announcements | TOKEN; broadcasts capability via internal notifications; other ADMIN | push,pushActions,notifications | pushAnnouncements,pushSubscriptions,profiles,userNotifications,deliveries | notification/push/action | UNKNOWN |
+| Review Approval | `/admin/review-approval` | None | `src/features/admin/landing/LandingContentAdminSection.tsx` | review_approval | TOKEN; ADMIN backend | publicReviews | publicReviews,profiles | public review/admin sync/UI | UNKNOWN |
+| Merch Management | `/admin/merch` | None | `src/routes/admin_.merch.tsx` | merch | TOKEN; mixed capability/ADMIN backend | merch,merchVariants,merchOrders | merchProducts,merchImages,merchVariants,merchSettings,merchOrders,merchOrderItems | merch/orders/variants/catalog/cart | UNKNOWN |
+| Community Settings | `/admin/community-settings` | /admin/community | `src/routes/admin_.community.tsx` | community_settings | frontend+backend capability | community | communitySettings,_storage | community component/upload/integration | ACTIVE_BROKEN |
+| Landing Assets | `/admin/landing-assets` | None | `src/features/admin/landing/LandingContentAdminSection.tsx` | landing_assets | TOKEN; mostly capability; older endpoints ADMIN | landingAssets | landingImageAssets,landingAssetMigrations,communitySettings,_storage | landing/upcoming/public sync | UNKNOWN |
+| Kelola Admin | `/admin/admins` | None | `src/routes/admin_.admins.tsx` | admin_management (Superadmin) | Superadmin frontend/backend; own password separate | auth | admins,adminAccess,adminSessions,adminInvites,adminAuditLogs | management/access/invite/RBAC/session | UNKNOWN |
+| Backup Center | `/admin/backup` | None | `src/routes/admin_.backup.tsx` | backup | TOKEN; backup guards; Sheets export transitive | backups,sheetsBackup,sheetsBackupActions | backupExports and selected export datasets | backup/CSV/Sheets | UNKNOWN |
+| Admin Inbox | `/admin/inbox` | None | `src/routes/admin_.inbox.tsx` | active admin ownership | TOKEN; backend ownership | notifications | userNotifications,admins,adminAccess,profiles | adminInboxLifecycle/operational notification | UNKNOWN |
+| Tournament Rooms | `/admin/tournaments/rooms` | /admin/tournaments/legacy | `src/features/admin/tournaments/RoomManagementPage.tsx` | tournament_management | TOKEN; ADMIN writes | rooms,players,tournaments | rooms,players,tournaments,brackets,auditLogs,_storage | room binding/time/delete/image/IA | UNKNOWN |
+| Tournament Legacy Tools | `/admin/tournaments/legacy-tools` | None | `src/features/admin/tournaments/LegacyRoomToolsPage.tsx` | tournament_management | TOKEN; ADMIN writes | competitive_selection,rooms,players,brackets,teams | rooms,players,roomCompetitiveSelections,roomCompetitiveTeamGenerations,teamCatalog,brackets,auditLogs | selection/team/admin buttons/slot/IA | UNKNOWN |
+
+## Context packets
+
+Every section shares session lifecycle/access resolver, AdminShell/nav, Convex client, errors and UI primitives. Frontend state is local form/selection/busy state with reactive canonical queries; Review Approval additionally has reviewOverrides. Canonical routes importing alias route implementations must migrate to shared domain owners while keeping both URLs.
+
+Admin chrome ownership is decomposed under `src/features/admin/shared/shell/`: `AdminShell.tsx` (205 lines), `AdminHeader.tsx` (249), `AdminSidebar.tsx` (192), `AdminSearch.tsx` (134), and `AdminNotifications.tsx` (247). `src/components/admin/AdminNav.tsx` remains a one-line compatibility facade for the two original exports. The largest module is 249 lines; its source dependencies and navigation assertions remain covered by tests.
+
+### Dashboard
+
+`/admin` → `src/routes/admin.tsx` → local frontend form/selection state + reactive projection → tournaments.dashboardSummary → TOKEN; ADMIN backend / superadmin policy unresolved → convex/tournaments.ts, convex/communityStats.ts → rooms,tournaments,tournamentParticipants,profiles.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: widget/nav/query activation. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/admin/AdminDashboardWidgets`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/RouteErrorBoundary`, `@/components/ui/button`, `@/lib/admin-auth`, `@/lib/admin-session-lifecycle`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Hermes Ops
+
+`/admin/hermes` → `src/routes/admin_.hermes.tsx` → local frontend form/selection state + reactive projection → hermesOps.getOps, hermesOps.setFeatureEnabled, hermesOps.approveLearningPattern, hermesOps.rejectLearningPattern → TOKEN; capability backend / hermes_ops → convex/hermesOps.ts → Hermes operational tables,profiles.
+
+Consumers: Hermes runtime/bridge. Tests: Hermes isolation/ops. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/RouteErrorBoundary`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/ui/switch`, `@/lib/errors`, `@/lib/admin-auth`, `@/lib/hermes-ops`, `@/lib/relative-time`, `@/lib/use-admin-mutation`, `./admin_.community`, `../../convex/hermesOpsModel`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Analytics
+
+`/admin/analytics` → `src/routes/admin_.distribution.tsx` → local frontend form/selection state + reactive projection → distributionSnapshots.listAdmin, distributionSnapshots.getLiveCensus → TOKEN; ADMIN backend / analytics → convex/distributionSnapshots.ts → distributionSnapshots,profiles,memberDatabaseRows.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: snapshot/privacy/lifecycle. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/admin-auth`, `@/lib/errors`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/use-slow-loading`, `@/lib/distribution-snapshots`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Database Member
+
+`/admin/database-member` → `src/routes/admin_.database-member.tsx` → local frontend form/selection state + reactive projection → memberDatabase.createMemberImport, memberDatabase.addMemberImportRows, memberDatabase.finalizeMemberImport, memberDatabaseAdmin.recordCsvExport, memberDatabase.listMemberImports, memberDatabase.listMemberDatabaseRows, memberDatabaseAdmin.listMemberRowsForExport, memberDatabase.getMemberDatabaseRowDetail, memberLink.listPendingMemberClaims, memberLink.reviewMemberClaim, memberDatabase.getMemberDatabaseStats, memberDatabaseAdmin.getMemberImportDetail, memberDatabaseAdmin.resolveMemberDuplicate, memberDatabaseAdmin.markMemberRowStatus, memberDatabaseAdmin.listMemberDatabaseAuditLogs, memberDatabaseAdmin.updateMemberDatabaseRow → TOKEN; mixed capability/ADMIN backend / member_database → convex/memberDatabase.ts, convex/memberDatabaseAdmin.ts, convex/memberLink.ts → memberDatabaseRows,memberDatabaseImports,memberClaims,auditLogs.
+
+Consumers: member profile/eligibility/reminder/invitation and Hermes. Tests: memberDatabaseAdminFlow/route/UI. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/errors`, `@/lib/admin-auth`, `@/lib/use-admin-mutation`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/admin-session-error`, `@/lib/use-slow-loading`, `@/lib/member-admin`, `@/lib/member-import`, `@/components/ui/soft-select`, `@/lib/admin-member-select`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Verifikasi Member
+
+`/admin/member-verification` → `src/features/admin/member-verification/MemberVerificationAdminSection.tsx` → local frontend form/selection state + reactive projection → profiles.approveMemberVerificationProfile, profiles.markMemberVerificationNeedsReview, profiles.rejectMemberVerificationProfile, profiles.banMemberVerificationProfile, profiles.restoreMemberVerificationPending, profiles.approveProfileUpdateRequest, profiles.rejectProfileUpdateRequest, profiles.bulkVerifyExistingProfiles, profiles.getMemberVerificationCounts, profiles.listMemberVerificationProfiles → TOKEN; mixed capability/ADMIN backend / member_review → convex/profiles.ts, convex/communityInviteCampaigns.ts, convex/communityInvites.ts → profiles,profileUpdateRequests,invitation/campaign/claim/audit tables.
+
+Consumers: member profile/eligibility/reminder/invitation and Hermes. Tests: verification reactive/lifecycle/buckets/invitation. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../../../convex/_generated/api`, `@/lib/admin-auth`, `@/lib/admin-runtime`, `@/lib/errors`, `@/lib/onboarding-eligibility`, `@/lib/use-admin-mutation`, `./CommunityInviteNeedsReviewTools`, `./memberVerificationState`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Player Badges
+
+`/admin/player-badges` → `src/routes/admin_.badges.tsx` → local frontend form/selection state + reactive projection → player_badges.listPlayerBadges, player_badges.addPlayerBadge, player_badges.removePlayerBadge, player_badges.autoAwardChampionBadges → TOKEN; capability writes/public reads / player_badges → convex/player_badges.ts → playerBadges,players,profiles,rooms.
+
+Consumers: member profile/eligibility/reminder/invitation and Hermes. Tests: badge/auth. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/player-badges`, `@/components/ui/soft-select`, `@/lib/errors`, `@/lib/admin-auth`, `@/lib/use-admin-mutation`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Tournament Management
+
+`/admin/tournaments` → `src/features/admin/tournaments/TournamentDetailPage.tsx` → local frontend form/selection state + reactive projection → tournaments.getAdmin, tournaments.previewStage, tournaments.previewPermanentDelete, tournaments.healthCheck → TOKEN; mixed capability/ADMIN backend / tournament_management → convex/tournaments.ts → tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog.
+
+Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: tournament lifecycle/integration/recovery/selection/UI. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../../../convex/_generated/api`, `../../../../convex/_generated/dataModel`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/RouteErrorBoundary`, `@/features/admin/players/ManualPlayerDialog`, `@/components/ui/badge`, `@/components/ui/button`, `@/components/ui/input`, `@/components/ui/label`, `@/components/ui/soft-select`, `@/components/ui/dropdown-menu`, `@/lib/admin-auth`, `@/lib/errors`, `@/lib/member-admin`, `@/lib/tournament-format`, `@/lib/tournament-participant-export`, `@/lib/players`, `@/lib/rooms`, `@/lib/match-schedule`, `@/lib/tournaments`, `./TournamentRecoveryPanel`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Team Management
+
+`/admin/team-management` → `src/routes/admin_.teams.tsx` → local frontend form/selection state + reactive projection → teams.getTeamCatalogSettings → TOKEN; ADMIN writes/public reads / team_management → convex/teams.ts → teamCatalog,teamCatalogSettings.
+
+Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: catalog/identity/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/branded-teams`, `@/components/ui/team-badge`, `@/lib/teams`, `@/lib/errors`, `@/lib/admin-auth`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Bracket Match
+
+`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; mixed capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/responses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
+
+Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: pairing/runtime/bracket/schedule. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/ui/alert-dialog`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/ui/badge`, `@/components/ui/button`, `@/components/ui/soft-select`, `@/components/bracket/BracketBoardView`, `@/components/ui/team-badge`, `@/lib/admin-auth`, `@/lib/errors`, `@/lib/tournaments`, `@/lib/tournament-bridge`, `@/lib/branded-teams`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Announcements
+
+`/admin/announcements` → `src/routes/admin_.announcements.tsx` → local frontend form/selection state + reactive projection → push.getAnnouncementAudienceStats, push.listAnnouncementHistory, pushActions.sendPushToAllMembers, pushActions.sendAdminTestPushToSelf, push.generateAnnouncementImageUploadUrl, push.getAnnouncementImageUrl, push.deleteAnnouncement, push.listDeliveriesForAnnouncement → TOKEN; broadcasts capability via internal notifications; other ADMIN / announcements → convex/push.ts, convex/pushActions.ts, convex/notifications.ts → pushAnnouncements,pushSubscriptions,profiles,userNotifications,deliveries.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: notification/push/action. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/errors`, `@/lib/admin-auth`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/use-slow-loading`, `@/lib/announcement-delivery-display`, `@/lib/internal-announcement-route`, `@/components/PushSubscriptionLifecycle`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Review Approval
+
+`/admin/review-approval` → `src/features/admin/landing/LandingContentAdminSection.tsx` → local frontend form/selection state + reactive projection → landingAssets.listAdmin, landingAssets.getUpcomingEventInitializationStatus, landingAssets.initializeUpcomingEventSlides, publicReviews.listForAdmin, publicReviews.setStatus, publicReviews.setVisibility, publicReviews.setRoleLabel, publicReviews.setReviewerModerationStatus, landingAssets.createUpcomingEventSlide, landingAssets.reorderUpcomingEventSlides, landingAssets.generateUploadUrl, landingAssets.updateUpcomingEventSlide, landingAssets.setUpcomingEventSlideImage, landingAssets.setUpcomingEventSlideActive, landingAssets.deleteUpcomingEventSlide, landingAssets.upsert, landingAssets.removeImage → TOKEN; ADMIN backend / review_approval → convex/publicReviews.ts → publicReviews,profiles.
+
+Consumers: public homepage/upcoming/reviews. Tests: public review/admin sync/UI. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../../../convex/_generated/api`, `../../../../convex/_generated/dataModel`, `@/components/ui/alert-dialog`, `@/components/RouteErrorBoundary`, `@/lib/admin-auth`, `@/lib/errors`, `@/lib/public-image-upload`, `@/lib/public-review-admin`, `@/lib/publicReviewRoles`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Merch Management
+
+`/admin/merch` → `src/routes/admin_.merch.tsx` → local frontend form/selection state + reactive projection → merch.listAdmin, merch.getCatalogSummary, merch.setShowOnLanding, merch.setLandingSortOrder, merch.getAdminSettings, merchOrders.getOrderingReadiness, merchOrders.setOrderingMode, merch.setVisibility, merch.setFeatured, merch.archiveProduct, merch.restoreProduct, merch.getAdminById, merch.createProduct, merch.updateProduct, merch.getProductWithImages, merch.generateUploadUrl, merch.attachImage, merch.removeImage, merch.reorderImages, merch.getAdminPreview, merchVariants.getVariantsByProduct, merchVariants.createVariant, merchVariants.updateVariant, merchVariants.setVariantActive, merchVariants.reorderVariants, merchVariants.generateVariantsFromSizes, merch.setProductOrderable → TOKEN; mixed capability/ADMIN backend / merch → convex/merch.ts, convex/merchVariants.ts, convex/merchOrders.ts → merchProducts,merchImages,merchVariants,merchSettings,merchOrders,merchOrderItems.
+
+Consumers: public merch/home/checkout. Tests: merch/orders/variants/catalog/cart. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../convex/_generated/api`, `../../convex/_generated/dataModel`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/admin-auth`, `@/lib/errors`, `@/lib/admin-merch-serializer`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Community Settings
+
+`/admin/community-settings` → `src/routes/admin_.community.tsx` → local frontend form/selection state + reactive projection → auth.getCurrentAdminAccess, community.getAdminCommunitySettings, community.upsertCommunitySettings, community.generateCommunityImageUploadUrl, community.setHeroImage, community.clearHeroImage, community.createChampionShowcaseSlide, community.updateChampionShowcaseSlide, community.deleteChampionShowcaseSlide, community.reorderChampionShowcaseSlides, community.toggleChampionShowcaseSlide → frontend+backend capability / community_settings → convex/community.ts → communitySettings,_storage.
+
+Consumers: public homepage/upcoming/reviews. Tests: community component/upload/integration. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../convex/_generated/api`, `@/lib/errors`, `@/lib/admin-auth`, `@/lib/admin-access-state`, `@/lib/community-image-upload`, `@/lib/use-admin-mutation`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/use-slow-loading`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Landing Assets
+
+`/admin/landing-assets` → `src/features/admin/landing/LandingContentAdminSection.tsx` → local frontend form/selection state + reactive projection → landingAssets.listAdmin, landingAssets.getUpcomingEventInitializationStatus, landingAssets.initializeUpcomingEventSlides, publicReviews.listForAdmin, publicReviews.setStatus, publicReviews.setVisibility, publicReviews.setRoleLabel, publicReviews.setReviewerModerationStatus, landingAssets.createUpcomingEventSlide, landingAssets.reorderUpcomingEventSlides, landingAssets.generateUploadUrl, landingAssets.updateUpcomingEventSlide, landingAssets.setUpcomingEventSlideImage, landingAssets.setUpcomingEventSlideActive, landingAssets.deleteUpcomingEventSlide, landingAssets.upsert, landingAssets.removeImage → TOKEN; mostly capability; older endpoints ADMIN / landing_assets → convex/landingAssets.ts → landingImageAssets,landingAssetMigrations,communitySettings,_storage.
+
+Consumers: public homepage/upcoming/reviews. Tests: landing/upcoming/public sync. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `../../../../convex/_generated/api`, `../../../../convex/_generated/dataModel`, `@/components/ui/alert-dialog`, `@/components/RouteErrorBoundary`, `@/lib/admin-auth`, `@/lib/errors`, `@/lib/public-image-upload`, `@/lib/public-review-admin`, `@/lib/publicReviewRoles`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Kelola Admin
+
+`/admin/admins` → `src/routes/admin_.admins.tsx` → local frontend form/selection state + reactive projection → typed adapters: auth → Superadmin frontend/backend; own password separate / admin_management (Superadmin) → convex/auth.ts → admins,adminAccess,adminSessions,adminInvites,adminAuditLogs.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: management/access/invite/RBAC/session. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/admin-auth`, `@/lib/admin-capabilities`, `@/lib/admin-access-state`, `@/lib/admin-management-state`, `@/lib/errors`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Backup Center
+
+`/admin/backup` → `src/routes/admin_.backup.tsx` → local frontend form/selection state + reactive projection → backups.recordBackupExport, sheetsBackupActions.exportBackupToGoogleSheets, backups.getBackupCounts, sheetsBackup.getGoogleSheetsBackupStatus, backups.listBackupExports → TOKEN; backup guards; Sheets export transitive / backup → convex/backups.ts, convex/sheetsBackup.ts, convex/sheetsBackupActions.ts → backupExports and selected export datasets.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: backup/CSV/Sheets. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/lib/errors`, `@/lib/admin-auth`, `@/lib/use-admin-mutation`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/admin-session-error`, `@/lib/member-admin`, `@/lib/backup-export`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Admin Inbox
+
+`/admin/inbox` → `src/routes/admin_.inbox.tsx` → local frontend form/selection state + reactive projection → notifications.markAdminRead, notifications.listAdminMine → TOKEN; backend ownership / active admin ownership → convex/notifications.ts → userNotifications,admins,adminAccess,profiles.
+
+Consumers: admin navigation/dashboard and domain consumers. Tests: adminInboxLifecycle/operational notification. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/RouteErrorBoundary`, `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/lib/admin-auth`, `@/lib/history-date`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Tournament Rooms
+
+`/admin/tournaments/rooms` → `src/features/admin/tournaments/RoomManagementPage.tsx` → local frontend form/selection state + reactive projection → rooms.listRoomsWithCounts, tournaments.list, players.listPlayersByRoom → TOKEN; ADMIN writes / tournament_management → convex/rooms.ts, convex/players.ts, convex/tournaments.ts → rooms,players,tournaments,brackets,auditLogs,_storage.
+
+Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: room binding/time/delete/image/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/ui/badge`, `@/components/ui/button`, `@/features/admin/rooms/RoomSection`, `@/lib/admin-auth`, `@/lib/rooms`, `@/lib/roomTime`, `@/lib/tournament-room-binding`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+### Tournament Legacy Tools
+
+`/admin/tournaments/legacy-tools` → `src/features/admin/tournaments/LegacyRoomToolsPage.tsx` → local frontend form/selection state + reactive projection → rooms.listRooms, teams.getTeamCatalogSettings, auth.getCurrentAdmin, players.listPlayersByRoom, players.getValidPlayerCountByRoom, competitive_selection.previewByRoom, competitive_selection.getSavedSelectionByRoom, competitive_selection.runSelectionByRoom, competitive_selection.resetSelectionByRoom, competitive_selection.overridePlayerSelection, competitive_selection.getBalancedTeamsByRoom, competitive_selection.getApplyPreviewByRoom, competitive_selection.generateBalancedTeamsByRoom, competitive_selection.resetBalancedTeamsByRoom, competitive_selection.applyBalancedTeamsToSplit → TOKEN; ADMIN writes / tournament_management → convex/competitive_selection.ts, convex/rooms.ts, convex/players.ts, convex/brackets.ts, convex/teams.ts → rooms,players,roomCompetitiveSelections,roomCompetitiveTeamGenerations,teamCatalog,brackets,auditLogs.
+
+Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: selection/team/admin buttons/slot/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
+
+Dependencies: `@/components/room/RegisteredTeamsPanel`, `@/components/room/DuplicateReviewPanel`, `@/components/admin/AdminDashboardWidgets`, `@/components/RouteErrorBoundary`, `@/components/admin/AdminNav`, `@/components/admin/AdminLoginGate`, `@/components/admin/RosterLockBadge`, `@/features/admin/audit/AdminAuditLogPanel`, `@/features/admin/competitive/CompetitiveSelectionPanel`, `@/features/admin/competitive/CompetitiveTeamPanel`, `@/features/admin/dashboard/RoomHealthPanel`, `@/features/admin/players/ManualPlayerDialog`, `@/features/admin/players/PlayerRosterSection`, `@/features/admin/players/playerFallback`, `@/features/admin/rooms/RoomSection`, `@/features/admin/rooms/RoomStatsCards`, `@/features/admin/shared/AdminEmptyStates`, `@/features/admin/split/SplitResultSection`, `@/features/admin/competitive/types`, `@/lib/players`, `@/lib/player-status`, `@/lib/admin-session`, `@/lib/admin-auth`, `@/lib/use-admin-mutation`, `@/lib/audit-log`, `@/lib/team-splitter`, `@/lib/rooms`, `@/lib/errors`, `@/lib/branded-teams`, `@/lib/reset-teams`, `@/lib/regenerate-assignments`, `@/lib/derive-split-result`, `@/lib/roomTime`, `@/lib/brackets`, `@/features/admin/bracket/BracketAdminSection`.
+
+Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
+
+## Discovered route tree
+
+- `src/routes/admin.tsx`
+- `src/routes/admin_.admins.tsx`
+- `src/routes/admin_.analytics.tsx`
+- `src/routes/admin_.announcements.tsx`
+- `src/routes/admin_.backup.tsx`
+- `src/routes/admin_.badges.tsx`
+- `src/routes/admin_.bracket-match.tsx`
+- `src/routes/admin_.bracket.$roomCode.tsx`
+- `src/routes/admin_.community-settings.tsx`
+- `src/routes/admin_.community.tsx`
+- `src/routes/admin_.database-member.tsx`
+- `src/routes/admin_.distribution.tsx`
+- `src/routes/admin_.hermes.tsx`
+- `src/routes/admin_.inbox.tsx`
+- `src/routes/admin_.landing-assets.tsx`
+- `src/routes/admin_.member-verification.tsx`
+- `src/routes/admin_.merch.tsx`
+- `src/routes/admin_.player-badges.tsx`
+- `src/routes/admin_.review-approval.tsx`
+- `src/routes/admin_.team-management.tsx`
+- `src/routes/admin_.teams.tsx`
+- `src/routes/admin_.tournaments.$tournamentId.tsx`
+- `src/routes/admin_.tournaments.index.tsx`
+- `src/routes/admin_.tournaments.legacy-tools.tsx`
+- `src/routes/admin_.tournaments.legacy.tsx`
+- `src/routes/admin_.tournaments.new.tsx`
+- `src/routes/admin_.tournaments.rooms.tsx`
+- `src/routes/admin_.tournaments.tsx`
+
+Generated routeTree.gen.ts is authoritative for literal URLs. Notification deep links include member-verification section/view/claimId queries; Rooms/legacy tools use room query parameters; detail tab queries retain public URL contracts.
+
+## Authentication and backend parity findings
+
+AdminShell only checks session expiry. The current mutation scan accepts authentication or capability guards, so green tests do not prove section parity. Dashboard navigation is intentionally Superadmin-only in existing tests while its route/summary accept any active admin. Reuse the existing shared registry and make that policy explicit in a separate security checkpoint.
+
+Analytics snapshot administration, memberDatabase import/list/detail/stats and claim review, team catalog mutations, legacy brackets, public-review moderation, Merch image/settings/variant/order administration, many Tournament stage/lifecycle/generation operations, verification reads/bulk/profile-update/invitation operations and supporting room/player/competitive operations use ADMIN authentication without section capabilities. Push broadcasting/test-send and Sheets export are guarded transitively; do not misclassify them or add duplicate authorization. Inbox uses ownership rather than a section permission.
+
+Styles: only admin-header-search selectors are exclusive to AdminNav. Shared page-shell.calm/soft controls/tokens are public/member consumers and stay shared. No demonstrated global admin/public selector leak.

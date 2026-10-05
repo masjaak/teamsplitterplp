@@ -1,5 +1,9 @@
 # Agent rules for this repository
 
+Admin architecture, tournament ownership/snapshot policy, and release invariants are
+documented in `docs/architecture/admin-contracts.md`. Read that focused contract before
+admin/tournament changes; audit evidence is in separate baseline and section-matrix files.
+
 These rules are enforced by tests and exist to prevent regressions we have
 already paid for. Read them before changing any of: `convex/`, `src/lib/`,
 `src/routes/`, `vercel.json`, `package.json`.
