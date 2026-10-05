@@ -212,3 +212,43 @@ General admin guards on private Announcements read/upload/history/delete
 endpoints remain recorded for a separate capability correction. Broadcast and
 self-test already enforce `announcements` via canonical internal notification
 creation. No production deployment or data mutation occurred.
+
+## Announcements backend structural checkpoint
+
+`convex/push.ts` was reduced from 1,058 to 678 lines. Its 26 registered public
+and internal paths, validators and auth remain at the original module. Focused
+plain modules own subscription/config rules (76 lines), audience calculation
+(89 lines), and public/history/delivery projections (248 lines). Existing pure
+helper imports from `push.ts` retain compatibility through reexports. There is
+no schema, index, data migration, capability or notification behavior change.
+
+The architecture guard first failed on the old 1,059-line facade, then passed
+with all helper modules bounded, free of query/mutation/action registrations
+and unable to import their facade. Independent AST comparison verifies all
+registration names and validators, 24 unchanged entrypoints, both extracted
+query bodies and all moved helper bodies. Focused suite: **16 files / 126 tests
+PASS**, including subscription identity, delivery recovery, public room links,
+admin/public persistence and notification producer contracts.
+
+Read access paths are preserved: announcement history is bounded to 50 via
+`pushAnnouncements.by_sentAt`, notifications use `by_sourceType_sourceReference`,
+and canonical deliveries use `by_announcement` with bounded legacy recovery
+through `by_notification`. Existing profile/subscription census scans and public
+room existence scan remain explicit compatibility debt; no speculative indexes
+were added.
+
+Authenticated browser recovery: the existing task space and Community tab could
+be listed, but page inspection still timed out at `Target.getTargets`. No
+production upload/save was attempted; Community remains `ACTIVE_BROKEN`.
+
+Full backend checkpoint validation: **313 files / 3,555 tests PASS**; root
+typecheck, dedicated Convex TypeScript check and frontend API contract PASS;
+production build for `mellow-ermine-742` PASS. Its stylesheet, root bundle and
+Announcements bundle hashes match the preceding frontend checkpoint, preserving
+that unchanged public visual baseline. The public artifact gate was first
+invoked before prerendering completed and correctly rejected the incomplete
+build; after build completion it passes all 166 files. Stable routes pass 29/29.
+Browser smoke was rerun after the backend build: public/admin routes report
+clean hydration; the four existing localhost Clerk auth callback/app launch
+failures remain and the command exits 1. No new source runtime failure is
+reported. Full release readiness and authenticated behavior remain unproven.

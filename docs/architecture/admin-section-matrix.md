@@ -130,7 +130,7 @@ Dependencies: `@/lib/errors`, `@/lib/admin-auth`, `@/components/admin/AdminLogin
 
 Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
 
-Composer state, upload preview/storage ID and separate test/broadcast idempotency refs stay in the mounted Panel (422 lines). Each keyed history row owns lazy detail fetch, stale-result cancellation and local retry (210 lines). Types are 67 lines. The separate portal-maintenance `AdminAnnouncementsSection` is not reused; its runtime reachability remains a separate dead-code proof question. API names, markup, handler bodies and upload/send behavior are unchanged. General admin guards on private read/upload/history/delete endpoints remain capability debt pending a separate behavioral checkpoint.
+Composer state, upload preview/storage ID and separate test/broadcast idempotency refs stay in the mounted Panel (422 lines). Each keyed history row owns lazy detail fetch, stale-result cancellation and local retry (210 lines). Types are 67 lines. The separate portal-maintenance `AdminAnnouncementsSection` is not reused; its runtime reachability remains a separate dead-code proof question. API names, markup, handler bodies and upload/send behavior are unchanged. General admin guards on private read/upload/history/delete endpoints remain capability debt pending a separate behavioral checkpoint. The 678-line `convex/push.ts` compatibility facade owns all 26 registrations, validators and guards; plain helpers live in `pushSubscriptionModel` (76), `pushAudience` (89) and `pushAnnouncementQueries` (248). These modules add no registered APIs and do not import the facade.
 
 ### Review Approval
 

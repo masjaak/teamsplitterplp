@@ -26,6 +26,21 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("keeps the push API facade bounded and internal helpers free of registrations", () => {
+    const facade = readFileSync("convex/push.ts", "utf8");
+    expect(facade.split("\n").length).toBeLessThanOrEqual(700);
+    for (const path of [
+      "convex/pushSubscriptionModel.ts",
+      "convex/pushAudience.ts",
+      "convex/pushAnnouncementQueries.ts",
+    ]) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(/from ["']\.\/push["']/);
+    }
+  });
+
   it("keeps Announcements composition thin and workflows within their own domain", () => {
     const route = readFileSync("src/routes/admin_.announcements.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);
