@@ -324,3 +324,32 @@ Review/Landing route smoke explicitly reports runtime-clean hydration, as do
 the other covered public/admin routes. The same four Clerk localhost-origin
 auth callback/app launch cases fail and the smoke exits 1; this remains an
 anonymous route-boundary check, not authenticated moderation/release proof.
+
+## Review Approval capability checkpoint
+
+Six red endpoint integration cases proved an unrelated `landing_assets` admin
+could read counts/rows, approve, hide, edit roles and block reviewer records.
+A seventh red case proved the shared shell subscribed to review counts for an
+Analytics-only admin. All six private APIs now require `review_approval`. The
+shared shell uses the same existing frontend resolver before subscribing;
+public `listApproved` and authenticated member `submit` remain unchanged.
+The guard return retains the original admin session for moderation actor labels.
+
+Eight integration cases verify denied access/no mutation and authorized regular
+Admin/Superadmin readback, approval → public projection, hiding → public removal,
+role persistence, rejection and blocking all reviews for server-derived reviewer
+identity. Seven shell cases cover grant, Superadmin, unrelated grant, disabled,
+pending, missing and loading access. An architecture gate verifies all six
+private APIs match navigation. Focused suite: **9 files / 137 tests PASS**.
+No review transition/business rule, schema, API path or production state changes.
+Full capability validation: **316 files / 3,582 tests PASS**. Typecheck and
+all frontend/Convex contracts PASS. Independent caller review found no omitted
+application/script/cron/runtime pending-count consumer. Actor/profile mirror
+implementation remains source-preserved; new integration fixtures verify review
+persistence/public projection and do not claim profile-mirror coverage.
+Production build for `mellow-ermine-742`, public artifact (166 files), stable
+routes (29/29), and unchanged public visuals PASS: desktop 0.045%, mobile
+0.000%, widths 360/390/430/768/1280/1440. Review Approval and all covered admin
+routes hydrate runtime-clean. Browser smoke still exits 1 for the same four
+Clerk localhost-origin auth callback/app launch cases. No authenticated
+moderation, production upload or deployment proof is inferred from this smoke.

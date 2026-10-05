@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { TEXT_LIMITS, normalizePlainText, validateUsername } from "./lib/securityText";
 import { PUBLIC_REVIEW_ROLE_LABELS } from "./lib/publicReviewRoles";
@@ -105,7 +105,7 @@ export const listApproved = query({
 export const pendingCount = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "review_approval");
     const rows = await ctx.db.query("publicReviews").collect();
     const withProfiles = await Promise.all(
       rows.map(async (row) => {
@@ -126,7 +126,7 @@ export const pendingCount = query({
 export const listForAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "review_approval");
     const rows = await ctx.db.query("publicReviews").collect();
     const withProfiles = await Promise.all(
       rows.map(async (row) => {
@@ -167,7 +167,7 @@ export const setStatus = mutation({
     ),
   },
   handler: async (ctx, { adminToken, reviewId, status }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "review_approval");
     const row = await ctx.db.get(reviewId);
     if (!row) throw new ConvexError("Review tidak ditemukan.");
     const profile = await ctx.db
@@ -266,7 +266,7 @@ export const setVisibility = mutation({
     isVisible: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, isVisible }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "review_approval");
     const row = await ctx.db.get(id);
     if (!row) throw new ConvexError("Review tidak ditemukan.");
     if (isVisible && (row.securityFlagged === true || detectReviewSecurity(row))) {
@@ -291,7 +291,7 @@ export const setRoleLabel = mutation({
     roleLabel: v.string(),
   },
   handler: async (ctx, { adminToken, id, roleLabel }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "review_approval");
     const row = await ctx.db.get(id);
     if (!row) throw new ConvexError("Review tidak ditemukan.");
     const cleanRoleLabel = normalizePlainText(roleLabel, TEXT_LIMITS.roleLabel);
@@ -332,7 +332,7 @@ export const setReviewerModerationStatus = mutation({
     ),
   },
   handler: async (ctx, { adminToken, reviewId, moderationStatus }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "review_approval");
     const review = await ctx.db.get(reviewId);
     if (!review) throw new ConvexError("Review tidak ditemukan.");
     const profile = await ctx.db

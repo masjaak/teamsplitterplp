@@ -5,7 +5,7 @@ import { api } from "../../../../../convex/_generated/api";
 import { Bell, ImageIcon, Inbox } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
-import { type AdminAccessSnapshot } from "@/lib/admin-access-state";
+import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 
@@ -37,7 +37,9 @@ export function useAdminNotificationCounts(currentPath: string): AdminNotificati
   const activeAdminToken = access?.status === "active" ? adminToken : null;
   const pendingReviewCount = useQuery(
     anyApi.publicReviews.pendingCount,
-    activeAdminToken ? { adminToken: activeAdminToken } : "skip",
+    activeAdminToken && hasAdminCapability(access, "review_approval")
+      ? { adminToken: activeAdminToken }
+      : "skip",
   ) as number | undefined;
   const landingHealth = useQuery(
     api.landingAssets.health,

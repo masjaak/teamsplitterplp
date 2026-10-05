@@ -26,6 +26,18 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("aligns every private Review Approval API with its navigation capability", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/review-approval"))
+      .toMatchObject({ capability: "review_approval" });
+    const backend = readFileSync("convex/publicReviews.ts", "utf8");
+    const privateFunctions = backend.split("export const ").slice(1)
+      .filter((source) => source.includes("adminToken: v.string()"));
+    expect(privateFunctions).toHaveLength(6);
+    for (const source of privateFunctions) {
+      expect(source, source.split(" =")[0]).toContain('requireAdminCapability(ctx, adminToken, "review_approval")');
+    }
+  });
+
   it("gives Review Approval its own bounded workflow and presentation owners", () => {
     const landing = readFileSync("src/features/admin/landing/LandingContentAdminSection.tsx", "utf8");
     expect(landing.split("\n").length).toBeLessThanOrEqual(250);
