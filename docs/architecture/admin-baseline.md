@@ -252,3 +252,39 @@ Browser smoke was rerun after the backend build: public/admin routes report
 clean hydration; the four existing localhost Clerk auth callback/app launch
 failures remain and the command exits 1. No new source runtime failure is
 reported. Full release readiness and authenticated behavior remain unproven.
+
+## Announcements capability checkpoint
+
+Six red integration cases proved a valid regular admin with only
+`review_approval` could read audience/history/image URLs/delivery details,
+generate an upload URL and delete announcement history. Each private feature
+endpoint now checks `announcements` before data/storage operations. This aligns
+with navigation/shared shell and the existing internal notification creation
+guards used by broadcast/self-test. Shared operational subscription/debug APIs
+and the legacy internal token validator retain their distinct general-admin
+policy; they have no current frontend caller and were not blindly repurposed.
+
+Eight new integration cases cover all six unauthorized denials, retained
+history, and authorized regular/Superadmin storage URL resolution, persisted
+history readback, public image projection and idempotent deletion. The test
+emulator omits MIME metadata in `storage.store`; the fixture supplies browser
+upload metadata without altering application validation. The test creates no
+production data and does not establish a real browser upload. Existing byte
+validation/push delivery tests remain authoritative. The architecture check
+requires all six endpoints to use the same capability. Focused guard, identity,
+notification, delivery and admin/public suite: **8 files / 81 tests PASS**.
+Full capability checkpoint suite PASS: **314 files / 3,564 tests**. Independent
+review confirms all six canonical frontend callers are covered, existing
+broadcast/self-test internal guards remain intact, and no schema, private
+payload or unauthorized data side effect was introduced.
+The critical browser catalog omitted `/admin/announcements`. A red harness
+test proved the omission; the route is now included. Full suite rerun after
+this gate addition PASS: **314 files / 3,565 tests**. Typecheck/Convex contract
+and production build PASS; public artifact 166 files and stable routes 29/29
+PASS. Frontend build hashes remain unchanged from the structural checkpoint,
+so its public visual evidence remains applicable.
+Post-fix browser smoke explicitly reports `/admin/announcements` rendered,
+hydrated and runtime-clean, alongside the other covered public/admin routes.
+The same four localhost Clerk auth callback/app launch failures remain; smoke
+exits 1. This is anonymous route-boundary evidence, not authenticated broadcast
+or upload proof, and no full production release pass is claimed.

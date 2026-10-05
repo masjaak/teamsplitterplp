@@ -26,6 +26,20 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("aligns Announcements reads, uploads and history mutations with navigation", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/announcements"))
+      .toMatchObject({ capability: "announcements" });
+    const backend = readFileSync("convex/push.ts", "utf8");
+    for (const name of [
+      "getAnnouncementAudienceStats", "listAnnouncementHistory",
+      "generateAnnouncementImageUploadUrl", "getAnnouncementImageUrl",
+      "listDeliveriesForAnnouncement", "deleteAnnouncement",
+    ]) {
+      const section = backend.split(`export const ${name} =`)[1]?.split("export const ")[0];
+      expect(section, name).toContain('requireAdminCapability(ctx, adminToken, "announcements")');
+    }
+  });
+
   it("keeps the push API facade bounded and internal helpers free of registrations", () => {
     const facade = readFileSync("convex/push.ts", "utf8");
     expect(facade.split("\n").length).toBeLessThanOrEqual(700);

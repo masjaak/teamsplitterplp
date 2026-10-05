@@ -27,6 +27,7 @@ export const CRITICAL_ROUTES = [
   "/admin/team-management",
   "/admin/bracket-match",
   "/admin/member-verification",
+  "/admin/announcements",
   "/admin/review-approval",
   "/admin/community-settings",
   "/admin/landing-assets",

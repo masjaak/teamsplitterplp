@@ -12,7 +12,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 
 import {
@@ -333,7 +333,7 @@ export const getPushDebugStatus = query({
 export const getAnnouncementAudienceStats = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
     return getAudienceStats(ctx);
   },
 });
@@ -341,7 +341,7 @@ export const getAnnouncementAudienceStats = query({
 export const listAnnouncementHistory = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { adminToken, limit }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
     return getAnnouncementHistory(ctx, limit);
   },
 });
@@ -543,7 +543,7 @@ export const _internalValidateAdminToken = internalQuery({
 export const generateAnnouncementImageUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -551,7 +551,7 @@ export const generateAnnouncementImageUploadUrl = mutation({
 export const getAnnouncementImageUrl = query({
   args: { adminToken: v.string(), storageId: v.id("_storage") },
   handler: async (ctx, { adminToken, storageId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
     const metadata = await ctx.db.system.get("_storage", storageId);
     if (
       !metadata ||
@@ -602,7 +602,7 @@ export const listDeliveriesForAnnouncement = query({
     announcementId: v.id("pushAnnouncements"),
   },
   handler: async (ctx, { adminToken, announcementId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
     return getAnnouncementDeliveryRows(ctx, announcementId);
   },
 });
@@ -655,7 +655,7 @@ export const deleteAnnouncement = mutation({
     announcementId: v.id("pushAnnouncements"),
   },
   handler: async (ctx, { adminToken, announcementId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "announcements");
 
     const announcement = await ctx.db.get(announcementId);
     if (!announcement) {

@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CRITICAL_ROUTES, evaluateRouteHealth, redactDiagnostic } from "./route-smoke-lib.mjs";
 
 describe("browser route smoke health rules", () => {
+  it("covers the canonical Announcements route", () => {
+    expect(CRITICAL_ROUTES).toContain("/admin/announcements");
+  });
+
   it("covers the signed-out Clerk routes", () => {
     expect(CRITICAL_ROUTES).toContain("/sign-in");
     expect(CRITICAL_ROUTES).toContain("/sign-up");
