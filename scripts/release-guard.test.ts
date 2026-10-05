@@ -122,10 +122,11 @@ describe("PLP release guard", () => {
 
   it("accepts a complete frontend, backend, schema, and generated API feature chain", () => {
     const files = {
-      "src/routes/feature.tsx":
+      "src/features/community/CommunityForm.tsx":
         "CommunityForm api.community.getAdminCommunitySettings api.community.generateCommunityImageUploadUrl api.community.updateChampionShowcaseSlide",
       "src/lib/community-image-upload.ts": "uploadCommunityImage",
-      "src/routes/community-settings.tsx": "CommunitySettingsAccessGate CommunityForm",
+      "src/routes/community-settings.tsx": "CommunitySettingsPage",
+      "src/features/community/CommunitySettingsPage.tsx": "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm",
       "convex/community.ts":
         "export const getAdminCommunitySettings = export const generateCommunityImageUploadUrl = export const updateChampionShowcaseSlide = ctx.storage.generateUploadUrl ctx.storage.getUrl",
       "convex/schema.ts": "communitySettings championShowcases imageStorageId",
@@ -137,7 +138,8 @@ describe("PLP release guard", () => {
         {
           id: "community-season-image",
           routeFile: "src/routes/community-settings.tsx",
-          frontendEntry: "src/routes/feature.tsx#CommunityForm",
+          pageEntry: "src/features/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
+          frontendEntry: "src/features/community/CommunityForm.tsx#CommunityForm",
           handler: "src/lib/community-image-upload.ts#uploadCommunityImage",
           backendFunctions: [
             "community:getAdminCommunitySettings",
@@ -163,6 +165,23 @@ describe("PLP release guard", () => {
     ).not.toThrow();
   });
 
+  it("rejects a Community route disconnected from its feature page", () => {
+    expect(() =>
+      assertFeatureDependencyContract({
+        registry: {
+          version: 1,
+          features: [{
+            id: "community-season-image",
+            routeFile: "src/routes/community-settings.tsx",
+            pageEntry: "src/features/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
+          }],
+        },
+        read: () => "",
+        exists: () => true,
+      }),
+    ).toThrow("route is not wired to its page");
+  });
+
   it("fails closed when a forward-port omits the backend function", () => {
     expect(() =>
       assertFeatureDependencyContract({
@@ -172,7 +191,8 @@ describe("PLP release guard", () => {
             {
               id: "community-season-image",
               routeFile: "src/routes/community-settings.tsx",
-              frontendEntry: "src/routes/feature.tsx#CommunityForm",
+              pageEntry: "src/features/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
+              frontendEntry: "src/features/community/CommunityForm.tsx#CommunityForm",
               handler: "src/lib/community-image-upload.ts#uploadCommunityImage",
               backendFunctions: ["community:updateChampionShowcaseSlide"],
               frontendCalls: ["api.community.updateChampionShowcaseSlide"],
@@ -182,10 +202,12 @@ describe("PLP release guard", () => {
           ],
         },
         read: (path: string) =>
-          path === "src/routes/feature.tsx"
+          path === "src/features/community/CommunityForm.tsx"
             ? "CommunityForm api.community.updateChampionShowcaseSlide"
             : path === "src/routes/community-settings.tsx"
-              ? "CommunitySettingsAccessGate CommunityForm"
+              ? "CommunitySettingsPage"
+              : path === "src/features/community/CommunitySettingsPage.tsx"
+                ? "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm"
               : path === "src/lib/community-image-upload.ts"
                 ? "uploadCommunityImage"
                 : path === "convex/community.ts"

@@ -130,10 +130,15 @@ export function assertFeatureDependencyContract({ registry, read, exists }) {
         fail(`FAIL CLOSED: feature ${feature.id} route file is missing: ${feature.routeFile}`);
       }
       const routeSource = read(feature.routeFile);
+      const [pagePath, pageSymbol] = (feature.pageEntry ?? "").split("#");
+      if (!pagePath || !pageSymbol || !exists(pagePath) || !routeSource.includes(pageSymbol)) {
+        fail(`FAIL CLOSED: feature ${feature.id} route is not wired to its page: ${feature.pageEntry}`);
+      }
+      const pageSource = read(pagePath);
       for (const marker of ["CommunitySettingsAccessGate", "CommunityForm"]) {
-        if (!routeSource.includes(marker)) {
+        if (!pageSource.includes(marker)) {
           fail(
-            `FAIL CLOSED: feature ${feature.id} route is not wired to the canonical implementation: ${marker}`,
+            `FAIL CLOSED: feature ${feature.id} page is not wired to the canonical implementation: ${marker}`,
           );
         }
       }

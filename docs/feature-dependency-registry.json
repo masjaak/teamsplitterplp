@@ -7,7 +7,8 @@
       "route": "/admin/community-settings",
       "routeFile": "src/routes/admin_.community-settings.tsx",
       "routeAliases": ["/admin/community"],
-      "frontendEntry": "src/routes/admin_.community.tsx#CommunityForm",
+      "pageEntry": "src/features/admin/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
+      "frontendEntry": "src/features/admin/community/CommunityForm.tsx#CommunityForm",
       "handler": "src/lib/community-image-upload.ts#uploadCommunityImage",
       "backendFunctions": [
         "community:getAdminCommunitySettings",
