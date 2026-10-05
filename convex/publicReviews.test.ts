@@ -426,11 +426,11 @@ describe("review block flow contracts", () => {
 
   it("frontend block handler sends reviewId and validates the blocked result", () => {
     const source = readFileSync(
-      resolve(projectRoot, "src/features/admin/landing/LandingContentAdminSection.tsx"),
+      resolve(projectRoot, "src/features/admin/review-approval/useReviewApproval.ts"),
       "utf8",
     );
     const handlerStart = source.indexOf("async function updateReviewerModeration");
-    const handlerEnd = source.indexOf("return (", handlerStart);
+    const handlerEnd = source.indexOf("\n  return {", handlerStart);
     const handler = source.slice(handlerStart, handlerEnd);
 
     expect(handler).toContain("reviewId: string");
@@ -443,7 +443,7 @@ describe("review block flow contracts", () => {
 
   it("frontend approve and reject handler sends reviewId and validates mutation result only", () => {
     const source = readFileSync(
-      resolve(projectRoot, "src/features/admin/landing/LandingContentAdminSection.tsx"),
+      resolve(projectRoot, "src/features/admin/review-approval/useReviewApproval.ts"),
       "utf8",
     );
     const handlerStart = source.indexOf("async function updateReviewStatus");

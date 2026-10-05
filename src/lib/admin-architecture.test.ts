@@ -26,6 +26,26 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("gives Review Approval its own bounded workflow and presentation owners", () => {
+    const landing = readFileSync("src/features/admin/landing/LandingContentAdminSection.tsx", "utf8");
+    expect(landing.split("\n").length).toBeLessThanOrEqual(250);
+    expect(landing).toContain("useReviewApproval(adminToken, view ===");
+    expect(landing).toContain("<ReviewApprovalPanel");
+    for (const path of [
+      "src/features/admin/review-approval/useReviewApproval.ts",
+      "src/features/admin/review-approval/ReviewApprovalPanel.tsx",
+      "src/features/admin/review-approval/types.ts",
+    ]) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!review-approval\/|shared\/)/,
+        );
+      }
+    }
+  });
+
   it("aligns Announcements reads, uploads and history mutations with navigation", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/announcements"))
       .toMatchObject({ capability: "announcements" });
@@ -200,6 +220,10 @@ describe("admin shell architecture", () => {
       const limit = path.endsWith("/LandingContentAdminSection.tsx") ? 700 : 500;
       expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
       for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        if (path.endsWith("/LandingContentAdminSection.tsx") && [
+          "@/features/admin/review-approval/useReviewApproval",
+          "@/features/admin/review-approval/ReviewApprovalPanel",
+        ].includes(specifier)) continue;
         expect(specifier, `${path} imports ${specifier}`).not.toMatch(
           /@\/features\/admin\/(?!landing\/|shared\/)/,
         );

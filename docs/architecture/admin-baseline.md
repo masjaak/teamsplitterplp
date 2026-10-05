@@ -288,3 +288,39 @@ hydrated and runtime-clean, alongside the other covered public/admin routes.
 The same four localhost Clerk auth callback/app launch failures remain; smoke
 exits 1. This is anonymous route-boundary evidence, not authenticated broadcast
 or upload proof, and no full production release pass is claimed.
+
+## Review Approval structural checkpoint
+
+Pre-change targeted baseline: **8 files / 109 tests PASS**. The 606-line shared
+Landing coordinator is now 112 lines. Review Approval owns a 232-line workflow
+hook, 249-line presentation panel and 53-line types module. The hook remains
+unconditionally mounted in the same parent so view changes preserve overrides,
+filters and action state. An enabled boolean mirrors the original two-value
+view query/diagnostic condition; no Landing query runs for the review view.
+The composition owner may import only the two explicit public review entries;
+review internals do not import Landing code. The existing routes, shared shell
+and error boundary retain ownership and URLs.
+
+Architecture gate failed before extraction and now passes. Source-reading
+moderation acknowledgment/identity tests follow the hook without dropping
+assertions, and the Convex contract scan includes all extracted owners. AST
+comparison confirms eight moved handler/helper bodies exactly; review markup
+changes only in line indentation; frontend API reference multiset is unchanged.
+Focused checks PASS **110 tests**; full suite PASS **314 files / 3,566 tests**.
+
+The architecture-only extraction preserves known override/blocked-action/
+pending-target mismatches and general-admin guards for separate behavior
+checkpoints. The shared notification shell's pending-count caller must be
+covered when the review capability is enforced. No schema/API/backend/public
+review behavior change or production operation occurred.
+Structural Review validation: typecheck and frontend/Convex API contract PASS
+(all 180 `anyApi` references and 18 Landing generated references); production
+build for `mellow-ermine-742` PASS; public artifact 166 files and stable routes
+29/29 PASS. Public visual regression PASS with unchanged baseline images:
+desktop 0.045%, mobile 0.000%, six widths 360/390/430/768/1280/1440.
+Independent specialist review confirms mounted state, query activation,
+acknowledgments, initialization, dispatch behavior and source-harness coverage.
+Review/Landing route smoke explicitly reports runtime-clean hydration, as do
+the other covered public/admin routes. The same four Clerk localhost-origin
+auth callback/app launch cases fail and the smoke exits 1; this remains an
+anonymous route-boundary check, not authenticated moderation/release proof.
