@@ -44,6 +44,8 @@ communityInviteJoinClaims. Member Inbox/community-invite pages keep ownership gu
 Profile/root/home/room/onboarding consume profiles.getMyProfile. Hermes consumes
 verification classification/completeness/action helpers and Needs Review/claims data;
 frontend extraction does not modify that backend facade or its consumers.
+Subsequent backend decomposition retains those API paths and behaviors with focused
+plain owners documented in profile-backend.md and community-invitation-backend.md.
 
 ## State lifetime compatibility
 

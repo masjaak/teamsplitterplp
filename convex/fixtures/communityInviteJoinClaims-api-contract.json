@@ -1,0 +1,56 @@
+{
+  "exports": [
+    "JOIN_CLAIM_RESUBMISSION_COOLDOWN_MS",
+    "JOIN_CLAIM_STATUSES",
+    "JoinClaimStatus",
+    "approveMemberFromJoinClaim",
+    "confirmJoinClaim",
+    "getJoinClaimForAdmin",
+    "getJoinClaimSummary",
+    "getMyJoinClaim",
+    "getNeedsReviewJoinClaimStatuses",
+    "joinClaimCanTransition",
+    "listJoinClaims",
+    "rejectJoinClaim",
+    "submitMyJoinClaim"
+  ],
+  "registrations": {
+    "getMyJoinClaim": {
+      "kind": "query",
+      "args": "{ notificationId: v.id(\"userNotifications\") }"
+    },
+    "submitMyJoinClaim": {
+      "kind": "mutation",
+      "args": "{ notificationId: v.id(\"userNotifications\") }"
+    },
+    "listJoinClaims": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    status: v.optional(claimStatusValidator),\n    campaignId: v.optional(v.id(\"notificationCampaigns\")),\n    paginationOpts: v.optional(paginationOptsValidator),\n}"
+    },
+    "getJoinClaimSummary": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "getNeedsReviewJoinClaimStatuses": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), profileIds: v.array(v.id(\"profiles\")) }"
+    },
+    "getJoinClaimForAdmin": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), claimId: v.id(\"communityInviteJoinClaims\") }"
+    },
+    "confirmJoinClaim": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), claimId: v.id(\"communityInviteJoinClaims\") }"
+    },
+    "rejectJoinClaim": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    claimId: v.id(\"communityInviteJoinClaims\"),\n    reviewNote: v.string(),\n}"
+    },
+    "approveMemberFromJoinClaim": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), claimId: v.id(\"communityInviteJoinClaims\") }"
+    }
+  },
+  "claimStatusValidator": "v.union(v.literal(\"pending\"), v.literal(\"confirmed\"), v.literal(\"rejected\"))"
+}

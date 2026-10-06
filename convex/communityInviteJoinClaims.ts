@@ -6,18 +6,14 @@ import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient, resolveCampaignAvailability } from "./communityInvites";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
-import {
-  canReceiveVerificationNotification,
-  createAdminOperationalNotifications,
-  createNotification,
-  notificationIsExpired,
-  resolveAdminOperationalNotifications,
-} from "./notifications";
+import { createAdminOperationalNotifications, createNotification, notificationIsExpired, resolveAdminOperationalNotifications } from "./notifications";
 import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
 import { hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
 import { enqueueWhatsAppReconciliation, isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
+import { type Claim, safeReviewNote, memberBlocksApproval, reviewableClaimContext, assertReviewEligible, notifyDecision, approvalAuditForClaim } from "./lib/communityInviteJoinClaimReview";
 
 export const JOIN_CLAIM_STATUSES = ["pending", "confirmed", "rejected"] as const;
+
 export type JoinClaimStatus = (typeof JOIN_CLAIM_STATUSES)[number];
 
 // Stage 3 lifecycle: none -> pending -> confirmed/rejected, with one allowed
@@ -33,12 +29,15 @@ export function joinClaimCanTransition(from: JoinClaimStatus, to: JoinClaimStatu
 }
 
 export const JOIN_CLAIM_RESUBMISSION_COOLDOWN_MS = 5 * 60 * 1000;
+
 const ADMIN_PAGE_SIZE_MAX = 50;
+
 const CLAIM_SUMMARY_LIMIT = 500;
+
 const NEEDS_REVIEW_STATUS_LIMIT = 2_000;
 
-type Claim = Doc<"communityInviteJoinClaims">;
 type ClaimStatus = Claim["status"];
+
 type ClaimContext = {
   profile: Doc<"profiles">;
   notification: Doc<"userNotifications">;
@@ -60,31 +59,8 @@ function inactiveClaim(): never {
   throw new ConvexError("Undangan sudah tidak aktif.");
 }
 
-function safeReviewNote(value: string) {
-  const clean = value.trim();
-  if (
-    clean.length < 5 ||
-    clean.length > 300 ||
-    /<\/?[a-z][^>]*>/i.test(clean) ||
-    /\b(?:https?:\/\/|www\.)/i.test(clean)
-  ) {
-    throw new ConvexError("Catatan review tidak valid.");
-  }
-  return clean;
-}
-
 function statusOf(claim: Claim): JoinClaimStatus {
   return claim.status as JoinClaimStatus;
-}
-
-function memberBlocksApproval(profile: Doc<"profiles">) {
-  return (
-    profile.memberStatus === "banned" ||
-    profile.memberStatus === "rejected" ||
-    profile.moderationStatus === "blocked" ||
-    profile.moderationStatus === "security_review" ||
-    profile.participationStatus !== "active"
-  );
 }
 
 function claimProjection(claim: Claim) {
@@ -536,55 +512,6 @@ export const getJoinClaimForAdmin = query({
   },
 });
 
-async function reviewableClaimContext(ctx: MutationCtx, claimId: Id<"communityInviteJoinClaims">) {
-  const claim = await ctx.db.get(claimId);
-  if (!claim) throw new ConvexError("Klaim tidak tersedia.");
-  const [recipient, profile] = await Promise.all([
-    ctx.db.get(claim.campaignRecipientId),
-    claim.profileId ? ctx.db.get(claim.profileId) : null,
-  ]);
-  if (
-    !recipient ||
-    !profile ||
-    recipient.campaignId !== claim.campaignId ||
-    recipient.profileId !== profile._id ||
-    recipient.recipientClerkUserId !== claim.recipientClerkUserId ||
-    profile.clerkUserId !== claim.recipientClerkUserId
-  ) {
-    throw new ConvexError("Klaim tidak tersedia.");
-  }
-  return { claim, recipient, profile };
-}
-
-function assertReviewEligible(profile: Doc<"profiles">) {
-  if (evaluateCommunityInviteRecipient(profile).status !== "eligible") {
-    throw new ConvexError("Member tidak lagi memenuhi syarat untuk dikonfirmasi.");
-  }
-}
-
-async function notifyDecision(
-  ctx: MutationCtx,
-  claim: Claim,
-  decision: "confirmed" | "rejected",
-  profile: Doc<"profiles">,
-) {
-  if (!canReceiveVerificationNotification(profile)) return null;
-  const confirmed = decision === "confirmed";
-  return await createNotification(ctx, {
-    recipientClerkUserId: claim.recipientClerkUserId,
-    type: "verification",
-    title: confirmed ? "Keanggotaan Grup Dikonfirmasi" : "Klaim Bergabung Belum Dikonfirmasi",
-    body: confirmed
-      ? "Admin telah mengonfirmasi bahwa kamu sudah bergabung ke grup Pak Login Pak. Proses status member akan dilanjutkan pada tahap berikutnya."
-      : "Admin belum dapat mengonfirmasi keanggotaanmu di grup Pak Login Pak. Buka Inbox untuk melihat status klaimmu.",
-    priority: "high",
-    actionType: "open_inbox",
-    sourceType: "join_claim",
-    sourceReference: String(claim._id),
-    dedupeKey: `join-claim:${claim._id}:attempt:${claim.attemptCount}:${decision}`,
-  });
-}
-
 export const confirmJoinClaim = mutation({
   args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },
   handler: async (ctx, args) => {
@@ -657,17 +584,6 @@ export const rejectJoinClaim = mutation({
     return claimProjection(updated);
   },
 });
-
-async function approvalAuditForClaim(ctx: QueryCtx | MutationCtx, claimId: Id<"communityInviteJoinClaims">) {
-  return await ctx.db
-    .query("profileVerificationAuditLogs")
-    .withIndex("by_approvalSource", (q) =>
-      q
-        .eq("approvalSourceType", "community_invite_join_claim")
-        .eq("approvalSourceId", String(claimId)),
-    )
-    .first();
-}
 
 export const approveMemberFromJoinClaim = mutation({
   args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },

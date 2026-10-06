@@ -1,0 +1,113 @@
+{
+  "exports": [
+    "cancelCampaign",
+    "createCampaignDraft",
+    "expireCampaign",
+    "getCampaignDetail",
+    "getCommunityInviteSettings",
+    "getInviteState",
+    "getNeedsReviewInviteStatuses",
+    "listCampaigns",
+    "prepareCampaign",
+    "previewCampaign",
+    "previewNeedsReviewSelection",
+    "previewReviewNotification",
+    "processCampaignBatch",
+    "queueCampaign",
+    "recordInviteOpened",
+    "resolveInvite",
+    "resolveWebInvitationBatchLimit",
+    "resumeCampaign",
+    "runNoonInvitationJob",
+    "sendReviewNotification",
+    "setCommunityInviteSettings",
+    "updateCampaignDraft"
+  ],
+  "registrations": {
+    "setCommunityInviteSettings": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    mode: v.union(v.literal(\"disabled\"), v.literal(\"controlled_test\"), v.literal(\"production_enabled\")),\n    recipientPolicy: v.optional(v.union(v.literal(\"controlled_allowlist\"), v.literal(\"admin_selected\"))),\n    controlledProfileIds: v.optional(v.array(v.id(\"profiles\"))),\n    maxRecipients: v.optional(v.number()),\n}"
+    },
+    "getCommunityInviteSettings": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "previewNeedsReviewSelection": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    selectionFilter: v.optional(selectionFilterValidator),\n}"
+    },
+    "previewReviewNotification": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), profileIds: v.array(v.id(\"profiles\")) }"
+    },
+    "sendReviewNotification": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileIds: v.array(v.id(\"profiles\")),\n    title: v.string(),\n    message: v.string(),\n    actionType: v.union(v.literal(\"open_inbox\"), v.literal(\"open_profile\")),\n    operationId: v.string(),\n}"
+    },
+    "createCampaignDraft": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    title: v.string(),\n    notificationTitle: v.string(),\n    body: v.string(),\n    inviteUrl: v.string(),\n    expiresAt: v.optional(v.number()),\n    recipientMode: v.union(v.literal(\"selected\"), v.literal(\"all_eligible\")),\n    selectedProfileIds: v.optional(v.array(v.id(\"profiles\"))),\n    selectionFilter: v.optional(selectionFilterValidator),\n    includePreviouslyInvited: v.optional(v.boolean()),\n    idempotencyKey: v.string(),\n}"
+    },
+    "updateCampaignDraft": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    campaignId: v.id(\"notificationCampaigns\"),\n    title: v.string(),\n    notificationTitle: v.string(),\n    body: v.string(),\n    inviteUrl: v.string(),\n    expiresAt: v.optional(v.number()),\n    recipientMode: v.union(v.literal(\"selected\"), v.literal(\"all_eligible\")),\n    selectedProfileIds: v.optional(v.array(v.id(\"profiles\"))),\n    selectionFilter: v.optional(selectionFilterValidator),\n    includePreviouslyInvited: v.optional(v.boolean()),\n}"
+    },
+    "previewCampaign": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "prepareCampaign": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "queueCampaign": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "runNoonInvitationJob": {
+      "kind": "internalMutation",
+      "args": "{}"
+    },
+    "processCampaignBatch": {
+      "kind": "internalMutation",
+      "args": "{ campaignId: v.id(\"notificationCampaigns\"), batchToken: v.number() }"
+    },
+    "resumeCampaign": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "cancelCampaign": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "expireCampaign": {
+      "kind": "internalMutation",
+      "args": "{ campaignId: v.id(\"notificationCampaigns\") }"
+    },
+    "listCampaigns": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), limit: v.optional(v.number()) }"
+    },
+    "getCampaignDetail": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    campaignId: v.id(\"notificationCampaigns\"),\n    paginationOpts: v.optional(paginationOptsValidator),\n}"
+    },
+    "getNeedsReviewInviteStatuses": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), profileIds: v.array(v.id(\"profiles\")) }"
+    },
+    "getInviteState": {
+      "kind": "query",
+      "args": "{ notificationId: v.id(\"userNotifications\") }"
+    },
+    "recordInviteOpened": {
+      "kind": "mutation",
+      "args": "{ notificationId: v.id(\"userNotifications\") }"
+    },
+    "resolveInvite": {
+      "kind": "mutation",
+      "args": "{ notificationId: v.id(\"userNotifications\") }"
+    }
+  },
+  "selectionFilterValidator": "v.object({\n    search: v.optional(v.string()),\n    inviteStatus: v.optional(v.union(v.literal(\"all\"), v.literal(\"Belum Diundang\"), v.literal(\"Inbox Terkirim\"), v.literal(\"Undangan Dibuka\"), v.literal(\"Link Dibuka\"), v.literal(\"Undangan Kedaluwarsa\"), v.literal(\"Gagal Diproses\"))),\n    claimStatus: v.optional(v.union(v.literal(\"all\"), v.literal(\"none\"), v.literal(\"pending\"), v.literal(\"confirmed\"), v.literal(\"rejected\"))),\n})"
+}

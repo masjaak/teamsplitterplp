@@ -41,14 +41,40 @@ describe("admin shell architecture", () => {
       expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
     }
     const campaigns = readFileSync("convex/communityInviteCampaigns.ts", "utf8");
-    expect(campaigns).toContain('from "./lib/profileVerificationSearch"');
-    expect(campaigns).toContain('from "./lib/profileMemberWorkflow"');
+    const selection = readFileSync("convex/lib/communityInviteSelection.ts", "utf8");
+    const delivery = readFileSync("convex/lib/communityInviteCampaignDelivery.ts", "utf8");
+    expect(selection).toContain('from "./profileVerificationSearch"');
+    expect(selection).toContain('from "./profileMemberWorkflow"');
+    expect(delivery).toContain('from "./profileMemberWorkflow"');
     expect(campaigns).not.toContain('from "./profiles"');
     for (const path of ["convex/hermesOnboarding.ts", "convex/communityInviteJoinClaims.ts"]) {
       const source = readFileSync(path, "utf8");
       expect(source, path).toContain('from "./lib/profileVerificationActions"');
       expect(source, path).not.toContain('from "./profiles"');
     }
+  });
+
+  it("bounds invitation facades and isolates selection delivery and review logic", () => {
+    for (const module of ["communityInviteCampaigns", "communityInviteJoinClaims"]) {
+      expect(readFileSync(`convex/${module}.ts`, "utf8").split("\n").length, module).toBeLessThanOrEqual(700);
+    }
+    for (const name of [
+      "communityInviteCampaignCore", "communityInviteSelection", "communityInviteCampaignAdmin",
+      "communityInviteCampaignDelivery", "communityInviteReviewNotifications", "communityInviteJoinClaimReview",
+    ]) {
+      const path = `convex/lib/${name}.ts`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(/from ["']\.\.\/(?:communityInviteCampaigns|communityInviteJoinClaims)["']/);
+      expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
+    }
+    expect(readFileSync("convex/lib/communityInviteCampaignDelivery.ts", "utf8"))
+      .toContain("internal.communityInviteCampaigns.processCampaignBatch");
+    expect(readFileSync("convex/lib/communityInviteCampaignAdmin.ts", "utf8"))
+      .toContain("internal.communityInviteCampaigns.expireCampaign");
+    expect(readFileSync("convex/crons.ts", "utf8"))
+      .toContain("internal.communityInviteCampaigns.runNoonInvitationJob");
   });
 
   it("bounds Member Verification composition and invitation workflows", () => {

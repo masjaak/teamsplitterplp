@@ -32,6 +32,9 @@ match, and invitation state/subscriptions survive internal view switches.
 Profile backend helper/API compatibility and distinct verification admission rules
 are specified in `profile-backend.md`; Hermes/invitation callers import plain internal
 owners while the registered profile facade retains public API and helper exports.
+Invitation selection/delivery/review ownership and scheduler compatibility are
+specified in `community-invitation-backend.md`; private registration guards remain
+at their original facades, separate from member/internal workflows.
 
 ## Tournament source of truth and snapshots
 

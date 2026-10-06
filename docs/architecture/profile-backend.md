@@ -52,7 +52,7 @@ preserve ConvexError for errors from backend helpers. Endpoint auth scans remain
 actual registrations. Existing member verification, migration, member identity,
 onboarding, admin/public synchronization, query optimization, Hermes, invitation and
 claim integration suites remain authoritative.
-`profilesApi.contract.test.ts` compares the facade with the captured pre-extraction
+`memberVerificationApi.contract.test.ts` compares the facade with the captured pre-extraction
 contract: all registration names/kinds/argument validators and existing exports.
 Update that fixture only for a separately reviewed API change, never to accommodate
 an accidental extraction regression.
@@ -79,5 +79,6 @@ Verified member edits remain proposed snapshots until admin approval. Replacing 
 existing pending request preserves its identity and does not send a second new-request
 notification. A no-change request returns without writing. Approval and rejection
 retain their separate profile patch/audit/notification ordering. No business policy or
-permission change accompanies this decomposition; invitation/claim backend owners
-and their capability audit remain separate unfinished work.
+permission change accompanies this decomposition. Invitation/claim backend owners
+are documented in community-invitation-backend.md; their capability audit remains
+separate unfinished work.

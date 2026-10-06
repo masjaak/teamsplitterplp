@@ -617,3 +617,41 @@ domain errors (auth-callback and app-launch variants); exit 1. No new failure.
 Public visual regression PASS without baseline updates: desktop 0.045%, mobile
 0.000%, all six layout widths PASS. Diff review confirms one production predicate
 change and no structural movement; API contract unchanged. No production actions.
+
+## Invitation backend decomposition — 2026-10-06
+
+Baseline HEAD: f19631cacbc65820f2e3cc132644a27b9db21dff. Read-only specialist
+mapped public/admin/internal entrypoints, cron/scheduler and member/Hermes consumers,
+coherent ownership and source-reader contracts. Before movement **9 files / 97
+behavior tests PASS**. Expanded API fixture checks pass before extraction; the two
+architecture boundary checks fail first for missing owners/oversized facade.
+
+Campaigns **1,491 → 308 lines**, five plain owners **184/298/253/432/119** for core,
+selection, administration, delivery and separate review notifications. Join claims
+**738 → 654 lines** plus a **90-line** review owner. Its nine registrations/member
+and admin workflows remain in bounded orchestration, avoiding unnecessary delegates.
+Original public/helper exports, literal validators, all admin/member/internal guards,
+cron/scheduler paths, ordering, limits and state machines remain unchanged.
+
+AST comparison confirms campaigns **45 declarations + 158 statements across 21
+handlers**, claims **33 declarations + 80 statements across nine handlers**, all
+unchanged ignoring export placement/comments. Runtime graph across 36 local modules
+has zero cycles. Internal context imports are type-only. No permission, schema,
+policy, frontend/CSS, production default or data change.
+
+The existing profiles API test is renamed memberVerificationApi.contract.test.ts
+and extended to all three connected facades: **51 registered endpoints / 76 exports**,
+including internal kinds and referenced shared validators. Original profile fixture
+is unchanged; original assertions remain. Architecture checks bound six new owners
+and both facades and protect scheduler/cron paths. Profile-helper import assertions
+follow the new selection/delivery owners. After movement **12 files / 126 focused
+tests PASS**; full suite **323 files / 3,641 tests PASS**. Convex strict typecheck
+PASS before type-only import cleanup; final checks follow below.
+
+Final root/generated API and Convex strict typechecks PASS. Hermes isolation PASS:
+production-target build, public artifact (166 files), desktop 0.045%/mobile 0.000%
+visual regression and all six layout widths. Temporary Hermes route fixture was
+restored. Stable routes (29) PASS. Route smoke passes all covered routes except
+the four established localhost Clerk production-domain failures (auth-callback
+and app-launch variants), exit 1; no new failure. Diff/ownership/API review PASS.
+No visual baseline update, production deployment or production data/schema write.
