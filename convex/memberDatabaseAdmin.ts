@@ -7,7 +7,7 @@
 //   - recordCsvExport              (audit a client-side export)
 //   - listMemberDatabaseAuditLogs  (audit trail)
 //
-// Every function calls requireAdmin. Email/phone/rawRow are returned
+// Every function requires the member_database capability. Email/phone/rawRow are returned
 // ONLY here (admin). Writes record an audit row via the internal
 // logAudit helper. Self-contained (no imports from the app's src/ tree)
 // so the Convex deploy bundle stays clean; the small normalization
@@ -17,7 +17,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   buildUnresolvedDuplicateGroups,
   type DuplicateCandidateStatus,

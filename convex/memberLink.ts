@@ -1,17 +1,13 @@
 // Phase 2 — link a logged-in Clerk member to an imported
 // `memberDatabaseRows` record (+ ambiguous-claim flow + admin review).
 //
-// SECURITY MODEL (read before changing): this project does NOT verify
-// the Clerk JWT server-side — `clerkUserId`/`email` are client-supplied
-// (the documented staging pattern; see convex/profiles.ts and
-// tournamentResponses.ts). So we are deliberately conservative:
-//   - auto-link (linkMyMemberRow) requires a SERVER-RE-VERIFIED strong
-//     exact match (email / plpUsername / mlbbId) on an unclaimed row;
-//   - everything else becomes a `memberClaims` request that an ADMIN
-//     must approve;
-//   - a row already owned by another user can never be taken;
-//   - private fields (phone, rawRow) are never returned to members —
-//     only the admin review query exposes them.
+// SECURITY MODEL (read before changing): member ownership is resolved from
+// the authenticated Clerk identity, never the client-supplied clerkUserId.
+//   - auto-link requires an exact MLBB ID or email match on an unclaimed row;
+//   - ambiguous matches become memberClaims requests for admin review;
+//   - a row owned by another member cannot be taken;
+//   - member responses omit private contact/raw spreadsheet fields;
+//   - private import/claim administration requires member_database.
 //
 // The richer matching/ranking logic lives + is unit-tested in
 // src/lib/member-match.ts (frontend). This file re-implements the small
@@ -21,7 +17,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
 import { requireCurrentClerkUserId } from "./authz";
 
@@ -488,7 +484,7 @@ export const requestMemberClaim = mutation({
 export const listPendingMemberClaims = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const claims = await ctx.db
       .query("memberClaims")
       .withIndex("by_status", (q) => q.eq("status", "pending"))
@@ -521,7 +517,7 @@ export const listPendingMemberClaims = query({
 export const listClaimedMemberRows = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const limit = Math.min(Math.max(args.limit ?? 5000, 1), 5000);
     const rows = (await ctx.db
       .query("memberDatabaseRows")
@@ -578,7 +574,7 @@ export const listClaimedMemberRows = query({
 export const listRejectedMemberClaims = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
     const claims = await ctx.db
       .query("memberClaims")
@@ -627,7 +623,7 @@ export const reviewMemberClaim = mutation({
     adminNote: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const claim = await ctx.db.get(args.claimId);
     if (!claim) throw new ConvexError("Klaim tidak ditemukan.");
     if (claim.status !== "pending") throw new ConvexError("Klaim ini sudah diproses.");

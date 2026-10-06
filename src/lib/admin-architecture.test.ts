@@ -26,6 +26,23 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("aligns all private Database Member APIs with navigation", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/database-member"))
+      .toMatchObject({ capability: "member_database" });
+    const expected = { memberDatabase: 9, memberDatabaseAdmin: 8, memberLink: 4 };
+    for (const [module, count] of Object.entries(expected)) {
+      const backend = readFileSync(`convex/${module}.ts`, "utf8");
+      const privateFunctions = backend.split("export const ").slice(1)
+        .filter(source => source.includes("adminToken: v.string()"));
+      expect(privateFunctions, module).toHaveLength(count);
+      for (const source of privateFunctions) {
+        expect(source, `${module}.${source.split(" =")[0]}`).toMatch(
+          /requireAdminCapability\(ctx, (?:args\.)?adminToken, "member_database"\)/,
+        );
+      }
+    }
+  });
+
   it("keeps Database Member composition thin and coherent workflows bounded", () => {
     const route = readFileSync("src/routes/admin_.database-member.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);

@@ -436,3 +436,36 @@ Database Member browser route boundary now explicitly renders/hydrates runtime-c
 as do all other covered public/admin destinations. Smoke exits 1 for the same
 four Clerk localhost callback/app-launch cases; authenticated feature/release
 proof is not inferred. Source-reader assertions and baseline images were not weakened.
+
+## Database Member permission checkpoint — 2026-10-06
+
+Baseline HEAD: 9d3257dc3154a5cadc3856726539703ef15609b6.
+After correcting the required participationStatus in the isolated profile fixture,
+27 integration cases produced exactly **13 expected failures / 14 passes**: all
+9 memberDatabase and 4 private memberLink generic guards allowed an unrelated active
+member_review admin. The 8 existing memberDatabaseAdmin capability gates, invalid
+session cases and authorized admin/superadmin import/claim workflows passed.
+The architecture parity case also failed before implementation.
+
+Changed those 13 guards to the existing member_database resolver; preserved session
+labels via destructuring, all validators/API paths/queries/schema/member identity
+checks and business rules. Corrected stale security comments to match observed
+server identity and exact-match logic. No production writes or deployment.
+
+Focused baseline/regression: **12 files / 152 tests PASS**. Full suite:
+**319 files / 3,622 tests PASS**. Root typecheck and Convex reference contract PASS:
+180 frontend anyApi references and 18 Landing generated references.
+
+Upload URL generation in convex-test proves permission only. It does not prove
+file bytes, storage persistence or the still-pending authenticated production
+Community Settings upload → save → refresh/readback flow.
+
+Production-target build, public artifact (166 files) and stable routes (29) PASS.
+Browser smoke: Database Member, Member Verification and every covered public/admin
+route boundary PASS except the same four existing localhost Clerk production-domain
+errors (/auth-callback and oauth=failed; /app-launch and source=pwa). Smoke exits 1;
+this is not a green full release:check or authenticated feature proof.
+
+Public visual regression PASS without baseline updates: desktop 0.045%, mobile
+0.000%; layout checks PASS at 360/390/430/768/1280/1440 px. Diff review confirms
+only the proven capability fix, regression/architecture tests and focused docs.

@@ -23,7 +23,9 @@ Handwritten route target is 250 lines, domain component/module 500, complex orch
 Existing exceptions require a named responsibility and evidence; a renamed giant is not
 decomposition. Public green surfaces require explicit compatibility proof before extraction.
 Database Member workflow ownership and state lifetimes are specified in
-`admin-member-database.md`; import state must survive tab switches.
+`admin-member-database.md`; import state must survive tab switches. All private import,
+row, export, audit and claim-review entrypoints enforce member_database; the three
+authenticated member link entrypoints retain their member ownership policy.
 
 ## Tournament source of truth and snapshots
 

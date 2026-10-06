@@ -3,7 +3,8 @@
 `/admin/database-member` owns the URL, token/focus boundary and shared AdminShell
 composition. `DatabaseMemberPanel` owns persistent import state and the selected
 tab/import filter. `MemberDatabaseBoundary` contains each failing workflow locally.
-Navigation and route access use `member_database`.
+Navigation, route access and all 21 private backend endpoints use `member_database`.
+The three member identity/link endpoints keep their authenticated ownership policy.
 
 ## Workflow boundaries
 
@@ -45,3 +46,13 @@ route/UI/admin-flow source readers use an explicit canonical owner list in
 `admin-database-member.test-support.ts`, retaining API, privacy, error-boundary,
 SoftSelect and query-argument assertions. Existing import/export/duplicate/identity,
 pagination and public projection tests remain authoritative.
+
+## Permission contract
+
+`memberDatabaseAccess.integration.test.ts` enumerates 9 import/table, 8 edit/export/
+audit and 4 private claim endpoints. An active admin without member_database is
+denied before reads or writes. Missing/expired/pending/disabled sessions are denied;
+granted admins and superadmins retain import → persistence → claim approval/rejection
+→ profile/link readback and original actor labels. Member IDs resolve from server
+authentication; client-supplied identity does not replace it. Upload URL generation
+in convex-test is an authorization check, not storage-byte or production upload proof.

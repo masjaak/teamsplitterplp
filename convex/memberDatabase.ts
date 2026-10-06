@@ -12,7 +12,7 @@
 //   getMemberDatabaseStats   → dashboard counters
 //   deleteMemberImport       → remove an import + all its rows (re-import / cleanup)
 //
-// Every function is gated by `requireAdmin`. There is intentionally NO
+// Every function requires the `member_database` capability. There is intentionally NO
 // public query here — email/phone/rawRow must never reach a non-admin
 // route. Nothing in this module touches profiles / players / rooms /
 // tournaments.
@@ -20,7 +20,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { logMemberDatabaseAudit } from "./memberDatabaseAdmin";
 import { buildUnresolvedDuplicateGroups } from "./lib/memberDatabaseAdminCore";
 
@@ -65,7 +65,7 @@ const importRowValidator = v.object({
 export const generateMemberImportUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -84,7 +84,7 @@ export const createMemberImport = mutation({
     fileStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const now = Date.now();
     const importId = await ctx.db.insert("memberImports", {
       fileName: args.fileName.slice(0, 200),
@@ -109,7 +109,7 @@ export const addMemberImportRows = mutation({
     rows: v.array(importRowValidator),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
 
     const parent = await ctx.db.get(args.importId);
     if (!parent) throw new ConvexError("Import tidak ditemukan.");
@@ -158,7 +158,7 @@ export const finalizeMemberImport = mutation({
     invalidCount: v.number(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const parent = await ctx.db.get(args.importId);
     if (!parent) throw new ConvexError("Import tidak ditemukan.");
 
@@ -192,7 +192,7 @@ export const finalizeMemberImport = mutation({
 export const deleteMemberImport = mutation({
   args: { adminToken: v.string(), importId: v.id("memberImports") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
 
     // Remove all member rows for this import first, then the import row.
     const rows = await ctx.db
@@ -214,7 +214,7 @@ export const deleteMemberImport = mutation({
 export const listMemberImports = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const imports = await ctx.db
       .query("memberImports")
       .withIndex("by_uploadedAt")
@@ -239,7 +239,7 @@ export const listMemberImports = query({
 export const getMemberDatabaseStats = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
     const rows = await ctx.db
       .query("memberDatabaseRows")
       .withIndex("by_createdAt")
@@ -316,7 +316,7 @@ export const listMemberDatabaseRows = query({
     paginationOpts: v.optional(paginationOptsValidator),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
 
     if (args.paginationOpts) {
       const paginationOpts = {
@@ -417,7 +417,7 @@ export const listMemberDatabaseRows = query({
 export const getMemberDatabaseRowDetail = query({
   args: { adminToken: v.string(), rowId: v.id("memberDatabaseRows") },
   handler: async (ctx, { adminToken, rowId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "member_database");
     const row = await ctx.db.get(rowId);
     if (!row) throw new ConvexError("Data member tidak ditemukan.");
     return { ...projectMemberTableRow(row), rawRow: row.rawRow };
