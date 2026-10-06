@@ -655,3 +655,52 @@ restored. Stable routes (29) PASS. Route smoke passes all covered routes except
 the four established localhost Clerk production-domain failures (auth-callback
 and app-launch variants), exit 1; no new failure. Diff/ownership/API review PASS.
 No visual baseline update, production deployment or production data/schema write.
+
+## Member Verification capability parity — 2026-10-06
+
+Baseline HEAD: aee832403d20d824856bab67d8eafcb81d8312f7. Complete current caller
+audit finds 36 private endpoints across profiles/campaigns/claims: 27 active callers
+owned solely by Member Verification, nine uncalled. Five active profile actions and
+the uncalled generic status mutation already require member_review. The other 22
+active registrations use generic admin access: five profile, ten campaign and seven
+claim endpoints. Shared table/helper use does not prove a different capability owner.
+
+Read-only Git history identifies four former profile callers in db63f6b (July 8):
+generic status, impact report and map/detail exports in MemberVerificationAdminTab
+embedded under Database Member. Commit 6058c63 that day removes those callers when
+verification becomes its own feature; direct actions replace generic status, impact
+moves to dashboard rollout data, exports disappear. This proves historical purpose,
+not a current export capability grant. Five uncalled campaign APIs originated in
+dfb6b91 (July 22); tracked frontend/scripts/docs history has no caller proof.
+Eight uncalled generic operations retain UNKNOWN current ownership and their original
+access policy. The uncalled status operation retains its proven member_review guard.
+
+New 22-operation integration catalog fails every wrong-capability case before the
+fix; real queries disclose data and mutations accept review/delivery/bulk operations.
+The architecture caller/guard test also fails. Missing/expired/pending/disabled
+session cases and both authorized workflow cases pass before production changes.
+After a fixture response-key correction, the final red run has **23 failures**:
+22 proven permission gaps and one architecture parity check; other 25 cases pass.
+
+The separate fix changes only those 22 facade guards to requireAdminCapability,
+retaining the session actor for labels. Every one of 27 active frontend APIs now
+enforces member_review. No handler bodies, validators/export contracts, schema,
+eligibility, state machine, member/internal/Hermes boundaries or safety gates change.
+**10 files / 135 targeted tests PASS**, including unchanged persisted table/scheduler
+snapshots on denial and authorized regular-admin/superadmin campaign/member/claim/
+approval/update/bulk workflows. Final release gates follow below.
+
+Full suite **324 files / 3,670 tests PASS**. A subsequent full run hits an unchanged
+wall-clock reset-team test (105 ms versus a 95 ms threshold); isolated reset and
+architecture tests PASS (25), and the bounded full-suite retry PASS (3,670). No reset
+implementation or test was changed. Final focused API/capability/architecture checks
+PASS (57), including recursive frontend caller discovery; explicit UTF-8 fixes its
+Node overload typing. Final root/generated API and Convex strict typechecks PASS.
+
+Production-target build and public artifact (166 files) PASS. First Hermes isolation
+attempt times out taking a browser screenshot after fonts load; inspection finds no
+remaining task harness process and confirms restored route. One bounded rerun PASS:
+desktop 0.045%, mobile 0.000%, all six layouts and Hermes isolation. No visual baseline
+update. Stable routes (29) PASS. Route smoke passes all covered routes except the four
+known localhost Clerk production-domain failures; exit 1. Diff review confirms only
+22 production guard replacements plus imports. No deployment/data/schema writes.

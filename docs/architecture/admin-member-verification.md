@@ -72,6 +72,29 @@ readers follow explicit new owners while retaining their original assertions.
 
 Frontend-only extraction preserves DOM/classes/ARIA/copy, API references, data
 sources, query limits, permissions, state transitions and public/member/Hermes
-behavior. Backend mixed guards (verification reads, updates, bulk action, invitation
-and claims) need a separate caller/permission audit before any rule change. Existing
-2,000-row ceilings and full diagnostics/campaign scans remain unchanged.
+behavior. Existing 2,000-row ceilings and full diagnostics/campaign scans remain
+unchanged.
+
+## Capability ownership
+
+Every one of the 27 active frontend API callers enforces member_review at its
+registered backend entrypoint: ten profile endpoints, ten campaign endpoints and
+seven claim endpoints. The uncalled generic profile status mutation retains its
+existing member_review guard. Actor-dependent workflows consume the returned session
+to preserve audit labels. Plain shared helpers, member-owned endpoints and internal
+cron/batch entrypoints retain their own trust boundaries; sharing tables does not
+grant a different admin capability.
+
+Eight uncalled private compatibility APIs retain generic admin access pending proven
+ownership: profiles.getExistingUserImpactReport, listMapAggregateExportRows and
+listMemberDetailExportRows; communityInviteCampaigns.getCommunityInviteSettings,
+setCommunityInviteSettings, updateCampaignDraft, previewCampaign and resumeCampaign.
+Do not delete them or invent additional capability grants from table sharing.
+Historical caller evidence is recorded in the dated baseline, not as a new policy.
+
+The architecture test checks actual feature API references against navigation and
+backend guards. The capability integration catalog exercises all 22 corrected APIs
+with a wrong capability, unchanged table/scheduler snapshots, invalid session states
+and granted regular-admin/superadmin workflows. Authorized readback covers campaign
+preparation/delivery, member-owned invite/claim actions, explicit approval after
+Hermes proof, rejection, profile update review, bulk verification and actor labels.

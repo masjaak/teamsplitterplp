@@ -71,7 +71,7 @@ export const listMemberVerificationProfiles = query({
     requestKey: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return listMemberVerificationProfilesImpl(ctx, args);
   },
 });
@@ -79,7 +79,7 @@ export const listMemberVerificationProfiles = query({
 export const getMemberVerificationCounts = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "member_review");
     return getMemberVerificationCountsImpl(ctx);
   },
 });
@@ -288,7 +288,7 @@ export const approveProfileUpdateRequest = mutation({
     requestId: v.id("profileUpdateRequests"),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return approveProfileUpdateRequestImpl(ctx, args, admin);
   },
 });
@@ -300,7 +300,7 @@ export const rejectProfileUpdateRequest = mutation({
     reason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return rejectProfileUpdateRequestImpl(ctx, args, admin);
   },
 });
@@ -380,7 +380,7 @@ export const bulkVerifyExistingProfiles = mutation({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return bulkVerifyExistingProfilesImpl(ctx, args, admin);
   },
 });

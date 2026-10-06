@@ -97,6 +97,26 @@ describe("admin shell architecture", () => {
     }
   });
 
+  it("aligns every active Member Verification caller with navigation and backend guards", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/member-verification"))
+      .toMatchObject({ capability: "member_review" });
+    const callers = new Set<string>();
+    for (const entry of readdirSync("src/features/admin/member-verification", { recursive: true, encoding: "utf8" })) {
+      if (!/\.(tsx?|jsx?)$/.test(entry) || /\.test\./.test(entry)) continue;
+      const source = readFileSync(`src/features/admin/member-verification/${entry}`, "utf8");
+      for (const [, module, name] of source.matchAll(/(?:api|anyApi)\.(profiles|communityInviteCampaigns|communityInviteJoinClaims)\.(\w+)/g)) {
+        callers.add(`${module}.${name}`);
+      }
+    }
+    expect(callers.size).toBe(27);
+    for (const caller of callers) {
+      const [module, name] = caller.split(".");
+      const backend = readFileSync(`convex/${module}.ts`, "utf8");
+      const registration = backend.split("export const ").find(source => source.startsWith(`${name} =`));
+      expect(registration, caller).toMatch(/requireAdminCapability\(ctx, (?:args\.)?adminToken, "member_review"\)/);
+    }
+  });
+
   it("aligns all private Database Member APIs with navigation", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/database-member"))
       .toMatchObject({ capability: "member_database" });

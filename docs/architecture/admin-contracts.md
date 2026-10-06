@@ -28,7 +28,10 @@ row, export, audit and claim-review entrypoints enforce member_database; the thr
 authenticated member link entrypoints retain their member ownership policy.
 Member Verification query/workflow ownership and state lifetimes are specified in
 `admin-member-verification.md`; independent counts and rows need no cardinality
-match, and invitation state/subscriptions survive internal view switches.
+match, and invitation state/subscriptions survive internal view switches. Every
+active verification/invitation/claim frontend operation enforces member_review at
+its registered API boundary; shared member/internal/Hermes helpers retain their
+own trust boundary. Uncalled compatibility APIs need proven ownership before changes.
 Profile backend helper/API compatibility and distinct verification admission rules
 are specified in `profile-backend.md`; Hermes/invitation callers import plain internal
 owners while the registered profile facade retains public API and helper exports.

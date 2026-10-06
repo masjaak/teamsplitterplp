@@ -2,7 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient, resolveCampaignAvailability } from "./communityInvites";
 import { enqueueHermesOperationalEvent } from "./hermesOps";
@@ -406,7 +406,7 @@ export const listJoinClaims = query({
     paginationOpts: v.optional(paginationOptsValidator),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     const requested = args.paginationOpts?.numItems ?? 25;
     const numItems = Math.max(1, Math.min(Math.floor(requested), ADMIN_PAGE_SIZE_MAX));
     const cursor = args.paginationOpts?.cursor ?? null;
@@ -452,7 +452,7 @@ async function countStatus(ctx: QueryCtx, status: ClaimStatus) {
 export const getJoinClaimSummary = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     const [pending, confirmed, rejected] = await Promise.all([
       countStatus(ctx, "pending"),
       countStatus(ctx, "confirmed"),
@@ -465,7 +465,7 @@ export const getJoinClaimSummary = query({
 export const getNeedsReviewJoinClaimStatuses = query({
   args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     const profileIds = [...new Set(args.profileIds.map(String))].slice(0, NEEDS_REVIEW_STATUS_LIMIT) as Id<"profiles">[];
     const entries = await Promise.all(
       profileIds.map(async (profileId) => {
@@ -484,7 +484,7 @@ export const getNeedsReviewJoinClaimStatuses = query({
 export const getJoinClaimForAdmin = query({
   args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     const claim = await ctx.db.get(args.claimId);
     if (!claim) return null;
     const settings = await ctx.db
@@ -515,7 +515,7 @@ export const getJoinClaimForAdmin = query({
 export const confirmJoinClaim = mutation({
   args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     const { claim, profile } = await reviewableClaimContext(ctx, args.claimId);
     if (statusOf(claim) === "confirmed") {
       if (profile.alreadyJoinedCommunityGroup !== "yes") {
@@ -558,7 +558,7 @@ export const rejectJoinClaim = mutation({
     reviewNote: v.string(),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     const reviewNote = safeReviewNote(args.reviewNote);
     const { claim, profile } = await reviewableClaimContext(ctx, args.claimId);
     if (statusOf(claim) === "rejected" && claim.reviewNote === reviewNote) return claimProjection(claim);
@@ -588,7 +588,7 @@ export const rejectJoinClaim = mutation({
 export const approveMemberFromJoinClaim = mutation({
   args: { adminToken: v.string(), claimId: v.id("communityInviteJoinClaims") },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     const { claim, recipient, profile } = await reviewableClaimContext(ctx, args.claimId);
     if (statusOf(claim) !== "confirmed") {
       throw new ConvexError("Join claim harus dikonfirmasi sebelum approval member.");

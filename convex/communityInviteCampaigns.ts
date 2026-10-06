@@ -2,7 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
 import { evaluateCommunityInviteRecipient, isValidCommunityInviteUrl, resolveCampaignAvailability, setFirstTimestamp } from "./communityInvites";
 import { notificationIsExpired, resolveCanonicalNotificationOwner } from "./notifications";
@@ -64,7 +64,7 @@ export const previewNeedsReviewSelection = query({
     selectionFilter: v.optional(selectionFilterValidator),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return previewNeedsReviewSelectionImpl(ctx, args);
   },
 });
@@ -72,7 +72,7 @@ export const previewNeedsReviewSelection = query({
 export const previewReviewNotification = query({
   args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return previewReviewNotificationImpl(ctx, args);
   },
 });
@@ -87,7 +87,7 @@ export const sendReviewNotification = mutation({
     operationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return sendReviewNotificationImpl(ctx, args);
   },
 });
@@ -107,7 +107,7 @@ export const createCampaignDraft = mutation({
     idempotencyKey: v.string(),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return createCampaignDraftImpl(ctx, args, admin);
   },
 });
@@ -143,7 +143,7 @@ export const previewCampaign = query({
 export const prepareCampaign = mutation({
   args: { adminToken: v.string(), campaignId: v.id("notificationCampaigns") },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return prepareCampaignImpl(ctx, args, admin);
   },
 });
@@ -151,7 +151,7 @@ export const prepareCampaign = mutation({
 export const queueCampaign = mutation({
   args: { adminToken: v.string(), campaignId: v.id("notificationCampaigns") },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return queueCampaignImpl(ctx, args, admin);
   },
 });
@@ -181,7 +181,7 @@ export const resumeCampaign = mutation({
 export const cancelCampaign = mutation({
   args: { adminToken: v.string(), campaignId: v.id("notificationCampaigns") },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return cancelCampaignImpl(ctx, args, admin);
   },
 });
@@ -196,7 +196,7 @@ export const expireCampaign = internalMutation({
 export const listCampaigns = query({
   args: { adminToken: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return listCampaignsImpl(ctx, args);
   },
 });
@@ -208,7 +208,7 @@ export const getCampaignDetail = query({
     paginationOpts: v.optional(paginationOptsValidator),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return getCampaignDetailImpl(ctx, args);
   },
 });
@@ -216,7 +216,7 @@ export const getCampaignDetail = query({
 export const getNeedsReviewInviteStatuses = query({
   args: { adminToken: v.string(), profileIds: v.array(v.id("profiles")) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "member_review");
     return getNeedsReviewInviteStatusesImpl(ctx, args);
   },
 });

@@ -55,5 +55,8 @@ registration kinds/validators and shared literal validators for all three connec
 modules. Existing profile fixture contents remain unchanged. Architecture checks
 bound owners, prohibit facade/registration imports and protect scheduler/cron paths.
 Campaign, review-notification, claim, approval, Inbox/Hermes and real frontend state
-tests remain authoritative. Private admin APIs still have mixed generic/capability
-guards; the separate caller audit must resolve ownership before changing them.
+tests remain authoritative. Active Member Verification callers now enforce
+member_review at their facade registrations. Uncalled campaign compatibility APIs
+retain generic admin access pending proven ownership; the focused verification
+document lists that boundary. Member/internal paths and plain shared logic retain
+their original policy.
