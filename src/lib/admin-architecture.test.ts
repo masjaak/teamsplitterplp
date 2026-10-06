@@ -26,6 +26,26 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("isolates profile policy and workflows from the registered API facade", () => {
+    for (const name of ["profileModel", "profileMembershipPolicy", "profileVerificationSearch", "profileMemberWorkflow", "profileVerificationActions"]) {
+      const path = `convex/lib/${name}.ts`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(/from ["'](?:\.\/|\.\.\/)profiles["']/);
+      expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
+    }
+    const campaigns = readFileSync("convex/communityInviteCampaigns.ts", "utf8");
+    expect(campaigns).toContain('from "./lib/profileVerificationSearch"');
+    expect(campaigns).toContain('from "./lib/profileMemberWorkflow"');
+    expect(campaigns).not.toContain('from "./profiles"');
+    for (const path of ["convex/hermesOnboarding.ts", "convex/communityInviteJoinClaims.ts"]) {
+      const source = readFileSync(path, "utf8");
+      expect(source, path).toContain('from "./lib/profileVerificationActions"');
+      expect(source, path).not.toContain('from "./profiles"');
+    }
+  });
+
   it("bounds Member Verification composition and invitation workflows", () => {
     const route = readFileSync("src/routes/admin_.member-verification.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);

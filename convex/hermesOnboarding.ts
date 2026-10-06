@@ -2,12 +2,9 @@ import { ConvexError, v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { constantTimeEqual } from "./hermesOps";
-import {
-  applyMemberVerificationAction,
-  classifyMemberVerificationRow,
-  hasCompleteVerificationSubmission,
-  isPrivilegedClerkUser,
-} from "./profiles";
+import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
+import { classifyMemberVerificationRow, hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
+import { isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 import { isEligibleMaritalStatus } from "../src/lib/onboarding-eligibility";
 
 declare const process: { env: Record<string, string | undefined> };

@@ -1,0 +1,132 @@
+{
+  "exports": [
+    "MEMBER_STATUSES",
+    "MemberVerificationAdminProfile",
+    "MemberVerificationCounts",
+    "MemberVerificationProfileUpdateRequest",
+    "PROFILE_RANKS",
+    "PROFILE_REGISTRATION_MODES",
+    "PROFILE_ROLES",
+    "applyMemberVerificationAction",
+    "approveMemberVerificationProfile",
+    "approveProfileUpdateRequest",
+    "banMemberVerificationProfile",
+    "buildMemberVerificationDashboard",
+    "buildMemberVerificationPatch",
+    "buildProfileUpdateApprovalPatch",
+    "buildProfileUpdateReviewRequest",
+    "bulkVerifyExistingProfiles",
+    "checkNicknameAvailable",
+    "classifyMemberVerificationRow",
+    "createProfile",
+    "enqueueWhatsAppReconciliation",
+    "findMemberVerificationSearchMatch",
+    "getExistingUserImpact",
+    "getExistingUserImpactReport",
+    "getMemberVerificationCounts",
+    "getMissingVerificationFields",
+    "getMyPendingProfileUpdate",
+    "getMyProfile",
+    "hasCompleteVerificationSubmission",
+    "isPrivilegedClerkUser",
+    "isTrustedExistingMemberProfile",
+    "listMapAggregateExportRows",
+    "listMemberDetailExportRows",
+    "listMemberVerificationProfiles",
+    "listPublicMapAggregate",
+    "markMemberVerificationNeedsReview",
+    "rejectMemberVerificationProfile",
+    "rejectProfileUpdateRequest",
+    "restoreMemberVerificationPending",
+    "submitOnboarding",
+    "updateMemberVerificationStatus",
+    "updateProfile"
+  ],
+  "reviewStatusValidator": "v.union(v.literal(\"pending_review\"), v.literal(\"verified_member\"), v.literal(\"needs_review\"), v.literal(\"rejected\"), v.literal(\"banned\"))",
+  "registrations": {
+    "getMyProfile": {
+      "kind": "query",
+      "args": "{ clerkUserId: v.string() }"
+    },
+    "listMemberVerificationProfiles": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    search: v.optional(v.string()),\n    limit: v.optional(v.number()),\n    section: v.optional(v.union(v.literal(\"update\"), v.literal(\"pending\"), v.literal(\"updates\"), v.literal(\"needs\"), v.literal(\"verified\"), v.literal(\"rejected\"), v.literal(\"banned\"))),\n    cursor: v.optional(v.string()),\n    pageSize: v.optional(v.number()),\n    requestKey: v.optional(v.number()),\n}"
+    },
+    "getMemberVerificationCounts": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "getExistingUserImpactReport": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "listMapAggregateExportRows": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    includePending: v.optional(v.boolean()),\n}"
+    },
+    "listMemberDetailExportRows": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "listPublicMapAggregate": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "checkNicknameAvailable": {
+      "kind": "query",
+      "args": "{ ingameNickname: v.string(), excludeClerkUserId: v.optional(v.string()) }"
+    },
+    "createProfile": {
+      "kind": "mutation",
+      "args": "{\n    clerkUserId: v.string(),\n    displayName: v.string(),\n    plpUsername: v.optional(v.string()),\n    discordUsername: v.optional(v.string()),\n    whatsappName: v.string(),\n    ingameNickname: v.string(),\n    mobileLegendId: v.optional(v.string()),\n    mlbbId: v.optional(v.string()),\n    mlbbServer: v.optional(v.string()),\n    mlbbServerId: v.optional(v.string()),\n    mainRole: v.string(),\n    secondaryRole: v.optional(v.string()),\n    currentRank: v.string(),\n    currentRankStars: v.optional(v.number()),\n    usualPlayTime: v.optional(v.string()),\n    province: v.string(),\n    cityOrRegency: v.string(),\n    district: v.optional(v.string()),\n    alreadyJoinedCommunityGroup: v.string(),\n    referralName: v.optional(v.string()),\n    reasonToJoin: v.string(),\n    cultureConsent: v.boolean(),\n    notificationConsent: v.optional(v.boolean()),\n    registrationMode: v.string(),\n    allowNotifications: v.optional(v.boolean()),\n    avatar: v.optional(v.string()),\n    maritalStatus: v.optional(v.string()),\n    eligibilityAttested: v.optional(v.boolean()),\n    hasChildren: v.optional(v.boolean()),\n    discoverySource: v.optional(v.string()),\n}"
+    },
+    "submitOnboarding": {
+      "kind": "mutation",
+      "args": "{\n    clerkUserId: v.string(),\n    displayName: v.string(),\n    plpUsername: v.optional(v.string()),\n    discordUsername: v.optional(v.string()),\n    whatsappName: v.string(),\n    ingameNickname: v.string(),\n    mobileLegendId: v.optional(v.string()),\n    mlbbId: v.optional(v.string()),\n    mlbbServer: v.optional(v.string()),\n    mlbbServerId: v.optional(v.string()),\n    mainRole: v.string(),\n    secondaryRole: v.optional(v.string()),\n    currentRank: v.string(),\n    currentRankStars: v.optional(v.number()),\n    usualPlayTime: v.optional(v.string()),\n    province: v.string(),\n    cityOrRegency: v.string(),\n    district: v.optional(v.string()),\n    alreadyJoinedCommunityGroup: v.string(),\n    referralName: v.optional(v.string()),\n    reasonToJoin: v.string(),\n    cultureConsent: v.boolean(),\n    notificationConsent: v.optional(v.boolean()),\n    registrationMode: v.string(),\n    allowNotifications: v.optional(v.boolean()),\n    avatar: v.optional(v.string()),\n    maritalStatus: v.optional(v.string()),\n    eligibilityAttested: v.optional(v.boolean()),\n    hasChildren: v.optional(v.boolean()),\n    discoverySource: v.optional(v.string()),\n}"
+    },
+    "updateProfile": {
+      "kind": "mutation",
+      "args": "{\n    clerkUserId: v.string(),\n    patch: v.object({\n        displayName: v.optional(v.string()),\n        plpUsername: v.optional(v.string()),\n        discordUsername: v.optional(v.string()),\n        whatsappName: v.optional(v.string()),\n        ingameNickname: v.optional(v.string()),\n        mobileLegendId: v.optional(v.string()),\n        mlbbId: v.optional(v.string()),\n        mlbbServer: v.optional(v.string()),\n        mlbbServerId: v.optional(v.string()),\n        mainRole: v.optional(v.string()),\n        secondaryRole: v.optional(v.string()),\n        currentRank: v.optional(v.string()),\n        currentRankStars: v.optional(v.number()),\n        usualPlayTime: v.optional(v.string()),\n        province: v.optional(v.string()),\n        cityOrRegency: v.optional(v.string()),\n        district: v.optional(v.string()),\n        alreadyJoinedCommunityGroup: v.optional(v.string()),\n        referralName: v.optional(v.string()),\n        reasonToJoin: v.optional(v.string()),\n        cultureConsent: v.optional(v.boolean()),\n        participationStatus: v.optional(v.string()),\n        allowNotifications: v.optional(v.boolean()),\n        calendarConnected: v.optional(v.boolean()),\n        registrationMode: v.optional(v.string()),\n        avatar: v.optional(v.string()),\n    }),\n}"
+    },
+    "getMyPendingProfileUpdate": {
+      "kind": "query",
+      "args": "{ clerkUserId: v.string() }"
+    },
+    "approveProfileUpdateRequest": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    requestId: v.id(\"profileUpdateRequests\"),\n}"
+    },
+    "rejectProfileUpdateRequest": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    requestId: v.id(\"profileUpdateRequests\"),\n    reason: v.optional(v.string()),\n}"
+    },
+    "updateMemberVerificationStatus": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n    status: reviewStatusValidator,\n    reason: v.optional(v.string()),\n}"
+    },
+    "approveMemberVerificationProfile": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "markMemberVerificationNeedsReview": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "rejectMemberVerificationProfile": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "banMemberVerificationProfile": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "restoreMemberVerificationPending": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "bulkVerifyExistingProfiles": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    dryRun: v.optional(v.boolean()),\n    limit: v.optional(v.number()),\n}"
+    }
+  }
+}

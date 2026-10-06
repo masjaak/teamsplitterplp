@@ -13,12 +13,9 @@ import {
   notificationIsExpired,
   resolveAdminOperationalNotifications,
 } from "./notifications";
-import {
-  applyMemberVerificationAction,
-  enqueueWhatsAppReconciliation,
-  hasCompleteVerificationSubmission,
-  isPrivilegedClerkUser,
-} from "./profiles";
+import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
+import { hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
+import { enqueueWhatsAppReconciliation, isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 
 export const JOIN_CLAIM_STATUSES = ["pending", "confirmed", "rejected"] as const;
 export type JoinClaimStatus = (typeof JOIN_CLAIM_STATUSES)[number];

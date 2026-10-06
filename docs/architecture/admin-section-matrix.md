@@ -84,6 +84,8 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 Workflow ownership and subscription/state compatibility: `docs/architecture/admin-member-verification.md`. Main feature 1,316 → 241 lines; invitation tools 1,010 → 403; state helper 566 → 441 with compatible type reexports. Query sizing, legacy response fallback, independent counts/rows, stale-page guards, mutation acknowledgment/toasts and invitation forms/selection/reset rules are preserved. All 13 listed owners are below 500 lines. Existing JoinClaimsPanel remains 396 lines. Backend permission/query ceilings and production health remain separate audit work; this checkpoint changes no backend or business behavior.
 
+Profile backend foundation: `docs/architecture/profile-backend.md`; models/membership policy/search/member effects/verification action helpers now live in five bounded plain internal owners. Hermes Onboarding, invitation campaigns and claims import those helpers directly; registered API paths/validators/guards and helper reexports remain compatible. The remaining 2,065-line facade is still pending further decomposition. No verification policy or data writes changed.
+
 ### Player Badges
 
 `/admin/player-badges` → `src/routes/admin_.badges.tsx` → local frontend form/selection state + reactive projection → player_badges.listPlayerBadges, player_badges.addPlayerBadge, player_badges.removePlayerBadge, player_badges.autoAwardChampionBadges → TOKEN; capability writes/public reads / player_badges → convex/player_badges.ts → playerBadges,players,profiles,rooms.

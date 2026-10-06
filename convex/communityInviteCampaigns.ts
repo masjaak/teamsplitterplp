@@ -5,7 +5,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { requireCurrentClerkUserId } from "./authz";
-import { findMemberVerificationSearchMatch, isPrivilegedClerkUser } from "./profiles";
+import { findMemberVerificationSearchMatch } from "./lib/profileVerificationSearch";
+import { isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 import {
   campaignCanTransition,
   DEFAULT_COMMUNITY_INVITE_MAX_RECIPIENTS,

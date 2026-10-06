@@ -507,3 +507,41 @@ passes Member Verification and all covered admin/public boundaries except the
 same four pre-existing localhost Clerk domain errors; exits 1. Anonymous boundaries
 are not authenticated workflow proof. Diff/owner/API/AST review PASS; no CSS, schema,
 backend, production default, permissions or data changes.
+
+## Profile shared backend foundation — 2026-10-06
+
+Baseline HEAD: 6508f5f127d275e599c7322e8baf1b9ee72c4cc7. Read-only specialist
+mapped all 21 registrations (9 queries, 12 mutations), 13 exported helpers, 3 DTOs
+and 4 enum reexports, runtime consumers and source-reader guards. Pre-change focused
+baseline **11 files / 151 tests PASS**. Architecture boundaries failed first for
+missing plain owners and for remaining facade imports.
+
+Extracted original model/policy/search/member workflow/action helpers without changing
+their bodies. Largest plain owner **275 lines**; others 97/84/85/144. profiles.ts
+2,685 → **2,065 lines**; this foundation is a partial decomposition, not completion.
+All **87 original declarations including registrations/validators/handlers remain
+AST-identical**, ignoring only export modifiers/comments. Helper reexports retain
+compatibility. Hermes Onboarding/campaigns/claims change only helper import sources.
+Runtime relative-import traversal from all four roots finds **zero cycles**. New
+architecture checks cover size, no registration/facade imports and ConvexError.
+
+After extraction: **14 files / 196 targeted tests PASS**; full suite
+**320 files / 3,625 tests PASS**. Root typecheck/API contract PASS (180 frontend
+anyApi and 18 Landing generated references). Schema/API/permissions, generic status
+versus action versus bulk policies, notification/audit ordering and all production
+defaults remain unchanged. No deploy, schema migration or production writes.
+
+Convex strict typecheck PASS. Hermes isolation harness PASS: temporary isolated
+Hermes fixture is restored; production-target build, public artifact (166 files),
+unchanged desktop/mobile visual baselines (0.045%/0.000%) and all six layout widths
+PASS. Stable routes (29) PASS. Existing build warnings remain unchanged.
+
+The captured profile API contract now checks all 21 registration names, kinds and
+argument validators, the referenced review-status validator and all 41 exports.
+Focused contract/architecture gates: **2 files / 21 tests PASS**. Final full suite:
+**321 files / 3,628 tests PASS**. Route smoke passes covered Member Verification,
+Profile and admin/public boundaries except the same four pre-existing localhost
+Clerk domain errors; exit 1. No authenticated workflow claim follows from that gate.
+After the user's renewed login, the existing production browser still lists
+Community Settings but page inspection times out at Target.getTargets. No upload
+or save was attempted; Community upload remains ACTIVE_BROKEN pending real proof.
