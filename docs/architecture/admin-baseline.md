@@ -771,3 +771,47 @@ both canonical and alias badge URLs and all other covered routes except the four
 known Clerk production-key localhost domain failures; exit 1. Backend/schema and
 public visual baselines remain unchanged; no deploy/production writes. Diff and
 AST comparison confirm only responsibility movement plus harness coverage.
+
+## Merch frontend decomposition — 2026-10-06
+
+Baseline HEAD: 28a17a8b8074e1129259d2b3cdae719f7973376e. Read-only specialist
+mapped all workflows/API/guard/table/public consumers and removed-control history;
+coordinator traced actual state lifetimes. Existing domain/public/guard/architecture
+baseline **17 files / 513 tests PASS**. Four new route-mounted state cases PASS
+against the original implementation after scoped Edit selection and faithful
+getAdminById default fixtures; no production fix was needed for those fixture
+errors. New architecture check fails first on the 2,426-line route.
+
+Route **2,426 → 41 lines**; twelve coherent workflow/DTO/constant owners, largest
+**311**. Owner sizes: composition 106, showcase 250, ordering 212, product list 294,
+editor 242, detail 311, media 214, preview 114, variants 308, forms 311, types 58,
+constants 25. Editor remains mounted across tabs and null → created identity;
+list/showcase/ordering/tab child mount/reset rules remain unchanged. No new hooks,
+stores or generic form abstraction. TypeScript AST comparison confirms **29 original
+declarations unchanged** ignoring export placement/comments; all **28 references /
+27 distinct APIs** unchanged. Extraction dependency graph has no cycles.
+
+No backend/guard/schema/API/default/serializer policy, markup/copy/classes, member/
+public/cart or Hermes behavior change. API permission parity and source-proven
+ordering audit/clearing/dirty-draft defects remain separate checkpoints. Uncalled
+supporting functions are retained. Matrix table names corrected to actual schema
+owners and focused architecture contract created.
+
+After extraction **18 files / 518 targeted tests PASS**, including real catalog/
+image/variant public readback. Full suite **328 files / 3,695 tests PASS**. Mounted
+tests preserve conditional editor draft, failed save/error/whitelist, creation
+without remount and reactive/remounted list filter lifetimes. Final gates follow.
+
+Root typecheck catches unsupported `exact` options in the new role queries;
+remove them (role string names already match exactly). Bounded repeat typecheck
+and generated API contract PASS. No application code adjustment. Final full suite
+is rerun after that test typing correction.
+
+Final full rerun PASS (328 files / 3,695 tests). Production-target build, public
+artifact (166) and Hermes visual isolation PASS: desktop 0.045%, mobile 0.000%,
+all six responsive widths. No visual baseline updates. Stable routes (29) PASS.
+Route smoke PASS for Admin Merch and all public Merch destinations and other
+covered routes except the four established Clerk production-key localhost domain
+failures; exit 1. Final diff/AST/API/state review PASS; no backend/schema/production
+writes or deploy. React review confirms stable component identities, original hook
+lifetimes and direct domain imports without a new barrel/store.

@@ -26,6 +26,27 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("bounds Merch route composition and isolates coherent feature workflows", () => {
+    const route = readFileSync("src/routes/admin_.merch.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain("features/admin/merch/MerchAdminSection");
+    for (const name of [
+      "MerchAdminSection.tsx", "types.ts", "constants.ts", "HomepageShowcaseSection.tsx",
+      "OrderingActivationSection.tsx", "MerchProductList.tsx", "MerchEditor.tsx",
+      "MerchDetailTab.tsx", "MerchMediaTab.tsx", "MerchPreviewTab.tsx",
+      "MerchVariantTab.tsx", "MerchVariantForms.tsx",
+    ]) {
+      const path = `src/features/admin/merch/${name}`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, path).not.toMatch(/@\/features\/admin\/(?!merch\/|shared\/)/);
+        expect(specifier, path).not.toContain("@/routes/");
+        expect(specifier, path).not.toMatch(/(?:\.\.\/)+routes\//);
+      }
+    }
+  });
+
   it("composes both Player Badges URLs from one bounded feature owner", () => {
     for (const route of ["badges", "player-badges"]) {
       const source = readFileSync(`src/routes/admin_.${route}.tsx`, "utf8");
