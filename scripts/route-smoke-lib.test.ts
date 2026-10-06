@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { CRITICAL_ROUTES, evaluateRouteHealth, redactDiagnostic } from "./route-smoke-lib.mjs";
 
 describe("browser route smoke health rules", () => {
+  it("covers canonical and alias Player Badges routes", () => {
+    expect(CRITICAL_ROUTES).toContain("/admin/player-badges");
+    expect(CRITICAL_ROUTES).toContain("/admin/badges");
+  });
+
   it("covers the canonical Database Member route", () => {
     expect(CRITICAL_ROUTES).toContain("/admin/database-member");
   });

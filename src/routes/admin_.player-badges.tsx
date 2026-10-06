@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { getAdminToken } from "@/lib/admin-auth";
-import { BadgeManagement } from "./admin_.badges";
+import { BadgeManagement } from "@/features/admin/player-badges/BadgeManagement";
 
 export const Route = createFileRoute("/admin_/player-badges")({
   head: () => ({ meta: [{ title: "Player Badges — Admin" }] }),

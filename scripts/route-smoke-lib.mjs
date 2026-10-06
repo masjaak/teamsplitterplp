@@ -28,6 +28,8 @@ export const CRITICAL_ROUTES = [
   "/admin/bracket-match",
   "/admin/database-member",
   "/admin/member-verification",
+  "/admin/player-badges",
+  "/admin/badges",
   "/admin/announcements",
   "/admin/review-approval",
   "/admin/community-settings",

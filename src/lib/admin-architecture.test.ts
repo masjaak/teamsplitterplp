@@ -26,6 +26,29 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("composes both Player Badges URLs from one bounded feature owner", () => {
+    for (const route of ["badges", "player-badges"]) {
+      const source = readFileSync(`src/routes/admin_.${route}.tsx`, "utf8");
+      expect(source.split("\n").length, route).toBeLessThanOrEqual(250);
+      expect(source, route).toContain('from "@/features/admin/player-badges/BadgeManagement"');
+      expect(source, route).not.toMatch(/from ["']\.\/admin_/);
+    }
+    const source = readFileSync("src/features/admin/player-badges/BadgeManagement.tsx", "utf8");
+    expect(source.split("\n").length).toBeLessThanOrEqual(500);
+    expect(source).not.toContain("@/routes/");
+    expect(source).not.toMatch(/@\/features\/admin\/(?!player-badges\/|shared\/)/);
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/player-badges"))
+      .toMatchObject({ capability: "player_badges" });
+    const backend = readFileSync("convex/player_badges.ts", "utf8");
+    const commands = [...source.matchAll(/anyApi\.player_badges\.(\w+)/g)].map(([, name]) => name)
+      .filter(name => name !== "listPlayerBadges");
+    expect(commands).toHaveLength(3);
+    for (const name of commands) {
+      expect(backend.split("export const ").find(source => source.startsWith(`${name} =`)), name)
+        .toMatch(/requireAdminCapability\(ctx, (?:args\.)?adminToken, "player_badges"\)/);
+    }
+  });
+
   it("isolates profile policy and workflows from the registered API facade", () => {
     expect(readFileSync("convex/profiles.ts", "utf8").split("\n").length).toBeLessThanOrEqual(700);
     for (const name of [

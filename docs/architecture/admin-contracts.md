@@ -32,6 +32,8 @@ match, and invitation state/subscriptions survive internal view switches. Every
 active verification/invitation/claim frontend operation enforces member_review at
 its registered API boundary; shared member/internal/Hermes helpers retain their
 own trust boundary. Uncalled compatibility APIs need proven ownership before changes.
+Player Badges route aliases compose one feature; independent manual/auto-award
+drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Profile backend helper/API compatibility and distinct verification admission rules
 are specified in `profile-backend.md`; Hermes/invitation callers import plain internal
 owners while the registered profile facade retains public API and helper exports.

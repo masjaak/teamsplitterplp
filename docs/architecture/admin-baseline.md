@@ -735,3 +735,39 @@ including production-target build, public artifact (166 files), unchanged deskto
 Clerk production-key localhost domain failures; exit 1. No new route failure, visual
 baseline update, production deployment or production data/schema write. Diff review
 confirms this is a separate admission fix after structural/capability checkpoints.
+
+## Player Badges composition — 2026-10-06
+
+Baseline HEAD: 689468f1b23d4cab1f94fccdc3a0c7ed5eb4fa6b. Read-only specialist
+mapped both routes, six public/member/admin endpoints, guards/tables/provider,
+state lifetimes and history. Existing domain/guard/nav/stable/architecture baseline
+passes **6 files / 166 tests**. Four new mounted lifecycle cases pass against the
+original implementation after correcting the happy-dom confirmation stub. New
+architecture and smoke-catalog tests fail first: oversized alias implementation,
+cross-route ownership and both URLs absent from smoke coverage.
+
+Extract one coherent 316-line BadgeManagement feature; both URLs retain their
+30-line route metadata/token/focus/login/shell boundaries. TypeScript AST comparison
+confirms all six original declarations unchanged across route and feature. No
+backend/permission/identity/award policy, DOM/copy/style/state lifetime or API change.
+All three commands already enforce the canonical player_badges capability. The
+bounded 208-line backend needs no architecture extraction. UNKNOWN public lookup
+is retained. Both badge URLs are added to the browser smoke catalog.
+
+After extraction **8 files / 194 targeted tests PASS**. Full suite **327 files /
+3,690 tests PASS**. Form tests cover reactive rows without draft reset, independent
+successful/failed manual and automatic submissions, retained tier and confirmations.
+Whitespace identity and ineffective finalist observations are documented for separate
+runtime-proven fixes, not silently altered in movement. Final release gates follow.
+
+Authenticated Community Settings reinspection after the user's login resumes the
+same audit space 2/page p3. Tab listing succeeds; snapshot again times out at CDP
+Target.getTargets. No upload/save was attempted and ACTIVE_BROKEN is retained.
+
+Final root/generated API typecheck PASS. Hermes isolation PASS: production-target
+build, public artifact (166), unchanged desktop 0.045%/mobile 0.000% visuals and
+all six responsive widths. Stable routes (29) PASS. Expanded route smoke PASS for
+both canonical and alias badge URLs and all other covered routes except the four
+known Clerk production-key localhost domain failures; exit 1. Backend/schema and
+public visual baselines remain unchanged; no deploy/production writes. Diff and
+AST comparison confirm only responsibility movement plus harness coverage.
