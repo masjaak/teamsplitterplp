@@ -36,6 +36,9 @@ Generic updateMemberVerificationStatus, applyMemberVerificationAction and advanc
 legacy bulk verification have different admission/restore/moderation/reason rules.
 Keep their separate workflows until an explicit, tested product change establishes
 a common contract. Do not consolidate them during extraction.
+Legacy bulk verification writes only when dryRun is explicitly false. Omitted or
+true dryRun values project eligibility without profile/audit writes, matching the
+returned dry-run label. The existing admin confirmation sends explicit false.
 
 Notification/audit ordering, dedupe keys, profile snapshots/patch versus replace,
 legacy read compatibility, undefined fields, 2,000-row scan ceiling, search ranking

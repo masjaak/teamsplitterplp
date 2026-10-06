@@ -592,3 +592,28 @@ auth-callback variants, which retain the known localhost Clerk production-domain
 400 errors; exit 1. Both app-launch variants pass in this run (previous baselines
 had the same Clerk error there). No visual baseline update, deploy or production
 data/schema write. Staged diff check and compatibility/ownership review PASS.
+
+## Legacy bulk verification dry-run safety — 2026-10-06
+
+Baseline HEAD: ac7e0f0ee3954dbcf3a860757f0f7013394e88c5. Complete caller
+search finds one production frontend action, which passes explicit dryRun:false
+after the existing typed confirmation. New omitted/true/false transition cases
+run against the actual public mutation. Omitted dryRun fails before the fix:
+profile becomes verified and an audit row is inserted although the result labels
+the operation a dry run. Explicit true/false cases already pass.
+
+Separate behavior fix changes only the write predicate to args.dryRun === false.
+Argument validators/API exports, eligibility, selection limits/order, permission,
+timestamps/audit contents and confirmed UI flow remain unchanged. After the fix,
+**7 files / 52 focused tests PASS**, including persisted readback, migration policy,
+API/architecture and frontend lifecycle/reactive gates. No production invocation,
+data migration, schema change or deploy.
+
+Full suite after the one-line safety fix: **323 files / 3,634 tests PASS**.
+Root typecheck/generated API contract, Convex strict typecheck and production-target
+build PASS. Public artifact (166 files) and stable routes (29) PASS. Route smoke
+passes every covered route except the four previously recorded Clerk localhost
+domain errors (auth-callback and app-launch variants); exit 1. No new failure.
+Public visual regression PASS without baseline updates: desktop 0.045%, mobile
+0.000%, all six layout widths PASS. Diff review confirms one production predicate
+change and no structural movement; API contract unchanged. No production actions.

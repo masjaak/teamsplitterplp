@@ -243,7 +243,7 @@ export async function bulkVerifyExistingProfilesImpl(ctx: MutationCtx, args: { d
   const now = Date.now();
   const affectedProfileIds: unknown[] = [];
 
-  if (!args.dryRun) {
+  if (args.dryRun === false) {
     for (const row of selected) {
       await ctx.db.patch(row._id as never, {
         memberStatus: "verified_member",
