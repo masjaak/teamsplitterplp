@@ -383,3 +383,56 @@ mobile 0.000% and six passing widths with unchanged baselines. Independent
 review found no blockers. All covered admin/public route boundaries hydrate
 cleanly; smoke exits 1 for the same four localhost Clerk callback/app-launch
 cases. This does not claim authenticated production moderation or a release pass.
+
+## Database Member structural checkpoint
+
+Pre-change targeted baseline: **12 files / 175 tests PASS**. The mounted importer
+state test also passes before extraction. Architecture and smoke-catalog gates
+fail first for the 2,132-line route and missing Database Member smoke destination.
+The route is now a 41-line token/focus/auth/composition shell. Twelve focused
+domain modules own importer controls, table, drawers, claims, history, duplicates,
+audit, presentation, error containment, file adapters and DTOs. Largest owner:
+`DatabaseMemberPanel.tsx`, **392 lines** after wrapping import declarations.
+
+AST comparison proves **55 top-level declarations** identical except export
+modifiers, including **36 function bodies**. All **21 API references / 16 unique
+functions** remain unchanged. Importer state stays in the persistent panel;
+conditional tab mounts, nested boundaries, keyed duplicate selection, drawer
+initialization, confirmations, busy scopes, chunk size, final counts, CSV escaping,
+classes/DOM and query sources are preserved. No backend/schema/API/permission/
+production changes. Three source readers now use explicit canonical owners;
+route existence, API, privacy and query-argument assertions remain intact.
+Focused suite: **13 files / 178 tests PASS**. The new state regression confirms
+parsed file/mapping/preview survive tab switches before and after movement.
+
+Dependency packet corrects table names to memberImports/memberDatabaseAuditLogs.
+Public/member directory, distribution, census, Profile/Complete Profile and backup
+consumers retain their own entrypoints. Shared import/export/select helpers remain
+at their existing library paths. Mixed private capability guards, feed caps, claimed
+fallback labels and client duplicate grouping/order remain evidence-backed debt.
+The four private endpoints without in-repo callers are retained compatibility
+contracts. External runtime callers and authenticated production behavior are
+UNKNOWN. Durable state/ownership rules live in `admin-member-database.md`.
+Full suite: **318 files / 3,594 tests PASS**; typecheck and contracts PASS
+(180 frontend anyApi references, 18 Landing generated references); production
+build (`mellow-ermine-742`), public artifact (166 files), stable routes (29/29)
+and diff whitespace check PASS. Independent read-only AST/import/state review
+found no blockers.
+
+Browser recovery on 2026-10-06 after tool-runtime restart: the existing space 2
+and Community Settings tab p3 list successfully. Snapshot fails at Page.getFrameTree;
+screenshot fails at Runtime.evaluate. Neither operation uploads or saves anything.
+No new space, tab closure, production mutation or deployment was performed.
+Community remains ACTIVE_BROKEN; a fresh active Community tab in the same space
+was requested from the user while independent code work continues.
+The user confirmed login again. The same p3 page still times out at
+Page.getFrameTree; browser-level diagnostic Browser.getVersion is rejected as
+unsupported by the bridge. This does not establish a credential or product
+defect. Browser proof is blocked at the tool/page transport; stop repeating
+login/snapshot attempts without a changed capability. No production write occurred.
+Database Member public visual regression PASS with unchanged images: desktop
+0.045%, mobile 0.000%, widths 360/390/430/768/1280/1440.
+Database Member browser route boundary now explicitly renders/hydrates runtime-clean,
+as do all other covered public/admin destinations. Smoke exits 1 for the same
+four Clerk localhost callback/app-launch cases; authenticated feature/release
+proof is not inferred. Source-reader assertions and baseline images were not weakened.

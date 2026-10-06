@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
-const ROOT = resolve(__dirname, "..", "..");
-const routeSrc = readFileSync(resolve(ROOT, "src/routes/admin_.database-member.tsx"), "utf-8");
+import { databaseMemberImplementationSource as routeSrc } from "./admin-database-member.test-support";
 
 describe("/admin/database-member UI controls", () => {
   it("uses the PLP SoftSelect component instead of native select menus", () => {

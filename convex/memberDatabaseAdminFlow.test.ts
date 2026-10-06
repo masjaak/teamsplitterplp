@@ -1,14 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { databaseMemberImplementationSource as databaseMemberRoute } from "../src/lib/admin-database-member.test-support";
 
 const memberLink = readFileSync(new URL("./memberLink.ts", import.meta.url), "utf8");
 const memberDatabase = readFileSync(new URL("./memberDatabase.ts", import.meta.url), "utf8");
 const memberDatabaseAdmin = readFileSync(
   new URL("./memberDatabaseAdmin.ts", import.meta.url),
-  "utf8",
-);
-const databaseMemberRoute = readFileSync(
-  new URL("../src/routes/admin_.database-member.tsx", import.meta.url),
   "utf8",
 );
 

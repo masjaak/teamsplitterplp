@@ -26,6 +26,29 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("keeps Database Member composition thin and coherent workflows bounded", () => {
+    const route = readFileSync("src/routes/admin_.database-member.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain("@/features/admin/member-database/DatabaseMemberPanel");
+    for (const file of [
+      "DatabaseMemberPanel.tsx", "MemberDatabaseBoundary.tsx", "model.ts", "types.ts",
+      "components/ImportControls.tsx", "components/MemberDatabasePresentation.tsx",
+      "components/MemberDatabaseTable.tsx", "components/MemberDrawers.tsx",
+      "components/MemberClaimsSection.tsx", "components/ImportHistoryTab.tsx",
+      "components/DuplicateResolverTab.tsx", "components/AuditLogTab.tsx",
+    ]) {
+      const path = `src/features/admin/member-database/${file}`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, `${path} imports ${specifier}`).not.toMatch(
+          /@\/features\/admin\/(?!member-database\/|shared\/)/,
+        );
+        expect(specifier, `${path} imports a route`).not.toContain("@/routes/");
+      }
+    }
+  });
+
   it("aligns every private Review Approval API with its navigation capability", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/review-approval"))
       .toMatchObject({ capability: "review_approval" });

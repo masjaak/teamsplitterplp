@@ -22,6 +22,8 @@ Handwritten route target is 250 lines, domain component/module 500, complex orch
 700. Warn at 800 and fail new files at 1,000. Generated/vendor/static datasets are excluded.
 Existing exceptions require a named responsibility and evidence; a renamed giant is not
 decomposition. Public green surfaces require explicit compatibility proof before extraction.
+Database Member workflow ownership and state lifetimes are specified in
+`admin-member-database.md`; import state must survive tab switches.
 
 ## Tournament source of truth and snapshots
 

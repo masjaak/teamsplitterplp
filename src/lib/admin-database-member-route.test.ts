@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { databaseMemberImplementationSource } from "./admin-database-member.test-support";
 
 const ROOT = resolve(__dirname, "..", "..");
 const routePath = resolve(ROOT, "src/routes/admin_.database-member.tsx");
@@ -30,7 +31,7 @@ describe("/admin/database-member route", () => {
   });
 
   it("every anyApi.<module>.<fn> reference resolves to an exported Convex function", () => {
-    const refs = [...routeSrc.matchAll(/anyApi\.([a-zA-Z]+)\.([a-zA-Z]+)/g)].map((m) => ({
+    const refs = [...databaseMemberImplementationSource.matchAll(/anyApi\.([a-zA-Z]+)\.([a-zA-Z]+)/g)].map((m) => ({
       module: m[1],
       fn: m[2],
     }));
@@ -53,10 +54,10 @@ describe("/admin/database-member route", () => {
 
   it("contains local error containment (admin-aware boundary) so failures stay contained", () => {
     expect(routeSrc).toContain("AdminAwareBoundary");
-    expect(routeSrc).toContain("isAdminSessionError");
+    expect(databaseMemberImplementationSource).toContain("isAdminSessionError");
   });
 
   it("does NOT pass an unvalidated `_r` cache-buster arg to any Convex query (Convex args validation is strict and rejects unknown fields)", () => {
-    expect(routeSrc).not.toMatch(/_r\s*:/);
+    expect(databaseMemberImplementationSource).not.toMatch(/_r\s*:/);
   });
 });
