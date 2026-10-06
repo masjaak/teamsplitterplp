@@ -26,6 +26,9 @@ Database Member workflow ownership and state lifetimes are specified in
 `admin-member-database.md`; import state must survive tab switches. All private import,
 row, export, audit and claim-review entrypoints enforce member_database; the three
 authenticated member link entrypoints retain their member ownership policy.
+Member Verification query/workflow ownership and state lifetimes are specified in
+`admin-member-verification.md`; independent counts and rows need no cardinality
+match, and invitation state/subscriptions survive internal view switches.
 
 ## Tournament source of truth and snapshots
 

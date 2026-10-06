@@ -33,7 +33,8 @@ describe("admin Join Claims view", () => {
     const source = readFileSync(toolsPath, "utf8");
     expect(source).toContain("Join Claims");
     expect(source).toContain("getNeedsReviewJoinClaimStatuses");
-    expect(source).toContain("Bergabung Dikonfirmasi");
+    const recipients = readFileSync("src/features/admin/member-verification/CommunityInviteRecipients.tsx", "utf8");
+    expect(recipients).toContain("Bergabung Dikonfirmasi");
     expect(source).not.toContain("verified_member");
   });
 });

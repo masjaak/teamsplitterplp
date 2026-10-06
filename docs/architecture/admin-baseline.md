@@ -469,3 +469,41 @@ this is not a green full release:check or authenticated feature proof.
 Public visual regression PASS without baseline updates: desktop 0.045%, mobile
 0.000%; layout checks PASS at 360/390/430/768/1280/1440 px. Diff review confirms
 only the proven capability fix, regression/architecture tests and focused docs.
+
+## Member Verification frontend checkpoint — 2026-10-06
+
+Baseline HEAD: 37c2f020cb255c918361ff25d09cebf976d160fe. Existing domain suite
+plus real invitation-tool mounted state regression: **8 files / 59 tests PASS**
+before extraction. New architecture budget fails first on the 1,316-line page.
+
+Split by responsibility: page 241; row lifecycle 269; moderation actions 219;
+profile/update cards 379; loading/error/stat presentation 115; rollout diagnostics
+111; state model 441; compatible types 147; invitation orchestration 403;
+recipient presenter 165; composers 292; campaigns 119; invitation DTOs 108.
+The 122-line route and 396-line JoinClaimsPanel are unchanged.
+
+Coordinator owns all writes. Read-only specialist mapped queries/mutations/auth/
+tables/member/Hermes consumers and state lifetimes. Manual inspection corrected
+extraction boundaries before rerunning the harness. TypeScript parse check is clean;
+AST comparison confirms **85 identical function bodies/type expressions** and the
+**24 API occurrence multiset unchanged**. Original query order and conditional
+mounting persist; no permission/schema/backend/business changes. Three source-reader
+tests now read their exact extracted owners; no assertions removed.
+
+After extraction: **9 files / 76 focused tests PASS**. Root typecheck and generated
+Convex reference contract PASS (180 frontend anyApi and 18 Landing generated refs).
+React skill review: components defined at module scope, direct imports, unconditional
+hooks, existing async ordering/session boundaries and DOM/ARIA preserved. Existing
+query limits/diagnostics scans and mixed guards remain evidence-backed separate debt.
+
+All **110 original state/query/effect statements** remain AST-identical across
+the extracted owners. Full suite: **320 files / 3,624 tests PASS**. Production-target
+build PASS, including unchanged public CSS artifact hash; public artifact (166 files)
+and stable routes (29) PASS. Pre-existing build warnings remain unchanged.
+
+Public visual regression PASS without baseline updates: desktop 0.045%, mobile
+0.000%, widths 360/390/430/768/1280/1440 PASS. Browser route smoke explicitly
+passes Member Verification and all covered admin/public boundaries except the
+same four pre-existing localhost Clerk domain errors; exits 1. Anonymous boundaries
+are not authenticated workflow proof. Diff/owner/API/AST review PASS; no CSS, schema,
+backend, production default, permissions or data changes.

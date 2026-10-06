@@ -3,12 +3,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const src = readFileSync(resolve(__dirname, "MemberVerificationAdminSection.tsx"), "utf-8");
+const rowsSrc = readFileSync(resolve(__dirname, "useMemberVerificationRows.ts"), "utf-8");
+const actionsSrc = readFileSync(resolve(__dirname, "useMemberVerificationActions.ts"), "utf-8");
+const cardsSrc = readFileSync(resolve(__dirname, "VerificationProfileCards.tsx"), "utf-8");
+const queryStatesSrc = readFileSync(resolve(__dirname, "VerificationQueryStates.tsx"), "utf-8");
+const rolloutSrc = readFileSync(resolve(__dirname, "VerificationRolloutPanel.tsx"), "utf-8");
+const featureSrc = [src, rowsSrc, actionsSrc, cardsSrc, queryStatesSrc, rolloutSrc].join("\n");
 const stateSrc = readFileSync(resolve(__dirname, "memberVerificationState.ts"), "utf-8");
 const inviteSrc = readFileSync(resolve(__dirname, "CommunityInviteNeedsReviewTools.tsx"), "utf-8");
 
 describe("MemberVerificationAdminSection", () => {
   it("loads the complete Needs Review result for bulk invitation selection", () => {
-    expect(src).toContain('section === "needs" ? 2_000 : 25');
+    expect(rowsSrc).toContain('section === "needs" ? 2_000 : 25');
   });
 
   it("keeps Select All server-owned and preserves the active search filter", () => {
@@ -20,83 +26,83 @@ describe("MemberVerificationAdminSection", () => {
   });
 
   it("renders the server-projected MLBB ID without a client-side mask", () => {
-    expect(src).toContain("row.mlbbIdMasked");
-    expect(src).toContain('label="Server ID"');
-    expect(src).not.toContain("maskMlbbId");
+    expect(cardsSrc).toContain("row.mlbbIdMasked");
+    expect(cardsSrc).toContain('label="Server ID"');
+    expect(featureSrc).not.toContain("maskMlbbId");
   });
 
   it("uses the canonical WhatsApp group number label", () => {
-    expect(src).toContain('label="Nomor WhatsApp Grup"');
+    expect(cardsSrc).toContain('label="Nomor WhatsApp Grup"');
   });
 
   it("does not render a separate Needs Completion tab or stat card", () => {
-    expect(src).not.toContain('id: "completion"');
-    expect(src).not.toContain('label: "Needs Completion"');
-    expect(src).not.toContain('<Stat label="Needs Completion"');
+    expect(featureSrc).not.toContain('id: "completion"');
+    expect(featureSrc).not.toContain('label: "Needs Completion"');
+    expect(featureSrc).not.toContain('<Stat label="Needs Completion"');
     expect(src).toContain('label: "Needs Update"');
   });
 
   it("keeps searches in the selected bucket and describes the supported identity fields", () => {
-    expect(src).not.toContain("firstSectionWithResults");
+    expect(featureSrc).not.toContain("firstSectionWithResults");
     expect(src).toContain("Cari nama, nickname, ID MLBB, Discord, atau WhatsApp...");
   });
 
   it("keeps global count cards and visible search lifecycle states without scoped anyApi", () => {
-    expect(src).toContain("resolveMemberVerificationLifecycle");
-    expect(src).toContain("Tidak ada member yang cocok dengan “{keyword}” di kategori ini.");
-    expect(src).toContain("Pencarian member gagal dimuat. Coba lagi atau hapus pencarian.");
+    expect(rowsSrc).toContain("resolveMemberVerificationLifecycle");
+    expect(queryStatesSrc).toContain("Tidak ada member yang cocok dengan “{keyword}” di kategori ini.");
+    expect(queryStatesSrc).toContain("Pencarian member gagal dimuat. Coba lagi atau hapus pencarian.");
     expect(src).toContain('<Stat label="Verified" value={globalCounts.verified}');
-    expect(src).not.toContain("anyApi");
+    expect(featureSrc).not.toContain("anyApi");
   });
 
   it("never treats independent count/row cardinality as a fatal condition", () => {
-    expect(src).not.toMatch(/getSectionCount|bucketCount|selectedBucketCount/);
+    expect(featureSrc).not.toMatch(/getSectionCount|bucketCount|selectedBucketCount/);
     expect(stateSrc).not.toMatch(/bucketCount|selectedBucketCount/);
     expect(stateSrc).toContain('"rows_ready"');
     expect(stateSrc).toContain('"rows_empty"');
   });
 
   it("preserves successful action feedback and finally cleanup", () => {
-    expect(src).toContain("Member dipindah ke needs review.");
-    expect(src).toMatch(/finally \{\s*setBusyId\(null\);\s*\}/);
+    expect(actionsSrc).toContain("Member dipindah ke needs review.");
+    expect(actionsSrc).toMatch(/finally \{\s*setBusyId\(null\);\s*\}/);
   });
 
   it("renders the legacy production dashboard when the paginated response is unavailable", () => {
-    expect(src).toContain("if (!pageResult) return normalizeVerificationDashboard(queryResult);");
+    expect(rowsSrc).toContain("if (!pageResult) return normalizeVerificationDashboard(queryResult);");
   });
 
   it("matches the deployed production validator and keeps query errors local", () => {
-    expect(src).toContain('import { useConvex, useQuery_experimental } from "convex/react";');
-    expect(src).not.toContain("requestKey");
-    expect(src).toContain('profilesQuery.status === "error"');
-    expect(src).toContain('countsQuery.status === "error"');
+    expect(rowsSrc).toContain('import { useConvex, useQuery_experimental } from "convex/react";');
+    expect(featureSrc).not.toContain("requestKey");
+    expect(rowsSrc).toContain('profilesQuery.status === "error"');
+    expect(rowsSrc).toContain('countsQuery.status === "error"');
   });
 
   it("retries only the failed query without losing the selected bucket or keyword", () => {
-    expect(src).toContain("async function retryRows()");
+    expect(rowsSrc).toContain("async function retryRows()");
     expect(src).toContain('section === "diagnostics"');
-    expect(src).toContain("search: debouncedSearch || undefined");
-    expect(src).toContain("setExtraRows([])");
-    expect(src).toContain("setNextCursor(");
-    expect(src).not.toContain("window.location.reload");
+    expect(rowsSrc).toContain("search: debouncedSearch || undefined");
+    expect(rowsSrc).toContain("setExtraRows([])");
+    expect(rowsSrc).toContain("setNextCursor(");
+    expect(featureSrc).not.toContain("window.location.reload");
   });
 
   it("does not render fake count cards while the dedicated counts query is unavailable", () => {
     expect(src).toContain("{globalCounts ? (");
     expect(src).toContain("Memuat ringkasan verifikasi...");
-    expect(src).toContain("Ringkasan verifikasi gagal dimuat.");
+    expect(queryStatesSrc).toContain("Ringkasan verifikasi gagal dimuat.");
   });
 
   it("shows load-more only for an explicit matching continuation with rendered rows", () => {
-    expect(src).toContain("pageResult.hasMore");
+    expect(rowsSrc).toContain("pageResult.hasMore");
     expect(src).toContain("activeRows.length > 0");
-    expect(src).toContain("mergeMemberVerificationRows");
-    expect(src).not.toContain('searchState !== "no_results"');
+    expect(rowsSrc).toContain("mergeMemberVerificationRows");
+    expect(featureSrc).not.toContain('searchState !== "no_results"');
     expect(src).toContain('lifecycle.rows === "rows_ready" || lifecycle.rows === "search_results"');
   });
 
   it("discards stale pages and never silently returns a blank section", () => {
-    expect(src).toContain("currentQueryKeyRef.current !== requestQueryKey");
+    expect(rowsSrc).toContain("currentQueryKeyRef.current !== requestQueryKey");
     expect(src).toContain("rowsAreRenderable");
     expect(src).toContain('return (\n    <section className="soft-card');
   });

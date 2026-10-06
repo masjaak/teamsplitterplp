@@ -82,15 +82,16 @@ describe("Needs Review bulk invite UI state", () => {
       "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx",
       "utf8",
     );
+    const composers = readFileSync("src/features/admin/member-verification/CommunityInviteComposers.tsx", "utf8");
     for (const contract of [
       "previewReviewNotification",
       "sendReviewNotification",
-      "Judul Notifikasi",
-      "Pesan Notifikasi",
-      "Lanjutkan Konfirmasi",
       "operationId",
     ]) {
       expect(source).toContain(contract);
+    }
+    for (const contract of ["Judul Notifikasi", "Pesan Notifikasi", "Lanjutkan Konfirmasi"]) {
+      expect(composers).toContain(contract);
     }
   });
 });

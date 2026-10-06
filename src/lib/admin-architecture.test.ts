@@ -26,6 +26,26 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("bounds Member Verification composition and invitation workflows", () => {
+    const route = readFileSync("src/routes/admin_.member-verification.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    for (const file of [
+      "MemberVerificationAdminSection.tsx", "CommunityInviteNeedsReviewTools.tsx",
+      "memberVerificationState.ts", "memberVerificationTypes.ts", "useMemberVerificationRows.ts",
+      "useMemberVerificationActions.ts", "VerificationProfileCards.tsx", "VerificationQueryStates.tsx",
+      "VerificationRolloutPanel.tsx", "CommunityInviteTypes.ts", "CommunityInviteRecipients.tsx",
+      "CommunityInviteComposers.tsx", "CommunityInviteCampaignPanels.tsx",
+    ]) {
+      const path = `src/features/admin/member-verification/${file}`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
+        expect(specifier, path).not.toMatch(/@\/features\/admin\/(?!member-verification\/|shared\/)/);
+        expect(specifier, path).not.toContain("@/routes/");
+      }
+    }
+  });
+
   it("aligns all private Database Member APIs with navigation", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/database-member"))
       .toMatchObject({ capability: "member_database" });
