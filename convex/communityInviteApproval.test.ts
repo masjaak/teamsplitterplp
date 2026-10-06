@@ -125,6 +125,17 @@ describe("Inbox Stage 4 approval handoff", () => {
       }),
     );
 
+    await expect(t.query(anyApi.communityInviteJoinClaims.getJoinClaimForAdmin, {
+      adminToken: ADMIN_TOKEN, claimId,
+    })).resolves.toMatchObject({ approvalHandoff: {
+      status: "blocked", reason: "Keanggotaan WhatsApp belum dibuktikan Hermes.",
+    } });
+    await expect(t.query(anyApi.communityInviteJoinClaims.listJoinClaims, {
+      adminToken: ADMIN_TOKEN,
+    })).resolves.toMatchObject({ page: [expect.objectContaining({ approvalHandoff: {
+      status: "blocked", reason: "Keanggotaan WhatsApp belum dibuktikan Hermes.",
+    } })] });
+
     await expect(
       t.mutation(anyApi.communityInviteJoinClaims.approveMemberFromJoinClaim, {
         adminToken: ADMIN_TOKEN,

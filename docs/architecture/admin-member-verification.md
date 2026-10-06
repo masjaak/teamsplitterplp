@@ -98,3 +98,23 @@ with a wrong capability, unchanged table/scheduler snapshots, invalid session st
 and granted regular-admin/superadmin workflows. Authorized readback covers campaign
 preparation/delivery, member-owned invite/claim actions, explicit approval after
 Hermes proof, rejection, profile update review, bulk verification and actor labels.
+
+## Approval admission projection
+
+Submission completeness (`approvable`) retains its existing classification/count
+meaning. Direct approval admission (`canApprove`) additionally requires the existing
+canonical Hermes proof predicate: VERIFIED reconciliation state, numeric proof
+timestamp and hermes_group_presence source. Both paged and compatibility diagnostic
+queries derive this boolean; it is not stored on the profile. Review cards use
+canApprove and projected nextAction, leaving unrelated review actions available.
+
+Confirmed join claims are ready for explicit approval only when the same proof exists.
+Confirmation itself enqueues reconciliation and clears old proof; it does not approve
+membership. Claim rows, details and an already-open confirmation dialog follow
+reactive approvalHandoff readback. A revoked/absent admission disables confirmation;
+the backend mutation remains the final guard. No profile synchronization write.
+
+This additive query response requires compatible Convex functions before the
+frontend release. A missing canApprove fails closed in frontend normalization.
+Schema, persisted profile fields, completeness buckets/counts, direct action guards,
+profile-update review and legacy bulk admission remain unchanged.

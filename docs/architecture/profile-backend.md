@@ -31,6 +31,10 @@ Classification priority remains blocked/banned → rejected → verified → nee
 → complete, submitted pending → needs update. Current stored status and UI bucket
 are distinct. Privileged active admin accounts remain outside member automation.
 WhatsApp verification requires existing Hermes group-presence proof.
+Verification projections preserve approvable as completeness and derive canApprove
+with the canonical proof predicate; direct approval controls use that admission.
+Confirmed claim projections apply the same proof blocker. This response addition
+has no profile schema/synchronization field; backend precedes frontend at release.
 
 Generic updateMemberVerificationStatus, applyMemberVerificationAction and advanced
 legacy bulk verification have different admission/restore/moderation/reason rules.

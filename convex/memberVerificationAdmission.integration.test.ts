@@ -1,0 +1,53 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import schema from "./schema";
+import { convexModules } from "./test.setup";
+import { createTestAdmin } from "./test_admin_helpers";
+
+// Completeness stays true in every case. Approval admission independently follows
+// the exact existing Hermes state + timestamp + source predicate.
+const cases = [
+  { name: "absent proof", proof: {}, canApprove: false },
+  { name: "waiting state", proof: { whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION", whatsappMembershipProofAt: 1_000, whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: false },
+  { name: "missing timestamp", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: false },
+  { name: "missing source", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: 1_000 }, canApprove: false },
+  { name: "canonical proof", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: 1_000, whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: true },
+] as const;
+
+for (const status of ["pending_review", "needs_review"] as const) {
+  describe(`${status} approval projection`, () => {
+    it.each(cases)("matches backend admission with $name without changing classification", async ({ proof, canApprove }) => {
+      const t = convexTest(schema, convexModules);
+      const adminToken = "review-admission-admin";
+      const profileId = await t.run(async ctx => {
+        await createTestAdmin(ctx, adminToken, ["member_review"], { label: "Review Admin" });
+        return ctx.db.insert("profiles", {
+          clerkUserId: "review-admission-member", displayName: "Review Member", whatsappName: "081234567890",
+          ingameNickname: "review member", mobileLegendId: "123456789", mainRole: "Mid", currentRank: "Mythic",
+          province: "DKI Jakarta", cityOrRegency: "Jakarta Selatan", reasonToJoin: "Mabar", cultureConsent: true,
+          memberStatus: status, participationStatus: "active", allowNotifications: true, calendarConnected: false,
+          registrationMode: "solo", submittedAt: 1_000, createdAt: 1_000, updatedAt: 1_000, ...proof,
+        });
+      });
+      const before = await t.run(ctx => ctx.db.get(profileId));
+      const page = await t.query(api.profiles.listMemberVerificationProfiles, { adminToken, section: status === "pending_review" ? "pending" : "needs" });
+      expect(page.rows).toHaveLength(1);
+      expect(page.rows[0]).toMatchObject({ profileId, bucket: status, approvable: true, canApprove });
+      const counts = await t.query(api.profiles.getMemberVerificationCounts, { adminToken });
+      expect(status === "pending_review" ? counts.pendingReview : counts.needsReview).toBe(1);
+      // The compatibility/diagnostics response projects the same admission.
+      const dashboard = await t.query(api.profiles.listMemberVerificationProfiles, { adminToken });
+      expect(status === "pending_review" ? dashboard.pendingReview[0] : dashboard.needsReview[0]).toMatchObject({ approvable: true, canApprove });
+      if (!canApprove) {
+        expect(page.rows[0].nextAction).toContain("WhatsApp");
+        await expect(t.mutation(api.profiles.approveMemberVerificationProfile, { adminToken, profileId })).rejects.toThrow("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+        await expect(t.run(ctx => ctx.db.get(profileId))).resolves.toEqual(before);
+        await expect(t.run(ctx => ctx.db.query("profileVerificationAuditLogs").collect())).resolves.toEqual([]);
+      } else {
+        await t.mutation(api.profiles.approveMemberVerificationProfile, { adminToken, profileId });
+        await expect(t.run(ctx => ctx.db.get(profileId))).resolves.toMatchObject({ memberStatus: "verified_member", approvedBy: "Review Admin" });
+      }
+    });
+  });
+}

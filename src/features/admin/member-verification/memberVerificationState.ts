@@ -332,6 +332,7 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
       ? input.missingRequiredFields.map(stringValue).filter(Boolean)
       : [],
     approvable: input.approvable === true,
+    canApprove: input.approvable === true && input.canApprove === true,
     reasonLabel: stringValue(input.reasonLabel),
     nextAction: stringValue(input.nextAction),
     submittedAt: numberOrNull(input.submittedAt),

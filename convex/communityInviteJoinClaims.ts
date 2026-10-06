@@ -8,7 +8,7 @@ import { evaluateCommunityInviteRecipient, resolveCampaignAvailability } from ".
 import { enqueueHermesOperationalEvent } from "./hermesOps";
 import { createAdminOperationalNotifications, createNotification, notificationIsExpired, resolveAdminOperationalNotifications } from "./notifications";
 import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
-import { hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
+import { hasCompleteVerificationSubmission, hasVerifiedMembershipProof } from "./lib/profileMembershipPolicy";
 import { enqueueWhatsAppReconciliation, isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 import { type Claim, safeReviewNote, memberBlocksApproval, reviewableClaimContext, assertReviewEligible, notifyDecision, approvalAuditForClaim } from "./lib/communityInviteJoinClaimReview";
 
@@ -347,7 +347,9 @@ function adminClaimProjection(
                 profile.memberStatus !== "needs_review" ||
                 !hasCompleteVerificationSubmission(profile)
               ? { status: "blocked" as const, reason: "Status akun atau controlled test gate mencegah approval." }
-              : { status: "ready" as const, reason: null };
+              : !hasVerifiedMembershipProof(profile)
+                ? { status: "blocked" as const, reason: "Keanggotaan WhatsApp belum dibuktikan Hermes." }
+                : { status: "ready" as const, reason: null };
   return {
     claimId: claim._id,
     status: statusOf(claim),

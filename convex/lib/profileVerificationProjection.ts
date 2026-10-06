@@ -2,7 +2,7 @@ import { getCommunityFitFlags, type MaritalStatus } from "../../src/lib/onboardi
 import { resolveMlbbIdentity } from "../../src/lib/mlbb-identity";
 import { type MemberStatus } from "../profileValidation";
 import type { ProfileDoc, SignedUserDoc, AdminVerificationStatus, ProfileUpdateRequestStatus, ProfileUpdateRequestDoc } from "./profileModel";
-import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, type MemberVerificationClassification } from "./profileMembershipPolicy";
+import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedMembershipProof, type MemberVerificationClassification } from "./profileMembershipPolicy";
 import { matchesVerificationSearch, matchesProfileUpdateSearch } from "./profileVerificationSearch";
 
 export type MemberVerificationAdminProfile = {
@@ -38,6 +38,7 @@ export type MemberVerificationAdminProfile = {
   moderationStatus: string | null;
   missingRequiredFields: string[];
   approvable: boolean;
+  canApprove: boolean;
   reasonLabel: string;
   nextAction: string;
   submittedAt: number | null;
@@ -248,6 +249,7 @@ export function publicSafeMemberVerificationProfile(
   classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
   const mlbb = resolveMlbbIdentity(row);
+  const canApprove = classification.approvable && hasVerifiedMembershipProof(row);
   return {
     profileId: row._id,
     bucket: classification.bucket,
@@ -281,8 +283,11 @@ export function publicSafeMemberVerificationProfile(
     moderationStatus: row.moderationStatus ?? null,
     missingRequiredFields: classification.missingRequiredFields,
     approvable: classification.approvable,
+    canApprove,
     reasonLabel: getVerificationReasonLabel(row, classification),
-    nextAction: getVerificationNextAction(classification),
+    nextAction: classification.approvable && !canApprove
+      ? "Menunggu bukti keanggotaan WhatsApp dari Hermes sebelum approval."
+      : getVerificationNextAction(classification),
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
     approvedAt: row.approvedAt ?? null,

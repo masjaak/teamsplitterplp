@@ -296,11 +296,14 @@ export function JoinClaimsPanel({
             <AlertDialogDescription>
               Tindakan ini akan mengubah status akun menjadi member yang disetujui, menghapusnya dari Needs Review, dan mengirim pesan onboarding melalui Inbox.
               <span className="mt-2 block">Join claim sudah dikonfirmasi, tetapi approval tetap membutuhkan tindakan admin ini.</span>
+              {detail?.approvalHandoff.status === "blocked" ? (
+                <span className="mt-2 block" role="status">{detail.approvalHandoff.reason}</span>
+              ) : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void approve()} disabled={busy !== null}>
+            <AlertDialogAction onClick={() => void approve()} disabled={busy !== null || detail?.approvalHandoff.status !== "ready"}>
               {busy === "approve" ? "Menyetujui…" : "Ya, Setujui Member"}
             </AlertDialogAction>
           </AlertDialogFooter>

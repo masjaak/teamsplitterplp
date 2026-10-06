@@ -132,7 +132,7 @@ export function VerificationProfileCard({
 
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
         <DetailRow label="Bucket" value={formatBucketLabel(row.bucket)} />
-        <DetailRow label="Approvable" value={row.approvable ? "Ya" : "Tidak"} />
+        <DetailRow label="Approvable" value={row.canApprove ? "Ya" : "Tidak"} />
         <DetailRow label="Kenapa di bucket ini" value={describeBucketReason(row)} />
         <DetailRow label="Tindakan berikutnya" value={describeNextAction(row)} />
         <DetailRow label="Nomor WhatsApp Grup" value={row.whatsappDisplayName ?? "-"} />
@@ -226,7 +226,7 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
-    if (row.approvable) actions.unshift({ label: "Approve", action: "approve" as const });
+    if (row.canApprove) actions.unshift({ label: "Approve", action: "approve" as const });
     return actions;
   }
   if (section === "needs") {
@@ -237,9 +237,9 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
-    if (row.approvable) actions.unshift({ label: "Approve", action: "approve" as const });
+    if (row.canApprove) actions.unshift({ label: "Approve", action: "approve" as const });
     if (row.missingRequiredFields.length === 0) {
-      actions.splice(row.approvable ? 1 : 0, 0, {
+      actions.splice(row.canApprove ? 1 : 0, 0, {
         label: "Restore Pending",
         action: "restore_pending" as const,
       });

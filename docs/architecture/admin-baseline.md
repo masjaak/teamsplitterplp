@@ -704,3 +704,34 @@ desktop 0.045%, mobile 0.000%, all six layouts and Hermes isolation. No visual b
 update. Stable routes (29) PASS. Route smoke passes all covered routes except the four
 known localhost Clerk production-domain failures; exit 1. Diff review confirms only
 22 production guard replacements plus imports. No deployment/data/schema writes.
+
+## Verification approval admission — 2026-10-06
+
+Baseline HEAD: af316757f9a2ff13fcff78c3f30e390407cd0ef4. Three source-proven
+controls offered approval without the existing Hermes proof required by the
+mutation: complete Pending, complete Needs Review and confirmed join claims.
+Confirmation naturally clears proof and enqueues reconciliation. Completeness
+classification itself is a compatibility contract and remains unchanged.
+
+Before implementation, ten actual query/mutation admission cases, one existing
+claim projection assertion and two mounted review cases fail (13 RED). A further
+mounted claim dialog case fails when readiness is revoked while the dialog is
+open. Its ready/blocked reactive display case already passes. The separate fix
+derives canApprove from completeness and the canonical proof helper, projects a
+proof blocker for claims, and consumes admission in controls/dialog. No mutation
+guard, classification/count, schema, sync write or bulk/update policy changes.
+
+Focused verification/claim/action/frontend suite: **12 files / 96 tests PASS**.
+Full suite: **326 files / 3,684 tests PASS**. Rejected approval retains profile/audit
+state; canonical proof admits both review buckets. Query readback alone enables
+approval, and revoked claim readback disables an open dialog without a mutation.
+This is an additive query response; compatible backend must precede frontend.
+Production workflow proof remains pending. Final release gates follow below.
+
+Final root/generated API and Convex strict typechecks PASS. Hermes isolation PASS,
+including production-target build, public artifact (166 files), unchanged desktop
+0.045%/mobile 0.000% visual comparison and all six responsive widths. Stable routes
+(29) PASS. Route smoke passes every covered route except the four previously recorded
+Clerk production-key localhost domain failures; exit 1. No new route failure, visual
+baseline update, production deployment or production data/schema write. Diff review
+confirms this is a separate admission fix after structural/capability checkpoints.

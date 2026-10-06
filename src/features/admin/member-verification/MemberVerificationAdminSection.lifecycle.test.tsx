@@ -130,6 +130,7 @@ function makeRows(count: number) {
     bucket: "pending_review",
     memberStatus: "pending_review",
     approvable: true,
+    canApprove: true,
     missingRequiredFields: [],
   }));
 }
@@ -241,7 +242,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     expect(within(card as HTMLElement).getByRole("button", { name: "Ban" })).not.toBeNull();
   });
 
-  it("exposes direct approval and restore only for a complete Needs Review row", () => {
+  it("exposes direct approval and restore for a complete Needs Review row with canonical admission", () => {
     harness.snapshots.rows = [
       {
         profileId: "complete-reza",
@@ -249,6 +250,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
         bucket: "needs_review",
         memberStatus: "needs_review",
         approvable: true,
+        canApprove: true,
         missingRequiredFields: [],
         nextAction: "Admin dapat langsung approve setelah review.",
       },
@@ -260,6 +262,28 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     expect(screen.getByRole("button", { name: "Restore Pending" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Reject" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Ban" })).not.toBeNull();
+  });
+
+  it.each(["pending", "needs"] as const)("waits for canonical proof admission in %s while retaining other review actions", section => {
+    const nextAction = "Menunggu bukti keanggotaan WhatsApp dari Hermes sebelum approval.";
+    const row = {
+      profileId: "proof-waiting", displayName: "Waiting Member", bucket: section === "pending" ? "pending_review" : "needs_review",
+      memberStatus: section === "pending" ? "pending_review" : "needs_review", approvable: true, canApprove: false,
+      missingRequiredFields: [], nextAction,
+    };
+    harness.snapshots.rows = [row];
+    const view = render(<MemberVerificationAdminSection initialSection={section} />);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByText(nextAction)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Reject" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Ban" })).not.toBeNull();
+    const card = screen.getByRole("heading", { name: "Waiting Member" }).closest("article")!;
+    expect(within(card).getByRole("button", { name: section === "pending" ? "Needs Review" : "Restore Pending" })).not.toBeNull();
+    // Reactive proof readback enables approval; no member/profile sync command.
+    harness.snapshots.rows = [{ ...row, canApprove: true, nextAction: "Admin dapat langsung approve setelah review." }];
+    view.rerender(<MemberVerificationAdminSection initialSection={section} />);
+    expect(screen.getByRole("button", { name: "Approve" })).not.toBeNull();
+    expect(harness.successToast).not.toHaveBeenCalled();
   });
 
   it("shows the safe Convex domain error instead of replacing it with a generic action toast", async () => {

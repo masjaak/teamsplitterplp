@@ -39,6 +39,7 @@ export type VerificationProfile = {
   moderationStatus: string | null;
   missingRequiredFields: string[];
   approvable: boolean;
+  canApprove: boolean;
   reasonLabel: string;
   nextAction: string;
   submittedAt: number | null;
