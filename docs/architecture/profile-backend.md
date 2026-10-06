@@ -14,6 +14,12 @@ must never import the facade. Existing helper/DTO/enum exports remain compatible
 | lib/profileVerificationSearch | Existing normalization, match ranking and search predicates | Verification projections/queries; campaign selection |
 | lib/profileMemberWorkflow | Pending-review notifications, reconciliation patch/enqueue and privileged account exclusion | Profile registration/updates/actions; Hermes, campaigns and claims |
 | lib/profileVerificationActions | Existing status patch and guarded transition/audit/notification orchestration | Profile endpoint delegates; Hermes and explicit claim approval |
+| lib/profileVerificationProjection | Verification DTOs, row projections, legacy dashboard and diagnostics | Verification queries and compatibility helper exports |
+| lib/profileVerificationQueries | Section pagination, canonical counts, search ranking and impact report | Original admin query registrations |
+| lib/profileUpdateReview | Existing review whitelist, request snapshot/replacement, approval and rejection | Member editing/onboarding and original review registrations |
+| lib/profileOnboarding | Profile creation and canonical onboarding upsert | Original authenticated member registrations |
+| lib/profileMemberEditing | Own profile/pending-request reads, nickname availability and partial edits | Original member/public registrations |
+| lib/profileMapExports | Public map and existing admin aggregate/detail exports | Original public/admin registrations |
 
 Hermes Onboarding, invitation campaigns and join claims import these plain helpers
 directly. Member frontend API calls continue to use the registered profiles facade.
@@ -48,6 +54,27 @@ contract: all registration names/kinds/argument validators and existing exports.
 Update that fixture only for a separately reviewed API change, never to accommodate
 an accidental extraction regression.
 
-Further projection/query/member-editing/onboarding/export/update-review extraction
-is needed to finish making the facade thin; the shared foundation alone is not the
-completed backend architecture.
+The facade retains all original registrations, literal argument validators and
+auth calls. It passes server-derived Clerk identity and the existing admin actor
+to internal delegates. No internal owner derives its types from the registered API;
+onboarding/editing reuse existing profileValidation input types. Return types remain
+inferred, preserving generated frontend contracts.
+
+## Read compatibility and access paths
+
+Section rows and counts use profiles.by_updatedAt with the existing 2,000-row cap.
+Pending updates use profileUpdateRequests.by_status plus referenced profile reads.
+Search adds the existing bounded signedUsers scan. Cursors retain the mv1 format,
+section/search validation and stable match-score/update-time/ID ordering. Legacy
+dashboard, impact and admin export paths retain their existing collect behavior;
+no speculative index or removal of an unknown external caller accompanies movement.
+Public map uses profiles.by_memberStatus; member reads/writes use
+profiles.by_clerkUserId, nickname checks use profiles.by_ingameNickname, and own
+pending requests use profileUpdateRequests.by_profileId_status.
+
+Verified member edits remain proposed snapshots until admin approval. Replacing an
+existing pending request preserves its identity and does not send a second new-request
+notification. A no-change request returns without writing. Approval and rejection
+retain their separate profile patch/audit/notification ordering. No business policy or
+permission change accompanies this decomposition; invitation/claim backend owners
+and their capability audit remain separate unfinished work.

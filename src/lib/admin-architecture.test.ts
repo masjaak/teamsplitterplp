@@ -27,7 +27,12 @@ function findSpacedCopies(directory: string): string[] {
 
 describe("admin shell architecture", () => {
   it("isolates profile policy and workflows from the registered API facade", () => {
-    for (const name of ["profileModel", "profileMembershipPolicy", "profileVerificationSearch", "profileMemberWorkflow", "profileVerificationActions"]) {
+    expect(readFileSync("convex/profiles.ts", "utf8").split("\n").length).toBeLessThanOrEqual(700);
+    for (const name of [
+      "profileModel", "profileMembershipPolicy", "profileVerificationSearch", "profileMemberWorkflow", "profileVerificationActions",
+      "profileVerificationProjection", "profileUpdateReview", "profileVerificationQueries",
+      "profileOnboarding", "profileMemberEditing", "profileMapExports",
+    ]) {
       const path = `convex/lib/${name}.ts`;
       const source = readFileSync(path, "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(500);

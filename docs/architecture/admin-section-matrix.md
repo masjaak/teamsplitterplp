@@ -26,13 +26,13 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 
 ## Context packets
 
-Every section shares session lifecycle/access resolver, AdminShell/nav, Convex client, errors and UI primitives. Frontend state is local form/selection/busy state with reactive canonical queries; Review Approval additionally has reviewOverrides. Canonical routes importing alias route implementations must migrate to shared domain owners while keeping both URLs.
+Every section shares session lifecycle/access resolver, AdminShell/nav, Convex client, errors and UI primitives. Frontend state is local form/selection/busy state with reactive canonical queries; Review Approval derives rows/counts/filters directly from its reactive query. Canonical routes importing alias route implementations must migrate to shared domain owners while keeping both URLs.
 
 Admin chrome ownership is decomposed under `src/features/admin/shared/shell/`: `AdminShell.tsx` (205 lines), `AdminHeader.tsx` (249), `AdminSidebar.tsx` (192), `AdminSearch.tsx` (134), and `AdminNotifications.tsx` (247). `src/components/admin/AdminNav.tsx` remains a one-line compatibility facade for the two original exports. The largest module is 249 lines; its source dependencies and navigation assertions remain covered by tests.
 
 ### Dashboard
 
-`/admin` → `src/routes/admin.tsx` → local frontend form/selection state + reactive projection → tournaments.dashboardSummary → TOKEN; ADMIN backend / superadmin policy unresolved → convex/tournaments.ts, convex/communityStats.ts → rooms,tournaments,tournamentParticipants,profiles.
+`/admin` → `src/routes/admin.tsx` → local frontend form/selection state + reactive projection → tournaments.dashboardSummary → TOKEN + shared route gate; dashboard backend capability → convex/tournaments.ts, convex/communityStats.ts → rooms,tournaments,tournamentParticipants,profiles.
 
 Consumers: admin navigation/dashboard and domain consumers. Tests: widget/nav/query activation. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
@@ -84,7 +84,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 Workflow ownership and subscription/state compatibility: `docs/architecture/admin-member-verification.md`. Main feature 1,316 → 241 lines; invitation tools 1,010 → 403; state helper 566 → 441 with compatible type reexports. Query sizing, legacy response fallback, independent counts/rows, stale-page guards, mutation acknowledgment/toasts and invitation forms/selection/reset rules are preserved. All 13 listed owners are below 500 lines. Existing JoinClaimsPanel remains 396 lines. Backend permission/query ceilings and production health remain separate audit work; this checkpoint changes no backend or business behavior.
 
-Profile backend foundation: `docs/architecture/profile-backend.md`; models/membership policy/search/member effects/verification action helpers now live in five bounded plain internal owners. Hermes Onboarding, invitation campaigns and claims import those helpers directly; registered API paths/validators/guards and helper reexports remain compatible. The remaining 2,065-line facade is still pending further decomposition. No verification policy or data writes changed.
+Profile backend ownership: `docs/architecture/profile-backend.md`; the original 2,685-line module is a 390-line registered facade over eleven bounded plain owners (largest 470). Query projection/pagination, onboarding/editing, update review, exports, policy/search and verification actions have coherent owners. Hermes Onboarding, invitation campaigns and claims import plain shared helpers; all registered API paths/validators/guards and existing helper exports remain compatible. No verification policy or data writes changed. Private invitation/claim backend decomposition and capability parity remain pending; active callers belong to member_review, while nine uncalled private APIs retain UNKNOWN external ownership.
 
 ### Player Badges
 
@@ -269,6 +269,6 @@ The shared AdminShell now derives each section capability from `ADMIN_NAV_GROUPS
 
 The mutation inventory below still includes other sections whose endpoints accept ADMIN authentication without their section capability. A passing generic route test does not establish backend parity; close those domains individually with endpoint-level integration checks. Inbox intentionally uses active-admin ownership rather than a nav capability.
 
-MemberDatabase import/list/detail/stats and claim review, team catalog mutations, legacy brackets, public-review moderation, Merch image/settings/variant/order administration, many Tournament stage/lifecycle/generation operations, verification reads/bulk/profile-update/invitation operations and supporting room/player/competitive operations use ADMIN authentication without section capabilities. Push broadcasting/test-send and Sheets export are guarded transitively; do not misclassify them or add duplicate authorization. Inbox uses ownership rather than a section permission.
+Database Member's 21 private import/list/detail/stats/export/audit/claim APIs now enforce member_database. Review Approval's six private moderation APIs enforce review_approval; Announcements' eight feature APIs enforce announcements, with action guards applied transitively. Team catalog mutations, legacy brackets, Merch image/settings/variant/order administration, many Tournament stage/lifecycle/generation operations, verification reads/bulk/profile-update/invitation operations and supporting room/player/competitive operations still use ADMIN authentication without section capabilities. Sheets export is guarded transitively; do not misclassify it or add duplicate authorization. Inbox uses ownership rather than a section permission.
 
 Styles: only admin-header-search selectors are exclusive to AdminNav. Shared page-shell.calm/soft controls/tokens are public/member consumers and stay shared. No demonstrated global admin/public selector leak.

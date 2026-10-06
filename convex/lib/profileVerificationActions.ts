@@ -1,17 +1,15 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
-import type { MemberStatus } from "../profileValidation";
-import type { ProfileDoc, AdminVerificationStatus } from "./profileModel";
-import { classifyMemberVerificationRow, storedMemberStatus, hasCompleteVerificationSubmission, hasVerifiedMembershipProof } from "./profileMembershipPolicy";
-import { assertMemberAutomationTarget, notifyAdminPendingReview } from "./profileMemberWorkflow";
+import { type Id } from "../_generated/dataModel";
 import { resolveMemberReviewNotifications } from "../notifications";
-
+import { validateMemberStatus, type MemberStatus } from "../profileValidation";
+import { type ProfileDoc, type AdminVerificationStatus } from "./profileModel";
+import { storedMemberStatus, hasVerifiedMembershipProof, hasCompleteVerificationSubmission, isTrustedExistingMemberProfile, classifyMemberVerificationRow, getExistingUserImpact } from "./profileMembershipPolicy";
+import { notifyAdminPendingReview, isPrivilegedClerkUser, assertMemberAutomationTarget } from "./profileMemberWorkflow";
 
 function verificationReason(defaultReason: string): string {
   return defaultReason.slice(0, 500);
 }
-
 
 export function buildMemberVerificationPatch(input: {
   beforeStatus: AdminVerificationStatus | null;
@@ -54,7 +52,6 @@ export function buildMemberVerificationPatch(input: {
 
   return patch;
 }
-
 
 export async function applyMemberVerificationAction(
   ctx: MutationCtx,
@@ -140,5 +137,145 @@ export async function applyMemberVerificationAction(
     memberStatus: nextStatus,
     transitionedAt: now,
     auditId,
+  };
+}
+
+export async function updateMemberVerificationStatusImpl(ctx: MutationCtx, args: { profileId: Id<"profiles">; status: MemberStatus; reason?: string }, admin: { label?: string }) {
+  const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
+  if (!row) throw new ConvexError("Profil tidak ditemukan.");
+  await assertMemberAutomationTarget(ctx, row);
+  const nextStatus = validateMemberStatus(args.status);
+  const beforeStatus = classifyMemberVerificationRow(row).bucket;
+  const currentStatus = storedMemberStatus(row);
+  if (beforeStatus === nextStatus) {
+    throw new ConvexError("Status member tidak berubah.");
+  }
+  if (
+    nextStatus === "verified_member" &&
+    currentStatus !== "pending_review" &&
+    currentStatus !== "needs_review"
+  ) {
+    throw new ConvexError(
+      "Profile harus submit form terbaru dulu sebelum bisa diapprove jadi verified member.",
+    );
+  }
+  if (nextStatus === "pending_review" && !hasCompleteVerificationSubmission(row)) {
+    throw new ConvexError("Profil belum lengkap. Lengkapi data verifikasi dulu sebelum restore.");
+  }
+
+  const now = Date.now();
+  const reason = args.reason?.trim() ? args.reason.trim().slice(0, 500) : undefined;
+  const patch: Record<string, unknown> = {
+    memberStatus: nextStatus,
+    updatedAt: now,
+  };
+  if (nextStatus === "verified_member") {
+    if (!hasVerifiedMembershipProof(row)) {
+      throw new ConvexError("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+    }
+    patch.approvedAt = now;
+    patch.approvedBy = admin.label ?? "Admin PLP";
+    patch.needsReviewReason = undefined;
+    patch.rejectedReason = undefined;
+    patch.bannedReason = undefined;
+  }
+  if (nextStatus === "needs_review") {
+    patch.needsReviewReason = reason;
+  }
+  if (nextStatus === "rejected") {
+    patch.rejectedReason = reason;
+    patch.rejectedAt = now;
+  }
+  if (nextStatus === "banned") {
+    patch.bannedReason = reason;
+    patch.bannedAt = now;
+  }
+  if (nextStatus === "pending_review") {
+    patch.needsReviewReason = undefined;
+    patch.rejectedReason = undefined;
+    patch.bannedReason = undefined;
+  }
+
+  await ctx.db.patch(args.profileId, patch);
+  const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
+    profileId: args.profileId,
+    action: "member_status_changed",
+    actorLabel: admin.label ?? "Admin PLP",
+    beforeStatus,
+    afterStatus: nextStatus,
+    reason,
+    createdAt: now,
+  });
+  if (beforeStatus === "pending_review" && nextStatus !== "pending_review") {
+    await resolveMemberReviewNotifications(ctx, args.profileId);
+  }
+  if (nextStatus === "pending_review") {
+    await notifyAdminPendingReview(ctx, args.profileId, row.displayName, String(auditId));
+  }
+
+  return { memberStatus: nextStatus };
+}
+
+export async function bulkVerifyExistingProfilesImpl(ctx: MutationCtx, args: { dryRun?: boolean; limit?: number }, admin: { label?: string }) {
+  const rows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
+  const eligible: ProfileDoc[] = [];
+  let skippedBlockedCount = 0;
+  let skippedIncompleteCount = 0;
+  let skippedAlreadyStatusedCount = 0;
+  let skippedPrivilegedCount = 0;
+
+  for (const row of rows) {
+    if (row.memberStatus) {
+      skippedAlreadyStatusedCount += 1;
+    } else if (row.moderationStatus === "blocked") {
+      skippedBlockedCount += 1;
+    } else if (await isPrivilegedClerkUser(ctx, row.clerkUserId)) {
+      skippedPrivilegedCount += 1;
+    } else if (isTrustedExistingMemberProfile(row)) {
+      eligible.push(row);
+    } else {
+      skippedIncompleteCount += 1;
+    }
+  }
+
+  const limit = Math.min(Math.max(args.limit ?? 500, 1), 1000);
+  const selected = eligible.slice(0, limit);
+  const now = Date.now();
+  const affectedProfileIds: unknown[] = [];
+
+  if (!args.dryRun) {
+    for (const row of selected) {
+      await ctx.db.patch(row._id as never, {
+        memberStatus: "verified_member",
+        approvedAt: now,
+        approvedBy: admin.label ?? "Admin PLP",
+        updatedAt: now,
+      });
+      await ctx.db.insert("profileVerificationAuditLogs", {
+        profileId: row._id as never,
+        action: "legacy_profile_bulk_verified",
+        actorLabel: admin.label ?? "Admin PLP",
+        beforeStatus: "needs_update",
+        afterStatus: "verified_member",
+        reason: "Verified via legacy active profile safety migration.",
+        createdAt: now,
+      });
+      affectedProfileIds.push(row._id);
+    }
+  }
+
+  return {
+    ok: true,
+    dryRun: args.dryRun !== false,
+    verifiedCount: args.dryRun === false ? selected.length : 0,
+    skippedBlockedCount,
+    skippedIncompleteCount,
+    skippedAlreadyStatusedCount,
+    skippedPrivilegedCount,
+    affectedProfileIds,
+    eligible: eligible.length,
+    processed: selected.length,
+    remainingEligible: Math.max(eligible.length - selected.length, 0),
+    impact: getExistingUserImpact(rows),
   };
 }

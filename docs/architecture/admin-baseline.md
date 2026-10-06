@@ -545,3 +545,50 @@ Clerk domain errors; exit 1. No authenticated workflow claim follows from that g
 After the user's renewed login, the existing production browser still lists
 Community Settings but page inspection times out at Target.getTargets. No upload
 or save was attempted; Community upload remains ACTIVE_BROKEN pending real proof.
+
+## Profile facade decomposition — 2026-10-06
+
+Baseline HEAD: 62c3e979f1c78a5c9022599a4ac0ffe8b31766b8. Before movement,
+**14 files / 161 behavior/API tests PASS**; the expanded architecture size/owner gate
+fails first at the 2,065-line facade. Extracted coherent projection, query, update
+review, onboarding, editing and map/export owners. Facade **2,065 → 390 lines**
+(original baseline 2,685); largest resulting owner **470 lines**. New owners
+470/259/273/305/221/88; expanded action owner 281. All 21 registrations, literal
+validators and trust boundaries remain at their original api.profiles paths.
+
+AST comparison against the original 2,685-line source confirms **66 declarations
+and all 196 original statements in 21 handlers unchanged** after recombining each
+facade guard with its delegate. No runtime cycle across 30 reachable local modules.
+No permission/schema/default/business changes. Existing unknown helper/API consumers
+are retained. Query caps/index paths/legacy collect behavior and distinct admission
+policies remain unchanged and documented in the focused profile contract.
+
+After movement **16 files / 180 focused tests PASS**. Three additional request
+compatibility tests pass against both the saved pre-extraction facade and the new
+facade: replacement keeps request identity and single notification, unchanged edits
+do not write, and unchanged edits retain an already pending proposal. The temporary
+baseline facade is restored in finally before any further gate. API/architecture
+and added integration checks: **3 files / 24 tests PASS**. Convex strict typecheck
+PASS. Initial full suite before those extra cases: **321 files / 3,628 tests PASS**.
+
+Final full suite after the request compatibility cases: **322 files / 3,631 tests
+PASS**. The three added tests passed on both implementations without changing
+their expectations or the API fixture.
+
+Diff review also observes an existing bulk-operation compatibility hazard: omitted
+dryRun satisfies the write guard !args.dryRun, while the response labels it a dry run
+via args.dryRun !== false. The current frontend passes explicit false, so its normal
+action is consistent. No invocation or policy fix accompanies this structural
+checkpoint; omitted-argument safety needs a separate regression and behavior fix.
+Root typecheck caught one invalid duplicate type-only import modifier introduced
+during extraction cleanup; corrected before commit, with no runtime body change.
+
+Final root typecheck/generated API contract and Convex strict typecheck PASS.
+Hermes isolation PASS with restored temporary route: production-target build,
+public artifact (166 files), desktop 0.045%/mobile 0.000% visual regression and
+360/390/430/768/1280/1440 layouts PASS. Stable routes (29) PASS. This smoke run
+passes Profile, Member Verification and every other covered route except the two
+auth-callback variants, which retain the known localhost Clerk production-domain
+400 errors; exit 1. Both app-launch variants pass in this run (previous baselines
+had the same Clerk error there). No visual baseline update, deploy or production
+data/schema write. Staged diff check and compatibility/ownership review PASS.
