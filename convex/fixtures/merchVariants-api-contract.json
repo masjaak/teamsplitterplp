@@ -1,0 +1,40 @@
+{
+  "registrations": {
+    "createVariant": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n    sku: v.string(),\n    name: v.string(),\n    sizeLabel: v.optional(v.string()),\n    colorLabel: v.optional(v.string()),\n    priceAmount: v.optional(v.number()),\n    isActive: v.optional(v.boolean()),\n}"
+    },
+    "updateVariant": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProductVariants\"),\n    sku: v.optional(v.string()),\n    name: v.optional(v.string()),\n    sizeLabel: v.optional(v.union(v.string(), v.null())),\n    colorLabel: v.optional(v.union(v.string(), v.null())),\n    priceAmount: v.optional(v.union(v.number(), v.null())),\n}"
+    },
+    "setVariantActive": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProductVariants\"),\n    isActive: v.boolean(),\n}"
+    },
+    "reorderVariants": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n    variantIds: v.array(v.id(\"merchProductVariants\")),\n}"
+    },
+    "generateVariantsFromSizes": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n}"
+    },
+    "getVariantsByProduct": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n}"
+    }
+  },
+  "exports": [
+    "createVariant",
+    "generateVariantsFromSizes",
+    "getEffectiveVariants",
+    "getOrderabilityReadiness",
+    "getPublicVariantsByProduct",
+    "getVariantsByProduct",
+    "reorderVariants",
+    "resolvePrice",
+    "setVariantActive",
+    "updateVariant"
+  ]
+}

@@ -121,10 +121,11 @@ describe("Merch Orders Backend — Functions Exist", () => {
 
   it("generateOrderNumber helper exists", () => {
     const src = require("fs").readFileSync(
-      new URL("../convex/merchOrders.ts", import.meta.url),
+      new URL("../convex/lib/merchOrderPolicy.ts", import.meta.url),
       "utf-8",
     );
     expect(src).toContain("export function generateOrderNumber");
+    expect(merchOrdersSource).toContain('export { generateOrderNumber } from "./lib/merchOrderPolicy"');
   });
 
   it("disablePayment and shipping sections not present", () => {
@@ -200,7 +201,7 @@ describe("Merch Orders — Idempotency", () => {
 describe("Merch Orders — Order Number Format", () => {
   it("order number uses PLP-YYYYMMDD-XXXXXX format", () => {
     const src = require("fs").readFileSync(
-      new URL("../convex/merchOrders.ts", import.meta.url),
+      new URL("../convex/lib/merchOrderPolicy.ts", import.meta.url),
       "utf-8",
     );
     expect(src).toContain("PLP-");

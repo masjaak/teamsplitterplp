@@ -11,6 +11,9 @@ const VARIANT_PATH = resolve(PROJECT, "convex/merchVariants.ts");
 
 const schemaSource = readFileSync(SCHEMA_PATH, "utf-8");
 const merchSource = readFileSync(MERCH_PATH, "utf-8");
+const publicSource = readFileSync(resolve(PROJECT, "convex/lib/merchPublicCatalog.ts"), "utf-8");
+const catalogMutations = readFileSync(resolve(PROJECT, "convex/lib/merchCatalogMutations.ts"), "utf-8");
+const adminQueries = readFileSync(resolve(PROJECT, "convex/lib/merchAdminQueries.ts"), "utf-8");
 
 let variantSource = "";
 try {
@@ -234,7 +237,7 @@ describe("Public variant query contracts", () => {
   });
 
   it("public variant query is available as part of buildPublicProduct", () => {
-    expect(merchSource.includes("activeVariants") || merchSource.includes("variants")).toBe(true);
+    expect(publicSource.includes("activeVariants") || publicSource.includes("variants")).toBe(true);
   });
 
   it("public variants are reactive (Convex query)", () => {
@@ -246,6 +249,10 @@ describe("Public variant query contracts", () => {
 // Product Orderability
 // ---------------------------------------------------------------------------
 describe("Product orderability contracts", () => {
+  it("delegates orderability admission to the canonical readiness helper", () => {
+    expect(catalogMutations).toContain("await getOrderabilityReadiness(ctx, id)");
+    expect(merchSource).toContain("return setProductOrderableImpl(ctx,");
+  });
   it("merch.ts exports setProductOrderable mutation", () => {
     expect(merchSource).toContain("setProductOrderable");
   });
@@ -259,27 +266,27 @@ describe("Product orderability contracts", () => {
   });
 
   it("enabling orderability rejects hidden product", () => {
-    expect(merchSource).toContain("isVisible");
+    expect(variantSource).toContain("isVisible");
   });
 
   it("enabling orderability rejects archived product", () => {
-    expect(merchSource).toContain("archivedAt");
+    expect(variantSource).toContain("archivedAt");
   });
 
   it("enabling orderability rejects non-available status", () => {
-    expect(merchSource).toContain("status");
+    expect(variantSource).toContain("status");
   });
 
   it("enabling orderability rejects product without cover", () => {
-    expect(merchSource).toContain("cover");
+    expect(variantSource).toContain("cover");
   });
 
   it("enabling orderability rejects product without active variants", () => {
-    expect(merchSource.includes("active") && merchSource.includes("variant")).toBe(true);
+    expect(variantSource.includes("active") && variantSource.includes("variant")).toBe(true);
   });
 
   it("enabling orderability rejects variant without resolvable price", () => {
-    expect(merchSource.includes("price") || merchSource.includes("harga")).toBe(true);
+    expect(variantSource.includes("price") || variantSource.includes("harga")).toBe(true);
   });
 
   it("enabling orderability validates SKU uniqueness", () => {
@@ -304,11 +311,11 @@ describe("Product orderability contracts", () => {
 // ---------------------------------------------------------------------------
 describe("Automatic safety contracts", () => {
   it("setVisibility(hide) disables isOrderable if product was orderable", () => {
-    expect(merchSource).toContain("isOrderable");
+    expect(catalogMutations).toContain("isOrderable");
   });
 
   it("archiveProduct disables isOrderable if product was orderable", () => {
-    expect(merchSource).toContain("isOrderable");
+    expect(catalogMutations).toContain("isOrderable");
   });
 
   it("deactivating last active variant disables product orderability", () => {
@@ -321,20 +328,20 @@ describe("Automatic safety contracts", () => {
 // ---------------------------------------------------------------------------
 describe("Settings orderingMode contracts", () => {
   it("getAdminSettings includes orderingMode", () => {
-    expect(merchSource).toContain("orderingMode");
+    expect(adminQueries).toContain("orderingMode");
   });
 
   it("missing orderingMode interpreted as disabled", () => {
-    expect(merchSource.includes("disabled") || merchSource.includes("??")).toBe(true);
+    expect(adminQueries.includes("disabled") || adminQueries.includes("??")).toBe(true);
   });
 
   it("orderingMode default is disabled", () => {
-    const hasDefault = merchSource.includes('orderingMode ?? "disabled"') || schemaSource.includes('"disabled"');
+    const hasDefault = adminQueries.includes('orderingMode ?? "disabled"') || schemaSource.includes('"disabled"');
     expect(hasDefault).toBe(true);
   });
 
   it("getPublicLandingSettings includes orderingMode as operational status", () => {
-    expect(merchSource.includes("orderingMode") || merchSource.includes("getPublicLandingSettings")).toBe(true);
+    expect(publicSource.includes("orderingMode") || publicSource.includes("getPublicLandingSettings")).toBe(true);
   });
 });
 
@@ -376,10 +383,10 @@ describe("Safety — no auto-activation", () => {
   });
 
   it("createProduct does not set isOrderable", () => {
-    expect(merchSource).not.toContain("isOrderable: true");
+    expect(catalogMutations).not.toContain("isOrderable: true");
   });
 
   it("updateProduct does not set isOrderable", () => {
-    expect(merchSource).not.toContain("isOrderable: true");
+    expect(catalogMutations).not.toContain("isOrderable: true");
   });
 });

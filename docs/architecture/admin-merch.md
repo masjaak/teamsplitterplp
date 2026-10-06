@@ -66,6 +66,30 @@ Convex public registrations/validators/guards and existing helper exports remain
 at their original module paths during backend extraction. Internal domain owners
 must not import those facades. Schema/data/permissions are separate changes.
 
+## Backend ownership and compatibility
+
+merch.ts retains every registration, literal validator and original auth call. Public
+projection belongs to merchPublicCatalog; private readback to merchAdminQueries;
+catalog lifecycle/orderability to merchCatalogMutations; storage attachment and
+removal to merchMediaMutations; showcase/settings commands to merchLandingSettings.
+merchCatalogPolicy owns slug/category/status/cover/storage admission and distinct
+CreateMerchProductInput/UpdateMerchProductInput types. Update null clearing remains
+different from creation omission. Typed QueryCtx/MutationCtx handlers delegate after
+auth; original actor labels and capability wrapper shapes remain unchanged.
+
+merchOrders keeps checkout, submission, own-order and admin registrations and
+handler bodies. Quantity/contact/order-number policy belongs to merchOrderPolicy;
+the existing generateOrderNumber export remains available at merchOrders.
+merchVariants retains its bounded implementation and existing helper exports.
+Catalog and order text cleaners have different null contracts and stay separate.
+
+Dependencies run facade → domain owner → policy; admin preview reuses public
+projection, and public/catalog owners reuse plain variant helpers. Owners cannot
+import their facade. Architecture size/boundary checks and apiFacade.contract tests
+protect all 43 registered API names/kinds/validators and 48 original exports across
+these three modules. Extracting handlers must preserve admission, operation order,
+settings defaults and public fallback semantics; no data migration accompanies it.
+
 ## Harness and observed behavior debt
 
 Route-mounted acceptance tests pass before and after movement: editor draft across

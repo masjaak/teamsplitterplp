@@ -160,7 +160,10 @@ Dependencies: `../../convex/_generated/api`, `../../convex/_generated/dataModel`
 
 Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
 
-Ownership/lifetime contract: `admin-merch.md`. Twenty-seven active private calls (19 catalog, six variant, two order APIs); create/update enforce merch, 25 use generic admin guards pending separate parity regression. Seven uncalled private operations retained; historical Merch ownership proven for three removed UI controls. Existing managed/static public behavior and member checkout ownership are preserved. Source observations requiring separate runtime proof: invalid ordering audit ID, optional-field update clearing and reactive dirty-draft replacement. No behavior/schema/capability change in frontend extraction.
+Ownership/lifetime contract: `admin-merch.md`. Twenty-seven active private calls (19 catalog, six variant, two order APIs); create/update enforce merch, 25 use generic admin guards pending separate parity regression. Seven uncalled private operations retained; historical Merch ownership proven for three removed UI controls. Existing managed/static public behavior and member checkout ownership are preserved. Source observations requiring separate runtime proof: invalid ordering audit ID, optional-field update clearing and reactive dirty-draft replacement. Frontend and backend extraction preserve behavior/schema/capabilities. merch.ts is a
+375-line facade over six plain owners (largest 355); merchOrders is 685 lines over
+77-line order policy, with existing generateOrderNumber export preserved. merchVariants
+remains 439 lines. API fixtures and original-body AST comparisons protect compatibility.
 
 ### Community Settings
 

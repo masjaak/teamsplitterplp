@@ -26,6 +26,26 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("preserves bounded Merch API facades over plain domain owners", () => {
+    for (const module of ["merch", "merchOrders", "merchVariants"]) {
+      const source = readFileSync(`convex/${module}.ts`, "utf8");
+      expect(source.split("\n").length, module).toBeLessThanOrEqual(700);
+    }
+    for (const module of [
+      "merchCatalogPolicy", "merchPublicCatalog", "merchAdminQueries", "merchCatalogMutations",
+      "merchMediaMutations", "merchLandingSettings", "merchOrderPolicy",
+    ]) {
+      const path = `convex/lib/${module}.ts`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(/from ["']\.\.\/(?:merch|merchOrders)["']/);
+      expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
+    }
+    expect(readFileSync("convex/merchOrders.ts", "utf8"))
+      .toContain('export { generateOrderNumber } from "./lib/merchOrderPolicy"');
+  });
+
   it("bounds Merch route composition and isolates coherent feature workflows", () => {
     const route = readFileSync("src/routes/admin_.merch.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);

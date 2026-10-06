@@ -50,7 +50,7 @@ by_campaign/by_campaign_processing/by_notificationId. Claims retain their existi
 status/campaign pagination indexes, summary/status caps and referenced document reads.
 No speculative index, synchronization table or migration accompanies decomposition.
 
-memberVerificationApi.contract.test.ts checks the original facade export names,
+apiFacade.contract.test.ts checks the original facade export names,
 registration kinds/validators and shared literal validators for all three connected
 modules. Existing profile fixture contents remain unchanged. Architecture checks
 bound owners, prohibit facade/registration imports and protect scheduler/cron paths.

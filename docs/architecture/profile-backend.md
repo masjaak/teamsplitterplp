@@ -56,7 +56,7 @@ preserve ConvexError for errors from backend helpers. Endpoint auth scans remain
 actual registrations. Existing member verification, migration, member identity,
 onboarding, admin/public synchronization, query optimization, Hermes, invitation and
 claim integration suites remain authoritative.
-`memberVerificationApi.contract.test.ts` compares the facade with the captured pre-extraction
+`apiFacade.contract.test.ts` compares the facade with the captured pre-extraction
 contract: all registration names/kinds/argument validators and existing exports.
 Update that fixture only for a separately reviewed API change, never to accommodate
 an accidental extraction regression.

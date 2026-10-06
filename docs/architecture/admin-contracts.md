@@ -37,6 +37,8 @@ drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in
 admin-merch.md. Editor state survives tab switches and product creation identity;
 catalog/media/variant/ordering semantics remain separate from architecture movement.
+Merch API facades retain registration/validators/auth; focused catalog/query/media/
+settings/order-policy owners retain their existing bodies and compatibility exports.
 Profile backend helper/API compatibility and distinct verification admission rules
 are specified in `profile-backend.md`; Hermes/invitation callers import plain internal
 owners while the registered profile facade retains public API and helper exports.

@@ -1,0 +1,37 @@
+{
+  "registrations": {
+    "getCheckoutPreview": {
+      "kind": "query",
+      "args": "{\n    lines: v.array(v.object({\n        variantId: v.id(\"merchProductVariants\"),\n        quantity: v.number(),\n    })),\n}"
+    },
+    "submitOrderRequest": {
+      "kind": "mutation",
+      "args": "{\n    lines: v.array(v.object({\n        variantId: v.id(\"merchProductVariants\"),\n        quantity: v.number(),\n    })),\n    contactName: v.string(),\n    contactPhone: v.string(),\n    customerNote: v.optional(v.string()),\n    idempotencyKey: v.string(),\n}"
+    },
+    "getMyOrderByNumber": {
+      "kind": "query",
+      "args": "{ orderNumber: v.string() }"
+    },
+    "setOrderingMode": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    orderingMode: v.union(v.literal(\"disabled\"), v.literal(\"request_order\")),\n}"
+    },
+    "getOrderingReadiness": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "getRecentOrders": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), limit: v.optional(v.number()) }"
+    }
+  },
+  "exports": [
+    "generateOrderNumber",
+    "getCheckoutPreview",
+    "getMyOrderByNumber",
+    "getOrderingReadiness",
+    "getRecentOrders",
+    "setOrderingMode",
+    "submitOrderRequest"
+  ]
+}

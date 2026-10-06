@@ -86,10 +86,12 @@ describe("Merch Backend — Green Tests", () => {
     );
     expect(schema).toContain('index("by_slug"');
     const src = require("fs").readFileSync(
-      new URL("../convex/merch.ts", import.meta.url),
+      new URL("../convex/lib/merchCatalogPolicy.ts", import.meta.url),
       "utf-8",
     );
     expect(src).toContain("assertUniqueSlug");
+    const mutations = require("fs").readFileSync(new URL("./lib/merchCatalogMutations.ts", import.meta.url), "utf-8");
+    expect(mutations).toContain("await assertUniqueSlug(ctx, slug");
   });
 
   it("Featured product invariant exists (at most one featured)", () => {
@@ -194,7 +196,7 @@ describe("Merch Backend — Green Tests", () => {
 
   it("setVisibility unsets showOnLanding when hiding", () => {
     const src = require("fs").readFileSync(
-      new URL("../convex/merch.ts", import.meta.url),
+      new URL("../convex/lib/merchCatalogMutations.ts", import.meta.url),
       "utf-8",
     );
     expect(src).toContain("showOnLanding");
@@ -202,7 +204,7 @@ describe("Merch Backend — Green Tests", () => {
 
   it("archiveProduct unsets showOnLanding when archiving", () => {
     const src = require("fs").readFileSync(
-      new URL("../convex/merch.ts", import.meta.url),
+      new URL("../convex/lib/merchCatalogMutations.ts", import.meta.url),
       "utf-8",
     );
     expect(src).toContain("showOnLanding");

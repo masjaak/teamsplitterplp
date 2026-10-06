@@ -815,3 +815,42 @@ covered routes except the four established Clerk production-key localhost domain
 failures; exit 1. Final diff/AST/API/state review PASS; no backend/schema/production
 writes or deploy. React review confirms stable component identities, original hook
 lifetimes and direct domain imports without a new barrel/store.
+
+## Merch backend decomposition — 2026-10-06
+
+Baseline HEAD: 77c92b3e07a039e006ed59a405e33dc83c5e78d8. Existing backend,
+public/admin persistence, orders, variants and guard baseline: **7 files / 273 tests
+PASS**. Pre-extraction fixtures capture all 43 registrations and 48 exports across
+merch, merchOrders and merchVariants. Generic facade contract test retains the
+previous 51 registrations / 76 exports and assertions. Added architecture test
+fails first on original 1,255-line merch; all API fixtures pass before movement.
+
+merch **1,255 → 375** lines. Plain owners: catalog policy 119, public catalog 261,
+admin queries 166, catalog mutations 355, media mutations 154, landing settings
+183. merchOrders **752 → 685** with order policy 77; bounded merchVariants 439
+unchanged. Explicit creation/update types preserve distinct null/omission contracts.
+No registration, validator, auth, schema, business-rule, member/public/Hermes behavior
+or production-data change. Public generateOrderNumber compatibility preserved.
+
+TypeScript AST comparison proves all **15 moved declarations**, **193 statements
+in 30 delegated handlers**, **24 retained auth statements**, and all **22 original
+Orders declarations** unchanged ignoring export placement/comments/formatting.
+Runtime import traversal (14 files) has no cycles. Source-reader assertions now
+follow actual owners without removal; readiness checks read the existing canonical
+helper plus delegation. Focused **9 files / 315 tests PASS**; Convex strict typecheck
+PASS before signature readability edits. Full gates follow.
+
+Browser recovery diagnosis in existing space 2/p3: tab enumeration responds,
+Target.getTargets responds with a bounded direct diagnostic, but snapshot fails
+at Page.getFrameTree after enumeration recovers. Task remains agent-owned. No
+upload/save/production write attempted; Community upload remains ACTIVE_BROKEN.
+Repeated login is not a demonstrated fix for this inspection boundary.
+
+Full suite PASS: **328 files / 3,706 tests**. Root/generated contract typecheck and
+Convex strict typecheck PASS. Production-target build, public artifact (175) and
+Hermes isolation PASS: desktop 0.045%, mobile 0.000%, all six responsive widths.
+Stable routes (29) PASS. Route smoke passes Admin Merch and public Merch routes;
+only the four established Clerk production-key localhost auth-callback/app-launch
+failures remain (exit 1). No visual baseline changes, schema changes, production
+writes or deployment. AST/body/auth/import-cycle and diff review PASS. Final full
+suite repeated after retaining two owner-private declarations as private.

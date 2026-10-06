@@ -1,0 +1,161 @@
+{
+  "registrations": {
+    "listPublic": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getPublicBySlug": {
+      "kind": "query",
+      "args": "{ slug: v.string() }"
+    },
+    "getFeaturedPublic": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getSourceMode": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getPublicLandingSettings": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "listAdmin": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "getAdminById": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), id: v.id(\"merchProducts\") }"
+    },
+    "getCatalogSummary": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "generateUploadUrl": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "createProduct": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    name: v.string(),\n    slug: v.string(),\n    category: v.string(),\n    status: v.string(),\n    shortDescription: v.optional(v.string()),\n    description: v.optional(v.string()),\n    story: v.optional(v.string()),\n    priceAmount: v.optional(v.number()),\n    priceLabel: v.optional(v.string()),\n    sizeLabels: v.optional(v.array(v.string())),\n    sizeGuideText: v.optional(v.string()),\n    materials: v.optional(v.string()),\n    careInstructions: v.optional(v.string()),\n    productionNote: v.optional(v.string()),\n    sortOrder: v.optional(v.number()),\n    isVisible: v.optional(v.boolean()),\n    isFeatured: v.optional(v.boolean()),\n}"
+    },
+    "updateProduct": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    name: v.optional(v.string()),\n    slug: v.optional(v.string()),\n    category: v.optional(v.string()),\n    status: v.optional(v.string()),\n    shortDescription: v.optional(v.string()),\n    description: v.optional(v.union(v.string(), v.null())),\n    story: v.optional(v.union(v.string(), v.null())),\n    priceAmount: v.optional(v.union(v.number(), v.null())),\n    priceLabel: v.optional(v.union(v.string(), v.null())),\n    sizeLabels: v.optional(v.union(v.array(v.string()), v.null())),\n    sizeGuideText: v.optional(v.union(v.string(), v.null())),\n    materials: v.optional(v.union(v.string(), v.null())),\n    careInstructions: v.optional(v.union(v.string(), v.null())),\n    productionNote: v.optional(v.union(v.string(), v.null())),\n    sortOrder: v.optional(v.number()),\n    isVisible: v.optional(v.boolean()),\n    isFeatured: v.optional(v.boolean()),\n}"
+    },
+    "setVisibility": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    isVisible: v.boolean(),\n}"
+    },
+    "setFeatured": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    isFeatured: v.boolean(),\n}"
+    },
+    "reorderProducts": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    ids: v.array(v.id(\"merchProducts\")),\n}"
+    },
+    "archiveProduct": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n}"
+    },
+    "restoreProduct": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n}"
+    },
+    "attachImage": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n    storageId: v.id(\"_storage\"),\n    role: v.union(v.literal(\"cover\"), v.literal(\"gallery\")),\n    alt: v.optional(v.string()),\n}"
+    },
+    "updateImageAlt": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    imageId: v.id(\"merchProductImages\"),\n    alt: v.string(),\n}"
+    },
+    "reorderImages": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    productId: v.id(\"merchProducts\"),\n    imageIds: v.array(v.id(\"merchProductImages\")),\n}"
+    },
+    "removeImage": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    imageId: v.id(\"merchProductImages\"),\n}"
+    },
+    "setProductOrderable": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    isOrderable: v.boolean(),\n}"
+    },
+    "getLandingShowcase": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "setShowOnLanding": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    showOnLanding: v.boolean(),\n}"
+    },
+    "setLandingSortOrder": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"merchProducts\"),\n    landingSortOrder: v.number(),\n}"
+    },
+    "reorderLandingProducts": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    ids: v.array(v.id(\"merchProducts\")),\n}"
+    },
+    "updateLandingAutoplaySettings": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    landingAutoplayEnabled: v.boolean(),\n    landingAutoplayIntervalMs: v.number(),\n}"
+    },
+    "getAdminSettings": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "activateManagedCatalog": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "setSourceMode": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    sourceMode: v.union(v.literal(\"static_fallback\"), v.literal(\"managed\")),\n}"
+    },
+    "getProductWithImages": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), id: v.id(\"merchProducts\") }"
+    },
+    "getAdminPreview": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), id: v.id(\"merchProducts\") }"
+    }
+  },
+  "exports": [
+    "activateManagedCatalog",
+    "archiveProduct",
+    "attachImage",
+    "createProduct",
+    "generateUploadUrl",
+    "getAdminById",
+    "getAdminPreview",
+    "getAdminSettings",
+    "getCatalogSummary",
+    "getFeaturedPublic",
+    "getLandingShowcase",
+    "getProductWithImages",
+    "getPublicBySlug",
+    "getPublicLandingSettings",
+    "getSourceMode",
+    "listAdmin",
+    "listPublic",
+    "removeImage",
+    "reorderImages",
+    "reorderLandingProducts",
+    "reorderProducts",
+    "restoreProduct",
+    "setFeatured",
+    "setLandingSortOrder",
+    "setProductOrderable",
+    "setShowOnLanding",
+    "setSourceMode",
+    "setVisibility",
+    "updateImageAlt",
+    "updateLandingAutoplaySettings",
+    "updateProduct"
+  ]
+}
