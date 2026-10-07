@@ -1,6 +1,4 @@
 [
-  { "from": "src/features/admin/landing/LandingContentAdminSection.tsx", "to": "src/features/admin/review-approval/ReviewApprovalPanel.tsx", "kind": "import", "typeOnly": false },
-  { "from": "src/features/admin/landing/LandingContentAdminSection.tsx", "to": "src/features/admin/review-approval/useReviewApproval.ts", "kind": "import", "typeOnly": false },
   { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/audit/AdminAuditLogPanel.tsx", "kind": "import", "typeOnly": false },
   { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/bracket/BracketAdminSection.tsx", "kind": "reexport", "typeOnly": false },
   { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/competitive/CompetitiveSelectionPanel.tsx", "kind": "import", "typeOnly": false },

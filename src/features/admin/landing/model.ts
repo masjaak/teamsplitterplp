@@ -6,7 +6,6 @@ export type LandingAdminData = FunctionReturnType<typeof api.landingAssets.listA
 export type LandingAssetRow = LandingAdminData["sections"][number];
 export type UpcomingEventSlideRow = LandingAdminData["upcomingEventSlides"][number];
 
-export type LandingContentView = "landing-assets" | "review-approval";
 export type LandingAssetGroup = { section: string; helper: string; assets: LandingAssetRow[] };
 
 const LANDING_SECTION_COPY: Record<string, string> = {

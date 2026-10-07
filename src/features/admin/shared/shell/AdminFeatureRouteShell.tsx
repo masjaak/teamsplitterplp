@@ -1,9 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
 import { Component, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminNav";
-import { LandingContentAdminSection } from "./LandingContentAdminSection";
-import type { LandingContentView } from "./model";
 
 interface BoundaryProps {
   children: ReactNode;
@@ -71,38 +68,20 @@ class LandingAssetsBoundary extends Component<BoundaryProps, BoundaryState> {
   }
 }
 
-export function LandingContentRoutePanel({
-  view,
+export function AdminFeatureRouteShell({
   currentPath,
+  title,
+  subtitle,
+  children,
 }: {
-  view: LandingContentView;
   currentPath: string;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
 }) {
-  const navigate = useNavigate();
-  const copy =
-    view === "landing-assets"
-      ? {
-          title: "Landing Assets",
-          subtitle: "Kelola visual landing page dan slot gambar publik.",
-        }
-      : {
-          title: "Review Approval",
-          subtitle: "Moderasi review user sebelum tampil di landing page.",
-        };
-
   return (
-    <AdminShell currentPath={currentPath} title={copy.title} subtitle={copy.subtitle}>
-      <LandingAssetsBoundary>
-        <LandingContentAdminSection
-          view={view}
-          showViewSwitcher={false}
-          onViewChange={(nextView) => {
-            void navigate({
-              to: nextView === "landing-assets" ? "/admin/landing-assets" : "/admin/review-approval",
-            });
-          }}
-        />
-      </LandingAssetsBoundary>
+    <AdminShell currentPath={currentPath} title={title} subtitle={subtitle}>
+      <LandingAssetsBoundary>{children}</LandingAssetsBoundary>
     </AdminShell>
   );
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { groupLandingAssets, readUploadedStorageId, type LandingAssetRow } from "./model";
 
 const source = [
-  "./LandingContentAdminSection.tsx",
+  "./LandingAssetsPage.tsx",
   "./model.ts",
   "./components/LandingAssetsPanel.tsx",
   "./components/LandingAssetEditor.tsx",
@@ -11,7 +11,7 @@ const source = [
   "./components/UpcomingEventSlideEditor.tsx",
 ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 
-describe("LandingContentAdminSection", () => {
+describe("LandingAssetsPage", () => {
   it("keeps Upcoming Event grouped between Hero and Community", () => {
     const assets = ["Community", "Upcoming Event", "Hero"].map((section) => ({ section })) as LandingAssetRow[];
     const groups = groupLandingAssets(assets);

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { getAdminToken } from "@/lib/admin-auth";
-import { LandingContentRoutePanel } from "@/features/admin/landing/LandingContentRoutePanel";
+import { AdminFeatureRouteShell } from "@/features/admin/shared/shell/AdminFeatureRouteShell";
+import { LandingAssetsPage } from "@/features/admin/landing/LandingAssetsPage";
 
 export const Route = createFileRoute("/admin_/landing-assets")({
   head: () => ({ meta: [{ title: "Landing Assets — Admin" }] }),
@@ -21,5 +22,13 @@ function AdminLandingAssetsRoute() {
   }, []);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Landing Assets" onUnlock={() => setUnlocked(true)} />;
-  return <LandingContentRoutePanel view="landing-assets" currentPath="/admin/landing-assets" />;
+  return (
+    <AdminFeatureRouteShell
+      currentPath="/admin/landing-assets"
+      title="Landing Assets"
+      subtitle="Kelola visual landing page dan slot gambar publik."
+    >
+      <LandingAssetsPage />
+    </AdminFeatureRouteShell>
+  );
 }

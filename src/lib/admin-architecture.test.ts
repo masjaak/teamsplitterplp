@@ -247,11 +247,12 @@ describe("admin shell architecture", () => {
   });
 
   it("gives Review Approval its own bounded workflow and presentation owners", () => {
-    const landing = readFileSync("src/features/admin/landing/LandingContentAdminSection.tsx", "utf8");
-    expect(landing.split("\n").length).toBeLessThanOrEqual(250);
-    expect(landing).toContain("useReviewApproval(adminToken, view ===");
-    expect(landing).toContain("<ReviewApprovalPanel");
+    const page = readFileSync("src/features/admin/review-approval/ReviewApprovalPage.tsx", "utf8");
+    expect(page.split("\n").length).toBeLessThanOrEqual(250);
+    expect(page).toContain("useReviewApproval(adminToken, true)");
+    expect(page).toContain("<ReviewApprovalPanel");
     for (const path of [
+      "src/features/admin/review-approval/ReviewApprovalPage.tsx",
       "src/features/admin/review-approval/useReviewApproval.ts",
       "src/features/admin/review-approval/ReviewApprovalPanel.tsx",
       "src/features/admin/review-approval/types.ts",
@@ -264,6 +265,21 @@ describe("admin shell architecture", () => {
         );
       }
     }
+  });
+
+  it("keeps Landing Assets and Review Approval behind independent feature owners", () => {
+    const landingRoute = readFileSync("src/routes/admin_.landing-assets.tsx", "utf8");
+    const reviewRoute = readFileSync("src/routes/admin_.review-approval.tsx", "utf8");
+    const landingSection = readFileSync(
+      "src/features/admin/landing/LandingAssetsPage.tsx",
+      "utf8",
+    );
+    expect(landingRoute).toContain("@/features/admin/shared/shell/AdminFeatureRouteShell");
+    expect(landingRoute).toContain("@/features/admin/landing/LandingAssetsPage");
+    expect(reviewRoute).toContain("@/features/admin/shared/shell/AdminFeatureRouteShell");
+    expect(reviewRoute).toContain("@/features/admin/review-approval/ReviewApprovalPage");
+    expect(landingSection).not.toContain("useReviewApproval(");
+    expect(landingSection).not.toContain("ReviewApprovalPanel");
   });
 
   it("aligns Announcements reads, uploads and history mutations with navigation", () => {
@@ -432,16 +448,21 @@ describe("admin shell architecture", () => {
     }
   });
 
-  it("keeps Landing Content routes thin and asset workflows bounded", () => {
-    for (const path of ["src/routes/admin_.landing-assets.tsx", "src/routes/admin_.review-approval.tsx"]) {
+  it("keeps Landing Assets and Review Approval route shells and workflows bounded", () => {
+    const routePages = [
+      ["src/routes/admin_.landing-assets.tsx", "@/features/admin/landing/LandingAssetsPage"],
+      ["src/routes/admin_.review-approval.tsx", "@/features/admin/review-approval/ReviewApprovalPage"],
+    ] as const;
+    for (const [path, pageImport] of routePages) {
       const route = readFileSync(path, "utf8");
       expect(route.split("\n").length, path).toBeLessThanOrEqual(250);
-      expect(route).toContain("@/features/admin/landing/LandingContentRoutePanel");
+      expect(route).toContain("@/features/admin/shared/shell/AdminFeatureRouteShell");
+      expect(route).toContain(pageImport);
       expect(route).not.toContain('from "./admin_.');
     }
     const featureFiles = [
-      "src/features/admin/landing/LandingContentAdminSection.tsx",
-      "src/features/admin/landing/LandingContentRoutePanel.tsx",
+      "src/features/admin/shared/shell/AdminFeatureRouteShell.tsx",
+      "src/features/admin/landing/LandingAssetsPage.tsx",
       "src/features/admin/landing/model.ts",
       "src/features/admin/landing/components/AssetFields.tsx",
       "src/features/admin/landing/components/LandingAssetEditor.tsx",
@@ -451,17 +472,23 @@ describe("admin shell architecture", () => {
     ];
     for (const path of featureFiles) {
       const source = readFileSync(path, "utf8");
-      const limit = path.endsWith("/LandingContentAdminSection.tsx") ? 700 : 500;
+      const limit = 500;
       expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
       for (const [, specifier] of source.matchAll(/from ["']([^"']+)["']/g)) {
-        if (path.endsWith("/LandingContentAdminSection.tsx") && [
-          "@/features/admin/review-approval/useReviewApproval",
-          "@/features/admin/review-approval/ReviewApprovalPanel",
-        ].includes(specifier)) continue;
         expect(specifier, `${path} imports ${specifier}`).not.toMatch(
           /@\/features\/admin\/(?!landing\/|shared\/)/,
         );
       }
+    }
+    const reviewPage = readFileSync(
+      "src/features/admin/review-approval/ReviewApprovalPage.tsx",
+      "utf8",
+    );
+    expect(reviewPage.split("\n").length).toBeLessThanOrEqual(250);
+    for (const [, specifier] of reviewPage.matchAll(/from ["']([^"']+)["']/g)) {
+      expect(specifier, `ReviewApprovalPage imports ${specifier}`).not.toMatch(
+        /@\/features\/admin\/(?!review-approval\/|shared\/)/,
+      );
     }
   });
 

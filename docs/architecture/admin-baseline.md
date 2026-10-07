@@ -1225,3 +1225,39 @@ movement. `convex/notifications.ts` is a 1,522-line shared backend for Announcem
 Inbox, profile moderation and invitations; its context and decomposition belong with the
 later Inbox/supporting-route audit. `AdminAnnouncementsSection.tsx` has no runtime route
 or caller and is retained as UNKNOWN because portal-maintenance ownership is unresolved.
+
+## Landing Assets / Review Approval route separation — 2026-10-07
+
+Baseline HEAD: `7a3f300d997a7cb198c999380786dc76f0cc1a84`. A new architecture
+assertion first failed because both routes still imported the combined Landing
+route owner. The Landing route now composes `LandingAssetsPage`; Review Approval
+composes `ReviewApprovalPage`; both use the 87-line `AdminFeatureRouteShell` for
+the existing `AdminShell` and error boundary. Route files remain 34 lines each.
+The Landing page is 64 lines, Review page 24, and the largest existing Landing
+editor owner is 342 lines.
+
+The change preserves route URLs, route login/focus gates, outer/inner headings,
+DOM classes, the error fallback and its diagnostic prefix, Landing initialization
+and upload state, Review query/filter/actions, backend API paths, and capability
+checks. Review Approval is active for its dedicated route; Landing mounts no
+Review hook. `LandingContentAdminSection.tsx` and `LandingContentRoutePanel.tsx`
+were removed after confirming their only callers and checking static/dynamic
+imports, the generated route graph, package/scripts, runtime/build/release config,
+tests, CSS/content and asset references. `git` history confirms the Landing and
+Review feature owners had already been extracted. The dead-code manifest records
+the caller and history evidence. No schema, Convex code, CSS, public/member or
+Hermes behavior changed. No production upload, Convex write, or deployment was
+performed.
+
+Focused Landing, Review, route, architecture and Convex contract checks: **13
+files / 124 tests PASS**. Full suite: **341 files / 3,900 tests PASS**. Typecheck
+and API contract PASS (**180 frontend `anyApi` references**, **18 Landing Assets
+generated references**, no Landing `anyApi` callers). Production build PASS.
+Stable route catalog: **29/29 files PASS**. Public visual: desktop **0.045%**,
+mobile **0.000%**, six viewport widths PASS. Profile responsive checks PASS at
+360/390/430/1280/1440px. Hermes-only build and visual isolation PASS. Browser route
+smoke hydrated both changed admin routes and the other covered routes; only the
+four existing `/auth-callback` and `/app-launch` Clerk localhost-origin failures
+remain. This is anonymous route-boundary evidence, not authenticated admin
+verification. Production status remains UNKNOWN; production source/Convex targets
+were not changed.
