@@ -113,6 +113,22 @@ The former 376-line `/admin/distribution` route owned the Community Analytics UI
 
 Validation after the extraction: **312 files / 3,531 tests PASS**, typecheck and Convex contracts PASS, production build PASS, and public artifact PASS (143 files). All 32 route-smoke successes remain; auth callback/app launch continue to report the documented local Clerk origin restriction.
 
+## Analytics source audit — 2026-10-07
+
+Dependency map and query cardinality are recorded in `admin-analytics.md`. The existing
+frontend is already within the file-size targets, so this checkpoint made no source or
+behavior changes. The admin snapshot queries and mutations enforce `analytics`; public
+map projections remain public. Census reads all signed users and profiles plus at most
+5,000 imported member rows. Snapshot history queries collect and sort retained history.
+The publish handler comment contradicts its live-fingerprint rejection; the existing
+lifecycle test confirms stale drafts are rejected.
+
+Validation: full suite **341 files / 3,897 tests PASS** (`--maxWorkers=2`), typecheck and
+180 frontend Convex API references PASS, production build PASS. Route smoke hydrated the
+covered public/admin routes; four Clerk auth-callback/app-launch cases still fail because
+the production key rejects localhost origins. No schema, backend, public/member behavior,
+production data, or deployment changed. Production Analytics status remains `UNKNOWN`.
+
 ## Route and Analytics capability checkpoint
 
 `ADMIN_NAV_GROUPS` now drives direct-route capability checks through the shared shell, including

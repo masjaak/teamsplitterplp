@@ -57,6 +57,9 @@ or superadmin access. Revocation stops subscriptions; granted refresh preserves 
 `scripts/architecture-contract.test.ts` also checks query-owner admission before
 Tournament Management subscriptions and exact backend grants for the audited Bracket
 APIs.
+Analytics admin APIs use the `analytics` capability. Its public map projections and
+city-name drilldown remain public, while the census and snapshot cardinality, snapshot
+lifecycle, and privacy boundary are recorded in `admin-analytics.md`.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.
