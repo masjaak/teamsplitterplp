@@ -1291,3 +1291,38 @@ routes except the four established localhost Clerk origin errors on `/auth-callb
 Profile responsive, and Hermes isolation checks from the preceding frontend checkpoint
 remain applicable because this change is backend-only. No production Convex write or
 deployment was performed.
+
+## Database Member import lifecycle — 2026-10-08
+
+Baseline HEAD: `217afeba9b9993120476e6bd0f032f4f2c26a765` (`refactor(admin-landing):
+extract projection helpers`). The read-only section audit confirmed the 41-line route,
+392-line persistent panel, focused workflow components, `member_database` nav/registry/
+shell gate, and 21 existing private backend endpoints were already within architectural
+bounds. Database Member remains production `UNKNOWN`. The source audit found two import
+lifecycle defects: asynchronous callbacks dispatched against a captured state, so
+terminal success/failure transitions could be rejected; and chunk/finalize mutations did
+not enforce the existing `preview → imported | failed` status contract. A chunk failure
+also left its history row at `preview` with no recorded error. The schema already
+contains `failed` and `errorMessage`, so no schema change or migration was needed.
+
+Regression tests were added first and failed: Convex integration could not find the
+failure mutation; mounted UI tests exposed missing error/success transitions after async
+work. The fix tracks the current state across async handlers, records a bounded failure
+on the import history row, and rejects appends/finalization after an import leaves
+`preview`. Failure reconciliation does not downgrade an already imported record. Partial
+rows remain persisted for inspection; the application does not delete them on failure.
+The Duplicate Resolver's uncalled `listDuplicateMemberGroups` Convex API remains
+`UNKNOWN` and is retained because it is public and could have external callers.
+
+Focused Database Member, capability, architecture and state-machine checks: **10
+files / 131 tests PASS**. Full suite: **343 files / 3,907 tests PASS**. Typecheck and
+Convex contract PASS (**181 frontend `anyApi` references**, **18 Landing Assets
+generated references**, zero Landing `anyApi` callers). Production build and prerender
+PASS against the configured `mellow-ermine-742` URL. Stable route catalog: **29/29
+files PASS**. Browser route smoke hydrated `/admin/database-member` and all other covered
+admin/public/tournament routes except the four established Clerk localhost-origin errors
+on `/auth-callback`, `/auth-callback?oauth=failed`, `/app-launch`, and
+`/app-launch?source=pwa`. Public visual remained desktop **0.045%**, mobile **0.000%**;
+Profile responsive checks passed at 360/390/430/1280/1440px; Hermes-only build and
+visual isolation PASS. This is anonymous route evidence, not authenticated production
+verification. No production Convex write or deployment was performed.

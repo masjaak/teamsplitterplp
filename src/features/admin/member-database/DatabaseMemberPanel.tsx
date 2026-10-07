@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { anyApi } from "convex/server";
 import { FileSpreadsheet, X, CheckCircle2 } from "lucide-react";
@@ -50,6 +50,7 @@ const PREVIEW_ROWS = 12;
 
 export function DatabaseMemberPanel() {
   const [machine, setMachine] = useState<ImportState>("idle");
+  const machineRef = useRef<ImportState>("idle");
   const [fileName, setFileName] = useState("");
   const [sheetName, setSheetName] = useState("");
   const [table, setTable] = useState<SheetTable | null>(null);
@@ -61,13 +62,20 @@ export function DatabaseMemberPanel() {
   const createImport = useAdminMutation(anyApi.memberDatabase.createMemberImport);
   const addRows = useAdminMutation(anyApi.memberDatabase.addMemberImportRows);
   const finalizeImport = useAdminMutation(anyApi.memberDatabase.finalizeMemberImport);
+  const markImportFailed = useAdminMutation(anyApi.memberDatabase.markMemberImportFailed);
 
   // Drive the state machine; surface rejected transitions for debugging.
   function dispatch(event: ImportEvent): boolean {
-    const result = importTransition(machine, event);
+    const result = importTransition(machineRef.current, event);
     if (!result.ok) return false;
+    machineRef.current = result.state;
     setMachine(result.state);
     return true;
+  }
+
+  function setMachineState(next: ImportState) {
+    machineRef.current = next;
+    setMachine(next);
   }
 
   const classified: ClassifiedRow[] = useMemo(() => {
@@ -107,7 +115,7 @@ export function DatabaseMemberPanel() {
       // file_selected → parsed → mapping. setState batches, so set the
       // resolved end state directly (the machine still guards the later
       // preview → import ordering, which is what matters).
-      setMachine("mapping");
+      setMachineState("mapping");
       toast.success(`Kebaca ${parsed.rows.length} baris dari sheet "${sn}".`);
     } catch (e) {
       dispatch({ type: "parse_failed" });
@@ -120,7 +128,7 @@ export function DatabaseMemberPanel() {
   function handleMappingChange(header: string, target: ColumnTarget) {
     setMapping((prev) => ({ ...prev, [header]: target }));
     // Stay in / move to the mapping state when the admin edits mapping.
-    if (machine === "preview") setMachine("mapping");
+    if (machine === "preview") setMachineState("mapping");
   }
 
   function goPreview() {
@@ -147,8 +155,9 @@ export function DatabaseMemberPanel() {
     if (!dispatch({ type: "confirm_import" })) return;
 
     setBusy(true);
+    let importId: string | undefined;
     try {
-      const importId = (await createImport({
+      importId = (await createImport({
         fileName,
         source: sourceFromFileName(fileName),
         rowCount: table.rows.length,
@@ -192,8 +201,37 @@ export function DatabaseMemberPanel() {
       dispatch({ type: "import_success" });
       toast.success("Import selesai. Data member berhasil masuk database.");
     } catch (e) {
+      const errorMessage = extractErrorMessage(
+        e,
+        "Gagal import. Cek Riwayat Import sebelum mencoba lagi.",
+      );
+      let failureRecordError: string | null = null;
+      if (importId) {
+        try {
+          const result = (await markImportFailed({
+            importId: importId as never,
+            errorMessage: errorMessage.slice(0, 300),
+          })) as { status: "failed" | "imported" };
+          if (result.status === "imported") {
+            dispatch({ type: "import_success" });
+            toast.success("Import sudah tersimpan dan dikonfirmasi di riwayat.");
+            return;
+          }
+        } catch (markError) {
+          failureRecordError = extractErrorMessage(
+            markError,
+            "Status gagal tidak dapat disimpan ke Riwayat Import.",
+          );
+        }
+      }
       dispatch({ type: "import_failed" });
-      toast.error(extractErrorMessage(e, "Gagal import. Coba lagi atau import bertahap."));
+      toast.error(
+        failureRecordError
+          ? `${errorMessage} Status gagal tidak dapat disimpan: ${failureRecordError}`
+          : importId
+            ? `${errorMessage} Import ditandai gagal; periksa Riwayat Import sebelum mengulang.`
+            : errorMessage,
+      );
     } finally {
       setBusy(false);
     }
@@ -300,7 +338,7 @@ export function DatabaseMemberPanel() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMachine("mapping")}
+                  onClick={() => setMachineState("mapping")}
                   disabled={busy}
                   className="soft-button-secondary"
                 >

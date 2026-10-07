@@ -197,7 +197,7 @@ describe("admin shell architecture", () => {
   it("aligns all private Database Member APIs with navigation", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/database-member"))
       .toMatchObject({ capability: "member_database" });
-    const expected = { memberDatabase: 9, memberDatabaseAdmin: 8, memberLink: 4 };
+    const expected = { memberDatabase: 10, memberDatabaseAdmin: 8, memberLink: 4 };
     for (const [module, count] of Object.entries(expected)) {
       const backend = readFileSync(`convex/${module}.ts`, "utf8");
       const privateFunctions = backend.split("export const ").slice(1)

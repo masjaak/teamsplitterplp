@@ -32,12 +32,13 @@ async function seedFixture(t: Test) {
 type Fixture = Awaited<ReturnType<typeof seedFixture>>;
 type Operation = { name: string; invoke: (t: Test, f: Fixture, adminToken: string) => Promise<unknown> };
 
-// Complete private API catalog: 9 import/table + 8 edit/export/audit + 4 claim endpoints.
+// Complete private API catalog: 10 import/table + 8 edit/export/audit + 4 claim endpoints.
 const operations: Operation[] = [
   { name: "generateMemberImportUploadUrl", invoke: (t, _, adminToken) => t.mutation(api.memberDatabase.generateMemberImportUploadUrl, { adminToken }) },
   { name: "createMemberImport", invoke: (t, _, adminToken) => t.mutation(api.memberDatabase.createMemberImport, { adminToken, fileName: "new.csv", source: "csv", rowCount: 1 }) },
   { name: "addMemberImportRows", invoke: (t, f, adminToken) => t.mutation(api.memberDatabase.addMemberImportRows, { adminToken, importId: f.importId, rows: [importRow] }) },
   { name: "finalizeMemberImport", invoke: (t, f, adminToken) => t.mutation(api.memberDatabase.finalizeMemberImport, { adminToken, importId: f.importId, importedCount: 2, duplicateCount: 0, needsReviewCount: 0, invalidCount: 0 }) },
+  { name: "markMemberImportFailed", invoke: (t, f, adminToken) => t.mutation(api.memberDatabase.markMemberImportFailed, { adminToken, importId: f.importId, errorMessage: "Failed" }) },
   { name: "deleteMemberImport", invoke: (t, f, adminToken) => t.mutation(api.memberDatabase.deleteMemberImport, { adminToken, importId: f.importId }) },
   { name: "listMemberImports", invoke: (t, _, adminToken) => t.query(api.memberDatabase.listMemberImports, { adminToken }) },
   { name: "getMemberDatabaseStats", invoke: (t, _, adminToken) => t.query(api.memberDatabase.getMemberDatabaseStats, { adminToken }) },

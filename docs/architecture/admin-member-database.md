@@ -3,7 +3,7 @@
 `/admin/database-member` owns the URL, token/focus boundary and shared AdminShell
 composition. `DatabaseMemberPanel` owns persistent import state and the selected
 tab/import filter. `MemberDatabaseBoundary` contains each failing workflow locally.
-Navigation, route access and all 21 private backend endpoints use `member_database`.
+Navigation, route access and all 22 private backend endpoints use `member_database`.
 The three member identity/link endpoints keep their authenticated ownership policy.
 
 ## Workflow boundaries
@@ -32,6 +32,15 @@ paths: they have independent import/matching/export consumers. CSV keeps BOM and
 formula escaping. Import writes remain valid-only and sequential; finalize counts,
 confirmation, busy scopes, labels and session containment are compatibility rules.
 
+## Import lifecycle
+
+An import transitions from `preview` to either `imported` or `failed`. Only a
+`preview` import accepts row chunks or finalization. If a client reports a chunk
+failure after creating the import, it records the bounded error on the import history
+row. Partial rows remain persisted and visible for inspection; the failure path does
+not delete data automatically. If the finalize response is lost after the backend
+committed, reconciliation reads the terminal state and leaves `imported` unchanged.
+
 Convex entrypoints remain `memberDatabase.*`, `memberDatabaseAdmin.*` and
 `memberLink.*`. Member identity/link endpoints consumed by Profile and Complete
 Profile use their authenticated member policy. Public directory/distribution/census
@@ -49,10 +58,13 @@ pagination and public projection tests remain authoritative.
 
 ## Permission contract
 
-`memberDatabaseAccess.integration.test.ts` enumerates 9 import/table, 8 edit/export/
+`memberDatabaseAccess.integration.test.ts` enumerates 10 import/table, 8 edit/export/
 audit and 4 private claim endpoints. An active admin without member_database is
 denied before reads or writes. Missing/expired/pending/disabled sessions are denied;
 granted admins and superadmins retain import → persistence → claim approval/rejection
 → profile/link readback and original actor labels. Member IDs resolve from server
 authentication; client-supplied identity does not replace it. Upload URL generation
 in convex-test is an authorization check, not storage-byte or production upload proof.
+`memberDatabaseAdmin.listDuplicateMemberGroups` has no app caller and the UI uses client
+grouping from the export feed; retain the API as UNKNOWN because external callers cannot
+be ruled out.

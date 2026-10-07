@@ -5,6 +5,7 @@
 //   2. createMemberImport             → import metadata row, status "preview"
 //   3. addMemberImportRows            → insert normalized rows in chunks (≤300)
 //   4. finalizeMemberImport           → stamp summary counts + status "imported"
+//      markMemberImportFailed         → record a failed partial import for history
 //
 // Reads:
 //   listMemberImports        → upload history
@@ -113,6 +114,9 @@ export const addMemberImportRows = mutation({
 
     const parent = await ctx.db.get(args.importId);
     if (!parent) throw new ConvexError("Import tidak ditemukan.");
+    if (parent.status !== "preview") {
+      throw new ConvexError("Import sudah tidak berstatus preview.");
+    }
 
     // Guardrail: keep a single mutation bounded (Convex per-call limits).
     if (args.rows.length > 300) {
@@ -161,6 +165,9 @@ export const finalizeMemberImport = mutation({
     const { session } = await requireAdminCapability(ctx, args.adminToken, "member_database");
     const parent = await ctx.db.get(args.importId);
     if (!parent) throw new ConvexError("Import tidak ditemukan.");
+    if (parent.status !== "preview") {
+      throw new ConvexError("Import sudah tidak berstatus preview.");
+    }
 
     const skippedCount = args.invalidCount;
     await ctx.db.patch(args.importId, {
@@ -186,6 +193,30 @@ export const finalizeMemberImport = mutation({
       },
     });
     return { ok: true };
+  },
+});
+
+export const markMemberImportFailed = mutation({
+  args: {
+    adminToken: v.string(),
+    importId: v.id("memberImports"),
+    errorMessage: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdminCapability(ctx, args.adminToken, "member_database");
+    const parent = await ctx.db.get(args.importId);
+    if (!parent) throw new ConvexError("Import tidak ditemukan.");
+
+    // A lost finalize response must never downgrade an already imported file.
+    if (parent.status === "imported") return { status: "imported" as const };
+    if (parent.status === "failed") return { status: "failed" as const };
+
+    await ctx.db.patch(args.importId, {
+      status: "failed",
+      errorMessage: args.errorMessage.slice(0, 300),
+      updatedAt: Date.now(),
+    });
+    return { status: "failed" as const };
   },
 });
 
