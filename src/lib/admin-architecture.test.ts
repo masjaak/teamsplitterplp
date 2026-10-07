@@ -81,12 +81,18 @@ describe("admin shell architecture", () => {
   });
 
   it("composes both Player Badges URLs from one bounded feature owner", () => {
+    const badgeRouteOwner = '@/features/admin/player-badges/PlayerBadgesAdminPage';
     for (const route of ["badges", "player-badges"]) {
       const source = readFileSync(`src/routes/admin_.${route}.tsx`, "utf8");
       expect(source.split("\n").length, route).toBeLessThanOrEqual(250);
-      expect(source, route).toContain('from "@/features/admin/player-badges/BadgeManagement"');
+      expect(source, route).toContain(`from "${badgeRouteOwner}"`);
+      expect(source, route).toContain("component: PlayerBadgesAdminPage");
+      expect(source, route).not.toContain("useState");
       expect(source, route).not.toMatch(/from ["']\.\/admin_/);
     }
+    const page = readFileSync("src/features/admin/player-badges/PlayerBadgesAdminPage.tsx", "utf8");
+    expect(page.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain('from "./BadgeManagement"');
     const source = readFileSync("src/features/admin/player-badges/BadgeManagement.tsx", "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
     expect(source).not.toContain("@/routes/");
@@ -101,6 +107,9 @@ describe("admin shell architecture", () => {
       expect(backend.split("export const ").find(source => source.startsWith(`${name} =`)), name)
         .toMatch(/requireAdminCapability\(ctx, (?:args\.)?adminToken, "player_badges"\)/);
     }
+    const accessMatrix = readFileSync("docs/security-function-access-matrix.md", "utf8");
+    const badgeAccessRow = accessMatrix.split("\n").find(line => line.includes("player_badges.addPlayerBadge"));
+    expect(badgeAccessRow).toContain('requireAdminCapability(ctx, adminToken, "player_badges")');
   });
 
   it("isolates profile policy and workflows from the registered API facade", () => {

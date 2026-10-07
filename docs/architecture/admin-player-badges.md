@@ -2,17 +2,18 @@
 
 ## Dependency packet
 
-`/admin/player-badges` and `/admin/badges` retain separate route definitions,
-head metadata, token/focus/login boundaries and the canonical shell path. Both
-compose `src/features/admin/player-badges/BadgeManagement.tsx`. The feature owns
-the manual form, reactive badge list and independently mounted auto-award form;
-no new hook, state store or backend layer is needed.
+`/admin/player-badges` and `/admin/badges` retain separate route definitions and
+head metadata. Both compose `PlayerBadgesAdminPage`, which owns the shared
+token/focus/login boundary and canonical shell path. The page composes
+`BadgeManagement.tsx`, which owns the manual form, reactive badge list and
+independently mounted auto-award form.
 
 Queries/commands remain player_badges.listPlayerBadges, addPlayerBadge,
-removePlayerBadge and autoAwardChampionBadges. All three commands already enforce
-player_badges, matching navigation/shared shell. The public badge list feeds the
-room badge provider; getMyBadges derives member ownership from server Clerk identity
-and joins profiles.by_clerkUserId → playerBadges.by_nickname. The documented public
+removePlayerBadge and autoAwardChampionBadges. All three mutations require the
+`player_badges` capability, matching navigation/shared shell and the access matrix.
+The public badge list feeds the room badge provider; `getMyBadges` derives member
+ownership from server Clerk identity and joins profiles.by_clerkUserId →
+playerBadges.by_nickname. The documented public
 listBadgesForNicknames entrypoint has no static caller and is retained UNKNOWN.
 
 Persistence owners are playerBadges, profiles, rooms, players and brackets.

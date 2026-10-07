@@ -1326,3 +1326,27 @@ on `/auth-callback`, `/auth-callback?oauth=failed`, `/app-launch`, and
 Profile responsive checks passed at 360/390/430/1280/1440px; Hermes-only build and
 visual isolation PASS. This is anonymous route evidence, not authenticated production
 verification. No production Convex write or deployment was performed.
+
+## Player Badges architecture checkpoint — 2026-10-08
+
+Baseline HEAD: `61d555d4ff7e9c73fdfbb03602dd67c8e08bce4c` (`fix(admin-members):
+persist import failure lifecycle`). The section was bounded: two 30-line route
+files duplicated the same token/focus/login/shell wrapper around one 316-line
+feature. Backend writes were already guarded by `player_badges`, while the
+security function matrix incorrectly described them as generic `requireAdmin`
+mutations. The feature remains `ACTIVE_PARTIAL`; known award nickname and finalist
+input/display gaps are separate behavior work. Production status remains `UNKNOWN`.
+
+The route composition now shares a 28-line `PlayerBadgesAdminPage`; each route file
+contains only its path/head metadata and component binding. The security matrix now
+matches the three backend capability guards. Regression checks enforce the shared
+route owner and the written access contract. The first architecture test run failed
+on the old duplicated wrappers as expected; after extraction, focused Player Badges,
+award, RBAC, identity and architecture tests passed (**6 files / 135 tests**). Full
+suite **343 files / 3,907 tests PASS**; typecheck and Convex contract PASS; production
+build and stable route catalog (**29/29**) PASS. Route smoke hydrated both badge URLs
+and all other covered admin/public/tournament routes, with the four established Clerk
+localhost-origin errors at `/auth-callback`, `/auth-callback?oauth=failed`,
+`/app-launch`, and `/app-launch?source=pwa`. No frontend API, schema, visual, business
+rule, or production behavior was changed. No production Convex write or deployment
+was performed.
