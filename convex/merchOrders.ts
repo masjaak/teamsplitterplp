@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { requireEligibleMemberProfile, requireCurrentClerkUserId } from "./authz";
 import { resolvePrice } from "./merchVariants";
 import { MAX_LINE_COUNT, MAX_TOTAL_QUANTITY, CONTACT_NOTE_MAX, assertValidQuantity, cleanText, assertValidPhone, assertValidName, generateOrderNumber } from "./lib/merchOrderPolicy";
@@ -515,7 +515,7 @@ export const setOrderingMode = mutation({
     orderingMode: v.union(v.literal("disabled"), v.literal("request_order")),
   },
   handler: async (ctx, { adminToken, orderingMode }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
 
     if (orderingMode === "request_order") {
       // Readiness check — at least one valid orderable product exists
@@ -595,7 +595,7 @@ export const setOrderingMode = mutation({
 export const getOrderingReadiness = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
 
     const settings = await ctx.db.query("merchSettings").first();
     const orderingMode = settings?.orderingMode ?? "disabled";

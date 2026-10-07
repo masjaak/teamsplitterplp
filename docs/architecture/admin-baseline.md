@@ -854,3 +854,42 @@ only the four established Clerk production-key localhost auth-callback/app-launc
 failures remain (exit 1). No visual baseline changes, schema changes, production
 writes or deployment. AST/body/auth/import-cycle and diff review PASS. Final full
 suite repeated after retaining two owner-private declarations as private.
+
+## Merch capability parity — 2026-10-06
+
+Baseline HEAD: 911b0c07266ba5b8b075281382c03d41ef2c7c86. Architecture is committed
+before this separate permission correction. Active frontend scan maps 27 operations;
+Git history proves three removed Merch settings controls retain the same ownership.
+Four other uncalled private APIs remain UNKNOWN and retain generic guards.
+
+New runtime denial suite has **28 expected RED cases** plus architecture parity RED;
+existing create/update guards and six authorized/session-state cases already pass.
+Only guards change: 20 Merch, six variant and two order registrations now require
+merch. Original authorized session is destructured for unchanged actor labels.
+Two args.adminToken variant handlers missed by the first replacement are inspected
+and corrected before the successful rerun; no business/schema changes.
+
+Focused **10 files / 352 tests PASS**, including all 30 denial/no-side-effect cases,
+missing/expired/pending/disabled sessions, granted regular admin/superadmin catalog/
+image/variant readback and actor labels, original API fixtures and admin/public sync.
+Ordering save is explicitly not declared working from its existing readiness error.
+Full gates follow. Browser diagnostic in existing space 2/p3 again lists the correct
+Community page but bounded Runtime.evaluate times out; no production upload/save.
+
+Full suite **329 files / 3,743 tests PASS**. Root/generated API contract and Convex
+strict typecheck PASS. Bounded read-only production document-shape inspection is
+rejected by Convex CLI: selected account has no access to mellow-ermine-742.
+No shape result is available. No schema change follows; ordering audit/schema fix
+requires an authorized account on the same deployment. User input requested while
+independent architecture work continues. Build/visual/route gates follow.
+
+Final production-target build/public artifact (175)/Hermes isolation PASS: desktop
+0.045%, mobile 0.000%, all six responsive widths. Stable routes (29) PASS. Route
+smoke passes Admin/Public Merch and all other covered routes except the same four
+Clerk localhost auth-callback/app-launch errors (exit 1). No baseline update.
+User confirms CLI authentication; bounded retry still denies project access. Source
+inspection checks installed CLI selector behavior, and explicit --deployment-name
+mellow-ermine-742 also returns the same denial. Login token exists, with no Convex
+environment override or project config. Access remains unproven; no shape data,
+schema change, production writes or deployment. Diff review limits application
+changes to 28 guards and preserves original session labels/API/validators/helpers.

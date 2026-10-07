@@ -26,6 +26,19 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("aligns every active Merch frontend operation with its backend capability", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/merch"))
+      .toMatchObject({ capability: "merch" });
+    const calls = new Set(readdirSync("src/features/admin/merch").filter(name => name.endsWith(".tsx") && !name.includes(".test."))
+      .flatMap(name => [...readFileSync(`src/features/admin/merch/${name}`, "utf8").matchAll(/api\.(merch|merchVariants|merchOrders)\.(\w+)/g)].map(([, module, name]) => `${module}.${name}`)));
+    expect(calls.size).toBe(27);
+    for (const call of [...calls, "merch.updateLandingAutoplaySettings", "merch.activateManagedCatalog", "merch.setSourceMode"]) {
+      const [module, name] = call.split(".");
+      const source = readFileSync(`convex/${module}.ts`, "utf8").split(`export const ${name} =`)[1]?.split("export const ")[0];
+      expect(source, call).toMatch(/requireAdminCapability\(ctx, (?:args\.)?adminToken, "merch"\)/);
+    }
+  });
+
   it("preserves bounded Merch API facades over plain domain owners", () => {
     for (const module of ["merch", "merchOrders", "merchVariants"]) {
       const source = readFileSync(`convex/${module}.ts`, "utf8");

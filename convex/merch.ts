@@ -54,7 +54,7 @@ export const getPublicLandingSettings = query({
 export const listAdmin = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return listAdminImpl(ctx, { adminToken });
   },
 });
@@ -62,7 +62,7 @@ export const listAdmin = query({
 export const getAdminById = query({
   args: { adminToken: v.string(), id: v.id("merchProducts") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return getAdminByIdImpl(ctx, { adminToken, id });
   },
 });
@@ -70,7 +70,7 @@ export const getAdminById = query({
 export const getCatalogSummary = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return getCatalogSummaryImpl(ctx, { adminToken });
   },
 });
@@ -82,7 +82,7 @@ export const getCatalogSummary = query({
 export const generateUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -149,7 +149,7 @@ export const setVisibility = mutation({
     isVisible: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, isVisible }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setVisibilityImpl(ctx, { adminToken, id, isVisible }, session);
   },
 });
@@ -161,7 +161,7 @@ export const setFeatured = mutation({
     isFeatured: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, isFeatured }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setFeaturedImpl(ctx, { adminToken, id, isFeatured }, session);
   },
 });
@@ -183,7 +183,7 @@ export const archiveProduct = mutation({
     id: v.id("merchProducts"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return archiveProductImpl(ctx, { adminToken, id }, session);
   },
 });
@@ -194,7 +194,7 @@ export const restoreProduct = mutation({
     id: v.id("merchProducts"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return restoreProductImpl(ctx, { adminToken, id }, session);
   },
 });
@@ -212,7 +212,7 @@ export const attachImage = mutation({
     alt: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, productId, storageId, role, alt }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return attachImageImpl(ctx, { adminToken, productId, storageId, role, alt }, session);
   },
 });
@@ -236,7 +236,7 @@ export const reorderImages = mutation({
     imageIds: v.array(v.id("merchProductImages")),
   },
   handler: async (ctx, { adminToken, productId, imageIds }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return reorderImagesImpl(ctx, { adminToken, productId, imageIds });
   },
 });
@@ -247,7 +247,7 @@ export const removeImage = mutation({
     imageId: v.id("merchProductImages"),
   },
   handler: async (ctx, { adminToken, imageId }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return removeImageImpl(ctx, { adminToken, imageId }, session);
   },
 });
@@ -263,7 +263,7 @@ export const setProductOrderable = mutation({
     isOrderable: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, isOrderable }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setProductOrderableImpl(ctx, { adminToken, id, isOrderable }, session);
   },
 });
@@ -287,7 +287,7 @@ export const setShowOnLanding = mutation({
     showOnLanding: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, showOnLanding }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setShowOnLandingImpl(ctx, { adminToken, id, showOnLanding }, session);
   },
 });
@@ -299,7 +299,7 @@ export const setLandingSortOrder = mutation({
     landingSortOrder: v.number(),
   },
   handler: async (ctx, { adminToken, id, landingSortOrder }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setLandingSortOrderImpl(ctx, { adminToken, id, landingSortOrder }, session);
   },
 });
@@ -322,7 +322,7 @@ export const updateLandingAutoplaySettings = mutation({
     landingAutoplayIntervalMs: v.number(),
   },
   handler: async (ctx, { adminToken, landingAutoplayEnabled, landingAutoplayIntervalMs }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return updateLandingAutoplaySettingsImpl(ctx, { adminToken, landingAutoplayEnabled, landingAutoplayIntervalMs }, session);
   },
 });
@@ -334,7 +334,7 @@ export const updateLandingAutoplaySettings = mutation({
 export const getAdminSettings = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return getAdminSettingsImpl(ctx, { adminToken });
   },
 });
@@ -342,7 +342,7 @@ export const getAdminSettings = query({
 export const activateManagedCatalog = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return activateManagedCatalogImpl(ctx, { adminToken }, session);
   },
 });
@@ -353,7 +353,7 @@ export const setSourceMode = mutation({
     sourceMode: v.union(v.literal("static_fallback"), v.literal("managed")),
   },
   handler: async (ctx, { adminToken, sourceMode }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     return setSourceModeImpl(ctx, { adminToken, sourceMode }, session);
   },
 });
@@ -361,7 +361,7 @@ export const setSourceMode = mutation({
 export const getProductWithImages = query({
   args: { adminToken: v.string(), id: v.id("merchProducts") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return getProductWithImagesImpl(ctx, { adminToken, id });
   },
 });
@@ -369,7 +369,7 @@ export const getProductWithImages = query({
 export const getAdminPreview = query({
   args: { adminToken: v.string(), id: v.id("merchProducts") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
     return getAdminPreviewImpl(ctx, { adminToken, id });
   },
 });

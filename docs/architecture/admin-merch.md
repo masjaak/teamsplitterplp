@@ -25,14 +25,16 @@ hook, generic form framework or shared admin owner accompanies movement.
 The feature retains 27 distinct private API calls: 19 merch, six merchVariants and
 two merchOrders. These lead to merchProducts, merchProductImages,
 merchProductVariants, merchSettings, merchOrders, merchOrderItems and merchOrderEvents.
-Create/update already enforce merch; the other 25 active private callers currently
-use generic admin guards. Guard parity requires a separate regression-proven fix.
+All 27 active private callers now enforce merch at their registered API boundary;
+three historical settings APIs (autoplay, managed activation and source mode) use
+the same guard. Actor labels remain sourced from the original authorized session.
 
 Seven uncalled private APIs remain supporting/compatibility audit candidates:
 reorderProducts, updateImageAlt, reorderLandingProducts, updateLandingAutoplaySettings,
 activateManagedCatalog, setSourceMode and merchOrders.getRecentOrders. Historical
 Merch UI ownership is proven for autoplay, managed activation and source-mode fallback;
-the other operations' runtime consumers remain UNKNOWN. Do not remove them on
+the other four operations' runtime consumers remain UNKNOWN and retain their
+existing generic guards. Do not remove them on
 static absence or grant another domain permission because tables are shared.
 
 ## State lifetimes and operation ordering
@@ -89,6 +91,22 @@ import their facade. Architecture size/boundary checks and apiFacade.contract te
 protect all 43 registered API names/kinds/validators and 48 original exports across
 these three modules. Extracting handlers must preserve admission, operation order,
 settings defaults and public fallback semantics; no data migration accompanies it.
+
+## Capability admission
+
+Navigation, frontend resolver and backend entrypoints use the canonical merch
+capability. Query/upload/mutation guards precede domain reads and writes; an active
+admin without merch is rejected. Missing/expired/pending/disabled access remains
+invalid; granted admin and superadmin use the same existing domain admission rules.
+Public catalog, checkout preview, eligible-member submission and own-order lookup
+retain their existing public/member ownership. No permission check is added to
+plain helpers, which may serve both public and private callers.
+
+Runtime capability regressions cover all 30 proven Merch operations, unchanged
+rows/jobs on denial, and granted catalog/media/variant/public readback with actor
+labels. An executable caller scan detects any new frontend operation lacking its
+facade capability. Ordering-mode persistence remains a separate audit/schema defect;
+authorized readiness rejection does not establish successful ordering save.
 
 ## Harness and observed behavior debt
 

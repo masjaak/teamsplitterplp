@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 
 type VariantDoc = Doc<"merchProductVariants">;
 
@@ -51,7 +51,7 @@ export const createVariant = mutation({
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "merch");
     const product = await ctx.db.get(args.productId);
     if (!product) throw new ConvexError("Produk tidak ditemukan.");
     if (product.archivedAt) throw new ConvexError("Produk yang diarsipkan tidak bisa ditambahkan varian.");
@@ -107,7 +107,7 @@ export const updateVariant = mutation({
     priceAmount: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "merch");
     const existing = await ctx.db.get(args.id);
     if (!existing) throw new ConvexError("Varian tidak ditemukan.");
 
@@ -155,7 +155,7 @@ export const setVariantActive = mutation({
     isActive: v.boolean(),
   },
   handler: async (ctx, { adminToken, id, isActive }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     const variant = await ctx.db.get(id);
     if (!variant) throw new ConvexError("Varian tidak ditemukan.");
 
@@ -192,7 +192,7 @@ export const reorderVariants = mutation({
     variantIds: v.array(v.id("merchProductVariants")),
   },
   handler: async (ctx, { adminToken, productId, variantIds }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
 
     const existingVariants = await ctx.db
       .query("merchProductVariants")
@@ -224,7 +224,7 @@ export const generateVariantsFromSizes = mutation({
     productId: v.id("merchProducts"),
   },
   handler: async (ctx, { adminToken, productId }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "merch");
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Produk tidak ditemukan.");
 
@@ -294,7 +294,7 @@ export const getVariantsByProduct = query({
     productId: v.id("merchProducts"),
   },
   handler: async (ctx, { adminToken, productId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "merch");
 
     const variants = await ctx.db
       .query("merchProductVariants")
