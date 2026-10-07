@@ -14,7 +14,7 @@ describe("dedicated Tournament Management information architecture", () => {
   });
 
   it("keeps tournament tools out of the general dashboard", () => {
-    const dashboard = read("src/routes/admin.tsx");
+    const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
     for (const tool of [
       "CompetitiveSelectionPanel",
       "CompetitiveTeamPanel",
@@ -89,7 +89,7 @@ describe("dedicated Tournament Management information architecture", () => {
   });
 
   it("wraps tournament widget in RouteErrorBoundary for isolation", () => {
-    const dashboard = read("src/routes/admin.tsx");
+    const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
     expect(dashboard).toContain("RouteErrorBoundary");
     expect(dashboard).toContain("TournamentWidget");
     expect(dashboard).toContain("TournamentManagementErrorCard");

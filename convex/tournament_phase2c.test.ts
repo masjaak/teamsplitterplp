@@ -96,9 +96,11 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
       const nav = read("src/components/admin/AdminNav.tsx");
       expect(nav).toContain("AdminShell");
     });
-    it("admin route unchanged", () => {
+    it("admin route delegates to the dashboard feature owner", () => {
       const admin = read("src/routes/admin.tsx");
-      expect(admin).toContain("TournamentWidget");
+      const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
+      expect(admin).toContain("<DashboardPage adminToken={adminToken} />");
+      expect(dashboard).toContain("function TournamentWidget");
     });
   });
 });

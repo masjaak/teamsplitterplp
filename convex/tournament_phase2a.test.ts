@@ -51,10 +51,12 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
     const bracketPairing = read("convex/bracketPairing.ts");
     const adminNav = read("src/components/admin/AdminNav.tsx");
     const adminRoute = read("src/routes/admin.tsx");
+    const dashboardPage = read("src/features/admin/dashboard/DashboardPage.tsx");
     expect(brackets).toContain("createBracketFromGeneratedTeams");
     expect(bracketPairing).toContain("pairTeamsRandom");
     expect(adminNav).toContain("AdminShell");
-    expect(adminRoute).toContain("TournamentWidget");
+    expect(adminRoute).toContain("<DashboardPage adminToken={adminToken} />");
+    expect(dashboardPage).toContain("function TournamentWidget");
   });
 
   it("does not create duplicate bracket systems", () => {

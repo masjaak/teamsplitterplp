@@ -11,6 +11,9 @@ canonical routes, active aliases, and nested paths before mounting page content;
 backend endpoint must enforce the same capability. Routes such as Admin Inbox can instead use
 an explicit ownership policy. Shared shell subscriptions must wait for resolved domain
 capability; the review pending count is private to `review_approval`.
+Dashboard's query ownership, Legacy Tools reuse and known composed-capability mismatch are
+tracked in `admin-dashboard.md`; a shared component must not mount a private child query
+unless the active route grants that query's backend capability.
 Review moderation rows, counts and filters derive from the reactive query. A mutation
 acknowledgment is validated before success feedback; it must not install a permanent
 local override that can mask later hide/reject/block readback.

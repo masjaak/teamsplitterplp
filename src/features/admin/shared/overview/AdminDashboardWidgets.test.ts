@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./AdminDashboardWidgets.tsx", import.meta.url), "utf8");
-const adminRouteSource = readFileSync(new URL("../../routes/admin.tsx", import.meta.url), "utf8");
+const dashboardPageSource = readFileSync(
+  new URL("../../dashboard/DashboardPage.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("AdminDashboardWidgets labels", () => {
   it("labels testimonial pending queue as landing review pending", () => {
@@ -12,12 +15,12 @@ describe("AdminDashboardWidgets labels", () => {
   });
 
   it("isolates an optional dashboard query failure from the rest of the admin route", () => {
-    const labelIdx = adminRouteSource.indexOf('<RouteErrorBoundary label="Ringkasan admin">');
-    const widgetIdx = adminRouteSource.indexOf("<AdminDashboardWidgets />");
-    const closeIdx = adminRouteSource.indexOf("</RouteErrorBoundary>", labelIdx + 1);
+    const labelIdx = dashboardPageSource.indexOf('<RouteErrorBoundary label="Ringkasan admin">');
+    const widgetIdx = dashboardPageSource.indexOf("<AdminDashboardWidgets />");
+    const closeIdx = dashboardPageSource.indexOf("</RouteErrorBoundary>", labelIdx + 1);
     expect(labelIdx).toBeGreaterThan(0);
     expect(widgetIdx).toBeGreaterThan(labelIdx);
     expect(closeIdx).toBeGreaterThan(widgetIdx);
-    expect(adminRouteSource).not.toContain("<AdminAnnouncementsSection />");
+    expect(dashboardPageSource).not.toContain("<AdminAnnouncementsSection />");
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 
 describe("competition admin IA consolidation", () => {
-  const dashboard = read("src/routes/admin.tsx");
+  const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
   const landing = read("src/features/admin/tournaments/TournamentListPage.tsx");
   const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
   const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
@@ -18,11 +18,15 @@ describe("competition admin IA consolidation", () => {
     "src/features/admin/bracket/BracketMatchSection.tsx",
     "src/features/admin/bracket/TournamentBracketPanel.tsx",
     "src/features/admin/bracket/TournamentBracketBoard.tsx",
-  ].map(read).join("\n");
+  ]
+    .map(read)
+    .join("\n");
   const bracketDetail = [
     "src/routes/admin_.bracket.$roomCode.tsx",
     "src/features/admin/bracket/BracketRoomShell.tsx",
-  ].map(read).join("\n");
+  ]
+    .map(read)
+    .join("\n");
   const team = read("src/features/admin/teams/TeamManagementSection.tsx");
   const nav = read("src/features/admin/shared/shell/AdminSearch.tsx");
   const binding = read("src/lib/tournament-room-binding.ts");

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
-import { AdminDashboardWidgets } from "@/components/admin/AdminDashboardWidgets";
+import { AdminDashboardWidgets } from "@/features/admin/shared/overview/AdminDashboardWidgets";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";

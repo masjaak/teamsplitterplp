@@ -1124,3 +1124,31 @@ passes **10/10**, including zero unresolved local imports and zero runtime cycle
 the final harness run, the full suite passed **341 files / 3,896 tests**; Vitest logged
 one worker termination warning for `share-quote-bank.test.ts`, which passed isolated
 (**15/15**). Root typecheck and Convex API contract PASS. No application code changed.
+
+## Dashboard architecture — 2026-10-07
+
+Baseline HEAD: `6bb1dd0afd6042139cb33c7b8b0f45600a8bb196`. Before extraction,
+`src/routes/admin.tsx` was **157 lines** and owned session admission, composition and
+tournament query presentation. `AdminDashboardWidgets.tsx` was **582 lines** in
+`src/components/admin/` and served both Dashboard and Legacy Room Tools. Baseline
+focused tests passed **82/82** after isolating two Convex timeout cases; the tests
+verify dashboard capability grants, widget labels/composition, and bounded aggregate
+queries.
+
+Dashboard route is now **36 lines**, composing a **123-line** `DashboardPage`. The
+shared operational overview is **371 lines** and its chart/stat presentation primitives
+are **210 lines**. Existing state lifetimes, query owners/arguments, error boundaries,
+labels, DOM order and route destinations are retained; a TypeScript AST-printer comparison
+found all **11 moved component/function bodies identical**. No Convex API, schema, guard,
+database or business behavior changed. The shared folder placement reflects its two
+independent active consumers.
+
+Regression after movement: **89 frontend/architecture tests + 20 focused Convex tests
+PASS**; full suite **341 files / 3,897 tests PASS** (`--maxWorkers=2`); root typecheck and
+generated Convex API contract PASS; production build PASS. Route smoke hydrated the
+covered public/admin routes except the four established localhost Clerk callback and
+app-launch failures caused by production Clerk key origin restrictions. No production
+write/deployment. Dashboard remains `ACTIVE_PARTIAL`: the nested Hermes query requires
+`hermes_ops`, and the shared overview's stats require `dashboard`, while its two route
+consumers grant different capabilities. That proven query-admission defect is recorded
+in `admin-dashboard.md` for a separate behavior checkpoint.

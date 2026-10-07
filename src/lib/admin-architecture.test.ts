@@ -365,6 +365,21 @@ describe("admin shell architecture", () => {
     expect(stats).toContain('requireAdminCapability(ctx, adminToken, "dashboard")');
   });
 
+  it("keeps Dashboard route composition thin and its owners within the module target", () => {
+    const route = readFileSync("src/routes/admin.tsx", "utf8");
+    const owners = [
+      "src/features/admin/dashboard/DashboardPage.tsx",
+      "src/features/admin/shared/overview/AdminDashboardWidgets.tsx",
+      "src/features/admin/shared/overview/DashboardPrimitives.tsx",
+    ];
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain("<DashboardPage adminToken={adminToken} />");
+    expect(route).not.toMatch(/\b(?:useQuery|anyApi)\b/);
+    for (const path of owners) {
+      expect(readFileSync(path, "utf8").split("\n").length, path).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("keeps the Analytics route owner and backend on the registered capability", () => {
     expect(ADMIN_CAPABILITIES.some(({ id }) => id === "analytics")).toBe(true);
     const snapshotsBackend = readFileSync("convex/distributionSnapshots.ts", "utf8");
