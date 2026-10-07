@@ -1372,3 +1372,23 @@ four established Clerk localhost-origin failures remain at `/auth-callback`,
 `/auth-callback?oauth=failed`, `/app-launch`, and `/app-launch?source=pwa`. No backend,
 schema, public identity, tournament behavior or visual changes were made. No production
 Convex write or deployment was performed.
+
+## Bracket Match route access checkpoint — 2026-10-08
+
+Baseline HEAD: `6fa6080b037a18180424f36161c1e290bffbb692` (`refactor(admin-teams):
+share route access owner`). Bracket Match UI and backend domains were already bounded:
+the largest active admin panel is 649 lines, the legacy bracket orchestrator is 573,
+and `convex/brackets.ts` is a 286-line facade. The canonical and selected-room route
+files duplicated their token/focus/login, error-boundary and `bracket_match` capability
+wrapper. The shared bracket and tournament APIs retain their existing OR capability
+guards; no API or guard change was needed.
+
+Both routes now use the 28-line `BracketMatchRoutePage` for the same access boundary;
+the selected-room route still resolves its URL parameter and composes `BracketRoomShell`.
+The regression test first failed on the duplicate wrappers, then the focused bracket
+lifecycles, access integration and architecture suite passed (**5 files / 90 tests**).
+Full suite: **343 files / 3,908 tests PASS**. Typecheck/Convex contract, production
+build and stable route catalog (**29/29**) PASS. Route smoke rendered all covered
+public/admin/tournament routes; only the four established Clerk localhost-origin
+errors remained. No tournament rule, public API, schema, styling or member behavior
+changed. No production Convex write or deployment was performed.

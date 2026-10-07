@@ -48,8 +48,10 @@ bracket pairing/builder/swap guards, schedule, MVP and public bracket helpers.
 
 ## Canonical tournament bracket
 
-`admin_.bracket-match.tsx` retains URL/metadata and token/focus admission. It composes
-`BracketMatchSection`, which owns source/tournament/stage/legacy-room selection and
+`admin_.bracket-match.tsx` retains URL/metadata and composes
+`BracketMatchRoutePage`, the shared token/focus/login, error-boundary and capability
+owner also used by the selected-room route. It composes `BracketMatchSection`, which
+owns source/tournament/stage/legacy-room selection and
 reactive tournament/room/published-bracket subscriptions. `TournamentBracketPanel`
 owns detail subscription, stage derivation, all builder state, preview debounce and
 generate/publish/start workflows. `TournamentBracketBoard` owns stateless warning,
@@ -82,8 +84,9 @@ checkpoint below protects subscription admission and shared-operation ownership.
 
 ## Selected-room composition
 
-`admin_.bracket.$roomCode.tsx` owns route metadata, parameters and the unchanged
-token/focus login boundary. It passes `roomCode` to `BracketRoomShell`. The feature
+`admin_.bracket.$roomCode.tsx` owns route metadata and parameters. It passes
+`roomCode` to `BracketMatchRoutePage` and `BracketRoomShell`; the shared page owns
+the unchanged token/focus login and capability boundary. The feature
 retains room, player, legacy bracket and tournament subscriptions, real adapters,
 persisted role/team derivation and the three existing AdminShell branches. It never
 imports the route. RSVP, attendance and bracket children keep their order and identity.

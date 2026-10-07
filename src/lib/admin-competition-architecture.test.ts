@@ -21,10 +21,14 @@ describe("admin competition architecture", () => {
   it("admits bracket domain subscriptions only after its canonical capability gate", () => {
     for (const name of ["admin_.bracket-match", "admin_.bracket.$roomCode"]) {
       const source = readFileSync(`src/routes/${name}.tsx`, "utf8");
-      expect(source).toContain('from "@/features/admin/shared/shell/AdminCapabilityGate"');
-      expect(source).toContain('<AdminCapabilityGate capability="bracket_match">');
-      expect(source).toContain("<RouteErrorBoundary>");
+      expect(source).toContain('from "@/features/admin/bracket/BracketMatchRoutePage"');
+      expect(source).toContain("<BracketMatchRoutePage>");
+      expect(source.split("\n").length).toBeLessThanOrEqual(250);
     }
+    const page = readFileSync("src/features/admin/bracket/BracketMatchRoutePage.tsx", "utf8");
+    expect(page.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain('<AdminCapabilityGate capability="bracket_match">');
+    expect(page).toContain("<RouteErrorBoundary>");
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/bracket-match"))
       .toMatchObject({ capability: "bracket_match" });
   });
