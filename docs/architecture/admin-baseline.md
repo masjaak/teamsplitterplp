@@ -1261,3 +1261,33 @@ four existing `/auth-callback` and `/app-launch` Clerk localhost-origin failures
 remain. This is anonymous route-boundary evidence, not authenticated admin
 verification. Production status remains UNKNOWN; production source/Convex targets
 were not changed.
+
+## Landing Assets backend projection extraction — 2026-10-07
+
+Baseline HEAD: `8703b2966e3514ed3b01bcc4d875842542a3e330`. The 848-line
+`convex/landingAssets.ts` combined public API handlers with image and upcoming-event
+projection helpers. Extracted the helper types (36 lines), image/storage projection
+(118 lines), and upcoming-event projection (123 lines). The facade is now 602 lines
+and still owns all 16 `api.landingAssets.*` registrations, validators, handler
+orchestration, and capability checks. New modules contain no Convex registrations and
+do not import the facade. Existing helper bodies were moved without changing their
+semantics. The extraction changes no schema, index, public API path, storage contract,
+authorization rule, or UI behavior.
+
+The new architecture assertion was first run red: the facade exceeded the 700-line
+bound and the helper module did not yet exist. After extraction it checks the exact
+registration set, facade/module size limits, and import/registration boundaries. The
+full suite then identified a stale 849-line debt ledger entry; removing that resolved
+baseline record made the architecture contract green. The legacy image metadata
+compatibility check now scans all four Landing Assets source modules.
+
+Focused Landing backend/access/architecture checks: **10 files / 80 tests PASS**.
+Full suite: **342 files / 3,902 tests PASS**. Typecheck and generated Convex contract
+PASS (**180 frontend `anyApi` references**, **18 Landing Assets generated references**,
+zero Landing `anyApi` callers). Production build PASS against the configured
+`mellow-ermine-742` URL. Route smoke hydrated all covered admin, public, and tournament
+routes except the four established localhost Clerk origin errors on `/auth-callback`,
+`/auth-callback?oauth=failed`, `/app-launch`, and `/app-launch?source=pwa`. Public visual,
+Profile responsive, and Hermes isolation checks from the preceding frontend checkpoint
+remain applicable because this change is backend-only. No production Convex write or
+deployment was performed.

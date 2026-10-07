@@ -20,8 +20,7 @@
     { "path": "convex/rooms.ts", "maxLines": 974, "targetLines": 700, "responsibility": "Room public/admin API and lifecycle orchestration; preserve public room reads and admin room mutation contracts.", "status": "UNFINISHED" },
     { "path": "convex/community.ts", "maxLines": 969, "targetLines": 700, "responsibility": "Community settings and projection API; preserve public consumers and document the reported upload defect.", "status": "UNFINISHED" },
     { "path": "src/routes/complete-profile.tsx", "maxLines": 889, "targetLines": 250, "responsibility": "Member onboarding route and claim flow; preserve current auth, profile and member-link lifecycle.", "status": "UNFINISHED" },
-    { "path": "src/components/ProfileForm.tsx", "maxLines": 878, "targetLines": 500, "responsibility": "Profile edit form and local submission state; preserve validation, retry and approved visual behavior.", "status": "UNFINISHED" },
-    { "path": "convex/landingAssets.ts", "maxLines": 849, "targetLines": 700, "responsibility": "Landing asset public/admin API facade and upload metadata behavior; preserve generated api paths and storage contracts.", "status": "UNFINISHED" }
+    { "path": "src/components/ProfileForm.tsx", "maxLines": 878, "targetLines": 500, "responsibility": "Profile edit form and local submission state; preserve validation, retry and approved visual behavior.", "status": "UNFINISHED" }
   ],
   "schema": {
     "path": "convex/schema.ts",

@@ -254,7 +254,13 @@ describe("legacy image metadata schema compatibility", () => {
     expect(readFileSync(`${root}/convex/community.ts`, "utf8")).not.toMatch(
       /migrateCommunity|OriginalStorageId|WebStorageId|ThumbnailStorageId/,
     );
-    expect(readFileSync(`${root}/convex/landingAssets.ts`, "utf8")).not.toMatch(
+    const landingAssetSources = [
+      "landingAssets.ts",
+      "landingAssetTypes.ts",
+      "landingAssetImageProjection.ts",
+      "landingUpcomingEventProjection.ts",
+    ].map((file) => readFileSync(`${root}/convex/${file}`, "utf8")).join("\n");
+    expect(landingAssetSources).not.toMatch(
       /migrateLandingAsset|originalStorageId|webStorageId|thumbnailStorageId/,
     );
   });

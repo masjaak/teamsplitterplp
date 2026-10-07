@@ -1,13 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import { requireAdminCapability } from "./admin_auth";
 import {
   LANDING_SLOT_KEYS,
   PUBLIC_SLOT_ALIASES,
   SLOT_DEFAULTS,
   buildLandingAssetStats,
-  cleanDirectImageUrl,
   landingAssetRowHasImage,
   mergeLandingAssetRows,
   normalizeSlotKey,
@@ -18,13 +17,23 @@ import {
   UPCOMING_EVENT_SECTION_KEY,
   buildUpcomingEventInitializationPlan,
   canActivateUpcomingEventSlide,
-  isUpcomingEventSlide,
   normalizePublicUpcomingEventSlide,
   reorderUpcomingEventSlides as reorderUpcomingEventSlideRows,
   selectPublicUpcomingEventSlides,
   sortUpcomingEventSlides,
-  type UpcomingEventSlideLike,
 } from "./landingUpcomingEventSlides";
+import {
+  buildPublicImages,
+  buildStoredImages,
+  normalizeImageSlot,
+} from "./landingAssetImageProjection";
+import {
+  collectUpcomingEventRows,
+  getUpcomingEventRowOrThrow,
+  resolveLegacyUpcomingEventSlide,
+  resolveUpcomingEventSlide,
+} from "./landingUpcomingEventProjection";
+import type { LandingAssetImage, LandingAssetRow } from "./landingAssetTypes";
 
 declare const crypto: {
   randomUUID(): string;
@@ -42,262 +51,7 @@ function cleanText(value: string, maxLength: number) {
   return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
-type LandingAssetImage = {
-  storageId: Id<"_storage">;
-  imageUrl?: string;
-  resolvedUrl?: string;
-  alt?: string;
-  caption?: string;
-  sortOrder: number;
-  isActive: boolean;
-  createdAt: number;
-  updatedAt: number;
-};
-
-type LandingAssetRow = {
-  _id: Id<"landingImageAssets">;
-  slotKey: string;
-  sectionKey?: string;
-  slideKey?: string;
-  sortOrder?: number;
-  label: string;
-  section?: string;
-  description?: string;
-  recommendedRatio?: string;
-  helperText?: string;
-  isRequired?: boolean;
-  altText: string;
-  caption?: string;
-  storageId?: Id<"_storage">;
-  imageUrl?: string;
-  resolvedUrl?: string;
-  images?: LandingAssetImage[];
-  isActive: boolean;
-  updatedAt: number;
-  createdAt: number;
-};
-
-function normalizeImageSlot(value: number | undefined) {
-  return value === 2 ? 2 : 1;
-}
-
-function buildStoredImages(args: {
-  existingImages?: LandingAssetImage[];
-  legacyStorageId?: Id<"_storage">;
-  legacyAlt?: string;
-  legacyCaption?: string;
-  nextStorageId?: Id<"_storage">;
-  imageSlot: 1 | 2;
-  altText: string;
-  caption?: string;
-  now: number;
-}) {
-  const byOrder = new Map<number, LandingAssetImage>();
-  if (args.legacyStorageId) {
-    byOrder.set(1, {
-      storageId: args.legacyStorageId,
-      alt: args.legacyAlt,
-      caption: args.legacyCaption,
-      sortOrder: 1,
-      isActive: true,
-      createdAt: args.now,
-      updatedAt: args.now,
-    });
-  }
-  for (const image of args.existingImages ?? []) {
-    if (image.sortOrder === 1 || image.sortOrder === 2) byOrder.set(image.sortOrder, image);
-  }
-  if (args.nextStorageId) {
-    const previous = byOrder.get(args.imageSlot);
-    byOrder.set(args.imageSlot, {
-      storageId: args.nextStorageId,
-      alt: args.altText,
-      caption: args.caption,
-      sortOrder: args.imageSlot,
-      isActive: true,
-      createdAt: previous?.createdAt ?? args.now,
-      updatedAt: args.now,
-    });
-  } else if (byOrder.has(args.imageSlot)) {
-    const previous = byOrder.get(args.imageSlot)!;
-    byOrder.set(args.imageSlot, {
-      ...previous,
-      alt: args.altText,
-      caption: args.caption,
-      updatedAt: args.now,
-    });
-  }
-  return [...byOrder.values()]
-    .filter((image) => image.isActive)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 2);
-}
-
-async function resolveAssetUrl(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ctx: { storage: { getUrl: (storageId: any) => Promise<string | null> } },
-  storageId?: unknown,
-) {
-  return storageId ? await ctx.storage.getUrl(storageId) : null;
-}
-
-async function buildPublicImages(
-  ctx: Parameters<typeof resolveAssetUrl>[0],
-  row: LandingAssetRow | undefined,
-  defaults: (typeof SLOT_DEFAULTS)[LandingSlotKey],
-) {
-  const rawImages = row?.images?.length
-    ? row.images
-    : row?.storageId || row?.imageUrl || row?.resolvedUrl
-      ? [
-          {
-            storageId: row.storageId,
-            imageUrl: row.imageUrl,
-            resolvedUrl: row.resolvedUrl,
-            alt: row.altText,
-            caption: row.caption,
-            sortOrder: 1,
-            isActive: true,
-            createdAt: row.createdAt,
-            updatedAt: row.updatedAt,
-          } as LandingAssetImage,
-        ]
-      : [];
-
-  return (
-    await Promise.all(
-      rawImages
-        .filter((image) => image.isActive !== false)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .slice(0, 2)
-        .map(async (image) => {
-          const imageUrl =
-            cleanDirectImageUrl(image.imageUrl) ||
-            cleanDirectImageUrl(image.resolvedUrl) ||
-            (await resolveAssetUrl(ctx, image.storageId));
-          return {
-            imageUrl,
-            altText: image.alt || row?.altText || defaults.altText,
-            caption: image.caption ?? row?.caption ?? null,
-            sortOrder: image.sortOrder,
-            isActive: image.isActive !== false,
-            updatedAt: image.updatedAt,
-          };
-        }),
-    )
-  ).filter((image) => image.imageUrl);
-}
-
 const UPCOMING_EVENT_MIGRATION_KEY = "dynamic_upcoming_event_slides_v1";
-
-function upcomingEventRowKey(row: LandingAssetRow) {
-  return row.slideKey ?? row.slotKey;
-}
-
-function collectUpcomingEventRows(rows: LandingAssetRow[]) {
-  const byKey = new Map<string, LandingAssetRow>();
-  for (const row of rows) {
-    if (!isUpcomingEventSlide(row)) continue;
-    const key = upcomingEventRowKey(row);
-    const current = byKey.get(key);
-    const rowHasImage = landingAssetRowHasImage(row);
-    const currentHasImage = landingAssetRowHasImage(current);
-    if (
-      !current ||
-      (rowHasImage && !currentHasImage) ||
-      (rowHasImage === currentHasImage && row.updatedAt > current.updatedAt)
-    ) {
-      byKey.set(key, row);
-    }
-  }
-  return [...byKey.values()];
-}
-
-type ResolvedUpcomingEventSlide = Omit<UpcomingEventSlideLike, "id"> & {
-  _id: Id<"landingImageAssets">;
-  id: Id<"landingImageAssets">;
-  imageStorageId: Id<"_storage"> | null;
-};
-
-async function resolveUpcomingEventSlide(
-  ctx: Parameters<typeof resolveAssetUrl>[0],
-  row: LandingAssetRow,
-): Promise<ResolvedUpcomingEventSlide> {
-  const activeImages = [...(row.images ?? [])]
-    .filter((image) => image.isActive !== false)
-    .sort((left, right) => left.sortOrder - right.sortOrder);
-  const firstImage = activeImages[0];
-  const mobileImage = activeImages[1];
-  const imageStorageId = firstImage?.storageId ?? row.storageId;
-  const directImageUrl =
-    cleanDirectImageUrl(firstImage?.imageUrl) ||
-    cleanDirectImageUrl(firstImage?.resolvedUrl) ||
-    cleanDirectImageUrl(row.imageUrl) ||
-    cleanDirectImageUrl(row.resolvedUrl);
-  const directMobileImageUrl =
-    cleanDirectImageUrl(mobileImage?.imageUrl) ||
-    cleanDirectImageUrl(mobileImage?.resolvedUrl);
-  const [imageUrl, mobileImageUrl] = await Promise.all([
-    directImageUrl || resolveAssetUrl(ctx, imageStorageId),
-    directMobileImageUrl || resolveAssetUrl(ctx, mobileImage?.storageId),
-  ]);
-  return {
-    _id: row._id,
-    id: row._id,
-    slotKey: row.slotKey,
-    slideKey: row.slideKey ?? row.slotKey,
-    sectionKey: row.sectionKey ?? UPCOMING_EVENT_SECTION_KEY,
-    section: "Upcoming Event",
-    label: row.label ?? "",
-    description: row.description ?? "",
-    altText: row.altText ?? firstImage?.alt ?? "",
-    caption: row.caption ?? firstImage?.caption ?? null,
-    isActive: row.isActive === true,
-    sortOrder: row.sortOrder,
-    createdAt: row.createdAt ?? 0,
-    updatedAt: row.updatedAt ?? row.createdAt ?? 0,
-    hasImage: landingAssetRowHasImage(row),
-    imageUrl,
-    mobileImageUrl,
-    imageStorageId,
-  };
-}
-
-type LegacyUpcomingEvent = NonNullable<Doc<"communitySettings">["upcomingEvents"]>[number];
-
-async function resolveLegacyUpcomingEventSlide(
-  ctx: Parameters<typeof resolveAssetUrl>[0],
-  slide: LegacyUpcomingEvent,
-): Promise<UpcomingEventSlideLike> {
-  const [imageUrl, mobileImageUrl] = await Promise.all([
-    resolveAssetUrl(ctx, slide.imageWebStorageId ?? slide.imageStorageId),
-    resolveAssetUrl(ctx, slide.mobileImageWebStorageId ?? slide.mobileImageStorageId),
-  ]);
-  return {
-    id: `legacy-community:${slide.id}`,
-    slotKey: `legacy-community:${slide.id}`,
-    slideKey: `legacy-community:${slide.id}`,
-    label: slide.title,
-    description: slide.subtitle ?? "",
-    altText: slide.title,
-    caption: slide.subtitle ?? null,
-    isActive: slide.isActive,
-    sortOrder: slide.sortOrder,
-    createdAt: slide.createdAt,
-    updatedAt: slide.updatedAt,
-    hasImage: Boolean(imageUrl),
-    imageUrl,
-    mobileImageUrl,
-  };
-}
-
-async function getUpcomingEventRowOrThrow(ctx: { db: any }, id: Id<"landingImageAssets">) {
-  const row = (await ctx.db.get(id)) as LandingAssetRow | null;
-  if (!row || !isUpcomingEventSlide(row)) {
-    throw new ConvexError("Slide Upcoming Event tidak ditemukan.");
-  }
-  return row;
-}
 
 export const listPublic = query({
   args: {},
