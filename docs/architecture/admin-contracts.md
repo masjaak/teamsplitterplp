@@ -32,6 +32,8 @@ match, and invitation state/subscriptions survive internal view switches. Every
 active verification/invitation/claim frontend operation enforces member_review at
 its registered API boundary; shared member/internal/Hermes helpers retain their
 own trust boundary. Uncalled compatibility APIs need proven ownership before changes.
+Team Management aliases import one bounded feature; query/toggle/loading timer
+lifetimes and catalog snapshot compatibility are specified in admin-teams.md.
 Player Badges route aliases compose one feature; independent manual/auto-award
 drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in

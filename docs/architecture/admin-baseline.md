@@ -893,3 +893,34 @@ mellow-ermine-742 also returns the same denial. Login token exists, with no Conv
 environment override or project config. Access remains unproven; no shape data,
 schema change, production writes or deployment. Diff review limits application
 changes to 28 guards and preserves original session labels/API/validators/helpers.
+
+## Team Management architecture — 2026-10-07
+
+Baseline HEAD: 9a30e8a68a84c73c4d2083ca33abe7bf138a8b0d. Read-only specialist
+maps both route aliases, public settings/toggle wrapper, bounded backend, catalog
+consumers and snapshot policy. Existing focused baseline plus three new mounted
+state cases: **7 files / 91 tests PASS** against original implementation.
+Architecture check fails on route ownership; expanded alias catalog check separately
+fails before adding /admin/teams. No backend/business fix accompanies extraction.
+
+Alias route **144 → 30**, canonical route stays **30**; one **117-line** feature
+retains exact component body. AST comparison confirms all **five original declarations**
+unchanged across routes and feature. Direct imports replace route-to-route import;
+metadata/auth/query/loading/busy/markup/copy/classes/API/schema unchanged. Existing
+source-reader assertions follow actual feature owner without deletion. Focused
+**7 files / 92 tests PASS** after movement; both URL aliases in smoke catalog.
+Full gates follow. Team private capability gaps remain a separate checkpoint.
+
+Full suite **330 files / 3,747 tests PASS**. Matrix review catches four Tournament/
+Bracket descriptions incorrectly changed by the prior Merch documentation-wide
+replacement; restores their actual mixed capability/generic backend classification.
+No permission change is inferred from a documentation label. Team backend remains
+unchanged. Root/generated/Convex typecheck and release gates follow.
+
+Final root/generated contract and Convex strict typecheck PASS. Production-target
+build, public artifact (178), Hermes isolation PASS: desktop 0.045%, mobile 0.000%,
+all six responsive widths. Stable routes (29) PASS. Both /admin/team-management and
+/admin/teams smoke PASS; only four established Clerk localhost auth-callback/
+app-launch failures remain (exit 1). No visual baseline updates. React review
+confirms original hook/mount lifetimes and direct imports. Final AST/diff review
+PASS. Backend/schema/capabilities/production data unchanged; no deployment.

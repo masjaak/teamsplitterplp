@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { getAdminToken } from "@/lib/admin-auth";
-import { TeamManagement } from "./admin_.teams";
+import { TeamManagement } from "@/features/admin/teams/TeamManagementSection";
 
 export const Route = createFileRoute("/admin_/team-management")({
   head: () => ({ meta: [{ title: "Team Management — Admin" }] }),

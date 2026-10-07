@@ -10,9 +10,9 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 | Database Member | ACTIVE_PARTIAL | `/admin/database-member` | None | `src/features/admin/member-database/DatabaseMemberPanel.tsx` | member_database | TOKEN + shared route gate; member_database backend | memberDatabase,memberDatabaseAdmin,memberLink | memberDatabaseRows,memberImports,memberClaims,memberDatabaseAuditLogs,profiles | memberDatabaseAdminFlow/route/UI | UNKNOWN |
 | Verifikasi Member | ACTIVE_PARTIAL | `/admin/member-verification` | None | `src/features/admin/member-verification/MemberVerificationAdminSection.tsx` | member_review | TOKEN; all active APIs member_review; 8 uncalled ADMIN compatibility APIs UNKNOWN | profiles,communityInviteCampaigns,communityInviteJoinClaims | profiles,profileUpdateRequests,notificationCampaigns,notificationCampaignRecipients,communityInviteAuditLogs,communityInviteJoinClaims,communityInviteJoinClaimAuditLogs,notifications | verification reactive/lifecycle/buckets/invitation/capability persistence | UNKNOWN |
 | Player Badges | ACTIVE_PARTIAL | `/admin/player-badges` | /admin/badges | `src/features/admin/player-badges/BadgeManagement.tsx` | player_badges | TOKEN; capability writes/public reads | player_badges | playerBadges,players,profiles,rooms,brackets | mounted badge lifecycle/architecture/award/auth/route smoke | UNKNOWN |
-| Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | TOKEN; merch capability for active callers | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
-| Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/routes/admin_.teams.tsx` | team_management | TOKEN; ADMIN writes/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
-| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/routes/admin_.bracket-match.tsx` | bracket_match | TOKEN; merch capability for active callers | tournaments,brackets,attendance,responses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | pairing/runtime/bracket/schedule | UNKNOWN |
+| Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | TOKEN; mixed capability/ADMIN backend | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
+| Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/features/admin/teams/TeamManagementSection.tsx` | team_management | TOKEN; ADMIN writes/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
+| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/routes/admin_.bracket-match.tsx` | bracket_match | TOKEN; mixed capability/ADMIN backend | tournaments,brackets,attendance,responses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | pairing/runtime/bracket/schedule | UNKNOWN |
 | Announcements | ACTIVE_PARTIAL | `/admin/announcements` | None | `src/features/admin/announcements/AnnouncementsPanel.tsx` | announcements | TOKEN + SHELL; announcements on feature APIs + send internal | push,pushActions,notifications | pushAnnouncements,pushSubscriptions,profiles,userNotifications,notificationDeliveries,announcementDeliveries | notification/push/action | UNKNOWN |
 | Review Approval | ACTIVE_PARTIAL | `/admin/review-approval` | None | `src/features/admin/review-approval/ReviewApprovalPanel.tsx` + `useReviewApproval.ts` | review_approval | TOKEN + SHELL; review_approval on all six private APIs | publicReviews | publicReviews,profiles | public review/admin sync/UI | UNKNOWN |
 | Merch Management | ACTIVE_PARTIAL | `/admin/merch` | None | `src/features/admin/merch/MerchAdminSection.tsx` + focused workflow owners | merch | TOKEN; merch capability for active callers | merch,merchVariants,merchOrders | merchProducts,merchProductImages,merchProductVariants,merchSettings,merchOrders,merchOrderItems,merchOrderEvents | mounted editor lifetimes/merch/orders/variants/catalog/cart | UNKNOWN |
@@ -98,7 +98,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 ### Tournament Management
 
-`/admin/tournaments` → `src/features/admin/tournaments/TournamentDetailPage.tsx` → local frontend form/selection state + reactive projection → tournaments.getAdmin, tournaments.previewStage, tournaments.previewPermanentDelete, tournaments.healthCheck → TOKEN; merch capability for active callers / tournament_management → convex/tournaments.ts → tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog.
+`/admin/tournaments` → `src/features/admin/tournaments/TournamentDetailPage.tsx` → local frontend form/selection state + reactive projection → tournaments.getAdmin, tournaments.previewStage, tournaments.previewPermanentDelete, tournaments.healthCheck → TOKEN; mixed capability/ADMIN backend / tournament_management → convex/tournaments.ts → tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: tournament lifecycle/integration/recovery/selection/UI. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
@@ -108,7 +108,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 ### Team Management
 
-`/admin/team-management` → `src/routes/admin_.teams.tsx` → local frontend form/selection state + reactive projection → teams.getTeamCatalogSettings → TOKEN; ADMIN writes/public reads / team_management → convex/teams.ts → teamCatalog,teamCatalogSettings.
+`/admin/team-management` → `src/features/admin/teams/TeamManagementSection.tsx` → local frontend form/selection state + reactive projection → teams.getTeamCatalogSettings → TOKEN; ADMIN writes/public reads / team_management → convex/teams.ts → teamCatalog,teamCatalogSettings.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: catalog/identity/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
@@ -116,9 +116,13 @@ Dependencies: `@/lib/branded-teams`, `@/components/ui/team-badge`, `@/lib/teams`
 
 Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
 
+Ownership/lifetime contract: `admin-teams.md`. Both canonical/alias routes are 30 lines;
+one 117-line feature owns original loading timer, per-code busy state and reactive
+settings readback. Backend/API/schema/capability/public identity behavior unchanged.
+
 ### Bracket Match
 
-`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; merch capability for active callers / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/responses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
+`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; mixed capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/responses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: pairing/runtime/bracket/schedule. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 

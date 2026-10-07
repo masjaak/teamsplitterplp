@@ -1,0 +1,117 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useQuery } from "convex/react";
+import { anyApi } from "convex/server";
+import type { BrandedTeam } from "@/lib/branded-teams";
+import { TeamLogo } from "@/components/ui/team-badge";
+import { setTeamDisabled } from "@/lib/teams";
+import { extractErrorMessage } from "@/lib/errors";
+
+export function TeamManagement() {
+  const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
+    | { disabledCodes: string[]; catalog: Array<BrandedTeam & { active: boolean }> }
+    | undefined;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (settings !== undefined) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
+  }, [settings]);
+  const catalog = settings?.catalog ?? [];
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const toggle = async (code: string, makeDisabled: boolean) => {
+    setBusy(code);
+    try {
+      await setTeamDisabled(code, makeDisabled);
+      toast.success(`${code} ${makeDisabled ? "dinonaktifkan" : "diaktifkan"}.`);
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal mengubah status tim."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const activeCount = catalog.filter((team) => team.active).length;
+  const inactiveCount = catalog.length - activeCount;
+
+  return (
+    <div className="space-y-6">
+      <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
+        <Link to="/admin">Dashboard</Link> / Team Management
+      </nav>
+      <header>
+        <p className="eyebrow">Team Management</p>
+        <h1 className="hero-display-md">Katalog Identitas Tim</h1>
+        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
+          {catalog.length} identitas tim permanen. Nonaktifkan identitas untuk
+          menyembunyikannya dari picker registrasi (data & logo tetap aman). Kepemilikan identitas
+          dikelola per-room di panel tim masing-masing.
+        </p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          {activeCount} aktif · {inactiveCount} nonaktif
+          {slow ? " · setting staging belum kebaca, default semua aktif" : ""}
+        </p>
+      </header>
+
+      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+        <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          <span>Logo</span>
+          <span>Tim</span>
+          <span>Status</span>
+          <span className="text-right">Aksi</span>
+        </div>
+        {catalog.map((t) => {
+          const isOff = !t.active;
+          return (
+            <div
+              key={t.slug}
+              className={
+                "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0 " +
+                (isOff ? "opacity-55" : "")
+              }
+            >
+              <TeamLogo team={t} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--ink)]">{t.name}</p>
+                <span
+                  className="mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white"
+                  style={{ backgroundColor: t.accent }}
+                >
+                  {t.code}
+                </span>
+              </div>
+              <span
+                className={
+                  "rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
+                  (isOff
+                    ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
+                    : "bg-emerald-50 text-emerald-700")
+                }
+              >
+                {isOff ? "Nonaktif" : "Aktif"}
+              </span>
+              <button
+                onClick={() => toggle(t.code, !isOff)}
+                disabled={busy === t.code || (settings === undefined && !slow)}
+                className="soft-button-secondary justify-self-end !px-3 !py-1.5 text-xs"
+              >
+                {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
+        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog
+        dikurasi di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app
+        tetap stabil.
+      </p>
+    </div>
+  );
+}

@@ -15,7 +15,7 @@ describe("competition admin IA consolidation", () => {
   const roomForm = read("src/features/admin/rooms/RoomSection.tsx");
   const bracket = read("src/routes/admin_.bracket-match.tsx");
   const bracketDetail = read("src/routes/admin_.bracket.$roomCode.tsx");
-  const team = read("src/routes/admin_.teams.tsx");
+  const team = read("src/features/admin/teams/TeamManagementSection.tsx");
   const nav = read("src/features/admin/shared/shell/AdminSearch.tsx");
   const binding = read("src/lib/tournament-room-binding.ts");
   const routeSmoke = read("scripts/route-smoke-lib.mjs");
@@ -101,6 +101,7 @@ describe("competition admin IA consolidation", () => {
       "/admin/tournaments/legacy",
       "/admin/tournaments/legacy-tools",
       "/admin/team-management",
+      "/admin/teams",
       "/admin/bracket-match",
     ]) {
       expect(routeSmoke).toContain(`"${route}"`);
