@@ -142,4 +142,19 @@ describe("admin competition architecture", () => {
         .toContain('from "./LegacyBracketMatchCard"');
     }
   });
+
+  it("keeps Tournament Overview in a bounded, read-only domain module", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const overview = readFileSync("src/features/admin/tournaments/tabs/TournamentOverviewTab.tsx", "utf8");
+    const types = readFileSync("src/features/admin/tournaments/model/types.ts", "utf8");
+
+    expect(detail).toContain('from "./tabs/TournamentOverviewTab"');
+    expect(detail).toContain("<TournamentOverviewTab data={data} />");
+    expect(detail).not.toMatch(/function OverviewTab\s*\(/);
+    expect(overview).toContain("export function TournamentOverviewTab");
+    expect(overview.split("\n").length).toBeLessThanOrEqual(200);
+    expect(overview).not.toMatch(/\b(?:useQuery|useMutation|useState|useEffect)\b/);
+    expect(overview).toContain('from "../model/types"');
+    expect(types).toMatch(/export type TournamentData\s*=/);
+  });
 });

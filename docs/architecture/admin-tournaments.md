@@ -1,0 +1,129 @@
+# Tournament Management architecture
+
+## Status and routes
+
+Tournament Management is `ACTIVE_PARTIAL`; production behavior is `UNKNOWN` unless a
+specific authenticated production smoke is recorded. Its canonical capability is
+`tournament_management`.
+
+| Surface | Owner | Notes |
+|---|---|---|
+| `/admin/tournaments` | `TournamentListPage.tsx` | Canonical list and dashboard summary |
+| `/admin/tournaments/new` | `TournamentNewPage.tsx` | Creation; active-session gate only today |
+| `/admin/tournaments/$tournamentId` | `TournamentDetailPage.tsx` | Capability gate, `getAdmin`, header, tab composition |
+| `/admin/tournaments/rooms` | `RoomManagementPage.tsx` | Supporting room workflow |
+| `/admin/tournaments/legacy` | `RoomManagementPage.tsx` | Compatibility alias |
+| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` | Hidden legacy owner; active-session gate only today |
+
+The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
+session/access/query setup; read-only and mutation workflows belong under its domain
+`tabs/` and supporting components. The first extraction moved Overview to
+`tabs/TournamentOverviewTab.tsx` and shared detail DTOs to `model/types.ts`. This is a
+bounded checkpoint, not completion: `TournamentDetailPage.tsx` remains over 2,900 lines.
+
+## Dependency map
+
+```text
+/admin/tournaments[/new|/$tournamentId|/rooms|/legacy|/legacy-tools]
+  → page/route owner
+  → local form, selection, and tab state
+  → tournaments.list / roomOptions / getAdmin / previewStage / previewPermanentDelete / healthCheck
+  → nav capability + frontend gate + Convex auth/capability guard
+  → convex/tournaments.ts public facade
+  → tournaments, rooms, players, roomCompetitiveSelections,
+    tournamentParticipants, tournamentStages, tournamentMatches, teamCatalog, auditLogs
+  → Dashboard, Bracket Match, member room, public tournament, profile consumers
+  → tournament lifecycle, recovery, projection, access, route, and UI tests
+```
+
+`getAdmin` reads the tournament and room by ID; participants and stages by
+`by_tournamentId`; matches by tournament and stage indexes; players by room ID/code;
+team-generation rows by room; and audit rows by room plus creation time, capped before
+return. `tournaments.list`, `dashboardSummary`, and `roomOptions` collect broad table
+sets. Their production cardinalities are unknown, so do not add indexes speculatively.
+
+The member room reads tournament participation and published bracket projections.
+Public tournament and participant pages read `getPublic`; Dashboard reads
+`dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.
+These cross-domain consumers make each `api.tournaments.*` registration and validator
+a compatibility contract.
+
+## Capability audit
+
+`requireAdmin` proves the session and active access row, but it does not prove that the
+admin owns the feature capability. The current inventory is:
+
+- Six operations accept `tournament_management` or `bracket_match` because both domains
+  use them.
+- Six operations require a specific capability.
+- Seventeen use only generic `requireAdmin`.
+- Three public/runtime operations have no admin guard.
+- One published room projection applies the verified-member policy.
+
+The detail route admits its query only after `tournament_management` resolves. The new
+tournament page admits `roomOptions` behind an active-session check while `create`
+requires `tournament_management`; hidden legacy tools also use an active-session gate.
+These are confirmed frontend/backend admission differences. Keep them unchanged during
+architecture movement; any guard correction is a separate permission change with
+capability ownership and tests for each shared Bracket Match caller.
+
+## Lifecycle and data ownership
+
+`admin-contracts.md` owns the durable tournament snapshot and source-of-truth policy:
+Profile owns current member preferences; Player owns the room registration snapshot;
+Tournament owns configuration/lifecycle; `tournamentParticipants` owns generated
+entrant/team identity and roster; catalog identity includes the canonical logo; stages
+and matches own competitive topology/results/locks. Registration close/open currently
+changes room state without changing tournament lifecycle status; preserve and test that
+compatibility before aligning the concepts.
+
+Confirmed behavior findings for a later business-rule batch:
+
+- Team preference is stored on the player registration but is not consumed by
+  `tournaments.generateTeams`.
+- Individual-mode UI party gating uses the room toggle without requiring team mode, and
+  the backend party mutation does not enforce the tournament mode.
+- Individual-mode projection can fall back to a legacy room team label.
+- Generated tournament assigned roles are returned by the generator but not persisted
+  on the canonical tournament roster; `players.assignedRole` is the separate room split
+  field and is not a valid substitute.
+- Generated tournament assignment is not checked by member edit/leave mutations.
+- The current room projection chooses only the newest non-archived tournament and can
+  include completed state; Profile has no tournament projection.
+- The new `listMemberPickerOptions` query collects all profiles before limiting options.
+
+These items do not belong in an architecture-only extraction. Resolve them through
+separate behavior changes with focused regression tests.
+
+## Extraction and compatibility rules
+
+- Keep all public function registrations, names, argument validators, and
+  `api.tournaments.*` paths in `convex/tournaments.ts`.
+- Extract plain domain logic into internal modules that do not import the facade.
+- Keep each tab owner responsible for one complete workflow and retain state across
+  existing tab switches where the current page does.
+- Keep query owners behind the same capability boundary during architecture work.
+- Do not alter schema, lifecycle, permissions, team generation, identity, or member
+  display while moving files.
+- Current detail extraction baseline at `592e33a`: 3,225 lines before and 2,925 after
+  moving Overview and its DTO types. Target owners are 500 lines, with a 700-line
+  orchestration ceiling and no new handwritten files at 1,000 lines.
+
+## Verification
+
+Focused UI/access checks:
+
+- `TournamentManagementAdmission.lifecycle.test.tsx`
+- `TournamentRecoveryPanel.test.tsx`
+- `admin-competition-architecture.test.ts`
+- `tournament-management-ui.test.ts`
+- `tournament-ui-hierarchy.test.ts`
+- `tournament-runtime-ui.test.ts`
+- `tournament-recovery-ui.test.ts`
+
+Behavioral suites include `tournaments.integration.test.ts`,
+`tournament_runtime_lifecycle.test.ts`, `tournament_schedule.test.ts`,
+`tournament_recovery.test.ts`, `tournament_team_readiness.test.ts`,
+`tournament_participant_projection.test.ts`, and `bracketAccess.integration.test.ts`.
+Some tests inspect implementation source text directly; update those assertions to
+follow the new owner when the associated workflow moves, while retaining behavior tests.
