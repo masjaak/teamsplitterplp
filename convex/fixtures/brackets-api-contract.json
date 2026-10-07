@@ -1,0 +1,86 @@
+{
+  "registrations": {
+    "getBracketByRoom": {
+      "kind": "query",
+      "args": "{ roomCode: v.string() }"
+    },
+    "listBracketMatchesByRoom": {
+      "kind": "query",
+      "args": "{ roomCode: v.string() }"
+    },
+    "listBrackets": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getBracketBoard": {
+      "kind": "query",
+      "args": "{ roomCode: v.string() }"
+    },
+    "createBracketFromGeneratedTeams": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    title: v.string(),\n    teamNames: v.array(v.string()),\n    bracketMode: v.optional(v.string()),\n    tournamentFormat: v.optional(v.string()),\n    creationMode: v.optional(v.string()),\n    replaceExisting: v.optional(v.boolean()),\n}"
+    },
+    "resetBracket": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), roomCode: v.string() }"
+    },
+    "updateMatchResult": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    matchId: v.id(\"bracketMatches\"),\n    teamAScore: v.number(),\n    teamBScore: v.number(),\n    winnerTeamName: v.string(),\n}"
+    },
+    "resetMatchResult": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), matchId: v.id(\"bracketMatches\") }"
+    },
+    "setMatchTimesBulk": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    items: v.array(v.object({ matchId: v.id(\"bracketMatches\"), matchTime: v.string() })),\n}"
+    },
+    "setMatchTime": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    matchId: v.id(\"bracketMatches\"),\n    matchTime: v.optional(v.string()),\n}"
+    },
+    "setMatchMvp": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    matchId: v.id(\"bracketMatches\"),\n    mvpPlayerId: v.optional(v.id(\"players\")),\n}"
+    },
+    "swapMatchTeam": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    matchId: v.id(\"bracketMatches\"),\n    slot: v.string(),\n    newTeamName: v.string(),\n}"
+    },
+    "createTournamentStructure": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    title: v.string(),\n    teamCount: v.number(),\n    bracketMode: v.optional(v.string()),\n    tournamentFormat: v.optional(v.string()),\n    creationMode: v.optional(v.string()),\n    replaceExisting: v.optional(v.boolean()),\n}"
+    },
+    "assignTeamToSlot": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    matchId: v.id(\"bracketMatches\"),\n    slot: v.string(),\n    teamName: v.optional(v.string()),\n}"
+    },
+    "autoAssignTeams": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    teamNames: v.array(v.string()),\n    mode: v.optional(v.string()),\n}"
+    },
+    "startTournament": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), roomCode: v.string() }"
+    }
+  },
+  "exports": [
+    "assignTeamToSlot",
+    "autoAssignTeams",
+    "createBracketFromGeneratedTeams",
+    "createTournamentStructure",
+    "getBracketBoard",
+    "getBracketByRoom",
+    "listBracketMatchesByRoom",
+    "listBrackets",
+    "resetBracket",
+    "resetMatchResult",
+    "setMatchMvp",
+    "setMatchTime",
+    "setMatchTimesBulk",
+    "startTournament",
+    "swapMatchTeam",
+    "updateMatchResult"
+  ]
+}

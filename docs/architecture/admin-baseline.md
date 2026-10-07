@@ -1009,3 +1009,29 @@ Bracket Match/admin/public routes with only four established Clerk localhost
 auth-callback/app-launch failures (exit 1). Final AST/body and diff review PASS.
 No backend/schema/permission/production change or deployment. Clean canonical release
 guard follows commit.
+
+## Legacy Bracket backend architecture — 2026-10-07
+
+Baseline HEAD: 72699ab78659657462f3cd06a2aa1466151e80c1. Eight new persisted baseline
+cases cover SE/DE propagation/reset, pending/empty BYE, RR completion/reset/standings,
+MVP persistence and existing reset retention, schedule input-count/clear, draft builder
+creation/assignment/start and legacy-only deletion. Original **8 files / 84 tests PASS**,
+including newly captured exact **16 registrations / 16 exports** API/validator fixture.
+Architecture RED proves **1,236 > 700** before production movement.
+
+Facade **1,235 → 286** lines; six plain owners: policy **39**, graph **277**, lifecycle
+**161**, builder **356**, public queries **61**, match operations **318**. Original state/
+BYE/reset reasoning comments follow helpers; import/delegate signatures are formatted
+without altering bodies. AST comparison: all **16 helpers**, **16 handlers / 143 body
+statements**, **15 original auth statements** unchanged. Runtime import graph **20
+modules**, no cycle. Private UNKNOWN Doc retained; operational swap API retained.
+No public API, validator, schema, permission, index, randomization, schedule or business
+change. Final focused **11 files / 100 tests PASS**. Full **335 files / 3,789 tests PASS**.
+Root/generated/Convex typecheck and release gates follow. No production action.
+
+Final root/generated API and Convex strict typecheck PASS. Production-target build,
+public artifact (183) and Hermes isolation PASS: desktop 0.045%, mobile 0.000%,
+all six responsive widths. Stable routes (29) PASS. Route smoke passes covered
+admin/public routes with only the four established Clerk localhost callback/launch
+failures (exit 1). Visual baseline unchanged. Final helper/handler/auth AST and
+runtime-cycle comparison PASS; diff review PASS. No deployment or production write.

@@ -3,6 +3,21 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS } from "./admin-nav";
 
 describe("admin competition architecture", () => {
+  it("preserves the bounded legacy Bracket API facade over plain domain owners", () => {
+    const facade = readFileSync("convex/brackets.ts", "utf8");
+    expect(facade.split("\n").length).toBeLessThanOrEqual(700);
+    for (const name of ["legacyBracketPolicy", "legacyBracketGraph", "legacyBracketLifecycle", "legacyBracketMatchOperations", "legacyBracketBuilder", "legacyBracketQueries"]) {
+      const path = `convex/lib/${name}.ts`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(/from ["']\.\.\/brackets["']/);
+      expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
+    }
+    expect(readFileSync("convex/lib/legacyBracketGraph.ts", "utf8"))
+      .not.toMatch(/from ["']\.\/legacyBracket(?:Builder|Lifecycle|MatchOperations)["']/);
+  });
+
   it("keeps canonical Bracket Match composition and board workflows bounded", () => {
     const route = readFileSync("src/routes/admin_.bracket-match.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);

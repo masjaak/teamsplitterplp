@@ -139,7 +139,14 @@ Selected-room / legacy tools also compose `bracket/BracketAdminSection.tsx` (573
 with focused `LegacyRoundRobinEditor` (94), `LegacyDoubleElimEditor` (53) and
 `LegacyBracketMatchCard` (245). Existing public boards and registered backend APIs
 remain unchanged. Mounted lifetime coverage and competition architecture checks protect
-draft/schedule/view behavior; canonical route/backend decomposition remains unfinished.
+draft/schedule/view behavior; selected-room composition, canonical tournament backend
+decomposition and capability verification remain unfinished.
+
+Legacy `convex/brackets.ts` is a 286-line facade over six bounded internal owners:
+policy (39), graph (277), lifecycle (161), builder (356), public queries (61), match
+operations (318). Exact 16-registration/validator contract and persisted graph/lifecycle
+baselines protect movement. Generic legacy admin guards and shared canonical tournament
+permission ownership remain a separate unresolved checkpoint; no status promotion.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: pairing/runtime/bracket/schedule. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 

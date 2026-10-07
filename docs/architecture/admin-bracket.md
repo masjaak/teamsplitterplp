@@ -79,3 +79,33 @@ owners so moving a forbidden operation cannot make an assertion pass accidentall
 All hook ordering, keys, conditional mounts, markup/classes/copy, API calls and
 permission behavior remain unchanged. Capability subscription admission and backend
 shared-operation ownership require their own runtime regression checkpoint.
+
+## Legacy backend facade
+
+`convex/brackets.ts` retains all 16 public query/mutation registrations, validators
+and their current guards. `legacyBracketQueries` owns indexed room/board readback;
+`legacyBracketLifecycle` owns creation and legacy-only deletion;
+`legacyBracketBuilder` owns draft structure, slots, assignment and activation;
+`legacyBracketMatchOperations` owns result/reset, schedule, MVP and operational swap;
+`legacyBracketGraph` owns winner/loser propagation, pending/empty BYE resolution and
+recursive reset; `legacyBracketPolicy` owns existing statuses/format fallback.
+Mutually recursive graph helpers stay together. Plain owners never import the facade.
+Existing pure SE/DE/RR builders, guards, seeds and standings remain authoritative.
+
+Queries preserve `by_roomCode`/`by_bracketId` index paths and public/member admission.
+Legacy portal `listBrackets` retains its existing complete public list; no new index
+or schema change accompanies extraction. Graph helper compatibility signatures stay
+unchanged; delegate boundaries use generated QueryCtx/MutationCtx and ID types.
+
+Persisted baseline covers Active → Finished → Active, Upcoming → Finished → Upcoming,
+terminal BYE versus pending feeder, SE winner/DE loser propagation, recursive reset,
+round-robin completion/standings, explicit schedule persistence, independent MVP and
+draft creation/slot assignment/auto-assignment/start/reset. Preserve result-reset MVP
+retention and bulk-scheduling input-count semantics until a separate proven product fix.
+Unused private `Doc` remains UNKNOWN. `swapMatchTeam` remains an operational API with
+UNKNOWN modern capability ownership; absent frontend calls do not authorize deletion.
+
+Tests: `legacyBrackets.integration.test.ts`, exact `brackets-api-contract.json` facade
+fixture, existing builder/pairing/standings/swap/member guards and competition owner
+size/error/import checks. Auth/capability changes require their separate denial and
+persistence fixtures; moving a handler is not proof that its current guard is sufficient.
