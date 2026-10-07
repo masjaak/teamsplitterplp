@@ -1,0 +1,18 @@
+[
+  { "from": "src/features/admin/landing/LandingContentAdminSection.tsx", "to": "src/features/admin/review-approval/ReviewApprovalPanel.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/landing/LandingContentAdminSection.tsx", "to": "src/features/admin/review-approval/useReviewApproval.ts", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/audit/AdminAuditLogPanel.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/bracket/BracketAdminSection.tsx", "kind": "reexport", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/competitive/CompetitiveSelectionPanel.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/competitive/CompetitiveTeamPanel.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/competitive/types.ts", "kind": "import", "typeOnly": true },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/dashboard/RoomHealthPanel.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/players/ManualPlayerDialog.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/players/PlayerRosterSection.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/players/playerFallback.ts", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/rooms/RoomSection.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/rooms/RoomStatsCards.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "to": "src/features/admin/split/SplitResultSection.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/RoomManagementPage.tsx", "to": "src/features/admin/rooms/RoomSection.tsx", "kind": "import", "typeOnly": false },
+  { "from": "src/features/admin/tournaments/TournamentDetailPage.tsx", "to": "src/features/admin/players/ManualPlayerDialog.tsx", "kind": "import", "typeOnly": false }
+]

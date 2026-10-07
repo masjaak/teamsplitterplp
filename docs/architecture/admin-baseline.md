@@ -1097,3 +1097,30 @@ desktop 0.045%, mobile 0.000%; the clean Hermes isolation rerun exited 0 (deskto
 Stable route files (29) PASS. Route smoke has only the four existing Clerk localhost
 origin failures for auth-callback/app-launch; every other covered route passes.
 No deployment or production write.
+
+## Import boundary and file-size harness — 2026-10-07
+
+Baseline commit: `ed9396c86194828314e2394ede160ce8d4de0ce7`. Read-only dependency
+inventory resolved the handwritten application source graph: **zero unresolved local
+imports and zero runtime cycles**. Within the admin graph there are **16 exact
+cross-domain edges**, zero feature-to-route, route-to-route or shared-admin-to-domain
+edges. The type-only competitive types edge and Legacy Tools Bracket compatibility
+reexport are explicit in `admin-import-allowlist.json`; stale allowances fail.
+
+The new TypeScript AST harness resolves relative and `@/` paths, reexports and literal
+dynamic imports throughout handwritten `src/`; it recognizes generated route targets
+without adding generated modules to the runtime graph. It detects runtime cycles while
+ignoring type-only edges, recognizes asset imports, enforces exact import allowances,
+and freezes oversized path counts.
+Current size ledger: **22 unfinished application files at or above 800 lines**, **17
+at or above 1,000 lines**; `convex/schema.ts` is separately reported at 2,171 lines.
+The 22 entries retain owner responsibilities and exact source-split line counts.
+Fixture and live repository checks: **10 tests PASS**. This harness does not claim those
+large modules are complete; the records keep the known decomposition debt visible and
+fail growth, new 1,000-line modules and renamed allowances. Full suite after the
+optimized feature graph: **341 files / 3,895 tests PASS** with four workers. The live
+graph then expanded to handwritten `src/` application modules; the architecture suite
+passes **10/10**, including zero unresolved local imports and zero runtime cycles. On
+the final harness run, the full suite passed **341 files / 3,896 tests**; Vitest logged
+one worker termination warning for `share-quote-bank.test.ts`, which passed isolated
+(**15/15**). Root typecheck and Convex API contract PASS. No application code changed.

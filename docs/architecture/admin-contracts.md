@@ -51,9 +51,32 @@ tournament_management or bracket_match; legacy editing and private attendance/RS
 detail require bracket_match. Shared guards preserve the bound session and actor.
 AdminSearch subscribes to tournament entities only for explicit Tournament Management
 or superadmin access. Revocation stops subscriptions; granted refresh preserves drafts.
+`scripts/architecture-contract.test.ts` also checks query-owner admission before
+Tournament Management subscriptions and exact backend grants for the audited Bracket
+APIs.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.
+
+## Import and file-size gates
+
+`scripts/architecture-contract.test.ts` parses import, export, literal dynamic import,
+and import-equals edges with the TypeScript parser, resolves local files through
+`tsconfig.json`, and excludes stylesheet/asset imports from code edges. It resolves
+local imports throughout handwritten `src/`; generated route targets are recognized
+but excluded from the runtime graph. Admin domain cross-imports require an exact entry
+in `admin-import-allowlist.json`, including edge kind and type-only status. New edges
+and stale allowances fail. Feature-to-route, route-to-route, and shared-admin-to-domain
+imports fail; type-only edges do not create runtime cycles.
+
+`admin-file-size-baseline.json` freezes each current handwritten file at or above
+800 lines with its responsibility and `UNFINISHED` status. Growth and stale records
+fail; an unrecorded 1,000-line file fails. New target overruns are reported, and
+existing debt remains visible until the owning module is decomposed. Route, feature
+module, and other source targets are 250, 500, and 700 lines. Generated route/API
+files, tests, two generated static datasets and test support have exact exclusions;
+`convex/schema.ts` remains separately reported as the canonical schema boundary.
+The same contract protects the four AdminSearch selectors and their sole TSX consumer.
 Player Badges route aliases compose one feature; independent manual/auto-award
 drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in
