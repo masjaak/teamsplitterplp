@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
 import { Badge } from "@/components/ui/badge";
@@ -357,7 +358,9 @@ export function TournamentDetailPage({
         </AdminShell>
       )}
     >
-      <TournamentDetailContent adminToken={adminToken} tournamentId={tournamentId} tab={tab} />
+      <AdminCapabilityGate capability="tournament_management">
+        <TournamentDetailContent adminToken={adminToken} tournamentId={tournamentId} tab={tab} />
+      </AdminCapabilityGate>
     </RouteErrorBoundary>
   );
 }

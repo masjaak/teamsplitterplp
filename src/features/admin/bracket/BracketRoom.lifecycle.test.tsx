@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   room: undefined as any, players: undefined as any, bracket: undefined as any,
   tournaments: undefined as any, queries: vi.fn(), shell: vi.fn(), bracketProps: vi.fn(),
-  label: vi.fn(), links: vi.fn(),
+  label: vi.fn(), links: vi.fn(), access: undefined as any,
 }));
 vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "bracket-token" }));
+vi.mock("@/lib/admin-session-lifecycle", () => ({ useAdminSessionLifecycle: () => ({ token: "bracket-token" }) }));
 vi.mock("@/lib/admin-session", () => ({ getAdminLabel: harness.label }));
 vi.mock("@/components/admin/AdminNav", () => ({ AdminShell: (props: { children: ReactNode }) => { harness.shell(props); return props.children; } }));
 vi.mock("@/components/admin/AdminLoginGate", () => ({ AdminLoginGate: () => null }));
@@ -26,6 +27,7 @@ vi.mock("@tanstack/react-router", async importOriginal => ({
 }));
 vi.mock("convex/react", () => ({ useQuery: (reference: unknown, args: unknown) => {
   const name = getFunctionName(reference as never); harness.queries(name, args);
+  if (name === "auth:getCurrentAdminAccess") return harness.access;
   if (name === "rooms:getRoomByCode") return harness.room;
   if (name === "players:listPlayersByRoom") return harness.players;
   if (name === "brackets:getBracketByRoom") return harness.bracket;
@@ -42,12 +44,27 @@ async function tick(ms: number) { await act(async () => { await vi.advanceTimers
 beforeEach(() => {
   vi.useFakeTimers(); vi.spyOn(Route, "useParams").mockReturnValue({ roomCode: "legacy-alpha" });
   harness.room = undefined; harness.players = undefined; harness.bracket = undefined; harness.tournaments = undefined;
+  harness.access = { role: "superadmin", status: "active", permissions: [] };
   for (const mock of [harness.queries, harness.shell, harness.bracketProps, harness.links]) mock.mockClear();
   harness.label.mockReset().mockReturnValue("Admin Alpha");
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("selected-room bracket lifetimes", () => {
+  it.each([undefined, null, { role: "admin", status: "active", permissions: ["hermes_ops"] }, { role: "admin", status: "pending", permissions: ["bracket_match"] }, { role: "admin", status: "disabled", permissions: ["bracket_match"] }])("does not mount room subscriptions before granted access %j", access => {
+    harness.access = access; render(<Page />);
+    expect(harness.queries.mock.calls.filter(([name]) => name !== "auth:getCurrentAdminAccess")).toEqual([]);
+    expect(harness.bracketProps).not.toHaveBeenCalled();
+  });
+  it("preserves ready child state across granted refresh and unmounts on revocation", () => {
+    harness.room = room(); harness.players = [player()]; harness.access = { role: "admin", status: "active", permissions: ["bracket_match"] };
+    const view = render(<Page />); fireEvent.click(screen.getByRole("button", { name: "Child draft 0" }));
+    harness.access = { ...harness.access }; view.rerender(<Page />); expect(screen.getByRole("button", { name: "Child draft 1" })).not.toBeNull();
+    harness.access = null; harness.queries.mockClear(); view.rerender(<Page />);
+    expect(harness.queries.mock.calls.filter(([name]) => name !== "auth:getCurrentAdminAccess")).toEqual([]); expect(screen.queryByText("Child draft 1")).toBeNull();
+    harness.access = { role: "admin", status: "active", permissions: ["bracket_match"] }; view.rerender(<Page />);
+    expect(screen.getByRole("button", { name: "Child draft 0" })).not.toBeNull();
+  });
   it("keeps the combined loading deadline while only one query resolves", async () => {
     const view = render(<Page />); expect(screen.getByText("Memuat data room…")).not.toBeNull();
     await tick(2999); harness.room = room(); view.rerender(<Page />); await tick(1);

@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";
@@ -52,12 +53,14 @@ export function RoomManagementPage({
   }
 
   return (
-    <RoomManagementContent
-      adminToken={adminToken}
-      selectedRoomKey={selectedRoomKey}
-      fromLegacy={fromLegacy}
-      onSelectRoom={onSelectRoom}
-    />
+    <AdminCapabilityGate capability="tournament_management">
+      <RoomManagementContent
+        adminToken={adminToken}
+        selectedRoomKey={selectedRoomKey}
+        fromLegacy={fromLegacy}
+        onSelectRoom={onSelectRoom}
+      />
+    </AdminCapabilityGate>
   );
 }
 

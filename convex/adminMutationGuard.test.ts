@@ -157,7 +157,7 @@ describe("convex/ admin mutations require requireAdmin gating", () => {
         const key = `${d.file}:${d.name}`;
         seen.add(key);
         if (PUBLIC_BY_DESIGN[key] !== undefined) continue;
-        if (!/\brequireAdmin\s*\(/.test(d.body) && !/\brequireAdminCapability\s*\(/.test(d.body)) {
+        if (!/\brequireAdmin\s*\(/.test(d.body) && !/\brequireAdminCapability\s*\(/.test(d.body) && !/\brequireAdminAnyCapability\s*\(/.test(d.body)) {
           offenders.push({ file: d.file, name: d.name, line: d.startLine });
         }
       }

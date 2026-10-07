@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdmin, requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import {
   createBracketFromGeneratedTeamsImpl,
@@ -99,7 +99,7 @@ export const createBracketFromGeneratedTeams = mutation({
       replaceExisting,
     },
   ) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return createBracketFromGeneratedTeamsImpl(ctx, { roomCode, title, teamNames, bracketMode, tournamentFormat, creationMode, replaceExisting });
   },
 });
@@ -107,7 +107,7 @@ export const createBracketFromGeneratedTeams = mutation({
 export const resetBracket = mutation({
   args: { adminToken: v.string(), roomCode: v.string() },
   handler: async (ctx, { adminToken, roomCode }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminAnyCapability(ctx, adminToken, ["tournament_management", "bracket_match"]);
     return resetBracketImpl(ctx, { roomCode });
   },
 });
@@ -126,7 +126,7 @@ export const updateMatchResult = mutation({
     winnerTeamName: v.string(),
   },
   handler: async (ctx, { adminToken, matchId, teamAScore, teamBScore, winnerTeamName }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return updateMatchResultImpl(ctx, { matchId, teamAScore, teamBScore, winnerTeamName });
   },
 });
@@ -134,7 +134,7 @@ export const updateMatchResult = mutation({
 export const resetMatchResult = mutation({
   args: { adminToken: v.string(), matchId: v.id("bracketMatches") },
   handler: async (ctx, { adminToken, matchId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return resetMatchResultImpl(ctx, { matchId });
   },
 });
@@ -163,7 +163,7 @@ export const setMatchTimesBulk = mutation({
     ),
   },
   handler: async (ctx, { adminToken, items }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return setMatchTimesBulkImpl(ctx, { items });
   },
 });
@@ -179,7 +179,7 @@ export const setMatchTime = mutation({
     matchTime: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, matchId, matchTime }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return setMatchTimeImpl(ctx, { matchId, matchTime });
   },
 });
@@ -191,7 +191,7 @@ export const setMatchMvp = mutation({
     mvpPlayerId: v.optional(v.id("players")),
   },
   handler: async (ctx, { adminToken, matchId, mvpPlayerId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return setMatchMvpImpl(ctx, { matchId, mvpPlayerId });
   },
 });
@@ -246,7 +246,7 @@ export const createTournamentStructure = mutation({
       replaceExisting,
     },
   ) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return createTournamentStructureImpl(ctx, { roomCode, title, teamCount, bracketMode, tournamentFormat, creationMode, replaceExisting });
   },
 });
@@ -259,7 +259,7 @@ export const assignTeamToSlot = mutation({
     teamName: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, matchId, slot, teamName }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return assignTeamToSlotImpl(ctx, { matchId, slot, teamName });
   },
 });
@@ -272,7 +272,7 @@ export const autoAssignTeams = mutation({
     mode: v.optional(v.string()), // "random" | "seeded"
   },
   handler: async (ctx, { adminToken, roomCode, teamNames, mode }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return autoAssignTeamsImpl(ctx, { roomCode, teamNames, mode });
   },
 });
@@ -280,7 +280,7 @@ export const autoAssignTeams = mutation({
 export const startTournament = mutation({
   args: { adminToken: v.string(), roomCode: v.string() },
   handler: async (ctx, { adminToken, roomCode }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     return startTournamentImpl(ctx, { roomCode });
   },
 });

@@ -1058,3 +1058,42 @@ mobile 0.000%. Stable routes (29) PASS. Route smoke retains only the four establ
 Clerk localhost callback/launch failures; other covered routes PASS. React review
 confirms unchanged hook order, conditional children and direct imports. Exact moved
 body and diff review PASS. Visual baseline unchanged; no deployment/production write.
+
+## Bracket capability parity — 2026-10-07
+
+Baseline HEAD: 153b1afdbfa67dcc13eef583a8de2ab7f04c5c1e. Runtime RED: **35 denied
+API cases fail / 5 admitted workflows PASS** on the original guards; unrelated
+admins can read private attendance/RSVP and invoke legacy/canonical operations.
+Mounted RED: **18 access/search cases fail / 23 original cases PASS**. Shared-helper
+RED precedes implementation; corrected table fixture arrays retain proper capability
+lists rather than Vitest positional expansion. No existing assertion removed.
+
+Twenty-one proven boundaries now enforce seven shared builder/reset OR policies and
+14 bracket-only edit/detail policies. Existing single-capability guard delegates to
+the same bound-session OR implementation, preserving its return/errors. Empty grants
+fail closed. Public/member aggregates/boards/jobs and two UNKNOWN operator functions
+retain their guards. Bracket routes gate before subscriptions; granted refresh preserves
+selection/child drafts, revocation unmounts, regrant resets. Search requires explicit
+Tournament Management/superadmin admission and preserves encoded destinations.
+
+Capability checkpoint focused **8 files / 131 tests PASS**; full then **339 files /
+3,879 tests PASS**.
+AST comparison: **21 changed guards**, **621 unchanged body statements**, all registered
+names/kinds/validators unchanged. No business, schema, snapshot, schedule, production
+or deployment change.
+
+Follow-up query-admission audit found Tournament Management list, room-management and
+detail query owners mounted before their feature capability resolved. Each now gates
+the query-owning child at `tournament_management`; mounted tests prove unresolved and
+unrelated access starts no domain subscription, and a grant starts it. Shared room
+counts remain on their existing public query because `/jadwal` also consumes them.
+Focused **8 files / 110 tests PASS**. The unconstrained full run had seven 5-second
+timeouts in six files under parallel load; the six affected files passed alone
+(101/101), then the full suite passed with bounded parallelism: **340 files / 3,886
+tests PASS** (`--maxWorkers=4`). Root typecheck/API contract and Convex TypeScript PASS.
+Production build and 183-file public artifact PASS. Public visuals: direct baseline
+desktop 0.045%, mobile 0.000%; the clean Hermes isolation rerun exited 0 (desktop
+0.251%, below the 0.500% contract; mobile 0.000%), all six responsive widths PASS.
+Stable route files (29) PASS. Route smoke has only the four existing Clerk localhost
+origin failures for auth-callback/app-launch; every other covered route passes.
+No deployment or production write.

@@ -20,9 +20,11 @@ export function AdminSearch({
   const navigate = useNavigate();
   const adminToken = useHydratedAdminToken();
   const normalizedQuery = query.trim().toLowerCase();
+  const canManageTournaments =
+    myCapabilities === "all" || myCapabilities?.includes("tournament_management") === true;
   const tournaments = useQuery(
     anyApi.tournaments.list,
-    enabled && adminToken && normalizedQuery.length >= 2 ? { adminToken } : "skip",
+    enabled && canManageTournaments && adminToken && normalizedQuery.length >= 2 ? { adminToken } : "skip",
   ) as
     | Array<{
         _id: string;
@@ -32,10 +34,6 @@ export function AdminSearch({
     | undefined;
   const results = useMemo(() => {
     const searchableGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);
-    const canManageTournaments =
-      myCapabilities === "all" ||
-      myCapabilities === null ||
-      myCapabilities?.includes("tournament_management") === true;
     const menuResults = [
       ...searchableGroups
         .flatMap((group) => group.items)
@@ -93,7 +91,7 @@ export function AdminSearch({
           entries.findIndex((candidate) => candidate.href === entry.href) === index,
       )
       .slice(0, 8);
-  }, [myCapabilities, normalizedQuery, selectedRoomCode, tournaments]);
+  }, [canManageTournaments, myCapabilities, normalizedQuery, selectedRoomCode, tournaments]);
 
   return (
     <div className="admin-header-search relative w-full md:w-[320px]">

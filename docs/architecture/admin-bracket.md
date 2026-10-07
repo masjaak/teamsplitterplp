@@ -38,10 +38,10 @@ the explicit no-op and mounted regression are the current behavior contract.
 
 Navigation assigns `bracket_match` to canonical Bracket Match and selected-room routes.
 Canonical tournament operations are also used by Tournament Management; capability
-ownership must be proven before changing shared APIs. Legacy registered operations
-currently use generic admin guards. Architecture extraction does not change that
-policy. The section matrix retains ACTIVE_PARTIAL until remaining permission and
-canonical frontend/backend decomposition checkpoints are verified.
+ownership is enforced by the shared guard policy below. Architecture extractions
+preserve guards; the separate authorization checkpoint establishes the stronger policy.
+The section matrix retains ACTIVE_PARTIAL until canonical backend decomposition and
+authenticated production proof are complete.
 
 Tests: `BracketAdminSection.lifecycle.test.tsx`, competition architecture checks,
 bracket pairing/builder/swap guards, schedule, MVP and public bracket helpers.
@@ -77,8 +77,8 @@ are not runtime proof. Mounted tests separately exercise the real preview failur
 banner and Refresh Preview action. Negative source checks inspect all four canonical
 owners so moving a forbidden operation cannot make an assertion pass accidentally.
 All hook ordering, keys, conditional mounts, markup/classes/copy, API calls and
-permission behavior remain unchanged. Capability subscription admission and backend
-shared-operation ownership require their own runtime regression checkpoint.
+permission behavior remain unchanged in architecture commits. The separate authorization
+checkpoint below protects subscription admission and shared-operation ownership.
 
 ## Selected-room composition
 
@@ -100,7 +100,45 @@ imports the route. RSVP, attendance and bracket children keep their order and id
 
 Mounted `BracketRoom.lifecycle.test.tsx` captures these original behaviors before
 movement. Architecture checks prohibit route-owned data/derivation and feature-to-route
-imports. Capability admission remains a separate checkpoint.
+imports. Capability admission is protected by the separate checkpoint below.
+
+## Capability parity checkpoint
+
+Both route boundaries use the existing queryless `AdminCapabilityGate` before domain
+queries mount, inside `RouteErrorBoundary`. The state owner remains above the existing
+session-revision-keyed AdminShell; moving that shell above selection would reset drafts
+on ordinary access/session refresh. Granted readback preserves state; denied access
+unmounts it and regrant starts a fresh workflow.
+
+| Ownership | Private APIs |
+| --- | --- |
+| tournament_management OR bracket_match | tournaments.list/getAdmin/previewStage/applyStage/publishStage/startStage; brackets.resetBracket |
+| bracket_match | 10 active legacy create/result/reset/schedule/MVP/builder mutations; attendance.getRoomAttendance/adminMarkAttendance/clearAttendance; tournamentResponses.listResponsesForRoom |
+| Unchanged UNKNOWN operations | brackets.swapMatchTeam; tournaments.listTournamentBracketsForRoom |
+
+Reset is shared because Tournament Legacy Tools uses it through `resetTeamsForRoom`.
+The BracketSection export from that page is a compatibility reexport, not an inline
+bracket editor. Public/member boards, aggregate attendance/RSVP counts, own member
+operations and reminder/Hermes internals retain their trust boundaries.
+
+`requireAdminAnyCapability` validates the bound session once, checks its exact access
+row, evaluates explicit OR grants and returns the original access/session shape.
+Empty capability lists fail closed, including superadmin. Single-capability messages
+and invalid/expired/pending/disabled/detached/duplicate-access error codes remain intact.
+No catch-and-retry guard path or different-admin fallback exists.
+
+AdminSearch gates its subscription and tournament entities by explicit Tournament
+Management/superadmin capabilities. The canonical access resolver never produces null
+effective capabilities; null search input no longer grants private entity access.
+Unrelated or bracket-only navigation search keeps its menu ownership rules.
+
+Tests: `bracketAccess.integration.test.ts` covers 35 denied API invocations with table/
+scheduler equality, four invalid-session states, shared workflows for each grant and
+superadmin, canonical actors and legacy/detail/public-count persistence.
+`adminAnyCapability.integration.test.ts` covers grant/session/error compatibility.
+Mounted bracket and search fixtures cover loading/denial, grant refresh, revocation,
+regrant, draft preservation and encoded navigation. Registration kinds, names and
+validators remain unchanged; only the 21 proven boundary guards change.
 
 ## Legacy backend facade
 

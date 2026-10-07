@@ -11,7 +11,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { isEligibleMemberProfile, requireVerifiedMember } from "./authz";
 import { deriveCheckInStatus } from "../src/lib/attendance-state";
 import { toAdminAttendanceRow } from "./dataStrip";
@@ -45,7 +45,7 @@ export const getMyAttendance = query({
 export const getRoomAttendance = query({
   args: { adminToken: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { adminToken, roomId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     const rows = await ctx.db
       .query("matchAttendance")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
@@ -160,7 +160,7 @@ export const adminMarkAttendance = mutation({
     notedBy: v.optional(v.string()),
   },
   handler: async (ctx, { adminToken, clerkUserId, roomId, status, notes, notedBy }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
 
     const room = await ctx.db.get(roomId);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
@@ -207,7 +207,7 @@ export const clearAttendance = mutation({
     roomId: v.id("rooms"),
   },
   handler: async (ctx, { adminToken, clerkUserId, roomId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     const existing = await ctx.db
       .query("matchAttendance")
       .withIndex("by_clerkUserId_roomId", (q) =>

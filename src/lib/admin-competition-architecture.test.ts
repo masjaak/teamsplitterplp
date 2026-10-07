@@ -3,6 +3,55 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS } from "./admin-nav";
 
 describe("admin competition architecture", () => {
+  it("admits Tournament Management query owners only after its capability gate", () => {
+    for (const [name, content] of [
+      ["TournamentListPage", "TournamentListContent"],
+      ["RoomManagementPage", "RoomManagementContent"],
+      ["TournamentDetailPage", "TournamentDetailContent"],
+    ]) {
+      const source = readFileSync(`src/features/admin/tournaments/${name}.tsx`, "utf8");
+      expect(source, name).toContain('from "@/features/admin/shared/shell/AdminCapabilityGate"');
+      const gate = source.indexOf('<AdminCapabilityGate capability="tournament_management">');
+      const queryOwner = source.indexOf(`<${content}`, gate);
+      expect(gate, `${name} capability gate`).toBeGreaterThanOrEqual(0);
+      expect(queryOwner, `${name} query owner`).toBeGreaterThan(gate);
+    }
+  });
+
+  it("admits bracket domain subscriptions only after its canonical capability gate", () => {
+    for (const name of ["admin_.bracket-match", "admin_.bracket.$roomCode"]) {
+      const source = readFileSync(`src/routes/${name}.tsx`, "utf8");
+      expect(source).toContain('from "@/features/admin/shared/shell/AdminCapabilityGate"');
+      expect(source).toContain('<AdminCapabilityGate capability="bracket_match">');
+      expect(source).toContain("<RouteErrorBoundary>");
+    }
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/bracket-match"))
+      .toMatchObject({ capability: "bracket_match" });
+  });
+
+  it("keeps shared and bracket-only guards at every proven private registration", () => {
+    const registration = (file: string, name: string) => {
+      const source = readFileSync(`convex/${file}.ts`, "utf8");
+      expect(source).toContain(`export const ${name} =`);
+      return source.split(`export const ${name} =`)[1].split("export const ")[0];
+    };
+    for (const [file, names] of [
+      ["tournaments", ["list", "getAdmin", "previewStage", "applyStage", "publishStage", "startStage"]],
+      ["brackets", ["resetBracket"]],
+    ] as const) for (const name of names) {
+      expect(registration(file, name), `${file}.${name}`).toMatch(/await requireAdminAnyCapability\(ctx, (?:args\.)?adminToken, \["tournament_management", "bracket_match"\]\)/);
+    }
+    for (const [file, names] of [
+      ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
+      ["attendance", ["getRoomAttendance", "adminMarkAttendance", "clearAttendance"]],
+      ["tournamentResponses", ["listResponsesForRoom"]],
+    ] as const) for (const name of names) {
+      expect(registration(file, name), `${file}.${name}`).toContain('await requireAdminCapability(ctx, adminToken, "bracket_match")');
+    }
+    expect(registration("brackets", "swapMatchTeam")).toContain("await requireAdmin(ctx, adminToken)");
+    expect(registration("tournaments", "listTournamentBracketsForRoom")).toContain("await requireAdmin(ctx, args.adminToken)");
+  });
+
   it("composes selected-room Bracket Match from a bounded domain owner", () => {
     const route = readFileSync("src/routes/admin_.bracket.$roomCode.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);

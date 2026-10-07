@@ -45,6 +45,12 @@ distinct owners. Preserve preview cancellation, revision/token usage, source res
 stage-switch clearing and partial publication recovery as specified in admin-bracket.md.
 Selected-room Bracket Match receives the route code explicitly; its bounded domain
 owner retains combined loading, indexed subscriptions, child state and mount-time actor.
+Bracket routes admit domain subscriptions only after bracket_match resolves. Shared
+tournament list/detail/preview/apply/publish/start and legacy reset accept either
+tournament_management or bracket_match; legacy editing and private attendance/RSVP
+detail require bracket_match. Shared guards preserve the bound session and actor.
+AdminSearch subscribes to tournament entities only for explicit Tournament Management
+or superadmin access. Revocation stops subscriptions; granted refresh preserves drafts.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.

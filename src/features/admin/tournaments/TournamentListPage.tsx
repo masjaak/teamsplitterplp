@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,11 @@ export function TournamentListPage() {
       />
     );
   }
-  return <TournamentListContent adminToken={adminToken} />;
+  return (
+    <AdminCapabilityGate capability="tournament_management">
+      <TournamentListContent adminToken={adminToken} />
+    </AdminCapabilityGate>
+  );
 }
 
 function TournamentListContent({ adminToken }: { adminToken: string }) {

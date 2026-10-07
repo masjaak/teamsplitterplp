@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdmin, requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import {
   resolveTournamentParticipantIdentity,
@@ -812,7 +812,7 @@ async function publicProjection(ctx: DbCtx, tournament: any) {
 export const list = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournaments = await ctx.db.query("tournaments").collect();
     const rows = await Promise.all(
       tournaments.map(async (tournament) => {
@@ -911,7 +911,7 @@ export const roomOptions = query({
 export const getAdmin = query({
   args: { adminToken: v.string(), tournamentId: v.id("tournaments") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournament = await getTournament(ctx, args.tournamentId);
     const room: any = await ctx.db.get(tournament.roomId);
     if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
@@ -2197,7 +2197,7 @@ export const previewStage = query({
     expectedRevision: v.number(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournament = await getTournament(ctx, args.tournamentId);
     if (tournament.revision !== args.expectedRevision) {
       throw new ConvexError("Preview stale. Muat ulang konfigurasi terbaru.");
@@ -2400,7 +2400,7 @@ export const applyStage = mutation({
     previewToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournament = await getTournament(ctx, args.tournamentId);
     const stage = await ctx.db.get(args.stageId);
     if (!stage || stage.tournamentId !== tournament._id) {
@@ -2624,7 +2624,7 @@ export const startStage = mutation({
     stageId: v.id("tournamentStages"),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournament = await getTournament(ctx, args.tournamentId);
     if (tournament.status !== "ongoing") throw new ConvexError("Tournament belum berjalan.");
     const stage = await ctx.db.get(args.stageId);
@@ -3247,7 +3247,7 @@ export const publishStage = mutation({
     expectedRevision: v.number(),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
     const tournament = await getTournament(ctx, args.tournamentId);
     if (tournament.revision !== args.expectedRevision) {
       throw new ConvexError("Tournament sudah diubah pihak lain. Muat ulang.");

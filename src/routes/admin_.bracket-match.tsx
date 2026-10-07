@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { getAdminToken } from "@/lib/admin-auth";
 import { BracketMatchContent } from "@/features/admin/bracket/BracketMatchSection";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 
 export const Route = createFileRoute("/admin_/bracket-match")({
   head: () => ({ meta: [{ title: "Bracket Match — Admin" }] }),
@@ -21,5 +23,9 @@ function AdminBracketMatchRoute() {
   }, []);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Bracket Match" onUnlock={() => setUnlocked(true)} />;
-  return <BracketMatchContent />;
+  return (
+    <RouteErrorBoundary>
+      <AdminCapabilityGate capability="bracket_match"><BracketMatchContent /></AdminCapabilityGate>
+    </RouteErrorBoundary>
+  );
 }

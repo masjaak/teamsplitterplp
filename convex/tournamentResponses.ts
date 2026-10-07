@@ -15,7 +15,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { requireVerifiedMember } from "./authz";
 import { toAdminTournamentResponseRow } from "./dataStrip";
 
@@ -66,7 +66,7 @@ export const summarizeResponses = query({
 export const listResponsesForRoom = query({
   args: { adminToken: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { adminToken, roomId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "bracket_match");
     const rows = await ctx.db
       .query("tournamentResponses")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))

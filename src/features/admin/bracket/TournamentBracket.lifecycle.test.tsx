@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   rows: [] as any[], details: {} as Record<string, any>, brackets: {} as Record<string, any>,
   queries: vi.fn(), preview: vi.fn(), apply: vi.fn(), publish: vi.fn(), start: vi.fn(),
-  success: vi.fn(), board: vi.fn(),
+  success: vi.fn(), board: vi.fn(), access: undefined as any,
 }));
 vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "bracket-admin-token" }));
+vi.mock("@/lib/admin-session-lifecycle", () => ({ useAdminSessionLifecycle: () => ({ token: "bracket-admin-token" }) }));
 vi.mock("@/components/admin/AdminNav", () => ({ AdminShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/admin/AdminLoginGate", () => ({ AdminLoginGate: () => null }));
 vi.mock("@tanstack/react-router", async importOriginal => ({
@@ -19,6 +20,7 @@ vi.mock("@tanstack/react-router", async importOriginal => ({
 vi.mock("convex/react", () => ({ useQuery: (reference: unknown, args: any) => {
   const name = getFunctionName(reference as never); harness.queries(name, args);
   if (args === "skip") return undefined;
+  if (name === "auth:getCurrentAdminAccess") return harness.access;
   if (name === "tournaments:list") return harness.rows;
   if (name === "rooms:listRooms") return [{ _id: "r-a", roomCode: "legacy-alpha", title: "Legacy Alpha", status: "open", createdAt: 1 }];
   if (name === "tournaments:getAdmin") return harness.details[args.tournamentId];
@@ -57,13 +59,28 @@ function source(value: string) { fireEvent.change(screen.getByRole("combobox", {
 async function tick(time = 300) { await act(async () => { await vi.advanceTimersByTimeAsync(time); }); }
 async function settle() { await act(async () => { await Promise.resolve(); }); }
 beforeEach(() => {
-  vi.useFakeTimers(); setup(); harness.queries.mockClear(); harness.board.mockClear(); harness.success.mockReset();
+  vi.useFakeTimers(); setup(); harness.access = { role: "superadmin", status: "active", permissions: [] }; harness.queries.mockClear(); harness.board.mockClear(); harness.success.mockReset();
   harness.preview.mockReset().mockResolvedValue(preview());
   for (const mock of [harness.apply, harness.publish, harness.start]) mock.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Canonical tournament bracket lifetimes", () => {
+  it.each([undefined, null, { role: "admin", status: "active", permissions: ["hermes_ops"] }, { role: "admin", status: "pending", permissions: ["bracket_match"] }, { role: "admin", status: "disabled", permissions: ["bracket_match"] }])("does not mount domain subscriptions before granted access %j", access => {
+    harness.access = access; render(<Page />);
+    expect(harness.queries.mock.calls.filter(([name]) => name !== "auth:getCurrentAdminAccess")).toEqual([]);
+  });
+  it("retains selection through granted refresh and resets only after revocation", async () => {
+    harness.access = { role: "admin", status: "active", permissions: ["bracket_match"] };
+    const view = render(<Page />); selectAlpha(); await tick();
+    harness.access = { ...harness.access }; view.rerender(<Page />);
+    expect(screen.getByText("⚠ preview-marker-a")).not.toBeNull();
+    harness.access = { role: "admin", status: "disabled", permissions: ["bracket_match"] }; harness.queries.mockClear(); view.rerender(<Page />);
+    expect(screen.queryByText("⚠ preview-marker-a")).toBeNull();
+    expect(harness.queries.mock.calls.filter(([name]) => name !== "auth:getCurrentAdminAccess")).toEqual([]);
+    harness.access = { role: "admin", status: "active", permissions: ["bracket_match"] }; view.rerender(<Page />);
+    expect(screen.queryByText("⚠ preview-marker-a")).toBeNull(); expect(harness.queries).toHaveBeenCalledWith("tournaments:getAdmin", "skip");
+  });
   it("opens read-only and debounces preview with canonical selected IDs", async () => {
     render(<Page />);
     expect(harness.queries).toHaveBeenCalledWith("tournaments:getAdmin", "skip");

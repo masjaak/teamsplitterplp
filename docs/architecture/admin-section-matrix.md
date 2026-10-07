@@ -10,9 +10,9 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 | Database Member | ACTIVE_PARTIAL | `/admin/database-member` | None | `src/features/admin/member-database/DatabaseMemberPanel.tsx` | member_database | TOKEN + shared route gate; member_database backend | memberDatabase,memberDatabaseAdmin,memberLink | memberDatabaseRows,memberImports,memberClaims,memberDatabaseAuditLogs,profiles | memberDatabaseAdminFlow/route/UI | UNKNOWN |
 | Verifikasi Member | ACTIVE_PARTIAL | `/admin/member-verification` | None | `src/features/admin/member-verification/MemberVerificationAdminSection.tsx` | member_review | TOKEN; all active APIs member_review; 8 uncalled ADMIN compatibility APIs UNKNOWN | profiles,communityInviteCampaigns,communityInviteJoinClaims | profiles,profileUpdateRequests,notificationCampaigns,notificationCampaignRecipients,communityInviteAuditLogs,communityInviteJoinClaims,communityInviteJoinClaimAuditLogs,notifications | verification reactive/lifecycle/buckets/invitation/capability persistence | UNKNOWN |
 | Player Badges | ACTIVE_PARTIAL | `/admin/player-badges` | /admin/badges | `src/features/admin/player-badges/BadgeManagement.tsx` | player_badges | TOKEN; capability writes/public reads | player_badges | playerBadges,players,profiles,rooms,brackets | mounted badge lifecycle/architecture/award/auth/route smoke | UNKNOWN |
-| Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | TOKEN; mixed capability/ADMIN backend | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
+| Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | Capability gate before list/room/detail query owners; shared tournament APIs admit tournament_management OR bracket_match | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | mounted query admission, tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
 | Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/features/admin/teams/TeamManagementSection.tsx` | team_management | TOKEN; team_management toggle/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
-| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/features/admin/bracket/BracketMatchSection.tsx` | bracket_match | TOKEN; mixed capability/ADMIN backend | tournaments,brackets,attendance,tournamentResponses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | mounted canonical/legacy lifecycle, architecture, pairing/runtime/bracket/schedule | UNKNOWN |
+| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/features/admin/bracket/BracketMatchSection.tsx` | bracket_match | CAP; bracket_match/private, shared builder/reset OR tournament_management | tournaments,brackets,attendance,tournamentResponses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | mounted admission/lifecycle, persisted access, architecture, pairing/runtime/bracket/schedule | UNKNOWN |
 | Announcements | ACTIVE_PARTIAL | `/admin/announcements` | None | `src/features/admin/announcements/AnnouncementsPanel.tsx` | announcements | TOKEN + SHELL; announcements on feature APIs + send internal | push,pushActions,notifications | pushAnnouncements,pushSubscriptions,profiles,userNotifications,notificationDeliveries,announcementDeliveries | notification/push/action | UNKNOWN |
 | Review Approval | ACTIVE_PARTIAL | `/admin/review-approval` | None | `src/features/admin/review-approval/ReviewApprovalPanel.tsx` + `useReviewApproval.ts` | review_approval | TOKEN + SHELL; review_approval on all six private APIs | publicReviews | publicReviews,profiles | public review/admin sync/UI | UNKNOWN |
 | Merch Management | ACTIVE_PARTIAL | `/admin/merch` | None | `src/features/admin/merch/MerchAdminSection.tsx` + focused workflow owners | merch | TOKEN; merch capability for active callers | merch,merchVariants,merchOrders | merchProducts,merchProductImages,merchProductVariants,merchSettings,merchOrders,merchOrderItems,merchOrderEvents | mounted editor lifetimes/merch/orders/variants/catalog/cart | UNKNOWN |
@@ -130,8 +130,9 @@ readback cases preserve normalization and identity; no schema or data migration.
 `TournamentBracketPanel` (649-line complex builder orchestration),
 `TournamentBracketBoard` (200-line stateless projection) → reactive selection/detail/
 published-bracket state → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket,
-tournaments.getAdmin; previewStage/applyStage/publishStage/startStage → TOKEN; mixed
-capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts,
+tournaments.getAdmin; previewStage/applyStage/publishStage/startStage → CAP bracket_match;
+shared list/detail/builder/reset OR tournament_management; legacy edit/private detail
+bracket_match → convex/tournaments.ts, convex/brackets.ts,
 convex/attendance.ts, convex/tournamentResponses.ts → tournaments,participants,stages,
 matches,brackets,bracketMatches,rooms,players.
 
@@ -142,7 +143,7 @@ remain unchanged. Mounted lifetime coverage and competition architecture checks 
 draft/schedule/view behavior. Selected-room route (26 lines) composes
 `bracket/BracketRoomShell` (153): four reactive queries, combined loading deadline,
 real roster adapters/derivation, RSVP/attendance/bracket children and exact-room links.
-Canonical tournament backend decomposition and capability verification remain unfinished.
+Canonical tournament backend decomposition and authenticated production proof remain unfinished.
 
 Legacy `convex/brackets.ts` is a 286-line facade over six bounded internal owners:
 policy (39), graph (277), lifecycle (161), builder (356), public queries (61), match

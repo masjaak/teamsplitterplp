@@ -211,7 +211,19 @@ export async function requireAdminCapability(
     adminId?: Id<"admins">;
   };
 }> {
+  return requireAdminAnyCapability(ctx, adminToken, [capability]);
+}
+
+/** Shared workflows admit any explicit grant without retrying session failures. */
+export async function requireAdminAnyCapability(
+  ctx: any,
+  adminToken: string | undefined,
+  capabilities: readonly string[],
+): Promise<Awaited<ReturnType<typeof requireAdminCapability>>> {
   const session = await requireAdmin(ctx, adminToken);
+  if (capabilities.length === 0) {
+    throw new ConvexError("Kapabilitas admin wajib ditentukan.");
+  }
   if (!session.adminId) {
     throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
@@ -234,14 +246,14 @@ export async function requireAdminCapability(
   if (accessRows.length !== 1 || !access) {
     throw adminSessionError(ADMIN_SESSION_INVALID_CODE);
   }
-  const verdict = resolveAdminAccess({
+  const allowed = capabilities.some(capability => resolveAdminAccess({
     role: access.role,
     status: access.status,
     permissions: access.permissions,
     requestedCapability: capability,
-  });
-  if (!verdict.allowed) {
-    throw new ConvexError(verdict.reason);
+  }).allowed);
+  if (!allowed) {
+    throw new ConvexError(`Tidak memiliki izin ${capabilities.map(capability => `'${capability}'`).join(" atau ")}.`);
   }
   return { ...access, session };
 }
