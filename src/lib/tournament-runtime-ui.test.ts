@@ -101,18 +101,18 @@ describe("tournament runtime UI contract", () => {
   });
 
   it("shows the server-owned reason for disabled score controls", () => {
-    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    expect(detail).toContain("match.scoreCapability.canEditScore");
-    expect(detail).toContain("match.scoreCapability.reason");
-    expect(detail).toContain("Mulai tournament terlebih dahulu untuk mengisi score.");
+    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+    expect(matches).toContain("match.scoreCapability.canEditScore");
+    expect(matches).toContain("match.scoreCapability.reason");
+    expect(matches).toContain("Mulai tournament terlebih dahulu untuk mengisi score.");
   });
 
   it("exposes direct correction controls for finished matches", () => {
-    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    expect(detail).toContain("correctTournamentMatchResult");
-    expect(detail).toContain("Edit Hasil");
-    expect(detail).toContain("Simpan Perubahan");
-    expect(detail).toContain("Batal");
-    expect(detail).not.toContain("Match selesai hanya dapat diubah melalui koreksi hasil.");
+    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+    expect(matches).toContain("correctTournamentMatchResult");
+    expect(matches).toContain("Edit Hasil");
+    expect(matches).toContain("Simpan Perubahan");
+    expect(matches).toContain("Batal");
+    expect(matches).not.toContain("Match selesai hanya dapat diubah melalui koreksi hasil.");
   });
 });

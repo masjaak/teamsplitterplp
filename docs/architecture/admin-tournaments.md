@@ -17,11 +17,11 @@ specific authenticated production smoke is recorded. Its canonical capability is
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; read-only and mutation workflows belong under its domain
-`tabs/` and supporting components. The first three extractions moved Overview,
-Activity/recovery, and Settings/destructive actions into tab owners, with shared DTO,
-label, field, and clipboard helpers under `model/`, `components/`, and `adapters/`.
-These are bounded checkpoints, not completion: `TournamentDetailPage.tsx` remains over
-2,500 lines.
+`tabs/` and supporting components. Four checkpoints moved Overview, Activity/recovery,
+Settings/destructive actions, and Matches/standings/score scheduling into tab owners,
+with shared DTO, label, field, and clipboard helpers under `model/`, `components/`, and
+`adapters/`. These are bounded checkpoints, not completion:
+`TournamentDetailPage.tsx` remains over 2,100 lines.
 
 ## Dependency map
 
@@ -93,6 +93,8 @@ Confirmed behavior findings for a later business-rule batch:
 - The current room projection chooses only the newest non-archived tournament and can
   include completed state; Profile has no tournament projection.
 - The new `listMemberPickerOptions` query collects all profiles before limiting options.
+- The detail standings table renders the losses value twice before points, despite one
+  Losses column. Keep this display correction out of the architecture movement.
 
 These items do not belong in an architecture-only extraction. Resolve them through
 separate behavior changes with focused regression tests.

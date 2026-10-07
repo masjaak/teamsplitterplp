@@ -192,4 +192,21 @@ describe("admin competition architecture", () => {
     expect(settings).not.toContain("@/routes/");
     expect(settings).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
   });
+
+  it("keeps match scores, scheduling, and standings in a bounded workflow owner", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+
+    expect(detail).toContain('from "./tabs/TournamentMatchesTab"');
+    expect(detail).toContain("<TournamentMatchesTab data={data} />");
+    expect(detail).not.toMatch(/function (?:MatchesTab|MatchCard|StandingsTable)\s*\(/);
+    expect(matches).toContain("export function TournamentMatchesTab");
+    expect(matches.split("\n").length).toBeLessThanOrEqual(500);
+    expect(matches).toContain("setTournamentMatchSchedule");
+    expect(matches).toContain("correctTournamentMatchResult");
+    expect(matches).toContain("StandingsTable");
+    expect(matches).toContain("scoreCapability");
+    expect(matches).not.toContain("@/routes/");
+    expect(matches).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
+  });
 });

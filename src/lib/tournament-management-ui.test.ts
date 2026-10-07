@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
 const settings = read("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx");
+const matches = read("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx");
 const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
 
 describe("dedicated Tournament Management information architecture", () => {
@@ -46,15 +47,15 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("Generate Team");
     expect(detail).toContain("Review Team");
     expect(detail).not.toContain("Buka Legacy Team Setup");
-    expect(detail).toContain("Round {round}");
+    expect(matches).toContain("Round {round}");
     expect(settings).toContain("Hapus Permanen");
     expect(settings).toContain("previewPermanentDelete");
   });
 
   it("renders grouped Round Robin hierarchy and connected final-stage settings", () => {
-    expect(detail).toContain("const groupNames = [");
-    expect(detail).toContain("function StandingsTable");
-    expect(detail).toContain('{group ? `Group ${group}` : "Round Robin"}');
+    expect(matches).toContain("const groupNames = [");
+    expect(matches).toContain("function StandingsTable");
+    expect(matches).toContain('{group ? `Group ${group}` : "Round Robin"}');
     expect(detail).toContain("Ukuran Final Stage");
     expect(detail).toContain("finalStageSize");
     expect(detail).toContain("balancedGroups");
