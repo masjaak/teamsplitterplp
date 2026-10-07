@@ -11,7 +11,7 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 | Verifikasi Member | ACTIVE_PARTIAL | `/admin/member-verification` | None | `src/features/admin/member-verification/MemberVerificationAdminSection.tsx` | member_review | TOKEN; all active APIs member_review; 8 uncalled ADMIN compatibility APIs UNKNOWN | profiles,communityInviteCampaigns,communityInviteJoinClaims | profiles,profileUpdateRequests,notificationCampaigns,notificationCampaignRecipients,communityInviteAuditLogs,communityInviteJoinClaims,communityInviteJoinClaimAuditLogs,notifications | verification reactive/lifecycle/buckets/invitation/capability persistence | UNKNOWN |
 | Player Badges | ACTIVE_PARTIAL | `/admin/player-badges` | /admin/badges | `src/features/admin/player-badges/PlayerBadgesAdminPage.tsx` + `BadgeManagement.tsx` | player_badges | TOKEN; player_badges capability writes/public reads | player_badges | playerBadges,players,profiles,rooms,brackets | mounted badge lifecycle/architecture/award/auth/route smoke | UNKNOWN |
 | Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | Capability gate before list/room/detail query owners; shared tournament APIs admit tournament_management OR bracket_match | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | mounted query admission, tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
-| Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/features/admin/teams/TeamManagementSection.tsx` | team_management | TOKEN; team_management toggle/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
+| Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/features/admin/teams/TeamManagementAdminPage.tsx` + `TeamManagementSection.tsx` | team_management | TOKEN; team_management toggle/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
 | Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/features/admin/bracket/BracketMatchSection.tsx` | bracket_match | CAP; bracket_match/private, shared builder/reset OR tournament_management | tournaments,brackets,attendance,tournamentResponses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | mounted admission/lifecycle, persisted access, architecture, pairing/runtime/bracket/schedule | UNKNOWN |
 | Announcements | ACTIVE_PARTIAL | `/admin/announcements` | None | `src/features/admin/announcements/AnnouncementsPanel.tsx` | announcements | TOKEN + SHELL; announcements on feature APIs + send internal | push,pushActions,notifications | pushAnnouncements,pushSubscriptions,profiles,userNotifications,notificationDeliveries,announcementDeliveries | notification/push/action; idempotent retry count defect recorded in admin-announcements.md | UNKNOWN |
 | Review Approval | ACTIVE_PARTIAL | `/admin/review-approval` | None | `src/features/admin/review-approval/ReviewApprovalPage.tsx`, `useReviewApproval.ts`, `ReviewApprovalPanel.tsx` | review_approval | TOKEN + shared shell; review_approval on all six private APIs | publicReviews | publicReviews,profiles | public review/admin sync/UI | UNKNOWN |
@@ -110,7 +110,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 ### Team Management
 
-`/admin/team-management` → `src/features/admin/teams/TeamManagementSection.tsx` → local frontend form/selection state + reactive projection → teams.getTeamCatalogSettings → TOKEN; team_management toggle/public reads / team_management → convex/teams.ts → teamCatalog,teamCatalogSettings.
+`/admin/team-management` + `/admin/teams` → two route-definition shells → `src/features/admin/teams/TeamManagementAdminPage.tsx` (shared token/focus/login/shell owner) → `TeamManagementSection.tsx` (117 lines; local busy state + reactive catalog projection) → teams.getTeamCatalogSettings → TOKEN; team_management toggle/public reads / team_management → convex/teams.ts → teamCatalog,teamCatalogSettings.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: catalog/identity/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
@@ -118,8 +118,9 @@ Dependencies: `@/lib/branded-teams`, `@/components/ui/team-badge`, `@/lib/teams`
 
 Duplicate implementations: spaced copies excluded; otherwise alias composition of one live owner. Dead candidates: only paths proven in manifest.
 
-Ownership/lifetime contract: `admin-teams.md`. Both canonical/alias routes are 30 lines;
-one 117-line feature owns original loading timer, per-code busy state and reactive
+Ownership/lifetime contract: `admin-teams.md`. Both canonical/alias routes are thin
+route-definition shells; one 117-line feature owns original loading timer, per-code
+busy state and reactive
 settings readback. Architecture extraction preserves backend/API/schema/public identity.
 Separate one-line capability fix protects the active toggle with team_management;
 uncalled syncTeamCatalog retains generic compatibility. Seven runtime admission/

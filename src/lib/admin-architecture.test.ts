@@ -112,6 +112,27 @@ describe("admin shell architecture", () => {
     expect(badgeAccessRow).toContain('requireAdminCapability(ctx, adminToken, "player_badges")');
   });
 
+  it("composes both Team Management URLs through one bounded access owner", () => {
+    const teamRouteOwner = '@/features/admin/teams/TeamManagementAdminPage';
+    for (const route of ["team-management", "teams"]) {
+      const source = readFileSync(`src/routes/admin_.${route}.tsx`, "utf8");
+      expect(source.split("\n").length, route).toBeLessThanOrEqual(250);
+      expect(source, route).toContain(`from "${teamRouteOwner}"`);
+      expect(source, route).toContain("component: TeamManagementAdminPage");
+      expect(source, route).not.toContain("useState");
+    }
+    const page = readFileSync("src/features/admin/teams/TeamManagementAdminPage.tsx", "utf8");
+    expect(page.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain('from "./TeamManagementSection"');
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/team-management"))
+      .toMatchObject({ capability: "team_management", activeHrefs: ["/admin/teams"] });
+    const backend = readFileSync("convex/teams.ts", "utf8").split("export const setTeamDisabled =")[1]?.split("export const ")[0];
+    expect(backend).toMatch(/requireAdminCapability\(ctx, adminToken, "team_management"\)/);
+    const accessMatrix = readFileSync("docs/security-function-access-matrix.md", "utf8");
+    const accessRow = accessMatrix.split("\n").find(line => line.includes("teams.setTeamDisabled"));
+    expect(accessRow).toContain('requireAdminCapability(ctx, adminToken, "team_management")');
+  });
+
   it("isolates profile policy and workflows from the registered API facade", () => {
     expect(readFileSync("convex/profiles.ts", "utf8").split("\n").length).toBeLessThanOrEqual(700);
     for (const name of [

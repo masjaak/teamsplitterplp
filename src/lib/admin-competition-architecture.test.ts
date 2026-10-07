@@ -106,9 +106,13 @@ describe("admin competition architecture", () => {
     for (const name of ["teams", "team-management"]) {
       const source = readFileSync(`src/routes/admin_.${name}.tsx`, "utf8");
       expect(source.split("\n").length, name).toBeLessThanOrEqual(250);
-      expect(source, name).toContain('from "@/features/admin/teams/TeamManagementSection"');
+      expect(source, name).toContain('from "@/features/admin/teams/TeamManagementAdminPage"');
+      expect(source, name).toContain("component: TeamManagementAdminPage");
       expect(source, name).not.toMatch(/from ["']\.\/admin_/);
     }
+    const page = readFileSync("src/features/admin/teams/TeamManagementAdminPage.tsx", "utf8");
+    expect(page.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain('from "./TeamManagementSection"');
     const source = readFileSync("src/features/admin/teams/TeamManagementSection.tsx", "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
     expect(source).not.toContain("@/routes/");

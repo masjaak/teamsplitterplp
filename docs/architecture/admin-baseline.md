@@ -1350,3 +1350,25 @@ localhost-origin errors at `/auth-callback`, `/auth-callback?oauth=failed`,
 `/app-launch`, and `/app-launch?source=pwa`. No frontend API, schema, visual, business
 rule, or production behavior was changed. No production Convex write or deployment
 was performed.
+
+## Team Management route and capability checkpoint — 2026-10-08
+
+Baseline HEAD: `47d6e9bf36b696291f600b3035d3fb87c02c9056` (`refactor(admin-badges):
+share route access owner`). Both Team Management URLs had duplicate 30-line token,
+focus, login and shell wrappers around one 117-line feature. The backend toggle
+already required `team_management`; the security function matrix still documented
+only generic admin authentication. The catalog sync API remains `UNKNOWN` and keeps
+its current generic guard; no permission was broadened or removed.
+
+Both URLs now compose one 28-line `TeamManagementAdminPage`, retaining the canonical
+shell path and focus/login behavior. The route owner and exact backend capability are
+enforced by architecture tests, and the access matrix now agrees with the implementation.
+The new architecture assertion first failed on the duplicated route owners as expected.
+Focused team lifecycle/catalog/access/navigation/architecture checks: **5 files / 74
+tests PASS**. Full suite: **343 files / 3,908 tests PASS**. Typecheck/Convex contract,
+production build, and stable route catalog (**29/29**) PASS. Route smoke hydrated the
+canonical and alias routes plus the other covered public/admin/tournament routes; the
+four established Clerk localhost-origin failures remain at `/auth-callback`,
+`/auth-callback?oauth=failed`, `/app-launch`, and `/app-launch?source=pwa`. No backend,
+schema, public identity, tournament behavior or visual changes were made. No production
+Convex write or deployment was performed.

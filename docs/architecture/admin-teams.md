@@ -2,9 +2,10 @@
 
 ## Dependency packet
 
-Both `/admin/team-management` and `/admin/teams` define their original metadata,
-token/focus/login boundary and shared shell. They import one TeamManagement feature
-from features/admin/teams/TeamManagementSection; neither imports another route.
+Both `/admin/team-management` and `/admin/teams` retain their route metadata and
+compose `TeamManagementAdminPage`, which owns the shared token/focus/login boundary
+and canonical shell. The page composes one TeamManagement feature from
+`features/admin/teams/TeamManagementSection`; neither route imports another route.
 Navigation/resolver capability is team_management.
 
 Feature → public reactive teams.getTeamCatalogSettings → persistent teamCatalog
