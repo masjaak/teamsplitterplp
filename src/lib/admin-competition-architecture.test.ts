@@ -157,4 +157,20 @@ describe("admin competition architecture", () => {
     expect(overview).toContain('from "../model/types"');
     expect(types).toMatch(/export type TournamentData\s*=/);
   });
+
+  it("keeps Tournament Activity and recovery in a bounded tab owner", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const activity = readFileSync("src/features/admin/tournaments/tabs/TournamentActivityTab.tsx", "utf8");
+
+    expect(detail).toContain('from "./tabs/TournamentActivityTab"');
+    expect(detail).toContain("<TournamentActivityTab data={data} adminToken={adminToken} />");
+    expect(detail).not.toMatch(/function ActivityTab\s*\(/);
+    expect(activity).toContain("export function TournamentActivityTab");
+    expect(activity.split("\n").length).toBeLessThanOrEqual(250);
+    expect(activity).toContain("TournamentRecoveryPanel");
+    expect(activity).toContain("repairTournamentStage");
+    expect(activity).toContain('from "../model/types"');
+    expect(activity).not.toContain("@/routes/");
+    expect(activity).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
+  });
 });

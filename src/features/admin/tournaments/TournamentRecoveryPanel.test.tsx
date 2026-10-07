@@ -15,10 +15,12 @@ import {
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const PANEL_PATH = resolve(HERE, "./TournamentRecoveryPanel.tsx");
 const PAGE_PATH = resolve(HERE, "./TournamentDetailPage.tsx");
+const ACTIVITY_TAB_PATH = resolve(HERE, "./tabs/TournamentActivityTab.tsx");
 const LIB_PATH = resolve(HERE, "../../../lib/tournaments.ts");
 
 const panelSource = readFileSync(PANEL_PATH, "utf-8");
 const pageSource = readFileSync(PAGE_PATH, "utf-8");
+const activityTabSource = readFileSync(ACTIVITY_TAB_PATH, "utf-8");
 const libSource = readFileSync(LIB_PATH, "utf-8");
 
 const stages: RecoveryStage[] = [
@@ -178,21 +180,21 @@ describe("TournamentRecoveryPanel render", () => {
 });
 
 describe("ActivityTab recovery wiring", () => {
-  it("ActivityTab queries healthCheck and drains repair through the lib wrapper", () => {
-    expect(pageSource).toContain("anyApi.tournaments.healthCheck");
-    expect(pageSource).toContain("repairTournamentStage");
+  it("queries healthCheck and drains repair through the lib wrapper", () => {
+    expect(activityTabSource).toContain("anyApi.tournaments.healthCheck");
+    expect(activityTabSource).toContain("repairTournamentStage");
     expect(libSource).toContain("anyApi.tournaments.repairStage");
     expect(libSource).toContain("dryRun");
   });
 
-  it("ActivityTab renders TournamentRecoveryPanel with wired callbacks", () => {
-    expect(pageSource).toContain("TournamentRecoveryPanel");
-    expect(pageSource).toContain("health={health}");
-    expect(pageSource).toContain("onStageDryRun={");
-    expect(pageSource).toContain("onStageRepair={");
+  it("renders TournamentRecoveryPanel with wired callbacks", () => {
+    expect(activityTabSource).toContain("TournamentRecoveryPanel");
+    expect(activityTabSource).toContain("health={health}");
+    expect(activityTabSource).toContain("onStageDryRun={");
+    expect(activityTabSource).toContain("onStageRepair={");
   });
 
   it("passes adminToken into ActivityTab so recovery stays admin-guarded", () => {
-    expect(pageSource).toContain("<ActivityTab data={data} adminToken={adminToken} />");
+    expect(pageSource).toContain("<TournamentActivityTab data={data} adminToken={adminToken} />");
   });
 });
