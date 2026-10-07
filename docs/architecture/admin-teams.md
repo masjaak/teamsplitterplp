@@ -14,8 +14,9 @@ identity/logo fallback belongs to loadActiveTeamCatalog for registration/generat
 Toggle → lib/teams.setTeamDisabled → adminMutation token wrapper → teams.setTeamDisabled
 → persisted active flag/disabled codes → reactive settings readback. The bounded
 teams.ts backend also exposes syncTeamCatalog, an operational compatibility API.
-Both mutations currently retain generic admin guards; capability parity needs its
-own runtime-proven checkpoint rather than changing permissions during extraction.
+The active setTeamDisabled mutation enforces team_management before reads/writes.
+The uncalled syncTeamCatalog operation retains its generic guard pending permission
+ownership evidence; registration/generation helpers retain their public trust boundary.
 
 Public room registration and legacy room tools consume catalog settings. Players,
 competitive selection and tournaments reuse loadActiveTeamCatalog. Generated room/
@@ -42,3 +43,9 @@ conflict/idempotence/active-state/fallback and public identity tests remain auth
 Architecture checks bound routes/owner and prevent route/unrelated-feature imports.
 Both URL aliases belong in the route-smoke catalog. Runtime capability admission is
 a separate policy test; anonymous route smoke is not authenticated mutation proof.
+
+Toggle admission: missing/expired/pending/disabled sessions and an active admin
+without team_management are rejected without either catalog source changing.
+Granted admin/superadmin retain normalization, settings/catalog readback and identity.
+The capability guard precedes even blank-code handling. Public settings and plain
+catalog helpers remain public/shared; no duplicate guard is added downstream.

@@ -26,6 +26,13 @@ function findSpacedCopies(directory: string): string[] {
 }
 
 describe("admin shell architecture", () => {
+  it("aligns the active catalog toggle with Team Management navigation", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/team-management"))
+      .toMatchObject({ capability: "team_management" });
+    const source = readFileSync("convex/teams.ts", "utf8").split("export const setTeamDisabled =")[1];
+    expect(source).toContain('requireAdminCapability(ctx, adminToken, "team_management")');
+  });
+
   it("composes Team Management aliases from one bounded domain owner", () => {
     for (const name of ["teams", "team-management"]) {
       const source = readFileSync(`src/routes/admin_.${name}.tsx`, "utf8");

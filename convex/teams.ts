@@ -163,7 +163,7 @@ export const syncTeamCatalog = mutation({
 export const setTeamDisabled = mutation({
   args: { adminToken: v.string(), code: v.string(), disabled: v.boolean() },
   handler: async (ctx, { adminToken, code, disabled }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "team_management");
     const c = code.trim().toUpperCase();
     if (!c) return { disabledCodes: [] };
     const doc = await ctx.db.query("teamCatalogSettings").first();

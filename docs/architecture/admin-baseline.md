@@ -924,3 +924,36 @@ all six responsive widths. Stable routes (29) PASS. Both /admin/team-management 
 app-launch failures remain (exit 1). No visual baseline updates. React review
 confirms original hook/mount lifetimes and direct imports. Final AST/diff review
 PASS. Backend/schema/capabilities/production data unchanged; no deployment.
+
+## Team Management capability parity — 2026-10-07
+
+Baseline HEAD: 6ec62bc2fb26869d4032b5dbaff83cf40e8a0465. Active setTeamDisabled
+belongs to the canonical Team Management feature and wrapper. Runtime wrong-capability
+RED and architecture parity RED prove the missing section guard; the other six
+invalid/granted-session cases pass on baseline. Uncalled syncTeamCatalog remains
+operational compatibility with UNKNOWN permission ownership; no deletion/guard change.
+
+One auth line changes to team_management before reads/writes/blank-code handling.
+No registration/validator/body/normalization/snapshot/query/schema change. Focused
+**8 files / 100 tests PASS**, including no-write rejection, missing/expired/pending/
+disabled state, granted admin/superadmin settings/catalog readback and stable identity.
+Full gates follow. No production action or deployment.
+
+Full suite **331 files / 3,755 tests PASS**. Root/generated API contract and Convex
+strict typecheck PASS. Latest bounded browser reinspection in space 2/p3 lists the
+correct authenticated Community URL and agent ownership, but Page.getFrameTree
+still times out. No upload/save attempted; ACTIVE_BROKEN retained. Production-target
+build/public visual/route gates follow. Source diff is one auth line only.
+
+Production-target build/public artifact (178)/Hermes isolation PASS. Desktop diff
+0.463%, mobile 0.000%; six responsive widths PASS. Visual baseline unchanged.
+Manual comparison observes desktop stat placeholders versus resolved baseline counts;
+hero/layout/styles are unchanged. Existing capture waits for fonts/images but not
+reactive stat readback. This is a source-proven capture-readiness gap, retained for
+a separate harness checkpoint rather than altering public data/UI or the baseline.
+Stable routes (29) PASS. Route smoke is running; final result follows.
+
+Final route smoke: both Team aliases and other covered routes PASS except four
+established Clerk localhost auth-callback/app-launch errors (exit 1). Diff and
+admission/body review PASS. No public visual baseline change, API/schema change,
+production write or deployment. Clean canonical release guard follows commit.
