@@ -65,6 +65,11 @@ APIs.
 Analytics admin APIs use the `analytics` capability. Its public map projections and
 city-name drilldown remain public, while the census and snapshot cardinality, snapshot
 lifecycle, and privacy boundary are recorded in `admin-analytics.md`.
+Announcements route, action-to-internal capability checks, indexed history projections,
+public notification consumers, and the proven duplicate-key count-response defect are
+recorded in `admin-announcements.md`. Keep the existing `api.push.*` registrations and
+member notification payloads stable; its shared `notifications.ts` backend decomposition
+waits until Inbox, profile moderation and invitation consumers are mapped.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.

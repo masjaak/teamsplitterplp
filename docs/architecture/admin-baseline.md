@@ -1204,3 +1204,24 @@ PASS. Route smoke passed the covered public/admin routes, including Community Se
 Landing Assets and Merch; only the four established `/auth-callback` and `/app-launch`
 localhost failures remain because the production Clerk key rejects the localhost
 origin. Diff checked; this is a dead-code deletion with no behavior or API change.
+
+## Announcements audit — 2026-10-07
+
+Baseline HEAD: `e5d6d8440caed4231956f3573cc9d4cb5a4951f7`. Announcements has one
+canonical `/admin/announcements` route (36 lines), `AnnouncementsPanel` (422), keyed
+`AnnouncementHistoryItem` (210), types (67), and the `push.ts` compatibility facade
+(678, 26 registrations). Nav, capability registry, shell and private feature APIs use
+`announcements`; test/broadcast action entrypoints reach internal mutations that enforce
+the same grant. No frontend decomposition is justified by current size or workflow owner.
+
+Focused notification, audience, image, delivery, access, inbox and service-worker checks:
+**23 files / 178 tests PASS**. Full route smoke passed every covered public/admin route
+except the four existing `/auth-callback` and `/app-launch` Clerk localhost-origin failures;
+`/admin/announcements` hydrated cleanly. Production status remains UNKNOWN. A source-proven retry contract defect is recorded:
+the duplicate-key path of `_internalCreateAnnouncement` omits `activeDeviceCount`, while
+the action returns that field as device counts. Integration tests prove duplicate writes
+are avoided but omit this response assertion. Keep its repair separate from architecture
+movement. `convex/notifications.ts` is a 1,522-line shared backend for Announcements,
+Inbox, profile moderation and invitations; its context and decomposition belong with the
+later Inbox/supporting-route audit. `AdminAnnouncementsSection.tsx` has no runtime route
+or caller and is retained as UNKNOWN because portal-maintenance ownership is unresolved.
