@@ -81,6 +81,9 @@ upload failure.
 - `setChampionPhoto`/`clearChampionPhoto` and the legacy `community` Upcoming Event
   mutations have no current Community UI caller. Retain them: member/public compatibility
   and Landing Assets migration consumers remain.
+- The obsolete Community `UpcomingEventSlideEditor` was removed after proving it had no
+  rendered caller. Landing Assets owns the active editor; legacy Community APIs and
+  stored `upcomingEvents` data remain for compatibility.
 - Public/member consumers of `getCommunitySettings` include HomeTab, PublicLanding,
   About, Profile, Complete Profile, and Landing Assets migration reads.
 

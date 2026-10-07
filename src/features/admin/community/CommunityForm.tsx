@@ -11,7 +11,6 @@ import { useSlowLoading } from "@/lib/use-slow-loading";
 import { ChampionShowcaseSlideEditor } from "./components/ChampionShowcaseSlideEditor";
 import { CommunitySettingsFields } from "./components/CommunitySettingsFields";
 import { EmptySliderState } from "./components/SlidePreview";
-import { UpcomingEventSlideEditor } from "./components/UpcomingEventSlideEditor";
 import {
   isSeason3Showcase,
   normalizeSettingsResponse,

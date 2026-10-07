@@ -1185,3 +1185,22 @@ write/deployment. Dashboard remains `ACTIVE_PARTIAL`: the nested Hermes query re
 `hermes_ops`, and the shared overview's stats require `dashboard`, while its two route
 consumers grant different capabilities. That proven query-admission defect is recorded
 in `admin-dashboard.md` for a separate behavior checkpoint.
+
+## Community event editor deletion — 2026-10-07
+
+The Community `UpcomingEventSlideEditor` (357 lines) had no rendered caller.
+`cbf144a` moved the event workflow to Landing Assets; `7a2c7dd` later introduced
+an orphaned Community copy. Static and dynamic imports, the generated route graph,
+Convex generated API, scripts, runtime/build configuration, tests/release tooling,
+and CSS/content asset references were checked. The only Community source reference
+was an unused import, and the admin size harness still read the file. Landing Assets
+has the active editor and its route/test coverage. Removed the orphan, import and size
+reader entry; retained compatibility APIs and stored data.
+
+Focused Community, Landing Assets, architecture and Convex tests: **4 files / 55 tests
+PASS**. Full suite: **341 files / 3,899 tests PASS**. Frontend Convex contract: **180
+references PASS**; Landing Assets contract: **18 references PASS**. Production build
+PASS. Route smoke passed the covered public/admin routes, including Community Settings,
+Landing Assets and Merch; only the four established `/auth-callback` and `/app-launch`
+localhost failures remain because the production Clerk key rejects the localhost
+origin. Diff checked; this is a dead-code deletion with no behavior or API change.

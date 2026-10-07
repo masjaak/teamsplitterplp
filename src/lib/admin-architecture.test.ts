@@ -419,7 +419,6 @@ describe("admin shell architecture", () => {
       "src/features/admin/community/components/ChampionShowcaseSlideEditor.tsx",
       "src/features/admin/community/components/CommunitySettingsFields.tsx",
       "src/features/admin/community/components/SlidePreview.tsx",
-      "src/features/admin/community/components/UpcomingEventSlideEditor.tsx",
     ];
     for (const path of featureFiles) {
       const source = readFileSync(path, "utf8");
