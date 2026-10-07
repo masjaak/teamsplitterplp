@@ -63,6 +63,10 @@ export function ChampionShowcaseSlideEditor({
   const [pendingMobileImageStorageId, setPendingMobileImageStorageId] = useState<string | null>(
     null,
   );
+  const pendingImageUrlBaseline = useRef({
+    desktop: slide.imageUrl,
+    mobile: slide.mobileImageUrl,
+  });
   const readbackBaseline = useRef(slide.updatedAt);
   const [readbackTarget, setReadbackTarget] = useState<"desktop" | "mobile" | null>(null);
 
@@ -75,6 +79,21 @@ export function ChampionShowcaseSlideEditor({
     setCtaHref(slide.ctaHref ?? "");
     setSortOrder(String(slide.sortOrder));
   }, [slide]);
+
+  useEffect(() => {
+    if (
+      pendingImageStorageId &&
+      slide.imageUrl !== pendingImageUrlBaseline.current.desktop
+    ) {
+      setPendingImageStorageId(null);
+    }
+    if (
+      pendingMobileImageStorageId &&
+      slide.mobileImageUrl !== pendingImageUrlBaseline.current.mobile
+    ) {
+      setPendingMobileImageStorageId(null);
+    }
+  }, [pendingImageStorageId, pendingMobileImageStorageId, slide.imageUrl, slide.mobileImageUrl]);
 
   useEffect(() => {
     if (!readbackTarget || slide.updatedAt === readbackBaseline.current) return;
@@ -164,6 +183,7 @@ export function ChampionShowcaseSlideEditor({
                   if (file) {
                     onFileSelected?.(file, slide.id, slide.hasImageStorageId, slide.updatedAt);
                     logCommunityImageUploadStep("file-input", "PASS", "IMAGE_FILE_SELECTED");
+                    pendingImageUrlBaseline.current.desktop = slide.imageUrl;
                     readbackBaseline.current = slide.updatedAt;
                     setReadbackTarget("desktop");
                     void runAction(
@@ -203,6 +223,7 @@ export function ChampionShowcaseSlideEditor({
                   const file = event.target.files?.[0];
                   if (file) {
                     logCommunityImageUploadStep("file-input", "PASS", "IMAGE_FILE_SELECTED");
+                    pendingImageUrlBaseline.current.mobile = slide.mobileImageUrl;
                     readbackBaseline.current = slide.updatedAt;
                     setReadbackTarget("mobile");
                     void runAction(

@@ -17,6 +17,11 @@ unless the active route grants that query's backend capability.
 Review moderation rows, counts and filters derive from the reactive query. A mutation
 acknowledgment is validated before success feedback; it must not install a permanent
 local override that can mask later hide/reject/block readback.
+Community image uploads write the selected storage ID through their upload mutation;
+metadata saves may retain that ID only until a changed canonical image URL is read back.
+Community Settings remains `ACTIVE_BROKEN` in production until upload, persistence,
+admin readback, refresh and render are authenticated end to end; evidence and local test
+limits are in `admin-community.md`.
 Convex public module/function paths are compatibility contracts: extract plain internal
 handlers, retain registrations, validators, auth and public names at original entrypoints.
 Internal logic must not import the public facade.

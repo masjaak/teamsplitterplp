@@ -129,6 +129,23 @@ covered public/admin routes; four Clerk auth-callback/app-launch cases still fai
 the production key rejects localhost origins. No schema, backend, public/member behavior,
 production data, or deployment changed. Production Analytics status remains `UNKNOWN`.
 
+## Community Settings upload-state regression — 2026-10-07
+
+Source audit confirmed the production upload report remains unproven. It also found a
+separate stale-reference defect: Champion Showcase metadata Save could resend a retained
+desktop/mobile storage ID after a different canonical image URL was reactively read.
+Backend replacement deletes the old storage object, so this could restore a dead ID and
+remove the newer image. Two new regressions failed before the fix, one per image target;
+both now pass. Pending IDs are still included when no canonical image readback has
+changed, preserving the existing save-before-readback behavior.
+
+Full suite: **341 files / 3,899 tests PASS** (`--maxWorkers=2`); typecheck/API contracts
+and production build PASS (180 frontend references, 18 Landing Assets references).
+Route smoke hydrated covered public/admin routes, with the same four Clerk
+auth-callback/app-launch localhost-origin failures. No schema, public/member behavior,
+production data, or deployment changed. Community upload remains `ACTIVE_BROKEN` until
+authenticated production upload → persistence → admin readback → refresh → render passes.
+
 ## Route and Analytics capability checkpoint
 
 `ADMIN_NAV_GROUPS` now drives direct-route capability checks through the shared shell, including

@@ -358,6 +358,67 @@ describe("new champion showcase image persistence", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ imageStorageId: "storageId-B" }));
   });
 
+  it.each([
+    {
+      target: "desktop" as const,
+      label: "Banner",
+      imageStorageId: "imageStorageId",
+      imageUrl: "https://storage.example/remote-desktop",
+    },
+    {
+      target: "mobile" as const,
+      label: "Mobile",
+      imageStorageId: "mobileImageStorageId",
+      imageUrl: "https://storage.example/remote-mobile",
+    },
+  ])("does not restore a stale $target image after reactive replacement", async ({
+    target,
+    label,
+    imageStorageId,
+    imageUrl,
+  }) => {
+    const onSave = vi.fn(async (_payload: unknown) => ({ ok: true }));
+    const onUpload = vi.fn(async () => `stale-${target}-storage-id`);
+    const props = {
+      isFirst: true,
+      isLast: true,
+      onSave,
+      onDelete: vi.fn(async () => ({ ok: true })),
+      onUpload,
+      onToggle: vi.fn(async () => ({ ok: true })),
+      onMove: vi.fn(async () => ({ ok: true })),
+    };
+    const view = render(<ChampionShowcaseSlideEditor slide={slide} {...props} />);
+
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { files: [new File([`${target}-image`], `${target}.png`, { type: "image/png" })] },
+    });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+
+    view.rerender(
+      <ChampionShowcaseSlideEditor
+        slide={{
+          ...slide,
+          imageUrl: target === "desktop" ? imageUrl : slide.imageUrl,
+          mobileImageUrl: target === "mobile" ? imageUrl : slide.mobileImageUrl,
+          hasImageStorageId: true,
+          updatedAt: slide.updatedAt + 1,
+        }}
+        {...props}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Champion Team"), {
+      target: { value: "Local metadata edit" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Showcase" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty(
+      imageStorageId,
+      `stale-${target}-storage-id`,
+    );
+  });
+
   it("renders the image from persisted readback data", () => {
     render(
       <ChampionShowcaseSlideEditor
