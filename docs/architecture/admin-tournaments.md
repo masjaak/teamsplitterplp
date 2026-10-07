@@ -17,10 +17,11 @@ specific authenticated production smoke is recorded. Its canonical capability is
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; read-only and mutation workflows belong under its domain
-`tabs/` and supporting components. The first two extractions moved Overview to
-`tabs/TournamentOverviewTab.tsx`, Activity/recovery to `tabs/TournamentActivityTab.tsx`,
-and shared detail DTOs/label formatting to `model/`. These are bounded checkpoints, not
-completion: `TournamentDetailPage.tsx` remains over 2,800 lines.
+`tabs/` and supporting components. The first three extractions moved Overview,
+Activity/recovery, and Settings/destructive actions into tab owners, with shared DTO,
+label, field, and clipboard helpers under `model/`, `components/`, and `adapters/`.
+These are bounded checkpoints, not completion: `TournamentDetailPage.tsx` remains over
+2,500 lines.
 
 ## Dependency map
 

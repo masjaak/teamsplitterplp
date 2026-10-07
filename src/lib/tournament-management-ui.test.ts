@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const settings = read("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx");
 const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
 
 describe("dedicated Tournament Management information architecture", () => {
@@ -46,8 +47,8 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("Review Team");
     expect(detail).not.toContain("Buka Legacy Team Setup");
     expect(detail).toContain("Round {round}");
-    expect(detail).toContain("Hapus Permanen");
-    expect(detail).toContain("previewPermanentDelete");
+    expect(settings).toContain("Hapus Permanen");
+    expect(settings).toContain("previewPermanentDelete");
   });
 
   it("renders grouped Round Robin hierarchy and connected final-stage settings", () => {
@@ -82,6 +83,7 @@ describe("dedicated Tournament Management information architecture", () => {
     const tournamentPages = [
       read("src/features/admin/tournaments/TournamentListPage.tsx"),
       read("src/features/admin/tournaments/TournamentDetailPage.tsx"),
+      settings,
     ].join("\n");
     expect(button).toContain("min-h-11");
     expect(tournamentPages).toContain("<Button");

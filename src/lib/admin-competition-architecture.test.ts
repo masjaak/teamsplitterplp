@@ -173,4 +173,23 @@ describe("admin competition architecture", () => {
     expect(activity).not.toContain("@/routes/");
     expect(activity).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
   });
+
+  it("keeps Tournament Settings in a bounded workflow with the shared field owner", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const settings = readFileSync("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx", "utf8");
+    const field = readFileSync("src/features/admin/tournaments/components/TournamentField.tsx", "utf8");
+
+    expect(detail).toContain('from "./tabs/TournamentSettingsTab"');
+    expect(detail).toContain("<TournamentSettingsTab data={data} adminToken={adminToken} />");
+    expect(detail).not.toMatch(/function SettingsTab\s*\(/);
+    expect(settings).toContain("export function TournamentSettingsTab");
+    expect(settings.split("\n").length).toBeLessThanOrEqual(350);
+    expect(settings).toContain("previewPermanentDelete");
+    expect(settings).toContain("deleteTournamentRoom");
+    expect(settings).toContain("TournamentField");
+    expect(field).toContain("export function TournamentField");
+    expect(field.split("\n").length).toBeLessThanOrEqual(100);
+    expect(settings).not.toContain("@/routes/");
+    expect(settings).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
+  });
 });

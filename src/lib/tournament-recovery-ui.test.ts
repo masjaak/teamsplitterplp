@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+const settings = readFileSync("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx", "utf8");
 const board = readFileSync("src/components/bracket/BracketBoardView.tsx", "utf8");
 const publicTournament = readFileSync("src/routes/tournament.$tournamentId.tsx", "utf8");
 
@@ -29,8 +30,8 @@ describe("Tournament recovery UI contract", () => {
   });
 
   it("provides editable tournament schedule and deadline inputs", () => {
-    expect(detail.match(/type="datetime-local"/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(detail).toContain("Simpan Metadata & Jadwal");
+    expect(settings.match(/type="datetime-local"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(settings).toContain("Simpan Metadata & Jadwal");
   });
 
   it("renders individual bracket rows with participant avatars and semantics", () => {
