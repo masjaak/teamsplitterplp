@@ -125,7 +125,13 @@ readback cases preserve normalization and identity; no schema or data migration.
 
 ### Bracket Match
 
-`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; mixed capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/responses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
+`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; mixed capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/tournamentResponses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
+
+Selected-room / legacy tools also compose `bracket/BracketAdminSection.tsx` (573 lines)
+with focused `LegacyRoundRobinEditor` (94), `LegacyDoubleElimEditor` (53) and
+`LegacyBracketMatchCard` (245). Existing public boards and registered backend APIs
+remain unchanged. Mounted lifetime coverage and competition architecture checks protect
+draft/schedule/view behavior; canonical route/backend decomposition remains unfinished.
 
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: pairing/runtime/bracket/schedule. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 

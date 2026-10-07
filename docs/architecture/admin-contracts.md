@@ -36,6 +36,10 @@ Team Management aliases import one bounded feature; query/toggle/loading timer
 lifetimes and catalog snapshot compatibility are specified in admin-teams.md.
 The active catalog toggle enforces team_management at its API boundary; public
 settings/catalog helpers and uncalled sync compatibility keep their trust policy.
+Legacy bracket format renderers share one match editor. Draft identity, conditional
+mounts and explicit scheduling ownership are specified in admin-bracket.md; result
+changes never trigger scheduling. Public board components and registered API paths
+retain their compatibility contracts.
 Player Badges route aliases compose one feature; independent manual/auto-award
 drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in

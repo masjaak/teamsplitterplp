@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ADMIN_NAV_GROUPS } from "./admin-nav";
+
+describe("admin competition architecture", () => {
+  it("aligns the active catalog toggle with Team Management navigation", () => {
+    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/team-management"))
+      .toMatchObject({ capability: "team_management" });
+    const source = readFileSync("convex/teams.ts", "utf8").split("export const setTeamDisabled =")[1];
+    expect(source).toContain('requireAdminCapability(ctx, adminToken, "team_management")');
+  });
+
+  it("composes Team Management aliases from one bounded domain owner", () => {
+    for (const name of ["teams", "team-management"]) {
+      const source = readFileSync(`src/routes/admin_.${name}.tsx`, "utf8");
+      expect(source.split("\n").length, name).toBeLessThanOrEqual(250);
+      expect(source, name).toContain('from "@/features/admin/teams/TeamManagementSection"');
+      expect(source, name).not.toMatch(/from ["']\.\/admin_/);
+    }
+    const source = readFileSync("src/features/admin/teams/TeamManagementSection.tsx", "utf8");
+    expect(source.split("\n").length).toBeLessThanOrEqual(500);
+    expect(source).not.toContain("@/routes/");
+    expect(source).not.toMatch(/@\/features\/admin\/(?!teams\/|shared\/)/);
+    expect(source).toContain("anyApi.teams.getTeamCatalogSettings");
+    expect(source).toContain("await setTeamDisabled(code, makeDisabled)");
+  });
+
+  it("bounds legacy bracket orchestration and coherent match/format owners", () => {
+    const parent = readFileSync("src/features/admin/bracket/BracketAdminSection.tsx", "utf8");
+    expect(parent.split("\n").length).toBeLessThanOrEqual(700);
+    for (const name of ["LegacyRoundRobinEditor", "LegacyDoubleElimEditor", "LegacyBracketMatchCard"]) {
+      expect(parent).toContain('from "./' + name + '"');
+      const path = "src/features/admin/bracket/" + name + ".tsx";
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toContain("@/routes/");
+      expect(source, path).not.toMatch(/@\/features\/admin\/(?!bracket\/|shared\/)/);
+      expect(source, path).not.toContain('./BracketAdminSection');
+    }
+    for (const name of ["LegacyRoundRobinEditor", "LegacyDoubleElimEditor"]) {
+      expect(readFileSync("src/features/admin/bracket/" + name + ".tsx", "utf8"))
+        .toContain('from "./LegacyBracketMatchCard"');
+    }
+  });
+});

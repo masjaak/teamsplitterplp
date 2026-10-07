@@ -957,3 +957,27 @@ Final route smoke: both Team aliases and other covered routes PASS except four
 established Clerk localhost auth-callback/app-launch errors (exit 1). Diff and
 admission/body review PASS. No public visual baseline change, API/schema change,
 production write or deployment. Clean canonical release guard follows commit.
+
+## Legacy bracket frontend architecture — 2026-10-07
+
+Baseline HEAD: 0e77cb671de06bd8f3c11c1ba3b856af85173eea. Six mounted cases establish
+same-ID draft preservation, different-ID reset, list/board remount behavior,
+parent scheduling/localStorage lifetimes, successful/failed result admission and
+round-robin/double-elimination composition. Original focused baseline: **11 files /
+112 tests PASS**. New architecture RED: **969 > 700** before production movement.
+
+BracketAdminSection **968 → 573** lines; three coherent owners: match editor **245**,
+double-elimination grouping **53**, round-robin grouping/standings **94**. All six
+original function declarations are text-identical excluding new export modifiers.
+No hook, key, DOM, class, API, schema, permission or business behavior change.
+Existing Team architecture assertions move intact to a focused competition harness;
+general architecture harness remains bounded. Focused **13 files / 139 tests PASS**.
+Full suite **333 files / 3,762 tests PASS**. Root/generated API contract and Convex
+strict typecheck PASS. Public boards retain their shared owners. Release gates follow.
+
+Production-target build/public artifact (178)/Hermes isolation PASS: desktop 0.045%,
+mobile 0.000%, all six responsive widths. Stable routes (29) PASS. Route smoke retains
+only the four established Clerk localhost auth-callback/app-launch failures; covered
+Bracket Match and other admin/public routes PASS. No baseline update. React review
+confirms unchanged conditional mounts/hook ordering and direct imports. AST/body
+comparison and diff checks PASS. No backend/schema/production write or deployment.
