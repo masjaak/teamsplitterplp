@@ -10,7 +10,7 @@ import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
-import { ManualPlayerDialog } from "@/features/admin/players/ManualPlayerDialog";
+import { ManualPlayerDialog } from "@/features/admin/players";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
 import { createPlayerFallbackSnapshot } from "@/features/admin/players/playerFallback";
 import { RoomEditSection, RoomSection, RoomStatusCard } from "@/features/admin/rooms/RoomSection";

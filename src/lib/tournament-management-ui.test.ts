@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const participants = [
+  "src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx",
+  "src/features/admin/tournaments/participants/TournamentParticipantList.tsx",
+  "src/features/admin/tournaments/participants/TournamentTeamReviewSection.tsx",
+]
+  .map(read)
+  .join("\n");
 const settings = read("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx");
 const matches = read("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx");
 const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
@@ -41,11 +48,11 @@ describe("dedicated Tournament Management information architecture", () => {
     ]) {
       expect(detail).toContain(tab);
     }
-    expect(detail).toContain('participantMode === "team"');
-    expect(detail).toContain("Team Setup");
-    expect(detail).toContain("overflow-x-auto");
-    expect(detail).toContain("Generate Team");
-    expect(detail).toContain("Review Team");
+    expect(participants).toContain('participantMode === "team"');
+    expect(participants).toContain("Team Setup");
+    expect(participants).toContain("overflow-x-auto");
+    expect(participants).toContain("Generate Team");
+    expect(participants).toContain("Review Team");
     expect(detail).not.toContain("Buka Legacy Team Setup");
     expect(matches).toContain("Round {round}");
     expect(settings).toContain("Hapus Permanen");
@@ -62,21 +69,21 @@ describe("dedicated Tournament Management information architecture", () => {
   });
 
   it("exposes canonical Team Review search, roster expansion, and unassigned state", () => {
-    expect(detail).toContain("expandedTeams");
-    expect(detail).toContain("Cari team atau member");
-    expect(detail).toContain("Belum Masuk Team");
-    expect(detail).toContain("roster");
-    expect(detail).toContain("aria-expanded={isExpanded}");
-    expect(detail).toContain("Complete");
-    expect(detail).toContain("Incomplete");
-    expect(detail).toContain("Regenerate Team");
-    expect(detail).toContain("Assignment player dan team dapat berubah");
+    expect(participants).toContain("expandedTeams");
+    expect(participants).toContain("Cari team atau member");
+    expect(participants).toContain("Belum Masuk Team");
+    expect(participants).toContain("roster");
+    expect(participants).toContain("aria-expanded={isExpanded}");
+    expect(participants).toContain("Complete");
+    expect(participants).toContain("Incomplete");
+    expect(participants).toContain("Regenerate Team");
+    expect(participants).toContain("Assignment player dan team dapat berubah");
   });
 
   it("does not make persisted team generation require another participant save", () => {
-    expect(detail).toContain("selectionEdited");
-    expect(detail).toContain("Review Team");
-    expect(detail).not.toContain("Regenerate Nama Team");
+    expect(participants).toContain("selectionEdited");
+    expect(participants).toContain("Review Team");
+    expect(participants).not.toContain("Regenerate Nama Team");
   });
 
   it("reuses the canonical 44px Button contract", () => {

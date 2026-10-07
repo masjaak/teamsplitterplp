@@ -16,12 +16,13 @@ specific authenticated production smoke is recorded. Its canonical capability is
 | `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` | Hidden legacy owner; active-session gate only today |
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
-session/access/query setup; read-only and mutation workflows belong under its domain
-`tabs/` and supporting components. Four checkpoints moved Overview, Activity/recovery,
-Settings/destructive actions, and Matches/standings/score scheduling into tab owners,
-with shared DTO, label, field, and clipboard helpers under `model/`, `components/`, and
-`adapters/`. These are bounded checkpoints, not completion:
-`TournamentDetailPage.tsx` remains over 2,100 lines.
+session/access/query setup; workflows belong under its domain `tabs/` and supporting
+components. Five checkpoints now own Overview, Activity/recovery, Settings/destructive
+actions, Matches/standings/score scheduling, and Participants/team review. Shared DTO,
+label, field, clipboard, and participant-row types live under `model/`, `components/`,
+`adapters/`, and `participants/`. Participants orchestration is 416 lines, roster list
+289, team readiness/review 132. The detail owner is 1,429 lines and still needs a
+separate Format workflow decomposition.
 
 ## Dependency map
 
@@ -110,8 +111,11 @@ separate behavior changes with focused regression tests.
 - Do not alter schema, lifecycle, permissions, team generation, identity, or member
   display while moving files.
 - Current detail extraction baseline at `592e33a`: 3,225 lines before and 2,925 after
-  moving Overview and its DTO types. Target owners are 500 lines, with a 700-line
-  orchestration ceiling and no new handwritten files at 1,000 lines.
+  moving Overview and its DTO types. The current Participants checkpoint brings the
+  detail owner to 1,429 lines. Target owners are 500 lines, with a 700-line
+  orchestration ceiling and no new handwritten files at 1,000 lines. The player admin
+  feature now exposes `ManualPlayerDialog` from its domain entrypoint for Tournament
+  consumers; consumers do not import that feature's component file directly.
 
 ## Verification
 

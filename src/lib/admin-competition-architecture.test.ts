@@ -209,4 +209,25 @@ describe("admin competition architecture", () => {
     expect(matches).not.toContain("@/routes/");
     expect(matches).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
   });
+
+  it("splits Tournament Participants orchestration, roster list, and team readiness owners", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const participants = readFileSync("src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx", "utf8");
+    const list = readFileSync("src/features/admin/tournaments/participants/TournamentParticipantList.tsx", "utf8");
+    const teamReview = readFileSync("src/features/admin/tournaments/participants/TournamentTeamReviewSection.tsx", "utf8");
+
+    expect(detail).toContain('from "./tabs/TournamentParticipantsTab"');
+    expect(detail).toContain("<TournamentParticipantsTab data={data} />");
+    expect(detail).not.toMatch(/function (?:ParticipantsTab|TeamRoster)\s*\(/);
+    expect(participants).toContain("export function TournamentParticipantsTab");
+    expect(participants).toContain("TournamentParticipantList");
+    expect(participants).toContain("TournamentTeamReviewSection");
+    expect(participants.split("\n").length).toBeLessThanOrEqual(500);
+    expect(list.split("\n").length).toBeLessThanOrEqual(500);
+    expect(teamReview.split("\n").length).toBeLessThanOrEqual(250);
+    for (const source of [participants, list, teamReview]) {
+      expect(source).not.toContain("@/routes/");
+      expect(source).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/|players(?:$|["']))/);
+    }
+  });
 });
