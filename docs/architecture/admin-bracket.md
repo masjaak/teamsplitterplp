@@ -45,3 +45,37 @@ canonical frontend/backend decomposition checkpoints are verified.
 
 Tests: `BracketAdminSection.lifecycle.test.tsx`, competition architecture checks,
 bracket pairing/builder/swap guards, schedule, MVP and public bracket helpers.
+
+## Canonical tournament bracket
+
+`admin_.bracket-match.tsx` retains URL/metadata and token/focus admission. It composes
+`BracketMatchSection`, which owns source/tournament/stage/legacy-room selection and
+reactive tournament/room/published-bracket subscriptions. `TournamentBracketPanel`
+owns detail subscription, stage derivation, all builder state, preview debounce and
+generate/publish/start workflows. `TournamentBracketBoard` owns stateless warning,
+round-robin schedule/standings and elimination board render functions. Those functions
+return original elements without adding component or DOM mount boundaries.
+
+| Event | State / effect |
+| --- | --- |
+| Select tournament | Reuse builder instance; use row's current stage; retain existing error/dialog state |
+| Explicit stage switch | Clear preview and builder error |
+| Select configured/draft stage | Debounce read-only preview 300 ms; use detail revision |
+| Leave source or change preview dependencies | Clear timer; ignore cancelled automatic preview completion |
+| Switch tournament → legacy | Clear tournament/stage selection; unmount builder |
+| Switch legacy → tournament | Clear legacy room selection; mount fresh builder |
+| Generate confirmation | Apply preview revision/token; reject locally; clear preview only after success |
+| Publish Saja | Publish with detail revision; no activation |
+| Publish & Aktifkan | Publish then start; preserve publication success if activation fails |
+| Published stage recovery | Start only; never republish |
+| Active/completed elimination | Existing public-mode board with identity/name/topology bridge |
+| Round-robin | Selected-stage standings and group/round/match order; existing warnings retained |
+
+The unused `ErrorBlock` remains private compatibility code in the panel at this
+structural checkpoint. Historical source-marker retry assertions inspect it; they
+are not runtime proof. Mounted tests separately exercise the real preview failure
+banner and Refresh Preview action. Negative source checks inspect all four canonical
+owners so moving a forbidden operation cannot make an assertion pass accidentally.
+All hook ordering, keys, conditional mounts, markup/classes/copy, API calls and
+permission behavior remain unchanged. Capability subscription admission and backend
+shared-operation ownership require their own runtime regression checkpoint.

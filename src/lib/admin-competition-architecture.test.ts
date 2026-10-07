@@ -3,6 +3,23 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS } from "./admin-nav";
 
 describe("admin competition architecture", () => {
+  it("keeps canonical Bracket Match composition and board workflows bounded", () => {
+    const route = readFileSync("src/routes/admin_.bracket-match.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain('from "@/features/admin/bracket/BracketMatchSection"');
+    for (const [name, limit] of [["BracketMatchSection", 500], ["TournamentBracketPanel", 700], ["TournamentBracketBoard", 500]] as const) {
+      const path = `src/features/admin/bracket/${name}.tsx`;
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
+      expect(source, path).not.toContain("@/routes/");
+      expect(source, path).not.toMatch(/@\/features\/admin\/(?!bracket\/|shared\/)/);
+    }
+    const board = readFileSync("src/features/admin/bracket/TournamentBracketBoard.tsx", "utf8");
+    expect(board).not.toMatch(/\b(?:useState|useEffect|useQuery)\b/);
+    expect(board).toContain('mode="public"');
+    expect(board).toContain('from "@/components/bracket/BracketBoardView"');
+  });
+
   it("aligns the active catalog toggle with Team Management navigation", () => {
     expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/team-management"))
       .toMatchObject({ capability: "team_management" });

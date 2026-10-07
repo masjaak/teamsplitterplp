@@ -13,7 +13,12 @@ describe("competition admin IA consolidation", () => {
   const legacyTools = read("src/features/admin/tournaments/LegacyRoomToolsPage.tsx");
   const roomRoute = read("src/routes/admin_.tournaments.rooms.tsx");
   const roomForm = read("src/features/admin/rooms/RoomSection.tsx");
-  const bracket = read("src/routes/admin_.bracket-match.tsx");
+  const bracket = [
+    "src/routes/admin_.bracket-match.tsx",
+    "src/features/admin/bracket/BracketMatchSection.tsx",
+    "src/features/admin/bracket/TournamentBracketPanel.tsx",
+    "src/features/admin/bracket/TournamentBracketBoard.tsx",
+  ].map(read).join("\n");
   const bracketDetail = read("src/routes/admin_.bracket.$roomCode.tsx");
   const team = read("src/features/admin/teams/TeamManagementSection.tsx");
   const nav = read("src/features/admin/shared/shell/AdminSearch.tsx");

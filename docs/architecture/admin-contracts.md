@@ -40,6 +40,9 @@ Legacy bracket format renderers share one match editor. Draft identity, conditio
 mounts and explicit scheduling ownership are specified in admin-bracket.md; result
 changes never trigger scheduling. Public board components and registered API paths
 retain their compatibility contracts.
+Canonical Bracket Match selection, builder state and stateless board projection have
+distinct owners. Preserve preview cancellation, revision/token usage, source reset,
+stage-switch clearing and partial publication recovery as specified in admin-bracket.md.
 Player Badges route aliases compose one feature; independent manual/auto-award
 drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in

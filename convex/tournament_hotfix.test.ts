@@ -2,6 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
+// Inspect the entire canonical implementation so negative assertions cannot pass
+// merely because a workflow moved out of the route shell.
+const readBracketMatch = () => [
+  "src/routes/admin_.bracket-match.tsx",
+  "src/features/admin/bracket/BracketMatchSection.tsx",
+  "src/features/admin/bracket/TournamentBracketPanel.tsx",
+  "src/features/admin/bracket/TournamentBracketBoard.tsx",
+].map(read).join("\n");
 
 describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   describe("Defect 1 — publishStage client wrapper missing expectedRevision", () => {
@@ -99,7 +107,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 6 — Bracket Match tournament query", () => {
-    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+    const bracketMatch = readBracketMatch();
 
     it("no unused variables", () => {
       expect(bracketMatch).toContain("participantMap.get(");
@@ -188,7 +196,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
     describe("Tournament Bracket Builder (Red — missing before implementation)", () => {
-    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+    const bracketMatch = readBracketMatch();
 
     it("has Preview Struktur action for configured stage", () => {
       expect(bracketMatch).toContain("Refresh Preview");
@@ -237,7 +245,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Format Integrity & Simplification Hotfix (Red — missing before implementation)", () => {
-    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+    const bracketMatch = readBracketMatch();
     const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
     const bridge = read("src/lib/tournament-bridge.ts");
 
@@ -292,7 +300,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Bracket Match Source Separation", () => {
-    const bracketMatch = read("src/routes/admin_.bracket-match.tsx");
+    const bracketMatch = readBracketMatch();
 
     it("has source selector with Tournament Management option", () => {
       expect(bracketMatch).toContain("Tournament Management");

@@ -12,7 +12,7 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 | Player Badges | ACTIVE_PARTIAL | `/admin/player-badges` | /admin/badges | `src/features/admin/player-badges/BadgeManagement.tsx` | player_badges | TOKEN; capability writes/public reads | player_badges | playerBadges,players,profiles,rooms,brackets | mounted badge lifecycle/architecture/award/auth/route smoke | UNKNOWN |
 | Tournament Management | ACTIVE_PARTIAL | `/admin/tournaments` | /admin/tournaments/new, /admin/tournaments/$tournamentId | `src/features/admin/tournaments/TournamentDetailPage.tsx` | tournament_management | TOKEN; mixed capability/ADMIN backend | tournaments | tournaments,tournamentParticipants,tournamentStages,tournamentMatches,rooms,players,teamCatalog | tournament lifecycle/integration/recovery/selection/UI | UNKNOWN |
 | Team Management | ACTIVE_PARTIAL | `/admin/team-management` | /admin/teams | `src/features/admin/teams/TeamManagementSection.tsx` | team_management | TOKEN; team_management toggle/public reads | teams | teamCatalog,teamCatalogSettings | catalog/identity/IA | UNKNOWN |
-| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/routes/admin_.bracket-match.tsx` | bracket_match | TOKEN; mixed capability/ADMIN backend | tournaments,brackets,attendance,responses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | pairing/runtime/bracket/schedule | UNKNOWN |
+| Bracket Match | ACTIVE_PARTIAL | `/admin/bracket-match` | /admin/bracket/$roomCode | `src/features/admin/bracket/BracketMatchSection.tsx` | bracket_match | TOKEN; mixed capability/ADMIN backend | tournaments,brackets,attendance,tournamentResponses | tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players | mounted canonical/legacy lifecycle, architecture, pairing/runtime/bracket/schedule | UNKNOWN |
 | Announcements | ACTIVE_PARTIAL | `/admin/announcements` | None | `src/features/admin/announcements/AnnouncementsPanel.tsx` | announcements | TOKEN + SHELL; announcements on feature APIs + send internal | push,pushActions,notifications | pushAnnouncements,pushSubscriptions,profiles,userNotifications,notificationDeliveries,announcementDeliveries | notification/push/action | UNKNOWN |
 | Review Approval | ACTIVE_PARTIAL | `/admin/review-approval` | None | `src/features/admin/review-approval/ReviewApprovalPanel.tsx` + `useReviewApproval.ts` | review_approval | TOKEN + SHELL; review_approval on all six private APIs | publicReviews | publicReviews,profiles | public review/admin sync/UI | UNKNOWN |
 | Merch Management | ACTIVE_PARTIAL | `/admin/merch` | None | `src/features/admin/merch/MerchAdminSection.tsx` + focused workflow owners | merch | TOKEN; merch capability for active callers | merch,merchVariants,merchOrders | merchProducts,merchProductImages,merchProductVariants,merchSettings,merchOrders,merchOrderItems,merchOrderEvents | mounted editor lifetimes/merch/orders/variants/catalog/cart | UNKNOWN |
@@ -125,7 +125,15 @@ readback cases preserve normalization and identity; no schema or data migration.
 
 ### Bracket Match
 
-`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` → local frontend form/selection state + reactive projection → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket, tournaments.getAdmin → TOKEN; mixed capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts, convex/attendance.ts, convex/tournamentResponses.ts → tournaments,participants,stages,matches,brackets,bracketMatches,rooms,players.
+`/admin/bracket-match` → `src/routes/admin_.bracket-match.tsx` (25-line shell) →
+`bracket/BracketMatchSection` (185-line selection/legacy composition),
+`TournamentBracketPanel` (649-line complex builder orchestration),
+`TournamentBracketBoard` (200-line stateless projection) → reactive selection/detail/
+published-bracket state → tournaments.list, rooms.listRooms, tournaments.getPublishedBracket,
+tournaments.getAdmin; previewStage/applyStage/publishStage/startStage → TOKEN; mixed
+capability/ADMIN backend / bracket_match → convex/tournaments.ts, convex/brackets.ts,
+convex/attendance.ts, convex/tournamentResponses.ts → tournaments,participants,stages,
+matches,brackets,bracketMatches,rooms,players.
 
 Selected-room / legacy tools also compose `bracket/BracketAdminSection.tsx` (573 lines)
 with focused `LegacyRoundRobinEditor` (94), `LegacyDoubleElimEditor` (53) and

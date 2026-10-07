@@ -981,3 +981,31 @@ only the four established Clerk localhost auth-callback/app-launch failures; cov
 Bracket Match and other admin/public routes PASS. No baseline update. React review
 confirms unchanged conditional mounts/hook ordering and direct imports. AST/body
 comparison and diff checks PASS. No backend/schema/production write or deployment.
+
+## Canonical Bracket Match frontend architecture — 2026-10-07
+
+Baseline HEAD: 137972a121e34ffe3b5773cef596ef138369393b. Original focused baseline:
+**4 files / 93 tests PASS** with 12 mounted canonical cases. Two more mounted cases
+prove real preview failure/retry and the existing duplicated large round-robin
+warning. All **14 mounted cases PASS** before movement; architecture RED proves
+**1,035 > 250** route size. No business or permission fix accompanies extraction.
+
+Canonical route **1,034 → 25** lines; selection/legacy composition **185**, builder
+orchestration **649**, stateless board projection **200**. All ten original top-level
+declarations/nested renderer bodies preserve AST structure, literal values, JSX and
+actions after explicit context passing; only context parameter/destructuring/call
+plumbing and indentation move. Hooks/state/effects remain in the same mounted owner.
+Public board components, validators/schema/backend remain untouched. Existing IA/hotfix
+assertions inspect the complete new ownership graph; no assertions removed. Unused
+ErrorBlock is retained and its source-marker assertion is not called runtime coverage.
+Focused **7 files / 118 tests PASS**. Full **334 files / 3,777 tests PASS**. Further
+root/generated/Convex typecheck and release gates follow. No production action.
+
+Root/generated API contract and Convex strict typecheck PASS. Production-target
+build/public artifact (183)/Hermes isolation PASS: desktop 0.257%, mobile 0.000%,
+all six responsive widths. Visual baseline unchanged; metric capture-readiness debt
+remains separately documented. Stable routes (29) PASS. Route smoke passes covered
+Bracket Match/admin/public routes with only four established Clerk localhost
+auth-callback/app-launch failures (exit 1). Final AST/body and diff review PASS.
+No backend/schema/permission/production change or deployment. Clean canonical release
+guard follows commit.
