@@ -1035,3 +1035,26 @@ all six responsive widths. Stable routes (29) PASS. Route smoke passes covered
 admin/public routes with only the four established Clerk localhost callback/launch
 failures (exit 1). Visual baseline unchanged. Final helper/handler/auth AST and
 runtime-cycle comparison PASS; diff review PASS. No deployment or production write.
+
+## Selected-room Bracket architecture — 2026-10-07
+
+Baseline HEAD: e21f8a412981f4d16866bf58d992446996d946c2. Five mounted cases capture
+combined loading deadline, missing/null states, real roster adapters and persisted
+role/team derivation, exact-room active/archived linking and ready readback preserving
+child drafts/actor snapshot. Original **3 files / 17 tests PASS**. Architecture RED
+proves domain ownership remains in the route before movement.
+
+Route **175 → 26** lines; one `BracketRoomShell` owner **153** lines. Moved body is
+text-identical after removing route parameter lookup and passing the explicit prop.
+All four query arguments, hooks, memos, timer predicate, shell branches, DOM/classes,
+children/order and token/focus login behavior remain unchanged. IA assertions inspect
+route plus actual owner; no assertion removed. Focused **5 files / 32 tests PASS**.
+Full suite **336 files / 3,795 tests PASS**. Root/generated/Convex and build gates follow.
+No API, schema, permission, business, public/member or production change.
+
+Final root/generated API and Convex strict typecheck PASS. Production-target build,
+public artifact (183), Hermes isolation and responsive widths PASS: desktop 0.045%,
+mobile 0.000%. Stable routes (29) PASS. Route smoke retains only the four established
+Clerk localhost callback/launch failures; other covered routes PASS. React review
+confirms unchanged hook order, conditional children and direct imports. Exact moved
+body and diff review PASS. Visual baseline unchanged; no deployment/production write.

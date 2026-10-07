@@ -139,8 +139,10 @@ Selected-room / legacy tools also compose `bracket/BracketAdminSection.tsx` (573
 with focused `LegacyRoundRobinEditor` (94), `LegacyDoubleElimEditor` (53) and
 `LegacyBracketMatchCard` (245). Existing public boards and registered backend APIs
 remain unchanged. Mounted lifetime coverage and competition architecture checks protect
-draft/schedule/view behavior; selected-room composition, canonical tournament backend
-decomposition and capability verification remain unfinished.
+draft/schedule/view behavior. Selected-room route (26 lines) composes
+`bracket/BracketRoomShell` (153): four reactive queries, combined loading deadline,
+real roster adapters/derivation, RSVP/attendance/bracket children and exact-room links.
+Canonical tournament backend decomposition and capability verification remain unfinished.
 
 Legacy `convex/brackets.ts` is a 286-line facade over six bounded internal owners:
 policy (39), graph (277), lifecycle (161), builder (356), public queries (61), match

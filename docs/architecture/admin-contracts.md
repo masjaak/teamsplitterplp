@@ -43,6 +43,8 @@ retain their compatibility contracts.
 Canonical Bracket Match selection, builder state and stateless board projection have
 distinct owners. Preserve preview cancellation, revision/token usage, source reset,
 stage-switch clearing and partial publication recovery as specified in admin-bracket.md.
+Selected-room Bracket Match receives the route code explicitly; its bounded domain
+owner retains combined loading, indexed subscriptions, child state and mount-time actor.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.

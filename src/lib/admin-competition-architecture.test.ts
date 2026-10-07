@@ -3,6 +3,17 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS } from "./admin-nav";
 
 describe("admin competition architecture", () => {
+  it("composes selected-room Bracket Match from a bounded domain owner", () => {
+    const route = readFileSync("src/routes/admin_.bracket.$roomCode.tsx", "utf8");
+    expect(route.split("\n").length).toBeLessThanOrEqual(250);
+    expect(route).toContain('from "@/features/admin/bracket/BracketRoomShell"');
+    expect(route).not.toMatch(/\b(?:useQuery|useMemo|rowToRoom|rowToPlayer|deriveSplitResultFromPlayers)\b/);
+    const owner = readFileSync("src/features/admin/bracket/BracketRoomShell.tsx", "utf8");
+    expect(owner.split("\n").length).toBeLessThanOrEqual(500);
+    expect(owner).not.toContain("@/routes/");
+    expect(owner).not.toMatch(/@\/features\/admin\/(?!bracket\/|shared\/)/);
+  });
+
   it("preserves the bounded legacy Bracket API facade over plain domain owners", () => {
     const facade = readFileSync("convex/brackets.ts", "utf8");
     expect(facade.split("\n").length).toBeLessThanOrEqual(700);

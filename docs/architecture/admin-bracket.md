@@ -80,6 +80,28 @@ All hook ordering, keys, conditional mounts, markup/classes/copy, API calls and
 permission behavior remain unchanged. Capability subscription admission and backend
 shared-operation ownership require their own runtime regression checkpoint.
 
+## Selected-room composition
+
+`admin_.bracket.$roomCode.tsx` owns route metadata, parameters and the unchanged
+token/focus login boundary. It passes `roomCode` to `BracketRoomShell`. The feature
+retains room, player, legacy bracket and tournament subscriptions, real adapters,
+persisted role/team derivation and the three existing AdminShell branches. It never
+imports the route. RSVP, attendance and bracket children keep their order and identity.
+
+| Event | State / effect |
+| --- | --- |
+| Either room/player query undefined | Loading; one combined 3-second timer |
+| Only one loading query resolves | Keep the same deadline |
+| Both resolve; room absent | Missing-room view; no workflow children |
+| Room resolves; player rows null | Ready with zero players |
+| Bracket/tournament query pending | Do not delay ready room/player view |
+| Ready reactive readback | Keep child drafts and mount-time actor label |
+| Linked tournament rows change | Exact room ID; prefer nonarchived; archived fallback |
+
+Mounted `BracketRoom.lifecycle.test.tsx` captures these original behaviors before
+movement. Architecture checks prohibit route-owned data/derivation and feature-to-route
+imports. Capability admission remains a separate checkpoint.
+
 ## Legacy backend facade
 
 `convex/brackets.ts` retains all 16 public query/mutation registrations, validators
