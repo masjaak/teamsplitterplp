@@ -24,9 +24,13 @@ describe("convex/sheetsBackup.ts (status + history)", () => {
     expect(/export const recordSheetsBackupExport\s*=/.test(statusSrc)).toBe(true);
   });
 
-  it("both functions call requireAdmin (admin-only)", () => {
-    const guards = statusSrc.match(/await requireAdmin\(/g) ?? [];
-    expect(guards.length).toBeGreaterThanOrEqual(2);
+  it("both functions require the Backup Center capability", () => {
+    const backupGuards =
+      statusSrc.match(/requireAdminCapability\(ctx, args\.adminToken, "backup"\)/g) ?? [];
+    expect(backupGuards).toHaveLength(2);
+    expect(statusSrc).toContain(
+      'const { session } = await requireAdminCapability(ctx, args.adminToken, "backup")',
+    );
   });
 
   it("status uses the tested pure helper (no raw env passthrough)", () => {

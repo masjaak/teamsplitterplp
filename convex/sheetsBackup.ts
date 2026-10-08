@@ -11,7 +11,7 @@
 
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { getSheetsConfigStatus } from "../src/lib/sheets-backup";
 
 const backupTypeValidator = v.union(
@@ -30,7 +30,7 @@ const backupTypeValidator = v.union(
 export const getGoogleSheetsBackupStatus = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "backup");
     return getSheetsConfigStatus({
       GOOGLE_SHEETS_SPREADSHEET_ID: process.env.GOOGLE_SHEETS_SPREADSHEET_ID,
       GOOGLE_SERVICE_ACCOUNT_EMAIL: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
@@ -54,7 +54,7 @@ export const recordSheetsBackupExport = mutation({
     errorMessage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
+    const { session } = await requireAdminCapability(ctx, args.adminToken, "backup");
     const id = await ctx.db.insert("backupExports", {
       backupType: args.backupType,
       format: "csv", // value-format is CSV-equivalent; `target` marks the destination

@@ -1618,3 +1618,16 @@ After movement, those tests and the architecture contract pass **80/80**, typech
 Convex API contract pass, and the production build passes with existing chunk-size and
 dependency warnings. The architecture contract enforces the 250-line route and 500-line
 feature limits. No production read/write or deployment occurred.
+
+## Backup Center Sheets capability checkpoint — 2026-10-08
+
+Caller tracing confirmed the status query and export-history mutation are direct
+Backup Center entrypoints. Both previously used generic session authentication, so
+an unrelated active admin could read Sheets configuration status or add export history.
+Both now require the canonical `backup` capability. The Sheets export action continues
+to authorize through the backup export query and the history mutation. A regression test
+proves a tournament-only admin is denied by both direct APIs and writes no history; a
+Backup Center admin retains safe status readback and correctly labeled history writes.
+
+The source contract failed first, then the focused Sheets route and Convex tests pass:
+**2 files / 13 tests**. Production data, schema, and deployment were not touched.
