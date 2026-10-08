@@ -40,12 +40,28 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
     };
   }
   if (args.event === "open_registration" || args.event === "close_registration") {
+    const registrationAlreadyOpen =
+      args.event === "open_registration" && tournament.status === "registration_open";
+    const registrationAlreadyClosed =
+      args.event === "close_registration" && tournament.status === "registration_closed";
+    const safeRoomClose =
+      args.event === "close_registration" &&
+      ["ready", "ongoing", "completed"].includes(tournament.status);
+    const verdict =
+      registrationAlreadyOpen || registrationAlreadyClosed || safeRoomClose
+        ? ({ ok: true, state: tournament.status } as const)
+        : tournamentTransition(
+            tournament.status as TournamentStatus,
+            args.event as TournamentEvent,
+          );
+    if (!verdict.ok) throw new ConvexError(verdict.reason);
     const room: any = await ctx.db.get(tournament.roomId);
     if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
     if (["Archived", "Finished"].includes(room.status)) {
       throw new ConvexError("Room archived atau finished tidak dapat mengubah registration.");
     }
     const now = Date.now();
+    const actor = await canonicalActor(ctx, session);
     if (args.event === "open_registration") {
       const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
       const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
@@ -70,23 +86,31 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
         updatedAt: now,
       });
     }
+    if (tournament.status !== verdict.state) {
+      await ctx.db.patch(tournament._id, {
+        status: verdict.state,
+        updatedAt: now,
+        updatedBy: actor,
+      });
+    }
     await writeAudit(ctx, {
       roomId: room._id,
       tournamentId: tournament._id,
-      actor: await canonicalActor(ctx, session),
+      actor,
       action: `tournament.${args.event}`,
-      before: room.registrationState ?? room.status,
-      after: args.event === "open_registration" ? "open" : "closed:manual",
+      before: tournament.status,
+      after: verdict.state,
     });
     return {
-      status: tournament.status,
+      status: verdict.state,
       registrationState: args.event === "open_registration" ? "open" : "closed",
+      idempotent: tournament.status === verdict.state,
     };
   }
-  const verdict =
-    tournament.status === "draft" && args.event === "mark_ready"
-      ? ({ ok: true, state: "ready" } as const)
-      : tournamentTransition(tournament.status as TournamentStatus, args.event as TournamentEvent);
+  const verdict = tournamentTransition(
+    tournament.status as TournamentStatus,
+    args.event as TournamentEvent,
+  );
   if (!verdict.ok) throw new ConvexError(verdict.reason);
   const stages = await listStages(ctx, tournament._id);
   const participants = (await listParticipants(ctx, tournament._id)).filter(

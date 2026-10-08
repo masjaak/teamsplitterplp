@@ -52,7 +52,8 @@ describe("my active tournament projection", () => {
           roomCode,
           title: `Room ${status}`,
           status: "Open",
-          registrationState: status === "registration_open" ? "open" : "closed",
+          registrationState:
+            status === "registration_open" || status === "ongoing" ? "open" : "closed",
           registrationDeadline: "23.59",
           registrationDeadlineAt: new Date(now + 60_000).toISOString(),
           matchTime: "23.59",
@@ -150,6 +151,7 @@ describe("my active tournament projection", () => {
       roomTitle: "Room ongoing",
       participantMode: "team",
       participationMode: "party",
+      registrationStatus: "closed",
       status: "assigned",
       team: {
         teamName: "Team Northstar",

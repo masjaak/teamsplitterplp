@@ -158,3 +158,40 @@ because the production Clerk key rejects localhost origins with HTTP 400. The
 production release guard has not run from a clean committed worktree yet. The
 new room summary endpoint requires a compatible Convex deployment before the
 frontend is released. No production query, schema change, or deployment occurred.
+
+## 2026-10-09 lifecycle enforcement checkpoint
+
+The follow-up audit found the room registration fields and tournament lifecycle
+status could disagree. Before this checkpoint, `tournaments.transition` changed
+only the room during open/close, team generation accepted draft/open states, and
+member join mutations trusted room state alone. The room summary could therefore
+advertise an open registration for a completed tournament.
+
+The lifecycle header now sends open/close through `tournaments.transition`. That
+mutation updates the room registration fields and tournament status together,
+rejects reopening a ready, ongoing, completed, or archived tournament, and allows
+an idempotent open/close to repair legacy status/room mismatches. Draft can close
+registration, but it cannot become Ready until registration is closed. Safe close
+remains available after Ready to Completed if a legacy room was reopened.
+
+Member join and party mutations now require `registration_open` for a linked
+tournament and an open room. The member projection applies the same room and
+tournament checks to `canEdit` and `teamJoinEnabled`; an open toggle alone cannot
+enable party registration. The public room summary and active Profile projection
+report registration as closed whenever tournament status is not
+`registration_open`, even if an old room row still says open. Team generation
+requires both lifecycle status `registration_closed` and closed room registration.
+
+The direct fallback team input now selects a valid secondary role before Flex
+when the primary role is outside the competitive role set. Primary roles remain
+preferred when both snapshots are valid. Party placement remains best effort.
+
+Member participation implementation helpers moved to
+`convex/tournamentParticipationHelpers.ts`; the `api.tournamentParticipation.*`
+registrations and argument validators remain in the bounded facade.
+
+Focused regression coverage verifies the lifecycle transitions, blocked joins,
+room/Profile registration projection, generation gate, secondary-role fallback,
+and the backend audit-log capabilities. Generated assigned-role persistence still
+requires production document-shape inspection on `mellow-ermine-742`; no schema
+change, deployment, or production write was made in this checkpoint.

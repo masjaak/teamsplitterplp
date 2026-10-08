@@ -100,9 +100,19 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
     .map((player) => {
       const mainRole =
         typeof player.mainRole === "string" ? player.mainRole.trim().slice(0, 40) : "";
-      const competitiveRole = (COMPETITIVE_CORE_ROLES as readonly string[]).includes(mainRole)
+      const secondaryRole =
+        typeof player.secondaryRole === "string" ? player.secondaryRole.trim().slice(0, 40) : "";
+      const mainRoleIsCompetitive = (COMPETITIVE_CORE_ROLES as readonly string[]).includes(
+        mainRole,
+      );
+      const secondaryRoleIsCompetitive = (COMPETITIVE_CORE_ROLES as readonly string[]).includes(
+        secondaryRole,
+      );
+      const competitiveRole = mainRoleIsCompetitive
         ? mainRole
-        : "Flex";
+        : secondaryRoleIsCompetitive
+          ? secondaryRole
+          : "Flex";
       const rank = typeof player.rank === "string" ? player.rank.trim().slice(0, 80) : "";
       const rankScore = getCompetitiveRankScore(rank) ?? 0;
       return {
@@ -115,7 +125,7 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
         nickname: player.nickname?.trim() ?? "",
         mainRole,
         competitiveRole,
-        fallbackUsed: competitiveRole === "Flex",
+        fallbackUsed: competitiveRole !== mainRole,
         mainRoleSnapshot: mainRole || null,
         secondaryRoleSnapshot: player.secondaryRole?.trim() || null,
         rank,

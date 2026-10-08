@@ -70,6 +70,10 @@ export function TournamentParticipationCard({
     setSelected(participation.preferredTeammates.map((m) => m._id));
   }, [participation]);
 
+  useEffect(() => {
+    if (!participation?.teamJoinEnabled) setPartyOpen(false);
+  }, [participation?.teamJoinEnabled]);
+
   const options = useQuery(
     anyApi.tournamentParticipation.listMemberPickerOptions,
     isLoaded && user && partyOpen
@@ -317,15 +321,17 @@ export function TournamentParticipationCard({
             ? participationView.tournamentMode === "individual"
               ? "Pendaftaran individu lu sudah aktif. Pantau jadwal dan notif turney ya pak."
               : !participationView.team
-                ? "Team sedang disiapkan oleh admin."
+                ? "Menunggu pembagian tim dari admin."
                 : "Team lu sudah siap. Pantau jadwal dan notif turney ya pak."
             : cancelled
               ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"
-              : participationView.tournamentMode === "individual"
-                ? "Turnamen ini memakai mode individual. Lu mendaftar sebagai peserta sendiri."
-                : teamJoinAllowed
-                  ? "Mau masuk pool solo atau bareng temen mabar?"
-                  : "Turnamen ini hanya membuka pendaftaran solo."}
+              : !participationView.canEdit
+                ? "Pendaftaran turnamen sedang ditutup."
+                : participationView.tournamentMode === "individual"
+                  ? "Turnamen ini memakai mode individual. Lu mendaftar sebagai peserta sendiri."
+                  : teamJoinAllowed
+                    ? "Mau masuk pool solo atau bareng temen mabar?"
+                    : "Turnamen ini hanya membuka pendaftaran solo."}
       </p>
 
       {participationView.memberProfile && (
@@ -358,26 +364,28 @@ export function TournamentParticipationCard({
         </div>
       )}
 
-      <div className={teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"}>
-        <button
-          type="button"
-          onClick={submitSolo}
-          disabled={busy !== null}
-          className={joined && !partyMode ? "soft-button-secondary" : "soft-button-primary"}
-        >
-          {busy === "solo" ? "Nyimpen..." : partyMode ? "Ubah Jadi Solo" : "Ikut Solo"}
-        </button>
-        {teamJoinAllowed && (
+      {participationView.canEdit && (
+        <div className={teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"}>
           <button
             type="button"
-            onClick={() => setPartyOpen((v) => !v)}
+            onClick={submitSolo}
             disabled={busy !== null}
-            className="soft-button-secondary"
+            className={joined && !partyMode ? "soft-button-secondary" : "soft-button-primary"}
           >
-            {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
+            {busy === "solo" ? "Nyimpen..." : partyMode ? "Ubah Jadi Solo" : "Ikut Solo"}
           </button>
-        )}
-      </div>
+          {teamJoinAllowed && (
+            <button
+              type="button"
+              onClick={() => setPartyOpen((v) => !v)}
+              disabled={busy !== null}
+              className="soft-button-secondary"
+            >
+              {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
+            </button>
+          )}
+        </div>
+      )}
 
       {partyOpen && (
         <div className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
@@ -450,7 +458,7 @@ export function TournamentParticipationCard({
         </div>
       )}
 
-      {joined && (
+      {joined && participationView.canLeave && (
         <button
           type="button"
           onClick={leave}

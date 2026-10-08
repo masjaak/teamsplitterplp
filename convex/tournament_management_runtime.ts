@@ -185,7 +185,11 @@ const TOURNAMENT_TRANSITIONS: Record<
   TournamentStatus,
   Partial<Record<TournamentEvent, TournamentStatus>>
 > = {
-  draft: { open_registration: "registration_open", archive: "archived" },
+  draft: {
+    open_registration: "registration_open",
+    close_registration: "registration_closed",
+    archive: "archived",
+  },
   registration_open: { close_registration: "registration_closed", archive: "archived" },
   registration_closed: {
     open_registration: "registration_open",

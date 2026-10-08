@@ -17,7 +17,7 @@ const routeTreeSource = readFileSync(join(root, "src/routeTree.gen.ts"), "utf8")
 const routePathBlock = routeTreeSource.match(
   /export interface FileRoutesByFullPath\s*\{([\s\S]*?)^\}/m,
 )?.[1];
-const generatedRoutePaths = [...(routePathBlock ?? "").matchAll(/^\s*'([^']+)':\s*typeof/mg)].map(
+const generatedRoutePaths = [...(routePathBlock ?? "").matchAll(/^\s*'([^']+)':\s*typeof/gm)].map(
   ([, routePath]) => routePath,
 );
 const normalizeRoutePath = (routePath: string) => routePath.replace(/\/+$/, "") || "/";
@@ -86,10 +86,30 @@ describe("architecture contract fixtures", () => {
       "src/features/admin/alpha/page.tsx",
     );
     expect(edges).toEqual([
-      { from: "src/features/admin/alpha/page.tsx", specifier: "./shape", kind: "import", typeOnly: true },
-      { from: "src/features/admin/alpha/page.tsx", specifier: "./value", kind: "reexport", typeOnly: false },
-      { from: "src/features/admin/alpha/page.tsx", specifier: "./shared", kind: "reexport", typeOnly: true },
-      { from: "src/features/admin/alpha/page.tsx", specifier: "./lazy", kind: "dynamic", typeOnly: false },
+      {
+        from: "src/features/admin/alpha/page.tsx",
+        specifier: "./shape",
+        kind: "import",
+        typeOnly: true,
+      },
+      {
+        from: "src/features/admin/alpha/page.tsx",
+        specifier: "./value",
+        kind: "reexport",
+        typeOnly: false,
+      },
+      {
+        from: "src/features/admin/alpha/page.tsx",
+        specifier: "./shared",
+        kind: "reexport",
+        typeOnly: true,
+      },
+      {
+        from: "src/features/admin/alpha/page.tsx",
+        specifier: "./lazy",
+        kind: "dynamic",
+        typeOnly: false,
+      },
     ]);
   });
 
@@ -101,12 +121,19 @@ describe("architecture contract fixtures", () => {
       importer,
       "@/features/admin/players/ManualPlayerDialog",
     );
-    expect(relativeOwner).toEqual({ path: "src/features/admin/players/ManualPlayerDialog.tsx", kind: "source" });
+    expect(relativeOwner).toEqual({
+      path: "src/features/admin/players/ManualPlayerDialog.tsx",
+      kind: "source",
+    });
     expect(aliasOwner).toEqual(relativeOwner);
-    expect(resolveLocalImportTarget(root, "src/routes/__root.tsx", "../styles.css?url"))
-      .toEqual({ path: "src/styles.css", kind: "asset" });
-    expect(resolveLocalImportTarget(root, "src/router.tsx", "./routeTree.gen"))
-      .toEqual({ path: "src/routeTree.gen.ts", kind: "generated" });
+    expect(resolveLocalImportTarget(root, "src/routes/__root.tsx", "../styles.css?url")).toEqual({
+      path: "src/styles.css",
+      kind: "asset",
+    });
+    expect(resolveLocalImportTarget(root, "src/router.tsx", "./routeTree.gen")).toEqual({
+      path: "src/routeTree.gen.ts",
+      kind: "generated",
+    });
   });
 
   it("rejects new admin cross-domain, shared-to-domain and route edges while requiring exact allowances", () => {
@@ -116,22 +143,60 @@ describe("architecture contract fixtures", () => {
       kind: "import",
       typeOnly: true,
     };
-    const sameDomain = { from: "src/features/admin/alpha/page.tsx", to: "src/features/admin/alpha/model.ts", kind: "import", typeOnly: false };
-    const sharedEdge = { from: "src/features/admin/shared/Shell.tsx", to: "src/features/admin/alpha/model.ts", kind: "import", typeOnly: false };
-    const featureToRoute = { from: "src/features/admin/alpha/page.tsx", to: "src/routes/admin_.alpha.tsx", kind: "import", typeOnly: false };
-    const routeToRoute = { from: "src/routes/admin_.alpha.tsx", to: "src/routes/admin_.beta.tsx", kind: "import", typeOnly: false };
-    expect(findUnexpectedAdminImports([allowed, sameDomain], [allowed])).toEqual({ unexpected: [], stale: [] });
+    const sameDomain = {
+      from: "src/features/admin/alpha/page.tsx",
+      to: "src/features/admin/alpha/model.ts",
+      kind: "import",
+      typeOnly: false,
+    };
+    const sharedEdge = {
+      from: "src/features/admin/shared/Shell.tsx",
+      to: "src/features/admin/alpha/model.ts",
+      kind: "import",
+      typeOnly: false,
+    };
+    const featureToRoute = {
+      from: "src/features/admin/alpha/page.tsx",
+      to: "src/routes/admin_.alpha.tsx",
+      kind: "import",
+      typeOnly: false,
+    };
+    const routeToRoute = {
+      from: "src/routes/admin_.alpha.tsx",
+      to: "src/routes/admin_.beta.tsx",
+      kind: "import",
+      typeOnly: false,
+    };
+    expect(findUnexpectedAdminImports([allowed, sameDomain], [allowed])).toEqual({
+      unexpected: [],
+      stale: [],
+    });
     expect(findUnexpectedAdminImports([sameDomain], [allowed]).stale).toEqual([allowed]);
-    expect(findUnexpectedAdminImports([sharedEdge, featureToRoute, routeToRoute], []).unexpected)
-      .toEqual([sharedEdge, featureToRoute, routeToRoute]);
+    expect(
+      findUnexpectedAdminImports([sharedEdge, featureToRoute, routeToRoute], []).unexpected,
+    ).toEqual([sharedEdge, featureToRoute, routeToRoute]);
   });
 
   it("detects runtime cycles and does not treat type-only cycles as runtime", () => {
-    const valueEdge = { from: "src/features/admin/alpha/a.ts", to: "src/features/admin/beta/b.ts", kind: "import", typeOnly: false };
-    const typeEdge = { from: "src/features/admin/beta/b.ts", to: "src/features/admin/alpha/a.ts", kind: "import", typeOnly: true };
+    const valueEdge = {
+      from: "src/features/admin/alpha/a.ts",
+      to: "src/features/admin/beta/b.ts",
+      kind: "import",
+      typeOnly: false,
+    };
+    const typeEdge = {
+      from: "src/features/admin/beta/b.ts",
+      to: "src/features/admin/alpha/a.ts",
+      kind: "import",
+      typeOnly: true,
+    };
     expect(findRuntimeCycles([valueEdge, typeEdge])).toEqual([]);
     expect(findRuntimeCycles([valueEdge, { ...typeEdge, typeOnly: false }])).toEqual([
-      ["src/features/admin/alpha/a.ts", "src/features/admin/beta/b.ts", "src/features/admin/alpha/a.ts"],
+      [
+        "src/features/admin/alpha/a.ts",
+        "src/features/admin/beta/b.ts",
+        "src/features/admin/alpha/a.ts",
+      ],
     ]);
   });
 
@@ -142,7 +207,9 @@ describe("architecture contract fixtures", () => {
     expect(getSizeAuditExclusion("convex/_generated/api.ts")).toBe("generated");
     expect(getSizeAuditExclusion("convex/seedData.ts")).toBe("generated-dataset");
     expect(getSizeAuditExclusion("src/services/indonesia-regencies.ts")).toBe("generated-dataset");
-    expect(getSizeAuditExclusion("src/lib/admin-database-member.test-support.ts")).toBe("test-support");
+    expect(getSizeAuditExclusion("src/lib/admin-database-member.test-support.ts")).toBe(
+      "test-support",
+    );
     expect(getSizeAuditExclusion("src/features/admin/alpha/model.test.ts")).toBe("test");
   });
 
@@ -154,39 +221,75 @@ describe("architecture contract fixtures", () => {
       responsibility: "Legacy workflow retained until its domain split.",
       status: "UNFINISHED",
     };
-    const schema = { path: "convex/schema.ts", maxLines: 2, responsibility: "Fixture schema.", status: "SCHEMA_BOUNDARY" };
+    const schema = {
+      path: "convex/schema.ts",
+      maxLines: 2,
+      responsibility: "Fixture schema.",
+      status: "SCHEMA_BOUNDARY",
+    };
     const baseline = { files: [record], schema };
-    const atBaseline = inspectFileSizes([
-      { path: record.path, source: "x\n".repeat(819) },
-      { path: schema.path, source: "x\n" },
-    ], baseline);
+    const atBaseline = inspectFileSizes(
+      [
+        { path: record.path, source: "x\n".repeat(819) },
+        { path: schema.path, source: "x\n" },
+      ],
+      baseline,
+    );
     expect(atBaseline.failures).toEqual([]);
     expect(atBaseline.debt.map(({ path }: { path: string }) => path)).toEqual([record.path]);
 
-    const growth = inspectFileSizes([
-      { path: record.path, source: "x\n".repeat(820) },
-      { path: schema.path, source: "x\n" },
-    ], baseline);
-    expect(growth.failures).toContainEqual({ kind: "growth", path: record.path, lines: 821, maxLines: 820 });
+    const growth = inspectFileSizes(
+      [
+        { path: record.path, source: "x\n".repeat(820) },
+        { path: schema.path, source: "x\n" },
+      ],
+      baseline,
+    );
+    expect(growth.failures).toContainEqual({
+      kind: "growth",
+      path: record.path,
+      lines: 821,
+      maxLines: 820,
+    });
 
-    const renamed = inspectFileSizes([
-      { path: "src/features/admin/new/Workflow.tsx", source: "x\n".repeat(999) },
-      { path: schema.path, source: "x\n" },
-    ], baseline);
-    expect(renamed.failures).toContainEqual({ kind: "unrecorded-oversized", path: "src/features/admin/new/Workflow.tsx", lines: 1000 });
+    const renamed = inspectFileSizes(
+      [
+        { path: "src/features/admin/new/Workflow.tsx", source: "x\n".repeat(999) },
+        { path: schema.path, source: "x\n" },
+      ],
+      baseline,
+    );
+    expect(renamed.failures).toContainEqual({
+      kind: "unrecorded-oversized",
+      path: "src/features/admin/new/Workflow.tsx",
+      lines: 1000,
+    });
     expect(renamed.failures).toContainEqual({ kind: "stale-record", path: record.path });
   });
 
   it("reports target overruns and hard warnings for new source files", () => {
-    const schema = { path: "convex/schema.ts", maxLines: 2, responsibility: "Fixture schema.", status: "SCHEMA_BOUNDARY" };
-    const result = inspectFileSizes([
-      { path: "src/routes/admin_.new.tsx", source: "x\n".repeat(250) },
-      { path: "src/features/admin/new/Workflow.tsx", source: "x\n".repeat(799) },
-      { path: schema.path, source: "x\n" },
-    ], { files: [], schema });
+    const schema = {
+      path: "convex/schema.ts",
+      maxLines: 2,
+      responsibility: "Fixture schema.",
+      status: "SCHEMA_BOUNDARY",
+    };
+    const result = inspectFileSizes(
+      [
+        { path: "src/routes/admin_.new.tsx", source: "x\n".repeat(250) },
+        { path: "src/features/admin/new/Workflow.tsx", source: "x\n".repeat(799) },
+        { path: schema.path, source: "x\n" },
+      ],
+      { files: [], schema },
+    );
     expect(result.warnings).toEqual([
       { kind: "target-overrun", path: "src/routes/admin_.new.tsx", lines: 251, targetLines: 250 },
-      { kind: "target-overrun", path: "src/features/admin/new/Workflow.tsx", lines: 800, targetLines: 500 },
+      {
+        kind: "target-overrun",
+        path: "src/features/admin/new/Workflow.tsx",
+        lines: 800,
+        targetLines: 500,
+      },
       { kind: "hard-warning", path: "src/features/admin/new/Workflow.tsx", lines: 800 },
     ]);
   });
@@ -243,27 +346,51 @@ describe("repository architecture contract", () => {
 
   it("keeps application imports resolvable and admin feature and route edges within reviewed boundaries", () => {
     const files = sourceFiles("src").filter(({ path }) => getSizeAuditExclusion(path) === null);
-    const resolutions = files.flatMap(({ path, source }) => collectImportEdges(source, path))
-      .map((edge) => ({ edge, resolved: resolveLocalImportTarget(root, edge.from, edge.specifier) }));
+    const resolutions = files
+      .flatMap(({ path, source }) => collectImportEdges(source, path))
+      .map((edge) => ({
+        edge,
+        resolved: resolveLocalImportTarget(root, edge.from, edge.specifier),
+      }));
     const unresolved = resolutions.filter(({ resolved }) => resolved?.kind === "unresolved");
     expect(unresolved, JSON.stringify(unresolved, null, 2)).toEqual([]);
     const edges = resolutions
       .filter(({ resolved }) => resolved?.kind === "source")
       .map(({ edge, resolved }) => ({ ...edge, to: resolved.path }));
-    const allowed = JSON.parse(readFileSync(join(root, "docs/architecture/admin-import-allowlist.json"), "utf8"));
+    const allowed = JSON.parse(
+      readFileSync(join(root, "docs/architecture/admin-import-allowlist.json"), "utf8"),
+    );
     const result = findUnexpectedAdminImports(edges, allowed);
     expect(result, JSON.stringify(result, null, 2)).toEqual({ unexpected: [], stale: [] });
     expect(findRuntimeCycles(edges)).toEqual([]);
   }, 30_000);
 
   it("keeps handwritten source below its target or on a frozen, reported debt record", () => {
-    const application = ["src", "convex", "scripts"].flatMap(sourceFiles)
+    const application = ["src", "convex", "scripts"]
+      .flatMap(sourceFiles)
       .map((file) => ({ ...file, path: relative(root, resolve(root, file.path)) }));
-    const baseline = JSON.parse(readFileSync(join(root, "docs/architecture/admin-file-size-baseline.json"), "utf8"));
+    const baseline = JSON.parse(
+      readFileSync(join(root, "docs/architecture/admin-file-size-baseline.json"), "utf8"),
+    );
     const result = inspectFileSizes(application, baseline);
+    const targetOverruns = new Map(
+      (baseline.targetOverruns ?? []).map((record: { path: string }) => [record.path, record]),
+    );
+    const unreviewedWarnings = result.warnings.filter((warning) => {
+      const record = targetOverruns.get(warning.path) as
+        | { maxLines: number; targetLines: number }
+        | undefined;
+      return (
+        !record ||
+        warning.targetLines !== record.targetLines ||
+        warning.lines > record.maxLines
+      );
+    });
     expect(result.failures, JSON.stringify(result.failures, null, 2)).toEqual([]);
-    expect(result.debt.map(({ path }: { path: string }) => path).sort())
-      .toEqual(baseline.files.map(({ path }: { path: string }) => path).sort());
+    expect(unreviewedWarnings, JSON.stringify(unreviewedWarnings, null, 2)).toEqual([]);
+    expect(result.debt.map(({ path }: { path: string }) => path).sort()).toEqual(
+      baseline.files.map(({ path }: { path: string }) => path).sort(),
+    );
   }, 30_000);
 
   it("keeps AdminSearch styles isolated to the shell feature", () => {
@@ -277,8 +404,12 @@ describe("repository architecture contract", () => {
     for (const selector of selectors) expect(css).toContain(selector);
     const consumers = sourceFiles("src")
       .filter(({ path }) => /\.tsx$/.test(path) && !path.includes(".test."))
-      .filter(({ source }) => selectors.some((selector) => source.includes(selector.slice(1).split(/[:.]/)[0])));
-    expect(consumers.map(({ path }) => path)).toEqual(["src/features/admin/shared/shell/AdminSearch.tsx"]);
+      .filter(({ source }) =>
+        selectors.some((selector) => source.includes(selector.slice(1).split(/[:.]/)[0])),
+      );
+    expect(consumers.map(({ path }) => path)).toEqual([
+      "src/features/admin/shared/shell/AdminSearch.tsx",
+    ]);
   });
 
   it("preserves Tournament public entrypoints while splitting core rules into bounded owners", () => {
@@ -346,6 +477,26 @@ describe("repository architecture contract", () => {
     const source = readFileSync(join(root, "convex/tournament_api_db.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
     expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
+  });
+
+  it("keeps member tournament public paths in a bounded facade over plain helpers", () => {
+    const facade = readFileSync(join(root, "convex/tournamentParticipation.ts"), "utf8");
+    const helper = readFileSync(join(root, "convex/tournamentParticipationHelpers.ts"), "utf8");
+    expect(facade.split("\n").length).toBeLessThanOrEqual(500);
+    expect(
+      [...facade.matchAll(/^export const (\w+) = (?:query|mutation)\(/gm)].map(([, name]) => name),
+    ).toEqual([
+      "getMyTournamentParticipation",
+      "listMyActiveTournamentParticipations",
+      "listMemberPickerOptions",
+      "joinTournamentSolo",
+      "joinTournamentWithParty",
+      "leaveTournament",
+    ]);
+    expect(helper).not.toMatch(
+      /\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/,
+    );
+    expect(helper).not.toMatch(/from ["']\.\/tournamentParticipation["']/);
   });
 
   it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
@@ -533,10 +684,7 @@ describe("repository architecture contract", () => {
   });
 
   it("keeps Tournament match handlers bounded behind the public facade", () => {
-    for (const path of [
-      "convex/tournament_match_args.ts",
-      "convex/tournament_match_handlers.ts",
-    ]) {
+    for (const path of ["convex/tournament_match_args.ts", "convex/tournament_match_handlers.ts"]) {
       const source = readFileSync(join(root, path), "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
       expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
@@ -579,7 +727,10 @@ describe("repository architecture contract", () => {
   });
 
   it("keeps Tournament deletion planning behind bounded internal modules", () => {
-    for (const path of ["convex/tournament_delete_args.ts", "convex/tournament_delete_handlers.ts"]) {
+    for (const path of [
+      "convex/tournament_delete_args.ts",
+      "convex/tournament_delete_handlers.ts",
+    ]) {
       const source = readFileSync(join(root, path), "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
       expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);

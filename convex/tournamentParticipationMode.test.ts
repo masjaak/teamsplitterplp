@@ -30,16 +30,20 @@ async function seedRoom(t: ReturnType<typeof createTest>) {
   });
 }
 
-async function seedTournament(t: ReturnType<typeof createTest>, roomId: string) {
+async function seedTournament(
+  t: ReturnType<typeof createTest>,
+  roomId: string,
+  options: { participantMode?: "individual" | "team"; status?: string } = {},
+) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     return await ctx.db.insert("tournaments", {
       roomId,
       name: "Individual Tournament",
-      participantMode: "individual",
-      teamSize: 1,
+      participantMode: options.participantMode ?? "individual",
+      teamSize: options.participantMode === "team" ? 5 : 1,
       formatPreset: "single_elimination",
-      status: "registration_open",
+      status: options.status ?? "registration_open",
       revision: 1,
       createdAt: now,
       updatedAt: now,
@@ -143,5 +147,51 @@ describe("individual tournament participation mode", () => {
     await expect(t.run(async (ctx) => await ctx.db.query("players").collect())).resolves.toEqual(
       [],
     );
+  });
+
+  it.each(["draft", "registration_closed", "ready", "ongoing", "completed"] as const)(
+    "rejects solo registration when tournament status is %s, even if the room is open",
+    async (status) => {
+      const t = createTest();
+      const roomId = await seedRoom(t);
+      await seedTournament(t, roomId, { participantMode: "team", status });
+      await seedProfile(t, `closed-${status}`);
+      const member = t.withIdentity({
+        subject: `closed-${status}`,
+        issuer: "https://clerk.test",
+      });
+      await expect(
+        member.query(api.tournamentParticipation.getMyTournamentParticipation, { roomId }),
+      ).resolves.toMatchObject({ canEdit: false, teamJoinEnabled: false });
+
+      await expect(
+        member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+          clerkUserId: "ignored-client-identity",
+          roomId,
+        }),
+      ).rejects.toMatchObject({ data: { code: "REGISTRATION_CLOSED" } });
+      await expect(t.run((ctx) => ctx.db.query("players").collect())).resolves.toEqual([]);
+    },
+  );
+
+  it("rejects party registration after tournament registration closes", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    await seedTournament(t, roomId, { participantMode: "team", status: "registration_closed" });
+    const teammateId = await seedProfile(t, "closed-party-teammate");
+    await seedProfile(t, "closed-party-member");
+    const member = t.withIdentity({
+      subject: "closed-party-member",
+      issuer: "https://clerk.test",
+    });
+
+    await expect(
+      member.mutation(api.tournamentParticipation.joinTournamentWithParty, {
+        clerkUserId: "ignored-client-identity",
+        roomId,
+        selectedMemberIds: [teammateId],
+      }),
+    ).rejects.toMatchObject({ data: { code: "REGISTRATION_CLOSED" } });
+    await expect(t.run((ctx) => ctx.db.query("players").collect())).resolves.toEqual([]);
   });
 });

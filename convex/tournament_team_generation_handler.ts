@@ -8,6 +8,7 @@ import {
   listParticipants,
   listRoomPlayers,
   listStages,
+  registrationProjection,
   writeAudit,
 } from "./tournament_api_db";
 import {
@@ -30,8 +31,8 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
   if (parseParticipantMode(tournament.participantMode) !== "team") {
     throw new ConvexError("Generate Team hanya tersedia untuk tournament team.");
   }
-  if (!["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
-    throw new ConvexError("Team terkunci setelah tournament siap dimulai.");
+  if (tournament.status !== "registration_closed") {
+    throw new ConvexError("Tutup pendaftaran tournament sebelum membuat team.");
   }
   const stages = await listStages(ctx, tournament._id);
   if (
@@ -41,6 +42,9 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
   }
   const room: any = await ctx.db.get(tournament.roomId);
   if (!room) throw new ConvexError("Room tidak ditemukan.");
+  if (registrationProjection(room).state !== "closed") {
+    throw new ConvexError("Tutup pendaftaran room sebelum membuat team.");
+  }
   const roomPlayers = await listRoomPlayers(ctx, room);
   const existing = await listParticipants(ctx, tournament._id);
   const existingTeams = existing.filter((participant: any) => participant.sourceType === "team");

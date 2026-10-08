@@ -153,10 +153,12 @@ The room's member registration card now has a focused owner at
 in the adjacent `types.ts`. The route keeps the same card composition and passes the
 same room, room code, and match list. The card owns its reactive participation and
 member-picker queries plus solo, party-preference, and leave mutations. This is a
-structural extraction. A separate behavior checkpoint now gates party registration on
-both team tournament mode and the persisted room toggle, rejects party mutations for
-individual or unconfigured tournaments, and removes legacy team labels from individual
-projections. Other confirmed behavior findings below remain for separate checkpoints.
+feature owner. Party registration requires team mode, the persisted room toggle, an
+open tournament lifecycle state, and an open room. The member UI hides party and join
+controls when either lifecycle closes; the backend applies the same checks. Tournament
+Lifecycle controls now use `tournaments.transition`, which writes room registration and
+tournament state together. Team generation requires both tournament and room
+registration to be closed. Draft tournaments must pass registration close before Ready.
 
 ## Capability audit
 
@@ -182,6 +184,8 @@ operations used by Legacy Tools and all room mutation endpoints now require
 Participant Review also require that capability. Public room/player projections remain
 available to member routes. The uncalled `players.movePlayerToTeam` compatibility
 mutation remains UNKNOWN with its existing generic guard pending caller evidence.
+`auditLogs.listAuditLogsByRoom` requires `tournament_management`; the shared
+`auditLogs.createAuditLog` writer accepts `tournament_management` or `bracket_match`.
 
 ## Lifecycle and data ownership
 
@@ -189,23 +193,27 @@ mutation remains UNKNOWN with its existing generic guard pending caller evidence
 Profile owns current member preferences; Player owns the room registration snapshot;
 Tournament owns configuration/lifecycle; `tournamentParticipants` owns generated
 entrant/team identity and roster; catalog identity includes the canonical logo; stages
-and matches own competitive topology/results/locks. Registration close/open currently
-changes room state without changing tournament lifecycle status; preserve and test that
-compatibility before aligning the concepts.
+and matches own competitive topology/results/locks. The Tournament Lifecycle header
+closes or opens registration through the tournament state machine, updating its linked
+room and tournament status in one mutation. Member join checks both states. Room summary
+and profile projections treat a non-open tournament state as closed even if a legacy
+room row says open.
 
-Confirmed behavior findings for a later business-rule batch:
+Remaining evidence-backed behavior limits:
 
-- Team preference is stored on the player registration but is not consumed by
-  `tournaments.generateTeams`.
-- Party registration now requires `participantMode === "team"` and the room toggle;
-  the backend rejects individual/unconfigured tournament party mutations, and the member
-  projection returns solo mode with no team identity for individual tournaments.
+- Party preference is a deterministic best-effort placement hint. It can move a
+  duplicate-role player only when team size, core-role coverage, and rank gap stay
+  within the baseline result; it does not guarantee every requested pairing.
+- The direct fallback generator now uses a valid secondary role when the primary role
+  is not competitive. The core generator still prioritizes the primary role for players
+  with two valid roles; full alternate-role optimization remains future work.
 - Generated tournament assigned roles are returned by the generator but not persisted
   on the canonical tournament roster; `players.assignedRole` is the separate room split
   field and is not a valid substitute.
-- Generated tournament assignment is not checked by member edit/leave mutations.
-- The current room projection chooses only the newest non-archived tournament and can
-  include completed state; Profile has no tournament projection.
+- The Profile projection excludes cancelled players and completed/archived tournaments,
+  and updates reactively from indexed member player rows and tournament participant rows.
+  A room registration is still room-scoped; if multiple tournaments share one room,
+  the current schema cannot distinguish which tournament the player joined.
 - The new `listMemberPickerOptions` query collects all profiles before limiting options.
 - The detail standings table renders the losses value twice before points, despite one
   Losses column. Keep this display correction out of the architecture movement.

@@ -6,7 +6,10 @@ const lifecycle = readFileSync(
   "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
   "utf8",
 );
-const settings = readFileSync("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx", "utf8");
+const settings = readFileSync(
+  "src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx",
+  "utf8",
+);
 const board = readFileSync("src/components/bracket/BracketBoardView.tsx", "utf8");
 const publicTournament = readFileSync("src/routes/tournament.$tournamentId.tsx", "utf8");
 
@@ -16,11 +19,13 @@ describe("Tournament recovery UI contract", () => {
     expect(detail).toContain("Kembali ke Tournament Management");
   });
 
-  it("exposes manual registration controls independently from tournament transitions", () => {
+  it("routes registration controls through the tournament lifecycle state machine", () => {
     expect(lifecycle).toContain("Buka Registration");
     expect(lifecycle).toContain("Tutup Registration");
-    expect(lifecycle).toContain("openRegistration");
-    expect(lifecycle).toContain("closeRegistration");
+    expect(lifecycle).toContain('transitionTournament(data.tournament._id, "open_registration")');
+    expect(lifecycle).toContain('transitionTournament(data.tournament._id, "close_registration")');
+    expect(lifecycle).not.toContain("openRegistration");
+    expect(lifecycle).not.toContain("closeRegistration");
   });
 
   it("explains safe reopen after the auto-close deadline", () => {

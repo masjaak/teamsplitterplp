@@ -22,7 +22,12 @@ export async function projectRoomTournamentSummary(ctx: QueryCtx, room: Doc<"roo
     tournamentName: tournament.name,
     tournamentStatus: tournament.status,
     participantMode,
-    registrationStatus: registration.state,
+    registrationStatus:
+      tournament.status === "registration_open" &&
+      room.status === "Open" &&
+      registration.state === "open"
+        ? "open"
+        : "closed",
     registrationDeadline: registration.autoCloseAt ?? room.registrationDeadlineAt ?? null,
     teamGenerationExpectation:
       participantMode === "team"

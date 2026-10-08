@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { extractErrorMessage } from "@/lib/errors";
-import { closeRegistration, openRegistration } from "@/lib/rooms";
 import { transitionTournament } from "@/lib/tournaments";
 import { copyTournamentLink } from "../adapters/copyTournamentLink";
 import { formatTournamentLabel as label } from "../model/labels";
@@ -23,6 +22,9 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
     (participant) => participant.status === "selected",
   ).length;
   const action = nextLifecycleAction(data);
+  const canToggleRegistration =
+    data.registration.state === "open" ||
+    ["draft", "registration_open", "registration_closed"].includes(data.tournament.status);
   const [busy, setBusy] = useState(false);
 
   async function runAction() {
@@ -51,10 +53,10 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
     setBusy(true);
     try {
       if (data.registration.state === "open") {
-        await closeRegistration(data.room._id);
+        await transitionTournament(data.tournament._id, "close_registration");
         toast.success("Registration ditutup. Bracket tetap dapat diedit.");
       } else {
-        await openRegistration(data.room._id);
+        await transitionTournament(data.tournament._id, "open_registration");
         toast.success("Registration dibuka.");
       }
     } catch (error) {
@@ -88,7 +90,7 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
           <Button
             variant={action ? "outline" : "default"}
             onClick={toggleRegistration}
-            disabled={busy}
+            disabled={busy || !canToggleRegistration}
           >
             {data.registration.state === "open" ? "Tutup Registration" : "Buka Registration"}
           </Button>
@@ -151,10 +153,7 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
 
 function nextLifecycleAction(data: TournamentData) {
   const status = data.tournament.status;
-  if (
-    status === "registration_closed" ||
-    (status === "draft" && data.stages[0]?.status === "ready")
-  ) {
+  if (status === "registration_closed") {
     return { event: "mark_ready", label: "Tandai Ready", success: "Tournament siap dimulai." };
   }
   if (status === "ready") {

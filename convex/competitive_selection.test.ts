@@ -14,6 +14,7 @@ import {
   previewCompetitiveSelection,
   type CompetitiveSelectionPlayer,
 } from "./competitive_selection";
+import { fallbackCompetitivePlayers } from "./tournament_team_helpers";
 
 function player(
   id: string,
@@ -35,6 +36,38 @@ function player(
 }
 
 describe("competitive selection preview", () => {
+  it("uses a valid secondary role before Flex in the direct tournament generation fallback", () => {
+    const [secondaryFallback, primaryPreferred] = fallbackCompetitivePlayers([
+      {
+        _id: "secondary-fallback",
+        name: "Secondary Fallback",
+        nickname: "secondary-fallback",
+        mainRole: "Invalid Role",
+        secondaryRole: "Goldlaner",
+        rank: "Mythic",
+        status: "Ready",
+        isValid: true,
+      },
+      {
+        _id: "primary-preferred",
+        name: "Primary Preferred",
+        nickname: "primary-preferred",
+        mainRole: "Jungler",
+        secondaryRole: "Goldlaner",
+        rank: "Mythic",
+        status: "Ready",
+        isValid: true,
+      },
+    ]);
+
+    expect(secondaryFallback).toMatchObject({
+      competitiveRole: "Goldlaner",
+      fallbackUsed: true,
+      secondaryRoleSnapshot: "Goldlaner",
+    });
+    expect(primaryPreferred).toMatchObject({ competitiveRole: "Jungler", fallbackUsed: false });
+  });
+
   it("scores ranks using the competitive ladder", () => {
     expect(getCompetitiveRankScore("Mythical Immortal")).toBe(100);
     expect(getCompetitiveRankScore("Mythical Glory")).toBe(90);

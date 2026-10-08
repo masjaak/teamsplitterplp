@@ -76,6 +76,35 @@ describe("public room tournament summary", () => {
     });
   });
 
+  it.each(["registration_closed", "ready", "ongoing", "completed"] as const)(
+    "keeps registration closed in the public summary when tournament status is %s",
+    async (status) => {
+      const t = createTest();
+      const { roomId } = await seedTournament(t, {
+        participantMode: "team",
+        status,
+        suffix: status,
+      });
+
+      await expect(
+        t.query(anyApi.roomTournamentSummary.getForRoom, { roomId }),
+      ).resolves.toMatchObject({ tournamentStatus: status, registrationStatus: "closed" });
+    },
+  );
+
+  it("does not advertise open registration when the room itself is closed", async () => {
+    const t = createTest();
+    const { roomId } = await seedTournament(t, { participantMode: "team" });
+    await t.run((ctx) => ctx.db.patch(roomId, { status: "Closed" }));
+
+    await expect(
+      t.query(anyApi.roomTournamentSummary.getForRoom, { roomId }),
+    ).resolves.toMatchObject({
+      tournamentStatus: "registration_open",
+      registrationStatus: "closed",
+    });
+  });
+
   it("does not publish a draft or archived tournament summary", async () => {
     const t = createTest();
     const { roomId: draftRoomId } = await seedTournament(t, {

@@ -144,7 +144,7 @@ describe("team participant projection", () => {
         participantMode: "team",
         teamSize: 5,
         formatPreset: "single_elimination",
-        status: "draft",
+        status: "registration_closed",
         revision: 1,
         createdAt: now,
         updatedAt: now,
@@ -188,6 +188,53 @@ describe("team participant projection", () => {
       unassignedEligibleCount: 0,
     });
   }, 30_000);
+
+  it.each(["draft", "registration_open"] as const)(
+    "rejects team generation while tournament registration is %s",
+    async (status) => {
+      const t = convexTest(schema, convexModules);
+      const tournamentId = await t.run(async (ctx) => {
+        const now = Date.now();
+        const token = `early-generation-${status}`;
+        await createTestSuperadmin(ctx, token);
+        const roomId = await ctx.db.insert("rooms", {
+          roomCode: `early-${status}`,
+          title: "Early Generation",
+          status: "Open",
+          registrationState: status === "registration_open" ? "open" : "closed",
+          matchTime: "14.00",
+          registrationDeadline: "13.00",
+          maxPlayers: 10,
+          closedMessage: "Closed",
+          createdAt: now,
+          updatedAt: now,
+        });
+        return await ctx.db.insert("tournaments", {
+          roomId,
+          name: "Early Generation",
+          participantMode: "team",
+          teamSize: 5,
+          formatPreset: "single_elimination",
+          status,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: "Admin",
+          updatedBy: "Admin",
+        });
+      });
+
+      await expect(
+        t.mutation(anyApi.tournaments.generateTeams, {
+          adminToken: `early-generation-${status}`,
+          tournamentId,
+        }),
+      ).rejects.toThrow("Tutup pendaftaran tournament sebelum membuat team.");
+      await expect(
+        t.run((ctx) => ctx.db.query("tournamentParticipants").collect()),
+      ).resolves.toEqual([]);
+    },
+  );
 
   it("blocks generation when eligible room rows share a canonical member identity", async () => {
     const t = convexTest(schema, convexModules);
