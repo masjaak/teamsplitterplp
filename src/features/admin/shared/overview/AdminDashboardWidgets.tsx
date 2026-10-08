@@ -23,6 +23,7 @@ import { getAdminToken } from "@/lib/admin-auth";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { adminDashboardStatsArgs } from "@/lib/phase4a-query-activation";
 import { HermesOpsCard } from "@/components/admin/HermesOpsCard";
+import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { LegendDot, MiniStat, MultiLineChart, Pill, Widget } from "./DashboardPrimitives";
 
 export type DashboardStats = {
@@ -93,13 +94,18 @@ const EMPTY_STATS: DashboardStats = {
 export function AdminDashboardWidgets() {
   const [adminToken, setAdminToken] = useState<string | null>(null);
   useEffect(() => setAdminToken(getAdminToken()), []);
+  const access = useQuery(
+    anyApi.auth.getCurrentAdminAccess,
+    adminToken ? { adminToken } : "skip",
+  ) as AdminAccessSnapshot | null | undefined;
+  const canViewDashboard = hasAdminCapability(access, "dashboard");
   const stats = useQuery(
     anyApi.communityStats.getAdminDashboardStats,
-    adminDashboardStatsArgs({ adminToken, active: true }),
+    canViewDashboard ? adminDashboardStatsArgs({ adminToken, active: true }) : "skip",
   ) as DashboardStats | undefined;
   const analytics = useQuery(
     anyApi.communityStats.getAdminAnalyticsStats,
-    adminDashboardStatsArgs({ adminToken, active: true }),
+    canViewDashboard ? adminDashboardStatsArgs({ adminToken, active: true }) : "skip",
   ) as
     | {
         complete: boolean;
@@ -121,7 +127,7 @@ export function AdminDashboardWidgets() {
     [analytics, stats],
   );
 
-  if (!adminToken) return null;
+  if (!adminToken || !canViewDashboard) return null;
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
   const lastSentRel = displayedStats.lastAnnouncement
@@ -364,7 +370,7 @@ export function AdminDashboardWidgets() {
           )}
         </Link>
 
-        <HermesOpsCard />
+        {hasAdminCapability(access, "hermes_ops") ? <HermesOpsCard /> : null}
       </div>
     </section>
   );

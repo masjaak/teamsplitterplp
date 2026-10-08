@@ -1492,3 +1492,17 @@ Scoped ESLint passes with the repository's existing `prettier/prettier` and
 `no-explicit-any` findings disabled; the unmodified scoped lint reports 40 existing
 `no-explicit-any` findings across the touched legacy modules and test harness.
 No schema, production data, visual, public/member behavior, or deployment changed.
+
+## Dashboard shared-widget capability checkpoint — 2026-10-08
+
+The shared operational overview is mounted both on Dashboard and hidden Tournament
+Legacy Tools. Before this fix, any active admin session enabled dashboard statistics
+and Hermes `getOps` subscriptions, although those APIs require `dashboard` and
+`hermes_ops` respectively. The widget now resolves current access before activating
+dashboard subscriptions, and mounts the Hermes card only for `hermes_ops`. Authorized
+users retain the same cards and layout; routes without `dashboard` receive no overview.
+
+Mounted access regression and existing widget contracts: **2 files / 3 tests PASS**.
+The regression first failed with all three protected subscriptions active for a
+`tournament_management`-only admin, then passed for denied, dashboard-only, and
+dashboard-plus-Hermes grants. Broader suite and typecheck run with the next checkpoint.
