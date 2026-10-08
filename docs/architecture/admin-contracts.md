@@ -11,9 +11,9 @@ canonical routes, active aliases, and nested paths before mounting page content;
 backend endpoint must enforce the same capability. Routes such as Admin Inbox can instead use
 an explicit ownership policy. Shared shell subscriptions must wait for resolved domain
 capability; the review pending count is private to `review_approval`.
-Dashboard's query ownership, Legacy Tools reuse and known composed-capability mismatch are
-tracked in `admin-dashboard.md`; a shared component must not mount a private child query
-unless the active route grants that query's backend capability.
+Dashboard's query ownership and capability-aware Legacy Tools reuse are tracked in
+`admin-dashboard.md`; a shared component must not mount a private child query unless the
+active route grants that query's backend capability.
 Review moderation rows, counts and filters derive from the reactive query. A mutation
 acknowledgment is validated before success feedback; it must not install a permanent
 local override that can mask later hide/reject/block readback.
@@ -89,12 +89,14 @@ imports fail; type-only edges do not create runtime cycles.
 
 `admin-file-size-baseline.json` freezes each current handwritten file at or above
 800 lines with its responsibility and `UNFINISHED` status. Growth and stale records
-fail; an unrecorded 1,000-line file fails. New target overruns are reported, and
-existing debt remains visible until the owning module is decomposed. Route, feature
+fail; an unrecorded 1,000-line file fails. Current target overruns have an exact path,
+target and maximum-line allowlist; new/stale warnings or growth beyond the recorded
+maximum fail the architecture test. Existing debt remains visible until decomposition. Route, feature
 module, and other source targets are 250, 500, and 700 lines. Generated route/API
 files, tests, two generated static datasets and test support have exact exclusions;
 `convex/schema.ts` remains separately reported as the canonical schema boundary.
-The same contract protects the four AdminSearch selectors and their sole TSX consumer.
+`AdminSearch` styles live in its scoped CSS module, and the architecture test checks
+that only the shell feature imports those classes.
 Player Badges route aliases compose one feature; independent manual/auto-award
 drafts and confirmation/reset rules are specified in admin-player-badges.md.
 Merch workflow ownership and conditional state lifetimes are specified in
@@ -145,14 +147,20 @@ balance → feasible party intent. Do not preserve preference by breaking role c
 Profile projection uses profiles.by_clerkUserId, players.by_clerkUserId/by_profileId,
 tournaments.by_roomId and tournamentParticipants.by_tournamentId. Work scales with the
 member's own registrations and tournaments, not full-table scans. Return whitelisted public
-tournament/room labels and identifiers, own assignment role and safe team identity/readiness;
+tournament/room labels and identifiers, a tournament-scoped own assignment role when
+persisted, and safe team identity/readiness;
 never teammate private IDs, contact fields, Clerk IDs or internal profile IDs.
+Do not substitute room-scoped players.assignedRole for the tournament assignment. The
+current assignment role remains unavailable until the compatible snapshot design is
+verified against authorized production document shapes.
 
 Active participation excludes cancelled/invalid players and completed/archived tournaments.
 Sort deterministically by ongoing, ready, registration_closed, registration_open and actual
 participating draft, then stable ID. Draft CTA uses the room until public tournament visibility.
-Registration open/close currently changes room state without tournament status; compatibility
-must be tested explicitly before any lifecycle alignment.
+The Tournament Lifecycle header routes registration open/close through the tournament
+transition mutation, which updates linked room registration and tournament lifecycle in
+one transaction. Idempotent open/close repairs legacy mismatches; terminal states reject
+reopening. Member registration and team generation enforce both lifecycle and room state.
 
 ## Release and destructive actions
 
