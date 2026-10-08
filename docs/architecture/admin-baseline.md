@@ -1557,3 +1557,17 @@ The architecture contract first failed on `rooms.createRoom` before the change. 
 architecture and tournament integration checks pass: **2 files / 23 tests**. Integration
 proves an authorized tournament admin can open a room and an unrelated `hermes_ops`-only
 admin cannot close it. No production read/write or deployment occurred.
+
+## Tournament player mutation capability checkpoint — 2026-10-08
+
+Caller tracing found 13 active private `players.*` operations used only by the gated
+Legacy Tools and Tournament Participant Review workflows. The candidate search, manual
+add, roster editing, team assignment, substitutions, and registered-team actions now
+require `tournament_management`. The uncalled `players.movePlayerToTeam` API retains its
+generic guard as UNKNOWN; no code was deleted. Public member room/player projections and
+registration mutations are unchanged.
+
+The architecture contract first failed on the candidate-search query before the change.
+Focused architecture and tournament integration checks pass: **2 files / 23 tests**.
+Integration confirms a tournament admin can edit a room player and an unrelated
+`hermes_ops`-only admin is denied. No production read/write or deployment occurred.

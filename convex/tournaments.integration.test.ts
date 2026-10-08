@@ -96,6 +96,18 @@ describe("tournament management server flow", () => {
     await expect(
       t.mutation(anyApi.rooms.closeRoom, { adminToken: deniedToken, id: seeded.roomId }),
     ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
+    await t.mutation(anyApi.players.updatePlayer, {
+      adminToken: allowedToken,
+      id: seeded.playerIds[0],
+      patch: { status: "Tentative" },
+    });
+    await expect(
+      t.mutation(anyApi.players.updatePlayer, {
+        adminToken: deniedToken,
+        id: seeded.playerIds[1],
+        patch: { status: "Tentative" },
+      }),
+    ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
     await expect(
       t.query(anyApi.competitive_selection.previewByRoom, {
         adminToken: allowedToken,

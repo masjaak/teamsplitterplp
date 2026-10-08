@@ -139,6 +139,31 @@ describe("admin competition architecture", () => {
     ]) {
       expect(registration("rooms", name), `rooms.${name}`).toMatch(roomManagementCapability);
     }
+    expect(
+      registration("players", "adminSearchManualRoomPlayerCandidates"),
+      "players.adminSearchManualRoomPlayerCandidates",
+    ).toMatch(roomManagementCapability);
+    for (const name of [
+      "addManualPlayerToRoom",
+      "updatePlayer",
+      "deletePlayer",
+      "promotePlayerToTeam",
+      "markPlayerValid",
+      "substitutePlayer",
+      "assignTeamsToPlayers",
+      "clearTeamAssignmentsForRoom",
+      "assignRoomPlayerToTeamSlot",
+      "moveRoomPlayerToReserve",
+      "removeTeamFromRoom",
+      "renameRegisteredTeam",
+    ]) {
+      expect(registration("players", name), `players.${name}`).toMatch(
+        roomManagementCapability,
+      );
+    }
+    expect(registration("players", "movePlayerToTeam")).toContain(
+      "await requireAdmin(ctx, adminToken)",
+    );
     for (const [file, names] of [
       ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
       ["attendance", ["getRoomAttendance", "adminMarkAttendance", "clearAttendance"]],

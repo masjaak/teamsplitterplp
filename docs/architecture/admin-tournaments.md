@@ -174,10 +174,10 @@ reads and lifecycle mutations, and tournament managers retain authorized readbac
 `listTournamentBracketsForRoom` is retained for compatibility and accepts either its
 Tournament Management or Bracket Match capability. All ten `competitive_selection.*`
 operations used by Legacy Tools and all room mutation endpoints now require
-`tournament_management`. Public room/player projections remain available to member
-routes. Older player mutations sit outside those facades and still rely on generic
-admin guards; their caller and compatibility audit remains open before claiming full
-route/backend parity.
+`tournament_management`. The active `players.*` operations used by Legacy Tools and
+Participant Review also require that capability. Public room/player projections remain
+available to member routes. The uncalled `players.movePlayerToTeam` compatibility
+mutation remains UNKNOWN with its existing generic guard pending caller evidence.
 
 ## Lifecycle and data ownership
 
