@@ -9,7 +9,12 @@ import {
   type AdminAccessSnapshot,
 } from "./admin-access-state";
 
-const adminRouteSource = readFileSync("src/routes/admin_.admins.tsx", "utf8");
+const adminManagementSource = [
+  "src/features/admin/admin-management/AdminManagementPage.tsx",
+  "src/features/admin/admin-management/AdminProfileSecuritySection.tsx",
+  "src/features/admin/admin-management/AdminInvitationSections.tsx",
+  "src/features/admin/admin-management/AdminAccessManagementSection.tsx",
+].map((path) => readFileSync(path, "utf8")).join("\n");
 const adminNavSource = [
   "src/features/admin/shared/shell/AdminShell.tsx",
   "src/features/admin/shared/shell/AdminHeader.tsx",
@@ -109,22 +114,22 @@ describe("canonical effective access state machine", () => {
 
 describe("final admin management UI contract", () => {
   it("does not render first-Superadmin bootstrap", () => {
-    expect(adminRouteSource).not.toContain("Aktifkan Superadmin");
-    expect(adminRouteSource).not.toContain("bootstrap");
+    expect(adminManagementSource).not.toContain("Aktifkan Superadmin");
+    expect(adminManagementSource).not.toContain("bootstrap");
   });
 
   it("keeps Superadmin management and regular-admin navigation separate", () => {
-    expect(adminRouteSource).toContain("Buat PIN Undangan Admin");
-    expect(adminRouteSource).toContain("PENGATURAN SUPERADMIN");
-    expect(adminRouteSource).toContain("Ubah Password");
-    expect(adminRouteSource).toContain("Hak Akses Admin");
+    expect(adminManagementSource).toContain("Buat PIN Undangan Admin");
+    expect(adminManagementSource).toContain("PENGATURAN SUPERADMIN");
+    expect(adminManagementSource).toContain("Ubah Password");
+    expect(adminManagementSource).toContain("Hak Akses Admin");
     expect(adminNavSource).not.toContain("bootstrapAvailable");
     expect(adminNavSource).toContain('"admin_management"');
   });
 
   it("does not demote canonical access when an admin list read fails", () => {
-    expect(adminRouteSource).toContain("loadAdminList");
-    expect(adminRouteSource).toContain("adminListError");
-    expect(adminRouteSource).toContain("setAdminListError(true)");
+    expect(adminManagementSource).toContain("loadAdminList");
+    expect(adminManagementSource).toContain("adminListError");
+    expect(adminManagementSource).toContain("setAdminListError(true)");
   });
 });

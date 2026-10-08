@@ -193,6 +193,22 @@ describe("architecture contract fixtures", () => {
 });
 
 describe("repository architecture contract", () => {
+  it("keeps Admin Management route as a thin access and feature composition shell", () => {
+    const routePath = "src/routes/admin_.admins.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain('createFileRoute("/admin_/admins")');
+    expect(route).toContain("AdminLoginGate");
+    expect(route).toContain("AdminShell");
+    expect(route).toContain("<AdminManagementPage");
+
+    const featureFiles = sourceFiles("src/features/admin/admin-management");
+    expect(featureFiles.length).toBeGreaterThan(0);
+    for (const file of featureFiles) {
+      expect(file.source.split("\n").length, file.path).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("keeps application imports resolvable and admin feature and route edges within reviewed boundaries", () => {
     const files = sourceFiles("src").filter(({ path }) => getSizeAuditExclusion(path) === null);
     const resolutions = files.flatMap(({ path, source }) => collectImportEdges(source, path))
