@@ -250,4 +250,30 @@ describe("repository architecture contract", () => {
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
     expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
   });
+
+  it("keeps Tournament match handlers bounded behind the public facade", () => {
+    for (const path of [
+      "convex/tournament_match_args.ts",
+      "convex/tournament_match_handlers.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
+
+  it("keeps Tournament registration and team generation handlers behind bounded internal modules", () => {
+    for (const path of [
+      "convex/tournament_api_validation.ts",
+      "convex/tournament_team_helpers.ts",
+      "convex/tournament_registration_args.ts",
+      "convex/tournament_registration_handlers.ts",
+      "convex/tournament_team_generation_args.ts",
+      "convex/tournament_team_generation_handler.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
 });

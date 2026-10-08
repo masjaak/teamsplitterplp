@@ -5,38 +5,37 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Phase 2B — live match operations and automatic progression", () => {
   const server = read("convex/tournaments.ts");
+  const handlers = read("convex/tournament_match_handlers.ts");
 
   it("exports correctMatchResult mutation", () => {
     expect(server).toContain("export const correctMatchResult = mutation");
   });
 
   it("correctMatchResult requires admin and reason", () => {
-    expect(server).toContain("await requireAdmin(ctx, args.adminToken)");
-    expect(server).toContain("reason");
+    expect(handlers).toContain("await requireAdmin(ctx, args.adminToken)");
+    expect(handlers).toContain("reason");
   });
 
   it("correctMatchResult writes audit with before/after", () => {
-    const correct = server.indexOf("correctMatchResult");
-    const block = server.slice(correct, correct + 7500);
-    expect(block).toContain('action: "tournament.match.correct"');
-    expect(block).toContain("before");
-    expect(block).toContain("after");
+    expect(handlers).toContain('action: "tournament.match.correct"');
+    expect(handlers).toContain("before");
+    expect(handlers).toContain("after");
   });
 
   it("correctMatchResult checks downstream impact", () => {
-    expect(server).toContain("downstream");
-    expect(server).toContain("throw");
+    expect(handlers).toContain("downstream");
+    expect(handlers).toContain("throw");
   });
 
   it("updateMatchResult validates score range", () => {
-    const update = server.indexOf("updateMatchResult");
-    const block = server.slice(update, update + 2000);
+    const update = handlers.indexOf("export async function updateMatchResultHandler");
+    const block = handlers.slice(update, update + 3000);
     expect(block).toContain("scoreA");
     expect(block).toContain("scoreB");
     expect(block).toContain("bestOf");
   });
 
   it("completes stage when all matches settled", () => {
-    expect(server).toContain("finishStageWhenSettled");
+    expect(handlers).toContain("finishStageWhenSettled");
   });
 });

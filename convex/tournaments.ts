@@ -1,4 +1,28 @@
 import { ConvexError, v } from "convex/values";
+import { createArgs, syncParticipantsArgs } from "./tournament_registration_args";
+import { createHandler, syncParticipantsHandler } from "./tournament_registration_handlers";
+import { generateTeamsArgs } from "./tournament_team_generation_args";
+import { generateTeamsHandler } from "./tournament_team_generation_handler";
+
+import { cleanText, parseParticipantMode, parsePreset } from "./tournament_api_validation";
+import {
+  activeRoomTeamName,
+  safeTournamentRosterMember,
+  teamNameRegenerationPlan,
+} from "./tournament_team_helpers";
+
+import {
+  correctMatchResultArgs,
+  setTournamentMatchScheduleArgs,
+  updateMatchResultArgs,
+} from "./tournament_match_args";
+import {
+  correctMatchResultHandler,
+  propagateResolvedMatches,
+  setTournamentMatchScheduleHandler,
+  updateMatchResultHandler,
+} from "./tournament_match_handlers";
+
 import {
   buildBracketData,
   computeStageStandings,
@@ -34,7 +58,6 @@ import {
   orderQualifierIds,
   rankRoundRobin,
   resolveMatchScoreCapability,
-  resolveMatchScheduleEditPolicy,
   resolveTournamentTeamReadiness,
   resolveTournamentStartReadiness,
   resolveQualifierSlots,
@@ -56,22 +79,12 @@ import {
   type TournamentTeamReadiness,
 } from "./tournament_management_core";
 import { resolveBalancedGroupSizes } from "./round_robin_grouped";
-import { findBrandedTeamByName } from "../src/lib/branded-teams";
-import {
-  COMPETITIVE_CORE_ROLES,
-  buildCompetitiveTeamInputFromSavedSelection,
-  generateBalancedCompetitiveTeams,
-  getCompetitiveRankScore,
-  type CompetitiveTeamSourcePlayer,
-} from "./competitive_selection";
-import { loadActiveTeamCatalog } from "./teams";
 import {
   resolveTournamentTeamIdentity,
-  snapshotTournamentTeamIdentity,
 } from "./tournamentTeamIdentity";
 
-const MAX_PARTICIPANTS = 256;
-const PARTICIPANT_STATUSES = ["selected", "reserve", "invalid"] as const;
+
+
 const TOURNAMENT_EVENTS = [
   "open_registration",
   "close_registration",
@@ -81,26 +94,6 @@ const TOURNAMENT_EVENTS = [
   "archive",
 ] as const;
 
-function cleanText(value: string, label: string, max: number): string {
-  const cleaned = value.trim();
-  if (!cleaned) throw new ConvexError(`${label} wajib diisi.`);
-  if (cleaned.length > max) throw new ConvexError(`${label} maksimal ${max} karakter.`);
-  return cleaned;
-}
-
-function parseParticipantMode(value: string): ParticipantMode {
-  if (!PARTICIPANT_MODES.includes(value as ParticipantMode)) {
-    throw new ConvexError("Participant mode tidak valid.");
-  }
-  return value as ParticipantMode;
-}
-
-function parsePreset(value: string): FormatPreset {
-  if (!FORMAT_PRESETS.includes(value as FormatPreset)) {
-    throw new ConvexError("Format preset tidak valid.");
-  }
-  return value as FormatPreset;
-}
 
 
 
@@ -122,87 +115,20 @@ function parsePreset(value: string): FormatPreset {
 
 
 
-function activeRoomTeamName(player: any): string | undefined {
-  return player.teamName?.trim() || player.registeredTeamName?.trim() || undefined;
-}
 
-function safeTournamentRosterMember(player: any) {
-  return {
-    displayName: player.name?.trim() || player.nickname?.trim() || "Member PLP",
-    nickname: player.nickname?.trim() || "",
-    primaryRole: player.assignedRole?.trim() || player.mainRole?.trim() || "",
-    secondaryRole: player.secondaryRole?.trim() || "",
-    rank: player.rank?.trim() || "",
-  };
-}
 
-function teamRoster(roomPlayers: any[], sourceTeamName: string): any[] {
-  const key = sourceTeamName.trim().toLowerCase();
-  return roomPlayers
-    .filter((player) => activeRoomTeamName(player)?.toLowerCase() === key)
-    .sort(
-      (a, b) =>
-        Number(Boolean(b.isCaptain)) - Number(Boolean(a.isCaptain)) ||
-        (a.createdAt ?? 0) - (b.createdAt ?? 0) ||
-        String(a._id).localeCompare(String(b._id)),
-    );
-}
 
-function generatedTeamDisplayName(roster: any[], used: Set<string>, position: number): string {
-  const captain = roster[0];
-  const captainName = captain?.nickname?.trim() || captain?.name?.trim();
-  const safeCaptain =
-    captainName && !/^[a-z]$/i.test(captainName) ? captainName : `Tournament ${position}`;
-  const base = `Tim ${safeCaptain}`;
-  let candidate = base;
-  let suffix = 2;
-  while (used.has(candidate.toLowerCase())) candidate = `${base} ${suffix++}`;
-  used.add(candidate.toLowerCase());
-  return candidate;
-}
 
-async function teamNameRegenerationPlan(ctx: DbCtx, tournament: any) {
-  const room = await ctx.db.get(tournament.roomId);
-  if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
-  const roomPlayers = await listRoomPlayers(ctx, room);
-  const participants = (await listParticipants(ctx, tournament._id)).filter(
-    (participant: any) => participant.sourceType === "team",
-  );
-  const used = new Set(
-    participants
-      .filter((participant: any) => ["registered", "admin"].includes(participant.nameSource))
-      .map((participant: any) => participant.displayName.trim().toLowerCase()),
-  );
-  const changes = [];
-  for (let index = 0; index < participants.length; index++) {
-    const participant = participants[index];
-    const sourceTeamName = participant.sourceTeamName?.trim();
-    if (!sourceTeamName || participant.nameSource === "admin") continue;
-    const roster = teamRoster(roomPlayers, sourceTeamName);
-    const registered = roster.some(
-      (player) => player.registeredTeamName?.trim().toLowerCase() === sourceTeamName.toLowerCase(),
-    );
-    if (registered || participant.nameSource === "registered") {
-      used.add(participant.displayName.trim().toLowerCase());
-      continue;
-    }
-    const catalogIdentity = findBrandedTeamByName(sourceTeamName);
-    const newName =
-      catalogIdentity.index > 0
-        ? catalogIdentity.name
-        : generatedTeamDisplayName(roster, used, index + 1);
-    used.add(newName.trim().toLowerCase());
-    if (participant.displayName === newName) continue;
-    changes.push({
-      participantId: participant._id,
-      oldName: participant.displayName,
-      newName,
-      rosterCount: roster.length,
-      seed: participant.seed,
-    });
-  }
-  return { room, participants, changes };
-}
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1164,572 +1090,20 @@ export const getPublic = query({
 });
 
 export const create = mutation({
-  args: {
-    adminToken: v.string(),
-    roomId: v.id("rooms"),
-    name: v.string(),
-    participantMode: v.string(),
-    teamSize: v.number(),
-    formatPreset: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
-    const session = access.session;
-    const room = await ctx.db.get(args.roomId);
-    if (!room) throw new ConvexError("Room tidak ditemukan.");
-    const participantMode = parseParticipantMode(args.participantMode);
-    const formatPreset = parsePreset(args.formatPreset);
-    if (!Number.isInteger(args.teamSize) || args.teamSize < 1 || args.teamSize > 20) {
-      throw new ConvexError("Team size harus 1 sampai 20.");
-    }
-    if (participantMode === "individual" && args.teamSize !== 1) {
-      throw new ConvexError("Tournament individual harus memakai team size 1.");
-    }
-    const name = cleanText(args.name, "Nama tournament", 120);
-    const actor = await canonicalActor(ctx, session);
-    const now = Date.now();
-    const tournamentId = await ctx.db.insert("tournaments", {
-      roomId: room._id,
-      name,
-      participantMode,
-      teamSize: args.teamSize,
-      formatPreset,
-      status: "draft",
-      revision: 1,
-      createdAt: now,
-      updatedAt: now,
-      createdBy: actor,
-      updatedBy: actor,
-    });
-    const stages = createPresetStages(formatPreset);
-    let previousStageId: any;
-    for (const plan of stages) {
-      previousStageId = await ctx.db.insert("tournamentStages", {
-        tournamentId,
-        order: plan.order,
-        type: plan.type,
-        name: plan.name,
-        status: plan.status,
-        config: JSON.stringify(plan.config),
-        sourceStageId: plan.order > 1 ? previousStageId : undefined,
-        revision: 1,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-    await writeAudit(ctx, {
-      roomId: room._id,
-      tournamentId,
-      actor,
-      action: "tournament.create",
-      after: JSON.stringify({ participantMode, teamSize: args.teamSize, formatPreset }),
-    });
-    return { tournamentId };
-  },
+  args: createArgs,
+  handler: createHandler,
 });
 
 export const syncParticipants = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    entries: v.array(
-      v.object({
-        sourcePlayerId: v.optional(v.id("players")),
-        sourceTeamName: v.optional(v.string()),
-        tournamentParticipantId: v.optional(v.id("tournamentParticipants")),
-        status: v.string(),
-      }),
-    ),
-  },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (!["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
-      throw new ConvexError("Participant terkunci setelah tournament siap dimulai.");
-    }
-    const stages = await listStages(ctx, tournament._id);
-    if (
-      stages.some((stage: any) => ["ready", "active", "completed", "locked"].includes(stage.status))
-    ) {
-      throw new ConvexError("Participant terkunci setelah stage diterapkan.");
-    }
-    if (args.entries.length > MAX_PARTICIPANTS) {
-      throw new ConvexError(`Maksimal ${MAX_PARTICIPANTS} participant per tournament.`);
-    }
-    const room: any = await ctx.db.get(tournament.roomId);
-    if (!room) throw new ConvexError("Room tidak ditemukan.");
-    const mode = parseParticipantMode(tournament.participantMode);
-    const roomPlayers = await listRoomPlayers(ctx, room);
-    const roomPlayerIds = new Set(roomPlayers.map((player: any) => String(player._id)));
-    const usedTeamNames = new Set<string>();
-    const normalized: Array<{
-      sourcePlayerId?: any;
-      canonicalParticipantId?: any;
-      sourceProfileId?: any;
-      sourceTeamName?: string;
-      rosterPlayerIds?: any[];
-      displayName: string;
-      profileUsername?: string;
-      avatarUrl?: string;
-      identityStatus?: string;
-      nameSource?: string;
-      status: (typeof PARTICIPANT_STATUSES)[number];
-    }> = [];
-    const seen = new Set<string>();
-    for (const entry of args.entries) {
-      if (!PARTICIPANT_STATUSES.includes(entry.status as any)) {
-        throw new ConvexError("Status participant tidak valid.");
-      }
-      if (mode === "individual") {
-        if (!entry.sourcePlayerId || entry.sourceTeamName || entry.tournamentParticipantId) {
-          throw new ConvexError("Tournament individual membutuhkan player source.");
-        }
-        const player = await ctx.db.get(entry.sourcePlayerId);
-        if (!player || !roomPlayerIds.has(String(player._id))) {
-          throw new ConvexError("Player bukan bagian dari room tournament.");
-        }
-        if (
-          entry.status === "selected" &&
-          (!player.isValid || ["Batal", "No-show"].includes(player.status))
-        ) {
-          throw new ConvexError(`${player.nickname} tidak eligible untuk dipilih.`);
-        }
-        const key = String(player._id);
-        if (seen.has(key)) throw new ConvexError("Player tidak boleh duplikat.");
-        seen.add(key);
-        const identity = await canonicalPlayerIdentity(ctx, player);
-        normalized.push({
-          sourcePlayerId: player._id,
-          ...identity,
-          status: entry.status as any,
-        });
-      } else {
-        if (entry.sourcePlayerId || (entry.sourceTeamName && entry.tournamentParticipantId)) {
-          throw new ConvexError("Tournament team membutuhkan team source.");
-        }
-        if (entry.tournamentParticipantId) {
-          const participant = await ctx.db.get(entry.tournamentParticipantId);
-          if (
-            !participant ||
-            participant.tournamentId !== tournament._id ||
-            participant.sourceType !== "team"
-          ) {
-            throw new ConvexError("Team ini tidak terhubung ke tournament yang sedang dibuka.");
-          }
-          const key = `participant:${participant._id}`;
-          if (seen.has(key)) throw new ConvexError("Team tidak boleh duplikat.");
-          seen.add(key);
-          normalized.push({
-            canonicalParticipantId: participant._id,
-            sourceTeamName: participant.sourceTeamName,
-            displayName: participant.displayName,
-            sourceProfileId: participant.sourceProfileId,
-            profileUsername: participant.profileUsername,
-            avatarUrl: participant.avatarUrl,
-            identityStatus: participant.identityStatus,
-            nameSource: participant.nameSource,
-            rosterPlayerIds: participant.rosterPlayerIds,
-            status: entry.status as any,
-          });
-          continue;
-        }
-        if (!entry.sourceTeamName?.trim()) {
-          throw new ConvexError("Tournament team membutuhkan team source.");
-        }
-        const teamName = cleanText(entry.sourceTeamName, "Nama team", 80);
-        const key = teamName.toLowerCase();
-        if (seen.has(key)) throw new ConvexError("Team tidak boleh duplikat.");
-        seen.add(key);
-        const sourceExists = roomPlayers.some(
-          (player) => activeRoomTeamName(player)?.toLowerCase() === key,
-        );
-        if (!sourceExists) throw new ConvexError(`${teamName} bukan team di room ini.`);
-        const registered = roomPlayers.some(
-          (player) => player.registeredTeamName?.trim().toLowerCase() === key,
-        );
-        const catalogIdentity = findBrandedTeamByName(teamName);
-        const displayName = registered
-          ? teamName
-          : catalogIdentity.index > 0
-            ? catalogIdentity.name
-            : generatedTeamDisplayName(
-                teamRoster(roomPlayers, teamName),
-                usedTeamNames,
-                normalized.length + 1,
-              );
-        usedTeamNames.add(displayName.toLowerCase());
-        normalized.push({
-          sourceTeamName: teamName,
-          displayName,
-          nameSource: registered ? "registered" : "generated",
-          status: entry.status as any,
-        });
-      }
-    }
-    const selectedCount = normalized.filter((entry) => entry.status === "selected").length;
-    if (selectedCount > 0 && selectedCount < 2) {
-      throw new ConvexError("Pilih minimal 2 participant atau kosongkan draft.");
-    }
-    const existing = await listParticipants(ctx, tournament._id);
-    const participantSourceKey = (participant: any) =>
-      participant.sourcePlayerId
-        ? `player:${participant.sourcePlayerId}`
-        : `team:${participant.sourceTeamName?.toLowerCase()}`;
-    const existingSelectedKeys = new Set(
-      existing
-        .filter((participant: any) => participant.status === "selected")
-        .map(participantSourceKey),
-    );
-    const desiredSelectedKeys = new Set(
-      normalized
-        .filter((entry) => entry.status === "selected")
-        .map((entry) =>
-          entry.sourcePlayerId
-            ? `player:${entry.sourcePlayerId}`
-            : `team:${entry.sourceTeamName?.toLowerCase()}`,
-        ),
-    );
-    const entrantsChanged =
-      existingSelectedKeys.size !== desiredSelectedKeys.size ||
-      [...existingSelectedKeys].some((key) => !desiredSelectedKeys.has(key));
-    const existingBySource = new Map<string, any>(
-      existing.flatMap((participant: any) => {
-        const key = participant.sourcePlayerId
-          ? `player:${participant.sourcePlayerId}`
-          : `team:${participant.sourceTeamName?.toLowerCase()}`;
-        return [
-          [key, participant],
-          [`participant:${participant._id}`, participant],
-        ];
-      }),
-    );
-    const desiredKeys = new Set<string>();
-    let changed = false;
-    const now = Date.now();
-    for (let index = 0; index < normalized.length; index++) {
-      const entry = normalized[index];
-      const key = entry.canonicalParticipantId
-        ? `participant:${entry.canonicalParticipantId}`
-        : entry.sourcePlayerId
-          ? `player:${entry.sourcePlayerId}`
-          : `team:${entry.sourceTeamName?.toLowerCase()}`;
-      desiredKeys.add(key);
-      const current = existingBySource.get(key);
-      const seed = entry.status === "selected" ? index + 1 : undefined;
-      if (current) {
-        if (
-          current.status !== entry.status ||
-          current.seed !== seed ||
-          current.displayName !== entry.displayName ||
-          current.sourceProfileId !== entry.sourceProfileId ||
-          current.profileUsername !== entry.profileUsername ||
-          current.avatarUrl !== entry.avatarUrl ||
-          current.identityStatus !== entry.identityStatus ||
-          current.nameSource !== entry.nameSource
-        ) {
-          const patch: Record<string, unknown> = {
-            status: entry.status,
-            seed,
-            displayName: entry.displayName,
-            sourceProfileId: entry.sourceProfileId,
-            profileUsername: entry.profileUsername,
-            avatarUrl: entry.avatarUrl,
-            identityStatus: entry.identityStatus,
-            nameSource: entry.nameSource,
-            updatedAt: now,
-          };
-          if (entry.rosterPlayerIds !== undefined) patch.rosterPlayerIds = entry.rosterPlayerIds;
-          await ctx.db.patch(current._id, patch);
-          changed = true;
-        }
-      } else {
-        await ctx.db.insert("tournamentParticipants", {
-          tournamentId: tournament._id,
-          sourceType: mode === "individual" ? "player" : "team",
-          sourcePlayerId: entry.sourcePlayerId,
-          sourceProfileId: entry.sourceProfileId,
-          sourceTeamName: entry.sourceTeamName,
-          displayName: entry.displayName,
-          profileUsername: entry.profileUsername,
-          avatarUrl: entry.avatarUrl,
-          identityStatus: entry.identityStatus,
-          nameSource: entry.nameSource,
-          rosterPlayerIds: entry.rosterPlayerIds,
-          status: entry.status,
-          seed,
-          createdAt: now,
-          updatedAt: now,
-        });
-        changed = true;
-      }
-    }
-    for (const participant of existing) {
-      const key = participantSourceKey(participant);
-      const canonicalKey = `participant:${participant._id}`;
-      if (
-        !desiredKeys.has(key) &&
-        !desiredKeys.has(canonicalKey) &&
-        participant.status !== "reserve"
-      ) {
-        await ctx.db.patch(participant._id, {
-          status: "reserve",
-          seed: undefined,
-          updatedAt: now,
-        });
-        changed = true;
-      }
-    }
-    if (entrantsChanged) {
-      const current = await listParticipants(ctx, tournament._id);
-      for (const participant of current) {
-        if (participant.status !== "selected" || participant.group === undefined) continue;
-        await ctx.db.patch(participant._id, { group: undefined, updatedAt: now });
-        changed = true;
-      }
-      for (const stage of stages) {
-        if (!["configured", "draft"].includes(stage.status)) continue;
-        await ctx.db.patch(stage._id, {
-          groupAssignmentSource: "auto",
-          participantIds: undefined,
-          appliedRevision: undefined,
-          previewToken: undefined,
-          updatedAt: now,
-        });
-      }
-    }
-    if (!changed) return { revision: tournament.revision, selectedCount, changed: false };
-    const actor = await canonicalActor(ctx, session);
-    const revision = tournament.revision + 1;
-    await ctx.db.patch(tournament._id, { revision, updatedAt: now, updatedBy: actor });
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.participants.sync",
-      after: JSON.stringify({ selectedCount }),
-    });
-    return { revision, selectedCount, changed: true };
-  },
+  args: syncParticipantsArgs,
+  handler: syncParticipantsHandler,
 });
 
-function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamSourcePlayer[] {
-  return roomPlayers
-    .filter(
-      (player) =>
-        player.isValid !== false && !["Batal", "No-show", "Cadangan"].includes(player.status),
-    )
-    .map((player) => {
-      const mainRole =
-        typeof player.mainRole === "string" ? player.mainRole.trim().slice(0, 40) : "";
-      const competitiveRole = (COMPETITIVE_CORE_ROLES as readonly string[]).includes(mainRole)
-        ? mainRole
-        : "Flex";
-      const rank = typeof player.rank === "string" ? player.rank.trim().slice(0, 80) : "";
-      const rankScore = getCompetitiveRankScore(rank) ?? 0;
-      return {
-        playerId: String(player._id),
-        name: player.name?.trim() ?? "",
-        nickname: player.nickname?.trim() ?? "",
-        mainRole,
-        competitiveRole,
-        fallbackUsed: competitiveRole === "Flex",
-        mainRoleSnapshot: mainRole || null,
-        secondaryRoleSnapshot: player.secondaryRole?.trim() || null,
-        rank,
-        rankStars: Number.isInteger(player.rankStars) ? Math.max(0, player.rankStars) : 0,
-        rankScore,
-        createdAt:
-          typeof player.createdAt === "number" ? player.createdAt : Number.MAX_SAFE_INTEGER,
-      };
-    })
-    .filter((player) => player.playerId && player.name && player.nickname);
-}
+
 
 export const generateTeams = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    regenerate: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (parseParticipantMode(tournament.participantMode) !== "team") {
-      throw new ConvexError("Generate Team hanya tersedia untuk tournament team.");
-    }
-    if (!["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
-      throw new ConvexError("Team terkunci setelah tournament siap dimulai.");
-    }
-    const stages = await listStages(ctx, tournament._id);
-    if (
-      stages.some((stage: any) => ["ready", "active", "completed", "locked"].includes(stage.status))
-    ) {
-      throw new ConvexError("Team terkunci setelah stage diterapkan.");
-    }
-    const room: any = await ctx.db.get(tournament.roomId);
-    if (!room) throw new ConvexError("Room tidak ditemukan.");
-    const roomPlayers = await listRoomPlayers(ctx, room);
-    const existing = await listParticipants(ctx, tournament._id);
-    const existingTeams = existing.filter((participant: any) => participant.sourceType === "team");
-    if (
-      existingTeams.some((participant: any) => participant.status === "selected") &&
-      !args.regenerate
-    ) {
-      throw new ConvexError("Team sudah tersedia. Gunakan Review Team untuk memeriksanya.");
-    }
-    if (args.regenerate) {
-      const matches = await ctx.db
-        .query("tournamentMatches")
-        .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
-        .collect();
-      if (matches.length > 0) {
-        throw new ConvexError("Hapus atau selesaikan draft bracket sebelum regenerate team.");
-      }
-    }
-
-    const selectedPlayerIds = new Set(
-      existing
-        .filter(
-          (participant: any) =>
-            participant.sourceType === "player" &&
-            participant.status === "selected" &&
-            participant.sourcePlayerId,
-        )
-        .map((participant: any) => String(participant.sourcePlayerId)),
-    );
-    const roomEntrants = resolveRoomTournamentEntrants({
-      participantMode: "team",
-      roomPlayers: roomPlayers.map((player: any) => ({
-        id: String(player._id),
-        name: player.name,
-        nickname: player.nickname,
-        mainRole: player.mainRole,
-        secondaryRole: player.secondaryRole,
-        rank: player.rank,
-        status: player.status,
-        isValid: player.isValid,
-        createdAt: player.createdAt,
-        canonicalId: tournamentParticipantIdentityKey(player),
-        teamName: player.teamName,
-        registeredTeamName: player.registeredTeamName,
-      })),
-      participants: existing.map((participant: any) => ({
-        sourcePlayerId: participant.sourcePlayerId ? String(participant.sourcePlayerId) : undefined,
-        sourceTeamName: participant.sourceTeamName,
-        status: participant.status,
-      })),
-    });
-    const roomPlayerById = new Map(roomPlayers.map((player: any) => [String(player._id), player]));
-    const eligibleRoomPlayers = roomEntrants
-      .filter(
-        (entrant) =>
-          entrant.eligible && (!selectedPlayerIds.size || selectedPlayerIds.has(entrant.id)),
-      )
-      .map((entrant) => roomPlayerById.get(entrant.id))
-      .filter(Boolean);
-    const savedSelections = await ctx.db
-      .query("roomCompetitiveSelections")
-      .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
-      .collect();
-    const savedSource = buildCompetitiveTeamInputFromSavedSelection({
-      roomId: String(room._id),
-      savedSelections: savedSelections.map((row: any) => ({
-        playerId: String(row.playerId),
-        selectionStatus: row.selectionStatus,
-        roleUsed: row.roleUsed,
-        fallbackUsed: row.fallbackUsed,
-        mainRoleSnapshot: row.mainRoleSnapshot,
-        secondaryRoleSnapshot: row.secondaryRoleSnapshot,
-        rankScore: row.rankScore,
-        generatedAt: row.generatedAt,
-      })),
-      players: eligibleRoomPlayers.map((player: any) => ({
-        _id: String(player._id),
-        name: player.name,
-        nickname: player.nickname,
-        mainRole: player.mainRole,
-        secondaryRole: player.secondaryRole,
-        rank: player.rank,
-        rankStars: player.rankStars,
-        status: player.status,
-        isValid: player.isValid,
-        createdAt: player.createdAt,
-        roomId: String(player.roomId ?? room._id),
-      })),
-    });
-    const sourcePlayers = savedSource.players.length
-      ? savedSource.players
-      : fallbackCompetitivePlayers(eligibleRoomPlayers);
-    if (sourcePlayers.length < tournament.teamSize * 2) {
-      throw new ConvexError(
-        `Minimal ${tournament.teamSize * 2} peserta eligible untuk membuat dua team penuh.`,
-      );
-    }
-    const catalog = await loadActiveTeamCatalog(ctx);
-    const generated = generateBalancedCompetitiveTeams(sourcePlayers, {
-      teamSize: tournament.teamSize,
-      includeFlex: true,
-      includeWaitlist: false,
-      catalog,
-    });
-    const now = Date.now();
-    const existingBySource = new Map(
-      existingTeams.map((participant: any) => [
-        String(participant.sourceTeamName ?? "")
-          .trim()
-          .toLowerCase(),
-        participant,
-      ]),
-    );
-    for (const participant of existingTeams) {
-      if (participant.status === "reserve") continue;
-      await ctx.db.patch(participant._id, { status: "reserve", seed: undefined, updatedAt: now });
-    }
-    for (const team of generated.teams) {
-      const key = team.teamName.toLowerCase();
-      const catalogTeam = catalog[team.teamIndex - 1];
-      if (!catalogTeam) throw new ConvexError("Identity catalog team tidak ditemukan.");
-      const fields = {
-        sourceType: "team",
-        sourceTeamName: team.teamName,
-        displayName: team.teamName,
-        nameSource: "catalog",
-        catalogIdentity: snapshotTournamentTeamIdentity(catalogTeam),
-        status: "selected",
-        seed: team.teamIndex,
-        rosterPlayerIds: team.players.map((player) => player.playerId as Id<"players">),
-        updatedAt: now,
-      };
-      const current = existingBySource.get(key);
-      if (current) await ctx.db.patch(current._id, fields);
-      else {
-        await ctx.db.insert("tournamentParticipants", {
-          tournamentId: tournament._id,
-          ...fields,
-          createdAt: now,
-        });
-      }
-    }
-    const actor = await canonicalActor(ctx, session);
-    const revision = tournament.revision + 1;
-    await ctx.db.patch(tournament._id, { revision, updatedAt: now, updatedBy: actor });
-    await writeAudit(ctx, {
-      roomId: room._id,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.teams.generate",
-      after: JSON.stringify({
-        teamCount: generated.teams.length,
-        playerCount: sourcePlayers.length,
-      }),
-    });
-    return {
-      revision,
-      teamCount: generated.teams.length,
-      assignedPlayerCount: generated.teams.reduce((sum, team) => sum + team.players.length, 0),
-      warnings: generated.warnings,
-    };
-  },
+  args: generateTeamsArgs,
+  handler: generateTeamsHandler,
 });
 
 export const saveFormat = mutation({
@@ -1949,65 +1323,7 @@ export const previewStage = query({
   },
 });
 
-async function propagateResolvedMatches(ctx: DbCtx, stageId: any) {
-  const matches = await listStageMatches(ctx, stageId);
-  const byKey = new Map<string, any>(matches.map((match: any) => [match.matchKey, match]));
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const match of matches) {
-      if (!["finished", "bye"].includes(match.status)) continue;
-      for (const edge of [
-        {
-          key: match.nextMatchKey,
-          slot: match.nextSlot,
-          participantId: match.winnerParticipantId,
-        },
-        {
-          key: match.loserNextMatchKey,
-          slot: match.loserNextSlot,
-          participantId: match.loserParticipantId,
-        },
-      ]) {
-        if (!edge.key || !edge.participantId) continue;
-        const target = byKey.get(edge.key);
-        if (!target) throw new ConvexError("Bracket link tidak konsisten.");
-        const field = edge.slot === "B" ? "participantBId" : "participantAId";
-        if (target[field] && target[field] !== edge.participantId) {
-          throw new ConvexError("Participant bracket terduplikasi pada slot tujuan.");
-        }
-        if (!target[field]) {
-          target[field] = edge.participantId;
-          await ctx.db.patch(target._id, { [field]: edge.participantId, updatedAt: Date.now() });
-          changed = true;
-        }
-      }
-    }
-    for (const match of matches) {
-      if (match.status !== "scheduled") continue;
-      const incoming = matches.filter(
-        (source: any) =>
-          source.nextMatchKey === match.matchKey || source.loserNextMatchKey === match.matchKey,
-      );
-      if (
-        incoming.length === 0 ||
-        !incoming.every((source: any) => ["finished", "bye"].includes(source.status))
-      ) {
-        continue;
-      }
-      const participantIds = [match.participantAId, match.participantBId].filter(Boolean);
-      if (participantIds.length > 1) continue;
-      match.status = "bye";
-      match.winnerParticipantId = participantIds[0];
-      await ctx.db.patch(match._id, {
-        status: "bye",
-        winnerParticipantId: participantIds[0],
-        updatedAt: Date.now(),
-      });
-      changed = true;
-    }
-  }
-}
+
 
 export const updateGroupAssignments = mutation({
   args: {
@@ -2397,361 +1713,23 @@ export const startStage = mutation({
   },
 });
 
-async function finishStageWhenSettled(ctx: DbCtx, stage: any) {
-  const matches = await listStageMatches(ctx, stage._id);
-  if (
-    matches.length > 0 &&
-    matches.every((match: any) => match.status === "finished" || match.status === "bye")
-  ) {
-    await ctx.db.patch(stage._id, { status: "completed", updatedAt: Date.now() });
-    return true;
-  }
-  return false;
-}
 
-async function finishTournamentWhenSettled(
-  ctx: DbCtx,
-  tournament: Doc<"tournaments">,
-  stage: Doc<"tournamentStages">,
-) {
-  const stages = await listStages(ctx, tournament._id);
-  if (stages.at(-1)?._id !== stage._id) return false;
-  const matches = await listStageMatches(ctx, stage._id);
-  const finalMatch = [...matches]
-    .filter(
-      (match) =>
-        !match.nextMatchKey && match.bracketSection !== "third_place" && match.winnerParticipantId,
-    )
-    .sort((a, b) => b.round - a.round || b.matchNumber - a.matchNumber)[0];
-  await ctx.db.patch(tournament._id, {
-    status: "completed",
-    completedAt: Date.now(),
-    championParticipantId: finalMatch?.winnerParticipantId,
-    updatedAt: Date.now(),
-  });
-  return true;
-}
+
+
 
 export const updateMatchResult = mutation({
-  args: {
-    adminToken: v.string(),
-    matchId: v.id("tournamentMatches"),
-    scoreA: v.number(),
-    scoreB: v.number(),
-    confirmEarlyStart: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
-    const session = access.session;
-    const match = await ctx.db.get(args.matchId);
-    if (!match) throw new ConvexError("Match tidak ditemukan.");
-    const tournament = await getTournament(ctx, match.tournamentId);
-    const stage = await ctx.db.get(match.stageId);
-    if (
-      match.status === "finished" &&
-      match.scoreA === args.scoreA &&
-      match.scoreB === args.scoreB
-    ) {
-      return {
-        completed: stage?.status === "completed",
-        idempotent: true,
-        winnerParticipantId: match.winnerParticipantId,
-      };
-    }
-    if (!stage) throw new ConvexError("Stage match tidak ditemukan.");
-    if (
-      typeof match.scheduledAt === "number" &&
-      match.scheduledAt > Date.now() &&
-      !args.confirmEarlyStart
-    ) {
-      throw new ConvexError(
-        "Jadwal match belum tiba. Konfirmasi untuk memasukkan hasil lebih awal.",
-      );
-    }
-    const capability = resolveMatchScoreCapability(tournament.status, stage.status, match);
-    if (!capability.canEditScore) {
-      throw new ConvexError(capability.reason ?? "Score match belum dapat diubah.");
-    }
-    if (!match.participantAId || !match.participantBId) {
-      throw new ConvexError("Participant match belum lengkap.");
-    }
-    if (
-      !Number.isInteger(args.scoreA) ||
-      !Number.isInteger(args.scoreB) ||
-      args.scoreA < 0 ||
-      args.scoreB < 0 ||
-      args.scoreA === args.scoreB
-    ) {
-      throw new ConvexError("Score harus bilangan non-negatif dan tidak boleh seri.");
-    }
-    const winsNeeded = Math.ceil(match.bestOf / 2);
-    if (Math.max(args.scoreA, args.scoreB) !== winsNeeded) {
-      throw new ConvexError(`Pemenang best-of-${match.bestOf} harus mencapai ${winsNeeded}.`);
-    }
-    const winnerParticipantId =
-      args.scoreA > args.scoreB ? match.participantAId : match.participantBId;
-    const loserParticipantId =
-      args.scoreA > args.scoreB ? match.participantBId : match.participantAId;
-    const now = Date.now();
-    await ctx.db.patch(match._id, {
-      scoreA: args.scoreA,
-      scoreB: args.scoreB,
-      winnerParticipantId,
-      loserParticipantId,
-      status: "finished",
-      updatedAt: now,
-    });
-    if (stage.type === "single_elimination") {
-      await ctx.db.patch(winnerParticipantId, { eliminatedAt: undefined, updatedAt: now });
-      await ctx.db.patch(loserParticipantId, { eliminatedAt: now, updatedAt: now });
-    }
-    await propagateResolvedMatches(ctx, stage._id);
-    const completed = await finishStageWhenSettled(ctx, stage);
-    const tournamentCompleted = completed
-      ? await finishTournamentWhenSettled(ctx, tournament, stage)
-      : false;
-    const actor = await canonicalActor(ctx, session);
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.match.result",
-      after: JSON.stringify({
-        matchKey: match.matchKey,
-        scoreA: args.scoreA,
-        scoreB: args.scoreB,
-      }),
-    });
-    return {
-      completed,
-      tournamentCompleted,
-      idempotent: false,
-      winnerParticipantId,
-    };
-  },
+  args: updateMatchResultArgs,
+  handler: updateMatchResultHandler,
 });
 
 export const setTournamentMatchSchedule = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    matchId: v.id("tournamentMatches"),
-    scheduledAt: v.union(v.number(), v.null()),
-    confirmPast: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    const access = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
-    const session = access.session;
-    const match = await ctx.db.get(args.matchId);
-    if (!match || match.tournamentId !== args.tournamentId) {
-      throw new ConvexError("Match tidak ditemukan.");
-    }
-    const tournament = await getTournament(ctx, match.tournamentId);
-    if (!tournament) throw new ConvexError("Tournament tidak ditemukan.");
-    const verdict = resolveMatchScheduleEditPolicy({
-      matchStatus: match.status,
-      requestedScheduledAt: args.scheduledAt,
-      currentScheduledAt: match.scheduledAt,
-      now: Date.now(),
-    });
-    if (!verdict.ok) throw new ConvexError(verdict.reason);
-    if (verdict.requiresPastConfirmation && !args.confirmPast) {
-      throw new ConvexError("Waktu yang dipilih sudah lewat. Konfirmasi untuk melanjutkan.");
-    }
-    if (verdict.action === "noop") {
-      return { updated: false, match: false, action: verdict.action };
-    }
-    const before = match.scheduledAt;
-    const after = verdict.action === "clear" ? undefined : args.scheduledAt;
-    const now = Date.now();
-    await ctx.db.patch(match._id, {
-      scheduledAt: after as number | undefined,
-      updatedAt: now,
-    });
-    const actor = await canonicalActor(ctx, session);
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.match_schedule.update",
-      before: before !== undefined ? String(before) : undefined,
-      after: after !== undefined ? String(after) : undefined,
-    });
-    return { updated: true, match: match._id, action: verdict.action };
-  },
+  args: setTournamentMatchScheduleArgs,
+  handler: setTournamentMatchScheduleHandler,
 });
 
 export const correctMatchResult = mutation({
-  args: {
-    adminToken: v.string(),
-    matchId: v.id("tournamentMatches"),
-    scoreA: v.number(),
-    scoreB: v.number(),
-    reason: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const reason = args.reason.trim();
-    if (!reason) throw new ConvexError("Alasan koreksi wajib diisi.");
-    const match = await ctx.db.get(args.matchId);
-    if (!match) throw new ConvexError("Match tidak ditemukan.");
-    if (match.status !== "finished")
-      throw new ConvexError("Hanya match selesai yang dapat dikoreksi.");
-    const tournament = await getTournament(ctx, match.tournamentId);
-    const stage = await ctx.db.get(match.stageId);
-    const stages = await listStages(ctx, tournament._id);
-    const isFinalStage = stages.at(-1)?._id === stage?._id;
-    if (
-      !stage ||
-      stage.tournamentId !== tournament._id ||
-      !["active", "completed"].includes(stage.status) ||
-      !(tournament.status === "ongoing" || (tournament.status === "completed" && isFinalStage))
-    ) {
-      throw new ConvexError(
-        tournament.status === "completed"
-          ? "Tournament sudah selesai dan hasil stage ini sudah memiliki dampak lanjutan."
-          : "Match hanya dapat dikoreksi pada stage aktif atau stage yang baru selesai.",
-      );
-    }
-    if (
-      !match.participantAId ||
-      !match.participantBId ||
-      !match.winnerParticipantId ||
-      !match.loserParticipantId
-    ) {
-      throw new ConvexError("Result match tidak memiliki participant lengkap.");
-    }
-    if (
-      !Number.isInteger(args.scoreA) ||
-      !Number.isInteger(args.scoreB) ||
-      args.scoreA < 0 ||
-      args.scoreB < 0 ||
-      args.scoreA === args.scoreB
-    ) {
-      throw new ConvexError("Score harus bilangan non-negatif dan tidak boleh seri.");
-    }
-    const winsNeeded = Math.ceil(match.bestOf / 2);
-    if (Math.max(args.scoreA, args.scoreB) !== winsNeeded) {
-      throw new ConvexError(`Pemenang best-of-${match.bestOf} harus mencapai ${winsNeeded}.`);
-    }
-    const newWinnerId = args.scoreA > args.scoreB ? match.participantAId : match.participantBId;
-    const newLoserId = args.scoreA > args.scoreB ? match.participantBId : match.participantAId;
-    if (
-      match.scoreA === args.scoreA &&
-      match.scoreB === args.scoreB &&
-      match.winnerParticipantId === newWinnerId &&
-      match.loserParticipantId === newLoserId
-    ) {
-      return {
-        completed: stage.status === "completed",
-        idempotent: true,
-        winnerParticipantId: newWinnerId,
-      };
-    }
-    const downstreamMatches = await ctx.db
-      .query("tournamentMatches")
-      .withIndex("by_stageId", (q: any) => q.eq("stageId", stage._id))
-      .collect();
-    const downstreamConflict =
-      stage.type === "round_robin" ||
-      (newWinnerId === match.winnerParticipantId && newLoserId === match.loserParticipantId)
-        ? []
-        : downstreamMatches.filter(
-            (dm: any) =>
-              dm.status === "finished" &&
-              [match.nextMatchKey, match.loserNextMatchKey].includes(dm.matchKey),
-          );
-    if (downstreamConflict.length > 0) {
-      throw new ConvexError(
-        "Hasil ini sudah digunakan oleh pertandingan berikutnya yang memiliki skor. Reset hasil pertandingan lanjutan terlebih dahulu sebelum mengubah pemenang.",
-      );
-    }
-    if (stage.type === "round_robin") {
-      const nextStage = stages.find((candidate: any) => candidate.order === stage.order + 1);
-      if (nextStage) {
-        const nextMatches = await listStageMatches(ctx, nextStage._id);
-        if (
-          ["ready", "published", "active", "completed", "locked"].includes(nextStage.status) ||
-          nextMatches.length > 0 ||
-          (nextStage.participantIds?.length ?? 0) > 0
-        ) {
-          throw new ConvexError(
-            "Klasemen sudah digunakan untuk stage berikutnya. Reset stage berikutnya terlebih dahulu sebelum mengoreksi hasil.",
-          );
-        }
-      }
-    }
-    const before = {
-      matchId: String(match._id),
-      matchKey: match.matchKey,
-      scoreA: match.scoreA,
-      scoreB: match.scoreB,
-      winnerParticipantId: match.winnerParticipantId,
-    };
-    const now = Date.now();
-    for (const edge of [
-      {
-        key: match.nextMatchKey,
-        slot: match.nextSlot,
-        previousParticipantId: match.winnerParticipantId,
-        participantId: newWinnerId,
-      },
-      {
-        key: match.loserNextMatchKey,
-        slot: match.loserNextSlot,
-        previousParticipantId: match.loserParticipantId,
-        participantId: newLoserId,
-      },
-    ]) {
-      if (!edge.key || edge.previousParticipantId === edge.participantId) continue;
-      const target = downstreamMatches.find((candidate) => candidate.matchKey === edge.key);
-      if (!target || target.status !== "scheduled") {
-        throw new ConvexError("Koreksi winner diblokir karena advancement sudah berjalan.");
-      }
-      const field = edge.slot === "B" ? "participantBId" : "participantAId";
-      if (target[field] !== edge.previousParticipantId) {
-        throw new ConvexError("Slot advancement tidak lagi cocok dengan result lama.");
-      }
-      await ctx.db.patch(target._id, { [field]: edge.participantId, updatedAt: now });
-    }
-    await ctx.db.patch(match._id, {
-      scoreA: args.scoreA,
-      scoreB: args.scoreB,
-      winnerParticipantId: newWinnerId,
-      loserParticipantId: newLoserId,
-      updatedAt: now,
-    });
-    if (stage.type === "single_elimination") {
-      await ctx.db.patch(newWinnerId, { eliminatedAt: undefined, updatedAt: now });
-      await ctx.db.patch(newLoserId, { eliminatedAt: now, updatedAt: now });
-    }
-    if (tournament.status === "completed" && isFinalStage) {
-      await ctx.db.patch(tournament._id, {
-        championParticipantId: newWinnerId,
-        updatedAt: now,
-      });
-    }
-    await propagateResolvedMatches(ctx, stage._id);
-    const completed = await finishStageWhenSettled(ctx, stage);
-    const actor = await canonicalActor(ctx, session);
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.match.correct",
-      before: JSON.stringify(before),
-      after: JSON.stringify({
-        matchId: String(match._id),
-        matchKey: match.matchKey,
-        scoreA: args.scoreA,
-        scoreB: args.scoreB,
-        winnerParticipantId: newWinnerId,
-        loserParticipantId: newLoserId,
-        reason,
-      }),
-    });
-    return { completed, idempotent: false, winnerParticipantId: newWinnerId };
-  },
+  args: correctMatchResultArgs,
+  handler: correctMatchResultHandler,
 });
 
 async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {

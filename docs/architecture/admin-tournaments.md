@@ -65,6 +65,16 @@ Public tournament standings, participant identity projection, and bracket projec
 live in `tournament_public_projection.ts`. Admin, public, and room-scoped query handlers
 continue to use the same output fields and visibility checks.
 
+Match result, schedule, and correction logic lives in `tournament_match_handlers.ts`,
+with its original validators in `tournament_match_args.ts`. `tournaments.ts` owns the
+three public mutation registrations, so their `api.tournaments.*` paths remain stable.
+
+Tournament creation and entrant synchronization live in
+`tournament_registration_handlers.ts`; team generation lives in
+`tournament_team_generation_handler.ts`. Their validators stay in adjacent argument
+modules. Text validation and team roster/name helpers have focused owners shared by
+these handlers and Tournament Management queries.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.

@@ -60,7 +60,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 3 — Empty qualifier fallback to all participants", () => {
-    const server = read("convex/tournaments.ts");
+    const server = read("convex/tournament_api_db.ts");
 
     it("stageParticipantRows blocks fallback for non-first stages with empty participantIds", () => {
       const fn = server.slice(
