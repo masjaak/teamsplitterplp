@@ -267,6 +267,8 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 `/admin/tournaments/rooms` → `src/features/admin/tournaments/RoomManagementPage.tsx` → local frontend form/selection state + reactive projection → rooms.listRoomsWithCounts, tournaments.list, players.listPlayersByRoom → TOKEN; ADMIN writes / tournament_management → convex/rooms.ts, convex/players.ts, convex/tournaments.ts → rooms,players,tournaments,brackets,auditLogs,_storage.
 
+Room feature owners: `src/features/admin/rooms/RoomSection.tsx` keeps the room selector, lifecycle actions, and stable exports; `components/RoomCreateForm.tsx`, `RoomEditSection.tsx`, `RoomMediaFields.tsx`, `RoomStatusCard.tsx`, and `RoomFormFields.tsx` own their respective workflows; `model/room-form-utils.ts` owns date serialization.
+
 Consumers: member room/tournament/bracket/profile, Hermes operations. Tests: room binding/time/delete/image/IA. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
 Dependencies: `@/components/admin/AdminLoginGate`, `@/components/admin/AdminNav`, `@/components/ui/badge`, `@/components/ui/button`, `@/features/admin/rooms/RoomSection`, `@/lib/admin-auth`, `@/lib/rooms`, `@/lib/roomTime`, `@/lib/tournament-room-binding`.

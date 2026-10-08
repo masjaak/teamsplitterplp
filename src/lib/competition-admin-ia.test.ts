@@ -14,7 +14,7 @@ describe("competition admin IA consolidation", () => {
   const legacyToolsRoute = read("src/routes/admin_.tournaments.legacy-tools.tsx");
   const legacyTools = read("src/features/admin/tournaments/LegacyRoomToolsPage.tsx");
   const roomRoute = read("src/routes/admin_.tournaments.rooms.tsx");
-  const roomForm = read("src/features/admin/rooms/RoomSection.tsx");
+  const roomForm = read("src/features/admin/rooms/components/RoomEditSection.tsx");
   const bracket = [
     "src/routes/admin_.bracket-match.tsx",
     "src/features/admin/bracket/BracketMatchSection.tsx",

@@ -2,24 +2,28 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const roomSource = readFileSync(new URL("../routes/room.$roomCode.tsx", import.meta.url), "utf8");
-const roomSectionSource = readFileSync(
-  new URL("../features/admin/rooms/RoomSection.tsx", import.meta.url),
-  "utf8",
-);
+const roomSectionSource = [
+  "../features/admin/rooms/RoomSection.tsx",
+  "../features/admin/rooms/components/RoomCreateForm.tsx",
+  "../features/admin/rooms/components/RoomEditSection.tsx",
+  "../features/admin/rooms/components/RoomFormFields.tsx",
+]
+  .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
+  .join("\n");
 const roomLibSource = readFileSync(new URL("./rooms.ts", import.meta.url), "utf8");
 
 describe("Member registration card — per-room team-join toggle", () => {
   it("only shows the Bareng Temen button when the server reports team join enabled", () => {
-    expect(roomSource).toContain("const teamJoinAllowed = participationView.teamJoinEnabled === true");
+    expect(roomSource).toContain(
+      "const teamJoinAllowed = participationView.teamJoinEnabled === true",
+    );
     expect(roomSource).toContain("{teamJoinAllowed && (");
     expect(roomSource).toContain('"Bareng Temen"');
   });
 
   it("renders solo-only copy and a gap-free layout when team join is OFF", () => {
     expect(roomSource).toContain('"Room ini hanya membuka pendaftaran solo."');
-    expect(roomSource).toContain(
-      'teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"',
-    );
+    expect(roomSource).toContain('teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"');
   });
 
   it("fails closed (solo only) when the effective setting is missing or errored", () => {

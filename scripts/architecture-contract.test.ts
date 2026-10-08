@@ -275,6 +275,34 @@ describe("repository architecture contract", () => {
     expect(playerActions.split("\n").length).toBeLessThanOrEqual(500);
   });
 
+  it("keeps Room Management forms and media workflows in bounded room owners", () => {
+    const owners = [
+      "src/features/admin/rooms/RoomSection.tsx",
+      "src/features/admin/rooms/components/RoomCreateForm.tsx",
+      "src/features/admin/rooms/components/RoomEditSection.tsx",
+      "src/features/admin/rooms/components/RoomFormFields.tsx",
+      "src/features/admin/rooms/components/RoomMediaFields.tsx",
+      "src/features/admin/rooms/components/RoomStatusCard.tsx",
+      "src/features/admin/rooms/model/room-form-utils.ts",
+    ];
+    const sources = new Map(owners.map((path) => [path, readFileSync(join(root, path), "utf8")]));
+    for (const [path, source] of sources) {
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+    }
+    expect(sources.get("src/features/admin/rooms/RoomSection.tsx")).toContain(
+      'export { RoomEditSection } from "./components/RoomEditSection";',
+    );
+    expect(sources.get("src/features/admin/rooms/RoomSection.tsx")).toContain(
+      'export { RoomStatusCard } from "./components/RoomStatusCard";',
+    );
+    expect(sources.get("src/features/admin/rooms/components/RoomEditSection.tsx")).toContain(
+      "RoomMediaFields",
+    );
+    expect(sources.get("src/features/admin/rooms/components/RoomMediaFields.tsx")).toContain(
+      "setRoomOgImage",
+    );
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
