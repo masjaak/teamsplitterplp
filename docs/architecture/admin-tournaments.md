@@ -88,6 +88,16 @@ downstream-stage lock checks; publication keeps the same capability admission, r
 readiness checks, draft-to-ready transition, and audit write. These are handler owners,
 not new public Convex modules.
 
+The destructive delete plan and cascade are isolated in `tournament_delete_handlers.ts`
+with validators in `tournament_delete_args.ts`. The preview token, result blockers,
+preserved room/member data, existing child read paths, and deletion order are unchanged.
+The pure competitive-result predicate is shared by deletion planning and stage
+application through the management core.
+
+The delete preview collects the global `teamCatalog` only to report its preserved count.
+Its production cardinality is not measured; retain this behavior unless growth data
+justifies a narrower count path.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.

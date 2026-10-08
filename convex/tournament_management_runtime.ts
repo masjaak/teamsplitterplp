@@ -13,6 +13,18 @@ import type {
   TournamentStatus,
 } from "./tournament_management_types";
 
+export function hasCompetitiveResult(match: any): boolean {
+  return (
+    ["finished", "Finished", "completed", "Completed"].includes(match.status) ||
+    match.scoreA !== undefined ||
+    match.scoreB !== undefined ||
+    match.teamAScore !== undefined ||
+    match.teamBScore !== undefined ||
+    match.winnerParticipantId !== undefined ||
+    match.winnerTeamName !== undefined
+  );
+}
+
 export function resolveTournamentStartReadiness(input: {
   tournamentState: string;
   registrationState: string;
