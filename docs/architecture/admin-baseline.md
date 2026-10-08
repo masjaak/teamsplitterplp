@@ -1632,6 +1632,24 @@ Backup Center admin retains safe status readback and correctly labeled history w
 The source contract failed first, then the focused Sheets route and Convex tests pass:
 **2 files / 13 tests**. Production data, schema, and deployment were not touched.
 
+## Admin architecture structural gate — 2026-10-08
+
+The admin architecture contract is stable enough to begin the separately scoped member
+tournament-flow phase. The generated route catalog and critical route smoke catalog agree;
+navigation capabilities resolve through the shared frontend/backend registry; feature
+boundaries, route sizes, the tournament facade, and the frozen file-size debt have
+executable checks. Canonical admin route shells top out at 122 lines. The largest current
+admin feature module is 671 lines; no admin module reaches the 800-line hard warning.
+Remaining modules over 500 lines are bounded, documented orchestration or workflow owners.
+
+The focused admin route, architecture, navigation, capability, and active RBAC integration
+suite passes **17 files / 327 tests**. Typecheck/API contract, production build, and the
+scoped release guard pass at this checkpoint. Community Settings remains `ACTIVE_BROKEN`
+pending production upload/save/refresh proof. The current Vercel deployment lookup and
+production Convex read access were unavailable in this session, so current deployment
+provenance and production health remain `UNKNOWN`; no production read/write or deploy
+occurred. This is a structural checkpoint, not production release approval.
+
 ## Legacy player roster decomposition checkpoint — 2026-10-08
 
 `PlayerRosterSection` previously combined filtering, responsive roster rendering, the edit
