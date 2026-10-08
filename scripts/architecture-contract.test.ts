@@ -304,4 +304,15 @@ describe("repository architecture contract", () => {
       expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
     }
   });
+
+  it("keeps Tournament room administration behind bounded internal modules", () => {
+    for (const path of [
+      "convex/tournament_room_admin_args.ts",
+      "convex/tournament_room_admin_handlers.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
 });

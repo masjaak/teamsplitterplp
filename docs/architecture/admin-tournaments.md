@@ -98,6 +98,11 @@ The delete preview collects the global `teamCatalog` only to report its preserve
 Its production cardinality is not measured; retain this behavior unless growth data
 justifies a narrower count path.
 
+Tournament schedule/name settings and the future-event archived-room repair are owned
+by `tournament_room_admin_handlers.ts`; validators live beside them. Existing session
+checks, input validation, room/tournament writes, dry-run report, and audit events are
+preserved. This module does not grant a new admin capability.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.
