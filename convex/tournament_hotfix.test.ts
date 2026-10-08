@@ -247,6 +247,9 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   describe("Format Integrity & Simplification Hotfix (Red — missing before implementation)", () => {
     const bracketMatch = readBracketMatch();
     const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+    const formatControls = read(
+      "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
+    );
     const bridge = read("src/lib/tournament-bridge.ts");
 
     it("round robin stage uses dedicated schedule/grid renderer", () => {
@@ -270,7 +273,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
 
     it("lock reason shown for running structure", () => {
-      expect(detail).toContain("Struktur dikunci karena pertandingan sudah berjalan.");
+      expect(formatControls).toContain("Struktur dikunci karena pertandingan sudah berjalan.");
     });
 
     it("has Generate Struktur primary action", () => {

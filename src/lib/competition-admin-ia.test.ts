@@ -7,7 +7,9 @@ describe("competition admin IA consolidation", () => {
   const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
   const landing = read("src/features/admin/tournaments/TournamentListPage.tsx");
   const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
-  const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+  const lifecycleHeader = read(
+    "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
+  );
   const legacyRoute = read("src/routes/admin_.tournaments.legacy.tsx");
   const legacyToolsRoute = read("src/routes/admin_.tournaments.legacy-tools.tsx");
   const legacyTools = read("src/features/admin/tournaments/LegacyRoomToolsPage.tsx");
@@ -66,8 +68,8 @@ describe("competition admin IA consolidation", () => {
     expect(dashboard).toContain("Kelola Room Pendaftaran");
     expect(landing).toContain("Kelola Turnamen");
     expect(landing).toContain("Kelola Room Pendaftaran");
-    expect(detail).toContain("Kelola Room Pendaftaran");
-    expect(detail).toContain("data.room.roomCode");
+    expect(lifecycleHeader).toContain("Kelola Room Pendaftaran");
+    expect(lifecycleHeader).toContain("data.room.roomCode");
   });
 
   it("binds rooms by exact IDs/codes and provides two-way entity links", () => {
