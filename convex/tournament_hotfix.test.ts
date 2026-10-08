@@ -133,17 +133,19 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 8 — Tournament status stays draft after publish", () => {
-    const server = read("convex/tournaments.ts");
+    const stageHandlers = read("convex/tournament_stage_handlers.ts");
 
     it("publishStage transitions draft tournament to ready on first stage publish", () => {
-      expect(server).toContain("draft");
-      expect(server).toContain("ready");
+      const fn = stageHandlers.slice(
+        stageHandlers.indexOf("export async function publishStageHandler"),
+      );
+      expect(fn).toContain('stage.order === 1 && tournament.status === "draft"');
+      expect(fn).toContain('patch.status = "ready"');
     });
 
     it("publishStage updates tournament status after stage publish", () => {
-      const fn = server.slice(
-        server.indexOf("export const publishStage = mutation"),
-        server.indexOf("export const", server.indexOf("export const publishStage = mutation") + 1),
+      const fn = stageHandlers.slice(
+        stageHandlers.indexOf("export async function publishStageHandler"),
       );
       expect(fn).toContain("status");
     });
@@ -179,11 +181,11 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
 
   describe("Lifecycle transition validation", () => {
     const server = read("convex/tournaments.ts");
+    const stageHandlers = read("convex/tournament_stage_handlers.ts");
 
     it("publishStage transitions tournament to ready on first stage publish", () => {
-      const fn = server.slice(
-        server.indexOf("export const publishStage = mutation"),
-        server.indexOf("export const", server.indexOf("export const publishStage = mutation") + 1),
+      const fn = stageHandlers.slice(
+        stageHandlers.indexOf("export async function publishStageHandler"),
       );
       expect(fn).toContain("draft");
     });

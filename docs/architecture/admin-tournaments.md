@@ -79,6 +79,15 @@ Tournament state transitions and stage start readiness live in
 `tournament_lifecycle_handlers.ts` and `tournament_lifecycle_helpers.ts`; the canonical
 registrations remain `tournaments.transition` and `tournaments.startStage`.
 
+Round Robin advancement preview/confirmation and stage publication live in
+`tournament_stage_handlers.ts`, with validators in `tournament_stage_args.ts`. Their
+public registrations remain `tournaments.previewAdvancement`,
+`tournaments.confirmAdvancement`, and `tournaments.publishStage`. Advancement keeps the
+same standings, tie resolution, per-group qualifier counts, seeding, revision checks, and
+downstream-stage lock checks; publication keeps the same capability admission, roster
+readiness checks, draft-to-ready transition, and audit write. These are handler owners,
+not new public Convex modules.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.

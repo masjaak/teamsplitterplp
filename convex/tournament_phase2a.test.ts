@@ -5,6 +5,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Phase 2A — bracket activation and canonical sync", () => {
   const server = read("convex/tournaments.ts");
+  const stageHandlers = read("convex/tournament_stage_handlers.ts");
   const projection = read("convex/tournament_public_projection.ts");
   const coreTypes = read("convex/tournament_management_types.ts");
   const schema = read("convex/schema.ts");
@@ -19,8 +20,8 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
   });
 
   it("publishStage is admin-only and validates stage state", () => {
-    expect(server).toContain("await requireAdmin(ctx, args.adminToken)");
-    expect(server).toContain("expectedRevision");
+    expect(stageHandlers).toContain("requireAdminAnyCapability(ctx, args.adminToken");
+    expect(stageHandlers).toContain("args.expectedRevision");
   });
 
   it("exports getPublishedBracket query", () => {
@@ -41,8 +42,8 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
   });
 
   it("publishStage transitions ready->published, not draft or active", () => {
-    const publish = server.indexOf("publishStage");
-    const block = server.slice(publish, publish + 3000);
+    const publish = stageHandlers.indexOf("export async function publishStageHandler");
+    const block = stageHandlers.slice(publish);
     expect(block).toContain("ready");
     expect(block).toContain("published");
   });

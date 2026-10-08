@@ -288,4 +288,12 @@ describe("repository architecture contract", () => {
       expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
     }
   });
+
+  it("keeps Tournament advancement and publication handlers behind bounded internal modules", () => {
+    for (const path of ["convex/tournament_stage_args.ts", "convex/tournament_stage_handlers.ts"]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
 });
