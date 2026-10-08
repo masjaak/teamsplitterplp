@@ -1393,6 +1393,23 @@ public/admin/tournament routes; only the four established Clerk localhost-origin
 errors remained. No tournament rule, public API, schema, styling or member behavior
 changed. No production Convex write or deployment was performed.
 
+## Room tournament participation extraction — 2026-10-08
+
+Baseline HEAD: `6a89e87`. The 2,782-line `src/routes/room.$roomCode.tsx` included the
+member registration card and its participation DTOs. The card now lives in
+`src/features/tournament-participation/TournamentParticipationCard.tsx` (451 lines),
+with its types in a 50-line `types.ts`; the route is 2,292 lines. It still supplies
+the same room, URL room code, and reactive bracket match list. No member-visible
+behavior or backend policy changed in this structural step.
+
+Pre-change tournament-member baseline: **8 files / 51 tests PASS**. After extraction:
+**9 files / 82 tests PASS**, including party-toggle UI, registration ownership and
+eligibility, room projection, tournament UI, and architecture-boundary checks.
+Typecheck/Convex contracts PASS (181 frontend references and 18 Landing Assets
+references); new feature/test ESLint and `git diff --check` PASS. Individual-mode
+party gating and the other audited tournament defects remain for a later behavior
+checkpoint. No schema, production data, or deployment changed.
+
 ## Hermes Ops backend decomposition — 2026-10-08
 
 Baseline HEAD: `4c81fc3`. The 2,077-line `convex/hermesOps.ts` owned API

@@ -144,6 +144,14 @@ Public tournament and participant pages read `getPublic`; Dashboard reads
 These cross-domain consumers make each `api.tournaments.*` registration and validator
 a compatibility contract.
 
+The room's member registration card now has a focused owner at
+`src/features/tournament-participation/TournamentParticipationCard.tsx`; its DTOs are
+in the adjacent `types.ts`. The route keeps the same card composition and passes the
+same room, room code, and match list. The card owns its reactive participation and
+member-picker queries plus solo, party-preference, and leave mutations. This is a
+structural extraction only. The individual-mode party leak and other confirmed
+behavior findings below remain for separate business-rule checkpoints.
+
 ## Capability audit
 
 `requireAdmin` proves the session and active access row, but it does not prove that the

@@ -1,0 +1,50 @@
+export type TournamentParticipationView = {
+  isLoggedIn: boolean;
+  memberProfile: {
+    whatsappName: string;
+    ingameNickname: string;
+    mainRole: string;
+    currentRank: string;
+  } | null;
+  participant: { isValid: boolean } | null;
+  preferredTeammates: MemberPickerOption[];
+  assignedTeam: string | null;
+  team: TournamentTeamAssignmentView | null;
+  tournamentId?: string;
+  tournamentMode: "individual" | "team" | null;
+  participationMode: "solo" | "party" | null;
+  status: "guest" | "missing_profile" | "not_joined" | "joined" | "assigned" | "cancelled";
+  canEdit: boolean;
+  canLeave: boolean;
+  /** Effective server-owned setting; undefined => fail-closed (solo only). */
+  teamJoinEnabled?: boolean;
+};
+
+export type TournamentTeamIdentityView = {
+  key: string;
+  name: string;
+  code: string;
+  accent: string;
+  logoSrc: string;
+};
+
+export type TournamentTeamAssignmentView = {
+  tournamentId: string;
+  roomId: string;
+  teamId: string;
+  teamName: string;
+  catalogIdentity?: TournamentTeamIdentityView;
+  rosterCount: number;
+  teamSize: number;
+  rosterReady: boolean;
+  roster: Array<{ displayName: string; isCurrentMember: boolean }>;
+};
+
+export type MemberPickerOption = {
+  _id: string;
+  ingameNickname: string;
+  avatar: string | null;
+  mainRole: string;
+  currentRank: string;
+  joinedThisTournament?: boolean;
+};

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const roomSource = readFileSync(new URL("../routes/room.$roomCode.tsx", import.meta.url), "utf8");
+const roomSource = readFileSync(
+  new URL("../features/tournament-participation/TournamentParticipationCard.tsx", import.meta.url),
+  "utf8",
+);
 const roomSectionSource = [
   "../features/admin/rooms/RoomSection.tsx",
   "../features/admin/rooms/components/RoomCreateForm.tsx",
