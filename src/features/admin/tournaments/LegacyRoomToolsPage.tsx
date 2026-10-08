@@ -10,6 +10,8 @@ import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
 import { CompetitiveTeamPanel } from "@/features/admin/competitive/CompetitiveTeamPanel";
 import { useCompetitiveRoomWorkflow } from "@/features/admin/competitive/CompetitiveRoomWorkflow";
+import { useLegacySplitWorkflow } from "@/features/admin/competitive/useLegacySplitWorkflow";
+import { useLegacyRoomPlayerActions } from "@/features/admin/players/LegacyRoomPlayerActions";
 import { RoomHealthPanel } from "@/features/admin/dashboard/RoomHealthPanel";
 import { ManualPlayerDialog } from "@/features/admin/players";
 import { PlayerRosterSection } from "@/features/admin/players/PlayerRosterSection";
@@ -19,27 +21,16 @@ import { RoomStatsCards } from "@/features/admin/rooms/RoomStatsCards";
 import { AdminEmptyCard, AdminRoomLoadingCard } from "@/features/admin/shared/AdminEmptyStates";
 import { SplitResultSection } from "@/features/admin/split/SplitResultSection";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import {
-  updatePlayer,
-  deletePlayer,
-  assignTeamsToPlayers,
-  clearTeamAssignmentsForRoom,
-  promotePlayerToTeam,
-  substitutePlayer,
-  assignRoomPlayerToTeamSlot,
-  moveRoomPlayerToReserve,
   fetchPlayersByRoomHttp,
   countValidPlayersByRoomHttp,
   rowToPlayer,
   type ConvexPlayerRow,
   type Player,
-  type CoreRole,
-  type Status,
 } from "@/lib/players";
-import { derivePromotionRole, isExcludedFromActive } from "@/lib/player-status";
+
 import {
   ADMIN_LABEL_DEFAULT,
   getAdminLabel,
@@ -48,28 +39,12 @@ import {
 import { getAdminToken, logoutAdmin } from "@/lib/admin-auth";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { logAdminAction } from "@/lib/audit-log";
-import {
-  splitTeams,
-  splitTeamsIncremental,
-  formatWhatsApp,
-  exportCsv,
-  type SplitResult,
-} from "@/lib/team-splitter";
 import { listRoomsHttp, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
 import { extractErrorMessage } from "@/lib/errors";
-import {
-  type BrandedTeam,
-  BRANDED_TEAMS,
-  assessTeamCatalog,
-  findBrandedTeamByName,
-  getBrandedTeam,
-  pickRandomBrandedTeams,
-} from "@/lib/branded-teams";
-import { resetTeamsForRoom } from "@/lib/reset-teams";
-import { regenerateTeamAssignments } from "@/lib/regenerate-assignments";
+import { type BrandedTeam, BRANDED_TEAMS } from "@/lib/branded-teams";
 import { deriveSplitResultFromPlayers } from "@/lib/derive-split-result";
 import { getRoomEffectiveStatus } from "@/lib/roomTime";
-import { getBracketBoard, resetBracket } from "@/lib/brackets";
+import { getBracketBoard } from "@/lib/brackets";
 
 const SELECTED_ROOM_STORAGE_KEY = "pakLoginAdminSelectedRoom";
 // REFRESH_INTERVAL_MS removed — admin now uses Convex `useQuery`
@@ -117,11 +92,6 @@ function LegacyRoomToolsPage({
     [manualRooms, roomRows],
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [result, setResult] = useState<SplitResult | null>(null);
-  // Holds the randomly-selected branded identities for the current
-  // result.teams[0..N-1]. Re-rolled on every Split / Reshuffle so the
-  // same teams aren't always picked. Cleared on Reset.
-  const [brandedSelection, setBrandedSelection] = useState<BrandedTeam[]>([]);
   const [manualAddOpen, setManualAddOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   // Lightweight admin session label (NOT auth) — stamps audit-log
@@ -238,6 +208,40 @@ function LegacyRoomToolsPage({
     },
     [loadPlayerFallbackForRoom],
   );
+
+  const {
+    result,
+    setResult,
+    brandedSelection,
+    setBrandedSelection,
+    incompleteTeams,
+    missingRolesByTeam,
+    handleSplit,
+    handleReset,
+    handleCopyWA,
+    handleExportCsv,
+  } = useLegacySplitWorkflow({
+    selectedRoom,
+    players,
+    adminLabel,
+    activeTeamCatalog,
+    reload,
+  });
+  const {
+    toggleValid,
+    removePlayer,
+    changeStatus,
+    promoteCadangan,
+    assignPlayerToSlot,
+    movePlayerBackToReserve,
+    confirmSubstitute,
+  } = useLegacyRoomPlayerActions({
+    selectedRoom,
+    adminLabel,
+    reload,
+    missingRolesByTeam,
+    clearSplitResult: () => setResult(null),
+  });
   const {
     competitiveTopN,
     setCompetitiveTopN,
@@ -319,7 +323,7 @@ function LegacyRoomToolsPage({
     setResult(null);
     setBrandedSelection([]);
     setCompetitivePreviewRequested(false);
-  }, [selectedRoomId, setCompetitivePreviewRequested]);
+  }, [selectedRoomId, setBrandedSelection, setCompetitivePreviewRequested, setResult]);
 
   // Rehydrate the local "Hasil Split Team" view from persisted player
   // rows AFTER a refresh / room-switch / first load. CRITICAL: this
@@ -335,7 +339,7 @@ function LegacyRoomToolsPage({
     if (!derived) return;
     setResult(derived.result);
     setBrandedSelection(derived.brandedSelection);
-  }, [players, result]);
+  }, [players, result, setBrandedSelection, setResult]);
 
   async function reload(_showSpinner = false) {
     void _showSpinner;
@@ -412,362 +416,6 @@ function LegacyRoomToolsPage({
     () => (selectedRoom ? getRoomEffectiveStatus(selectedRoom, validCount, now) : null),
     [selectedRoom, validCount, now],
   );
-
-  // Phase 7.2 — keep self-registered squads intact during Split (default off).
-  async function handleSplit(reshuffle = false) {
-    const eligible = players.filter((p) => p.is_valid);
-    if (eligible.filter((p) => p.status !== "Cadangan").length < 5) {
-      toast.error("Minimal butuh 5 player valid untuk split team.");
-      return;
-    }
-    // Registered squads are ALWAYS kept intact when present — no manual
-    // toggle. Solo-only rooms fall through to the normal balancer.
-    const hasRegisteredTeams = eligible.some((p) => (p.registered_team_name ?? "").trim() !== "");
-    // Split Team = incremental (existing teams frozen, only new players placed).
-    // Acak Ulang (reshuffle) = full re-split (registered squads still kept intact).
-    const split = reshuffle
-      ? splitTeams(eligible, true, { preserveRegisteredTeams: hasRegisteredTeams })
-      : splitTeamsIncremental(eligible, false);
-    // Identity per team:
-    //  - a preserved registered squad KEEPS its claimed branded identity
-    //    (registered_team_name = a branded name they picked at signup);
-    //  - solo-balanced teams get fresh random identities that don't
-    //    collide with the claimed ones.
-    const teamRegNames = split.teams.map((team) => {
-      // Frozen team keeps its already-assigned identity…
-      const assigned = team.slots.map((s) => (s.player?.team_name ?? "").trim()).filter(Boolean);
-      if (assigned.length > 0 && assigned.every((n) => n === assigned[0])) return assigned[0];
-      // …else a registered squad keeps the identity it claimed at signup.
-      const names = team.slots
-        .map((s) => (s.player?.registered_team_name ?? "").trim())
-        .filter(Boolean);
-      return names.length > 0 && names.every((n) => n === names[0]) ? names[0] : null;
-    });
-    const regNameSet = new Set(teamRegNames.filter((n): n is string => !!n));
-    const generatedTeamCount = split.teams.length - teamRegNames.filter(Boolean).length;
-    const catalogReadiness = assessTeamCatalog(
-      generatedTeamCount,
-      activeTeamCatalog.filter((team) => !regNameSet.has(team.name)),
-    );
-    if (!catalogReadiness.canAssignCatalog) {
-      toast.error(catalogReadiness.blocker ?? "Catalog team belum cukup untuk split ini.");
-      return;
-    }
-    const soloQueue = pickRandomBrandedTeams(
-      activeTeamCatalog.length,
-      Math.random,
-      activeTeamCatalog,
-    ).filter((b) => !regNameSet.has(b.name));
-    let qi = 0;
-    const branded: BrandedTeam[] = split.teams.map((_, i) =>
-      teamRegNames[i]
-        ? findBrandedTeamByName(teamRegNames[i] as string)
-        : (soloQueue[qi++] ?? getBrandedTeam(i + 1)),
-    );
-    if (branded.some((team) => !team)) {
-      toast.error("Catalog team belum cukup untuk split ini.");
-      return;
-    }
-    setResult(split);
-    setBrandedSelection(branded);
-
-    // Persist branded team assignments for the public room view.
-    // Non-fatal: admin's local result is still usable if Convex fails.
-    if (!selectedRoom) return;
-    const assignments: Array<{
-      playerId: string;
-      teamName: string;
-      assignedRole: string;
-    }> = [];
-    for (const team of split.teams) {
-      const brandForThisTeam = branded[team.index - 1];
-      if (!brandForThisTeam) {
-        toast.error("Catalog team belum cukup untuk split ini.");
-        return;
-      }
-      for (const slot of team.slots) {
-        if (slot.player) {
-          assignments.push({
-            playerId: slot.player.id,
-            teamName: brandForThisTeam.name,
-            // The role the splitter actually slotted them into. After
-            // this persists, the public roster shows ONE role per
-            // player instead of "Main / Secondary".
-            assignedRole: slot.role,
-          });
-        }
-      }
-    }
-    try {
-      await regenerateTeamAssignments(selectedRoom.roomCode, assignments, {
-        clearAssignments: clearTeamAssignmentsForRoom,
-        assignAssignments: (rc, list) => assignTeamsToPlayers(rc, list),
-      });
-      void logAdminAction({
-        roomId: selectedRoom.id,
-        action: reshuffle ? "team.regenerate" : "team.split",
-        actorLabel: adminLabel,
-        targetType: "room",
-        targetId: selectedRoom.id,
-        targetLabel: `${split.teams.length} team`,
-      });
-      reload(false);
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal simpan team ke Convex."));
-    }
-  }
-
-  async function handleReset() {
-    setResult(null);
-    setBrandedSelection([]);
-    if (!selectedRoom) return;
-    try {
-      // Reset Teams must clear BOTH player.teamName values AND the
-      // existing bracket so the next Split + Generate Bracket starts
-      // fresh with the new random team identities. Bug history: previous
-      // version only cleared player.teamName, so the bracket kept the
-      // old 4 names forever — making it look like Split always picked
-      // the same teams.
-      await resetTeamsForRoom(selectedRoom.roomCode, {
-        clearAssignments: clearTeamAssignmentsForRoom,
-        resetBracket,
-      });
-      void logAdminAction({
-        roomId: selectedRoom.id,
-        action: "team.reset",
-        actorLabel: adminLabel,
-        targetType: "room",
-        targetId: selectedRoom.id,
-      });
-      reload(false);
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal reset team di Convex."));
-    }
-  }
-
-  async function handleCopyWA() {
-    if (!result || !selectedRoom) return;
-    try {
-      await navigator.clipboard.writeText(
-        formatWhatsApp(result, {
-          title: selectedRoom.title,
-          mabarTime: `${selectedRoom.matchTime} WIB`,
-          // Pass the actual shuffled selection so the WhatsApp text
-          // matches what's shown in the UI / persisted on players.
-          teamNames: brandedSelection.map((b) => b.name),
-        }),
-      );
-      toast.success("Format WhatsApp berhasil dicopy.");
-    } catch {
-      toast.error("Gagal copy ke clipboard.");
-    }
-  }
-
-  function handleExportCsv() {
-    const csv = exportCsv(players);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pak-login-${selectedRoom?.roomCode ?? "all"}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function toggleValid(p: Player) {
-    try {
-      const wasValid = p.is_valid;
-      await updatePlayer(p.id, { is_valid: !wasValid });
-      if (selectedRoom) {
-        void logAdminAction({
-          roomId: selectedRoom.id,
-          action: wasValid ? "player.invalidate" : "player.restore_valid",
-          actorLabel: adminLabel,
-          targetType: "player",
-          targetId: p.id,
-          targetLabel: p.nickname,
-        });
-      }
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal update."));
-    }
-  }
-
-  async function removePlayer(p: Player) {
-    if (!confirm(`Hapus ${p.name} (${p.nickname})?`)) return;
-    try {
-      await deletePlayer(p.id);
-      if (selectedRoom) {
-        void logAdminAction({
-          roomId: selectedRoom.id,
-          action: "player.delete",
-          actorLabel: adminLabel,
-          targetType: "player",
-          targetId: p.id,
-          targetLabel: `${p.nickname} (${p.name})`,
-        });
-      }
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal hapus."));
-    }
-  }
-
-  async function changeStatus(p: Player, nextStatus: string) {
-    if (p.status === nextStatus) return;
-    try {
-      await updatePlayer(p.id, { status: nextStatus as Status });
-      if (selectedRoom) {
-        void logAdminAction({
-          roomId: selectedRoom.id,
-          action: "player.status",
-          actorLabel: adminLabel,
-          targetType: "player",
-          targetId: p.id,
-          targetLabel: `${p.nickname}: ${p.status} → ${nextStatus}`,
-          before: p.status,
-          after: nextStatus,
-        });
-      }
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal ubah status."));
-    }
-  }
-
-  async function promoteCadangan(p: Player, teamName: string) {
-    if (!selectedRoom) return;
-    const role = derivePromotionRole(missingRolesByTeam[teamName] ?? "", p);
-    try {
-      await promotePlayerToTeam({
-        roomCode: selectedRoom.roomCode,
-        playerId: p.id,
-        teamName,
-        assignedRole: role,
-      });
-      void logAdminAction({
-        roomId: selectedRoom.id,
-        action: "player.promote",
-        actorLabel: adminLabel,
-        targetType: "player",
-        targetId: p.id,
-        targetLabel: `${p.nickname} → ${teamName}${role ? ` (${role})` : ""}`,
-      });
-      toast.success(`Promote ${p.nickname} ke ${teamName}.`);
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal promote cadangan."));
-    }
-  }
-
-  async function assignPlayerToSlot(
-    player: Player,
-    teamName: string,
-    role: CoreRole,
-    knownTeamNames: string[],
-  ) {
-    if (!selectedRoom) return;
-    try {
-      await assignRoomPlayerToTeamSlot({
-        roomId: selectedRoom.id,
-        playerId: player.id,
-        teamName,
-        assignedRole: role,
-        knownTeamNames,
-      });
-      toast.success(`${player.nickname} masuk ${teamName} (${role}).`);
-      setResult(null);
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal assign player ke slot."));
-      throw e;
-    }
-  }
-
-  async function movePlayerBackToReserve(player: Player) {
-    if (!selectedRoom) return;
-    try {
-      await moveRoomPlayerToReserve({
-        roomId: selectedRoom.id,
-        playerId: player.id,
-      });
-      toast.success(`${player.nickname} dipindah ke Cadangan.`);
-      setResult(null);
-      reload();
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal pindah player ke Cadangan."));
-      throw e;
-    }
-  }
-
-  // Live Ganti Pemain — admin replaces an active team player with a
-  // reserve in one mutation. Server-side validation in
-  // `convex/substitute_guard.ts`. Bracket structure / match rows are
-  // never touched.
-  async function confirmSubstitute(
-    outgoing: Player,
-    incoming: Player,
-    outgoingStatus: "Batal" | "No-show",
-  ): Promise<boolean> {
-    if (!selectedRoom) return false;
-    try {
-      await substitutePlayer({
-        outgoingPlayerId: outgoing.id,
-        incomingPlayerId: incoming.id,
-        outgoingStatus,
-      });
-      void logAdminAction({
-        roomId: selectedRoom.id,
-        action: "player.substitute",
-        actorLabel: adminLabel,
-        targetType: "player",
-        targetId: incoming.id,
-        targetLabel: `${outgoing.nickname} → ${incoming.nickname} (team ${outgoing.team_name || "—"}, ${outgoingStatus})`,
-        before: outgoing.nickname,
-        after: incoming.nickname,
-      });
-      toast.success(
-        `Ganti ${outgoing.nickname} → ${incoming.nickname} di team ${outgoing.team_name}.`,
-      );
-      reload();
-      return true;
-    } catch (e) {
-      toast.error(extractErrorMessage(e, "Gagal ganti pemain."));
-      return false;
-    }
-  }
-
-  // Teams with < 5 active players (where some Batal/No-show happened
-  // after Split Team). Surface a "Promote ke <Team>" pill on each
-  // Cadangan row in PlayerList.
-  const { incompleteTeams, missingRolesByTeam } = useMemo(() => {
-    if (!result || brandedSelection.length === 0) {
-      return {
-        incompleteTeams: [] as string[],
-        missingRolesByTeam: {} as Record<string, string>,
-      };
-    }
-    const incomplete: string[] = [];
-    const missing: Record<string, string> = {};
-    // Use the splitter's own team.slots structure as the source of
-    // truth for which roles each team should have.
-    for (const team of result.teams) {
-      const branded = brandedSelection[team.index - 1] ?? getBrandedTeam(team.index);
-      const teamPlayers = players.filter(
-        (pl) => pl.team_name === branded.name && !isExcludedFromActive(pl.status),
-      );
-      if (teamPlayers.length < 5) {
-        incomplete.push(branded.name);
-        // Find which canonical role is missing — the first role from
-        // team.slots.role that nobody on the active team is filling.
-        const filledRoles = new Set(teamPlayers.map((pl) => pl.assigned_role).filter(Boolean));
-        const slot = team.slots.find((s) => !filledRoles.has(s.role));
-        missing[branded.name] = slot ? slot.role : "";
-      }
-    }
-    return { incompleteTeams: incomplete, missingRolesByTeam: missing };
-  }, [result, brandedSelection, players]);
 
   return (
     <AdminShell

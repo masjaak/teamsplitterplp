@@ -13,7 +13,7 @@ specific authenticated production smoke is recorded. Its canonical capability is
 | `/admin/tournaments/$tournamentId` | `TournamentDetailPage.tsx` | Capability gate, `getAdmin`, header, tab composition |
 | `/admin/tournaments/rooms` | `RoomManagementPage.tsx` | Supporting room workflow |
 | `/admin/tournaments/legacy` | `RoomManagementPage.tsx` | Compatibility alias |
-| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` + `competitive/CompetitiveRoomWorkflow.ts` | Hidden compatibility route; competitive state is isolated; active-session gate only today |
+| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; active-session gate only today |
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; workflows belong under its domain `tabs/` and supporting
@@ -26,10 +26,13 @@ folders. Participants orchestration is 416 lines, roster list 289, team readines
 129, qualifier review 161. The lifecycle header is 171 lines. The detail owner is 671
 lines.
 
-Legacy Room Tools keeps competitive selection/team preview, loading, mutation, and
-confirmation state in `src/features/admin/competitive/CompetitiveRoomWorkflow.ts`.
-The page remains a mixed-domain compatibility composition and stays on the size debt
-list until its room/player and split workflows receive separate owners.
+Legacy Room Tools keeps competitive selection queries/actions in
+`src/features/admin/competitive/CompetitiveRoomWorkflow.ts`, split generation and team
+identity/persistence in `src/features/admin/competitive/useLegacySplitWorkflow.ts`, and
+roster mutations in `src/features/admin/players/LegacyRoomPlayerActions.ts`. The
+638-line page remains a named complex compatibility composition for room selection,
+reactive room/player fallback reads, and cross-panel wiring. Query arguments, callbacks,
+UI state reset, and error/toast behavior remain unchanged.
 
 ## Dependency map
 

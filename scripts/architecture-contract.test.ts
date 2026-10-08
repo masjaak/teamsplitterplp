@@ -246,7 +246,7 @@ describe("repository architecture contract", () => {
     expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
   });
 
-  it("keeps Legacy Room Tools competitive queries and actions in the competitive owner", () => {
+  it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
     const page = readFileSync(
       join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),
       "utf8",
@@ -255,10 +255,24 @@ describe("repository architecture contract", () => {
       join(root, "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"),
       "utf8",
     );
+    const splitWorkflow = readFileSync(
+      join(root, "src/features/admin/competitive/useLegacySplitWorkflow.ts"),
+      "utf8",
+    );
+    const playerActions = readFileSync(
+      join(root, "src/features/admin/players/LegacyRoomPlayerActions.ts"),
+      "utf8",
+    );
     expect(page).toContain("useCompetitiveRoomWorkflow(selectedRoom, sessionToken)");
     expect(page).not.toContain("anyApi.competitive_selection");
     expect(workflow).toContain("anyApi.competitive_selection.generateBalancedTeamsByRoom");
     expect(workflow.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain("useLegacySplitWorkflow({");
+    expect(splitWorkflow).toContain("splitTeamsIncremental");
+    expect(splitWorkflow.split("\n").length).toBeLessThanOrEqual(500);
+    expect(page).toContain("useLegacyRoomPlayerActions({");
+    expect(playerActions).toContain("substitutePlayer({");
+    expect(playerActions.split("\n").length).toBeLessThanOrEqual(500);
   });
 
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
