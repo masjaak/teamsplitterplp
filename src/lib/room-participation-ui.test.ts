@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(new URL("../routes/room.$roomCode.tsx", import.meta.url), "utf8");
+const source = readFileSync(
+  new URL("../features/tournament-participation/TournamentParticipationCard.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("Room participation mutation UX", () => {
   it("guards join, switch, edit, and leave before React can render the pending state", () => {
@@ -9,6 +12,7 @@ describe("Room participation mutation UX", () => {
     expect(source.match(/busyRef\.current = true/g)).toHaveLength(3);
     expect(source.match(/busyRef\.current = false/g)).toHaveLength(3);
     expect(source.match(/busyRef\.current\) return/g)).toHaveLength(3);
+    expect(source).toContain("!confirm(");
     expect(source).toContain("busyRef.current ||");
     expect(source).toContain("expectedActive: participationView.participant.isValid");
     expect(source.match(/\.\.\.lifecycleExpectation/g)).toHaveLength(2);
@@ -18,5 +22,12 @@ describe("Room participation mutation UX", () => {
     expect(source).toContain("disabled={busy !== null || unavailable}");
     expect(source).toContain("const unavailable = m.joinedThisTournament === true && !active");
     expect(source).toContain("setSelected([])");
+  });
+
+  it("gates party registration on team mode and the effective room toggle", () => {
+    expect(source).toMatch(
+      /teamJoinAllowed\s*=\s*participationView\.tournamentMode === "team"\s*&&\s*participationView\.teamJoinEnabled === true/,
+    );
+    expect(source).toContain("{teamJoinAllowed && (");
   });
 });

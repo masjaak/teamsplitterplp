@@ -43,6 +43,19 @@ async function seedRoom(
       createdAt: now,
       updatedAt: now,
     });
+    await ctx.db.insert("tournaments", {
+      roomId: id,
+      name: `Team Registration ${n}`,
+      participantMode: "team",
+      teamSize: 5,
+      formatPreset: "single_elimination",
+      status: "registration_open",
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: "room registration invariant test",
+      updatedBy: "room registration invariant test",
+    });
     return { id, roomCode };
   });
 }
