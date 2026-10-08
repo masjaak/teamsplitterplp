@@ -1665,3 +1665,15 @@ Focused architecture, tournament UI, and substitute/move guard tests pass: **5 f
 tests**. Typecheck/build and the full suite remain in the next release validation. No
 route, API, permission, schema, public/member behavior, production data, or deployment
 changed.
+
+## Full local regression follow-up — 2026-10-08
+
+The follow-on tournament/Profile work and final static-test ownership updates pass **350
+files / 3,974 tests** (serial run), typecheck plus the 183-reference Convex API contract,
+and production build. Public artifact (183 files), stable routes (29), public desktop/mobile
+visuals (0.045% / 0.000%), Profile responsive layout, and Hermes-only build/visual isolation
+pass. Route smoke hydrates Profile and all catalogued admin/tournament surfaces; four auth
+callback/app-launch cases remain blocked by the production Clerk key rejecting localhost
+origins. The clean-worktree release guard is pending. Community Settings upload remains
+`ACTIVE_BROKEN`; current Vercel deployment and production Convex document access remain
+`UNKNOWN`. No production data or deployment was changed.

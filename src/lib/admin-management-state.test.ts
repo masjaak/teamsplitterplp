@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { resolveAdminListState } from "./admin-management-state";
 
-const adminRouteSource = readFileSync("src/routes/admin_.admins.tsx", "utf8");
+const adminPageSource = readFileSync(
+  "src/features/admin/admin-management/AdminManagementPage.tsx",
+  "utf8",
+);
+const adminAccessSource = readFileSync(
+  "src/features/admin/admin-management/AdminAccessManagementSection.tsx",
+  "utf8",
+);
 
 describe("Admin-list state machine", () => {
   // States: loading -> success | empty | error.
@@ -25,15 +32,15 @@ describe("Admin-list state machine", () => {
 
 describe("Admin-list UI contract", () => {
   it("has distinct empty, error, and retry copy", () => {
-    expect(adminRouteSource).toContain("Belum ada Admin lain.");
-    expect(adminRouteSource).toContain("Daftar Admin gagal dimuat.");
-    expect(adminRouteSource).toContain("Coba Lagi");
-    expect(adminRouteSource).not.toContain("Daftar Admin belum berhasil dimuat.");
+    expect(adminAccessSource).toContain("Belum ada Admin lain.");
+    expect(adminAccessSource).toContain("Daftar Admin gagal dimuat.");
+    expect(adminAccessSource).toContain("Coba Lagi");
+    expect(adminAccessSource).not.toContain("Daftar Admin belum berhasil dimuat.");
   });
 
   it("keeps the list retry scoped to the list request", () => {
-    expect(adminRouteSource).toContain("loadAdminList");
-    expect(adminRouteSource).toContain("onClick={() => void loadAdminList()}");
-    expect(adminRouteSource).toContain("listAdminAccess");
+    expect(adminPageSource).toContain("loadAdminList");
+    expect(adminAccessSource).toContain("onClick={() => void loadAdminList()}");
+    expect(adminPageSource).toContain("listAdminAccess");
   });
 });

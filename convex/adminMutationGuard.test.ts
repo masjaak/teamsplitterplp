@@ -103,6 +103,40 @@ type MutationDecl = {
   body: string;
 };
 
+function resolveHandlerBody(file: string, moduleSource: string, declaration: MutationDecl): string {
+  const handlerName = declaration.body.match(/\bhandler\s*:\s*(\w+)/)?.[1];
+  if (!handlerName) return declaration.body;
+
+  for (const match of moduleSource.matchAll(
+    /import\s*\{([\s\S]*?)\}\s*from\s*["'](\.[^"']+)["']/g,
+  )) {
+    const imported = match[1]
+      .split(",")
+      .map((entry) => entry.trim().split(/\s+as\s+/))
+      .find(([original, local]) => (local ?? original) === handlerName)?.[0];
+    if (!imported) continue;
+
+    const relativePath = match[2];
+    const handlerPath = resolve(HERE, `${relativePath}.ts`);
+    let handlerSource: string;
+    try {
+      handlerSource = readFileSync(handlerPath, "utf8");
+    } catch {
+      continue;
+    }
+
+    const exportedHandler = new RegExp(
+      `export\\s+(?:async\\s+)?function\\s+${imported}\\b|export\\s+const\\s+${imported}\\s*=`,
+    );
+    const start = handlerSource.search(exportedHandler);
+    if (start < 0) continue;
+    const nextExport = handlerSource.slice(start + 1).search(/\nexport\s/);
+    return handlerSource.slice(start, nextExport < 0 ? undefined : start + 1 + nextExport);
+  }
+
+  return declaration.body;
+}
+
 function extractMutations(file: string, src: string): MutationDecl[] {
   const lines = src.split("\n");
   const out: MutationDecl[] = [];
@@ -157,7 +191,8 @@ describe("convex/ admin mutations require requireAdmin gating", () => {
         const key = `${d.file}:${d.name}`;
         seen.add(key);
         if (PUBLIC_BY_DESIGN[key] !== undefined) continue;
-        if (!/\brequireAdmin\s*\(/.test(d.body) && !/\brequireAdminCapability\s*\(/.test(d.body) && !/\brequireAdminAnyCapability\s*\(/.test(d.body)) {
+        const handlerBody = resolveHandlerBody(file, src, d);
+        if (!/\brequireAdmin(?:Capability|AnyCapability)?\s*\(/.test(handlerBody)) {
           offenders.push({ file: d.file, name: d.name, line: d.startLine });
         }
       }

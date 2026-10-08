@@ -3,7 +3,20 @@ import { describe, expect, it } from "vitest";
 
 const auth = readFileSync("convex/auth.ts", "utf8");
 const clientAuth = readFileSync("src/lib/admin-auth.ts", "utf8");
-const adminsRoute = readFileSync("src/routes/admin_.admins.tsx", "utf8");
+const adminsPage = readFileSync(
+  "src/features/admin/admin-management/AdminManagementPage.tsx",
+  "utf8",
+);
+const adminInvitations = readFileSync(
+  "src/features/admin/admin-management/AdminInvitationSections.tsx",
+  "utf8",
+);
+const adminAccess = readFileSync(
+  "src/features/admin/admin-management/AdminAccessManagementSection.tsx",
+  "utf8",
+);
+const adminModel = readFileSync("src/features/admin/admin-management/model.ts", "utf8");
+const adminManagementSource = `${adminsPage}\n${adminInvitations}\n${adminAccess}\n${adminModel}`;
 const loginGate = readFileSync("src/components/admin/AdminLoginGate.tsx", "utf8");
 const legacyGate = readFileSync("src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "utf8");
 
@@ -30,13 +43,13 @@ describe("final Superadmin and invitation auth contract", () => {
   });
 
   it("keeps the owner page focused on invites and access management", () => {
-    expect(adminsRoute).toContain("Buat PIN Undangan Admin");
-    expect(adminsRoute).toContain("Undangan Aktif");
-    expect(adminsRoute).toContain("Hak Akses Admin");
-    expect(adminsRoute).toContain("ADMIN_CAPABILITIES");
-    expect(adminsRoute).not.toContain("Aktifkan Superadmin");
-    expect(adminsRoute).not.toContain("PIN MASTER");
-    expect(adminsRoute).not.toContain("bootstrap");
-    expect(adminsRoute).not.toContain("setupKey");
+    expect(adminManagementSource).toContain("Buat PIN Undangan Admin");
+    expect(adminManagementSource).toContain("Undangan Aktif");
+    expect(adminManagementSource).toContain("Hak Akses Admin");
+    expect(adminManagementSource).toContain("ADMIN_CAPABILITIES");
+    expect(adminManagementSource).not.toContain("Aktifkan Superadmin");
+    expect(adminManagementSource).not.toContain("PIN MASTER");
+    expect(adminManagementSource).not.toContain("bootstrap");
+    expect(adminManagementSource).not.toContain("setupKey");
   });
 });

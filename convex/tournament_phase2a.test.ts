@@ -6,6 +6,8 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("Phase 2A — bracket activation and canonical sync", () => {
   const server = read("convex/tournaments.ts");
   const stageHandlers = read("convex/tournament_stage_handlers.ts");
+  const publicQueryArgs = read("convex/tournament_public_query_args.ts");
+  const publicQueryHandlers = read("convex/tournament_public_query_handlers.ts");
   const projection = read("convex/tournament_public_projection.ts");
   const coreTypes = read("convex/tournament_management_types.ts");
   const schema = read("convex/schema.ts");
@@ -38,7 +40,10 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
   });
 
   it("listTournamentBracketsForRoom requires adminToken", () => {
-    expect(server).toContain("adminToken");
+    expect(publicQueryArgs).toContain("listTournamentBracketsForRoomArgs");
+    expect(publicQueryArgs).toContain("adminToken: v.string()");
+    expect(publicQueryHandlers).toContain("listTournamentBracketsForRoomHandler");
+    expect(publicQueryHandlers).toContain("requireAdminAnyCapability(ctx, args.adminToken");
   });
 
   it("publishStage transitions ready->published, not draft or active", () => {
