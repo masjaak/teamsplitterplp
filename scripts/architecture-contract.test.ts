@@ -349,6 +349,42 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps competitive selection API paths in a bounded facade over domain helpers", () => {
+    const facadePath = "convex/competitive_selection.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(700);
+    const registrations = [
+      ...facade.matchAll(
+        /^export const (\w+) = (?:internalQuery|internalMutation|query|mutation)\(/gm,
+      ),
+    ].map(([, name]) => name);
+    expect(registrations).toEqual([
+      "previewByRoom",
+      "runSelectionByRoom",
+      "getSavedSelectionByRoom",
+      "resetSelectionByRoom",
+      "overridePlayerSelection",
+      "generateBalancedTeamsByRoom",
+      "getBalancedTeamsByRoom",
+      "getApplyPreviewByRoom",
+      "applyBalancedTeamsToSplit",
+      "resetBalancedTeamsByRoom",
+    ]);
+    for (const path of [
+      "convex/competitiveSelectionModel.ts",
+      "convex/competitiveSelectionPreview.ts",
+      "convex/competitiveSelectionStorage.ts",
+      "convex/competitiveTeamApply.ts",
+      "convex/competitiveTeamGeneration.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|query|mutation)\(/m,
+      );
+    }
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
