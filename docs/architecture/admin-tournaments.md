@@ -103,6 +103,11 @@ by `tournament_room_admin_handlers.ts`; validators live beside them. Existing se
 checks, input validation, room/tournament writes, dry-run report, and audit events are
 preserved. This module does not grant a new admin capability.
 
+Generated team-name preview/regeneration and individual participant identity repair live
+in `tournament_identity_admin_handlers.ts`. Their read/write guards, tournament mode
+checks, match-result locks, dry-run summary, revision update, and audit events stay in
+the handler owner; the public API names and validators are unchanged.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.

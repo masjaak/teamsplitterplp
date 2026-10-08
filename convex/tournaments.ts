@@ -14,11 +14,7 @@ import { generateTeamsArgs } from "./tournament_team_generation_args";
 import { generateTeamsHandler } from "./tournament_team_generation_handler";
 
 import { parseParticipantMode, parsePreset } from "./tournament_api_validation";
-import {
-  activeRoomTeamName,
-  safeTournamentRosterMember,
-  teamNameRegenerationPlan,
-} from "./tournament_team_helpers";
+import { activeRoomTeamName, safeTournamentRosterMember } from "./tournament_team_helpers";
 
 import {
   correctMatchResultArgs,
@@ -49,7 +45,6 @@ import {
 } from "./tournament_public_projection";
 import {
   canonicalActor,
-  canonicalPlayerIdentity,
   coreParticipant,
   getTournament,
   listParticipants,
@@ -78,6 +73,15 @@ import {
   repairFutureArchivedRoomHandler,
   updateSettingsHandler,
 } from "./tournament_room_admin_handlers";
+import {
+  repairParticipantIdentitiesArgs,
+  teamNameRegenerationArgs,
+} from "./tournament_identity_admin_args";
+import {
+  previewTeamNameRegenerationHandler,
+  regenerateTeamNamesHandler,
+  repairParticipantIdentitiesHandler,
+} from "./tournament_identity_admin_handlers";
 import {
   FORMAT_PRESETS,
   PARTICIPANT_MODES,
@@ -493,128 +497,18 @@ export const repairFutureArchivedRoom = mutation({
 });
 
 export const previewTeamNameRegeneration = query({
-  args: { adminToken: v.string(), tournamentId: v.id("tournaments") },
-  handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (tournament.participantMode !== "team") {
-      throw new ConvexError("Regenerate nama hanya tersedia untuk tournament team.");
-    }
-    const plan = await teamNameRegenerationPlan(ctx, tournament);
-    return { teamCount: plan.participants.length, changes: plan.changes, rosterUnchanged: true };
-  },
+  args: teamNameRegenerationArgs,
+  handler: previewTeamNameRegenerationHandler,
 });
 
 export const regenerateTeamNames = mutation({
-  args: { adminToken: v.string(), tournamentId: v.id("tournaments") },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (tournament.participantMode !== "team") {
-      throw new ConvexError("Regenerate nama hanya tersedia untuk tournament team.");
-    }
-    const matches = await ctx.db
-      .query("tournamentMatches")
-      .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
-      .collect();
-    if (
-      tournament.status === "ongoing" ||
-      matches.some((match: any) => match.status === "finished")
-    ) {
-      throw new ConvexError("Nama team tidak dapat diubah setelah pertandingan berjalan.");
-    }
-    const plan = await teamNameRegenerationPlan(ctx, tournament);
-    if (plan.changes.every((change) => change.oldName === change.newName)) {
-      return { changed: false, teamCount: plan.participants.length };
-    }
-    const now = Date.now();
-    for (const change of plan.changes) {
-      if (change.oldName === change.newName) continue;
-      await ctx.db.patch(change.participantId, {
-        displayName: change.newName,
-        nameSource: "generated",
-        updatedAt: now,
-      });
-    }
-    const actor = await canonicalActor(ctx, session);
-    await ctx.db.patch(tournament._id, {
-      revision: tournament.revision + 1,
-      updatedAt: now,
-      updatedBy: actor,
-    });
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.team_names.regenerate",
-      after: JSON.stringify({ changed: plan.changes.length, rosterUnchanged: true }),
-    });
-    return {
-      changed: true,
-      teamCount: plan.participants.length,
-      changedCount: plan.changes.length,
-    };
-  },
+  args: teamNameRegenerationArgs,
+  handler: regenerateTeamNamesHandler,
 });
 
 export const repairParticipantIdentities = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    dryRun: v.boolean(),
-  },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (tournament.participantMode !== "individual") {
-      throw new ConvexError("Identity repair hanya tersedia untuk tournament individual.");
-    }
-    const participants = await listParticipants(ctx, tournament._id);
-    const matches = await ctx.db
-      .query("tournamentMatches")
-      .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
-      .collect();
-    const plan = [];
-    for (const participant of participants) {
-      const player = participant.sourcePlayerId
-        ? await ctx.db.get(participant.sourcePlayerId)
-        : null;
-      const identity = await canonicalPlayerIdentity(ctx, player, participant.displayName);
-      plan.push({ participant, identity });
-    }
-    const summary = {
-      dryRun: args.dryRun,
-      tournamentId: tournament._id,
-      participantCount: participants.length,
-      resolved: plan.filter((row) => row.identity.sourceProfileId).length,
-      unresolved: plan.filter((row) => !row.identity.sourceProfileId).length,
-      withAvatar: plan.filter((row) => row.identity.avatarUrl).length,
-      duplicateProfiles: (() => {
-        const ids = plan
-          .map((row) => row.identity.sourceProfileId)
-          .filter(Boolean)
-          .map(String);
-        return ids.length - new Set(ids).size;
-      })(),
-      matchResultCount: matches.filter((match: any) => match.status === "finished").length,
-    };
-    if (args.dryRun) return summary;
-    if (summary.matchResultCount > 0) {
-      throw new ConvexError("Identity snapshot tidak diubah setelah ada hasil match.");
-    }
-    const now = Date.now();
-    for (const { participant, identity } of plan) {
-      await ctx.db.patch(participant._id, { ...identity, updatedAt: now });
-    }
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor: await canonicalActor(ctx, session),
-      action: "tournament.participant_identity.repair",
-      after: JSON.stringify({ resolved: summary.resolved, unresolved: summary.unresolved }),
-    });
-    return { ...summary, dryRun: false, repaired: true };
-  },
+  args: repairParticipantIdentitiesArgs,
+  handler: repairParticipantIdentitiesHandler,
 });
 
 export const getPublic = query({
