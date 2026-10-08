@@ -244,4 +244,10 @@ describe("repository architecture contract", () => {
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
     expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
   });
+
+  it("keeps Tournament public and bracket projections in a bounded internal module", () => {
+    const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
+    expect(source.split("\n").length).toBeLessThanOrEqual(500);
+    expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
+  });
 });

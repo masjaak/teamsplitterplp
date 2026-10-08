@@ -75,6 +75,7 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
 
   describe("backend unchanged", () => {
     const server = read("convex/tournaments.ts");
+    const projection = read("convex/tournament_public_projection.ts");
     it("still exports getPublic", () => {
       expect(server).toContain("getPublic");
     });
@@ -82,8 +83,8 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
       expect(server).not.toContain("clerkUserId");
     });
     it("public projection includes bracket connection fields", () => {
-      const publicFn = server.indexOf("async function publicProjection");
-      const block = server.slice(publicFn, publicFn + 3000);
+      const publicFn = projection.indexOf("export async function publicProjection");
+      const block = projection.slice(publicFn, publicFn + 3000);
       expect(block).toContain("nextMatchKey");
       expect(block).toContain("nextSlot");
       expect(block).toContain("loserNextMatchKey");

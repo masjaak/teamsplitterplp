@@ -158,3 +158,21 @@ export function coreParticipant(row: any): TournamentParticipantInput {
     group: row.group,
   };
 }
+
+export async function stageParticipantRows(
+  ctx: DbCtx,
+  tournamentId: any,
+  stage: any,
+): Promise<any[]> {
+  if (stage.participantIds?.length) {
+    const rows = await Promise.all(stage.participantIds.map((id: any) => ctx.db.get(id)));
+    return rows.filter(Boolean);
+  }
+  if (stage.order > 1) {
+    throw new ConvexError(
+      "Stage lanjutan belum memiliki qualifier. Selesaikan stage sebelumnya dan konfirmasi advancement.",
+    );
+  }
+  const rows = await listParticipants(ctx, tournamentId);
+  return rows.filter((participant: any) => participant.status === "selected");
+}

@@ -5,6 +5,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Phase 2A — bracket activation and canonical sync", () => {
   const server = read("convex/tournaments.ts");
+  const projection = read("convex/tournament_public_projection.ts");
   const coreTypes = read("convex/tournament_management_types.ts");
   const schema = read("convex/schema.ts");
 
@@ -27,8 +28,8 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
   });
 
   it("getPublishedBracket returns participant projection", () => {
-    expect(server).toContain("displayName");
-    expect(server).toContain("participantType");
+    expect(projection).toContain("displayName");
+    expect(projection).toContain("participantType");
   });
 
   it("exports listTournamentBracketsForRoom query", () => {

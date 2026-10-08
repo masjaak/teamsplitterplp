@@ -61,6 +61,10 @@ live in `tournament_api_db.ts`; it uses the same indexes and the same function a
 values as the former module-local helpers. This is an internal module only and does not
 add a client API path.
 
+Public tournament standings, participant identity projection, and bracket projections
+live in `tournament_public_projection.ts`. Admin, public, and room-scoped query handlers
+continue to use the same output fields and visibility checks.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.
