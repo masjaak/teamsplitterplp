@@ -238,4 +238,10 @@ describe("repository architecture contract", () => {
     }
     expect(core.split("\n").length).toBeLessThanOrEqual(100);
   });
+
+  it("keeps Tournament database access helpers in a bounded internal module", () => {
+    const source = readFileSync(join(root, "convex/tournament_api_db.ts"), "utf8");
+    expect(source.split("\n").length).toBeLessThanOrEqual(500);
+    expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
+  });
 });

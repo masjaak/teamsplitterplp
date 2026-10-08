@@ -1,12 +1,24 @@
 import { ConvexError, v } from "convex/values";
+import {
+  canonicalActor,
+  canonicalPlayerIdentity,
+  coreParticipant,
+  getTournament,
+  listParticipants,
+  listRoomPlayers,
+  listStageMatches,
+  listStages,
+  parseConfig,
+  registrationProjection,
+  rowToPlan,
+  writeAudit,
+  type DbCtx,
+} from "./tournament_api_db";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin, requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
-import {
-  resolveTournamentParticipantIdentity,
-  tournamentParticipantIdentityKey,
-} from "./tournamentParticipantIdentity";
+import { tournamentParticipantIdentityKey } from "./tournamentParticipantIdentity";
 import {
   FORMAT_PRESETS,
   PARTICIPANT_MODES,
@@ -28,7 +40,6 @@ import {
   validateParticipantSources,
   validateStagePlan,
   groupLabel,
-  normalizeStageConfig,
   type FormatPreset,
   type ParticipantMode,
   type StageConfig,
@@ -65,8 +76,6 @@ const TOURNAMENT_EVENTS = [
   "archive",
 ] as const;
 
-type DbCtx = { db: any };
-
 function cleanText(value: string, label: string, max: number): string {
   const cleaned = value.trim();
   if (!cleaned) throw new ConvexError(`${label} wajib diisi.`);
@@ -88,144 +97,25 @@ function parsePreset(value: string): FormatPreset {
   return value as FormatPreset;
 }
 
-function parseConfig(value: string): StageConfig {
-  try {
-    return normalizeStageConfig(JSON.parse(value));
-  } catch {
-    throw new ConvexError("Konfigurasi stage rusak.");
-  }
-}
 
-function rowToPlan(row: any): TournamentStagePlan {
-  return {
-    order: row.order,
-    type: row.type,
-    name: row.name,
-    status: row.status,
-    source: row.order === 1 ? "tournament" : "previous_stage",
-    config: parseConfig(row.config),
-  } as TournamentStagePlan;
-}
 
-async function getTournament(
-  ctx: DbCtx,
-  tournamentId: Id<"tournaments">,
-): Promise<Doc<"tournaments">> {
-  const tournament = await ctx.db.get(tournamentId);
-  if (!tournament) throw new ConvexError("Tournament tidak ditemukan.");
-  return tournament;
-}
 
-async function canonicalActor(ctx: DbCtx, session: any): Promise<string> {
-  if (session.adminId) {
-    const admin = await ctx.db.get(session.adminId);
-    if (admin) return admin.label?.trim() || admin.username?.trim() || "Admin";
-  }
-  return session.label?.trim() || "Admin";
-}
 
-async function writeAudit(
-  ctx: DbCtx,
-  input: {
-    roomId: any;
-    tournamentId: any;
-    actor: string;
-    action: string;
-    before?: string;
-    after?: string;
-  },
-) {
-  await ctx.db.insert("auditLogs", {
-    roomId: input.roomId,
-    action: input.action,
-    actorLabel: input.actor.slice(0, 100),
-    targetType: "tournament",
-    targetId: String(input.tournamentId),
-    before: input.before?.slice(0, 500),
-    after: input.after?.slice(0, 500),
-    createdAt: Date.now(),
-  });
-}
 
-async function listStages(
-  ctx: DbCtx,
-  tournamentId: Id<"tournaments">,
-): Promise<Doc<"tournamentStages">[]> {
-  const stages = await ctx.db
-    .query("tournamentStages")
-    .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournamentId))
-    .collect();
-  return stages.sort((a: any, b: any) => a.order - b.order);
-}
 
-async function listParticipants(
-  ctx: DbCtx,
-  tournamentId: Id<"tournaments">,
-): Promise<Doc<"tournamentParticipants">[]> {
-  const participants = await ctx.db
-    .query("tournamentParticipants")
-    .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournamentId))
-    .collect();
-  return participants.sort(
-    (a: any, b: any) =>
-      (a.seed ?? Number.MAX_SAFE_INTEGER) - (b.seed ?? Number.MAX_SAFE_INTEGER) ||
-      a.displayName.localeCompare(b.displayName),
-  );
-}
 
-async function listRoomPlayers(ctx: DbCtx, room: any): Promise<any[]> {
-  const [byRoomId, byRoomCode] = await Promise.all([
-    ctx.db
-      .query("players")
-      .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
-      .collect(),
-    ctx.db
-      .query("players")
-      .withIndex("by_roomCode", (q: any) => q.eq("roomCode", room.roomCode))
-      .collect(),
-  ]);
-  const seen = new Set<string>();
-  return [...byRoomId, ...byRoomCode].filter((player: any) => {
-    const id = String(player._id);
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return !player.roomId || player.roomId === room._id;
-  });
-}
 
-function registrationProjection(room: any, now = Date.now()) {
-  const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
-  const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
-  if (room.status === "Archived")
-    return { state: "closed", reason: "archived", autoCloseAt: closeAt };
-  if (room.status === "Finished")
-    return { state: "closed", reason: "finished", autoCloseAt: closeAt };
-  if (room.registrationState === "closed") {
-    return {
-      state: "closed",
-      reason: room.registrationClosedReason ?? "manual",
-      autoCloseAt: closeAt,
-      openedAt: room.registrationOpenedAt,
-      closedAt: room.registrationClosedAt,
-    };
-  }
-  if (room.status === "Closed" && room.registrationState === undefined) {
-    return { state: "closed", reason: "manual", autoCloseAt: closeAt };
-  }
-  if (!Number.isNaN(closeTime) && closeTime <= now) {
-    return { state: "closed", reason: "deadline", autoCloseAt: closeAt };
-  }
-  return {
-    state: "open",
-    reason: undefined,
-    autoCloseAt: closeAt,
-    openedAt: room.registrationOpenedAt,
-  };
-}
 
-async function canonicalPlayerIdentity(ctx: DbCtx, player: any, fallback?: string) {
-  return await resolveTournamentParticipantIdentity(ctx, player, fallback);
-}
+
+
+
+
+
+
+
+
+
+
 
 function activeRoomTeamName(player: any): string | undefined {
   return player.teamName?.trim() || player.registeredTeamName?.trim() || undefined;
@@ -309,16 +199,7 @@ async function teamNameRegenerationPlan(ctx: DbCtx, tournament: any) {
   return { room, participants, changes };
 }
 
-async function listStageMatches(
-  ctx: DbCtx,
-  stageId: Id<"tournamentStages">,
-): Promise<Doc<"tournamentMatches">[]> {
-  const matches = await ctx.db
-    .query("tournamentMatches")
-    .withIndex("by_stageId", (q: any) => q.eq("stageId", stageId))
-    .collect();
-  return matches.sort((a: any, b: any) => a.round - b.round || a.matchNumber - b.matchNumber);
-}
+
 
 function hasCompetitiveResult(match: any): boolean {
   return (
@@ -625,16 +506,7 @@ async function stageParticipantRows(ctx: DbCtx, tournamentId: any, stage: any): 
   return rows.filter((participant: any) => participant.status === "selected");
 }
 
-function coreParticipant(row: any): TournamentParticipantInput {
-  return {
-    id: String(row._id),
-    displayName: row.displayName,
-    sourcePlayerId: row.sourcePlayerId ? String(row.sourcePlayerId) : undefined,
-    sourceTeamName: row.sourceTeamName,
-    seed: row.seed,
-    group: row.group,
-  };
-}
+
 
 function safeBuildPreview(stage: any, participants: any[]) {
   try {

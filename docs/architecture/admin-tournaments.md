@@ -56,6 +56,11 @@ live in `tournament_management_participants.ts`, `tournament_management_plan.ts`
 The public Convex registrations remain in `tournaments.ts`; those paths and validators
 are separately guarded by the architecture contract.
 
+Shared tournament DB reads, row parsing, audit writes, and registration-state projection
+live in `tournament_api_db.ts`; it uses the same indexes and the same function argument
+values as the former module-local helpers. This is an internal module only and does not
+add a client API path.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.
