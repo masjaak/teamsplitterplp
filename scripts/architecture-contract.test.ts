@@ -209,6 +209,22 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps Backup Center route as a thin access and feature composition shell", () => {
+    const routePath = "src/routes/admin_.backup.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain('createFileRoute("/admin_/backup")');
+    expect(route).toContain("AdminLoginGate");
+    expect(route).toContain("AdminShell");
+    expect(route).toContain("<BackupCenterPage");
+
+    const featureFiles = sourceFiles("src/features/admin/backup");
+    expect(featureFiles.length).toBeGreaterThan(0);
+    for (const file of featureFiles) {
+      expect(file.source.split("\n").length, file.path).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("keeps application imports resolvable and admin feature and route edges within reviewed boundaries", () => {
     const files = sourceFiles("src").filter(({ path }) => getSizeAuditExclusion(path) === null);
     const resolutions = files.flatMap(({ path, source }) => collectImportEdges(source, path))

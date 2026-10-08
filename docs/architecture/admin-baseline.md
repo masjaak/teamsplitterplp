@@ -1587,3 +1587,19 @@ movement, architecture, admin access-state, and navigation checks pass **89/89**
 and Convex API contract pass, scoped lint/format checks pass, and the production build
 passes. The architecture contract now enforces the 250-line route target and 500-line
 feature-module target for this section. No production read/write or deployment occurred.
+
+## Backup Center route decomposition checkpoint — 2026-10-08
+
+Before movement, `/admin/backup` owned login/shell composition and the export workflow in
+a **490-line** route. Its route-size contract failed first. The route is now a **25-line**
+login/shell boundary that composes `src/features/admin/backup/BackupCenterPage.tsx`
+(466 lines), including the existing local error boundary and CSV/Sheets workflow. Route
+URL, auth gate, query/mutation/action references, UI copy, and export behavior are
+unchanged. Backup and Sheets source-contract tests now read the feature owner along with
+the route shell.
+
+The Backup/Sheets baseline passed **39/39 tests** before movement. After movement, those
+tests plus the architecture contract pass **73/73**, typecheck and Convex API contract
+pass, and the production build passes with the existing chunk-size and dependency warnings.
+The architecture contract enforces the 250-line route and 500-line feature limits for this
+section. No production read/write or deployment occurred.

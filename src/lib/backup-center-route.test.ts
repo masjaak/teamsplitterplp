@@ -24,7 +24,11 @@ import {
 
 const ROOT = resolve(__dirname, "..", "..");
 const routePath = resolve(ROOT, "src/routes/admin_.backup.tsx");
-const routeSrc = readFileSync(routePath, "utf-8");
+const routeShellSrc = readFileSync(routePath, "utf-8");
+const routeSrc = [
+  routeShellSrc,
+  readFileSync(resolve(ROOT, "src/features/admin/backup/BackupCenterPage.tsx"), "utf-8"),
+].join("\n");
 const backendSrc = readFileSync(resolve(ROOT, "convex/backups.ts"), "utf-8");
 
 const EXPORT_FNS = [

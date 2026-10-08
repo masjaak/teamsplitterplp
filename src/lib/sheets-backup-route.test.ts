@@ -13,7 +13,10 @@ import { resolve } from "node:path";
 const ROOT = resolve(__dirname, "..", "..");
 const statusSrc = readFileSync(resolve(ROOT, "convex/sheetsBackup.ts"), "utf-8");
 const actionSrc = readFileSync(resolve(ROOT, "convex/sheetsBackupActions.ts"), "utf-8");
-const routeSrc = readFileSync(resolve(ROOT, "src/routes/admin_.backup.tsx"), "utf-8");
+const routeSrc = [
+  readFileSync(resolve(ROOT, "src/routes/admin_.backup.tsx"), "utf-8"),
+  readFileSync(resolve(ROOT, "src/features/admin/backup/BackupCenterPage.tsx"), "utf-8"),
+].join("\n");
 
 describe("convex/sheetsBackup.ts (status + history)", () => {
   it("exports the status query + the history mutation", () => {
