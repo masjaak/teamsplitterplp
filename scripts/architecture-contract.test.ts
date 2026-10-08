@@ -178,4 +178,64 @@ describe("repository architecture contract", () => {
       .filter(({ source }) => selectors.some((selector) => source.includes(selector.slice(1).split(/[:.]/)[0])));
     expect(consumers.map(({ path }) => path)).toEqual(["src/features/admin/shared/shell/AdminSearch.tsx"]);
   });
+
+  it("preserves Tournament public entrypoints while splitting core rules into bounded owners", () => {
+    const apiSource = readFileSync(join(root, "convex/tournaments.ts"), "utf8");
+    const registered = [...apiSource.matchAll(/^export const (\w+) = (?:query|mutation)\(/gm)].map(
+      ([, name]) => name,
+    );
+    expect(registered).toEqual([
+      "list",
+      "dashboardSummary",
+      "roomOptions",
+      "getAdmin",
+      "getRuntimeCapabilities",
+      "previewPermanentDelete",
+      "deletePermanent",
+      "updateSettings",
+      "repairFutureArchivedRoom",
+      "previewTeamNameRegeneration",
+      "regenerateTeamNames",
+      "repairParticipantIdentities",
+      "getPublic",
+      "create",
+      "syncParticipants",
+      "generateTeams",
+      "saveFormat",
+      "previewStage",
+      "updateGroupAssignments",
+      "applyStage",
+      "transition",
+      "startStage",
+      "updateMatchResult",
+      "setTournamentMatchSchedule",
+      "correctMatchResult",
+      "previewAdvancement",
+      "confirmAdvancement",
+      "publishStage",
+      "getPublishedBracket",
+      "getPublishedBracketForRoom",
+      "listTournamentBracketsForRoom",
+      "healthCheck",
+      "repairStage",
+    ]);
+
+    const core = readFileSync(join(root, "convex/tournament_management_core.ts"), "utf8");
+    const owners = [
+      "tournament_management_types.ts",
+      "tournament_management_preview_token.ts",
+      "tournament_management_participants.ts",
+      "tournament_management_plan.ts",
+      "tournament_management_preview.ts",
+      "tournament_management_runtime.ts",
+    ];
+    for (const owner of owners) {
+      const path = `convex/${owner}`;
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
+      expect(core).toContain(`./${owner.replace(/\.ts$/, "")}`);
+    }
+    expect(core.split("\n").length).toBeLessThanOrEqual(100);
+  });
 });

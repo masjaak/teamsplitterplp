@@ -5,12 +5,12 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Phase 2A — bracket activation and canonical sync", () => {
   const server = read("convex/tournaments.ts");
-  const core = read("convex/tournament_management_core.ts");
+  const coreTypes = read("convex/tournament_management_types.ts");
   const schema = read("convex/schema.ts");
 
   it("adds generated and published stage statuses", () => {
-    expect(core).toContain('"generated"');
-    expect(core).toContain('"published"');
+    expect(coreTypes).toContain('"generated"');
+    expect(coreTypes).toContain('"published"');
   });
 
   it("exports publishStage mutation", () => {

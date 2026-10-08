@@ -47,6 +47,15 @@ team-generation rows by room; and audit rows by room plus creation time, capped 
 return. `tournaments.list`, `dashboardSummary`, and `roomOptions` collect broad table
 sets. Their production cardinalities are unknown, so do not add indexes speculatively.
 
+The pure management core is split behind `tournament_management_core.ts`, which remains
+the stable internal import facade. Participant projection/readiness, stage planning,
+preview generation, lifecycle/runtime decisions, shared types, and preview fingerprints
+live in `tournament_management_participants.ts`, `tournament_management_plan.ts`,
+`tournament_management_preview.ts`, `tournament_management_runtime.ts`,
+`tournament_management_types.ts`, and `tournament_management_preview_token.ts`.
+The public Convex registrations remain in `tournaments.ts`; those paths and validators
+are separately guarded by the architecture contract.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.
