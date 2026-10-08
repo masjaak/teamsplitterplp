@@ -376,6 +376,8 @@ describe("repository architecture contract", () => {
     const targetOverruns = new Map(
       (baseline.targetOverruns ?? []).map((record: { path: string }) => [record.path, record]),
     );
+    const activeWarningPaths = new Set(result.warnings.map(({ path }) => path));
+    const staleWarnings = [...targetOverruns.keys()].filter((path) => !activeWarningPaths.has(path));
     const unreviewedWarnings = result.warnings.filter((warning) => {
       const record = targetOverruns.get(warning.path) as
         | { maxLines: number; targetLines: number }
@@ -386,6 +388,8 @@ describe("repository architecture contract", () => {
         warning.lines > record.maxLines
       );
     });
+    expect(targetOverruns.size).toBe((baseline.targetOverruns ?? []).length);
+    expect(staleWarnings).toEqual([]);
     expect(result.failures, JSON.stringify(result.failures, null, 2)).toEqual([]);
     expect(unreviewedWarnings, JSON.stringify(unreviewedWarnings, null, 2)).toEqual([]);
     expect(result.debt.map(({ path }: { path: string }) => path).sort()).toEqual(
@@ -394,18 +398,25 @@ describe("repository architecture contract", () => {
   }, 30_000);
 
   it("keeps AdminSearch styles isolated to the shell feature", () => {
-    const css = readFileSync(join(root, "src/styles.css"), "utf8");
-    const selectors = [
-      ".admin-header-search-icon",
-      ".admin-header-search-input",
-      ".admin-header-search-input:focus",
-      ".admin-header-search-input::placeholder",
-    ];
-    for (const selector of selectors) expect(css).toContain(selector);
+    const css = readFileSync(
+      join(root, "src/features/admin/shared/shell/AdminSearch.module.css"),
+      "utf8",
+    );
+    const component = readFileSync(
+      join(root, "src/features/admin/shared/shell/AdminSearch.tsx"),
+      "utf8",
+    );
+    expect(css).toContain(".icon {");
+    expect(css).toContain(".input {");
+    expect(css).toContain(".input:focus");
+    expect(css).toContain(".input::placeholder");
+    expect(component).toContain('from "./AdminSearch.module.css"');
+    expect(component).toContain("styles.icon");
+    expect(component).toContain("styles.input");
     const consumers = sourceFiles("src")
       .filter(({ path }) => /\.tsx$/.test(path) && !path.includes(".test."))
       .filter(({ source }) =>
-        selectors.some((selector) => source.includes(selector.slice(1).split(/[:.]/)[0])),
+        source.includes("styles.icon") || source.includes("styles.input"),
       );
     expect(consumers.map(({ path }) => path)).toEqual([
       "src/features/admin/shared/shell/AdminSearch.tsx",

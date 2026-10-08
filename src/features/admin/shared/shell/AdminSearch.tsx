@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { type EffectiveAdminCapabilities } from "@/lib/admin-access-state";
 import { ADMIN_NAV_GROUPS, filterNavGroupsByCapabilities, resolveAdminNavHref, type AdminNavItem } from "@/lib/admin-nav";
 import { useHydratedAdminToken } from "./AdminNotifications";
+import styles from "./AdminSearch.module.css";
 
 export function AdminSearch({
   selectedRoomCode,
@@ -94,12 +95,14 @@ export function AdminSearch({
   }, [canManageTournaments, myCapabilities, normalizedQuery, selectedRoomCode, tournaments]);
 
   return (
-    <div className="admin-header-search relative w-full md:w-[320px]">
-      <Search className="admin-header-search-icon pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--ink-muted)]" />
+    <div className="relative w-full md:w-[320px]">
+      <Search
+        className={`${styles.icon} pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--ink-muted)]`}
+      />
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="admin-header-search-input"
+        className={styles.input}
         placeholder="Cari menu admin..."
       />
       {results.length > 0 ? (
