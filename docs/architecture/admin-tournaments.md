@@ -29,10 +29,14 @@ lines.
 Legacy Room Tools keeps competitive selection queries/actions in
 `src/features/admin/competitive/CompetitiveRoomWorkflow.ts`, split generation and team
 identity/persistence in `src/features/admin/competitive/useLegacySplitWorkflow.ts`, and
-roster mutations in `src/features/admin/players/LegacyRoomPlayerActions.ts`. The
-638-line page remains a named complex compatibility composition for room selection,
-reactive room/player fallback reads, and cross-panel wiring. Query arguments, callbacks,
-UI state reset, and error/toast behavior remain unchanged.
+roster mutations in `src/features/admin/players/LegacyRoomPlayerActions.ts`. The player
+roster composition now delegates its desktop/mobile list to `PlayerRosterList` and its
+edit/substitution workflows to `EditPlayerDialog` and `SubstitutePlayerDialog`; the
+shared dialog field wrapper stays within the players domain. The former 778-line
+`PlayerRosterSection` is now a 148-line coordinator, and the largest extracted owner is
+276 lines. The 638-line page remains a named complex compatibility composition for room
+selection, reactive room/player fallback reads, and cross-panel wiring. Query arguments,
+callbacks, UI state reset, and error/toast behavior remain unchanged.
 
 ## Dependency map
 

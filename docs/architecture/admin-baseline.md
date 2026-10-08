@@ -1631,3 +1631,19 @@ Backup Center admin retains safe status readback and correctly labeled history w
 
 The source contract failed first, then the focused Sheets route and Convex tests pass:
 **2 files / 13 tests**. Production data, schema, and deployment were not touched.
+
+## Legacy player roster decomposition checkpoint — 2026-10-08
+
+`PlayerRosterSection` previously combined filtering, responsive roster rendering, the edit
+dialog, and the server-backed substitution dialog in **778 lines**. It is now a **148-line**
+coordinator. Desktop/mobile list rendering lives in `PlayerRosterList.tsx` (276 lines);
+edit and substitution workflows live in their own dialog components (176 and 181 lines),
+with a 10-line dialog field wrapper in the same players domain. Props, event callbacks,
+eligibility fallback, validation, status controls, and UI content were moved unchanged.
+The architecture harness failed first at the original 779-line owner, then enforces the
+500-line limit and import boundary for all resulting modules.
+
+Focused architecture, tournament UI, and substitute/move guard tests pass: **5 files / 86
+tests**. Typecheck/build and the full suite remain in the next release validation. No
+route, API, permission, schema, public/member behavior, production data, or deployment
+changed.

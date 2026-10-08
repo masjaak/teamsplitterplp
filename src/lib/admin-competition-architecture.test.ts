@@ -3,6 +3,26 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV_GROUPS } from "./admin-nav";
 
 describe("admin competition architecture", () => {
+  it("keeps legacy player roster rendering and dialogs in bounded domain owners", () => {
+    const paths = [
+      "src/features/admin/players/PlayerRosterSection.tsx",
+      "src/features/admin/players/PlayerRosterList.tsx",
+      "src/features/admin/players/EditPlayerDialog.tsx",
+      "src/features/admin/players/SubstitutePlayerDialog.tsx",
+      "src/features/admin/players/DialogField.tsx",
+    ];
+    for (const path of paths) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toContain("@/routes/");
+      expect(source, path).not.toMatch(/@\/features\/admin\/(?!players\/|shared\/)/);
+    }
+    const roster = readFileSync(paths[0], "utf8");
+    expect(roster).toContain("PlayerRosterList");
+    expect(roster).toContain("EditPlayerDialog");
+    expect(roster).toContain("SubstitutePlayerDialog");
+  });
+
   it("admits Tournament Management query owners only after its capability gate", () => {
     for (const [name, content] of [
       ["TournamentListPage", "TournamentListContent"],
