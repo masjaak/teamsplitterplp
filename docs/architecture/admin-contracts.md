@@ -105,6 +105,11 @@ settings/order-policy owners retain their existing bodies and compatibility expo
 All active Merch private APIs and proven historical settings APIs enforce merch;
 public/member queries/submission keep their ownership policy. UNKNOWN uncalled
 operations require ownership evidence before changing their permission contract.
+Hermes Ops keeps its route as an auth/shell composition; refresh, period, and mutation
+state stay in `HermesOpsPage`, while runtime health, controls, and metrics own their
+read-only presentation. Hermes feature-control order and route/API separation have
+source-level regression checks; runtime and Admin Bridge contracts stay covered by
+the existing Hermes suites.
 Profile backend helper/API compatibility and distinct verification admission rules
 are specified in `profile-backend.md`; Hermes/invitation callers import plain internal
 owners while the registered profile facade retains public API and helper exports.
